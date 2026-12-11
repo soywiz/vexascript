@@ -63,11 +63,11 @@ sync func loadUser(id: string): User {
   <div class="grid">
     <article class="card">
       <h3>Integer character literals</h3>
-      <p>Single quotes hold exactly one Unicode code point and compile directly to an integer in JavaScript and C++. Double quotes remain strings.</p>
+      <p>Prefix single or double quotes with <code>#</code> to write a Unicode code point as an integer. The literal must contain exactly one code point. Without the prefix, both quote styles create strings.</p>
 {% highlightVexaScript %}
-const letter: int = 'a' // 97
-const emoji: int = '😀' // 128512
-const matches = "aaa".charCodeAt(0) == 'a'
+const letter: int = #'a' // 97
+const emoji: int = #"😀" // 128512
+const matches = "aaa".charCodeAt(0) == #'a'
 {% endhighlightVexaScript %}
     </article>
     <article class="card">
