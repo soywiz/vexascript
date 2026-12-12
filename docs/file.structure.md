@@ -124,7 +124,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go package constructor metadata is resolved from installed declaration entrypoints and re-exports in `internal/modulegraph/package_types.go`.
 - Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
 - Native module resolution in `internal/modulegraph/` uses `packages.go` for installed packages and the pnpm virtual store, and `node_builtins.go` for Node builtin modules.
-- Go support status and local verification live in `docs/go-port.md`. `scripts/selfHostCi.ts` records the TypeScript and native Go bootstrap attempts, the independent seed built by `cmd/vexa-esbuild-bootstrap/`, and native fixture timings. `cli/parityFiles.ts` stages the files used by both the benchmarks and the CLI fixtures.
+- Go support status and local verification live in `docs/go-port.md`. `scripts/selfHostCi.ts` records the TypeScript and native Go bootstrap attempts, the independent seed built by `cmd/vexa-esbuild-bootstrap/`, and the side-by-side timings for the first compiler bundle, the Collections example and Hello World. `cli/parityFiles.ts` stages the files used by the shared CLI fixtures.
 
 - Distribution builds: `scripts/build.ts` bundles both the Node CLI and the dependency-free `vexascript/vite` package entrypoint with esbuild, copies the Vite public declaration file plus compiler runtime declarations through asynchronous Node APIs, while `scripts/buildVscodeServer.ts` performs the equivalent plugin-aware server bundle for the VS Code extension; `scripts/build.test.ts` and `compiler/vscodeext-packaging.test.ts` validate the emitted package contracts.
 - Release publishing: `scripts/bumpVersion.ts`, exposed as `pnpm bump <version>`, requires a clean attached Git branch, validates and synchronizes the root package plus VS Code extension versions, creates a release commit when needed, creates an annotated version tag, and pushes that tag to `origin`; `scripts/bumpVersion.test.ts` covers manifest synchronization and the Git release sequence.
@@ -224,7 +224,7 @@ This section is the fast onboarding map for agents and contributors.
 - GitHub automation:
   - Continuous-integration workflow that runs the complete repository suite with LCOV coverage on Ubuntu, uploads same-repository coverage reports to Codecov, and performs JavaScript compiler self-hosting on an isolated runner on pushes to `main` and relevant pull requests: `.github/workflows/tests.yml`
   - Coverage job-summary renderer that aggregates LCOV line, function, and branch totals and links the tested commit to Codecov: `scripts/coverageSummary.ts` (tests: `scripts/coverageSummary.test.ts`)
-  - Self-hosting CI driver that performs two byte-identical JavaScript generations and publishes the stage result to the GitHub Actions step summary: `scripts/selfHostCi.ts`
+  - Self-hosting CI driver that verifies byte-stable JavaScript generations and publishes the compilation timing comparison and verification to the GitHub Actions step summary: `scripts/selfHostCi.ts`
 
 ### Docs and Specs
 

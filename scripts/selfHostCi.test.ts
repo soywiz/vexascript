@@ -2,47 +2,43 @@ import { describe, expect, it } from "../compiler/test/expect";
 import { renderSelfHostSummary } from "./selfHostCi";
 
 describe("self-hosting CI summary", () => {
-  it("reports the JavaScript fixed-point stage", () => {
+  it("compares the two implementations side by side and verifies later generations separately", () => {
     const summary = renderSelfHostSummary([
-      {
-        name: "VexaScript JavaScript",
-        elapsedMilliseconds: 2300,
-        status: "passed",
-        detail: "two generations are byte-identical (abc123)",
-      },
-    ], "Linux");
-
-    expect(summary).toContain("## VexaScript JavaScript self-hosting");
-    expect(summary).toContain("| VexaScript JavaScript | 2.300 s | passed | two generations are byte-identical (abc123) |");
-    expect(summary).toContain("Status: **passed** on Linux.");
+      { name: "TypeScript bootstrap", status: "passed", detail: "Fixed point abc123." },
+      { name: "Independent esbuild seed bootstrap", status: "passed", detail: "Fixed point abc123." },
+    ], "Linux", [
+      { workload: "VexaScript compiler (first bundle)", typescript: 2300, go: 1000 },
+      { workload: "Collections example", typescript: 900, go: 12 },
+      { workload: "Hello World", typescript: 800, go: 5 },
+    ]);
+    const [timings, verification] = summary.split("## Self-hosting verification");
+    expect(timings).toContain("| Workload | TypeScript time | Go time |");
+    expect(timings).toContain("| VexaScript compiler (first bundle) | 2.300 s | 1.000 s |");
+    expect(timings).toContain("| Collections example | 0.900 s | 0.012 s |");
+    expect(timings).toContain("| Hello World | 0.800 s | 0.005 s |");
+    expect(timings).not.toContain("esbuild");
+    expect(verification).toContain("Generations 2 and 3 run the generated JavaScript compiler.");
+    expect(verification).toContain("Independent esbuild seed bootstrap");
+    expect(verification).not.toContain(" s |");
   });
 
-  it("reports the esbuild seed separately from the native Go compiler", () => {
+  it("reports incomplete parity and shows unavailable timings", () => {
     const summary = renderSelfHostSummary([{
-      name: "esbuild (Go API) generation 1",
-      elapsedMilliseconds: 100,
-      status: "passed",
-      detail: "",
-    }, {
       name: "Native Go first generation compared with TypeScript",
-      elapsedMilliseconds: 50,
       status: "pending",
       detail: "Compiler bundles differ",
-    }], "Linux");
-
-    expect(summary).toContain("| esbuild (Go API) generation 1 | 0.100 s | passed |");
-    expect(summary).toContain("| Native Go first generation compared with TypeScript | 0.050 s | pending | Compiler bundles differ |");
+    }], "Linux", [{ workload: "Hello World", typescript: 800 }]);
+    expect(summary).toContain("| Hello World | 0.800 s | — |");
+    expect(summary).toContain("pending. Compiler bundles differ");
     expect(summary).toContain("Status: **checks passed, output parity incomplete** on Linux.");
   });
 
   it("reports strict native bootstrap failures as failed", () => {
     const summary = renderSelfHostSummary([{
-      name: "VexaScript (native Go implementation) bootstrap",
-      elapsedMilliseconds: 50,
+      name: "Native Go bootstrap",
       status: "failed",
       detail: "First generation exited with a diagnostic",
-    }], "Linux");
-
+    }], "Linux", []);
     expect(summary).toContain("Status: **failed** on Linux.");
   });
 });

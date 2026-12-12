@@ -68,3 +68,7 @@ reaches the same byte-stable result and that the generated CLI compiles the
 smoke sample and emits the expected Monaco syntax. The native Go seed also
 executes both checks on its first generated compiler. CI also requires byte
 equality between that first compiler and the TypeScript compiler.
+
+The workflow publishes a side-by-side compilation table for the first compiler
+bundle, the Collections example and Hello World. It reports subsequent
+JavaScript generations under the fixed-point checks.

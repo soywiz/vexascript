@@ -17,7 +17,7 @@ export interface SelfHostOptions {
   outputDir: string;
   roundTrips?: number;
   seed?: CompilerSeed;
-  onRoundTrip?(generation: number, elapsedMilliseconds: number): void;
+  onFirstCompilation?(elapsedMilliseconds: number): void;
 }
 
 export interface SelfHostResult {
@@ -75,7 +75,7 @@ export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHo
   const firstOutput = outputPaths[0]!;
   const seedArgs = options.seed?.bundleArguments?.(entryFile, firstOutput)
     ?? compilerBundleArguments(entryFile, firstOutput);
-  let started = performance.now();
+  const started = performance.now();
   if (options.seed) {
     const result = await runCommandCapture(options.seed.command, [
       ...(options.seed.args ?? []), ...seedArgs,
@@ -86,12 +86,10 @@ export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHo
   } else {
     await runCli([process.execPath, "vexa", ...seedArgs]);
   }
-  options.onRoundTrip?.(1, performance.now() - started);
+  options.onFirstCompilation?.(performance.now() - started);
 
   for (let index = 1; index < outputPaths.length; index += 1) {
-    started = performance.now();
     await runGeneratedCompiler(outputPaths[index - 1]!, entryFile, outputPaths[index]!, outputDir);
-    options.onRoundTrip?.(index + 1, performance.now() - started);
   }
 
   const outputs = await Promise.all(outputPaths.map((outputPath) => readFile(outputPath)));
