@@ -6,14 +6,19 @@ Local checkpoint on 12 December 2026 with Go 1.25.5.
 
 | Workload | TypeScript time | Go time |
 | --- | ---: | ---: |
-| VexaScript compiler (transpile only) | 3.701 s | 1.513 s |
-| Collections example | 0.585 s | 0.006 s |
-| Hello World | 0.607 s | 0.006 s |
+| VexaScript compiler (transpile only) | 3.916 s | 1.226 s |
+| VexaScript compiler (with VexaScript checks) | 1.192 s (11 diagnostics) | 1.357 s (1701 diagnostics) |
+| Collections example (transpile only) | 0.565 s | 0.006 s |
+| Collections example (with VexaScript checks) | 0.566 s | 0.006 s |
+| Hello World (transpile only) | 0.501 s | 0.005 s |
+| Hello World (with VexaScript checks) | 0.548 s | 0.005 s |
 
-Each workload runs with `--transpile-only`. Measurements include startup, parsing, semantic analysis for emission, and JavaScript output writes.
-The compiler row measures the first bundle. The TypeScript CLI starts via tsx in this row.
-The example and Hello World rows are medians of five fresh processes per implementation. The TypeScript CLI runs as bundled JavaScript for these two rows.
-Both implementations' bundles are compared byte for byte.
+Transpile-only rows use `--transpile-only`. Checked rows omit that option and use each implementation's VexaScript checker.
+Measurements include startup, parsing, semantic analysis, and JavaScript output on successful builds.
+The compiler rows time one invocation per implementation. The TypeScript CLI starts via tsx. The checked compiler uses a VexaScript entrypoint that imports the compiler's TypeScript sources.
+A diagnostic count marks a timed rejection before emission.
+The Collections and Hello World rows use the median of five fresh processes per mode and implementation. The TypeScript CLI runs as bundled JavaScript for these workloads.
+Successful benchmark bundles for the same entrypoint are compared byte for byte across implementations and modes.
 
 ## Self-hosting verification
 

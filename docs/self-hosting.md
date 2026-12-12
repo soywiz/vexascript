@@ -69,7 +69,13 @@ smoke sample and emits the expected Monaco syntax. The native Go seed also
 executes both checks on its first generated compiler. CI also requires byte
 equality between that first compiler and the TypeScript compiler.
 
-The workflow publishes a side-by-side table for the first compiler bundle, the
-Collections example and Hello World. Each timed build uses `--transpile-only`
-and includes the semantic analysis needed to emit JavaScript. It reports subsequent
-JavaScript generations under the fixed-point checks.
+The workflow publishes TypeScript and Go times side by side for the compiler,
+the Collections example and Hello World. Each workload has a row for
+`--transpile-only` and a row with VexaScript checks enabled. The checked
+compiler uses a VexaScript entrypoint importing the compiler's TypeScript
+sources, which selects the VexaScript checker in both CLIs. A diagnostic count
+in a timing cell marks rejection before JavaScript emission.
+
+Each sample cell is the median of five fresh CLI processes. CI compares
+successful bundles for the same entrypoint across implementations and modes.
+Subsequent JavaScript generations are reported under the fixed-point checks.

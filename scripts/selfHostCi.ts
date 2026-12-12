@@ -1,8 +1,9 @@
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { arch, cpus, platform, release } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { usesExternalTypeScriptCheck } from "../cli/cliShared";
 import { runCommandCapture } from "../cli/io";
 import { selfHostCompiler, type CompilerSeed } from "../cli/selfHost";
 
@@ -12,16 +13,25 @@ export interface SelfHostCiStage {
   detail: string;
 }
 
+interface CompilationMeasurement {
+  milliseconds: number;
+  diagnostics?: number;
+}
+
 interface CompilationTiming {
   workload: string;
-  typescript?: number;
-  go?: number;
+  typescript?: CompilationMeasurement;
+  go?: CompilationMeasurement;
 }
 
 type CompilerBackend = "typescript" | "go";
+type BackendMeasurements = Partial<Record<CompilerBackend, CompilationMeasurement>>;
+type BenchmarkCompiler = { backend: CompilerBackend; seed: CompilerSeed };
 
-function elapsedTime(milliseconds: number | undefined): string {
-  return milliseconds === undefined ? "—" : (milliseconds / 1000).toFixed(3) + " s";
+function elapsedTime(measurement: CompilationMeasurement | undefined): string {
+  if (!measurement) return "—";
+  const elapsed = (measurement.milliseconds / 1000).toFixed(3) + " s";
+  return measurement.diagnostics ? `${elapsed} (${measurement.diagnostics} diagnostics)` : elapsed;
 }
 
 export function renderSelfHostSummary(
@@ -41,10 +51,12 @@ export function renderSelfHostSummary(
       "| " + workload + " | " + elapsedTime(typescript) + " | " + elapsedTime(go) + " |"
     ),
     "",
-    "Each workload runs with `--transpile-only`. Measurements include startup, parsing, semantic analysis for emission, and JavaScript output writes.",
-    "The compiler row measures the first bundle. The TypeScript CLI starts via tsx in this row.",
-    "The example and Hello World rows are medians of five fresh processes per implementation. The TypeScript CLI runs as bundled JavaScript for these two rows.",
-    "Both implementations' bundles are compared byte for byte.",
+    "Transpile-only rows use `--transpile-only`. Checked rows omit that option and use each implementation's VexaScript checker.",
+    "Measurements include startup, parsing, semantic analysis, and JavaScript output on successful builds.",
+    "The compiler rows time one invocation per implementation. The TypeScript CLI starts via tsx. The checked compiler uses a VexaScript entrypoint that imports the compiler's TypeScript sources.",
+    "A diagnostic count marks a timed rejection before emission.",
+    "The Collections and Hello World rows use the median of five fresh processes per mode and implementation. The TypeScript CLI runs as bundled JavaScript for these workloads.",
+    "Successful benchmark bundles for the same entrypoint are compared byte for byte across implementations and modes.",
     "",
     "## Self-hosting verification",
     "",
@@ -59,37 +71,55 @@ export function renderSelfHostSummary(
 
 async function benchmarkBundle(
   input: string,
-  cwd: string,
-  compilers: readonly { backend: CompilerBackend; seed: CompilerSeed }[],
-): Promise<Partial<Record<CompilerBackend, number>>> {
-  await mkdir(cwd, { recursive: true });
-  const output = join(cwd, "benchmark.mjs");
-  const args = ["bundle", input, "--transpile-only", "--platform", "node", "--out", output];
-  const times = compilers.map(() => [] as number[]);
-  let expected: Buffer | undefined;
-  for (let iteration = 0; iteration < 5; iteration += 1) {
+  directory: string,
+  compilers: readonly BenchmarkCompiler[],
+  options: {
+    transpileOnly: boolean;
+    cwd?: string;
+    runs?: number;
+    reportDiagnostics?: boolean;
+    expected?: Buffer;
+  },
+): Promise<{ measurements: BackendMeasurements; bundle: Buffer | undefined }> {
+  if (usesExternalTypeScriptCheck(input, !options.transpileOnly)) {
+    throw new Error("Checked benchmarks require an entrypoint that uses the VexaScript checker");
+  }
+  await mkdir(directory, { recursive: true });
+  const output = join(directory, "benchmark.mjs");
+  const args = ["bundle", input, "--platform", "node", "--out", output];
+  if (options.transpileOnly) args.push("--transpile-only");
+  const times = compilers.map(() => [] as CompilationMeasurement[]);
+  let bundle = options.expected;
+  for (let iteration = 0; iteration < (options.runs ?? 5); iteration += 1) {
     for (let offset = 0; offset < compilers.length; offset += 1) {
       const index = (iteration + offset) % compilers.length;
       const { backend, seed } = compilers[index]!;
       await rm(output, { force: true });
       const started = performance.now();
-      const command = await runCommandCapture(seed.command, [...(seed.args ?? []), ...args], { cwd });
-      const elapsed = performance.now() - started;
+      const command = await runCommandCapture(seed.command, [...(seed.args ?? []), ...args], { cwd: options.cwd ?? directory });
+      const milliseconds = performance.now() - started;
       if (command.code !== 0) {
-        throw new Error(backend + " failed to compile " + input + "\n" + command.stderr);
+        const codes = [...command.stderr.matchAll(/^.+ - error (MYL\d{4}):/gm)].map((match) => match[1]!);
+        if (options.reportDiagnostics && command.code === 1 && codes.length > 0 &&
+            codes.every((code) => code.startsWith("MYL2")) && /\nCompilation failed for [^\n]+\s*$/.test(command.stderr)) {
+          times[index]!.push({ milliseconds, diagnostics: codes.length });
+          continue;
+        }
+        throw new Error(backend + " failed to compile " + input + "\n" + (command.stderr || command.stdout));
       }
       const bytes = await readFile(output);
-      expected ??= bytes;
-      if (!bytes.equals(expected)) {
+      bundle ??= bytes;
+      if (!bytes.equals(bundle)) {
         throw new Error(backend + " emitted a different benchmark bundle for " + input);
       }
-      times[index]!.push(elapsed);
+      times[index]!.push({ milliseconds });
     }
   }
-  return Object.fromEntries(compilers.map(({ backend }, index) => {
-    const sorted = times[index]!.sort((a, b) => a - b);
+  const measurements = Object.fromEntries(compilers.map(({ backend }, index) => {
+    const sorted = times[index]!.sort((a, b) => a.milliseconds - b.milliseconds);
     return [backend, sorted[Math.floor(sorted.length / 2)]!];
   }));
+  return { measurements, bundle };
 }
 
 async function verifySample(compiler: string, cwd: string): Promise<void> {
@@ -130,10 +160,18 @@ async function main(): Promise<void> {
   const stages: SelfHostCiStage[] = [];
   const failures: Error[] = [];
   const compilerTiming: CompilationTiming = { workload: "VexaScript compiler (transpile only)" };
-  const workloads: Array<CompilationTiming & { path: string }> = [
+  const checkedCompiler: CompilationTiming = { workload: "VexaScript compiler (with VexaScript checks)" };
+  const workloads = [
     { workload: "Collections example", path: resolve("samples", "collections", "main.vx") },
     { workload: "Hello World", path: resolve("testFixtures", "hello-world.vx") },
-  ];
+  ].map(({ workload, path }) => ({
+    path,
+    modes: [
+      { transpileOnly: true, timing: { workload: workload + " (transpile only)" } },
+      { transpileOnly: false, timing: { workload: workload + " (with VexaScript checks)" } },
+    ],
+  }));
+  const timings = [compilerTiming, checkedCompiler, ...workloads.flatMap(({ modes }) => modes.map(({ timing }) => timing))];
   async function record<T>(
     name: string,
     operation: () => Promise<T>,
@@ -191,8 +229,8 @@ async function main(): Promise<void> {
           roundTrips: 3,
           seed,
           onFirstCompilation(elapsedMilliseconds) {
-            if (name === "typescript") compilerTiming.typescript = elapsedMilliseconds;
-            if (name === "native-go") compilerTiming.go = elapsedMilliseconds;
+            if (name === "typescript") compilerTiming.typescript = { milliseconds: elapsedMilliseconds };
+            if (name === "native-go") compilerTiming.go = { milliseconds: elapsedMilliseconds };
           },
         });
         if (typeScriptHash && generated.sha256 !== typeScriptHash) {
@@ -226,22 +264,40 @@ async function main(): Promise<void> {
       }
     }
     if (typeScriptCompiler) {
-      const compilers: Array<{ backend: CompilerBackend; seed: CompilerSeed }> = [{
+      const sourceCompilers: BenchmarkCompiler[] = [{ backend: "typescript", seed: typeScriptSeed }];
+      if (nativeGo) sourceCompilers.push({ backend: "go", seed: { command: resolve(nativeGo) } });
+      const checked = await record(checkedCompiler.workload + " benchmark", async () => {
+        const entry = join(temporary, "checked-compiler.vx");
+        const compilerPath = relative(temporary, resolve("cli", "cli-bin.ts")).split(sep).join("/");
+        await writeFile(entry, `import ${JSON.stringify(compilerPath)}\n`);
+        return benchmarkBundle(entry, join(temporary, "checked-compiler"), sourceCompilers, {
+          transpileOnly: false, cwd: process.cwd(), runs: 1, reportDiagnostics: true,
+        });
+      }, () => "");
+      if (checked) Object.assign(checkedCompiler, checked.measurements);
+
+      const compilers: BenchmarkCompiler[] = [{
         backend: "typescript",
         seed: { command: process.execPath, args: [typeScriptCompiler] },
       }];
       if (nativeGo) compilers.push({ backend: "go", seed: { command: resolve(nativeGo) } });
       for (const [index, workload] of workloads.entries()) {
-        const results = await record(workload.workload + " benchmark", () =>
-          benchmarkBundle(workload.path, join(temporary, "benchmark-" + index), compilers),
-        () => "");
-        if (results) Object.assign(workload, results);
+        let expected: Buffer | undefined;
+        for (const { transpileOnly, timing } of workload.modes) {
+          const results = await record(timing.workload + " benchmark", () =>
+            benchmarkBundle(workload.path, join(temporary, "benchmark-" + index), compilers, { transpileOnly, expected }),
+          () => "");
+          if (results) {
+            Object.assign(timing, results.measurements);
+            expected ??= results.bundle;
+          }
+        }
       }
     }
   } finally {
     const runner = (process.env["RUNNER_OS"] ?? platform()) + " " + arch() + " (" + release() +
       ", " + (cpus()[0]?.model ?? "unknown CPU") + ", Node " + process.version + ")";
-    const summary = renderSelfHostSummary(stages, runner, [compilerTiming, ...workloads]);
+    const summary = renderSelfHostSummary(stages, runner, timings);
     console.log(summary);
     if (values.report) await writeFile(values.report, summary);
     const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
