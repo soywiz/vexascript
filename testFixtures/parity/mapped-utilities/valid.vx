@@ -1,0 +1,9 @@
+type User = { id: int, name?: string }
+type Frozen = Readonly<User>
+type Complete = Required<Frozen>
+type PartialUser = Partial<User>
+val initial: PartialUser = {}
+val exact: Complete = { id: 1i, name: "Ada" }
+val copied: { id: int, name: string } = exact
+val frozen: Frozen = { id: 2i }
+console.log(initial.id, copied.name, frozen.id)

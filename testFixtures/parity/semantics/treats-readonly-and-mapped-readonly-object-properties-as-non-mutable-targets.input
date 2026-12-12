@@ -1,0 +1,14 @@
+type User = { id: int, name?: string }
+type FrozenUser = Readonly<User>
+type Freeze<T> = { readonly [K in keyof T]: T[K] }
+type FrozenViaMapped = Freeze<User>
+type MutableAgain = { -readonly [K in keyof FrozenViaMapped]-?: FrozenViaMapped[K] }
+
+let frozenUser: FrozenUser = { id: 1i, name: "Ada" }
+let frozenViaMapped: FrozenViaMapped = { id: 2i }
+let mutableAgain: MutableAgain = { id: 3i, name: "Grace" }
+let exactUser: { id: int, name: string } = mutableAgain
+
+frozenUser.id = 2i
+frozenViaMapped["id"] = 4i
+mutableAgain.id = 5i

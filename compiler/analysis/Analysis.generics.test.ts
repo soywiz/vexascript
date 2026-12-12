@@ -631,23 +631,8 @@ describe("Analysis", () => {
     ]);
   });
 
-  it("treats Readonly and mapped readonly object properties as non-mutable targets", () => {
-    const source = dedent`
-      type User = { id: int, name?: string }
-      type FrozenUser = Readonly<User>
-      type Freeze<T> = { readonly [K in keyof T]: T[K] }
-      type FrozenViaMapped = Freeze<User>
-      type MutableAgain = { -readonly [K in keyof FrozenViaMapped]-?: FrozenViaMapped[K] }
-
-      let frozenUser: FrozenUser = { id: 1i, name: "Ada" }
-      let frozenViaMapped: FrozenViaMapped = { id: 2i }
-      let mutableAgain: MutableAgain = { id: 3i, name: "Grace" }
-      let exactUser: { id: int, name: string } = mutableAgain
-
-      frozenUser.id = 2i
-      frozenViaMapped["id"] = 4i
-      mutableAgain.id = 5i
-    `;
+  it("treats Readonly and mapped readonly object properties as non-mutable targets", async () => {
+    const source = await readSemanticFixtureSource("treats-readonly-and-mapped-readonly-object-properties-as-non-mutable-targets");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -686,26 +671,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves mapped aliases that remap, filter, and concretize keys", () => {
-    const source = dedent`
-      interface Person {
-        name: string
-        age: int
-      }
-      interface MaybePerson {
-        name?: string
-      }
-      type Labels<T> = { [K in keyof T as \`label_\${K}\`]: T[K] }
-      type WithoutName<T> = { [K in keyof T as Exclude<K, "name">]: T[K] }
-      type Concrete<T> = { [K in keyof T as K]-?: T[K] }
-
-      let labels: Labels<Person> = { label_name: "Ada", label_age: 1i }
-      let labelName: string = labels.label_name
-      let onlyAge: WithoutName<Person> = { age: 1i }
-      let age: int = onlyAge.age
-      let concrete: Concrete<MaybePerson> = { name: "Ada" }
-      let concreteName: string = concrete.name
-    `;
+  it("resolves mapped aliases that remap, filter, and concretize keys", async () => {
+    const source = await readSemanticFixtureSource("resolves-mapped-aliases-that-remap-filter-and-concretize-keys");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2252,13 +2219,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("treats unknown as the identity element in object intersections", () => {
-    const source = dedent`
-      type DirectOptions = unknown & { message?: string }
-      const directOptions: DirectOptions = { message: "Expected an even number" }
-      type Options = Partial<unknown & { message?: string }>
-      const options: Options = { message: "Expected an even number" }
-    `;
+  it("treats unknown as the identity element in object intersections", async () => {
+    const source = await readSemanticFixtureSource("treats-unknown-as-the-identity-element-in-object-intersections");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
 

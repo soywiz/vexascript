@@ -32,6 +32,8 @@ The Go CLI handles C-style loops, typed brace lambdas, exceptions, and deferred 
 
 Both implementations use the ECMAScript declarations in `compiler/runtime/es2025.d.ts`. Go uses these declarations to recognize runtime globals and lower constructor-only calls with `new`.
 
+Go reads the shared definitions of `Partial`, `Required` and `Readonly`. The mapped-type fixtures cover inherited property modifiers, modifier removal, and diagnostic ranges for writes to readonly properties.
+
 Class analysis resolves unqualified static references and accepts getters and ambient class declarations. Ambient declarations make external constructors visible to analysis and emit no runtime class. The Go emitter also handles method declarations in object literals.
 
 Command help is recorded in `cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.

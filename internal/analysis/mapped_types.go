@@ -114,6 +114,7 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	}
 	body := strings.TrimSpace(name[1 : len(name)-1])
 	readonly := strings.HasPrefix(body, "readonly ") || strings.HasPrefix(body, "+readonly ")
+	removeReadonly := strings.HasPrefix(body, "-readonly ")
 	for _, modifier := range []string{"-readonly ", "+readonly ", "readonly "} {
 		body = strings.TrimPrefix(body, modifier)
 	}
@@ -139,6 +140,10 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	}
 	value = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), ","))
 	shape := &typeShape{}
+	var sourceShape *typeShape
+	if source, homomorphic := strings.CutPrefix(domain, "keyof "); homomorphic {
+		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
+	}
 	keys := s.resolveAlias(domain, seen)
 	if keys == "never" {
 		return shape, true
@@ -159,9 +164,30 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 				return nil, false
 			}
 		}
+		member := typeMember{name: value, scope: origin}
+		optional := modifier == "?" || modifier == "+?"
+		readOnlyMember := readonly
+		if sourceShape != nil {
+			if field, found := sourceShape.field(key); found {
+				optional = optional || modifier == "" && field.optional
+				readOnlyMember = readOnlyMember || !removeReadonly && field.readonly
+			}
+		}
+		if modifier == "-?" {
+			resolved := strings.TrimSuffix(member.resolvedName(seen), "?")
+			var present []string
+			for _, alternative := range splitTypeList(unparenthesizedType(resolved), '|') {
+				if keepsNonNullish(alternative) {
+					present = append(present, alternative)
+				}
+			}
+			if len(present) == 0 {
+				present = append(present, "never")
+			}
+			member.name = strings.Join(present, " | ")
+		}
 		shape.fields = append(shape.fields, typeField{
-			name: name, optional: modifier == "?" || modifier == "+?",
-			member: typeMember{name: value, scope: origin}, readonly: readonly,
+			name: name, optional: optional, member: member, readonly: readOnlyMember,
 		})
 	}
 	return shape, true

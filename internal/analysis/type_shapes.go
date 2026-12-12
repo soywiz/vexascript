@@ -230,6 +230,22 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 		return true
 	}
+	if strings.HasPrefix(from, "{") && strings.HasPrefix(to, "{") {
+		if left, leftShape := objectShape(from, source); leftShape {
+			if right, rightShape := objectShape(to, target); rightShape {
+				if records == nil {
+					records = make(map[recordComparison]bool)
+				}
+				comparison := recordComparison{typeMember{name: from, scope: source}, typeMember{name: to, scope: target}}
+				if records[comparison] {
+					return true
+				}
+				records[comparison] = true
+				defer delete(records, comparison)
+				return r.assignableObjectFields(left, right, records)
+			}
+		}
+	}
 	targetMember := typeMember{name: to, scope: target}
 	if record, known := recordTypeOf(targetMember); known {
 		if conditional, ok := expression.(*syntax.Conditional); ok {
@@ -289,6 +305,22 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		return true
 	}
 	return false
+}
+
+func (r *Result) assignableObjectFields(source, target *typeShape, records map[recordComparison]bool) bool {
+	for _, expected := range target.fields {
+		actual, exists := source.field(expected.name)
+		if !exists {
+			if expected.optional {
+				continue
+			}
+			return false
+		}
+		if !r.recordValueAssignable(actual.readType(), expected.readType(), records) {
+			return false
+		}
+	}
+	return true
 }
 
 func numberLiteralValue(expression syntax.Node) (float64, bool) {

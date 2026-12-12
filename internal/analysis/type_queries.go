@@ -194,14 +194,21 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 }
 
 func (shape *typeShape) at(index string) (typeMember, bool) {
+	if field, found := shape.field(index); found {
+		return field.readType(), true
+	}
+	return typeMember{}, false
+}
+
+func (shape *typeShape) field(index string) (typeField, bool) {
 	key := propertyKey(index)
 	for i := len(shape.fields) - 1; i >= 0; i-- {
 		field := shape.fields[i]
 		if propertyKey(field.name) == key {
-			return field.readType(), true
+			return field, true
 		}
 	}
-	return typeMember{}, false
+	return typeField{}, false
 }
 
 func (field typeField) readType() typeMember {

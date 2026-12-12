@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:12:12 - error MYL2000: Cannot assign to readonly member 'id'
+12 frozenUser.id = 2i
+              ~~
+@WORK@/invalid.vx:13:17 - error MYL2000: Cannot assign to readonly member 'id'
+13 frozenViaMapped["id"] = 4i
+                   ~~~~
+Compilation failed for @WORK@/invalid.vx
