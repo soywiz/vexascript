@@ -1,11 +1,19 @@
 package syntax
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
 
 func (p *parser) annotation() *Identifier {
 	if !p.take(":") {
 		return nil
 	}
+	return p.typeAnnotation()
+}
+
+func (p *parser) typeAnnotation() *Identifier {
 	start := p.position()
 	text := p.typeText()
 	return &Identifier{p.location(IdentifierKind, start), text}
@@ -19,6 +27,28 @@ func (p *parser) typeText() string {
 	switch {
 	case p.take("{"):
 		text = p.objectType()
+	case p.take("typeof"):
+		text = "typeof " + p.identifier().Name
+		for p.take(".") {
+			text += "." + p.identifier().Name
+		}
+	case p.take("["):
+		entries := make([]string, 0)
+		for !p.take("]") {
+			entries = append(entries, p.typeText())
+			if !p.take(",") {
+				p.expect("]")
+				break
+			}
+		}
+		text = "[" + strings.Join(entries, ", ") + "]"
+	case p.peek().Kind == lexer.String || p.peek().Kind == lexer.Number:
+		token := p.advance()
+		text = token.Value.String()
+		if token.Kind == lexer.String {
+			escaped, _ := token.Value.MarshalJSON()
+			text = string(escaped)
+		}
 	case p.take("("):
 		var parameters []string
 		for !p.take(")") {
@@ -71,10 +101,30 @@ func (p *parser) typeArguments() []string {
 	for {
 		arguments = append(arguments, p.typeText())
 		if !p.take(",") {
-			p.expect(">")
+			p.expectTypeClose()
 			return arguments
 		}
 	}
+}
+
+// Type arguments can close with a token lexed as a shift operator in expression contexts.
+func (p *parser) expectTypeClose() {
+	if p.is(">>") || p.is(">>>") {
+		current := p.peek()
+		first, remainder := current, current
+		first.Value = current.Value[:1]
+		first.Range.End = current.Range.Start
+		first.Range.End.Offset++
+		first.Range.End.Column++
+		remainder.Value = current.Value[1:]
+		remainder.Range.Start = first.Range.End
+		// A lookahead parser shares the original token slice.
+		tokens := make([]lexer.Token, 0, len(p.tokens)+1)
+		tokens = append(tokens, p.tokens[:p.index]...)
+		tokens = append(tokens, first, remainder)
+		p.tokens = append(tokens, p.tokens[p.index+1:]...)
+	}
+	p.expect(">")
 }
 
 func (p *parser) objectType() string {
@@ -86,9 +136,9 @@ func (p *parser) objectType() string {
 		}
 		p.expect(":")
 		entries = append(entries, name+": "+p.typeText())
-		if !p.take(";") && !p.take(",") {
-			p.expect("}")
-			break
+		if !p.take(";") && !p.take(",") && !p.is("}") &&
+			p.position().Line <= p.tokens[p.index-1].Range.End.Line {
+			p.fail("Expected a separator in object type")
 		}
 	}
 	if len(entries) == 0 {
@@ -122,7 +172,7 @@ func (p *parser) typeParameters() []*TypeParameter {
 		}
 		parameters = append(parameters, &TypeParameter{p.location(TypeParameterKind, start), name, constraint, defaultType})
 		if !p.take(",") {
-			p.expect(">")
+			p.expectTypeClose()
 			return parameters
 		}
 	}
@@ -135,7 +185,7 @@ func (p *parser) typeIdentifiers() []*Identifier {
 		text := p.typeText()
 		arguments = append(arguments, &Identifier{p.location(IdentifierKind, start), text})
 		if !p.take(",") {
-			p.expect(">")
+			p.expectTypeClose()
 			return arguments
 		}
 	}

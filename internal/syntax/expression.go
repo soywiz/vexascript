@@ -63,6 +63,14 @@ func (p *parser) expression(minimum int) Node {
 	}
 	for !p.startsMatchArm() && (p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier) {
 		operator := p.value()
+		if minimum <= 2 && operator == "?" {
+			p.advance()
+			consequent := p.expression(1)
+			p.expect(":")
+			alternate := p.expression(1)
+			left = &Conditional{p.location(ConditionalExpression, start), left, consequent, alternate}
+			continue
+		}
 		if minimum <= 2 && operator == "as" {
 			p.advance()
 			typeStart := p.position()
@@ -120,10 +128,14 @@ type Conditional struct {
 func (p *parser) postfix(left Node, start lexer.Position) Node {
 	for !p.startsMatchArm() {
 		optional := p.take("?.")
+		var typeArguments []*Identifier
+		if p.is("<") {
+			typeArguments = p.callTypeArguments()
+		}
 		switch {
 		case p.take("("):
-			left = &Call{Callee: left, Args: p.elements(")", false), Optional: optional}
-			left.(*Call).Base = p.location(CallExpression, start)
+			args := p.elements(")", false)
+			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: args, TypeArguments: typeArguments, Optional: optional}
 		case p.take("["):
 			property := p.expression(1)
 			p.expect("]")
@@ -165,6 +177,25 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 	return left
 }
 
+func (p *parser) callTypeArguments() (arguments []*Identifier) {
+	probe := *p
+	probe.advance()
+	defer func() {
+		if failure := recover(); failure != nil {
+			if _, parseError := failure.(*Error); !parseError {
+				panic(failure)
+			}
+			arguments = nil
+		}
+	}()
+	arguments = probe.typeIdentifiers()
+	if !probe.is("(") {
+		return nil
+	}
+	p.index, p.tokens = probe.index, probe.tokens
+	return arguments
+}
+
 func (p *parser) elements(close string, holes bool) []Node {
 	elements := make([]Node, 0)
 	for !p.take(close) {
@@ -184,10 +215,21 @@ func (p *parser) elements(close string, holes bool) []Node {
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
+	case p.is("async") && p.hasAsyncArrow():
+		p.advance()
+		var parameters []*Parameter
+		if p.is("(") {
+			parameters = p.parameters()
+		} else {
+			name := p.identifier()
+			parameters = []*Parameter{{Base: p.location(FunctionParameter, name.Range.Start), Name: name}}
+		}
+		p.expect("=>")
+		return p.arrow(start, parameters, true)
 	case p.is("(") && p.hasArrowParameters():
 		parameters := p.parameters()
 		p.expect("=>")
-		return p.arrow(start, parameters)
+		return p.arrow(start, parameters, false)
 	case p.take("("):
 		value := p.expression(1)
 		if p.take(",") {
@@ -241,7 +283,7 @@ func (p *parser) primary() Node {
 			return &ReceiverLabel{p.location(IdentifierKind, start), "this", name.Name}
 		}
 		if p.take("=>") {
-			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}})
+			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}}, false)
 		}
 		return id
 	case lexer.Number:
@@ -295,12 +337,28 @@ func (p *parser) hasArrowParameters() bool {
 	return false
 }
 
-func (p *parser) arrow(start lexer.Position, parameters []*Parameter) *Arrow {
+func (p *parser) hasAsyncArrow() bool {
+	probe := *p
+	keyword := probe.advance()
+	if probe.position().Line != keyword.Range.End.Line {
+		return false
+	}
+	if probe.is("(") {
+		return probe.hasArrowParameters()
+	}
+	if probe.peek().Kind != lexer.Identifier {
+		return false
+	}
+	probe.advance()
+	return probe.is("=>")
+}
+
+func (p *parser) arrow(start lexer.Position, parameters []*Parameter, async bool) *Arrow {
 	var body Node
 	if p.is("{") {
 		body = p.block()
 	} else {
 		body = p.expression(1)
 	}
-	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, body, false}
+	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, async, body, false}
 }

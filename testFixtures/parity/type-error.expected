@@ -1,0 +1,7 @@
+@WORK@/type-error.input.vx:2:7 - error MYL2002: Type 'string' is not assignable to type 'int'
+2 const value: Count = "wrong"
+        ~~~~~
+@WORK@/type-error.input.vx:2:22 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'int'
+2 const value: Count = "wrong"
+                       ~~~~~~~
+Compilation failed for @WORK@/type-error.input.vx

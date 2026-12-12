@@ -219,6 +219,9 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			parameters = strings.Join(receiverNames, ", ")
 		}
 		text := "(" + parameters + ") => "
+		if n.Async {
+			text = "async " + text
+		}
 		switch body := n.Body.(type) {
 		case *syntax.Block:
 			text += e.statement(body)
@@ -399,6 +402,8 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 
 func (e emitter) statement(node syntax.Node) string {
 	switch n := node.(type) {
+	case *syntax.TypeAlias, *syntax.Interface:
+		return ""
 	case *syntax.Enum:
 		return e.enum(n)
 	case *syntax.Namespace:
@@ -438,7 +443,11 @@ func (e emitter) statement(node syntax.Node) string {
 		}
 		return prefix + "function " + n.RuntimeName() + "(" + parameters + ") " + e.statement(n.Body)
 	case *syntax.Export:
-		return "export " + e.statement(n.Declaration)
+		code := e.statement(n.Declaration)
+		if code == "" {
+			return ""
+		}
+		return "export " + code
 	case *syntax.Block:
 		if len(n.Body) == 0 {
 			return "{}"

@@ -1,0 +1,121 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Boxed"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "Box<T>[]"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Dictionary"
+      },
+      "members": [
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "get"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "K"
+              },
+              "name": {
+                "kind": 8,
+                "name": "key"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "V"
+          }
+        },
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "keys"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "K[]"
+          }
+        }
+      ],
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "K"
+          }
+        },
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "V"
+          }
+        }
+      ],
+      "extendsTypes": [
+        {
+          "kind": 8,
+          "name": "Iterable<K>"
+        },
+        {
+          "kind": 8,
+          "name": "Serializable"
+        }
+      ]
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "MyInterface"
+      },
+      "members": []
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Combined"
+      },
+      "members": [],
+      "extendsTypes": [
+        {
+          "kind": 8,
+          "name": "Readable"
+        },
+        {
+          "kind": 8,
+          "name": "Writable"
+        }
+      ]
+    }
+  ]
+}

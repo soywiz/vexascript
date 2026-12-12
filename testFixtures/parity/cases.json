@@ -41,5 +41,9 @@
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},
     {"source": "package-run/packages/fixture-esm", "destination": "app/node_modules/fixture-esm"}
   ]},
+  {"name": "type-ast", "args": ["ast", "type-ast.input.vx"]},
+  {"name": "type-error", "args": ["build", "type-error.input.vx", "--out", "types.js"], "setup": ["type-error.input.vx"], "exitCode": 1},
+  {"name": "types-build", "args": ["build", "types.input.vx", "--out", "types.js"], "setup": ["types.input.vx"], "files": {"types.js": "types.js.expected", "types.js.map": "types.map.expected"}, "timing": true},
+  {"name": "types-run", "args": ["run", "types.input.vx"]},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
 ]

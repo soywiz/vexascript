@@ -147,7 +147,9 @@ func moduleCode(module *modulegraph.Module, options Options) (string, []string) 
 			declaration = export.Declaration
 			explicit = true
 		}
-		body = append(body, e.statement(declaration))
+		if code := e.statement(declaration); code != "" {
+			body = append(body, code)
+		}
 		for _, name := range runtimeExportNames(declaration) {
 			if explicit {
 				exported = append(exported, name)

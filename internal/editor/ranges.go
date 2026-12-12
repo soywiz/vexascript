@@ -35,7 +35,7 @@ func (d *Document) FoldingRanges() []FoldingRange {
 	syntax.Walk(d.Program, func(node syntax.Node) {
 		loc := node.Location()
 		switch node.(type) {
-		case *syntax.Array, *syntax.Block, *syntax.Class, *syntax.JSX, *syntax.Fragment, *syntax.Object:
+		case *syntax.Array, *syntax.Block, *syntax.Class, *syntax.Interface, *syntax.JSX, *syntax.Fragment, *syntax.Object:
 			appendRange(loc, "region")
 		}
 		for _, comment := range comments[loc.Start.Offset] {

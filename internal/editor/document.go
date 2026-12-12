@@ -173,6 +173,10 @@ func (d *Document) Symbols() []DocumentSymbol {
 				}
 			}
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 5, LSPRange(n), LSPRange(n.Name), &children})
+		case *syntax.Interface:
+			symbols = append(symbols, DocumentSymbol{n.Name.Name, 11, LSPRange(n), LSPRange(n.Name), nil})
+		case *syntax.TypeAlias:
+			symbols = append(symbols, DocumentSymbol{n.Name.Name, 11, LSPRange(n), LSPRange(n.Name), nil})
 		case *syntax.Variable:
 			for _, name := range syntax.BindingIdentifiers(n.Name) {
 				symbols = append(symbols, DocumentSymbol{name.Name, 13, LSPRange(n), LSPRange(name), nil})

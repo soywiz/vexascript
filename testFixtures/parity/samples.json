@@ -1,18 +1,25 @@
 [
+  "d3",
   "date-fns",
   "drizzle",
   "effect",
+  "hono",
   "json-text-import",
   "jsx-blocks",
+  "kysely",
   "minimist",
   "moment",
   "preact",
   "react",
+  "react-hook-form",
   "react-query",
   "react-router",
   "rxjs",
+  "tanstack-table",
+  "trpc",
   "viem",
   "virtual-dom",
   "vite",
-  "xstate"
+  "xstate",
+  "zustand"
 ]

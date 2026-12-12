@@ -58,8 +58,9 @@ type Result struct {
 }
 
 type scope struct {
-	parent *scope
-	names  map[string]*Binding
+	parent  *scope
+	names   map[string]*Binding
+	aliases map[string]string
 }
 
 func (s *scope) child() *scope {
@@ -74,6 +75,44 @@ func (s *scope) lookup(name string) *Binding {
 		s = s.parent
 	}
 	return nil
+}
+
+func (s *scope) defineType(name, target string) {
+	if s.aliases == nil {
+		s.aliases = make(map[string]string)
+	}
+	s.aliases[name] = target
+}
+
+func (s *scope) resolveType(name string) string {
+	if element, array := strings.CutSuffix(name, "[]"); array {
+		return s.resolveType(element) + "[]"
+	}
+	type typeReference struct {
+		scope *scope
+		name  string
+	}
+	seen := make(map[typeReference]bool)
+	for current := s; current != nil; {
+		if target, exists := current.aliases[name]; exists {
+			reference := typeReference{current, name}
+			if seen[reference] {
+				return "any"
+			}
+			seen[reference] = true
+			name = target
+		} else {
+			current = current.parent
+		}
+	}
+	return name
+}
+
+func (s *scope) annotationType(annotation *syntax.Identifier, fallback string) string {
+	if annotation == nil {
+		return fallback
+	}
+	return s.resolveType(annotation.Name)
 }
 
 func Analyze(program *syntax.Program, options Options) *Result {
@@ -159,6 +198,18 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 }
 
 func (r *Result) statements(body []syntax.Node, s *scope) {
+	for _, statement := range body {
+		switch node := declaration(statement).(type) {
+		case *syntax.TypeAlias:
+			if len(node.TypeParameters) == 0 {
+				s.defineType(node.Name.Name, node.TargetType.Name)
+			}
+		case *syntax.Interface:
+			if len(node.TypeParameters) == 0 {
+				s.defineType(node.Name.Name, "object")
+			}
+		}
+	}
 	// Function declarations are visible throughout their lexical scope.
 	for _, node := range body {
 		switch statement := declaration(node).(type) {
@@ -169,7 +220,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			if statement.ReceiverType != nil {
 				r.registerFunctionExtension(statement)
 			} else {
-				r.bind(s, statement.Name, statement, "function", typeName(statement.ReturnType, "any"))
+				r.bind(s, statement.Name, statement, "function", s.annotationType(statement.ReturnType, "any"))
 			}
 		}
 	}
@@ -229,7 +280,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			return
 		}
 		inferred := r.expression(node.Initializer, s)
-		chosen := typeName(node.TypeAnnotation, inferred)
+		chosen := s.annotationType(node.TypeAnnotation, inferred)
 		if node.TypeAnnotation != nil && node.Initializer != nil && !assignable(inferred, chosen) {
 			r.addIssue(node.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, chosen)
 			if literal, ok := node.Initializer.(*syntax.Literal); ok {
@@ -292,7 +343,7 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 		}
 	case *syntax.BindingItem:
 		r.expression(n.Initializer, s)
-		r.bindPattern(n.Name, declaration, s, kind, typeName(n.TypeAnnotation, valueType))
+		r.bindPattern(n.Name, declaration, s, kind, s.annotationType(n.TypeAnnotation, valueType))
 	}
 }
 
@@ -300,7 +351,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *
 	local := parent.child()
 	for _, parameter := range parameters {
 		valueType := r.expression(parameter.DefaultValue, local)
-		r.bindPattern(parameter.Name, parameter, local, "parameter", typeName(parameter.TypeAnnotation, valueType))
+		r.bindPattern(parameter.Name, parameter, local, "parameter", local.annotationType(parameter.TypeAnnotation, valueType))
 	}
 	return local
 }
@@ -312,6 +363,11 @@ func (r *Result) addIssue(node syntax.Node, code, format string, args ...any) {
 func numeric(t string) bool { return t == "int" || t == "number" }
 
 func assignable(from, to string) bool {
+	if fromElement, fromArray := strings.CutSuffix(from, "[]"); fromArray {
+		if toElement, toArray := strings.CutSuffix(to, "[]"); toArray {
+			return assignable(fromElement, toElement)
+		}
+	}
 	return from == "any" || to == "any" || to == "unknown" || from == to ||
 		from == "int" && to == "number" || from == "object" && strings.HasPrefix(to, "{")
 }
@@ -511,7 +567,7 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		valueType = r.expression(node.Argument, s)
 	case *syntax.Assertion:
 		valueType = r.expression(node.Expression, s)
-		asserted := typeName(node.TypeAnnotation, valueType)
+		asserted := s.annotationType(node.TypeAnnotation, valueType)
 		if asserted != "const" {
 			if !assignable(valueType, asserted) && !assignable(asserted, valueType) {
 				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)

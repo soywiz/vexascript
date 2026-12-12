@@ -119,6 +119,10 @@ func (p *parser) statement() Node {
 		return p.importStatement()
 	case p.is("class"):
 		return p.classStatement()
+	case p.take("type"):
+		return p.typeAlias(start)
+	case p.take("interface"):
+		return p.interfaceStatement(start)
 	case p.is("namespace"):
 		return p.namespaceStatement()
 	case p.is("enum"):
@@ -164,7 +168,7 @@ func (p *parser) statement() Node {
 	case p.take("export"):
 		declaration := p.statement()
 		switch declaration.(type) {
-		case *Variable, *Function, *Class, *Namespace, *Enum:
+		case *Variable, *Function, *Class, *Namespace, *Enum, *TypeAlias, *Interface:
 			return &Export{p.location(ExportStatement, start), declaration}
 		default:
 			p.fail("Unsupported export declaration")

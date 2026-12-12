@@ -58,9 +58,13 @@ const (
 	ClassMethodMember                Kind = 56
 	ClassPrimaryConstructorParameter Kind = 58
 	ClassStatement                   Kind = 60
-	NamespaceStatement               Kind = 64
-	EnumMember                       Kind = 65
-	EnumStatement                    Kind = 66
+	InterfacePropertyMember          Kind = 61
+	InterfaceMethodMember            Kind = 62
+	InterfaceStatement               Kind = 63
+	TypeAliasStatement               Kind = 64
+	NamespaceStatement               Kind = 65
+	EnumMember                       Kind = 66
+	EnumStatement                    Kind = 67
 	ExpressionStatement              Kind = 68
 	EmptyStatement                   Kind = 69
 	BlockStatement                   Kind = 71
@@ -168,15 +172,17 @@ type PropertyReference struct {
 
 type Call struct {
 	Base
-	Callee                 Node   `json:"callee"`
-	Args                   []Node `json:"args"`
-	Optional               bool   `json:"optional,omitempty"`
-	ReceiverBlockShorthand bool   `json:"receiverBlockShorthand,omitempty"`
+	Callee                 Node          `json:"callee"`
+	Args                   []Node        `json:"args"`
+	TypeArguments          []*Identifier `json:"typeArguments,omitempty"`
+	Optional               bool          `json:"optional,omitempty"`
+	ReceiverBlockShorthand bool          `json:"receiverBlockShorthand,omitempty"`
 }
 
 type Arrow struct {
 	Base
 	Parameters        []*Parameter `json:"parameters"`
+	Async             bool         `json:"async,omitempty"`
 	Body              Node         `json:"body"`
 	ImplicitParameter bool         `json:"-"`
 }

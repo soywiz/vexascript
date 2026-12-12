@@ -1,0 +1,4 @@
+type Boxed<T> = Box<T>[]
+interface Dictionary<K, V> extends Iterable<K>, Serializable { get(key: K): V; keys: K[] }
+interface MyInterface
+interface Combined extends Readable, Writable
