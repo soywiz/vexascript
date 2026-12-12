@@ -6,15 +6,6 @@ import { tokenizeReader } from "./tokenizer";
 import type { ClassStatement } from "compiler/ast/ast";
 
 describe("parseStatement", () => {
-    it("parses debugger and empty statements", () => {
-        expect(parseStatement(tokenizeReader("debugger"))).toEqual({ kind: NodeKind.DebuggerStatement });
-        expect(parseStatement(tokenizeReader(";"))).toEqual({ kind: NodeKind.EmptyStatement });
-        expect(parseStatement(tokenizeReader("while (ready);"))).toEqual({
-            kind: NodeKind.WhileStatement,
-            condition: { kind: NodeKind.Identifier, name: "ready" },
-            body: { kind: NodeKind.EmptyStatement }
-        });
-    });
 
     it("parses multiple variable declarations separated by commas", () => {
         expect(parseStatement(tokenizeReader("val a = 10 * 2, lol = true"))).toEqual({
@@ -44,24 +35,6 @@ describe("parseStatement", () => {
                     initializer: { kind: NodeKind.BooleanLiteral, value: true }
                 }
             ]
-        });
-    });
-
-    it("parses a do-while statement with single-statement body", () => {
-        expect(parseStatement(tokenizeReader("do let x = 1 while (x + 1)"))).toEqual({
-            kind: NodeKind.DoWhileStatement,
-            body: {
-                kind: NodeKind.VarStatement,
-                declarationKind: "let",
-                name: { kind: NodeKind.Identifier, name: "x" },
-                initializer: { kind: NodeKind.IntLiteral, value: 1 }
-            },
-            condition: {
-                kind: NodeKind.BinaryExpression,
-                operator: "+",
-                left: { kind: NodeKind.Identifier, name: "x" },
-                right: { kind: NodeKind.IntLiteral, value: 1 }
-            }
         });
     });
 
@@ -645,84 +618,12 @@ describe("parseStatement", () => {
         ).toThrow("Expected '{' to start interface body");
     });
 
-    it("parses class statement without braces in vexa mode", () => {
-        expect(parseStatement(tokenizeReader("class Point"))).toEqual({
-            kind: NodeKind.ClassStatement,
-            name: { kind: NodeKind.Identifier, name: "Point" },
-            members: []
-        });
-
-        expect(parseStatement(tokenizeReader("class Point(val x: number, val y: number)"))).toEqual({
-            kind: NodeKind.ClassStatement,
-            name: { kind: NodeKind.Identifier, name: "Point" },
-            primaryConstructorParameters: [
-                {
-                    kind: NodeKind.ClassPrimaryConstructorParameter,
-                    declarationKind: "val",
-                    name: { kind: NodeKind.Identifier, name: "x" },
-                    typeAnnotation: { kind: NodeKind.Identifier, name: "number" }
-                },
-                {
-                    kind: NodeKind.ClassPrimaryConstructorParameter,
-                    declarationKind: "val",
-                    name: { kind: NodeKind.Identifier, name: "y" },
-                    typeAnnotation: { kind: NodeKind.Identifier, name: "number" }
-                }
-            ],
-            members: []
-        });
-
-        expect(parseStatement(tokenizeReader("class Point(x: number, y: number)"))).toEqual({
-            kind: NodeKind.ClassStatement,
-            name: { kind: NodeKind.Identifier, name: "Point" },
-            primaryConstructorParameters: [
-                {
-                    kind: NodeKind.ClassPrimaryConstructorParameter,
-                    declarationKind: "const",
-                    name: { kind: NodeKind.Identifier, name: "x" },
-                    typeAnnotation: { kind: NodeKind.Identifier, name: "number" }
-                },
-                {
-                    kind: NodeKind.ClassPrimaryConstructorParameter,
-                    declarationKind: "const",
-                    name: { kind: NodeKind.Identifier, name: "y" },
-                    typeAnnotation: { kind: NodeKind.Identifier, name: "number" }
-                }
-            ],
-            members: []
-        });
-    });
-
     it("rejects class primary constructor syntax in typescript parser mode", () => {
         expect(() =>
             parseStatement(tokenizeReader("class Point(val x: number, val y: number) {}"), {
                 language: "typescript"
             })
         ).toThrow("Class primary constructor syntax is only available in VexaScript mode");
-    });
-
-    it("treats 'val' as identifier in typescript parser mode", () => {
-        expect(parseStatement(tokenizeReader("val = 1"), { language: "typescript" })).toEqual({
-            kind: NodeKind.ExprStatement,
-            expression: {
-                kind: NodeKind.AssignmentExpression,
-                operator: "=",
-                left: { kind: NodeKind.Identifier, name: "val" },
-                right: { kind: NodeKind.IntLiteral, value: 1 }
-            }
-        });
-    });
-
-    it("treats 'fun' as identifier in typescript parser mode", () => {
-        expect(parseStatement(tokenizeReader("fun = 1"), { language: "typescript" })).toEqual({
-            kind: NodeKind.ExprStatement,
-            expression: {
-                kind: NodeKind.AssignmentExpression,
-                operator: "=",
-                left: { kind: NodeKind.Identifier, name: "fun" },
-                right: { kind: NodeKind.IntLiteral, value: 1 }
-            }
-        });
     });
 
     it("parses additional ambient declaration forms", () => {
@@ -748,92 +649,6 @@ describe("parseStatement", () => {
                 }
             }
         ]);
-    });
-
-    it("parses string-named ambient external modules in typescript mode", () => {
-        expect(
-            parseStatement(tokenizeReader('declare module "pixi.js" { export = PIXI; }'), { language: "typescript" })
-        ).toEqual({
-            kind: NodeKind.NamespaceStatement,
-            declared: true,
-            declarationKind: "module",
-            externalModuleName: { kind: NodeKind.StringLiteral, value: "pixi.js" },
-            body: {
-                kind: NodeKind.BlockStatement,
-                body: [{
-                    kind: NodeKind.ExprStatement,
-                    expression: { kind: NodeKind.Identifier, name: "PIXI" }
-                }]
-            }
-        });
-    });
-
-    it("parses dotted ambient namespace bodies in typescript mode", () => {
-        expect(
-            parseStatement(tokenizeReader("declare namespace Company.Tools {\nexport interface Config { name: string }\nexport const version: string;\n}"), { language: "typescript" })
-        ).toEqual({
-            kind: NodeKind.NamespaceStatement,
-            declared: true,
-            declarationKind: "namespace",
-            names: [
-                { kind: NodeKind.Identifier, name: "Company" },
-                { kind: NodeKind.Identifier, name: "Tools" }
-            ],
-            body: {
-                kind: NodeKind.BlockStatement,
-                body: [
-                    {
-                        kind: NodeKind.ExportStatement,
-                        declaration: {
-                            kind: NodeKind.InterfaceStatement,
-                            declared: true,
-                            name: { kind: NodeKind.Identifier, name: "Config" },
-                            members: [{ kind: NodeKind.InterfacePropertyMember, name: { kind: NodeKind.Identifier, name: "name" }, typeAnnotation: { kind: NodeKind.Identifier, name: "string" } }]
-                        }
-                    },
-                    {
-                        kind: NodeKind.ExportStatement,
-                        declaration: {
-                            kind: NodeKind.VarStatement,
-                            declarationKind: "const",
-                            declared: true,
-                            name: { kind: NodeKind.Identifier, name: "version" },
-                            typeAnnotation: { kind: NodeKind.Identifier, name: "string" }
-                        }
-                    }
-                ]
-            }
-        });
-    });
-
-    it("parses declare global augmentations in typescript mode", () => {
-        expect(
-            parseStatement(tokenizeReader("declare global {\ninterface Iterator<T> {}\ndeclare var Iterator: IteratorConstructor\n}"), { language: "typescript" })
-        ).toEqual({
-            kind: NodeKind.NamespaceStatement,
-            declared: true,
-            globalAugmentation: true,
-            declarationKind: "namespace",
-            body: {
-                kind: NodeKind.BlockStatement,
-                body: [
-                    {
-                        kind: NodeKind.InterfaceStatement,
-                        declared: true,
-                        name: { kind: NodeKind.Identifier, name: "Iterator" },
-                        typeParameters: [{ kind: NodeKind.TypeParameter, name: { kind: NodeKind.Identifier, name: "T" } }],
-                        members: []
-                    },
-                    {
-                        kind: NodeKind.VarStatement,
-                        declared: true,
-                        declarationKind: "var",
-                        name: { kind: NodeKind.Identifier, name: "Iterator" },
-                        typeAnnotation: { kind: NodeKind.Identifier, name: "IteratorConstructor" }
-                    }
-                ]
-            }
-        });
     });
 
     it("rejects string-named namespaces in typescript mode", () => {
@@ -906,41 +721,6 @@ describe("parseStatement", () => {
                         }
                     ],
                     body: { kind: NodeKind.BlockStatement, body: [] }
-                }
-            ]
-        });
-    });
-
-    it("parses 'declare interface' with extends and members", () => {
-        expect(
-            parseStatement(
-                tokenizeReader(
-                    "declare interface Repo<T> extends Iterable<T> { find(id: int): T; items: T[] }"
-                )
-            )
-        ).toEqual({
-            kind: NodeKind.InterfaceStatement,
-            declared: true,
-            name: { kind: NodeKind.Identifier, name: "Repo" },
-            typeParameters: [{ kind: NodeKind.TypeParameter, name: { kind: NodeKind.Identifier, name: "T" } }],
-            extendsTypes: [{ kind: NodeKind.Identifier, name: "Iterable<T>" }],
-            members: [
-                {
-                    kind: NodeKind.InterfaceMethodMember,
-                    name: { kind: NodeKind.Identifier, name: "find" },
-                    parameters: [
-                        {
-                            kind: NodeKind.FunctionParameter,
-                            name: { kind: NodeKind.Identifier, name: "id" },
-                            typeAnnotation: { kind: NodeKind.Identifier, name: "int" }
-                        }
-                    ],
-                    returnType: { kind: NodeKind.Identifier, name: "T" }
-                },
-                {
-                    kind: NodeKind.InterfacePropertyMember,
-                    name: { kind: NodeKind.Identifier, name: "items" },
-                    typeAnnotation: { kind: NodeKind.Identifier, name: "T[]" }
                 }
             ]
         });

@@ -1,0 +1,65 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Repo"
+      },
+      "members": [
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "find"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "id"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "T"
+          }
+        },
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "items"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "T[]"
+          }
+        }
+      ],
+      "declared": true,
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ],
+      "extendsTypes": [
+        {
+          "kind": 8,
+          "name": "Iterable<T>"
+        }
+      ]
+    }
+  ]
+}

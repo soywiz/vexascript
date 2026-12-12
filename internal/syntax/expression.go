@@ -177,14 +177,16 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			p.position().Line == left.Location().End.Line:
 			argument := p.primary()
 			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{argument}}
-		case p.take("["):
+		case p.is("[") && (optional || p.position().Line == left.Location().End.Line):
+			p.advance()
 			property := p.sequenceExpression()
 			p.expect("]")
 			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Computed: true, Optional: optional}
 		case p.is("!") && p.position().Line == left.Location().End.Line:
 			p.advance()
 			left = &NonNull{p.location(NonNullExpression, start), left}
-		case p.take("::"):
+		case p.is("::") && p.position().Line == left.Location().End.Line:
+			p.advance()
 			property := p.identifier()
 			left = &PropertyReference{p.location(PropertyReferenceExpression, start), left, property}
 		case optional || p.take(".") || p.is("!."):

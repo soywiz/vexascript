@@ -196,7 +196,7 @@ func (p *parser) classStatement(declared bool) *Class {
 			}
 			class.Members = append(class.Members, p.classMember(declared))
 		}
-	} else if class.PrimaryParameters == nil {
+	} else if p.typeScript && class.PrimaryParameters == nil {
 		p.fail("Expected class body")
 	}
 	class.Base = p.location(ClassStatement, start)

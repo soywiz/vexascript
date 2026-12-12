@@ -173,6 +173,8 @@ func markBody(node syntax.Node, starts map[int]separator) {
 		markBody(node.ElseBranch, starts)
 	case *syntax.While:
 		markBody(node.Body, starts)
+	case *syntax.With:
+		markBody(node.Body, starts)
 	case *syntax.ForEach:
 		markBody(node.Body, starts)
 	}

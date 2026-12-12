@@ -21,6 +21,8 @@ type parser struct {
 	tokens                 []lexer.Token
 	index                  int
 	depth                  int
+	doBodyDepth            int
+	ambientDepth           int
 	armDepth               int
 	suppressTrailingLambda int
 	suppressChain          int
@@ -46,7 +48,7 @@ func Parse(source string, options lexer.Options) (program *Program, err error) {
 	start := p.position()
 	body := make([]Node, 0)
 	for p.peek().Kind != lexer.EndOfFile {
-		body = append(body, p.statement())
+		body = append(body, p.listStatement())
 	}
 	return &Program{p.location(ProgramKind, start), body}, nil
 }
@@ -126,17 +128,32 @@ func (p *parser) statement() Node {
 		p.advance()
 		return p.annotationStatement(start)
 	case p.startsClass(p.index):
-		return p.classStatement(false)
+		return p.classStatement(p.ambientDepth > 0)
 	case p.is("declare") && p.startsClass(p.index+1):
 		p.advance()
 		return p.classStatement(true)
 	case p.is("type") && next.Kind == lexer.Identifier:
 		p.advance()
 		return p.typeAlias(start)
+	case p.is("declare") && p.tokenAfterIs("type"):
+		p.advance()
+		p.advance()
+		alias := p.typeAlias(start)
+		alias.Declared = true
+		return alias
 	case p.take("interface"):
 		return p.interfaceStatement(start)
+	case p.is("declare") && p.tokenAfterIs("interface"):
+		p.advance()
+		p.advance()
+		decl := p.interfaceStatement(start)
+		decl.Declared = true
+		return decl
+	case p.typeScript && p.is("declare") && (p.tokenAfterIs("namespace") || p.tokenAfterIs("module") || p.tokenAfterIs("global")):
+		p.advance()
+		return p.namespaceStatement(start, true)
 	case (p.is("namespace") || p.is("module")) && next.Kind == lexer.Identifier:
-		return p.namespaceStatement()
+		return p.namespaceStatement(start, p.ambientDepth > 0)
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement()
 	case p.is("declare") && (p.tokenAfterIs("let") || p.tokenAfterIs("var") || p.tokenAfterIs("const")):
@@ -145,14 +162,14 @@ func (p *parser) statement() Node {
 		node.Declared = true
 		p.endStatement()
 		return node
-	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
+	case p.startsVariable():
 		node := p.variable(start)
+		node.Declared = p.ambientDepth > 0
 		p.endStatement()
 		return node
-	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") ||
-		(p.is("async") || p.is("sync")) && p.followedByFunctionKeyword():
-		return p.function(start, false)
-	case p.is("declare") && p.tokenAfterIs("function"):
+	case p.functionKeyword(p.peek()) || (p.is("async") || !p.typeScript && p.is("sync")) && p.functionKeyword(next):
+		return p.function(start, p.ambientDepth > 0)
+	case p.is("declare") && p.functionKeyword(next):
 		p.advance()
 		return p.function(start, true)
 	case p.take("return"):
@@ -161,6 +178,13 @@ func (p *parser) statement() Node {
 			result = p.expression(1)
 		}
 		node := &Expression{p.location(ReturnStatement, start), result}
+		p.endStatement()
+		return node
+	case p.typeScript && p.ambientDepth > 0 && p.is("export") && p.tokenAfterIs("="):
+		p.advance()
+		p.advance()
+		expression := p.sequenceExpression()
+		node := &Expression{p.location(ExpressionStatement, start), expression}
 		p.endStatement()
 		return node
 	case p.take("export"):
@@ -181,8 +205,18 @@ func (p *parser) statement() Node {
 		p.expect(")")
 		body := p.statement()
 		return &While{p.location(WhileStatement, start), condition, body}
-	case p.take("do"):
+	case p.is("with") && p.tokenAfterIs("("):
+		p.advance()
+		p.expect("(")
+		object := p.sequenceExpression()
+		p.expect(")")
 		body := p.statement()
+		return &With{p.location(WithStatement, start), body, object}
+	case p.take("do"):
+		previous := p.doBodyDepth
+		p.doBodyDepth = p.depth + 1
+		body := p.statement()
+		p.doBodyDepth = previous
 		p.expect("while")
 		p.expect("(")
 		condition := p.expression(1)
@@ -210,6 +244,10 @@ func (p *parser) statement() Node {
 		return &Label{p.location(LabeledStatement, start), label, body}
 	case p.is("{"):
 		return p.block()
+	case p.take("debugger"):
+		node := p.location(DebuggerStatement, start)
+		p.endStatement()
+		return node
 	case p.take(";"):
 		return p.location(EmptyStatement, start)
 	}
@@ -217,6 +255,20 @@ func (p *parser) statement() Node {
 	node := &Expression{p.location(ExpressionStatement, start), expression}
 	p.endStatement()
 	return node
+}
+
+func (p *parser) startsVariable() bool {
+	return p.is("let") || p.is("var") || p.is("const") || !p.typeScript && p.is("val")
+}
+
+func (p *parser) listStatement() Node {
+	statement := p.statement()
+	previous := p.tokens[p.index-1]
+	base, _ := statement.(Base)
+	if base.Kind == EmptyStatement || previous.Kind != lexer.Symbol || previous.Value.String() != ";" {
+		p.take(";")
+	}
+	return statement
 }
 
 func (p *parser) startsClass(index int) bool {
@@ -260,7 +312,8 @@ func (p *parser) variable(start lexer.Position) *Variable {
 }
 
 func (p *parser) endStatement() {
-	if p.take(";") || p.peek().Kind == lexer.EndOfFile || p.is("}") || p.is("else") {
+	if p.take(";") || p.peek().Kind == lexer.EndOfFile || p.is("}") || p.is("else") ||
+		p.doBodyDepth == p.depth && p.is("while") {
 		return
 	}
 	if p.peek().Range.Start.Line <= p.tokens[p.index-1].Range.End.Line {
@@ -280,13 +333,17 @@ func (p *parser) blockContents(start lexer.Position) *Block {
 		if p.peek().Kind == lexer.EndOfFile {
 			p.fail("Expected '}'")
 		}
-		body = append(body, p.statement())
+		body = append(body, p.listStatement())
 	}
 	return &Block{p.location(BlockStatement, start), body}
 }
 
-func (p *parser) followedByFunctionKeyword() bool {
-	return p.tokenAfterIs("fun") || p.tokenAfterIs("fn") || p.tokenAfterIs("func") || p.tokenAfterIs("function")
+func (p *parser) functionKeyword(token lexer.Token) bool {
+	if token.Kind != lexer.Identifier {
+		return false
+	}
+	keyword := token.Value.String()
+	return keyword == "function" || !p.typeScript && (keyword == "fun" || keyword == "fn" || keyword == "func")
 }
 
 func (p *parser) function(start lexer.Position, declared bool) *Function {

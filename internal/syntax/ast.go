@@ -76,8 +76,10 @@ const (
 	EnumStatement                    Kind = 67
 	ExpressionStatement              Kind = 68
 	EmptyStatement                   Kind = 69
+	DebuggerStatement                Kind = 70
 	BlockStatement                   Kind = 71
 	WhileStatement                   Kind = 72
+	WithStatement                    Kind = 73
 	LabeledStatement                 Kind = 74
 	DoWhileStatement                 Kind = 75
 	ForStatement                     Kind = 76

@@ -8,6 +8,12 @@ type Label struct {
 	Body  Node        `json:"body"`
 }
 
+type With struct {
+	Base
+	Body   Node `json:"body"`
+	Object Node `json:"object"`
+}
+
 type BranchStatement struct {
 	Base
 	Label *Identifier `json:"label,omitempty"`
@@ -91,7 +97,7 @@ func (p *parser) forStatement(start lexer.Position) Node {
 	var initializer Node
 	initializerStart := p.position()
 	switch {
-	case p.is("var") || p.is("let") || p.is("const") || !p.typeScript && p.is("val"):
+	case p.startsVariable():
 		initializer = p.variable(initializerStart)
 	case p.peek().Kind == lexer.Identifier && (p.tokenAfterIs("of") || p.tokenAfterIs("in")):
 		initializer = p.identifier()

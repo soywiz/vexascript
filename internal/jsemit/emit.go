@@ -604,6 +604,8 @@ func (e emitter) statement(node syntax.Node) string {
 		return text
 	case *syntax.While:
 		return "while (" + e.expression(n.Condition, 0) + ") " + e.statement(n.Body)
+	case *syntax.With:
+		return "with (" + e.expression(n.Object, 0) + ") " + e.statement(n.Body)
 	case *syntax.DoWhile:
 		return "do " + e.statement(n.Body) + " while (" + e.expression(n.Condition, 0) + ");"
 	case *syntax.Switch:
@@ -655,6 +657,8 @@ func (e emitter) statement(node syntax.Node) string {
 		switch n.Kind {
 		case syntax.EmptyStatement:
 			return ";"
+		case syntax.DebuggerStatement:
+			return "debugger;"
 		}
 	}
 	panic(fmt.Sprintf("cannot emit statement %T", node))

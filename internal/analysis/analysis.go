@@ -187,7 +187,9 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 		case *syntax.Enum:
 			names = []*syntax.Identifier{node.Name}
 		case *syntax.Namespace:
-			names = node.Names[:1]
+			if len(node.Names) != 0 {
+				names = node.Names[:1]
+			}
 		}
 		for _, name := range names {
 			if symbol := r.Bindings[name]; symbol != nil {
@@ -273,8 +275,14 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.Class:
 		r.analyzeClass(node, s)
 	case *syntax.Namespace:
-		r.bind(s, node.Names[0], node, "namespace", "object")
-		r.statements(node.Body.Body, s.child())
+		if len(node.Names) != 0 {
+			r.bind(s, node.Names[0], node, "namespace", "object")
+		}
+		local := s
+		if !node.Global {
+			local = s.child()
+		}
+		r.statements(node.Body.Body, local)
 	case *syntax.Enum:
 		r.bind(s, node.Name, node, "enum", "enum:"+node.Name.Name)
 		members := s.child()
@@ -334,6 +342,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.While:
 		r.expression(node.Condition, s)
 		r.statement(node.Body, s)
+	case *syntax.With:
+		r.expression(node.Object, s)
+		r.statement(node.Body, s.child())
 	case *syntax.DoWhile:
 		r.statement(node.Body, s)
 		r.expression(node.Condition, s)

@@ -48,7 +48,7 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
-The shared parser corpus contains 200 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
+The shared parser corpus contains 221 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
 Both formatters run 46 shared cases with exact formatted output. The corpus includes named import grouping and wrapping, declarations, doc comments, operators, raw template literals, and bigint and long literals. The remaining formatter scenarios still run in the TypeScript suite while the Go formatter gains coverage.
 
@@ -85,6 +85,8 @@ Named package type imports follow declaration entrypoints and re-exports, includ
 Qualified package aliases resolve through namespace exports and retain access to imports in the declaring module. A shared package fixture exercises a qualified generic tuple, a type re-exported by a VexaScript source file, and matching tuple diagnostics. Some qualified literal-union diagnostics still display the alias in TypeScript and the expanded type in Go.
 
 The TypeScript declaration parser accepts ambient variables, generic parameter modifiers, construct signatures, symbol keys and template literal types. Shared parser fixtures check their ASTs, including indexed interface members and constrained tuple inference. A CLI fixture checks that ambient declarations are erased from the bundle.
+
+Shared parser cases cover statement separators after blocks, leading brackets on a new line, debugger and `with` statements, bodyless VexaScript classes, and TypeScript contextual identifiers. Go also parses ambient interfaces, external modules and global augmentations.
 
 Go evaluates `typeof` queries of named values and their typed properties, indexed access in tuples and structural object types, and conditional aliases that test a structural constraint. The shared type-query cases compare successful emission, execution and diagnostics for the evaluated types.
 

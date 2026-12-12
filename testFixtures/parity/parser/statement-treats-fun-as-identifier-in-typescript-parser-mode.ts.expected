@@ -1,0 +1,20 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 8,
+          "name": "fun"
+        },
+        "right": {
+          "kind": 0,
+          "value": 1
+        }
+      }
+    }
+  ]
+}

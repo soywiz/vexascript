@@ -1,0 +1,57 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 74,
+      "label": {
+        "kind": 8,
+        "name": "outer"
+      },
+      "body": {
+        "kind": 72,
+        "condition": {
+          "kind": 8,
+          "name": "ok"
+        },
+        "body": {
+          "kind": 71,
+          "body": [
+            {
+              "kind": 73,
+              "object": {
+                "kind": 8,
+                "name": "scope"
+              },
+              "body": {
+                "kind": 71,
+                "body": [
+                  {
+                    "kind": 84,
+                    "label": {
+                      "kind": 8,
+                      "name": "outer"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": 83,
+              "label": {
+                "kind": 8,
+                "name": "outer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 8,
+        "name": "done"
+      }
+    }
+  ]
+}

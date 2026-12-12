@@ -6,6 +6,7 @@ type TypeAlias struct {
 	Base
 	Name           *Identifier      `json:"name"`
 	TargetType     *Identifier      `json:"targetType"`
+	Declared       bool             `json:"declared,omitempty"`
 	TypeParameters []*TypeParameter `json:"typeParameters,omitempty"`
 }
 
@@ -13,6 +14,7 @@ type Interface struct {
 	Base
 	Name           *Identifier      `json:"name"`
 	Members        []Node           `json:"members"`
+	Declared       bool             `json:"declared,omitempty"`
 	TypeParameters []*TypeParameter `json:"typeParameters,omitempty"`
 	ExtendsTypes   []*Identifier    `json:"extendsTypes,omitempty"`
 }
@@ -45,13 +47,13 @@ func (p *parser) typeAlias(start lexer.Position) *TypeAlias {
 	}
 	p.expect("=")
 	target := p.typeAnnotation()
-	node := &TypeAlias{p.location(TypeAliasStatement, start), name, target, parameters}
+	node := &TypeAlias{p.location(TypeAliasStatement, start), name, target, p.ambientDepth > 0, parameters}
 	p.endStatement()
 	return node
 }
 
 func (p *parser) interfaceStatement(start lexer.Position) *Interface {
-	node := &Interface{Name: p.identifier(), Members: make([]Node, 0)}
+	node := &Interface{Name: p.identifier(), Members: make([]Node, 0), Declared: p.ambientDepth > 0}
 	if p.take("<") {
 		node.TypeParameters = p.typeParameters()
 	}

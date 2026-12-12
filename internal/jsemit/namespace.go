@@ -8,6 +8,9 @@ import (
 )
 
 func (e emitter) namespace(node *syntax.Namespace) string {
+	if node.Declared {
+		return ""
+	}
 	name := node.Names[0].Name
 	var lines []string
 	for _, child := range node.Body.Body {

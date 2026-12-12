@@ -1,10 +1,15 @@
 package syntax
 
+import "github.com/soywiz/vexascript/internal/lexer"
+
 type Namespace struct {
 	Base
 	DeclarationKind string        `json:"declarationKind"`
 	Body            *Block        `json:"body"`
-	Names           []*Identifier `json:"names"`
+	Declared        bool          `json:"declared,omitempty"`
+	Global          bool          `json:"globalAugmentation,omitempty"`
+	Names           []*Identifier `json:"names,omitempty"`
+	ExternalModule  *Literal      `json:"externalModuleName,omitempty"`
 }
 
 type Enum struct {
@@ -20,15 +25,29 @@ type Enumerator struct {
 	Initializer Node        `json:"initializer,omitempty"`
 }
 
-func (p *parser) namespaceStatement() *Namespace {
-	start := p.position()
+func (p *parser) namespaceStatement(start lexer.Position, declared bool) *Namespace {
 	kind := p.advance().Value.String()
-	names := []*Identifier{p.identifier()}
-	for p.take(".") {
-		names = append(names, p.identifier())
+	decl := &Namespace{DeclarationKind: kind, Declared: declared}
+	switch {
+	case kind == "global":
+		decl.DeclarationKind, decl.Global = "namespace", true
+	case declared && kind == "module" && p.peek().Kind == lexer.String:
+		decl.ExternalModule = p.moduleSpecifier()
+	default:
+		decl.Names = append(decl.Names, p.identifier())
+		for p.take(".") {
+			decl.Names = append(decl.Names, p.identifier())
+		}
 	}
-	body := p.block()
-	return &Namespace{p.location(NamespaceStatement, start), kind, body, names}
+	if declared {
+		p.ambientDepth++
+	}
+	decl.Body = p.block()
+	if declared {
+		p.ambientDepth--
+	}
+	decl.Base = p.location(NamespaceStatement, start)
+	return decl
 }
 
 func (p *parser) enumStatement() *Enum {
