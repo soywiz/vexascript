@@ -77,6 +77,7 @@ type scope struct {
 	aliases       map[string]typeAlias
 	imports       map[string]TypeImport
 	lookupImport  func(string) TypeImport
+	lookupValue   func(string) string
 	functionDepth int
 	synchronous   bool
 }

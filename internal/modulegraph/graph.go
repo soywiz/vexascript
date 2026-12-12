@@ -287,11 +287,10 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 }
 
 func (g *Graph) Analyze() {
-	exports := make(map[*Module]map[string]analysis.ImportedType, len(g.Modules))
-	sources := make(declarationSources)
+	sources := newDeclarationSources()
 	for _, module := range g.Modules {
 		if module.Program != nil {
-			sources[moduleIdentity(module.Path)] = module.Program
+			sources.programs[moduleIdentity(module.Path)] = module.Program
 		}
 	}
 	for _, module := range g.Modules {
@@ -316,9 +315,11 @@ func (g *Graph) Analyze() {
 				continue
 			}
 			target := fromPath[decl.Path()]
-			available := exports[target]
+			var available map[string]analysis.ImportedType
 			if target == nil {
 				available = nodeFunctionTypes(module.Path, decl.Path())
+			} else {
+				available = sources.values[target.Program]
 			}
 			sources.addImports(module.Path, baseURL, decl, imports, types)
 			for _, specifier := range decl.Specifiers {
@@ -335,10 +336,11 @@ func (g *Graph) Analyze() {
 			}
 		}
 		module.ImportedExtensions = extensions
+		sources.values[module.Program] = nil
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types,
 		})
-		exports[module] = module.Analysis.ExportTypes(module.Program)
+		sources.values[module.Program] = module.Analysis.ExportTypes(module.Program)
 	}
 }
 

@@ -11,14 +11,29 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-type declarationSources map[string]*syntax.Program
+type declarationSources struct {
+	programs map[string]*syntax.Program
+	values   map[*syntax.Program]map[string]analysis.ImportedType
+}
+
+func newDeclarationSources() *declarationSources {
+	return &declarationSources{
+		programs: make(map[string]*syntax.Program),
+		values:   make(map[*syntax.Program]map[string]analysis.ImportedType),
+	}
+}
 
 // DeclarationImports loads imported declarations for a single-file build.
 func DeclarationImports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
 	if !strings.EqualFold(filepath.Ext(path), ".vx") {
 		return nil, nil
 	}
-	sources := make(declarationSources)
+	sources := newDeclarationSources()
+	sources.programs[moduleIdentity(path)] = program
+	return sources.imports(path, program)
+}
+
+func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
 	values := make(map[string]analysis.ImportedType)
 	types := make(map[string]analysis.TypeImport)
 	baseURL := project.BaseURL(filepath.Dir(path))
@@ -30,7 +45,7 @@ func DeclarationImports(path string, program *syntax.Program) (map[string]analys
 	return values, types
 }
 
-func (sources declarationSources) addImports(path, baseURL string, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
+func (sources *declarationSources) addImports(path, baseURL string, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
 	if !strings.EqualFold(filepath.Ext(path), ".vx") || decl.SideEffectOnly {
 		return
 	}
@@ -73,7 +88,7 @@ func (sources declarationSources) addImports(path, baseURL string, decl *syntax.
 	}
 }
 
-func (sources declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
+func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
 	if found.namespace != "" {
 		return analysis.TypeImport{Namespace: func(name string) analysis.TypeImport {
 			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
@@ -87,26 +102,42 @@ func (sources declarationSources) typeImport(found exportedDeclaration) analysis
 			Lookup: func(name string) analysis.TypeImport {
 				return sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
 			},
+			LookupValueType: func(name string) string {
+				return sources.valueTypes(found.path, found.program)[name].Type
+			},
 		}
 	}
 	return analysis.TypeImport{}
 }
 
-func (sources declarationSources) program(path string) *syntax.Program {
+func (sources *declarationSources) program(path string) *syntax.Program {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".vx" && ext != ".ts" && ext != ".tsx" && ext != ".mts" && ext != ".cts" {
 		return nil
 	}
 	key := moduleIdentity(path)
-	if program, cached := sources[key]; cached {
+	if program, cached := sources.programs[key]; cached {
 		return program
 	}
 	var program *syntax.Program
 	if source, err := os.ReadFile(path); err == nil {
 		program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext == ".vx" || ext == ".tsx"})
 	}
-	sources[key] = program
+	sources.programs[key] = program
 	return program
+}
+
+func (sources *declarationSources) valueTypes(path string, program *syntax.Program) map[string]analysis.ImportedType {
+	if values, known := sources.values[program]; known {
+		return values
+	}
+	// Type-only modules are absent from the runtime graph. Analyze them on demand
+	// and mark the in-progress entry before following any type queries they make.
+	sources.values[program] = nil
+	values, types := sources.imports(path, program)
+	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types})
+	sources.values[program] = result.ExportTypes(program)
+	return sources.values[program]
 }
 
 func sourceTypeDeclarations(program *syntax.Program) []syntax.Node {

@@ -7,11 +7,11 @@ import (
 
 func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) string {
 	parts := strings.Split(reference, ".")
-	binding := s.lookup(parts[0])
-	if binding == nil || binding.Type == "any" || strings.HasPrefix(binding.Type, "typeof ") {
+	valueType := s.queryValueType(parts[0])
+	if valueType == "" || valueType == "any" || strings.HasPrefix(valueType, "typeof ") {
 		return name
 	}
-	resolved := s.resolveAlias(binding.Type, seen)
+	resolved := s.resolveAlias(valueType, seen)
 	for _, member := range parts[1:] {
 		value, exists := indexedMember(resolved, strconv.Quote(member))
 		if !exists {
@@ -20,6 +20,20 @@ func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) 
 		resolved = s.resolveAlias(value, seen)
 	}
 	return resolved
+}
+
+func (s *scope) queryValueType(name string) string {
+	for current := s; current != nil; current = current.parent {
+		if binding := current.names[name]; binding != nil {
+			return binding.Type
+		}
+		if current.lookupValue != nil {
+			if result := current.lookupValue(name); result != "" {
+				return result
+			}
+		}
+	}
+	return ""
 }
 
 func indexedType(name string) (string, []string) {

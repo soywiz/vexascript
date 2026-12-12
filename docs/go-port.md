@@ -88,6 +88,8 @@ The TypeScript declaration parser accepts ambient variables, generic parameter m
 
 Go evaluates `typeof` queries of named values and their typed properties, indexed access in tuples and structural object types, and conditional aliases that test a structural constraint. The shared type-query cases compare successful emission, execution and diagnostics for the evaluated types.
 
+Imported aliases can query values defined in their source modules. Go analyzes type-only modules on demand and keeps them outside the runtime bundle. The shared fixture infers a property type through a generic call in a type-only dependency and compares the resulting diagnostics and output.
+
 Generic calls use explicit type arguments, default types, or types inferred from call arguments. Go resolves annotated return types for local functions and functions found through installed package declarations. Shared cases check primitive, array and object inference, including a `typeof` diagnostic that depends on the inferred return type.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.

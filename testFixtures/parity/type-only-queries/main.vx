@@ -1,0 +1,3 @@
+import type { Progress } from "./model.vx"
+const progress: Progress = 8
+console.log(progress)

@@ -1,0 +1,4 @@
+fun keep<T>(item: T): T => item
+const record = keep({ progress: 7 })
+export type Progress = typeof record.progress
+console.log("the type-only module must not execute")

@@ -90,7 +90,7 @@ func (d exportedDeclaration) exists() bool {
 	return d.node != nil || d.namespace != ""
 }
 
-func (sources declarationSources) exportedDeclaration(path, name string, visiting map[declarationKey]bool) exportedDeclaration {
+func (sources *declarationSources) exportedDeclaration(path, name string, visiting map[declarationKey]bool) exportedDeclaration {
 	if path == "" {
 		return exportedDeclaration{}
 	}
@@ -166,7 +166,7 @@ func (sources declarationSources) exportedDeclaration(path, name string, visitin
 	return exported
 }
 
-func (sources declarationSources) localDeclaration(path string, program *syntax.Program, name string, visiting map[declarationKey]bool) exportedDeclaration {
+func (sources *declarationSources) localDeclaration(path string, program *syntax.Program, name string, visiting map[declarationKey]bool) exportedDeclaration {
 	for _, statement := range program.Body {
 		if declared, ok := statement.(*syntax.Export); ok {
 			statement = declared.Declaration
