@@ -5,8 +5,7 @@ date: 2026-07-22
 category: Native runtime
 summary: Oilpan manages VexaScript objects and cycles, while mimalloc speeds up ordinary C and C++ allocations in native builds.
 tags: blog
-permalink: false
-eleventyExcludeFromCollections: true
+permalink: /blog/oilpan-and-mimalloc.html
 ---
 
 The native VexaScript runtime uses Oilpan and mimalloc for different kinds of

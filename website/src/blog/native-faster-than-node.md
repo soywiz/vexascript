@@ -5,8 +5,7 @@ date: 2026-07-22
 category: Performance
 summary: Measurements from the native compiler show where C++ became faster than Node.js, which changes helped, and where Node remained faster.
 tags: blog
-permalink: false
-eleventyExcludeFromCollections: true
+permalink: /blog/native-faster-than-node.html
 ---
 
 On July 22, 2026, one native VexaScript compiler build ran faster than the

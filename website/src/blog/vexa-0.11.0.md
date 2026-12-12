@@ -4,7 +4,7 @@ title: "What's new in VexaScript 0.11.0"
 date: 2026-08-02
 category: Release announcement
 version: 0.11.0
-summary: VexaScript 0.11.0 adds control-flow expressions, pattern matching, better type inference, and updates to the release tools.
+summary: VexaScript 0.11.0 adds control-flow expressions, pattern matching, better type inference, and updates to the native CLI and release tools.
 tags: blog
 permalink: /blog/vexa-0.11.0.html
 ---
@@ -13,15 +13,18 @@ VexaScript 0.11.0 was tagged on 2026-08-02 at commit `b9f2358f`. It
 includes 66 commits made after version 0.10.0.
 
 The main additions are control-flow expressions and pattern matching. The
-release also improves type inference for standard TypeScript APIs and makes the
-release process safer.
+release also improves type inference for standard TypeScript APIs, adds more
+features to the native CLI, and makes the release process safer.
 
 ## **Release overview**
+
+The work in this release falls into four main areas:
 
 | Area | Main changes | Commits |
 | --- | --- | --- |
 | Language | Control-flow expressions, `match`, character literals, template shorthand, and optional receiver blocks | `0eeb9d50` to `8bc654e5` |
 | Type system | Better Promise, collection, tuple, and union inference | `a967d676` to `cde3141d` |
+| Native tools | More optimization options, project bundling, and cross-platform CI fixes | `967288b5` to `27db4f1e` |
 | Releases | Synchronized package versions and annotated Git tags | `82e33d84`, `b9f2358f` |
 
 The release changed 236 files. Git reports 15,593 added lines and 14,493
@@ -57,9 +60,10 @@ An expression such as `throw` or `return` has the type `never`. This means it
 does not add another possible type to the result. In the `lookup` example,
 `item` keeps the type `T` because the missing-value branch always throws.
 
-Before generating JavaScript, the compiler converts the new expression forms
-into ordinary variables, assignments, `if` statements, and control statements.
-This conversion is called lowering.
+JavaScript and C++ have different rules for statements and expressions. The
+compiler handles this before it generates code for either backend. It converts
+the new expression forms into ordinary variables, assignments, `if`
+statements, and control statements. This conversion is called lowering.
 
 The lowering step keeps the original evaluation order. It also keeps normal
 short-circuit behavior for `&&`, `||`, and `??`. A `break` or `continue` still
@@ -103,9 +107,9 @@ A pattern can also create a variable for one arm. In the example above,
 infers their types from the pattern, or checks an explicit type when one is
 provided.
 
-The parser converts each `match` to the same internal form used by `if`
-expressions. This lets the type checker and code generator reuse the existing
-conditional logic.
+The compiler does not use a separate runtime matcher. The parser converts each
+`match` to the same internal form used by `if` expressions. This lets the type
+checker and both code generators reuse the existing conditional logic.
 
 Testing found several problems that were not visible in the first
 implementation:
@@ -190,16 +194,37 @@ for every array literal broke existing tuple inference. The final changes apply
 only when a collection, callback, or control-flow check provides the required
 type information.
 
-## **Bundling and release tools**
+## **Native CLI, CI, and release tools**
+
+The native `cpp link` and `cpp run` commands now accept `-O0`, `-O1`, `-O2`,
+`-O3`, `-Os`, `-Oz`, and `-Og`. The selected option is part of the build cache
+key, so the CLI does not reuse a binary built with a different optimization
+level.
+
+The native CLI can also run the project bundler itself. The first version
+started the JavaScript CLI as a child process. That made a small test pass, but
+the native executable still depended on Node.js. The final version compiles the
+shared bundler to C++.
 
 VexaScript and TypeScript files still use the full compiler. JavaScript package
 files use a smaller tokenizer-based step that rewrites imports and exports but
-leaves the rest of the file unchanged.
+leaves the rest of the file unchanged. A native CLI built with `-O0`
+successfully bundled the Pixi sample, which then ran in a browser.
 
-Runtime declarations now use `?text` imports. This lets the CLI, website, and
-VS Code extension read the same `es2025.d.ts`,
+Runtime declarations now use `?text` imports. This lets the Node CLI, native
+CLI, website, and VS Code extension read the same `es2025.d.ts`,
 `vexascript.d.vx`, and `dom.d.ts` files. The repository no longer needs a
 second generated copy of those declarations.
+
+Native CI uses a different workload on each operating system:
+
+- Linux runs the largest sample and self-hosting tests.
+- macOS runs a representative native program, including an Oilpan stress run.
+- Windows checks build arguments, packaging, and a smaller native executable.
+
+This split avoids two known toolchain problems. The full macOS stress job took
+longer than the CI limit, and MinGW GCC 15.2.0 crashed while compiling the large
+self-hosted CLI file. Every platform still compiles and runs native code.
 
 The release also adds `pnpm bump <version>`. The command:
 
@@ -214,4 +239,11 @@ the website. Those are still separate steps.
 
 There are also limits in the new language features. `match` does not support
 custom matcher objects, computed object keys, object rest, or array rest
-bindings. Regular-expression patterns support the `g` and `i` flags.
+bindings. Regular-expression patterns support only the portable `g` and `i`
+flags. The C++ backend still supports a subset of the full JavaScript runtime.
+
+The facts in this article come from Git history, engineering notes, current
+source code, and tests. The main implementation lesson is simple: convert new
+syntax to a shared internal form before generating JavaScript or C++. This
+keeps the behavior consistent across the compiler, editor tools, and both
+backends.
