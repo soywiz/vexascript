@@ -55,9 +55,11 @@ func (p *parser) typeText() string {
 	case p.take("{"):
 		text = p.objectType()
 	case p.take("typeof"):
-		text = "typeof " + p.identifier().Name
-		for p.take(".") {
-			text += "." + p.identifier().Name
+		text = "typeof " + p.typeQueryOperand()
+	case p.is("import") && p.tokenAfterIs("("):
+		text = p.typeQueryOperand()
+		if p.take("<") {
+			text += "<" + strings.Join(p.typeArguments(), ", ") + ">"
 		}
 	case p.take("["):
 		entries := make([]string, 0)
@@ -121,6 +123,24 @@ func (p *parser) typeText() string {
 		text += " " + p.advance().Value.String() + " " + p.typeText()
 	}
 	return text
+}
+
+func (p *parser) typeQueryOperand() string {
+	var name string
+	if p.is("import") && p.tokenAfterIs("(") {
+		p.advance()
+		p.expect("(")
+		module := p.moduleSpecifier()
+		quoted, _ := module.Value.(lexer.Text).MarshalJSON()
+		p.expect(")")
+		name = "import(" + string(quoted) + ")"
+	} else {
+		name = p.identifier().Name
+	}
+	for p.take(".") {
+		name += "." + p.identifier().Name
+	}
+	return name
 }
 
 func compactTypeText(tokens []lexer.Token) string {
@@ -231,6 +251,20 @@ func (p *parser) objectTypeMember() string {
 		name += "?"
 	} else if p.take("?") {
 		name += "?"
+	}
+	if p.is("<") {
+		start := p.index
+		p.advance()
+		p.typeParameters()
+		name += compactTypeText(p.tokens[start:p.index])
+	}
+	if p.is("(") {
+		after := p.afterParentheses(p.index)
+		if after < 0 {
+			p.fail("Expected ')' to close the method signature")
+		}
+		name += compactTypeText(p.tokens[p.index:after])
+		p.index = after
 	}
 	p.expect(":")
 	return prefix + name + ": " + p.typeText()

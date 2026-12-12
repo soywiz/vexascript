@@ -82,6 +82,11 @@
   {"name": "generic-callables-ast", "args": ["ast", "generic-callables.input.ts"]},
   {"name": "generic-callables-bundle", "args": ["bundle", "generic-callables.input.ts", "--transpile-only", "--platform", "node", "--out", "generic-callables.mjs"], "setup": ["generic-callables.input.ts"], "files": {"generic-callables.mjs": "generic-callables-bundle.output.expected"}, "execute": {"file": "generic-callables.mjs", "expected": "generic-callables-bundle.run.expected"}},
   {"name": "contextual-bundle", "args": ["bundle", "contextual.input.ts", "--transpile-only", "--platform", "node", "--out", "contextual.mjs"], "setup": ["contextual.input.ts"], "files": {"contextual.mjs": "contextual-bundle.output.expected"}, "execute": {"file": "contextual.mjs", "expected": "contextual-bundle.run.expected"}},
+  {"name": "module-types-ast", "args": ["ast", "module-types.input.ts"]},
+  {"name": "module-types-bundle", "args": ["bundle", "module-types.input.ts", "--transpile-only", "--platform", "node", "--out", "module-types.mjs"], "setup": [
+    "module-types.input.ts",
+    {"source": "virtual-package", "destination": "node_modules/.pnpm/fixture-virtual@1.0.0/node_modules/fixture-virtual"}
+  ], "files": {"module-types.mjs": "module-types-bundle.output.expected"}, "execute": {"file": "module-types.mjs", "expected": "module-types-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

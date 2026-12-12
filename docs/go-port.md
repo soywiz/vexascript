@@ -61,3 +61,5 @@ The Go parser and bundler handle named, namespace, wildcard and type-only re-exp
 The Go parser accepts mapped types, `satisfies` checks, abstract and generic class declarations, and optional, definite-assignment and declared class fields. Shared fixtures verify their AST, JavaScript output and primitive mismatch diagnostics. They also verify that `switch` preserves fallthrough.
 
 The Go compiler accepts generic functions and methods with constraints, ambient signatures, generator declarations and TypeScript non-null member access. The shared fixtures check declaration erasure and executable bundles containing function-type predicates and contextual identifiers.
+
+The Go bundler resolves installed packages in the pnpm virtual store, deduplicates modules by physical path, and recognizes bare Node builtins. The shared fixture also covers TypeScript import types, callable interfaces, methods in object types, delegated generator yields and `import.meta`.

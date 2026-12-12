@@ -13,8 +13,8 @@ import (
 // nodeFunctionTypes reads promise signatures from the installed Node declarations.
 // The payload type remains unknown until overload selection is supported.
 func nodeFunctionTypes(importer, specifier string) map[string]analysis.ImportedType {
-	name, node := strings.CutPrefix(specifier, "node:")
-	if !node || !fs.ValidPath(name) || name == "." {
+	name := strings.TrimPrefix(specifier, "node:")
+	if !isNodeBuiltin(specifier) || !fs.ValidPath(name) || name == "." {
 		return nil
 	}
 	var source []byte

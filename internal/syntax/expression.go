@@ -56,6 +56,9 @@ func (p *parser) expression(minimum int) Node {
 		left = &Update{p.location(UpdateExpression, start), operator, child, true}
 	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") || p.is("yield") || p.is("go") && p.isGoExpression() {
 		operator := p.advance().Value.String()
+		if operator == "yield" && p.take("*") {
+			operator = "yield*"
+		}
 		child := p.expression(14)
 		left = &Unary{p.location(UnaryExpression, start), operator, child}
 	} else {
@@ -265,7 +268,7 @@ func (p *parser) primary() Node {
 		return p.jsx(start)
 	case !p.typeScript && p.take("match"):
 		return p.match(start)
-	case p.is("import") && p.tokenAfterIs("("):
+	case p.is("import") && (p.tokenAfterIs("(") || p.tokenAfterIs(".")):
 		return p.identifier()
 	}
 	token := p.peek()
@@ -285,7 +288,7 @@ func (p *parser) primary() Node {
 			p.advance()
 			base.Kind = UndefinedLiteral
 			return base
-		case "class", "interface", "import", "enum", "namespace", "switch", "new", "yield", "await":
+		case "class", "interface", "import", "enum", "switch", "new", "yield", "await":
 			p.fail("Unsupported syntax '" + token.Value.String() + "'")
 		}
 		id := p.identifier()

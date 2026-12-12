@@ -531,6 +531,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.FunctionValue:
 		local := r.parameterScope(node.Parameters, s)
 		local.names["this"] = &Binding{Type: "any"}
+		local.synchronous = node.Sync
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
 		local := r.parameterScope(node.Parameters, s)
@@ -590,6 +591,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		r.expression(node.Object, s)
 		valueType = "object"
 	case *syntax.Member:
+		if object, ok := node.Object.(*syntax.Identifier); ok && object.Name == "import" && !node.Computed {
+			if property, ok := node.Property.(*syntax.Identifier); ok && property.Name == "meta" {
+				valueType = "object"
+				break
+			}
+		}
 		keepReceiver := false
 		if name, ok := node.Property.(*syntax.Identifier); ok && !node.Computed {
 			keepReceiver = name.Name == "then" || name.Name == "catch" || name.Name == "finally"

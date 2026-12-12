@@ -64,7 +64,8 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 
 	var visit func(path, id string) (*Module, error)
 	visit = func(path, id string) (*Module, error) {
-		if module := modules[path]; module != nil {
+		key := moduleIdentity(path)
+		if module := modules[key]; module != nil {
 			return module, nil
 		}
 		if id == "" {
@@ -90,7 +91,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		if err != nil {
 			return nil, err
 		}
-		modules[path] = module
+		modules[key] = module
 		seenSpecifiers := make(map[string]bool)
 		for _, reference := range module.imports() {
 			statement, specifier := reference.statement, reference.specifier
@@ -118,7 +119,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			seenSpecifiers[specifier] = true
 			dependency := Dependency{
 				Specifier:    specifier,
-				NodeExternal: options.NodeExternals && dependencyPath == "" && !strings.HasPrefix(specifier, "node:"),
+				NodeExternal: options.NodeExternals && dependencyPath == "" && !isNodeBuiltin(specifier),
 			}
 			if dependencyPath != "" {
 				if statement == nil && isAsset(specifier, dependencyPath) {
@@ -142,6 +143,13 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		return nil, err
 	}
 	return graph, nil
+}
+
+func moduleIdentity(path string) string {
+	if physical, err := filepath.EvalSymlinks(path); err == nil {
+		return physical
+	}
+	return path
 }
 
 type moduleImport struct {
@@ -181,7 +189,7 @@ func (m *Module) imports() []moduleImport {
 
 func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, specifier string, nextID func() string) (*Module, error) {
 	text := strings.HasSuffix(specifier, "?text")
-	key := path
+	key := moduleIdentity(path)
 	if text {
 		key += "?text"
 	}
@@ -256,7 +264,7 @@ func Resolve(importer, specifier string) (string, error) {
 }
 
 func resolve(importer, specifier, baseURL string, nodeExternals bool) (string, error) {
-	if strings.HasPrefix(specifier, "node:") {
+	if isNodeBuiltin(specifier) {
 		return "", nil
 	}
 	asset := strings.HasSuffix(specifier, "?text")

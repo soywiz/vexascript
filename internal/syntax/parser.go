@@ -114,6 +114,7 @@ func (p *parser) statement() Node {
 	defer func() { p.depth-- }()
 
 	start := p.position()
+	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
 	switch {
 	case p.is("import"):
 		return p.importStatement()
@@ -122,12 +123,12 @@ func (p *parser) statement() Node {
 	case p.is("declare") && p.startsClass(p.index+1):
 		p.advance()
 		return p.classStatement(true)
-	case p.is("type") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
+	case p.is("type") && next.Kind == lexer.Identifier:
 		p.advance()
 		return p.typeAlias(start)
 	case p.take("interface"):
 		return p.interfaceStatement(start)
-	case p.is("namespace"):
+	case (p.is("namespace") || p.is("module")) && next.Kind == lexer.Identifier:
 		return p.namespaceStatement()
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement()

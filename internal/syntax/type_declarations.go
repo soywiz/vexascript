@@ -76,6 +76,20 @@ func (p *parser) interfaceStatement(start lexer.Position) *Interface {
 }
 
 func (p *parser) interfaceMember() Node {
+	if p.is("(") || p.is("<") {
+		var typeParameters []*TypeParameter
+		if p.take("<") {
+			typeParameters = p.typeParameters()
+		}
+		open := p.peek()
+		parameters := p.parameters()
+		returnType := p.returnAnnotation()
+		name := &Identifier{Base{Kind: IdentifierKind, Range: open.Range}, "call"}
+		return &InterfaceMethod{
+			Base: p.location(InterfaceMethodMember, open.Range.Start), Name: name,
+			Parameters: parameters, ReturnType: returnType, TypeParameters: typeParameters,
+		}
+	}
 	if p.is("readonly") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier {
 		p.advance()
 	}

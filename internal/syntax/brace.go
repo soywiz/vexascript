@@ -3,7 +3,7 @@ package syntax
 import "github.com/soywiz/vexascript/internal/lexer"
 
 func (p *parser) braceExpression(start lexer.Position) Node {
-	if p.is("}") || p.is("...") {
+	if p.is("}") || p.is("...") || p.objectMethodModifier() != "" {
 		return p.object(start)
 	}
 	if parameters, explicit := p.braceParameters(); explicit {

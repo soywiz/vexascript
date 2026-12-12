@@ -18,10 +18,13 @@ type ObjectEntry struct {
 
 type FunctionValue struct {
 	Base
-	Parameters []*Parameter `json:"parameters"`
-	ReturnType *Identifier  `json:"returnType,omitempty"`
-	Body       *Block       `json:"body"`
-	Name       Node         `json:"name,omitempty"`
+	Parameters     []*Parameter     `json:"parameters"`
+	Async          bool             `json:"async,omitempty"`
+	Sync           bool             `json:"sync,omitempty"`
+	ReturnType     *Identifier      `json:"returnType,omitempty"`
+	Body           *Block           `json:"body"`
+	Name           *Identifier      `json:"name,omitempty"`
+	TypeParameters []*TypeParameter `json:"typeParameters,omitempty"`
 }
 
 type ObjectSpread struct {
@@ -47,6 +50,10 @@ func (p *parser) objectProperty() Node {
 		argument := p.expression(1)
 		return &ObjectSpread{p.location(ObjectSpreadProperty, propertyStart), argument}
 	}
+	modifier := p.objectMethodModifier()
+	if modifier != "" {
+		p.advance()
+	}
 	computed := p.take("[")
 	var key Node
 	if computed {
@@ -57,11 +64,22 @@ func (p *parser) objectProperty() Node {
 	} else {
 		key = p.identifier()
 	}
-	if p.is("(") {
+	var typeParameters []*TypeParameter
+	if p.take("<") {
+		typeParameters = p.typeParameters()
+	}
+	if p.is("(") || modifier != "" || typeParameters != nil {
 		parameters := p.parameters()
 		returnType := p.returnAnnotation()
 		body := p.block()
-		function := &FunctionValue{p.location(FunctionExpression, propertyStart), parameters, returnType, body, key}
+		var name *Identifier
+		if !computed {
+			name, _ = key.(*Identifier)
+		}
+		function := &FunctionValue{
+			Base: p.location(FunctionExpression, propertyStart), Parameters: parameters, ReturnType: returnType,
+			Body: body, Name: name, TypeParameters: typeParameters, Async: modifier == "async", Sync: modifier == "sync",
+		}
 		return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, function, false, computed, true}
 	}
 	value := key
@@ -74,4 +92,14 @@ func (p *parser) objectProperty() Node {
 		p.fail("Expected ':'")
 	}
 	return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, value, shorthand, computed, false}
+}
+
+func (p *parser) objectMethodModifier() string {
+	if p.is("async") || p.is("sync") {
+		next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+		if next.Kind == lexer.Identifier || next.Kind == lexer.String || next.Kind == lexer.Number {
+			return p.value()
+		}
+	}
+	return ""
 }

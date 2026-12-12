@@ -106,23 +106,37 @@ func resolvePackage(importer, specifier string) string {
 	name := filepath.Join(parts[:nameSize]...)
 	subpath := strings.Join(parts[nameSize:], "/")
 	for directory := filepath.Dir(importer); ; directory = filepath.Dir(directory) {
-		root := filepath.Join(directory, "node_modules", name)
-		target := root
-		if subpath != "" {
-			if exports, ok := readPackageManifest(root).Exports.(map[string]any); ok {
-				if path := exportTarget(exports["./"+subpath]); path != "" {
-					if resolved := asModulePath(filepath.Join(root, filepath.FromSlash(path))); resolved != "" {
+		nodeModules := filepath.Join(directory, "node_modules")
+		if resolved := resolvePackageAt(filepath.Join(nodeModules, name), subpath); resolved != "" {
+			return resolved
+		}
+		store := filepath.Join(nodeModules, ".pnpm")
+		if entries, err := os.ReadDir(store); err == nil {
+			for _, entry := range entries {
+				if entry.IsDir() {
+					root := filepath.Join(store, entry.Name(), "node_modules", name)
+					if resolved := resolvePackageAt(root, subpath); resolved != "" {
 						return resolved
 					}
 				}
 			}
-			target = filepath.Join(root, filepath.FromSlash(subpath))
-		}
-		if resolved := asModulePath(target); resolved != "" {
-			return resolved
 		}
 		if parent := filepath.Dir(directory); parent == directory {
 			return ""
 		}
 	}
+}
+
+func resolvePackageAt(root, subpath string) string {
+	if subpath == "" {
+		return asModulePath(root)
+	}
+	if exports, ok := readPackageManifest(root).Exports.(map[string]any); ok {
+		if path := exportTarget(exports["./"+subpath]); path != "" {
+			if resolved := asModulePath(filepath.Join(root, filepath.FromSlash(path))); resolved != "" {
+				return resolved
+			}
+		}
+	}
+	return asModulePath(filepath.Join(root, filepath.FromSlash(subpath)))
 }

@@ -187,6 +187,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		if n.Method {
 			function := n.Value.(*syntax.FunctionValue)
+			if function.Async || function.Sync {
+				key = "async " + key
+			}
 			return key + "(" + e.parameters(function.Parameters) + ") " + e.statement(function.Body)
 		}
 		return key + ": " + e.expression(n.Value, 0)
