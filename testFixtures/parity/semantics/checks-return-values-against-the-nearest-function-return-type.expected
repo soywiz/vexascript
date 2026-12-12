@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Type 'string' is not assignable to return type 'int'",
+    "line": 1,
+    "column": 2
+  },
+  {
+    "message": "A function whose declared return type is neither 'undefined' nor 'void' must return a value",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Type 'int' is not assignable to return type 'void'",
+    "line": 7,
+    "column": 2
+  },
+  {
+    "message": "Type 'string' is not assignable to return type 'int'",
+    "line": 11,
+    "column": 4
+  }
+]

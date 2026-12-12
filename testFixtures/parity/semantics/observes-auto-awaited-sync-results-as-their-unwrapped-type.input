@@ -1,0 +1,4 @@
+sync fun fetchValue(): int { return 1 }
+sync fun main(): void {
+  let s: string = fetchValue()
+}

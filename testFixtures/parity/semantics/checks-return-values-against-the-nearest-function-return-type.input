@@ -1,0 +1,15 @@
+function wrong(): int {
+  return "bad"
+}
+function missingValue(): string {
+  return
+}
+function wrongVoid(): void {
+  return 1i
+}
+function outer(): string {
+  function inner(): int {
+    return "inner bad"
+  }
+  return "ok"
+}

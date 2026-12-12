@@ -4,6 +4,7 @@ package syntax
 import (
 	"errors"
 	"math/big"
+	"sort"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 )
@@ -132,7 +133,22 @@ func (b Base) JavaScriptName() *string {
 
 type Program struct {
 	Base
-	Body []Node `json:"body"`
+	Body   []Node `json:"body"`
+	tokens []lexer.Token
+}
+
+// BoundaryTokens recovers the first and last lexical tokens covered by a source range.
+func (p *Program) BoundaryTokens(span lexer.Range) (first, last lexer.Token, ok bool) {
+	firstIndex := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	})
+	if firstIndex == len(p.tokens) || p.tokens[firstIndex].Kind == lexer.EndOfFile {
+		return first, last, false
+	}
+	lastIndex := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.End.Offset
+	}) - 1
+	return p.tokens[firstIndex], p.tokens[max(firstIndex, lastIndex)], true
 }
 
 type Identifier struct {

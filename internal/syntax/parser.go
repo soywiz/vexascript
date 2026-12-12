@@ -60,7 +60,7 @@ func parse(source string, options lexer.Options, formatTypeAssignment bool) (pro
 	for p.peek().Kind != lexer.EndOfFile {
 		body = append(body, p.listStatement())
 	}
-	return &Program{p.location(ProgramKind, start), body}, nil
+	return &Program{p.location(ProgramKind, start), body, tokens}, nil
 }
 
 func (p *parser) peek() lexer.Token        { return p.tokens[p.index] }

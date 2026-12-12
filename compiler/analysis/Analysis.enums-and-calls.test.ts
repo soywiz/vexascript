@@ -259,14 +259,8 @@ describe("enum semantic analysis", () => {
     expect(symbols.get("converted")?.valueType).toBe("int");
   });
 
-  it("requires explicit conversion from number literals and expressions to int", () => {
-    const source = dedent`
-      fun consume(value: int): void {}
-      let literal: int = 10
-      let decimal: int = 10.0
-      let expression: int = 5 + 5
-      consume(10)
-    `;
+  it("requires explicit conversion from number literals and expressions to int", async () => {
+    const source = await readSemanticFixtureSource("requires-explicit-conversion-from-number-literals-and-expressions-to-int");
     const messages = new Analysis(parseFile(tokenizeReader(source))).getIssues().map((issue) => issue.message);
 
     expect(messages).toContain("Type 'number' is not assignable to type 'int'");

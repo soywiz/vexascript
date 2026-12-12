@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 0,
+    "column": 29
+  },
+  {
+    "message": "Type 'int' is not assignable to type 'string'",
+    "line": 2,
+    "column": 6
+  },
+  {
+    "message": "Nested type mismatch: expression 'fetchValue ... )' is 'int' but expected 'string'",
+    "line": 2,
+    "column": 18
+  }
+]

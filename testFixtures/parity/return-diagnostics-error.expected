@@ -1,0 +1,13 @@
+@WORK@/return-diagnostics.vx:2:3 - error MYL2015: Type 'string' is not assignable to return type 'int'
+2   return "bad"
+    ~~~~~~
+@WORK@/return-diagnostics.vx:5:3 - error MYL2014: A function whose declared return type is neither 'undefined' nor 'void' must return a value
+5   return
+    ~~~~~~
+@WORK@/return-diagnostics.vx:8:3 - error MYL2015: Type 'int' is not assignable to return type 'void'
+8   return 1i
+    ~~~~~~
+@WORK@/return-diagnostics.vx:12:5 - error MYL2015: Type 'string' is not assignable to return type 'int'
+12     return "inner bad"
+       ~~~~~~
+Compilation failed for @WORK@/return-diagnostics.vx

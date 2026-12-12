@@ -138,7 +138,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			r.expression(method.ComputedKey, s)
 			methodScope := r.parameterScope(method.Parameters, local)
 			methodScope.synchronous = method.Sync
-			r.statements(method.Body.Body, methodScope)
+			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator, class.Declared || method.Abstract)
 		}
 	}
 }

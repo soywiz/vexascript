@@ -1,0 +1,13 @@
+declare function promisedInt(): Promise<int>
+async function goodValue(): Promise<int> {
+  return 10i
+}
+async function goodPromise(): Promise<int> {
+  return promisedInt()
+}
+async function bad(): Promise<int> {
+  return "bad"
+}
+async function empty(): Promise<void> {
+  return
+}

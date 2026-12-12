@@ -126,6 +126,9 @@
   {"name": "type-ast", "args": ["ast", "type-ast.input.vx"]},
   {"name": "type-error", "args": ["build", "type-error.input.vx", "--out", "types.js"], "setup": ["type-error.input.vx"], "exitCode": 1},
   {"name": "call-arguments-error", "args": ["bundle", "call-diagnostics/invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["call-diagnostics"], "exitCode": 1},
+  {"name": "return-diagnostics-error", "args": ["bundle", "return-diagnostics.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "semantics/checks-return-values-against-the-nearest-function-return-type.input", "destination": "return-diagnostics.vx"}
+  ], "exitCode": 1},
   {"name": "types-build", "args": ["build", "types.input.vx", "--out", "types.js"], "setup": ["types.input.vx"], "files": {"types.js": "types.js.expected", "types.js.map": "types.map.expected"}, "timing": true},
   {"name": "types-run", "args": ["run", "types.input.vx"]},
   {"name": "control-ast", "args": ["ast", "control.input.vx"]},

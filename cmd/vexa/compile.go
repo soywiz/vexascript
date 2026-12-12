@@ -22,6 +22,7 @@ import (
 type compiled struct {
 	path     string
 	source   string
+	lines    []string
 	program  *syntax.Program
 	analysis *analysis.Result
 	phases   []phase
@@ -112,13 +113,20 @@ func (f *compiled) printIssues(stderr io.Writer) bool {
 }
 
 func (f *compiled) printIssue(stderr io.Writer, issue analysis.Issue) {
+	if f.program != nil && strings.HasPrefix(issue.Code, "MYL2") {
+		if first, _, found := f.program.BoundaryTokens(issue.Range); found {
+			issue.Range = first.Range
+		}
+	}
 	line := issue.Range.Start.Line
 	column := issue.Range.Start.Column
 	fmt.Fprintf(stderr, "%s:%d:%d - error %s: %s\n", filepath.ToSlash(f.path), line+1, column+1, issue.Code, issue.Message)
-	sourceLines := strings.Split(f.source, "\n")
-	if line < len(sourceLines) && sourceLines[line] != "" {
+	if f.lines == nil {
+		f.lines = strings.Split(f.source, "\n")
+	}
+	if line < len(f.lines) && f.lines[line] != "" {
 		width := max(1, issue.Range.End.Column-column)
-		fmt.Fprintf(stderr, "%d %s\n%s%s\n", line+1, strings.TrimSuffix(sourceLines[line], "\r"),
+		fmt.Fprintf(stderr, "%d %s\n%s%s\n", line+1, strings.TrimSuffix(f.lines[line], "\r"),
 			strings.Repeat(" ", len(fmt.Sprint(line+1))+1+column), strings.Repeat("~", width))
 	}
 }

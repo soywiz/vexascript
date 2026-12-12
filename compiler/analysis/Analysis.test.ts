@@ -1434,22 +1434,8 @@ describe("Analysis", () => {
     expect(messages.filter((message) => message === awaitMessage)).toHaveLength(3);
   });
 
-  it("allows the go operator only inside sync functions", () => {
-    const source = dedent`
-      declare function promised(): Promise<int>
-      sync function okSync(): int {
-        let p: Promise<int> = go promised()
-        return 1
-      }
-      async function badAsync() {
-        let p: Promise<int> = go promised()
-      }
-      function badNormal() {
-        let p: Promise<int> = go promised()
-      }
-      let top: Promise<int> = go promised()
-
-`;
+  it("allows the go operator only inside sync functions", async () => {
+    const source = await readSemanticFixtureSource("allows-the-go-operator-only-inside-sync-functions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1761,27 +1747,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'blockLabel'") && message.startsWith("Undefined"))).toBe(false);
   });
 
-  it("requires every reachable path in non-void functions and methods to return", () => {
-    const source = dedent`
-      function complete(flag: boolean): int {
-        if (flag) {
-          return 1
-        } else {
-          return 2
-        }
-      }
-      function incomplete(flag: boolean): int {
-        if (flag) return 1
-      }
-      class Calculator {
-        choose(flag: boolean): string {
-          if (flag) return "yes"
-        }
-        fail(): int {
-          throw "failure"
-        }
-      }
-    `;
+  it("requires every reachable path in non-void functions and methods to return", async () => {
+    const source = await readSemanticFixtureSource("requires-every-reachable-path-in-non-void-functions-and-methods-to-return");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const missingReturnIssues = analysis.getIssues().filter(
@@ -1796,24 +1763,8 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("checks return values against the nearest function return type", () => {
-    const source = dedent`
-      function wrong(): int {
-        return "bad"
-      }
-      function missingValue(): string {
-        return
-      }
-      function wrongVoid(): void {
-        return 1i
-      }
-      function outer(): string {
-        function inner(): int {
-          return "inner bad"
-        }
-        return "ok"
-      }
-    `;
+  it("checks return values against the nearest function return type", async () => {
+    const source = await readSemanticFixtureSource("checks-return-values-against-the-nearest-function-return-type");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const issues = analysis.getIssues();
@@ -1861,22 +1812,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.node.kind)).toContain(NodeKind.MissingExpression);
   });
 
-  it("accepts awaited and non-awaited return values in async functions with Promise return types", () => {
-    const source = dedent`
-      declare function promisedInt(): Promise<int>
-      async function goodValue(): Promise<int> {
-        return 10i
-      }
-      async function goodPromise(): Promise<int> {
-        return promisedInt()
-      }
-      async function bad(): Promise<int> {
-        return "bad"
-      }
-      async function empty(): Promise<void> {
-        return
-      }
-    `;
+  it("accepts awaited and non-awaited return values in async functions with Promise return types", async () => {
+    const source = await readSemanticFixtureSource("accepts-awaited-and-non-awaited-return-values-in-async-functions-with-promise-return-types");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const issues = analysis.getIssues();
@@ -2742,13 +2679,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("observes auto-awaited sync results as their unwrapped type", () => {
-    const source = dedent`
-      sync fun fetchValue(): int { return 1 }
-      sync fun main(): void {
-        let s: string = fetchValue()
-      }
-    `;
+  it("observes auto-awaited sync results as their unwrapped type", async () => {
+    const source = await readSemanticFixtureSource("observes-auto-awaited-sync-results-as-their-unwrapped-type");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -2777,14 +2709,8 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("keeps the Promise type when go opts out, even in argument positions", () => {
-    const source = dedent`
-      declare function use(value: int): void
-      sync fun fetchValue(): int { return 1 }
-      sync fun main(): void {
-        use(go fetchValue())
-      }
-    `;
+  it("keeps the Promise type when go opts out, even in argument positions", async () => {
+    const source = await readSemanticFixtureSource("keeps-the-promise-type-when-go-opts-out-even-in-argument-positions");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -3197,15 +3123,8 @@ let bad = "Ada" satisfies number
     expect(messages).not.toContain("Property 'value' on type 'Demo' has no getter");
   });
 
-  it("allows read access when both getter and setter are defined", () => {
-    const source = dedent`
-      class Demo {
-        get value(): int { return 1 }
-        set value(v: int) {}
-      }
-      var demo = Demo()
-      demo.value
-    `;
+  it("allows read access when both getter and setter are defined", async () => {
+    const source = await readSemanticFixtureSource("allows-read-access-when-both-getter-and-setter-are-defined");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((i) => i.message);
     expect(messages).not.toContain("Property 'value' on type 'Demo' has no getter");
@@ -3799,8 +3718,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("reports variable type mismatch on the variable name when initializer is not assignable", () => {
-    const source = "let aa: string = 10 * 2\n";
+  it("reports variable type mismatch on the variable name when initializer is not assignable", async () => {
+    const source = await readSemanticFixtureSource("reports-variable-type-mismatch-on-the-variable-name-when-initializer-is-not-assignable");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const issues = analysis.getIssues();

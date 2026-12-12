@@ -123,36 +123,38 @@ func tupleElements(name string) ([]string, bool) {
 }
 
 func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expected string) {
-	span := declaration.Initializer.Location()
-	var label any
-	showNested := false
-	switch expression := declaration.Initializer.(type) {
-	case *syntax.Literal:
-		label = expression.Value
-		showNested = true
-	case *syntax.Array:
+	if expression, ok := declaration.Initializer.(*syntax.Array); ok {
 		if _, tuple := tupleElements(expected); tuple {
 			elements := make([]string, len(expression.Elements))
 			for i, element := range expression.Elements {
 				elements[i] = r.Types[element]
 			}
 			inferred = "[" + strings.Join(elements, ", ") + "]"
-			label = "[ ... ]"
-			showNested = true
-			span.End = span.Start
-			span.End.Column++
-			span.End.Offset++
 		}
 	}
 	r.addIssue(declaration.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, expected)
-	if showNested {
-		r.nestedTypeMismatch(label, inferred, expected, span)
-	}
+	r.nestedTypeMismatch(declaration.Initializer, inferred, expected)
 }
 
-func (r *Result) nestedTypeMismatch(label any, actual, expected string, location lexer.Range) {
-	if text, ok := label.(lexer.Text); ok {
-		label = text.String()
+func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected string) {
+	if _, identifier := expression.(*syntax.Identifier); identifier {
+		return
+	}
+	location := expression.Location()
+	first, last, found := r.program.BoundaryTokens(location)
+	if !found {
+		return
+	}
+	label, final := first.Value.String(), last.Value.String()
+	switch {
+	case label != "" && final != "" && label != final:
+		label += " ... " + final
+	case label == "" && final != "":
+		label = final
+	case label == "" && first.Kind == lexer.String:
+		label = "StringLiteral"
+	case label == "":
+		return
 	}
 	r.Issues = append(r.Issues, Issue{
 		"MYL2000", fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, actual, expected), location,

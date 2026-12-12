@@ -227,10 +227,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("adds nested-expression context for type mismatches", () => {
-    const source = dedent`
-      let value: int = 1 + "x"
-    `;
+  it("adds nested-expression context for type mismatches", async () => {
+    const source = await readSemanticFixtureSource("adds-nested-expression-context-for-type-mismatches");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -271,19 +269,8 @@ describe("Analysis", () => {
     expect(symbols.get("context")?.valueType).toBe("CounterContextValue?");
   });
 
-  it("infers generic function type arguments from call arguments", () => {
-    const source = dedent`
-      fun identity<T>(value: T): T {
-        return value
-      }
-      fun first<T>(items: T[]): T {
-        return items[0i]
-      }
-      let okString: string = identity("hello")
-      let wrongString: int = identity("hello")
-      let okArray: int = first([1i, 2i, 3i])
-      let wrongArray: string = first([1i, 2i, 3i])
-    `;
+  it("infers generic function type arguments from call arguments", async () => {
+    const source = await readSemanticFixtureSource("infers-generic-function-type-arguments-from-call-arguments");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -919,17 +906,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("treats getter shorthand members as typed properties", () => {
-    const source = dedent`
-      class Rect {
-        width: number
-        height: number
-        area: number => this.width * this.height
-      }
-      let rect: Rect
-      const ok: number = rect.area
-      const fail: string = rect.area
-    `;
+  it("treats getter shorthand members as typed properties", async () => {
+    const source = await readSemanticFixtureSource("treats-getter-shorthand-members-as-typed-properties");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

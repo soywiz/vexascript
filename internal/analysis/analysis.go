@@ -43,6 +43,7 @@ type Issue struct {
 }
 
 type Result struct {
+	program              *syntax.Program
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
 	Bindings             map[*syntax.Identifier]*Binding
@@ -87,10 +88,11 @@ type scope struct {
 	lookupValue   func(string) ImportedType
 	functionDepth int
 	synchronous   bool
+	returns       returnContract
 }
 
 func (s *scope) child() *scope {
-	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, synchronous: s.synchronous}
+	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, synchronous: s.synchronous, returns: s.returns}
 }
 
 func (s *scope) lookup(name string) *Binding {
@@ -112,6 +114,7 @@ func (s *scope) annotationType(annotation *syntax.Identifier, fallback string) s
 
 func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
+		program:              program,
 		Types:                make(map[syntax.Node]string),
 		typeMembers:          make(map[syntax.Node]typeMember),
 		Bindings:             make(map[*syntax.Identifier]*Binding),
@@ -346,11 +349,15 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		local := r.parameterScope(node.Parameters, s)
 		local.synchronous = node.Sync
-		r.statements(node.Body.Body, local)
+		r.callableBody(node.Body, node.Name, node.ReturnType, local, node.Async || node.Sync, node.Generator, node.Declared || node.MissingBody)
 	case *syntax.Block:
 		r.statements(node.Body, s.child())
 	case *syntax.Expression:
-		r.expressionWithAwait(node.Expression, s, node.Kind == syntax.ReturnStatement)
+		returned := node.Kind == syntax.ReturnStatement
+		actual := r.expressionWithAwait(node.Expression, s, returned)
+		if returned {
+			r.checkReturn(node, actual, s.returns)
+		}
 	case *syntax.If:
 		r.expression(node.Condition, s)
 		r.statement(node.ThenBranch, s)
@@ -439,6 +446,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *
 	local := parent.child()
 	local.functionDepth++
 	local.synchronous = false
+	local.returns = returnContract{}
 	for _, parameter := range parameters {
 		valueType := r.expression(parameter.DefaultValue, local)
 		r.bindPattern(parameter.Name, parameter, local, "parameter", local.annotationType(parameter.TypeAnnotation, valueType))
@@ -501,8 +509,17 @@ func binaryType(node *syntax.Binary, left, right string) string {
 		}
 	case "||", "&&", "??":
 		if right == "never" {
-			if node.Operator == "??" {
-				return strings.TrimSuffix(left, "?")
+			if node.Operator != "&&" {
+				var retained []string
+				for _, member := range splitTypeList(strings.TrimSuffix(left, "?"), '|') {
+					if member != "null" && member != "undefined" {
+						retained = append(retained, member)
+					}
+				}
+				if len(retained) == 0 {
+					return "never"
+				}
+				return strings.Join(retained, " | ")
 			}
 			return left
 		}

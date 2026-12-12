@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 2,
+    "column": 4
+  },
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 4,
+    "column": 4
+  },
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 8,
+    "column": 12
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 7,
+    "column": 9
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 11,
+    "column": 2
+  }
+]

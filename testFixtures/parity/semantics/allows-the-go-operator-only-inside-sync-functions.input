@@ -1,0 +1,12 @@
+declare function promised(): Promise<int>
+sync function okSync(): int {
+  let p: Promise<int> = go promised()
+  return 1
+}
+async function badAsync() {
+  let p: Promise<int> = go promised()
+}
+function badNormal() {
+  let p: Promise<int> = go promised()
+}
+let top: Promise<int> = go promised()

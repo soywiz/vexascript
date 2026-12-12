@@ -181,19 +181,5 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	} else {
 		r.addIssue(argument, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, expected)
 	}
-	if label := argumentDiagnosticLabel(argument); label != nil {
-		r.nestedTypeMismatch(label, actual, expected, location)
-	}
-}
-
-func argumentDiagnosticLabel(argument syntax.Node) any {
-	switch expression := argument.(type) {
-	case *syntax.Literal:
-		return expression.Value
-	case *syntax.Spread:
-		if _, ok := expression.Argument.(*syntax.Array); ok {
-			return "... ... ]"
-		}
-	}
-	return nil
+	r.nestedTypeMismatch(argument, actual, expected)
 }
