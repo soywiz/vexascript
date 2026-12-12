@@ -1203,15 +1203,8 @@ describe("Analysis", () => {
     expect(messages.filter((message) => message === "The 'yield' keyword is only allowed inside generator functions")).toHaveLength(2);
   });
 
-  it("types sync generator functions as AsyncGenerator<T> inferred from yield expressions", () => {
-    const source = dedent`
-      sync fun * demo() {
-        yield 10i
-        yield 20i
-      }
-      val res = demo()
-      val ok: AsyncGenerator<int> = res
-    `;
+  it("types sync generator functions as AsyncGenerator<T> inferred from yield expressions", async () => {
+    const source = await readSemanticFixtureSource("infers-async-generator-type-from-sync-yields");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
@@ -1627,23 +1620,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getVisibleSymbolsAt(12, 10).find((symbol) => symbol.name === "broken")?.valueType).toBe("T");
   });
 
-  it("infers truthy, falsy, and nullish logical result branches", () => {
-    const source = dedent`
-      fun inspect(value: "" | "present" | undefined) {
-        val fallback = value || ("fallback" as "fallback")
-        val chained = value && (1 as 1)
-        val nullish = value ?? ("fallback" as "fallback")
-        val knownTruthy = ("yes" as "yes") || (1 as 1)
-        val knownFalsy = (0 as 0) || ("fallback" as "fallback")
-        val falseBranch = (false as false) && (1 as 1)
-        val booleanOr = (true as boolean) || (1 as 1)
-        val booleanAnd = (false as boolean) && (1 as 1)
-        val nullFallback = (null as null) ?? ("fallback" as "fallback")
-        val undefinedBranch = (undefined as undefined) && (1 as 1)
-        val guarded = value || throw Error("missing")
-        guarded
-      }
-    `;
+  it("infers truthy, falsy, and nullish logical result branches", async () => {
+    const source = await readSemanticFixtureSource("keeps-literal-types-for-logical-expression-results");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const symbols = analysis.getVisibleSymbolsAt(12, 8);

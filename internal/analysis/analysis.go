@@ -509,11 +509,16 @@ func assignable(from, to string) bool {
 	}
 	if fromElement, fromArray := strings.CutSuffix(from, "[]"); fromArray {
 		if toElement, toArray := strings.CutSuffix(to, "[]"); toArray {
+			if element, readonly := strings.CutPrefix(toElement, "readonly "); readonly {
+				fromElement = strings.TrimPrefix(fromElement, "readonly ")
+				toElement = element
+			}
 			return assignable(fromElement, toElement)
 		}
 	}
 	return from == "any" || to == "any" || to == "unknown" || from == to ||
-		from == "int" && to == "number" || from == "object" && strings.HasPrefix(to, "{")
+		from == "int" && to == "number" || from == "object" && strings.HasPrefix(to, "{") ||
+		to == "object" && strings.HasPrefix(from, "{") || to == "boolean" && (from == "true" || from == "false")
 }
 
 func literalType(node *syntax.Literal) string {
@@ -824,12 +829,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		if node.Kind == syntax.SatisfiesExpression {
 			switch asserted {
 			case "int", "number", "bigint", "boolean", "string", "null", "undefined":
-				if !assignable(valueType, asserted) {
+				if !r.expressionAssignable(node.Expression, valueType, asserted) {
 					r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", valueType, asserted)
 				}
 			}
 		} else if asserted != "const" {
-			if !r.expressionAssignable(node.Expression, valueType, asserted) && !assignable(asserted, valueType) {
+			resolved := s.resolveType(valueType)
+			if !r.expressionAssignable(node.Expression, resolved, asserted) && !r.expressionAssignable(nil, asserted, resolved) {
 				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
 			}
 			valueType = asserted

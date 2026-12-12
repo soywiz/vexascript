@@ -163,7 +163,20 @@ func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected str
 }
 
 func (r *Result) expressionAssignable(expression syntax.Node, from, to string) bool {
-	if assignable(from, to) {
+	if from == to {
+		return true
+	}
+	if strings.ContainsRune(from, '|') {
+		if sources := splitTypeList(from, '|'); len(sources) > 1 {
+			for _, source := range sources {
+				if !r.expressionAssignable(nil, source, to) {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	if assignable(from, to) || r.inheritsClass(from, to) {
 		return true
 	}
 	if alternatives := splitTypeList(to, '|'); len(alternatives) > 1 {
@@ -185,6 +198,9 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 	if expected, err := strconv.ParseFloat(to, 64); err == nil {
 		actual, isNumber := numberLiteralValue(expression)
 		return isNumber && actual == expected
+	}
+	if literal, ok := expression.(*syntax.Literal); ok && literal.Kind == syntax.BooleanLiteral && (to == "true" || to == "false") {
+		return strconv.FormatBool(literal.Value.(bool)) == to
 	}
 	if literal, ok := expression.(*syntax.Literal); ok && literal.Kind == syntax.StringLiteral {
 		quoted, _ := literal.Value.(lexer.Text).MarshalJSON()

@@ -168,11 +168,27 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		location.End.Offset += 3
 		location.End.Column += 3
 	}
-	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, expected) {
+	accepted := expected
+	if parameter.Optional {
+		accepted += " | undefined"
+	}
+	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) {
 		return
 	}
-	if parameter.Optional && actual == "undefined" {
-		return
+	if parameter.Optional {
+		alternatives := splitTypeList(expected, '|')
+		if !slices.Contains(alternatives, "undefined") {
+			alternatives = append(alternatives, "undefined")
+		}
+		if len(alternatives) == 2 {
+			for _, alternative := range alternatives {
+				if alternative != "undefined" {
+					expected = alternative + "?"
+				}
+			}
+		} else {
+			expected = strings.Join(alternatives, " | ")
+		}
 	}
 	if position != 0 {
 		r.Issues = append(r.Issues, Issue{

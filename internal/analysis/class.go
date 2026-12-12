@@ -25,6 +25,19 @@ func (r *Result) RuntimeBaseName(class *syntax.Class) string {
 	return base
 }
 
+func (r *Result) inheritsClass(from, to string) bool {
+	for visited := 0; visited < len(r.classes); visited++ {
+		from = r.classes[from].Parent
+		if from == "" {
+			return false
+		}
+		if from == to {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	r.bind(s, class.Name, class, "class", class.Name.Name)
 	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}

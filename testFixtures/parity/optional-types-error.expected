@@ -1,0 +1,22 @@
+@WORK@/negative.vx:4:8 - error MYL2008: Argument 1 of type 'Base | string' is not assignable to parameter 'value' of type 'Base?'
+4 unwrap(input)
+         ~~~~~
+@WORK@/negative.vx:7:11 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number?'
+7 numberArg("bad")
+            ~~~~~
+@WORK@/negative.vx:7:11 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'number?'
+7 numberArg("bad")
+            ~~~~~
+@WORK@/negative.vx:8:11 - error MYL2008: Argument 1 of type 'null' is not assignable to parameter 'value' of type 'number?'
+8 numberArg(null)
+            ~~~~
+@WORK@/negative.vx:8:11 - error MYL2000: Nested type mismatch: expression 'null' is 'null' but expected 'number?'
+8 numberArg(null)
+            ~~~~
+@WORK@/negative.vx:9:10 - error MYL2008: Argument 1 of type 'boolean' is not assignable to parameter 'value' of type 'int | string | undefined'
+9 unionArg(false)
+           ~~~~~
+@WORK@/negative.vx:9:10 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'int | string | undefined'
+9 unionArg(false)
+           ~~~~~
+Compilation failed for @WORK@/negative.vx

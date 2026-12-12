@@ -171,6 +171,12 @@
   {"name": "array-receiver-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "array-receiver-run.input", "destination": "main.vx"}
   ], "files": {"checked.mjs": "array-receiver-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-receiver-bundle.run.expected"}},
+  {"name": "optional-types-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "optional-types/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "optional-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-types-bundle.run.expected"}},
+  {"name": "optional-types-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "optional-types/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},
     {"source": "variable-declarations/values.vx", "destination": "values.vx"}

@@ -338,17 +338,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("accepts structurally compatible optional values for optional parameters", () => {
-    const source = dedent`
-      interface XY {
-        x: number
-        y: number
-      }
-      declare fun setBox(center?: XY, angle?: number): void
-      let center: { x: number, y: number } | undefined
-      let angle: number | undefined
-      setBox(center, angle)
-    `;
+  it("accepts structurally compatible optional values for optional parameters", async () => {
+    const source = await readSemanticFixtureSource("accepts-structurally-compatible-optional-values-for-optional-parameters");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 

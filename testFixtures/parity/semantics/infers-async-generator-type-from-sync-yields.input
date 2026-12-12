@@ -1,0 +1,6 @@
+sync fun * demo() {
+  yield 10i
+  yield 20i
+}
+val res = demo()
+val ok: AsyncGenerator<int> = res
