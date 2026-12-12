@@ -2493,21 +2493,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("prefers overloads that contextually type unannotated callbacks", () => {
-    const source = dedent`
-      interface RequestBody { values: number[] }
-      interface Request { json<T>(): Promise<T> }
-      interface Context { req: Request }
-      interface Router {
-        <HandlerType>(path: string, handler: HandlerType): void;
-        <Result>(path: string, handler: (context: Context) => Result): void;
-      }
-      declare const post: Router
-      post("/sum", async (context) => {
-        const body = await context.req.json<RequestBody>()
-        const total: number = body.values.reduce((sum, value) => sum + value, 0)
-      })
-    `;
+  it("prefers overloads that contextually type unannotated callbacks", async () => {
+    const source = await readSemanticFixtureSource("prefers-overloads-that-contextually-type-unannotated-callbacks");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);

@@ -1,0 +1,10 @@
+const key = "kind"
+const rest = {}
+const value: any = {}
+const computed = value is { [key]: "ok" }
+const objectRest = value is { kind: "ok", ...rest }
+const arrayRest = value is [1, ...rest]
+const custom = value is makeMatcher()
+const customObject = value is rest
+const nonPortableRegex = value is /^ok$/m
+fun makeMatcher(): any => ({})

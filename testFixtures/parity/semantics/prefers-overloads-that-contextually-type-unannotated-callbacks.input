@@ -1,0 +1,12 @@
+interface RequestBody { values: number[] }
+interface Request { json<T>(): Promise<T> }
+interface Context { req: Request }
+interface Router {
+  <HandlerType>(path: string, handler: HandlerType): void;
+  <Result>(path: string, handler: (context: Context) => Result): void;
+}
+declare const post: Router
+post("/sum", async (context) => {
+  const body = await context.req.json<RequestBody>()
+  const total: number = body.values.reduce((sum, value) => sum + value, 0)
+})

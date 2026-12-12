@@ -1,0 +1,964 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "inspect"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "any"
+          },
+          "name": {
+            "kind": 8,
+            "name": "value"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 77,
+              "matchSyntax": {
+                "subject": {
+                  "kind": 8,
+                  "name": "value"
+                },
+                "arms": [
+                  {
+                    "condition": {
+                      "kind": 37,
+                      "elements": [
+                        {
+                          "kind": 12,
+                          "value": "ok"
+                        },
+                        {
+                          "kind": 36
+                        }
+                      ]
+                    },
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "hole"
+                      }
+                    },
+                    "explicitWhen": false,
+                    "delimiter": "->"
+                  },
+                  {
+                    "condition": {
+                      "kind": 37,
+                      "elements": [
+                        {
+                          "kind": 12,
+                          "value": "start"
+                        },
+                        {
+                          "kind": 32,
+                          "argument": {
+                            "kind": 7
+                          },
+                          "matcherWildcard": true
+                        },
+                        {
+                          "kind": 12,
+                          "value": "end"
+                        }
+                      ]
+                    },
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "rest"
+                      }
+                    },
+                    "explicitWhen": false,
+                    "delimiter": "->"
+                  },
+                  {
+                    "condition": {
+                      "kind": 40,
+                      "properties": [
+                        {
+                          "kind": 38,
+                          "key": {
+                            "kind": 8,
+                            "name": "kind"
+                          },
+                          "value": {
+                            "kind": 12,
+                            "value": "sample"
+                          }
+                        },
+                        {
+                          "kind": 38,
+                          "key": {
+                            "kind": 8,
+                            "name": "count"
+                          },
+                          "value": {
+                            "kind": 15,
+                            "name": {
+                              "kind": 8,
+                              "name": "n"
+                            },
+                            "typeAnnotation": {
+                              "kind": 8,
+                              "name": "number"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 17,
+                        "operator": "+",
+                        "left": {
+                          "kind": 17,
+                          "operator": "+",
+                          "left": {
+                            "kind": 12,
+                            "value": "count:"
+                          },
+                          "right": {
+                            "kind": 8,
+                            "name": "n"
+                          }
+                        },
+                        "right": {
+                          "kind": 12,
+                          "value": ""
+                        }
+                      }
+                    },
+                    "explicitWhen": false,
+                    "delimiter": "->"
+                  },
+                  {
+                    "condition": {
+                      "kind": 40,
+                      "properties": [
+                        {
+                          "kind": 38,
+                          "key": {
+                            "kind": 12,
+                            "value": "quoted"
+                          },
+                          "value": {
+                            "kind": 4,
+                            "value": true
+                          }
+                        },
+                        {
+                          "kind": 38,
+                          "key": {
+                            "kind": 8,
+                            "name": "shorthand"
+                          },
+                          "value": {
+                            "kind": 8,
+                            "name": "shorthand"
+                          },
+                          "shorthand": true
+                        }
+                      ]
+                    },
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "object"
+                      }
+                    },
+                    "explicitWhen": false,
+                    "delimiter": "->"
+                  },
+                  {
+                    "condition": {
+                      "kind": 17,
+                      "operator": "&&",
+                      "left": {
+                        "kind": 17,
+                        "operator": ">",
+                        "left": {
+                          "kind": 7
+                        },
+                        "right": {
+                          "kind": 0,
+                          "value": 1
+                        },
+                        "matcherRelational": true
+                      },
+                      "right": {
+                        "kind": 17,
+                        "operator": "<",
+                        "left": {
+                          "kind": 7
+                        },
+                        "right": {
+                          "kind": 0,
+                          "value": 5
+                        },
+                        "matcherRelational": true
+                      },
+                      "matcherCombinator": true
+                    },
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "range"
+                      }
+                    },
+                    "explicitWhen": false,
+                    "delimiter": "->"
+                  },
+                  {
+                    "condition": {
+                      "kind": 17,
+                      "operator": "||",
+                      "left": {
+                        "kind": 8,
+                        "name": "string"
+                      },
+                      "right": {
+                        "kind": 8,
+                        "name": "boolean"
+                      },
+                      "matcherCombinator": true
+                    },
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "scalar"
+                      }
+                    },
+                    "explicitWhen": false,
+                    "delimiter": "->"
+                  },
+                  {
+                    "body": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "default"
+                      }
+                    },
+                    "defaultKeyword": "else",
+                    "delimiter": "->"
+                  }
+                ]
+              },
+              "condition": {
+                "kind": 17,
+                "operator": "is",
+                "left": {
+                  "kind": 8,
+                  "name": "value"
+                },
+                "right": {
+                  "kind": 37,
+                  "elements": [
+                    {
+                      "kind": 12,
+                      "value": "ok"
+                    },
+                    {
+                      "kind": 36
+                    }
+                  ]
+                }
+              },
+              "thenBranch": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "hole"
+                }
+              },
+              "elseBranch": {
+                "kind": 77,
+                "condition": {
+                  "kind": 17,
+                  "operator": "is",
+                  "left": {
+                    "kind": 8,
+                    "name": "value"
+                  },
+                  "right": {
+                    "kind": 37,
+                    "elements": [
+                      {
+                        "kind": 12,
+                        "value": "start"
+                      },
+                      {
+                        "kind": 32,
+                        "argument": {
+                          "kind": 7
+                        },
+                        "matcherWildcard": true
+                      },
+                      {
+                        "kind": 12,
+                        "value": "end"
+                      }
+                    ]
+                  }
+                },
+                "thenBranch": {
+                  "kind": 68,
+                  "expression": {
+                    "kind": 12,
+                    "value": "rest"
+                  }
+                },
+                "elseBranch": {
+                  "kind": 77,
+                  "condition": {
+                    "kind": 17,
+                    "operator": "is",
+                    "left": {
+                      "kind": 8,
+                      "name": "value"
+                    },
+                    "right": {
+                      "kind": 40,
+                      "properties": [
+                        {
+                          "kind": 38,
+                          "key": {
+                            "kind": 8,
+                            "name": "kind"
+                          },
+                          "value": {
+                            "kind": 12,
+                            "value": "sample"
+                          }
+                        },
+                        {
+                          "kind": 38,
+                          "key": {
+                            "kind": 8,
+                            "name": "count"
+                          },
+                          "value": {
+                            "kind": 15,
+                            "name": {
+                              "kind": 8,
+                              "name": "n"
+                            },
+                            "typeAnnotation": {
+                              "kind": 8,
+                              "name": "number"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "thenBranch": {
+                    "kind": 71,
+                    "body": [
+                      {
+                        "kind": 50,
+                        "declarationKind": "val",
+                        "name": {
+                          "kind": 8,
+                          "name": "n"
+                        },
+                        "typeAnnotation": {
+                          "kind": 8,
+                          "name": "number"
+                        },
+                        "initializer": {
+                          "kind": 25,
+                          "object": {
+                            "kind": 8,
+                            "name": "value"
+                          },
+                          "property": {
+                            "kind": 8,
+                            "name": "count"
+                          },
+                          "computed": false
+                        }
+                      },
+                      {
+                        "kind": 68,
+                        "expression": {
+                          "kind": 17,
+                          "operator": "+",
+                          "left": {
+                            "kind": 17,
+                            "operator": "+",
+                            "left": {
+                              "kind": 12,
+                              "value": "count:"
+                            },
+                            "right": {
+                              "kind": 8,
+                              "name": "n"
+                            }
+                          },
+                          "right": {
+                            "kind": 12,
+                            "value": ""
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "elseBranch": {
+                    "kind": 77,
+                    "condition": {
+                      "kind": 17,
+                      "operator": "is",
+                      "left": {
+                        "kind": 8,
+                        "name": "value"
+                      },
+                      "right": {
+                        "kind": 40,
+                        "properties": [
+                          {
+                            "kind": 38,
+                            "key": {
+                              "kind": 12,
+                              "value": "quoted"
+                            },
+                            "value": {
+                              "kind": 4,
+                              "value": true
+                            }
+                          },
+                          {
+                            "kind": 38,
+                            "key": {
+                              "kind": 8,
+                              "name": "shorthand"
+                            },
+                            "value": {
+                              "kind": 8,
+                              "name": "shorthand"
+                            },
+                            "shorthand": true
+                          }
+                        ]
+                      }
+                    },
+                    "thenBranch": {
+                      "kind": 68,
+                      "expression": {
+                        "kind": 12,
+                        "value": "object"
+                      }
+                    },
+                    "elseBranch": {
+                      "kind": 77,
+                      "condition": {
+                        "kind": 17,
+                        "operator": "is",
+                        "left": {
+                          "kind": 8,
+                          "name": "value"
+                        },
+                        "right": {
+                          "kind": 17,
+                          "operator": "&&",
+                          "left": {
+                            "kind": 17,
+                            "operator": ">",
+                            "left": {
+                              "kind": 7
+                            },
+                            "right": {
+                              "kind": 0,
+                              "value": 1
+                            },
+                            "matcherRelational": true
+                          },
+                          "right": {
+                            "kind": 17,
+                            "operator": "<",
+                            "left": {
+                              "kind": 7
+                            },
+                            "right": {
+                              "kind": 0,
+                              "value": 5
+                            },
+                            "matcherRelational": true
+                          },
+                          "matcherCombinator": true
+                        }
+                      },
+                      "thenBranch": {
+                        "kind": 68,
+                        "expression": {
+                          "kind": 12,
+                          "value": "range"
+                        }
+                      },
+                      "elseBranch": {
+                        "kind": 77,
+                        "condition": {
+                          "kind": 17,
+                          "operator": "is",
+                          "left": {
+                            "kind": 8,
+                            "name": "value"
+                          },
+                          "right": {
+                            "kind": 17,
+                            "operator": "||",
+                            "left": {
+                              "kind": 8,
+                              "name": "string"
+                            },
+                            "right": {
+                              "kind": 8,
+                              "name": "boolean"
+                            },
+                            "matcherCombinator": true
+                          }
+                        },
+                        "thenBranch": {
+                          "kind": 68,
+                          "expression": {
+                            "kind": 12,
+                            "value": "scalar"
+                          }
+                        },
+                        "elseBranch": {
+                          "kind": 68,
+                          "expression": {
+                            "kind": 12,
+                            "value": "default"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "returnType": {
+        "kind": 8,
+        "name": "string"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "regex"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 12,
+          "value": "hello"
+        },
+        "right": {
+          "kind": 14,
+          "pattern": "^he",
+          "flags": "i"
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "test"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 0,
+          "value": 3
+        },
+        "right": {
+          "kind": 8,
+          "name": "number"
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 8,
+              "name": "inspect"
+            },
+            "args": [
+              {
+                "kind": 37,
+                "elements": [
+                  {
+                    "kind": 12,
+                    "value": "ok"
+                  },
+                  {
+                    "kind": 0,
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 8,
+              "name": "inspect"
+            },
+            "args": [
+              {
+                "kind": 37,
+                "elements": [
+                  {
+                    "kind": 12,
+                    "value": "start"
+                  },
+                  {
+                    "kind": 0,
+                    "value": 0
+                  },
+                  {
+                    "kind": 12,
+                    "value": "end"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "value"
+      },
+      "parameters": [],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 0,
+              "value": 2
+            }
+          }
+        ]
+      },
+      "returnType": {
+        "kind": 8,
+        "name": "number"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "byCall"
+      },
+      "initializer": {
+        "kind": 27,
+        "matchSyntax": {
+          "subject": {
+            "kind": 27,
+            "callee": {
+              "kind": 8,
+              "name": "value"
+            },
+            "args": []
+          },
+          "arms": [
+            {
+              "condition": {
+                "kind": 0,
+                "value": 1
+              },
+              "body": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "one"
+                }
+              },
+              "explicitWhen": true,
+              "delimiter": ":"
+            },
+            {
+              "condition": {
+                "kind": 0,
+                "value": 2
+              },
+              "body": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "two"
+                }
+              },
+              "explicitWhen": true,
+              "delimiter": ":"
+            },
+            {
+              "body": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "other"
+                }
+              },
+              "defaultKeyword": "else",
+              "delimiter": ":"
+            }
+          ]
+        },
+        "callee": {
+          "kind": 28,
+          "parameters": [
+            {
+              "kind": 45,
+              "name": {
+                "kind": 8,
+                "name": "__vexa_match_subject"
+              }
+            }
+          ],
+          "body": {
+            "kind": 77,
+            "condition": {
+              "kind": 17,
+              "operator": "is",
+              "left": {
+                "kind": 8,
+                "name": "__vexa_match_subject"
+              },
+              "right": {
+                "kind": 0,
+                "value": 1
+              }
+            },
+            "thenBranch": {
+              "kind": 68,
+              "expression": {
+                "kind": 12,
+                "value": "one"
+              }
+            },
+            "elseBranch": {
+              "kind": 77,
+              "condition": {
+                "kind": 17,
+                "operator": "is",
+                "left": {
+                  "kind": 8,
+                  "name": "__vexa_match_subject"
+                },
+                "right": {
+                  "kind": 0,
+                  "value": 2
+                }
+              },
+              "thenBranch": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "two"
+                }
+              },
+              "elseBranch": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "other"
+                }
+              }
+            }
+          }
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 8,
+              "name": "value"
+            },
+            "args": []
+          }
+        ],
+        "matchSubjectLowering": true
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "byNumber"
+      },
+      "initializer": {
+        "kind": 27,
+        "matchSyntax": {
+          "subject": {
+            "kind": 0,
+            "value": 3
+          },
+          "arms": [
+            {
+              "condition": {
+                "kind": 0,
+                "value": 3
+              },
+              "body": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "three"
+                }
+              },
+              "explicitWhen": false,
+              "delimiter": "->"
+            },
+            {
+              "body": {
+                "kind": 68,
+                "expression": {
+                  "kind": 12,
+                  "value": "other"
+                }
+              },
+              "defaultKeyword": "default",
+              "delimiter": "->"
+            }
+          ]
+        },
+        "callee": {
+          "kind": 28,
+          "parameters": [
+            {
+              "kind": 45,
+              "name": {
+                "kind": 8,
+                "name": "__vexa_match_subject"
+              }
+            }
+          ],
+          "body": {
+            "kind": 77,
+            "condition": {
+              "kind": 17,
+              "operator": "is",
+              "left": {
+                "kind": 8,
+                "name": "__vexa_match_subject"
+              },
+              "right": {
+                "kind": 0,
+                "value": 3
+              }
+            },
+            "thenBranch": {
+              "kind": 68,
+              "expression": {
+                "kind": 12,
+                "value": "three"
+              }
+            },
+            "elseBranch": {
+              "kind": 68,
+              "expression": {
+                "kind": 12,
+                "value": "other"
+              }
+            }
+          }
+        },
+        "args": [
+          {
+            "kind": 0,
+            "value": 3
+          }
+        ],
+        "matchSubjectLowering": true
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "byCall"
+          },
+          {
+            "kind": 8,
+            "name": "byNumber"
+          }
+        ]
+      }
+    }
+  ]
+}

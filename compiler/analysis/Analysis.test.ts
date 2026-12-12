@@ -2033,22 +2033,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("preserves discriminated tuple element types inside array pattern arms", () => {
-    const source = dedent`
-      type Packet = ["ok", int] | ["error", string]
-      fun inspect(packet: Packet): string {
-        return match (packet) {
-          ["ok", ,] -> {
-            const value: int = packet[1]
-            value.toString()
-          }
-          else -> {
-            const message: string = packet[1]
-            message
-          }
-        }
-      }
-    `;
+  it("preserves discriminated tuple element types inside array pattern arms", async () => {
+    const source = await readSemanticFixtureSource("preserves-discriminated-tuple-element-types-inside-array-pattern-arms");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2111,19 +2097,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("reports unsupported matcher features instead of silently changing their meaning", () => {
-    const source = dedent`
-      const key = "kind"
-      const rest = {}
-      const value: any = {}
-      const computed = value is { [key]: "ok" }
-      const objectRest = value is { kind: "ok", ...rest }
-      const arrayRest = value is [1, ...rest]
-      const custom = value is makeMatcher()
-      const customObject = value is rest
-      const nonPortableRegex = value is /^ok$/m
-      fun makeMatcher(): any => ({})
-    `;
+  it("reports unsupported matcher features instead of silently changing their meaning", async () => {
+    const source = await readSemanticFixtureSource("reports-unsupported-matcher-features-instead-of-silently-changing-their-meaning");
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
       .map((issue) => issue.message);

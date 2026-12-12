@@ -1,0 +1,13 @@
+type Packet = ["ok", int] | ["error", string]
+fun inspect(packet: Packet): string {
+  return match (packet) {
+    ["ok", ,] -> {
+      const value: int = packet[1]
+      value.toString()
+    }
+    else -> {
+      const message: string = packet[1]
+      message
+    }
+  }
+}

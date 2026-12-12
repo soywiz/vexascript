@@ -5,15 +5,18 @@ import "github.com/soywiz/vexascript/internal/lexer"
 type PatternKind string
 
 const (
-	PatternLiteral  PatternKind = "literal"
-	PatternType     PatternKind = "type"
-	PatternBinding  PatternKind = "binding"
-	PatternArray    PatternKind = "array"
-	PatternObject   PatternKind = "object"
-	PatternRest     PatternKind = "rest"
-	PatternCompare  PatternKind = "compare"
-	PatternLogical  PatternKind = "logical"
-	PatternWildcard PatternKind = "wildcard"
+	PatternLiteral    PatternKind = "literal"
+	PatternType       PatternKind = "type"
+	PatternExpression PatternKind = "expression"
+	PatternBinding    PatternKind = "binding"
+	PatternArray      PatternKind = "array"
+	PatternHole       PatternKind = "hole"
+	PatternObject     PatternKind = "object"
+	PatternRest       PatternKind = "rest"
+	PatternSpread     PatternKind = "spread"
+	PatternCompare    PatternKind = "compare"
+	PatternLogical    PatternKind = "logical"
+	PatternWildcard   PatternKind = "wildcard"
 )
 
 type Pattern struct {
@@ -27,8 +30,11 @@ type Pattern struct {
 }
 
 type PatternProperty struct {
-	Key     string   `json:"key"`
-	Pattern *Pattern `json:"pattern"`
+	Key      string        `json:"key"`
+	KeyNode  Node          `json:"-"`
+	Pattern  *Pattern      `json:"pattern"`
+	Computed bool          `json:"-"`
+	Spread   *ObjectSpread `json:"-"`
 }
 
 type Match struct {
@@ -42,6 +48,9 @@ type MatchArm struct {
 	Pattern        *Pattern    `json:"pattern,omitempty"`
 	Body           Node        `json:"body"`
 	ConditionRange lexer.Range `json:"-"`
+	DefaultKeyword string      `json:"-"`
+	ExplicitWhen   bool        `json:"-"`
+	Delimiter      string      `json:"-"`
 }
 
 type Is struct {
@@ -61,9 +70,10 @@ func (p *parser) match(start lexer.Position) *Match {
 	arms := make([]MatchArm, 0)
 	for !p.take("}") {
 		arm := MatchArm{}
-		fallback := p.take("else") || p.take("default")
-		if !fallback {
-			p.take("when")
+		if p.is("else") || p.is("default") {
+			arm.DefaultKeyword = p.advance().Value.String()
+		} else {
+			arm.ExplicitWhen = p.take("when")
 			arm.ConditionRange.Start = p.position()
 			if subject == nil {
 				arm.Condition = p.expression(1)
@@ -72,6 +82,7 @@ func (p *parser) match(start lexer.Position) *Match {
 			}
 			arm.ConditionRange.End = p.tokens[p.index-1].Range.End
 		}
+		arm.Delimiter = p.value()
 		if !p.take("->") {
 			p.expect(":")
 		}
@@ -154,7 +165,12 @@ func (p *parser) patternPrimary() *Pattern {
 		name := p.identifier()
 		return &Pattern{Kind: PatternBinding, Name: name, Type: p.annotation()}
 	case p.take("..."):
-		return &Pattern{Kind: PatternRest}
+		start := p.tokens[p.index-1].Range.Start
+		if p.is(",") || p.is("]") {
+			return &Pattern{Kind: PatternRest}
+		}
+		argument := p.expression(1)
+		return &Pattern{Kind: PatternSpread, Operand: &Spread{Base: p.location(SpreadExpression, start), Argument: argument}}
 	}
 	switch p.value() {
 	case "<", ">", "<=", ">=", "==", "!=", "===", "!==":
@@ -162,7 +178,11 @@ func (p *parser) patternPrimary() *Pattern {
 		return &Pattern{Kind: PatternCompare, Operator: operator, Operand: p.expression(9)}
 	}
 	if p.peek().Kind == lexer.Identifier && !p.is("true") && !p.is("false") && !p.is("null") && !p.is("undefined") {
-		return &Pattern{Kind: PatternType, Type: p.identifier()}
+		name := p.identifier()
+		if p.is("(") || p.is(".") || p.is("[") && p.position().Line == name.Range.End.Line {
+			return &Pattern{Kind: PatternExpression, Operand: p.postfix(name, name.Range.Start)}
+		}
+		return &Pattern{Kind: PatternType, Type: name}
 	}
 	return &Pattern{Kind: PatternLiteral, Operand: p.primary()}
 }
@@ -171,6 +191,10 @@ func (p *parser) arrayPattern() *Pattern {
 	var elements []*Pattern
 	hasRest := false
 	for !p.take("]") {
+		if p.take(",") {
+			elements = append(elements, &Pattern{Kind: PatternHole})
+			continue
+		}
 		element := p.pattern(1)
 		if element.Kind == PatternRest {
 			if hasRest {
@@ -190,21 +214,54 @@ func (p *parser) arrayPattern() *Pattern {
 func (p *parser) objectPattern() *Pattern {
 	var fields []PatternProperty
 	for !p.take("}") {
+		start := p.position()
+		if p.take("...") {
+			argument := p.expression(1)
+			fields = append(fields, PatternProperty{Spread: &ObjectSpread{Base: p.location(ObjectSpreadProperty, start), Argument: argument}})
+			if p.take(",") {
+				continue
+			}
+			p.expect("}")
+			break
+		}
+		var key Node
 		var name string
-		if p.peek().Kind == lexer.String {
-			name = p.advance().Value.String()
+		computed := p.take("[")
+		if computed {
+			key = p.expression(1)
+			p.expect("]")
+		} else if p.peek().Kind == lexer.String {
+			name = p.value()
+			key = p.primary()
 		} else {
-			name = p.identifier().Name
+			identifier := p.identifier()
+			name, key = identifier.Name, identifier
 		}
 		pattern := &Pattern{Kind: PatternWildcard}
 		if p.take(":") {
 			pattern = p.pattern(1)
+		} else if computed {
+			p.fail("Expected ':' after computed matcher key")
 		}
-		fields = append(fields, PatternProperty{name, pattern})
+		fields = append(fields, PatternProperty{Key: name, KeyNode: key, Pattern: pattern, Computed: computed})
 		if !p.take(",") {
 			p.expect("}")
 			break
 		}
 	}
 	return &Pattern{Kind: PatternObject, Properties: fields}
+}
+
+// PrimitiveMatcher returns the JavaScript typeof label for a primitive pattern.
+func PrimitiveMatcher(name string) string {
+	switch name {
+	case "string", "boolean":
+		return name
+	case "int", "number":
+		return "number"
+	case "long", "bigint":
+		return "bigint"
+	default:
+		return ""
+	}
 }

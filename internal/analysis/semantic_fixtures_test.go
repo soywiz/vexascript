@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,14 @@ func TestSharedSemanticDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	jsxConfig, err := os.ReadFile(filepath.Join(root, "jsx.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var jsxFixtures []string
+	if err := json.Unmarshal(jsxConfig, &jsxFixtures); err != nil {
+		t.Fatal(err)
+	}
 	for _, input := range inputs {
 		base := strings.TrimSuffix(input, ".input")
 		t.Run(filepath.Base(base), func(t *testing.T) {
@@ -36,7 +45,8 @@ func TestSharedSemanticDiagnostics(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			program, err := syntax.Parse(string(source), lexer.Options{JSX: true})
+			jsx := slices.Contains(jsxFixtures, filepath.Base(base))
+			program, err := syntax.Parse(string(source), lexer.Options{JSX: jsx})
 			if err != nil {
 				t.Fatal(err)
 			}

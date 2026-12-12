@@ -1,6 +1,7 @@
 package jsemit
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -52,10 +53,11 @@ func (e emitter) matchChain(node *syntax.Match, subject string, emitBranch func(
 		body := emitBranch(arm.Body)
 		condition := ""
 		if arm.Pattern != nil {
+			condition = e.capturedPatternTest(arm.Pattern, subject)
+			target := &syntax.Identifier{Base: syntax.Base{Kind: syntax.IdentifierKind}, Name: subject}
 			var bindings []string
-			condition, bindings = e.pattern(arm.Pattern, subject)
-			if _, regex := arm.Pattern.Operand.(*syntax.RegExp); arm.Pattern.Kind == syntax.PatternLiteral && !regex {
-				condition = "Object.is(" + subject + ", " + e.expression(arm.Pattern.Operand, 0) + ")"
+			for _, declaration := range arm.Pattern.BindingDeclarations(target) {
+				bindings = append(bindings, e.statement(declaration))
 			}
 			if len(bindings) > 0 {
 				if contents, block := strings.CutPrefix(body, "{\n"); block {
@@ -74,51 +76,67 @@ func (e emitter) matchChain(node *syntax.Match, subject string, emitBranch func(
 	return strings.Join(branches, " else ")
 }
 
-func (e emitter) pattern(p *syntax.Pattern, value string) (string, []string) {
+var matcherIdentifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+
+func (e emitter) capturedPatternTest(pattern *syntax.Pattern, value string) string {
+	if matcherIdentifier.MatchString(value) {
+		return e.patternTest(pattern, value)
+	}
+	return "(($_pattern) => " + e.patternTest(pattern, "$_pattern") + ")(" + value + ")"
+}
+
+func (e emitter) patternTest(p *syntax.Pattern, value string) string {
 	switch p.Kind {
 	case syntax.PatternLiteral:
 		if _, ok := p.Operand.(*syntax.RegExp); ok {
-			return "typeof " + value + " === \"string\" && (" + e.expression(p.Operand, 0) + ").test(" + value + ")", nil
+			return "typeof " + value + " === \"string\" && " + e.expression(p.Operand, 0) + ".test(" + value + ")"
 		}
-		return value + " === " + e.expression(p.Operand, 0), nil
+		return "Object.is(" + value + ", " + e.expression(p.Operand, 0) + ")"
 	case syntax.PatternCompare:
-		return value + " " + p.Operator + " " + e.expression(p.Operand, 9), nil
+		return value + " " + p.Operator + " " + e.expression(p.Operand, 0)
 	case syntax.PatternType:
-		return typeMatches(p.Type.Name, value), nil
+		return e.typeMatches(p.Type, value)
+	case syntax.PatternExpression:
+		return value + " instanceof " + e.expression(p.Operand, 0)
 	case syntax.PatternBinding:
-		condition := "true"
 		if p.Type != nil {
-			condition = typeMatches(p.Type.Name, value)
+			return e.typeMatches(p.Type, value)
 		}
-		return condition, []string{"const " + p.Name.Name + " = " + value + ";"}
+		return "true"
 	case syntax.PatternLogical:
-		left, leftBindings := e.pattern(p.Elements[0], value)
-		right, rightBindings := e.pattern(p.Elements[1], value)
+		left, right := e.patternTest(p.Elements[0], value), e.patternTest(p.Elements[1], value)
 		connector := " && "
 		if p.Operator == "or" {
 			connector = " || "
 		}
-		return "(" + left + connector + right + ")", append(leftBindings, rightBindings...)
+		return "(" + left + ")" + connector + "(" + right + ")"
 	case syntax.PatternArray:
 		return e.arrayPattern(p, value)
 	case syntax.PatternObject:
-		guards := []string{value + " != null", "typeof " + value + " === \"object\""}
-		var bindings []string
+		guards := []string{value + " !== null", value + " !== undefined",
+			"(typeof " + value + " === \"object\" || typeof " + value + " === \"function\")"}
 		for _, property := range p.Properties {
+			if property.Computed || property.Spread != nil {
+				return "false"
+			}
 			key := quoted(property.Key)
-			guard, names := e.pattern(property.Pattern, value+"["+key+"]")
-			guards = append(guards, key+" in "+value, "("+guard+")")
-			bindings = append(bindings, names...)
+			guards = append(guards, key+" in "+value)
+			if property.Pattern.Kind != syntax.PatternWildcard {
+				guards = append(guards, e.capturedPatternTest(property.Pattern, value+"["+key+"]"))
+			}
 		}
-		return strings.Join(guards, " && "), bindings
+		return strings.Join(guards, " && ")
 	default:
-		return "true", nil
+		return "false"
 	}
 }
 
-func (e emitter) arrayPattern(p *syntax.Pattern, value string) (string, []string) {
+func (e emitter) arrayPattern(p *syntax.Pattern, value string) string {
 	rest := -1
 	for i, item := range p.Elements {
+		if item.Kind == syntax.PatternSpread {
+			return "false"
+		}
 		if item.Kind == syntax.PatternRest {
 			rest = i
 			break
@@ -130,41 +148,22 @@ func (e emitter) arrayPattern(p *syntax.Pattern, value string) (string, []string
 		comparison = " >= "
 	}
 	guards := []string{"Array.isArray(" + value + ")", value + ".length" + comparison + strconv.Itoa(arity)}
-	var bindings []string
 	for i, item := range p.Elements {
-		if i == rest {
+		if i == rest || item.Kind == syntax.PatternHole {
 			continue
 		}
 		index := strconv.Itoa(i)
 		if rest >= 0 && i > rest {
 			index = value + ".length - " + strconv.Itoa(len(p.Elements)-i)
 		}
-		guard, names := e.pattern(item, value+"["+index+"]")
-		guards = append(guards, "("+guard+")")
-		bindings = append(bindings, names...)
+		guards = append(guards, e.capturedPatternTest(item, value+"["+index+"]"))
 	}
-	return strings.Join(guards, " && "), bindings
+	return strings.Join(guards, " && ")
 }
 
-func typeMatches(name, value string) string {
-	switch name {
-	case "string", "number", "boolean", "bigint", "undefined", "function", "symbol":
-		return "typeof " + value + " === " + quoted(name)
-	case "object":
-		return value + " != null && typeof " + value + " === \"object\""
-	case "long":
-		return "typeof " + value + " === \"bigint\""
-	case "int":
-		return "Number.isInteger(" + value + ") && " + value + " >= -2147483648 && " + value + " <= 2147483647"
-	case "numeric":
-		return "(typeof " + value + " === \"number\" || typeof " + value + " === \"bigint\")"
-	case "void":
-		return value + " === undefined"
-	case "null":
-		return value + " === null"
-	case "unknown", "any":
-		return "true"
-	default:
-		return value + " instanceof " + name
+func (e emitter) typeMatches(name *syntax.Identifier, value string) string {
+	if primitive := syntax.PrimitiveMatcher(name.Name); primitive != "" {
+		return "typeof " + value + " === " + quoted(primitive)
 	}
+	return value + " instanceof " + e.bindingName(name)
 }

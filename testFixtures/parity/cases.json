@@ -455,6 +455,18 @@
   {"name": "nullish-guards-bundle", "args": ["bundle", "nullish-guards.vx", "--platform", "node", "--out", "nullish-guards.mjs"], "setup": [
     {"source": "control-expressions/nullish-guards.vx", "destination": "nullish-guards.vx"}
   ], "files": {"nullish-guards.mjs": "nullish-guards-bundle.output.expected"}, "execute": {"file": "nullish-guards.mjs", "expected": "nullish-guards-bundle.run.expected"}},
+  {"name": "patterns-ast", "args": ["ast", "patterns.vx"], "setup": [
+    {"source": "patterns/patterns.vx", "destination": "patterns.vx"}
+  ]},
+  {"name": "patterns-bundle", "args": ["bundle", "patterns.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "patterns/patterns.vx", "destination": "patterns.vx"}
+  ], "files": {"checked.mjs": "patterns-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "patterns-bundle.run.expected"}},
+  {"name": "patterns-invalid-ast", "args": ["ast", "invalid.vx"], "setup": [
+    {"source": "patterns/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "patterns-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "patterns/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "match-conversions-bundle", "args": ["bundle", "match-conversions.vx", "--platform", "node", "--out", "match-conversions.mjs"], "setup": [
     {"source": "control-expressions/match-conversions.vx", "destination": "match-conversions.vx"}
   ], "files": {"match-conversions.mjs": "match-conversions-bundle.output.expected"}, "execute": {"file": "match-conversions.mjs", "expected": "match-conversions-bundle.run.expected"}},

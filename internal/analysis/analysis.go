@@ -872,6 +872,16 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 		}
 		r.bindMatchPattern(node.Right, s.child())
+		switch node.Right.Kind {
+		case syntax.PatternType:
+			if syntax.PrimitiveMatcher(node.Right.Type.Name) == "" {
+				if binding := r.Bindings[node.Right.Type]; binding == nil || binding.Kind != "class" {
+					r.addIssue(node.Right.Type, "MYL2000", "The right side of 'is' must be a class name or built-in matcher pattern")
+				}
+			}
+		case syntax.PatternExpression:
+			r.addIssue(node.Right.Operand, "MYL2000", "The right side of 'is' must be a class name or built-in matcher pattern")
+		}
 		valueType = "boolean"
 	case *syntax.Match:
 		r.expression(node.Subject, s)

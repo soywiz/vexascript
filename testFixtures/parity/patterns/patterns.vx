@@ -1,0 +1,25 @@
+fun inspect(value: any): string {
+  return match (value) {
+    ["ok", ,] -> "hole"
+    ["start", ..., "end"] -> "rest"
+    { kind: "sample", count: val n: number } -> `count:${n}`
+    { "quoted": true, shorthand } -> "object"
+    > 1 and < 5 -> "range"
+    string or boolean -> "scalar"
+    else -> "default"
+  }
+}
+val regex = "hello" is /^he/i
+val test = 3 is number
+console.log(inspect(["ok", 1]), inspect(["start", 0, "end"]))
+fun value(): number => 2
+val byCall = match (value()) {
+  when 1: "one"
+  when 2: "two"
+  else: "other"
+}
+val byNumber = match (3) {
+  3 -> "three"
+  default -> "other"
+}
+console.log(byCall, byNumber)

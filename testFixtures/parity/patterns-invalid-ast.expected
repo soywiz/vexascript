@@ -1,0 +1,239 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "key"
+      },
+      "initializer": {
+        "kind": 12,
+        "value": "kind"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "rest"
+      },
+      "initializer": {
+        "kind": 40,
+        "properties": []
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "value"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "any"
+      },
+      "initializer": {
+        "kind": 40,
+        "properties": []
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "computed"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 8,
+          "name": "value"
+        },
+        "right": {
+          "kind": 40,
+          "properties": [
+            {
+              "kind": 38,
+              "key": {
+                "kind": 8,
+                "name": "key"
+              },
+              "value": {
+                "kind": 12,
+                "value": "ok"
+              },
+              "computed": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "objectRest"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 8,
+          "name": "value"
+        },
+        "right": {
+          "kind": 40,
+          "properties": [
+            {
+              "kind": 38,
+              "key": {
+                "kind": 8,
+                "name": "kind"
+              },
+              "value": {
+                "kind": 12,
+                "value": "ok"
+              }
+            },
+            {
+              "kind": 39,
+              "argument": {
+                "kind": 8,
+                "name": "rest"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "arrayRest"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 8,
+          "name": "value"
+        },
+        "right": {
+          "kind": 37,
+          "elements": [
+            {
+              "kind": 0,
+              "value": 1
+            },
+            {
+              "kind": 32,
+              "argument": {
+                "kind": 8,
+                "name": "rest"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "custom"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 8,
+          "name": "value"
+        },
+        "right": {
+          "kind": 27,
+          "callee": {
+            "kind": 8,
+            "name": "makeMatcher"
+          },
+          "args": []
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "customObject"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 8,
+          "name": "value"
+        },
+        "right": {
+          "kind": 8,
+          "name": "rest"
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "nonPortableRegex"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "is",
+        "left": {
+          "kind": 8,
+          "name": "value"
+        },
+        "right": {
+          "kind": 14,
+          "pattern": "^ok$",
+          "flags": "m"
+        }
+      }
+    },
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "makeMatcher"
+      },
+      "parameters": [],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 40,
+              "properties": []
+            }
+          }
+        ]
+      },
+      "returnType": {
+        "kind": 8,
+        "name": "any"
+      }
+    }
+  ]
+}

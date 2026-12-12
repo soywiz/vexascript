@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:4:30 - error MYL2000: Computed object keys are not supported in matcher patterns yet
+4 const computed = value is { [key]: "ok" }
+                               ~~~
+@WORK@/invalid.vx:5:43 - error MYL2000: Object rest patterns are not supported yet
+5 const objectRest = value is { kind: "ok", ...rest }
+                                            ~~~
+@WORK@/invalid.vx:6:32 - error MYL2000: Array rest bindings are not supported; use a standalone '...' wildcard
+6 const arrayRest = value is [1, ...rest]
+                                 ~~~
+@WORK@/invalid.vx:7:25 - error MYL2000: The right side of 'is' must be a class name or built-in matcher pattern
+7 const custom = value is makeMatcher()
+                          ~~~~~~~~~~~
+@WORK@/invalid.vx:8:31 - error MYL2000: The right side of 'is' must be a class name or built-in matcher pattern
+8 const customObject = value is rest
+                                ~~~~
+@WORK@/invalid.vx:9:35 - error MYL2000: Regular-expression matcher patterns only support the portable 'g' and 'i' flags
+9 const nonPortableRegex = value is /^ok$/m
+                                    ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

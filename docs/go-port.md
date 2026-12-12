@@ -56,7 +56,7 @@ The shared lexer corpus contains 58 inputs with exact token streams or lexical e
 
 The shared parser corpus contains 230 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
-The standalone semantic corpus contains 242 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
+The standalone semantic corpus uses cases from the existing analysis tests. Both analyzers check the same source with the JSX options in `testFixtures/parity/semantics/jsx.json` and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
@@ -131,6 +131,8 @@ Both LSPs return the same decorations for explicit awaits, implicit awaits in `s
 Both compilers emit matching JavaScript for the shared control-flow expression cases. These cover short-circuit returns and throws, loop `break` and `continue`, nullable guards, and value-producing `if` branches used in declarations and calls.
 
 Both language servers use the 22 existing `if` and `match` conversion cases as shared fixtures. These cover edits in statement and expression positions, guard sequences, and cases where the action is unavailable. The shared LSP transcript checks both directions, and executable bundle fixtures check the resulting expressions alongside match arms with block bodies.
+
+Shared structural pattern fixtures compare the lowered AST, checked JavaScript, and runtime output for array holes and rest wildcards, object keys, typed bindings, regular expressions, and subjects evaluated once. An invalid-pattern fixture preserves the recovered AST and compares diagnostic ranges for unsupported matcher features.
 
 The shared `test` command fixtures cover recursive discovery, ignored directories, duplicate paths, explicit Node imports, test name filtering, and custom reporters. The two CLIs share test type declarations and preserve source line offsets, including in compile diagnostics and a failed runtime assertion.
 

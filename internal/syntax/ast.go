@@ -26,6 +26,7 @@ const (
 	StringLiteral                    Kind = 12
 	CharacterLiteral                 Kind = 13
 	RegExpLiteral                    Kind = 14
+	MatcherBindingPattern            Kind = 15
 	CommaExpression                  Kind = 16
 	BinaryExpression                 Kind = 17
 	RangeExpression                  Kind = 18
