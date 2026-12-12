@@ -149,15 +149,18 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 	return request.Reply(map[string]any{
 		"serverInfo": map[string]string{"name": "VexaScript", "version": vexascript.Version},
 		"capabilities": map[string]any{
-			"textDocumentSync":                2,
-			"definitionProvider":              true,
-			"declarationProvider":             true,
-			"completionProvider":              map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
-			"diagnosticProvider":              map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
-			"documentHighlightProvider":       true,
-			"linkedEditingRangeProvider":      true,
-			"foldingRangeProvider":            true,
-			"selectionRangeProvider":          true,
+			"textDocumentSync":           2,
+			"definitionProvider":         true,
+			"declarationProvider":        true,
+			"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
+			"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
+			"documentHighlightProvider":  true,
+			"linkedEditingRangeProvider": true,
+			"foldingRangeProvider":       true,
+			"selectionRangeProvider":     true,
+			"semanticTokensProvider": map[string]any{
+				"legend": editor.SemanticTokenLegend(), "full": true, "range": true,
+			},
 			"inlayHintProvider":               true,
 			"documentSymbolProvider":          true,
 			"documentFormattingProvider":      true,
@@ -209,6 +212,10 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	}
 	open := s.docs[params.TextDocument.URI]
 	switch request.Method {
+	case "textDocument/semanticTokens/full":
+		return request.Reply(open.SemanticTokens(nil))
+	case "textDocument/semanticTokens/range":
+		return request.Reply(open.SemanticTokens(&params.Range))
 	case "textDocument/inlayHint":
 		return request.Reply(open.InlayHints(params.Range, s.inlayTypes, s.inlayParameters))
 	case "textDocument/rangeFormatting":

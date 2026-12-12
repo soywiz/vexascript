@@ -35,6 +35,7 @@
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-range-formatting", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-range-formatting.input", "setup": []},
+  {"name": "lsp-semantic-tokens", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-semantic-tokens.input", "setup": [], "capabilities": ["semanticTokensProvider"]},
   {"name": "lsp-inlay", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-inlay.input", "setup": []},
   {"name": "lsp-completion", "args": ["lsp"], "input": "lsp-completion.input", "protocol": "lsp"},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},

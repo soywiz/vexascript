@@ -20,6 +20,7 @@ interface Fixture {
   files?: Record<string, string>;
   execute?: { file: string; expected: string };
   protocol?: "lsp" | "http";
+  capabilities?: string[];
 }
 
 interface Command {
@@ -61,7 +62,11 @@ async function* readLspMessages(child: ChildProcessWithoutNullStreams): AsyncGen
   }
 }
 
-async function exchangeLsp(child: ChildProcessWithoutNullStreams, input: string): Promise<string> {
+async function exchangeLsp(
+  child: ChildProcessWithoutNullStreams,
+  input: string,
+  capabilities: readonly string[]
+): Promise<string> {
   const messages = readLspMessages(child);
   const responses: string[] = [];
   function send(line: string): void {
@@ -89,9 +94,16 @@ async function exchangeLsp(child: ChildProcessWithoutNullStreams, input: string)
       if (request.method === "initialize") {
         // Check the shared server identity without suppressing differences in
         // the capability sets that each backend currently implements.
-        const result = response.result as { serverInfo?: unknown; capabilities?: { documentSymbolProvider?: boolean } };
-        assert.equal(result.capabilities?.documentSymbolProvider, true);
-        response.result = { serverInfo: result.serverInfo };
+        const result = response.result as { serverInfo?: unknown; capabilities?: Record<string, unknown> };
+        assert.equal(result.capabilities?.["documentSymbolProvider"], true);
+        const selected = Object.fromEntries(capabilities.map((name) => {
+          assert.ok(result.capabilities && Object.prototype.hasOwnProperty.call(result.capabilities, name), "Missing LSP capability " + name);
+          return [name, result.capabilities[name]];
+        }));
+        response.result = {
+          serverInfo: result.serverInfo,
+          ...(capabilities.length > 0 ? { capabilities: selected } : {})
+        };
       }
       const { jsonrpc: _version, ...payload } = response;
       responses.push(JSON.stringify(payload));
@@ -168,7 +180,7 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
   try {
     if (fixture.protocol === "lsp") {
-      stdout = await exchangeLsp(child, input);
+      stdout = await exchangeLsp(child, input, fixture.capabilities ?? []);
       child.stdout.resume();
     } else if (fixture.protocol === "http") {
       child.stdin.end();

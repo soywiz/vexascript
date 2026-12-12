@@ -126,6 +126,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
 - Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and the supported structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
+- Go semantic token classification and delta encoding for full and range LSP requests live in `internal/editor/semantic_tokens.go`.
 - Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
 - Native module resolution in `internal/modulegraph/` uses `packages.go` for installed packages and the pnpm virtual store, and `node_builtins.go` for Node builtin modules.
 - Go support status and local verification live in `docs/go-port.md`. `scripts/selfHostCi.ts` records the TypeScript and native Go bootstrap attempts, the independent seed built by `cmd/vexa-esbuild-bootstrap/`, and the side-by-side timings for the first compiler bundle with and without type checks, the Collections example and Hello World. Checked TypeScript builds start the project-local checker from `cmd/vexa/typescript_check.go`. `cli/parityFiles.ts` stages the files used by the shared CLI fixtures.
