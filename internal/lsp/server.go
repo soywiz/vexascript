@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 type server struct {
 	out               io.Writer
 	docs              map[string]openDocument
+	documentURIs      []string
 	roots             []string
 	shutdown          bool
 	referenceCodeLens bool
@@ -99,6 +101,9 @@ func (s *server) notify(request jsonrpc.Request) error {
 	switch request.Method {
 	case "textDocument/didOpen":
 		doc := editor.Open(uri, params.TextDocument.Text)
+		if _, alreadyOpen := s.docs[uri]; !alreadyOpen {
+			s.documentURIs = append(s.documentURIs, uri)
+		}
 		s.docs[uri] = openDocument{doc, params.TextDocument.Version}
 		return s.publish(uri, doc)
 	case "textDocument/didChange":
@@ -117,6 +122,7 @@ func (s *server) notify(request jsonrpc.Request) error {
 		}
 	case "textDocument/didClose":
 		delete(s.docs, uri)
+		s.documentURIs = slices.DeleteFunc(s.documentURIs, func(openURI string) bool { return openURI == uri })
 		return s.publish(uri, nil)
 	}
 	return nil
@@ -160,7 +166,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		"definitionProvider":         true,
 		"declarationProvider":        true,
 		"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
-		"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
+		"diagnosticProvider":         map[string]bool{"interFileDependencies": true, "workspaceDiagnostics": true},
 		"documentHighlightProvider":  true,
 		"linkedEditingRangeProvider": true,
 		"foldingRangeProvider":       true,
@@ -202,6 +208,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "shutdown":
 		s.shutdown = true
 		return request.Reply(nil)
+	case "workspace/diagnostic":
+		return request.Reply(s.workspaceDiagnostics())
 	}
 	var params struct {
 		TextDocument textDocument
@@ -274,7 +282,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		}
 		return request.Reply(open.Definition(params.Position))
 	case "textDocument/diagnostic":
-		report := documentDiagnosticReport{Kind: "full", Items: diagnostics(open.Document)}
+		report := documentDiagnosticReport{Kind: "full", Items: s.documentDiagnostics(open.Document)}
 		if open.Document != nil {
 			report.ResultID = strconv.Itoa(open.version)
 		}

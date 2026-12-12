@@ -12,8 +12,9 @@ import (
 )
 
 type declarationSources struct {
-	programs map[string]*syntax.Program
-	values   map[*syntax.Program]declarationValues
+	programs    map[string]*syntax.Program
+	values      map[*syntax.Program]declarationValues
+	openProgram func(string) (*syntax.Program, bool)
 }
 
 type declarationValues struct {
@@ -65,15 +66,7 @@ func (sources *declarationSources) addImports(path, baseURL string, decl *syntax
 	if isNodeBuiltin(specifier) {
 		return
 	}
-	target, err := resolve(path, specifier, baseURL, true)
-	if err != nil {
-		return
-	}
-	entry := target
-	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
-	if packageImport {
-		entry = findPackageEntry(path, specifier, resolvePackageDeclaration)
-	}
+	entry, packageImport := declarationImportEntry(path, specifier, baseURL)
 	if entry == "" {
 		return
 	}
@@ -107,6 +100,18 @@ func (sources *declarationSources) addImports(path, baseURL string, decl *syntax
 	}
 }
 
+func declarationImportEntry(path, specifier, baseURL string) (string, bool) {
+	target, err := resolve(path, specifier, baseURL, true)
+	if err != nil {
+		return "", false
+	}
+	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
+	if packageImport {
+		return findPackageEntry(path, specifier, resolvePackageDeclaration), true
+	}
+	return target, false
+}
+
 func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
 	if found.namespace != "" {
 		return analysis.TypeImport{Namespace: func(name string) analysis.TypeImport {
@@ -137,6 +142,12 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 	key := moduleIdentity(path)
 	if program, cached := sources.programs[key]; cached {
 		return program
+	}
+	if sources.openProgram != nil {
+		if program, open := sources.openProgram(path); open {
+			sources.programs[key] = program
+			return program
+		}
 	}
 	var program *syntax.Program
 	if source, err := os.ReadFile(path); err == nil {

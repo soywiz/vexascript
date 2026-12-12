@@ -48,6 +48,9 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
     {"source": "workspace-references/second.vx", "destination": "second.vx"}
   ]},
+  {"name": "lsp-workspace-diagnostics", "args": ["lsp", "--stdio"], "input": "lsp-workspace-diagnostics.input", "protocol": "lsp", "capabilities": ["diagnosticProvider"], "setup": [
+    {"source": "workspace-diagnostics/definition.vx", "destination": "definition.vx"}
+  ]},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-range-formatting", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-range-formatting.input", "setup": []},
   {"name": "lsp-on-type-formatting", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-on-type-formatting.input", "setup": [], "capabilities": ["documentOnTypeFormattingProvider"]},

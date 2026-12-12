@@ -109,7 +109,7 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 	for _, statement := range program.Body {
 		decl, ok := statement.(*syntax.Export)
 		if !ok {
-			if strings.EqualFold(filepath.Ext(path), ".vx") && declarationName(statement) == name {
+			if strings.EqualFold(filepath.Ext(path), ".vx") && declaresName(statement, name) {
 				return exportedDeclaration{node: statement, program: program, path: path}
 			}
 			continue
@@ -121,8 +121,8 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 			}
 			continue
 		}
-		if declared := declarationName(decl.Declaration); declared != "" &&
-			(decl.Default && name == "default" || !decl.Default && name == declared) {
+		if decl.Default && name == "default" && declarationName(decl.Declaration) != "" ||
+			!decl.Default && declaresName(decl.Declaration, name) {
 			return exportedDeclaration{node: decl.Declaration, program: program, path: path, typeOnly: decl.TypeOnly}
 		}
 		if expression, ok := decl.Declaration.(*syntax.Expression); ok && decl.Default && name == "default" {
@@ -171,7 +171,7 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 		if declared, ok := statement.(*syntax.Export); ok {
 			statement = declared.Declaration
 		}
-		if declarationName(statement) == name {
+		if declaresName(statement, name) {
 			return exportedDeclaration{node: statement, program: program, path: path}
 		}
 		if imported, ok := statement.(*syntax.Import); ok {
@@ -195,6 +195,18 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 	return exportedDeclaration{}
 }
 
+func declaresName(node syntax.Node, name string) bool {
+	if variable, ok := node.(*syntax.Variable); ok {
+		for _, binding := range syntax.BindingIdentifiers(variable.Name) {
+			if binding.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	return declarationName(node) == name
+}
+
 func declarationName(node syntax.Node) string {
 	switch declaration := node.(type) {
 	case *syntax.Class:
@@ -205,6 +217,12 @@ func declarationName(node syntax.Node) string {
 		return declaration.Name.Name
 	case *syntax.Interface:
 		return declaration.Name.Name
+	case *syntax.Enum:
+		return declaration.Name.Name
+	case *syntax.Namespace:
+		if len(declaration.Names) != 0 {
+			return declaration.Names[0].Name
+		}
 	}
 	return ""
 }
