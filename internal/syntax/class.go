@@ -34,6 +34,7 @@ type Field struct {
 	AccessModifier  string      `json:"accessModifier,omitempty"`
 	Readonly        bool        `json:"isReadonly,omitempty"`
 	Static          bool        `json:"isStatic,omitempty"`
+	Override        bool        `json:"override,omitempty"`
 }
 
 type Method struct {
@@ -52,6 +53,7 @@ type Method struct {
 	Operator        string       `json:"operator,omitempty"`
 	AccessModifier  string       `json:"accessModifier,omitempty"`
 	Static          bool         `json:"isStatic,omitempty"`
+	Override        bool         `json:"override,omitempty"`
 }
 
 type New struct {
@@ -67,6 +69,7 @@ type modifiers struct {
 	static   bool
 	async    bool
 	sync     bool
+	override bool
 }
 
 func (p *parser) modifiers() modifiers {
@@ -79,6 +82,12 @@ func (p *parser) modifiers() modifiers {
 			result.readonly = true
 		case "static":
 			result.static = true
+		case "override":
+			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+			if next.Kind != lexer.Identifier && !p.tokenAfterIs("[") && !p.tokenAfterIs("*") {
+				return result
+			}
+			result.override = true
 		case "async":
 			result.async = true
 		case "sync":
@@ -206,7 +215,7 @@ func (p *parser) classMember(declared bool) Node {
 			body = p.callableBody()
 		}
 		method := &Method{p.location(ClassMethodMember, start), name, parameters, returnType, body,
-			kind, accessor, modifiers.async, modifiers.sync, generator, key != nil, key, operator, modifiers.access, modifiers.static}
+			kind, accessor, modifiers.async, modifiers.sync, generator, key != nil, key, operator, modifiers.access, modifiers.static, modifiers.override}
 		if declared {
 			p.endStatement()
 		}
@@ -216,13 +225,13 @@ func (p *parser) classMember(declared bool) Node {
 	if p.is("=>") {
 		body := p.callableBody()
 		return &Method{p.location(ClassMethodMember, start), name, []*Parameter{}, annotation, body,
-			"", "get", false, false, false, false, nil, "", modifiers.access, modifiers.static}
+			"", "get", false, false, false, false, nil, "", modifiers.access, modifiers.static, modifiers.override}
 	}
 	var value Node
 	if p.take("=") {
 		value = p.expression(1)
 	}
-	field := &Field{p.location(ClassFieldMember, start), name, kind, annotation, value, modifiers.access, modifiers.readonly || kind == "val", modifiers.static}
+	field := &Field{p.location(ClassFieldMember, start), name, kind, annotation, value, modifiers.access, modifiers.readonly || kind == "val", modifiers.static, modifiers.override}
 	p.endStatement()
 	return field
 }

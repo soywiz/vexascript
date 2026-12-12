@@ -256,6 +256,8 @@ func (p *parser) primary() Node {
 		return p.jsx(start)
 	case p.take("match"):
 		return p.match(start)
+	case p.is("import") && p.tokenAfterIs("("):
+		return p.identifier()
 	}
 	token := p.peek()
 	base := Base{Range: token.Range}

@@ -12,42 +12,20 @@ import (
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/jsemit"
+	"github.com/soywiz/vexascript/internal/project"
 )
 
 type projectConfig struct {
 	Entrypoint      string
 	OutDir          string
-	CompilerOptions projectCompilerOptions
+	CompilerOptions project.Options
 	ServeMappings   json.RawMessage
-}
-
-type projectCompilerOptions struct {
-	OutDir             string
-	JSXFactory         *string
-	JSXFragmentFactory *string
-}
-
-func nearestCompilerOptions(root, filename string) projectCompilerOptions {
-	for {
-		data, err := os.ReadFile(filepath.Join(root, filename))
-		if err == nil {
-			var config *projectConfig
-			if json.Unmarshal(data, &config) == nil && config != nil {
-				return config.CompilerOptions
-			}
-		}
-		parent := filepath.Dir(root)
-		if parent == root {
-			return projectCompilerOptions{}
-		}
-		root = parent
-	}
 }
 
 func compilerOptions(input string, flags map[string]string) jsemit.Options {
 	root := filepath.Dir(input)
-	vexa := nearestCompilerOptions(root, "vexascript.json")
-	ts := nearestCompilerOptions(root, "tsconfig.json")
+	vexa, _ := project.NearestCompilerOptions(root, "vexascript.json")
+	ts, _ := project.NearestCompilerOptions(root, "tsconfig.json")
 	jsxOption := func(flag string, values ...*string) string {
 		if option := flags[flag]; option != "" {
 			return option

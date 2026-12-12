@@ -77,6 +77,12 @@ func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
 
 func (r *Result) call(node *syntax.Call, s *scope) string {
 	r.Calls = append(r.Calls, node)
+	if node.DynamicImport() {
+		for _, argument := range node.Args {
+			r.expression(argument, s)
+		}
+		return "Promise<any>"
+	}
 	calleeType := r.expressionWithAwait(node.Callee, s, true)
 	valueType := "any"
 	receiver, label := "", ""

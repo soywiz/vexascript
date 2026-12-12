@@ -126,7 +126,9 @@ func moduleCode(module *modulegraph.Module, options Options) (string, []string) 
 		return module.JavaScript.Code, module.JavaScript.Exports
 	}
 	e := newEmitter(module.Analysis, options)
+	e.bundled = true
 	e.importedExtensions = module.ImportedExtensions
+	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
 	var body, exported, implicit []string
 	for _, statement := range module.Program.Body {
 		if dependency, ok := statement.(*syntax.Import); ok {
@@ -157,7 +159,7 @@ func moduleCode(module *modulegraph.Module, options Options) (string, []string) 
 			if explicit {
 				exported = append(exported, name)
 				body = append(body, exportAssignment(name))
-			} else {
+			} else if implicitExports {
 				implicit = append(implicit, name)
 			}
 		}

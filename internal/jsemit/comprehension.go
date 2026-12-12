@@ -70,11 +70,14 @@ func (e emitter) binding(node syntax.Node) string {
 		}
 		return "[" + strings.Join(parts, ", ") + tail + "]"
 	case *syntax.ObjectBinding:
+		if len(n.Elements) == 0 {
+			return "{}"
+		}
 		parts := make([]string, len(n.Elements))
 		for i, element := range n.Elements {
 			parts[i] = e.binding(element)
 		}
-		return "{" + strings.Join(parts, ", ") + "}"
+		return "{ " + strings.Join(parts, ", ") + " }"
 	case *syntax.BindingItem:
 		text := e.binding(n.Name)
 		if n.PropertyName != nil {

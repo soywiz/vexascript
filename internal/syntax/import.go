@@ -30,6 +30,22 @@ func (i *Import) Path() string {
 	return i.From.Value.(lexer.Text).String()
 }
 
+func (c *Call) DynamicImport() bool {
+	callee, ok := c.Callee.(*Identifier)
+	return ok && callee.Name == "import"
+}
+
+func (c *Call) StaticImportPath() (string, bool) {
+	if !c.DynamicImport() || len(c.Args) != 1 {
+		return "", false
+	}
+	literal, ok := c.Args[0].(*Literal)
+	if !ok || literal.Kind != StringLiteral {
+		return "", false
+	}
+	return literal.Value.(lexer.Text).String(), true
+}
+
 func (i *Import) Runtime() bool {
 	if i.TypeOnly {
 		return false
@@ -79,7 +95,7 @@ func (p *parser) importStatement() *Import {
 
 func (p *parser) tokenAfterIs(value string) bool {
 	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
-	return next.Kind == lexer.Identifier && next.Value.String() == value
+	return (next.Kind == lexer.Identifier || next.Kind == lexer.Symbol) && next.Value.String() == value
 }
 
 func (p *parser) importClause(node *Import) {

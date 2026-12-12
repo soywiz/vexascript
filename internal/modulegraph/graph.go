@@ -12,6 +12,7 @@ import (
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/jsmodule"
+	"github.com/soywiz/vexascript/internal/project"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -52,6 +53,7 @@ type Options struct {
 
 func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
+	baseURL := project.BaseURL(filepath.Dir(entry))
 	modules := make(map[string]*Module)
 	moduleIndex := 0
 	nextModuleID := func() string {
@@ -92,7 +94,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		seenSpecifiers := make(map[string]bool)
 		for _, reference := range module.imports() {
 			statement, specifier := reference.statement, reference.specifier
-			dependencyPath, err := resolve(path, specifier, options.NodeExternals)
+			dependencyPath, err := resolve(path, specifier, baseURL, options.NodeExternals)
 			if err != nil {
 				return nil, err
 			}
@@ -159,6 +161,13 @@ func (m *Module) imports() []moduleImport {
 				imports = append(imports, moduleImport{statement, statement.Path()})
 			}
 		}
+		syntax.Walk(m.Program, func(node syntax.Node) {
+			if call, ok := node.(*syntax.Call); ok {
+				if specifier, ok := call.StaticImportPath(); ok {
+					imports = append(imports, moduleImport{specifier: specifier})
+				}
+			}
+		})
 	}
 	return imports
 }
@@ -236,16 +245,21 @@ func (g *Graph) Analyze() {
 }
 
 func Resolve(importer, specifier string) (string, error) {
-	return resolve(importer, specifier, false)
+	return resolve(importer, specifier, project.BaseURL(filepath.Dir(importer)), false)
 }
 
-func resolve(importer, specifier string, nodeExternals bool) (string, error) {
+func resolve(importer, specifier, baseURL string, nodeExternals bool) (string, error) {
 	if strings.HasPrefix(specifier, "node:") {
 		return "", nil
 	}
 	asset := strings.HasSuffix(specifier, "?text")
 	relative := filepath.FromSlash(strings.TrimSuffix(specifier, "?text"))
 	if !filepath.IsAbs(relative) && !strings.HasPrefix(specifier, "./") && !strings.HasPrefix(specifier, "../") {
+		if baseURL != "" {
+			if path := asModulePath(filepath.Join(baseURL, relative)); path != "" {
+				return path, nil
+			}
+		}
 		if nodeExternals && !asset {
 			return "", nil
 		}

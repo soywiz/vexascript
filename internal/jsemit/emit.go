@@ -12,6 +12,7 @@ import (
 )
 
 type emitter struct {
+	bundled             bool
 	types               map[syntax.Node]string
 	generated           *int
 	options             Options
@@ -287,6 +288,11 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	case *syntax.New:
 		return "new " + e.expression(n.Callee, 15) + "(" + e.arguments(n.Args) + ")"
 	case *syntax.Call:
+		if e.bundled {
+			if _, ok := n.StaticImportPath(); ok {
+				return "__vexaImport(" + e.arguments(n.Args) + ")"
+			}
+		}
 		if n.ReceiverBlockShorthand {
 			receiver := e.expression(n.Callee, 0)
 			body := e.expression(n.Args[0], 0)
