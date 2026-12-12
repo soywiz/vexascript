@@ -70,7 +70,11 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	if len(items) > 0 || start > 0 && d.Source[start-1] == '.' || trigger == "," || trigger == " " {
 		return items
 	}
-	return w.visibleCompletions(d, position, symbolPrefix.FindString(d.Source[start:offset]), offset)
+	literalItems, quoted := d.literalCompletions(position)
+	if quoted && len(literalItems) != 0 {
+		return literalItems
+	}
+	return w.visibleCompletions(d, position, symbolPrefix.FindString(d.Source[start:offset]), offset, literalItems)
 }
 
 func (d *Document) CompleteMembers(position Position) []CompletionItem {

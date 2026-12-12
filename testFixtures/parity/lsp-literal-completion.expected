@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"detail":"Allowed value: \"dark\"","insertText":"dark","kind":12,"label":"dark","sortText":"0-literal-dark"},{"detail":"Allowed value: \"light\"","insertText":"light","kind":12,"label":"light","sortText":"0-literal-light"},{"detail":"Allowed value: \"system\"","insertText":"system","kind":12,"label":"system","sortText":"0-literal-system"}]}
+{"id":3,"result":[{"detail":"Allowed value: \"dark\"","insertText":"dark","kind":12,"label":"dark","sortText":"0-literal-dark"},{"detail":"Allowed value: \"light\"","insertText":"light","kind":12,"label":"light","sortText":"0-literal-light"},{"detail":"Allowed value: \"system\"","insertText":"system","kind":12,"label":"system","sortText":"0-literal-system"}]}
+{"id":4,"result":null}

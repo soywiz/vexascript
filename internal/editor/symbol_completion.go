@@ -37,11 +37,17 @@ type rankedCompletion struct {
 	distance  int
 }
 
-func (w Workspace) visibleCompletions(d *Document, position Position, prefix string, offset int) []CompletionItem {
-	items, expected := d.argumentCompletions(position)
+func (w Workspace) visibleCompletions(d *Document, position Position, prefix string, offset int, items []CompletionItem) []CompletionItem {
+	arguments, expected := d.argumentCompletions(position)
 	seen := make(map[string]bool)
 	for _, item := range items {
 		seen[item.Label] = true
+	}
+	for _, item := range arguments {
+		if !seen[item.Label] {
+			items = append(items, item)
+			seen[item.Label] = true
+		}
 	}
 	if binding, id := d.bindingAt(position); binding == nil || binding.Name != id {
 		ranked := make([]rankedCompletion, 0)

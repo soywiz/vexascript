@@ -76,6 +76,9 @@
     {"source": "jsx-opening/tsconfig.json", "destination": "tsconfig.json"},
     {"source": "jsx-opening/fixture-jsx", "destination": "node_modules/fixture-jsx"}
   ]},
+  {"name": "lsp-literal-completion", "args": ["lsp", "--stdio"], "input": "lsp-literal-completion.input", "protocol": "lsp", "setup": [
+    {"source": "literal-completions/theme.vx", "destination": "theme.vx"}
+  ]},
   {"name": "lsp-import-actions", "args": ["lsp", "--stdio"], "input": "lsp-import-actions.input", "protocol": "lsp", "setup": [
     {"source": "import-actions/models.vx", "destination": "models.vx"},
     {"source": "import-actions/alternate.vx", "destination": "alternate.vx"}

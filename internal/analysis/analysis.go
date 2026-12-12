@@ -55,6 +55,7 @@ type Result struct {
 	jsxIntrinsicElements []typeField
 	JSXElements          []*syntax.JSX
 	scopedBindings       []scopedBindings
+	LiteralContexts      []*syntax.Binary
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
 	Bindings             map[*syntax.Identifier]*Binding
@@ -719,6 +720,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.expression(node.Body, local)
 		}
 	case *syntax.Binary:
+		if r.scopedBindings != nil {
+			switch node.Operator {
+			case "=", "==", "!=", "===", "!==":
+				r.LiteralContexts = append(r.LiteralContexts, node)
+			}
+		}
 		assignment := node.Kind == syntax.AssignmentExpression
 		if assignment && !isAssignmentTarget(node.Left) {
 			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
