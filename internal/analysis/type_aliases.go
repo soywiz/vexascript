@@ -10,17 +10,45 @@ import (
 type TypeImport struct {
 	Declaration syntax.Node
 	Siblings    []syntax.Node
+	Namespace   func(string) TypeImport
+	Lookup      func(string) TypeImport
 }
 
 type typeAlias struct {
 	parameters []*syntax.TypeParameter
 	target     string
 	scope      *scope
+	definition *syntax.TypeAlias
 }
 
 func (r *Result) installTypeImports(file *scope, imports map[string]TypeImport) {
+	file.imports = imports
 	for name, item := range imports {
-		origin := file.parent.child()
+		if declared, ok := item.Declaration.(*syntax.Interface); ok {
+			r.Interfaces[name] = declared
+		}
+	}
+}
+
+func (s *scope) aliasForImport(name string) (typeAlias, bool) {
+	if len(s.imports) == 0 && s.lookupImport == nil {
+		return typeAlias{}, false
+	}
+	parts := strings.Split(name, ".")
+	item, found := s.imports[parts[0]]
+	if !found && s.lookupImport != nil {
+		item = s.lookupImport(parts[0])
+	}
+	for _, part := range parts[1:] {
+		if item.Namespace == nil {
+			return typeAlias{}, false
+		}
+		item = item.Namespace(part)
+	}
+	switch declaration := item.Declaration.(type) {
+	case *syntax.TypeAlias:
+		origin := s.parent.child()
+		origin.lookupImport = item.Lookup
 		for _, sibling := range item.Siblings {
 			switch node := sibling.(type) {
 			case *syntax.TypeAlias:
@@ -29,14 +57,15 @@ func (r *Result) installTypeImports(file *scope, imports map[string]TypeImport) 
 				origin.defineType(node.Name.Name, "object")
 			}
 		}
-		switch declaration := item.Declaration.(type) {
-		case *syntax.TypeAlias:
-			file.setAlias(name, typeAlias{declaration.TypeParameters, declaration.TargetType.Name, origin})
-		case *syntax.Interface:
-			r.Interfaces[name] = declaration
-			file.defineType(name, "object")
-		}
+		alias := typeAlias{declaration.TypeParameters, declaration.TargetType.Name, origin, declaration}
+		s.setAlias(name, alias)
+		return alias, true
+	case *syntax.Interface:
+		alias := typeAlias{target: "object", scope: s}
+		s.setAlias(name, alias)
+		return alias, true
 	}
+	return typeAlias{}, false
 }
 
 func (s *scope) defineType(name, target string) {
@@ -44,7 +73,7 @@ func (s *scope) defineType(name, target string) {
 }
 
 func (s *scope) defineAlias(name string, node *syntax.TypeAlias) {
-	s.setAlias(name, typeAlias{node.TypeParameters, node.TargetType.Name, s})
+	s.setAlias(name, typeAlias{node.TypeParameters, node.TargetType.Name, s, node})
 }
 
 func (s *scope) setAlias(name string, alias typeAlias) {
@@ -55,8 +84,9 @@ func (s *scope) setAlias(name string, alias typeAlias) {
 }
 
 type aliasReference struct {
-	scope *scope
-	name  string
+	scope      *scope
+	name       string
+	definition *syntax.TypeAlias
 }
 
 func (s *scope) resolveType(name string) string {
@@ -90,14 +120,19 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	}
 	for current := s; current != nil; current = current.parent {
 		alias, exists := current.aliases[base]
+		if !exists {
+			alias, exists = current.aliasForImport(base)
+		}
 		if !exists || len(alias.parameters) != len(args) {
 			continue
 		}
-		reference := aliasReference{current, base}
+		reference := aliasReference{scope: current, name: base}
+		if alias.definition != nil {
+			reference = aliasReference{definition: alias.definition}
+		}
 		if seen[reference] {
 			return "any"
 		}
-		seen[reference] = true
 		target := alias.target
 		if len(args) > 0 {
 			replacements := make(map[string]string, len(alias.parameters))
@@ -107,6 +142,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 			target = substituteTypeNames(target, replacements)
 		}
 		target = reduceArrayConditional(target)
+		seen[reference] = true
 		resolved := alias.scope.resolveAlias(target, seen)
 		delete(seen, reference)
 		return resolved

@@ -31,7 +31,7 @@ func DeclarationImports(path string, program *syntax.Program) (map[string]analys
 }
 
 func (sources declarationSources) addImports(path, baseURL string, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
-	if !strings.EqualFold(filepath.Ext(path), ".vx") || len(decl.Specifiers) == 0 {
+	if !strings.EqualFold(filepath.Ext(path), ".vx") || decl.SideEffectOnly {
 		return
 	}
 	specifier := decl.Path()
@@ -42,35 +42,54 @@ func (sources declarationSources) addImports(path, baseURL string, decl *syntax.
 	if err != nil {
 		return
 	}
-	if definitions := sources.program(target); definitions != nil {
-		locals, exports := sourceTypeDeclarations(definitions, strings.EqualFold(filepath.Ext(target), ".vx"))
-		for _, name := range decl.Specifiers {
-			if found := exports[name.Imported.Name]; found != nil {
-				types[name.BoundName().Name] = analysis.TypeImport{Declaration: found, Siblings: locals}
-			}
-		}
-		return
+	entry := target
+	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
+	if packageImport {
+		entry = findPackageEntry(path, specifier, resolvePackageDeclaration)
 	}
-	if target != "" || strings.HasPrefix(specifier, ".") || filepath.IsAbs(specifier) {
-		return
-	}
-	entry := findPackageEntry(path, specifier, resolvePackageDeclaration)
 	if entry == "" {
 		return
 	}
+	if decl.NamespaceImport != nil {
+		types[decl.NamespaceImport.Name] = sources.typeImport(exportedDeclaration{namespace: entry})
+	}
+	if decl.DefaultImport != nil {
+		found := sources.exportedDeclaration(entry, "default", make(map[declarationKey]bool))
+		if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
+			types[decl.DefaultImport.Name] = declared
+		}
+	}
 	for _, name := range decl.Specifiers {
 		found := sources.exportedDeclaration(entry, name.Imported.Name, make(map[declarationKey]bool))
-		switch node := found.node.(type) {
-		case *syntax.TypeAlias, *syntax.Interface:
-			locals, _ := sourceTypeDeclarations(found.program, false)
-			types[name.BoundName().Name] = analysis.TypeImport{Declaration: node, Siblings: locals}
-		case *syntax.Class:
+		if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
+			types[name.BoundName().Name] = declared
+		}
+		if node, ok := found.node.(*syntax.Class); ok && packageImport {
 			if !decl.TypeOnly && !name.TypeOnly && !found.typeOnly && isPublicClass(node) &&
 				node.Name.Name == name.Imported.Name && node.Name.Name == name.BoundName().Name {
 				values[node.Name.Name] = analysis.ImportedType{Class: true, Type: node.Name.Name}
 			}
 		}
 	}
+}
+
+func (sources declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
+	if found.namespace != "" {
+		return analysis.TypeImport{Namespace: func(name string) analysis.TypeImport {
+			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
+		}}
+	}
+	switch found.node.(type) {
+	case *syntax.TypeAlias, *syntax.Interface:
+		return analysis.TypeImport{
+			Declaration: found.node,
+			Siblings:    sourceTypeDeclarations(found.program),
+			Lookup: func(name string) analysis.TypeImport {
+				return sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
+			},
+		}
+	}
+	return analysis.TypeImport{}
 }
 
 func (sources declarationSources) program(path string) *syntax.Program {
@@ -90,27 +109,16 @@ func (sources declarationSources) program(path string) *syntax.Program {
 	return program
 }
 
-func sourceTypeDeclarations(program *syntax.Program, implicitExports bool) ([]syntax.Node, map[string]syntax.Node) {
+func sourceTypeDeclarations(program *syntax.Program) []syntax.Node {
 	var locals []syntax.Node
-	exports := make(map[string]syntax.Node)
 	for _, statement := range program.Body {
-		decl, explicit := statement.(*syntax.Export)
-		if explicit {
+		if decl, explicit := statement.(*syntax.Export); explicit {
 			statement = decl.Declaration
 		}
-		var name string
-		switch node := statement.(type) {
-		case *syntax.TypeAlias:
-			name = node.Name.Name
-		case *syntax.Interface:
-			name = node.Name.Name
-		default:
-			continue
-		}
-		locals = append(locals, statement)
-		if explicit && !decl.Default || implicitExports && !explicit {
-			exports[name] = statement
+		switch statement.(type) {
+		case *syntax.TypeAlias, *syntax.Interface:
+			locals = append(locals, statement)
 		}
 	}
-	return locals, exports
+	return locals
 }

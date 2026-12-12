@@ -75,6 +75,8 @@ type scope struct {
 	parent        *scope
 	names         map[string]*Binding
 	aliases       map[string]typeAlias
+	imports       map[string]TypeImport
+	lookupImport  func(string) TypeImport
 	functionDepth int
 	synchronous   bool
 }

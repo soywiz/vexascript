@@ -1,0 +1,7 @@
+@WORK@/package-namespace/error.vx:2:5 - error MYL2002: Type '[string, string]' is not assignable to type '[string, number]'
+2 val invalid: model.Envelope<string> = ["entry", "invalid"]
+      ~~~~~~~
+@WORK@/package-namespace/error.vx:2:39 - error MYL2000: Nested type mismatch: expression '[ ... ]' is '[string, string]' but expected '[string, number]'
+2 val invalid: model.Envelope<string> = ["entry", "invalid"]
+                                        ~
+Compilation failed for @WORK@/package-namespace/error.vx

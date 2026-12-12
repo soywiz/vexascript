@@ -129,6 +129,15 @@
     {"source": "package-types/invalid.vx", "destination": "package-types/invalid.vx"},
     {"source": "package-types/package", "destination": "package-types/node_modules/fixture-type-model"}
   ], "exitCode": 1},
+  {"name": "package-namespace-bundle", "args": ["bundle", "package-namespace/main.vx", "--platform", "node", "--out", "namespace.mjs"], "setup": [
+    {"source": "package-namespace/main.vx", "destination": "package-namespace/main.vx"},
+    {"source": "package-namespace/exported.vx", "destination": "package-namespace/exported.vx"},
+    {"source": "package-namespace/package", "destination": "package-namespace/node_modules/fixture-namespace"}
+  ], "files": {"namespace.mjs": "package-namespace-bundle.output.expected"}, "execute": {"file": "namespace.mjs", "expected": "package-namespace-bundle.run.expected"}},
+  {"name": "package-namespace-error", "args": ["bundle", "package-namespace/error.vx", "--platform", "node", "--out", "namespace.mjs"], "setup": [
+    {"source": "package-namespace/error.vx", "destination": "package-namespace/error.vx"},
+    {"source": "package-namespace/package", "destination": "package-namespace/node_modules/fixture-namespace"}
+  ], "exitCode": 1},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

@@ -80,6 +80,8 @@ The Go compiler resolves type aliases and interfaces imported from local source 
 
 Named package type imports follow declaration entrypoints and re-exports, including local bindings imported by a declaration barrel. The package fixture verifies generic tuple aliases, aliases referenced by the tuple elements, and literal unions. Both CLIs produce the same bundle for accepted values and matching diagnostics for rejected values.
 
+Qualified package aliases resolve through namespace exports and retain access to imports in the declaring module. A shared package fixture exercises a qualified generic tuple, a type re-exported by a VexaScript source file, and matching tuple diagnostics. Some qualified literal-union diagnostics still display the alias in TypeScript and the expanded type in Go.
+
 The TypeScript declaration parser accepts ambient variables, generic parameter modifiers, construct signatures, symbol keys and template literal types. Shared parser fixtures check their ASTs, including indexed interface members and constrained tuple inference. A CLI fixture checks that ambient declarations are erased from the bundle.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
