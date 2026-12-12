@@ -7,6 +7,7 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Monaco editor theme configuration for the website embeds, including editor token colors for VexaScript-specific comment styling, lives in `website/src/assets/monaco/theme.ts`.
 - Shared LSP declaration-documentation extraction for `///` and block doc comments lives in `compiler/lsp/documentation.ts`.
 - Instance-member `this.` add/remove quick fixes live in `compiler/lsp/thisFixes.ts`.
+- For VexaScript website changes, use `.codex/skills/deploy-vexascript-website/SKILL.md` to validate, commit, and push the changes. Honor requests for local-only work.
 
 ## Important
 

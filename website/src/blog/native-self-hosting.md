@@ -5,7 +5,8 @@ date: 2026-07-19
 category: Compiler milestone
 summary: A generated native compiler can compile the VexaScript compiler again, exposing performance, type, and asynchronous I/O problems that small samples missed.
 tags: blog
-permalink: /blog/native-self-hosting.html
+permalink: false
+eleventyExcludeFromCollections: true
 ---
 
 Commit `58703ec2` completed the first native self-hosting run on July 19,

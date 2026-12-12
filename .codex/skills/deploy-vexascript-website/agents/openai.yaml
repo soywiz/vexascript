@@ -1,4 +1,4 @@
 interface:
   display_name: "Deploy VexaScript Website"
-  short_description: "Validate and deploy the VexaScript website"
-  default_prompt: "Use $deploy-vexascript-website to validate the playground and deploy the current commit to the web branch."
+  short_description: "Validate, commit, and publish VexaScript website changes"
+  default_prompt: "Use $deploy-vexascript-website to make the website change, validate it, commit it, and push it to the web branch."

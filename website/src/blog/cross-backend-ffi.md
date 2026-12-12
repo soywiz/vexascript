@@ -5,7 +5,8 @@ date: 2026-07-22
 category: Native interoperability
 summary: VexaScript FFI annotations describe native libraries, functions, structs, pointers, buffers, and asynchronous calls for both Deno and C++.
 tags: blog
-permalink: /blog/cross-backend-ffi.html
+permalink: false
+eleventyExcludeFromCollections: true
 ---
 
 Commit `3fd7d226` added VexaScript's foreign-function interface on July 22,

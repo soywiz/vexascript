@@ -5,7 +5,8 @@ date: 2026-07-16
 category: Native compilation
 summary: The C++ backend reuses the VexaScript parser and type checker, then generates native code with explicit rules for values, objects, arrays, and memory.
 tags: blog
-permalink: /blog/native-cpp-backend.html
+permalink: false
+eleventyExcludeFromCollections: true
 ---
 
 VexaScript added its first C++ backend in commit `a380895e` on July 16,
