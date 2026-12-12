@@ -35,7 +35,7 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - The Go port is in progress. `docs/go-port.md` tracks current support. Keep the tests explicit about which contracts they exercise.
 - When CLI options or help change, update the corresponding command help under `cli/command-help/` and verify the shared CLI fixtures.
 - Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `compiler/syntax.ts`.
-- On each commit, CI runs the shared fixtures and both compiler bootstrap routes and publishes wall times. The initial Go bootstrap compiles the TypeScript sources through the Go esbuild API. Subsequent generations are built by the generated VexaScript compiler and must converge to the same bytes across both routes.
+- On each commit, CI verifies the shared fixtures, the bootstrap seeds and the generated compiler fixed point. The current bootstrap seeds use the TypeScript VexaScript compiler and esbuild's Go API. The native Go bootstrap of the TypeScript compiler sources is still pending. Report native VexaScript fixture timings separately from seed and self-hosting routine timings.
 
 ## Commands
 

@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -7,6 +7,7 @@ import { assert, describe, it } from "../compiler/test/expect";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
 import { runtimeFixtures, runJavaScriptFixture } from "../compiler/test/runtimeFixtures";
 import { runCommandCapture } from "./io";
+import { stageParityFiles, type ParitySetupFile } from "./parityFiles";
 
 interface Fixture {
   name: string;
@@ -15,7 +16,7 @@ interface Fixture {
   expected?: string;
   exitCode?: number;
   timing?: boolean;
-  setup?: Array<string | { source: string; destination: string }>;
+  setup?: ParitySetupFile[];
   files?: Record<string, string>;
   execute?: { file: string; expected: string };
   protocol?: "lsp" | "http";
@@ -193,10 +194,7 @@ async function expectedText(path: string): Promise<string> {
 async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
   const cwd = fixture.setup ? await mkdtemp(join(tmpdir(), "vexa-parity-")) : fixtures;
   try {
-    for (const entry of fixture.setup ?? []) {
-      const { source, destination } = typeof entry === "string" ? { source: entry, destination: entry } : entry;
-      await cp(resolve(fixtures, source), resolve(cwd, destination), { recursive: true });
-    }
+    await stageParityFiles(fixtures, cwd, fixture.setup ?? []);
     const input = fixture.input ? (await readFile(resolve(fixtures, fixture.input), "utf8"))
       .replace(/@ROOT_URI@/g, pathToFileURL(cwd).href) : "";
     const expected = await expectedText(fixture.expected ?? (fixture.name + ".expected"));

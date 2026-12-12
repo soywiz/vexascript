@@ -1,6 +1,7 @@
 [
   "adler32",
   "binary-buffer-constructors",
+  "codemirror",
   "collections",
   "commander",
   "crc32",

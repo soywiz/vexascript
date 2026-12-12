@@ -1,9 +1,10 @@
-import { appendFile, readdir, readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { arch, cpus, platform, release } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { runCommandCapture } from "../cli/io";
+import { stageParityFiles, type ParitySetupFile } from "../cli/parityFiles";
 import { selfHostCompiler } from "../cli/selfHost";
 import { fileExists } from "../compiler/utils/fs";
 
@@ -23,6 +24,7 @@ export function renderSelfHostSummary(
   runner: string,
 ): string {
   const passed = stages.every((stage) => stage.status === "passed");
+  const includesEsbuild = stages.some((stage) => stage.name.startsWith("esbuild (Go API)"));
   return [
     "## VexaScript JavaScript self-hosting",
     "",
@@ -36,9 +38,15 @@ export function renderSelfHostSummary(
     ),
     "",
     "Each generation is a fresh process. Times include process startup and output writes.",
-    "Both seeds bundle the same TypeScript entrypoint with semantic checks disabled.",
-    "The Go seed uses esbuild's Go API. Both series use generated VexaScript compilers for subsequent generations.",
-    "Fixed-point checks require the generated VexaScript bundles to match byte for byte.",
+    "The first generation bundles the VexaScript compiler's TypeScript sources with semantic checks disabled.",
+    "Subsequent generations run the generated JavaScript VexaScript compiler.",
+    ...(includesEsbuild ? [
+      "",
+      "The second seed is produced by esbuild through its Go API.",
+      "**Native Go bootstrap of the TypeScript compiler sources: pending.**",
+    ] : []),
+    "",
+    "Fixed-point checks compare the generated VexaScript bundles byte for byte.",
   ].join("\n");
 }
 
@@ -48,33 +56,51 @@ interface CompilerSeed {
   outputIsCanonical?: boolean;
 }
 
-interface Benchmark {
+interface BenchmarkFixture {
   name: string;
+  args: string[];
+  setup: ParitySetupFile[];
+  files: Record<string, string>;
+}
+
+interface Benchmark {
+  backend: string;
   times: number[];
 }
 
-async function benchmarkVexa(temporary: string, seeds: readonly { name: string; seed: CompilerSeed }[]): Promise<Benchmark[]> {
-  const input = resolve("testFixtures", "parity", "program.input.vx");
-  const output = join(temporary, "program.js");
-  const expectations = await Promise.all(["build.js.expected", "build.map.expected"].map((file) =>
-    readFile(resolve("testFixtures", "parity", file))
-  ));
-  const results = seeds.map(({ name }) => ({ name, times: [] as number[] }));
+interface BenchmarkReport {
+  workload: string;
+  results: Benchmark[];
+}
+
+async function benchmarkFixture(
+  root: string,
+  cwd: string,
+  fixture: BenchmarkFixture,
+  compilers: readonly { name: string; seed: CompilerSeed }[],
+): Promise<Benchmark[]> {
+  await mkdir(cwd, { recursive: true });
+  await stageParityFiles(root, cwd, fixture.setup);
+  const artifacts = await Promise.all(Object.entries(fixture.files).map(async ([output, expected]) => ({
+    path: join(cwd, output),
+    expected: await readFile(join(root, expected)),
+  })));
+  const results: Benchmark[] = compilers.map(({ name }) => ({ backend: name, times: [] }));
   for (let iteration = 0; iteration < 5; iteration += 1) {
-    for (let offset = 0; offset < seeds.length; offset += 1) {
-      const index = (iteration + offset) % seeds.length;
-      const { name, seed } = seeds[index]!;
+    for (let offset = 0; offset < compilers.length; offset += 1) {
+      const index = (iteration + offset) % compilers.length;
+      const { name, seed } = compilers[index]!;
+      await Promise.all(artifacts.map(({ path }) => rm(path, { force: true })));
       const started = performance.now();
-      const command = await runCommandCapture(seed.command, [
-        ...(seed.args ?? []), "build", input, "--out", output,
-      ]);
+      const command = await runCommandCapture(seed.command, [...(seed.args ?? []), ...fixture.args], { cwd });
       const elapsed = performance.now() - started;
       if (command.code !== 0) {
-        throw new Error(name + " failed to compile the benchmark fixture\n" + command.stderr);
+        throw new Error(name + " failed to compile " + fixture.name + "\n" + command.stderr);
       }
-      const [code, sourceMap] = await Promise.all([readFile(output), readFile(output + ".map")]);
-      if (!code.equals(expectations[0]!) || !sourceMap.equals(expectations[1]!)) {
-        throw new Error(name + " emitted an unexpected benchmark artifact");
+      for (const { path, expected } of artifacts) {
+        if (!(await readFile(path)).equals(expected)) {
+          throw new Error(name + " emitted an unexpected benchmark artifact " + path);
+        }
       }
       results[index]!.times.push(elapsed);
     }
@@ -82,23 +108,23 @@ async function benchmarkVexa(temporary: string, seeds: readonly { name: string; 
   return results;
 }
 
-function renderBenchmarks(results: Benchmark[]): string {
-  if (results.length === 0) return "";
+function renderBenchmarks(reports: BenchmarkReport[]): string {
+  if (reports.length === 0) return "";
   const time = (milliseconds: number): string => (milliseconds / 1000).toFixed(3) + " s";
   return [
     "",
-    "## VexaScript fixture compilation",
+    "## Native compiler benchmarks on VexaScript inputs",
     "",
-    "Five fresh CLI processes per backend built the same typed single-file VexaScript program.",
-    "Measurements include startup, parsing, analysis, emission and writes. Both backends produced the expected JavaScript and source map.",
+    "Five fresh CLI processes per backend built each workload. The TypeScript backend uses the self-hosted JavaScript compiler.",
+    "Measurements include process startup, compilation and writes. The resulting artifacts were checked byte for byte.",
     "",
-    "| Backend | Median | Minimum | Maximum |",
-    "| --- | ---: | ---: | ---: |",
-    ...results.map(({ name, times }) => {
+    "| Workload | Backend | Median | Minimum | Maximum |",
+    "| --- | --- | ---: | ---: | ---: |",
+    ...reports.flatMap(({ workload, results }) => results.map(({ backend, times }) => {
       const sorted = [...times].sort((a, b) => a - b);
-      return "| " + name + " | " + time(sorted[Math.floor(sorted.length / 2)]!) + " | " +
+      return "| " + workload + " | " + backend + " | " + time(sorted[Math.floor(sorted.length / 2)]!) + " | " +
         time(sorted[0]!) + " | " + time(sorted.at(-1)!) + " |";
-    }),
+    })),
   ].join("\n") + "\n";
 }
 
@@ -148,7 +174,7 @@ async function main(): Promise<void> {
   const temporary = await mkdtemp(join(resolve("node_modules"), ".vexa-self-host-ci-"));
   const stages: SelfHostCiStage[] = [];
   const failures: Error[] = [];
-  let benchmarks: Benchmark[] = [];
+  const benchmarks: BenchmarkReport[] = [];
   async function record<T>(name: string, operation: () => Promise<T>, detail: (result: T) => string): Promise<T | undefined> {
     const start = performance.now();
     try {
@@ -173,8 +199,9 @@ async function main(): Promise<void> {
       ...(values.go ? [{ name: "Go", seed: { command: resolve(values.go), outputIsCanonical: false } }] : []),
     ];
     let typeScriptHash: string | undefined;
+    let typeScriptCompiler: string | undefined;
     for (const { name, seed } of seeds) {
-      const backend = seed.outputIsCanonical === false ? name + " (esbuild seed)" : name;
+      const backend = seed.outputIsCanonical === false ? "esbuild (Go API)" : "VexaScript (TypeScript implementation)";
       const cwd = join(temporary, name);
       const result = await record(backend + " bootstrap", async () =>
         selfHostCompiler({
@@ -189,18 +216,34 @@ async function main(): Promise<void> {
       if (!result) continue;
       if (name === "TypeScript") {
         typeScriptHash = result.sha256;
+        typeScriptCompiler = result.outputPaths.at(-1);
       } else if (typeScriptHash) {
-        await record("Cross-backend fixed point", async () => {
-          if (result.sha256 !== typeScriptHash) throw new Error("Go and TypeScript reach different fixed points");
+        await record("Fixed point across the two seeds", async () => {
+          if (result.sha256 !== typeScriptHash) throw new Error("The esbuild and VexaScript seeds reach different fixed points");
         }, () => "Both series produce identical VexaScript bundles");
       }
-      await record(name + " sample", async () => {
+      await record(backend + " generated compiler sample", async () => {
         await verifySample(result.outputPaths.at(-1)!, cwd);
       }, () => "Compiled and ran sample.vx");
     }
-    if (values.go) {
-      benchmarks = await record("Native fixture comparison", () => benchmarkVexa(temporary, seeds),
-        () => "Five builds per backend with byte-identical artifacts") ?? [];
+    if (values.go && typeScriptCompiler) {
+      const compilers = [
+        { name: "TypeScript implementation (bundled JavaScript)", seed: { command: process.execPath, args: [typeScriptCompiler] } },
+        { name: "Go implementation (native)", seed: { command: resolve(values.go) } },
+      ];
+      const root = resolve("testFixtures", "parity");
+      const fixtures = JSON.parse(await readFile(join(root, "cases.json"), "utf8")) as BenchmarkFixture[];
+      for (const [fixtureName, workload] of [
+        ["build", "Typed single file"],
+        ["package-bundle", "Mixed Node package bundle"],
+      ] as const) {
+        const results = await record(workload + " benchmark", async () => {
+          const fixture = fixtures.find(({ name }) => name === fixtureName);
+          if (!fixture) throw new Error("Missing benchmark fixture " + fixtureName);
+          return benchmarkFixture(root, join(temporary, "benchmark-" + fixtureName), fixture, compilers);
+        }, () => "Five builds per backend with byte-identical artifacts");
+        if (results) benchmarks.push({ workload, results });
+      }
     }
   } finally {
     const runner = (process.env["RUNNER_OS"] ?? platform()) + " " + arch() + " (" + release() +
