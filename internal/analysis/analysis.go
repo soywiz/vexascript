@@ -37,6 +37,7 @@ type Issue struct {
 type Result struct {
 	Types                map[syntax.Node]string
 	Bindings             map[*syntax.Identifier]*Binding
+	Delegates            map[*syntax.Variable]DelegateKind
 	Issues               []Issue
 	imports              map[string]ImportedType
 	Calls                []*syntax.Call
@@ -45,6 +46,7 @@ type Result struct {
 	ReceiverNames        map[*syntax.Identifier]string
 	staticOwners         map[*Binding]string
 	classes              map[string]classMembers
+	Interfaces           map[string]*syntax.Interface
 	EnumReferences       map[*syntax.Identifier]string
 	EnumMembers          map[string][]string
 	ExtensionReferences  map[*syntax.Identifier]string
@@ -124,11 +126,13 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		Types:                make(map[syntax.Node]string),
 		Bindings:             make(map[*syntax.Identifier]*Binding),
+		Delegates:            make(map[*syntax.Variable]DelegateKind),
 		imports:              options.Imports,
 		ImplicitConstructors: make(map[*syntax.Call]bool),
 		AutoAwaited:          make(map[syntax.Node]bool),
 		ReceiverNames:        make(map[*syntax.Identifier]string),
 		staticOwners:         make(map[*Binding]string),
+		Interfaces:           make(map[string]*syntax.Interface),
 		classes:              make(map[string]classMembers),
 		EnumReferences:       make(map[*syntax.Identifier]string),
 		EnumMembers:          make(map[string][]string),
@@ -213,6 +217,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 				s.defineType(node.Name.Name, node.TargetType.Name)
 			}
 		case *syntax.Interface:
+			r.Interfaces[node.Name.Name] = node
 			if len(node.TypeParameters) == 0 {
 				s.defineType(node.Name.Name, "object")
 			}
@@ -285,6 +290,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		if node.Delegate != nil {
 			r.expression(node.Delegate, s)
+			r.Delegates[node] = r.delegateKind(node.Delegate)
 			r.bindPattern(node.Name, node, s, "delegate", typeName(node.TypeAnnotation, "any"))
 			return
 		}

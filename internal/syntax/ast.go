@@ -60,6 +60,7 @@ const (
 	ClassFieldMember                 Kind = 55
 	ClassMethodMember                Kind = 56
 	ClassPrimaryConstructorParameter Kind = 58
+	ClassDelegateKind                Kind = 59
 	ClassStatement                   Kind = 60
 	InterfacePropertyMember          Kind = 61
 	InterfaceMethodMember            Kind = 62

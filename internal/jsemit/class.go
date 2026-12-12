@@ -11,7 +11,7 @@ func (e emitter) class(node *syntax.Class) string {
 		return ""
 	}
 	name := "class " + node.Name.Name
-	if base := node.BaseName(); base != "" {
+	if base := e.analysis.RuntimeBaseName(node); base != "" {
 		name += " extends " + base
 	}
 	var methods []string
@@ -43,15 +43,76 @@ func (e emitter) class(node *syntax.Class) string {
 			methods = append(methods, e.method(member))
 		}
 	}
+	methods = append(methods, e.classDelegates(node)...)
 	if len(methods) == 0 {
 		return name + " {}"
 	}
 	return name + " {\n" + strings.Join(methods, "\n") + "\n}"
 }
 
+func (e emitter) classDelegates(class *syntax.Class) []string {
+	if len(class.Delegates) == 0 {
+		return nil
+	}
+	existing := make(map[string]bool)
+	for _, member := range class.Members {
+		switch member := member.(type) {
+		case *syntax.Field:
+			existing[member.Name.Name] = true
+		case *syntax.Method:
+			existing[member.Name.Name] = true
+		}
+	}
+	var members []string
+	for _, delegate := range class.Delegates {
+		declaration := e.analysis.Interface(delegate.TypeAnnotation.Name)
+		if declaration == nil {
+			continue
+		}
+		target := e.classDelegateTarget(delegate.Expression)
+		for _, member := range declaration.Members {
+			switch member := member.(type) {
+			case *syntax.InterfaceProperty:
+				name := member.Name.Name
+				if !existing[name] {
+					members = append(members, "get "+name+"() { return "+target+"."+name+"; }")
+					existing[name] = true
+				}
+			case *syntax.InterfaceMethod:
+				name := member.Name.Name
+				if !existing[name] {
+					args := make([]string, len(member.Parameters))
+					for i, parameter := range member.Parameters {
+						args[i] = e.binding(parameter.Name)
+					}
+					members = append(members, name+"("+e.parameters(member.Parameters)+") { return "+
+						target+"."+name+"("+strings.Join(args, ", ")+"); }")
+					existing[name] = true
+				}
+			}
+		}
+	}
+	return members
+}
+
+func (e emitter) classDelegateTarget(expression syntax.Node) string {
+	if object, ok := expression.(*syntax.Object); ok && len(object.Properties) == 1 {
+		if property, ok := object.Properties[0].(*syntax.ObjectEntry); ok && property.Shorthand {
+			expression = property.Value
+		}
+	}
+	value := e.expression(expression, 15)
+	switch expression.(type) {
+	case *syntax.Arrow, *syntax.FunctionValue:
+		return "(" + value + ")()"
+	default:
+		return value
+	}
+}
+
 func (e emitter) primaryConstructor(node *syntax.Class) string {
 	var body []string
-	if node.ExtendsType != nil {
+	if e.analysis.RuntimeBaseName(node) != "" {
 		body = append(body, "super("+e.arguments(node.ExtendsArguments)+");")
 	}
 	var parameters []string

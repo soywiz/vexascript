@@ -174,7 +174,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
 			operator := p.advance().Value.String()
 			return &Update{p.location(UpdateExpression, start), operator, left, false}
-		case p.is("{") && p.position().Line == left.Location().End.Line:
+		case p.suppressTrailingLambda == 0 && p.is("{") && p.position().Line == left.Location().End.Line:
 			call, ok := left.(*Call)
 			if !ok {
 				switch left.(type) {

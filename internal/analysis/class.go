@@ -1,11 +1,28 @@
 package analysis
 
-import "github.com/soywiz/vexascript/internal/syntax"
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
 
 type classMembers struct {
 	Declaration *syntax.Class
 	Parent      string
 	Members     map[string]*Binding
+}
+
+func (r *Result) Interface(name string) *syntax.Interface {
+	base, _, _ := strings.Cut(name, "<")
+	return r.Interfaces[base]
+}
+
+func (r *Result) RuntimeBaseName(class *syntax.Class) string {
+	base := class.BaseName()
+	if !class.TypeScript && r.Interface(base) != nil && r.classes[base].Declaration == nil {
+		return ""
+	}
+	return base
 }
 
 func (r *Result) declareClass(class *syntax.Class, s *scope) {
@@ -40,6 +57,22 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 							info.Members[id.Name] = &Binding{id, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
 						}
 					}
+				}
+			}
+		}
+	}
+	for _, delegate := range class.Delegates {
+		if declaration := r.Interface(delegate.TypeAnnotation.Name); declaration != nil {
+			for _, member := range declaration.Members {
+				var binding *Binding
+				switch member := member.(type) {
+				case *syntax.InterfaceProperty:
+					binding = &Binding{member.Name, member, typeName(member.TypeAnnotation, "any"), "field"}
+				case *syntax.InterfaceMethod:
+					binding = &Binding{member.Name, member, typeName(member.ReturnType, "any"), "method"}
+				}
+				if binding != nil && info.Members[binding.Name.Name] == nil {
+					info.Members[binding.Name.Name] = binding
 				}
 			}
 		}
@@ -84,6 +117,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			}
 		}
 		name = info.Parent
+	}
+	for _, delegate := range class.Delegates {
+		r.expression(delegate.Expression, local)
 	}
 	for _, node := range class.Members {
 		if field, ok := node.(*syntax.Field); ok {

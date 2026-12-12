@@ -1,0 +1,11 @@
+interface Named { label: string }
+class Label(val label: string)
+class Wrapper(val source: Named) : Named by { source } {
+    describe() => label
+}
+var backing = "vexa"
+var lookup by () => backing
+var state by { value: 1 }
+state += 2
+state++
+console.log(Wrapper(Label(lookup)).describe(), state)

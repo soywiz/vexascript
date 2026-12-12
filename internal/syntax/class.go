@@ -15,9 +15,17 @@ type Class struct {
 	TypeParameters    []*TypeParameter    `json:"typeParameters,omitempty"`
 	ExtendsType       *Identifier         `json:"extendsType,omitempty"`
 	ImplementsTypes   []*Identifier       `json:"implementsTypes,omitempty"`
+	Delegates         []*ClassDelegate    `json:"classDelegates,omitempty"`
 	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
 	ExtendsArguments  []Node              `json:"extendsArguments,omitempty"`
 	Comments          []lexer.Comment     `json:"-"`
+	TypeScript        bool                `json:"-"`
+}
+
+type ClassDelegate struct {
+	Base
+	TypeAnnotation *Identifier `json:"typeAnnotation"`
+	Expression     Node        `json:"expression"`
 }
 
 func (c *Class) BaseName() string {
@@ -134,14 +142,25 @@ func (p *parser) classStatement(declared bool) *Class {
 	comments := p.peek().LeadingComments
 	abstract := p.take("abstract")
 	p.expect("class")
-	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared, Abstract: abstract}
+	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared, Abstract: abstract, TypeScript: p.typeScript}
 	if p.take("<") {
 		class.TypeParameters = p.typeParameters()
 	}
 	if p.take("(") {
 		class.PrimaryParameters = p.primaryParameters()
 	}
-	if p.take("extends") || p.take(":") {
+	if p.take(":") {
+		class.ExtendsType = p.typeAnnotation()
+		if p.take("(") {
+			class.ExtendsArguments = p.elements(")", false)
+		}
+		p.classDelegate(class, class.ExtendsType)
+		for p.take(",") {
+			typ := p.typeAnnotation()
+			class.ImplementsTypes = append(class.ImplementsTypes, typ)
+			p.classDelegate(class, typ)
+		}
+	} else if p.take("extends") {
 		class.ExtendsType = p.typeAnnotation()
 		if p.take("(") {
 			class.ExtendsArguments = p.elements(")", false)
@@ -149,7 +168,9 @@ func (p *parser) classStatement(declared bool) *Class {
 	}
 	if p.take("implements") {
 		for {
-			class.ImplementsTypes = append(class.ImplementsTypes, p.typeAnnotation())
+			typ := p.typeAnnotation()
+			class.ImplementsTypes = append(class.ImplementsTypes, typ)
+			p.classDelegate(class, typ)
 			if !p.take(",") {
 				break
 			}
@@ -169,6 +190,23 @@ func (p *parser) classStatement(declared bool) *Class {
 	return class
 }
 
+func (p *parser) classDelegate(class *Class, annotation *Identifier) {
+	if !p.take("by") {
+		return
+	}
+	start := p.position()
+	var expression Node
+	if p.take("{") {
+		expression = p.object(start)
+	} else {
+		p.suppressTrailingLambda++
+		expression = p.expression(1)
+		p.suppressTrailingLambda--
+	}
+	class.Delegates = append(class.Delegates, &ClassDelegate{
+		Base: p.location(ClassDelegateKind, annotation.Range.Start), TypeAnnotation: annotation, Expression: expression,
+	})
+}
 func (p *parser) declarationKind() string {
 	if p.is("let") || p.is("var") || p.is("val") || p.is("const") {
 		return p.advance().Value.String()

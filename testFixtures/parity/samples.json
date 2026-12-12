@@ -1,6 +1,7 @@
 [
   "adler32",
   "binary-buffer-constructors",
+  "class-delegate",
   "codemirror",
   "collections",
   "commander",
@@ -8,6 +9,7 @@
   "d3",
   "date-fns",
   "defer",
+  "delegated-state",
   "drizzle",
   "effect",
   "expression-lab",

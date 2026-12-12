@@ -18,12 +18,13 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 type parser struct {
-	tokens     []lexer.Token
-	index      int
-	depth      int
-	armDepth   int
-	jsxEnabled bool
-	typeScript bool
+	tokens                 []lexer.Token
+	index                  int
+	depth                  int
+	armDepth               int
+	suppressTrailingLambda int
+	jsxEnabled             bool
+	typeScript             bool
 }
 
 func Parse(source string, options lexer.Options) (program *Program, err error) {

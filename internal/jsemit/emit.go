@@ -12,6 +12,7 @@ import (
 )
 
 type emitter struct {
+	analysis                 *analysis.Result
 	bundled                  bool
 	omitAssertionParentheses bool
 	types                    map[syntax.Node]string
@@ -23,6 +24,7 @@ type emitter struct {
 	enumReferences           map[*syntax.Identifier]string
 	enumMembers              map[string][]string
 	bindings                 map[*syntax.Identifier]*analysis.Binding
+	delegates                map[*syntax.Variable]analysis.DelegateKind
 	extensionReferences      map[*syntax.Identifier]string
 	operators                map[*syntax.Binary]analysis.OperatorCall
 	getters                  map[*syntax.Member]string
@@ -40,11 +42,13 @@ func newEmitter(result *analysis.Result, options Options) emitter {
 		options.JSXFragmentFactory = "React.Fragment"
 	}
 	return emitter{
-		types: result.Types, generated: new(int), options: options,
+		analysis: result,
+		types:    result.Types, generated: new(int), options: options,
 		constructors: result.ImplicitConstructors, autoAwaited: result.AutoAwaited, receiverNames: result.ReceiverNames,
 		enumReferences:      result.EnumReferences,
 		enumMembers:         result.EnumMembers,
 		bindings:            result.Bindings,
+		delegates:           result.Delegates,
 		extensionReferences: result.ExtensionReferences,
 		operators:           result.OperatorCalls,
 		getters:             result.GetterCalls,
@@ -134,8 +138,8 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if receiver := e.receiverNames[n]; receiver != "" {
 			return receiver + "." + n.Name
 		}
-		if binding := e.bindings[n]; binding != nil && binding.Kind == "delegate" {
-			return "__$delegate_" + n.Name + ".value"
+		if delegate, ok := e.variableDelegate(n); ok {
+			return delegate.read()
 		}
 		return n.Name
 	case *syntax.Literal:
@@ -223,6 +227,13 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			return ""
 		}
 	case *syntax.Update:
+		if delegate, ok := e.variableDelegate(n.Argument); ok {
+			operator := "+"
+			if n.Operator == "--" {
+				operator = "-"
+			}
+			return wrap(delegate.write(delegate.read()+" "+operator+" 1"), 1, parent)
+		}
 		argument := e.expression(n.Argument, 15)
 		if n.Prefix {
 			return wrap(n.Operator+argument, 14, parent)
@@ -388,9 +399,12 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		return "(() => { const " + name + " = " + receiver + "; return " + name +
 			" != null ? " + target + " " + operator + " " + right + " : undefined; })()"
 	}
-	if name, ok := node.Left.(*syntax.Identifier); ok && node.Kind == syntax.AssignmentExpression && operator != "=" {
-		if binding := e.bindings[name]; binding != nil && binding.Kind == "delegate" {
-			return wrap(left+" = "+left+" "+strings.TrimSuffix(operator, "=")+" "+right, precedence, parent)
+	if node.Kind == syntax.AssignmentExpression {
+		if delegate, ok := e.variableDelegate(node.Left); ok {
+			if operator != "=" {
+				right = delegate.read() + " " + strings.TrimSuffix(operator, "=") + " " + right
+			}
+			return wrap(delegate.write(right), precedence, parent)
 		}
 	}
 	intOperands := e.types[node.Left] == "int" && e.types[node.Right] == "int"
