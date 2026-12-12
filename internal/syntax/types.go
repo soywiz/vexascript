@@ -105,6 +105,11 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 		}
 	case p.is("new") && (p.tokenAfterIs("(") || p.tokenAfterIs("<")), p.is("abstract") && p.tokenAfterIs("new"):
 		return p.constructType()
+	case p.typeScript && p.take("<"):
+		start := p.index - 1
+		p.typeParameters()
+		typeParameters := compactTypeText(p.tokens[start:p.index])
+		return typeParameters + p.functionTypeParameters() + " => " + p.returnTypeText()
 	case p.take("("):
 		after := p.afterParentheses(p.index - 1)
 		if after >= 0 {
@@ -187,6 +192,10 @@ func (p *parser) constructType() string {
 		p.typeParameters()
 		prefix += compactTypeText(p.tokens[start:p.index])
 	}
+	return prefix + " " + p.functionTypeParameters() + " => " + p.typeText()
+}
+
+func (p *parser) functionTypeParameters() string {
 	open := p.index
 	p.expect("(")
 	after := p.afterParentheses(open)
@@ -196,7 +205,7 @@ func (p *parser) constructType() string {
 	parameters := compactTypeText(p.tokens[p.index : after-1])
 	p.index = after
 	p.expect("=>")
-	return prefix + " (" + parameters + ") => " + p.typeText()
+	return "(" + parameters + ")"
 }
 
 func (p *parser) typeQueryOperand() string {

@@ -674,7 +674,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				r.Bindings[name] = member
 				valueType = member.Type
 			} else if member, found := r.expressionMember(node.Object, name.Name, s); found {
-				valueType = member.scope.resolveType(member.name)
+				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok && extension.Getter {
 				r.GetterCalls[node] = extension.RuntimeName

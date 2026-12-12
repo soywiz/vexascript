@@ -39,5 +39,6 @@
   "virtual-dom",
   "vite",
   "xstate",
+  "zod",
   "zustand"
 ]

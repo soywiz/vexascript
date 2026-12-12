@@ -9,7 +9,7 @@ import (
 
 func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) string {
 	if member, found := s.queriedType(reference, seen); found {
-		return member.scope.resolveAlias(member.name, seen)
+		return member.resolvedName(seen)
 	}
 	return name
 }
@@ -57,6 +57,39 @@ type typeMember struct {
 	name   string
 	scope  *scope
 	method *syntax.InterfaceMethod
+	shape  *typeShape
+}
+
+type typeField struct {
+	name     string
+	member   typeMember
+	optional bool
+}
+
+type typeShape struct {
+	fields []typeField
+}
+
+func (shape *typeShape) render(renderMember func(typeMember) string) string {
+	if len(shape.fields) == 0 {
+		return "{}"
+	}
+	fields := make([]string, len(shape.fields))
+	for index, field := range shape.fields {
+		name := field.name
+		if field.optional {
+			name += "?"
+		}
+		fields[index] = name + ": " + renderMember(field.member)
+	}
+	return "{ " + strings.Join(fields, ", ") + " }"
+}
+
+func (member typeMember) resolvedName(seen map[aliasReference]bool) string {
+	if member.shape != nil {
+		return member.shape.render(func(field typeMember) string { return field.resolvedName(seen) })
+	}
+	return member.scope.resolveAlias(member.name, seen)
 }
 
 func (r *Result) expressionMember(source syntax.Node, property string, s *scope) (typeMember, bool) {
@@ -82,6 +115,10 @@ func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
+	if member.shape != nil {
+		return member.shape.at(index)
+	}
+	member.name = unparenthesizedType(member.name)
 	if argument, exists := member.scope.typeParameter(member.name); exists {
 		return argument.at(index, seen)
 	}
@@ -89,6 +126,20 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		if resolved, exists := member.scope.queriedType(reference, seen); exists {
 			return resolved.at(index, seen)
 		}
+	}
+	if projection, exists := member.scope.indexedTypeMember(member.name, seen); exists {
+		return projection.at(index, seen)
+	}
+	if parts := splitTypeList(unparenthesizedType(member.name), '&'); len(parts) > 1 {
+		for _, part := range parts {
+			if result, exists := (typeMember{name: part, scope: member.scope}).at(index, seen); exists {
+				return result, true
+			}
+		}
+		return typeMember{}, false
+	}
+	if shape, mapped := member.scope.mappedShape(member.name, seen); mapped {
+		return shape.at(index)
 	}
 	if text, exists := indexedMember(member.name, index); exists {
 		return typeMember{name: text, scope: member.scope}, true
@@ -120,23 +171,30 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	return typeMember{}, false
 }
 
+func (shape *typeShape) at(index string) (typeMember, bool) {
+	key := propertyKey(index)
+	for i := len(shape.fields) - 1; i >= 0; i-- {
+		field := shape.fields[i]
+		if propertyKey(field.name) == key {
+			return field.readType(), true
+		}
+	}
+	return typeMember{}, false
+}
+
+func (field typeField) readType() typeMember {
+	member := field.member
+	if field.optional {
+		member.name += " | undefined"
+	}
+	return member
+}
+
 func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {
 	name := propertyKey(index)
 	for _, child := range alias.object.Members {
-		switch property := child.(type) {
-		case *syntax.InterfaceProperty:
-			if propertyKey(property.Name.Name) != name {
-				continue
-			}
-			target := property.TypeAnnotation.Name
-			if property.Optional {
-				target += " | undefined"
-			}
-			return typeMember{name: target, scope: origin}, true
-		case *syntax.InterfaceMethod:
-			if !property.Computed && propertyKey(property.Name.Name) == name {
-				return typeMember{name: "function", scope: origin, method: property}, true
-			}
+		if field, declared := interfaceField(child, origin); declared && propertyKey(field.name) == name {
+			return field.readType(), true
 		}
 	}
 	for _, parent := range alias.object.ExtendsTypes {
@@ -145,6 +203,24 @@ func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[ali
 		}
 	}
 	return typeMember{}, false
+}
+
+func interfaceField(child syntax.Node, origin *scope) (typeField, bool) {
+	switch property := child.(type) {
+	case *syntax.InterfaceProperty:
+		return typeField{
+			name: property.Name.Name, optional: property.Optional,
+			member: typeMember{name: property.TypeAnnotation.Name, scope: origin},
+		}, true
+	case *syntax.InterfaceMethod:
+		if !property.Computed {
+			return typeField{
+				name: property.Name.Name, optional: property.Optional,
+				member: typeMember{name: "function", scope: origin, method: property},
+			}, true
+		}
+	}
+	return typeField{}, false
 }
 
 func indexedType(name string) (string, []string) {
@@ -174,6 +250,22 @@ func indexedType(name string) (string, []string) {
 	return base, indexes
 }
 
+func (s *scope) indexedTypeMember(name string, seen map[aliasReference]bool) (typeMember, bool) {
+	source, indexes := indexedType(name)
+	if len(indexes) == 0 {
+		return typeMember{}, false
+	}
+	member := typeMember{name: source, scope: s}
+	for _, index := range indexes {
+		var exists bool
+		member, exists = member.at(s.resolveAlias(index, seen), seen)
+		if !exists {
+			return typeMember{}, false
+		}
+	}
+	return member, true
+}
+
 func indexedMember(source, index string) (string, bool) {
 	if element, array := strings.CutSuffix(source, "[]"); array {
 		if _, err := strconv.Atoi(index); index == "number" || err == nil {
@@ -197,11 +289,11 @@ func propertyKey(text string) string {
 	return text
 }
 
-func objectTypeFields(name string) (map[string]string, bool) {
+func objectShape(name string, origin *scope) (*typeShape, bool) {
 	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") {
 		return nil, false
 	}
-	fields := make(map[string]string)
+	shape := &typeShape{}
 	for _, field := range splitTypeList(name[1:len(name)-1], ',') {
 		if field == "" {
 			continue
@@ -212,12 +304,26 @@ func objectTypeFields(name string) (map[string]string, bool) {
 		}
 		key := strings.TrimSpace(strings.TrimPrefix(field[:separator], "readonly "))
 		key, optional := strings.CutSuffix(key, "?")
-		key = propertyKey(key)
 		value := strings.TrimSpace(field[separator+1:])
-		if optional {
+		shape.fields = append(shape.fields, typeField{
+			name: key, member: typeMember{name: value, scope: origin}, optional: optional,
+		})
+	}
+	return shape, true
+}
+
+func objectTypeFields(name string) (map[string]string, bool) {
+	shape, valid := objectShape(name, nil)
+	if !valid {
+		return nil, false
+	}
+	fields := make(map[string]string, len(shape.fields))
+	for _, field := range shape.fields {
+		value := field.member.name
+		if field.optional {
 			value += " | undefined"
 		}
-		fields[key] = value
+		fields[propertyKey(field.name)] = value
 	}
 	return fields, true
 }
@@ -269,7 +375,7 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 	source := s.scopedArgument(left, seen)
 	if variable, inferred := strings.CutPrefix(constraint, "(infer "); inferred {
 		if variable, array := strings.CutSuffix(variable, ")[]"); array && typeIdentifier(variable) {
-			if element, array := strings.CutSuffix(source.scope.resolveAlias(source.name, seen), "[]"); array {
+			if element, array := strings.CutSuffix(source.resolvedName(seen), "[]"); array {
 				return s.resolveAlias(substituteTypeNames(positive, map[string]string{variable: element}), seen), true
 			}
 			return s.resolveAlias(negative, seen), true
@@ -305,7 +411,7 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 		for key, expected := range fields {
 			actual, exists := source.at(strconv.Quote(key), seen)
 			if !exists {
-				return false, source.knownStructure(seen) || primitiveType(source.scope.resolveAlias(source.name, seen)) != ""
+				return false, source.knownStructure(seen) || primitiveType(source.resolvedName(seen)) != ""
 			}
 			matches, known := s.extendsType(actual, s.resolveAlias(expected, seen), seen, active)
 			if !matches && known {
@@ -315,9 +421,29 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 		}
 		return allKnown, allKnown
 	}
-	normalized := source.scope.resolveAlias(source.name, seen)
+	normalized := source.resolvedName(seen)
 	if normalized == target && (source.scope == s || primitiveType(target) != "") {
 		return true, true
+	}
+	if choices := splitTypeList(normalized, '|'); len(choices) > 1 {
+		for _, choice := range choices {
+			matches, known := s.extendsType(typeMember{name: choice, scope: source.scope}, target, seen, active)
+			if !matches || !known {
+				return matches, known
+			}
+		}
+		return true, true
+	}
+	if choices := splitTypeList(target, '|'); len(choices) > 1 {
+		known := true
+		for _, choice := range choices {
+			matches, comparable := s.extendsType(source, choice, seen, active)
+			if matches && comparable {
+				return true, true
+			}
+			known = known && comparable
+		}
+		return false, known
 	}
 	if from, to := primitiveType(normalized), primitiveType(target); from != "" && to != "" {
 		_, targetLiteral := literalPrimitive(target)
@@ -327,6 +453,9 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 }
 
 func (member typeMember) knownStructure(seen map[aliasReference]bool) bool {
+	if member.shape != nil {
+		return true
+	}
 	if argument, exists := member.scope.typeParameter(member.name); exists {
 		return argument.knownStructure(seen)
 	}

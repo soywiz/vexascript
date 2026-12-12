@@ -117,13 +117,18 @@ func (member typeMember) boundName(names map[typeMember]string) string {
 	if name, found := names[member]; found {
 		return name
 	}
-	name := rewriteTypeNames(member.name, func(name string) (string, bool) {
-		argument, found := member.scope.typeParameter(name)
-		if !found {
-			return "", false
-		}
-		return argument.boundName(names), true
-	})
+	var name string
+	if member.shape != nil {
+		name = member.shape.render(func(field typeMember) string { return field.boundName(names) })
+	} else {
+		name = rewriteTypeNames(member.name, func(name string) (string, bool) {
+			argument, found := member.scope.typeParameter(name)
+			if !found {
+				return "", false
+			}
+			return argument.boundName(names), true
+		})
+	}
 	// An invalid recursive alias can grow its type argument on each visit.
 	// Bound the key length as well as the number of active specializations.
 	const maxAliasKeyLength = 4096
@@ -143,7 +148,7 @@ func (s *scope) resolveType(name string) string {
 
 func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	if argument, ok := s.typeParameter(name); ok {
-		return argument.scope.resolveAlias(argument.name, seen)
+		return argument.resolvedName(seen)
 	}
 	if result, conditional := s.conditionalType(name, seen); conditional {
 		return result
@@ -156,19 +161,17 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 			return strings.Join(parts, " "+string(operator)+" ")
 		}
 	}
+	if target, keys := strings.CutPrefix(name, "keyof "); keys {
+		if shape, found := (typeMember{name: target, scope: s}).record(seen); found {
+			return shape.keys()
+		}
+		return name
+	}
 	if element, array := strings.CutSuffix(name, "[]"); array {
 		return s.resolveAlias(element, seen) + "[]"
 	}
-	if source, indexes := indexedType(name); len(indexes) != 0 {
-		member := typeMember{name: source, scope: s}
-		for _, index := range indexes {
-			var exists bool
-			member, exists = member.at(s.resolveAlias(index, seen), seen)
-			if !exists {
-				return name
-			}
-		}
-		return member.scope.resolveAlias(member.name, seen)
+	if member, exists := s.indexedTypeMember(name, seen); exists {
+		return member.resolvedName(seen)
 	}
 	if reference, query := strings.CutPrefix(name, "typeof "); query {
 		return s.typeQuery(name, reference, seen)
@@ -178,6 +181,9 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 			elements[i] = s.resolveAlias(element, seen)
 		}
 		return "[" + strings.Join(elements, ", ") + "]"
+	}
+	if shape, mapped := s.mappedShape(name, seen); mapped {
+		return (typeMember{scope: s, shape: shape}).resolvedName(seen)
 	}
 	base, args := typeReference(name)
 	for current := s; current != nil; current = current.parent {
@@ -238,7 +244,7 @@ func (s *scope) substituteArguments(name string, seen map[aliasReference]bool) s
 				if !known {
 					return "", false
 				}
-				return argument.scope.resolveAlias(argument.name, seen), true
+				return argument.resolvedName(seen), true
 			})
 		}
 	}
@@ -279,6 +285,9 @@ func (s *scope) scopedArgument(name string, seen map[aliasReference]bool) typeMe
 		if member, resolved := s.queriedType(reference, seen); resolved {
 			return member
 		}
+	}
+	if member, found := s.indexedTypeMember(name, seen); found {
+		return member
 	}
 	return typeMember{name: name, scope: s}
 }

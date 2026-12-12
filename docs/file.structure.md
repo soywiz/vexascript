@@ -127,6 +127,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
 - Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.
 - Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
+- Go evaluates finite `keyof` queries and mapped types in `internal/analysis/mapped_types.go`. Inferred and mapped object fields retain the scope needed to resolve their declarations.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
 - Go semantic token classification and delta encoding for full and range LSP requests live in `internal/editor/semantic_tokens.go`.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.

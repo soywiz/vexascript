@@ -1,0 +1,160 @@
+package analysis
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func unparenthesizedType(name string) string {
+	for strings.HasPrefix(name, "(") && strings.HasSuffix(name, ")") && topLevelTypeIndex(name[1:], ")") == len(name)-2 {
+		name = strings.TrimSpace(name[1 : len(name)-1])
+	}
+	return name
+}
+
+func (shape *typeShape) keys() string {
+	keys := make([]string, len(shape.fields))
+	for i, field := range shape.fields {
+		keys[i] = strconv.Quote(propertyKey(field.name))
+	}
+	if len(keys) == 0 {
+		return "never"
+	}
+	slices.Sort(keys)
+	return strings.Join(slices.Compact(keys), " | ")
+}
+
+func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool) {
+	if member.shape != nil {
+		return member.shape, true
+	}
+	member.name = unparenthesizedType(member.name)
+	if argument := member.scope.scopedArgument(member.name, seen); argument != member {
+		return argument.record(seen)
+	}
+	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
+		shape := &typeShape{}
+		for _, part := range parts {
+			fields, known := (typeMember{name: part, scope: member.scope}).record(seen)
+			if !known {
+				return nil, false
+			}
+			shape.fields = append(shape.fields, fields.fields...)
+		}
+		return shape, true
+	}
+	if shape, known := member.scope.mappedShape(member.name, seen); known {
+		return shape, true
+	}
+	if shape, known := objectShape(member.name, member.scope); known {
+		for _, field := range shape.fields {
+			if strings.HasPrefix(field.name, "[") {
+				return nil, false
+			}
+		}
+		return shape, true
+	}
+	base, args := typeReference(member.name)
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		alias, known := owner.aliasAt(base)
+		if !known {
+			continue
+		}
+		origin, valid := alias.specialize(member.scope, args, seen)
+		if !valid {
+			continue
+		}
+		reference := alias.reference(origin)
+		if reference.active(seen) {
+			return nil, false
+		}
+		seen[reference] = true
+		defer delete(seen, reference)
+		if alias.object != nil {
+			return interfaceShape(alias.object, origin, seen)
+		}
+		return (typeMember{name: alias.target, scope: origin}).record(seen)
+	}
+	return nil, false
+}
+
+func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool) (*typeShape, bool) {
+	shape := &typeShape{}
+	for _, parent := range declaration.ExtendsTypes {
+		fields, known := (typeMember{name: parent.Name, scope: origin}).record(seen)
+		if !known {
+			return nil, false
+		}
+		shape.fields = append(shape.fields, fields.fields...)
+	}
+	for _, child := range declaration.Members {
+		if field, declared := interfaceField(child, origin); declared {
+			if strings.HasPrefix(field.name, "[") {
+				return nil, false
+			}
+			shape.fields = append(shape.fields, field)
+		}
+	}
+	return shape, true
+}
+
+func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeShape, bool) {
+	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") {
+		return nil, false
+	}
+	body := strings.TrimSpace(name[1 : len(name)-1])
+	for _, modifier := range []string{"-readonly ", "+readonly ", "readonly "} {
+		body = strings.TrimPrefix(body, modifier)
+	}
+	header, bracket := strings.CutPrefix(body, "[")
+	if !bracket {
+		return nil, false
+	}
+	end := topLevelTypeIndex(header, "]")
+	if end < 0 {
+		return nil, false
+	}
+	parameter, domain, mapped := strings.Cut(header[:end], " in ")
+	if !mapped || !typeIdentifier(parameter) {
+		return nil, false
+	}
+	remapping := ""
+	if split := topLevelTypeIndex(domain, " as "); split >= 0 {
+		remapping, domain = domain[split+len(" as "):], domain[:split]
+	}
+	modifier, value, annotated := strings.Cut(header[end+1:], ":")
+	if !annotated || modifier != "" && modifier != "?" && modifier != "-?" && modifier != "+?" {
+		return nil, false
+	}
+	value = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), ","))
+	shape := &typeShape{}
+	keys := s.resolveAlias(domain, seen)
+	if keys == "never" {
+		return shape, true
+	}
+	for _, key := range splitTypeList(keys, '|') {
+		if _, literal := strconv.Unquote(key); literal != nil {
+			return nil, false
+		}
+		origin := s.child()
+		origin.arguments = map[string]typeMember{parameter: {name: key, scope: s}}
+		name := key
+		if remapping != "" {
+			name = origin.resolveAlias(remapping, seen)
+			if name == "never" {
+				continue
+			}
+			if _, err := strconv.Unquote(name); err != nil {
+				return nil, false
+			}
+		}
+		shape.fields = append(shape.fields, typeField{
+			name: name, optional: modifier == "?" || modifier == "+?",
+			member: typeMember{name: value, scope: origin},
+		})
+	}
+	return shape, true
+}

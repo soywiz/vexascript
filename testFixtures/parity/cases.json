@@ -169,6 +169,8 @@
     {"source": "fluent-calls/invalid.vx", "destination": "fluent-calls/invalid.vx"},
     {"source": "fluent-calls/package", "destination": "fluent-calls/node_modules/fixture-fluent"}
   ], "exitCode": 1},
+  {"name": "mapped-types-bundle", "args": ["bundle", "mapped-types/input.vx", "--platform", "node", "--out", "mapped.mjs"], "setup": ["mapped-types"], "files": {"mapped.mjs": "mapped-types-bundle.output.expected"}, "execute": {"file": "mapped.mjs", "expected": "mapped-types-bundle.run.expected"}},
+  {"name": "mapped-types-error", "args": ["bundle", "mapped-types/invalid.vx", "--platform", "node", "--out", "mapped.mjs"], "setup": ["mapped-types"], "exitCode": 1},
   {"name": "generic-inference-bundle", "args": ["bundle", "generic-inference/main.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
     {"source": "generic-inference/main.vx", "destination": "generic-inference/main.vx"},
     {"source": "generic-inference/package", "destination": "generic-inference/node_modules/fixture-generics"}

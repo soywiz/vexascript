@@ -23,7 +23,7 @@ const __vexaModules = {
   const __filename = "./main.vx";
   const __dirname = ".";
   const { begin } = require("fixture-fluent");
-  const current = begin().next().wrap().value;
+  const current = begin().convert({chain: begin().next()}).value.chain.wrap().value;
   const value = current.read();
   const wrapped = current.convert("ok").value;
   console.log(value, wrapped);

@@ -121,7 +121,7 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 	case *syntax.NamedArgument:
 		return r.inferenceType(argument.Value, caller)
 	case *syntax.Object:
-		fields := make([]string, 0, len(argument.Properties))
+		fields := make([]typeField, 0, len(argument.Properties))
 		for _, property := range argument.Properties {
 			field, ok := property.(*syntax.ObjectEntry)
 			if !ok || field.Computed {
@@ -141,16 +141,12 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 				return r.expressionType(argument, caller)
 			}
 			member := r.inferenceType(field.Value, caller)
-			if member.scope != nil {
-				fields = append(fields, key+": "+member.scope.resolveType(member.name))
-			} else {
-				fields = append(fields, key+": any")
+			if member.name == "" {
+				member = typeMember{name: "any", scope: caller}
 			}
+			fields = append(fields, typeField{name: key, member: member})
 		}
-		if len(fields) == 0 {
-			return typeMember{name: "{}", scope: caller}
-		}
-		return typeMember{name: "{ " + strings.Join(fields, ", ") + " }", scope: caller}
+		return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
 	default:
 		if member := r.expressionType(argument, caller); member.scope != nil {
 			return member
