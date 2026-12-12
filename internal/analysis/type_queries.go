@@ -3,6 +3,8 @@ package analysis
 import (
 	"strconv"
 	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
 )
 
 func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) string {
@@ -11,20 +13,23 @@ func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) 
 	if valueType == "" || valueType == "any" || strings.HasPrefix(valueType, "typeof ") {
 		return name
 	}
-	resolved := s.resolveAlias(valueType, seen)
-	for _, member := range parts[1:] {
-		value, exists := indexedMember(resolved, strconv.Quote(member))
+	member := typeMember{valueType, s}
+	for _, property := range parts[1:] {
+		var exists bool
+		member, exists = member.at(strconv.Quote(property), seen)
 		if !exists {
 			return name
 		}
-		resolved = s.resolveAlias(value, seen)
 	}
-	return resolved
+	return member.scope.resolveAlias(member.name, seen)
 }
 
 func (s *scope) queryValueType(name string) string {
 	for current := s; current != nil; current = current.parent {
 		if binding := current.names[name]; binding != nil {
+			if declared, ok := binding.Declaration.(*syntax.Variable); ok && binding.Type == "object" && declared.TypeAnnotation != nil {
+				return declared.TypeAnnotation.Name
+			}
 			return binding.Type
 		}
 		if current.lookupValue != nil {
@@ -34,6 +39,61 @@ func (s *scope) queryValueType(name string) string {
 		}
 	}
 	return ""
+}
+
+type typeMember struct {
+	name  string
+	scope *scope
+}
+
+func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
+	if text, exists := indexedMember(member.name, index); exists {
+		return typeMember{text, member.scope}, true
+	}
+	base, args := typeReference(member.name)
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		alias, exists := owner.aliasAt(base)
+		if !exists {
+			continue
+		}
+		if seen[alias.definition] {
+			return typeMember{}, false
+		}
+		arguments, valid := member.scope.typeArguments(alias.parameters, args, seen)
+		if !valid {
+			continue
+		}
+		seen[alias.definition] = true
+		defer delete(seen, alias.definition)
+		if alias.object != nil {
+			return alias.interfaceMember(index, arguments, seen)
+		}
+		target := substituteTypeNames(alias.target, arguments)
+		return (typeMember{target, alias.scope}).at(index, seen)
+	}
+	if normalized := member.scope.resolveAlias(member.name, seen); normalized != member.name {
+		return (typeMember{normalized, member.scope}).at(index, seen)
+	}
+	return typeMember{}, false
+}
+
+func (alias typeAlias) interfaceMember(index string, arguments map[string]string, seen map[aliasReference]bool) (typeMember, bool) {
+	name := propertyKey(index)
+	for _, child := range alias.object.Members {
+		if property, ok := child.(*syntax.InterfaceProperty); ok && propertyKey(property.Name.Name) == name {
+			target := substituteTypeNames(property.TypeAnnotation.Name, arguments)
+			if property.Optional {
+				target += " | undefined"
+			}
+			return typeMember{target, alias.scope}, true
+		}
+	}
+	for _, parent := range alias.object.ExtendsTypes {
+		if result, exists := (typeMember{substituteTypeNames(parent.Name, arguments), alias.scope}).at(index, seen); exists {
+			return result, true
+		}
+	}
+	return typeMember{}, false
 }
 
 func indexedType(name string) (string, []string) {
@@ -74,12 +134,16 @@ func indexedMember(source, index string) (string, bool) {
 			return elements[position], true
 		}
 	}
-	if key, err := strconv.Unquote(index); err == nil {
-		index = key
-	}
 	fields, _ := objectTypeFields(source)
-	member, exists := fields[index]
+	member, exists := fields[propertyKey(index)]
 	return member, exists
+}
+
+func propertyKey(text string) string {
+	if key, err := strconv.Unquote(text); err == nil {
+		return key
+	}
+	return text
 }
 
 func objectTypeFields(name string) (map[string]string, bool) {
@@ -97,9 +161,7 @@ func objectTypeFields(name string) (map[string]string, bool) {
 		}
 		key := strings.TrimSpace(strings.TrimPrefix(field[:separator], "readonly "))
 		key, optional := strings.CutSuffix(key, "?")
-		if unquoted, err := strconv.Unquote(key); err == nil {
-			key = unquoted
-		}
+		key = propertyKey(key)
 		value := strings.TrimSpace(field[separator+1:])
 		if optional {
 			value += " | undefined"
@@ -163,7 +225,7 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		}
 	}
 	constraint = s.resolveAlias(constraint, seen)
-	if matches, known := s.extendsType(left, constraint, seen); known {
+	if matches, known := s.extendsType(typeMember{left, s}, constraint, seen, make(map[typeComparison]bool)); known {
 		if matches {
 			return s.resolveAlias(positive, seen), true
 		}
@@ -172,22 +234,30 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 	return name, true
 }
 
-func (s *scope) extendsType(source, target string, seen map[aliasReference]bool) (bool, bool) {
-	if source == target || target == "any" || target == "unknown" {
+type typeComparison struct {
+	source typeMember
+	target string
+}
+
+func (s *scope) extendsType(source typeMember, target string, seen map[aliasReference]bool, active map[typeComparison]bool) (bool, bool) {
+	if target == "any" || target == "unknown" || source.name == target && (source.scope == s || primitiveType(target) != "") {
 		return true, true
 	}
 	if fields, shape := objectTypeFields(target); shape {
-		from, known := objectTypeFields(source)
-		if !known {
-			return false, primitiveType(source) != ""
+		comparison := typeComparison{source, target}
+		if active[comparison] {
+			return true, true
 		}
+		active[comparison] = true
+		defer delete(active, comparison)
 		allKnown := true
 		for key, expected := range fields {
-			actual, exists := from[key]
+			actual, exists := source.at(strconv.Quote(key), seen)
 			if !exists {
-				return false, true
+				return false, source.scope.knownStructure(source.name) || primitiveType(source.name) != ""
 			}
-			matches, known := s.extendsType(s.resolveAlias(actual, seen), s.resolveAlias(expected, seen), seen)
+			actual.name = actual.scope.resolveAlias(actual.name, seen)
+			matches, known := s.extendsType(actual, s.resolveAlias(expected, seen), seen, active)
 			if !matches && known {
 				return false, true
 			}
@@ -195,11 +265,24 @@ func (s *scope) extendsType(source, target string, seen map[aliasReference]bool)
 		}
 		return allKnown, allKnown
 	}
-	if from, to := primitiveType(source), primitiveType(target); from != "" && to != "" {
+	if from, to := primitiveType(source.name), primitiveType(target); from != "" && to != "" {
 		_, targetLiteral := literalPrimitive(target)
 		return !targetLiteral && assignable(from, to), true
 	}
 	return false, false
+}
+
+func (s *scope) knownStructure(name string) bool {
+	if _, shape := objectTypeFields(name); shape {
+		return true
+	}
+	base, _ := typeReference(name)
+	for current := s; current != nil; current = current.parent {
+		if alias, exists := current.aliasAt(base); exists {
+			return alias.object != nil
+		}
+	}
+	return false
 }
 
 func primitiveType(name string) string {

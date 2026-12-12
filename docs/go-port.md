@@ -92,6 +92,8 @@ Go evaluates `typeof` queries of named values and their typed properties, indexe
 
 Imported aliases can query values defined in their source modules. Go analyzes type-only modules on demand and keeps them outside the runtime bundle. The shared fixture infers a property type through a generic call in a type-only dependency and compares the resulting diagnostics and output.
 
+Indexed access and structural conditional constraints follow local and imported interface properties, including inherited properties and generic defaults. A shared package fixture verifies chained access through a generic interface and compares the resulting diagnostics and bundle.
+
 Generic calls use explicit type arguments, default types, or types inferred from call arguments. Go resolves annotated return types for local functions and functions found through installed package declarations. Shared cases check primitive, array and object inference, including a `typeof` diagnostic that depends on the inferred return type.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.

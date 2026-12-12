@@ -140,6 +140,14 @@
   {"name": "type-queries-error", "args": ["bundle", "type-queries/invalid.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-queries"], "exitCode": 1},
   {"name": "type-only-queries-bundle", "args": ["bundle", "type-only-queries/main.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-only-queries"], "files": {"queries.mjs": "type-only-queries-bundle.output.expected"}, "execute": {"file": "queries.mjs", "expected": "type-only-queries-bundle.run.expected"}},
   {"name": "type-only-queries-error", "args": ["bundle", "type-only-queries/invalid.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-only-queries"], "exitCode": 1},
+  {"name": "interface-indexing-bundle", "args": ["bundle", "interface-indexing/main.vx", "--platform", "node", "--out", "interface.mjs"], "setup": [
+    {"source": "interface-indexing/main.vx", "destination": "interface-indexing/main.vx"},
+    {"source": "interface-indexing/package", "destination": "interface-indexing/node_modules/fixture-interface"}
+  ], "files": {"interface.mjs": "interface-indexing-bundle.output.expected"}, "execute": {"file": "interface.mjs", "expected": "interface-indexing-bundle.run.expected"}},
+  {"name": "interface-indexing-error", "args": ["bundle", "interface-indexing/invalid.vx", "--platform", "node", "--out", "interface.mjs"], "setup": [
+    {"source": "interface-indexing/invalid.vx", "destination": "interface-indexing/invalid.vx"},
+    {"source": "interface-indexing/package", "destination": "interface-indexing/node_modules/fixture-interface"}
+  ], "exitCode": 1},
   {"name": "generic-inference-bundle", "args": ["bundle", "generic-inference/main.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
     {"source": "generic-inference/main.vx", "destination": "generic-inference/main.vx"},
     {"source": "generic-inference/package", "destination": "generic-inference/node_modules/fixture-generics"}

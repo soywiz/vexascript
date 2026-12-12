@@ -1,0 +1,13 @@
+@WORK@/interface-indexing/invalid.vx:5:7 - error MYL2002: Type 'number' is not assignable to type 'string'
+5 const input: Input = 7
+        ~~~~~
+@WORK@/interface-indexing/invalid.vx:5:22 - error MYL2000: Nested type mismatch: expression '7' is 'number' but expected 'string'
+5 const input: Input = 7
+                       ~
+@WORK@/interface-indexing/invalid.vx:6:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+6 const nested: Nested = "invalid"
+        ~~~~~~
+@WORK@/interface-indexing/invalid.vx:6:24 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'number'
+6 const nested: Nested = "invalid"
+                         ~~~~~~~~~
+Compilation failed for @WORK@/interface-indexing/invalid.vx

@@ -1,0 +1,10 @@
+import { model } from "fixture-interface"
+interface Metadata { active: boolean }
+type Active = Metadata["active"]
+type Input = model.RecordModel["value"]
+type Payload<T> = T extends { nested: { value: any } } ? T["nested"]["value"] : string
+type Nested = Payload<model.RecordModel<boolean>>
+const active: Active = true
+const input: Input = "valid"
+const nested: Nested = 8
+console.log(active, input, nested, model != null)

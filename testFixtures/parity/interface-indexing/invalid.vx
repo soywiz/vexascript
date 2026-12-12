@@ -1,0 +1,7 @@
+import { model } from "fixture-interface"
+type Input = model.RecordModel["value"]
+type Payload<T> = T extends { nested: { value: any } } ? T["nested"]["value"] : string
+type Nested = Payload<model.RecordModel<boolean>>
+const input: Input = 7
+const nested: Nested = "invalid"
+console.log(model != null)

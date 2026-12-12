@@ -214,9 +214,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			s.defineAlias(node.Name.Name, node)
 		case *syntax.Interface:
 			r.Interfaces[node.Name.Name] = node
-			if len(node.TypeParameters) == 0 {
-				s.defineType(node.Name.Name, "object")
-			}
+			s.setAlias(node.Name.Name, interfaceAlias(node, s))
 		}
 	}
 	// Function declarations are visible throughout their lexical scope.

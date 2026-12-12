@@ -19,7 +19,8 @@ type typeAlias struct {
 	parameters []*syntax.TypeParameter
 	target     string
 	scope      *scope
-	definition *syntax.TypeAlias
+	definition syntax.Node
+	object     *syntax.Interface
 }
 
 func (r *Result) installTypeImports(file *scope, imports map[string]TypeImport) {
@@ -58,33 +59,36 @@ func (s *scope) importScope(item TypeImport) *scope {
 		case *syntax.TypeAlias:
 			origin.defineAlias(node.Name.Name, node)
 		case *syntax.Interface:
-			origin.defineType(node.Name.Name, "object")
+			origin.setAlias(node.Name.Name, interfaceAlias(node, origin))
 		}
 	}
 	return origin
 }
 
-func (s *scope) aliasForImport(name string) (typeAlias, bool) {
-	item := s.importedType(name)
-	switch declaration := item.Declaration.(type) {
-	case *syntax.TypeAlias:
-		alias := typeAlias{declaration.TypeParameters, declaration.TargetType.Name, s.importScope(item), declaration}
-		s.setAlias(name, alias)
-		return alias, true
-	case *syntax.Interface:
-		alias := typeAlias{target: "object", scope: s}
-		s.setAlias(name, alias)
+func (s *scope) aliasAt(name string) (typeAlias, bool) {
+	if alias, ok := s.aliases[name]; ok {
 		return alias, true
 	}
-	return typeAlias{}, false
+	item := s.importedType(name)
+	var alias typeAlias
+	switch declaration := item.Declaration.(type) {
+	case *syntax.TypeAlias:
+		alias = typeAlias{parameters: declaration.TypeParameters, target: declaration.TargetType.Name, scope: s.importScope(item), definition: declaration}
+	case *syntax.Interface:
+		alias = interfaceAlias(declaration, s.importScope(item))
+	default:
+		return typeAlias{}, false
+	}
+	s.setAlias(name, alias)
+	return alias, true
 }
 
-func (s *scope) defineType(name, target string) {
-	s.setAlias(name, typeAlias{target: target, scope: s})
+func interfaceAlias(node *syntax.Interface, origin *scope) typeAlias {
+	return typeAlias{parameters: node.TypeParameters, target: "object", scope: origin, definition: node, object: node}
 }
 
 func (s *scope) defineAlias(name string, node *syntax.TypeAlias) {
-	s.setAlias(name, typeAlias{node.TypeParameters, node.TargetType.Name, s, node})
+	s.setAlias(name, typeAlias{parameters: node.TypeParameters, target: node.TargetType.Name, scope: s, definition: node})
 }
 
 func (s *scope) setAlias(name string, alias typeAlias) {
@@ -94,11 +98,7 @@ func (s *scope) setAlias(name string, alias typeAlias) {
 	s.aliases[name] = alias
 }
 
-type aliasReference struct {
-	scope      *scope
-	name       string
-	definition *syntax.TypeAlias
-}
+type aliasReference = syntax.Node
 
 func (s *scope) resolveType(name string) string {
 	return s.resolveAlias(name, make(map[aliasReference]bool))
@@ -120,15 +120,15 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return s.resolveAlias(element, seen) + "[]"
 	}
 	if source, indexes := indexedType(name); len(indexes) != 0 {
-		resolved := s.resolveAlias(source, seen)
+		member := typeMember{source, s}
 		for _, index := range indexes {
-			member, exists := indexedMember(resolved, s.resolveAlias(index, seen))
+			var exists bool
+			member, exists = member.at(s.resolveAlias(index, seen), seen)
 			if !exists {
 				return name
 			}
-			resolved = s.resolveAlias(member, seen)
 		}
-		return resolved
+		return member.scope.resolveAlias(member.name, seen)
 	}
 	if reference, query := strings.CutPrefix(name, "typeof "); query {
 		return s.typeQuery(name, reference, seen)
@@ -139,42 +139,55 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		}
 		return "[" + strings.Join(elements, ", ") + "]"
 	}
-	base, arguments, generic := strings.Cut(name, "<")
-	var args []string
-	if generic && strings.HasSuffix(arguments, ">") {
-		args = splitTypeList(strings.TrimSuffix(arguments, ">"), ',')
-	} else {
-		base = name
-	}
+	base, args := typeReference(name)
 	for current := s; current != nil; current = current.parent {
-		alias, exists := current.aliases[base]
-		if !exists {
-			alias, exists = current.aliasForImport(base)
-		}
+		alias, exists := current.aliasAt(base)
 		if !exists || len(alias.parameters) != len(args) {
 			continue
 		}
-		reference := aliasReference{scope: current, name: base}
-		if alias.definition != nil {
-			reference = aliasReference{definition: alias.definition}
+		if alias.object != nil && len(args) > 0 {
+			return name
 		}
+		reference := alias.definition
 		if seen[reference] {
 			return "any"
 		}
-		target := alias.target
-		if len(args) > 0 {
-			replacements := make(map[string]string, len(alias.parameters))
-			for index, parameter := range alias.parameters {
-				replacements[parameter.Name.Name] = s.resolveAlias(args[index], seen)
-			}
-			target = substituteTypeNames(target, replacements)
-		}
+		replacements, _ := s.typeArguments(alias.parameters, args, seen)
+		target := substituteTypeNames(alias.target, replacements)
 		seen[reference] = true
 		resolved := alias.scope.resolveAlias(target, seen)
 		delete(seen, reference)
 		return resolved
 	}
 	return name
+}
+
+func typeReference(name string) (string, []string) {
+	base, args, generic := strings.Cut(name, "<")
+	if generic && strings.HasSuffix(args, ">") {
+		return base, splitTypeList(strings.TrimSuffix(args, ">"), ',')
+	}
+	return name, nil
+}
+
+func (s *scope) typeArguments(parameters []*syntax.TypeParameter, args []string, seen map[aliasReference]bool) (map[string]string, bool) {
+	if len(parameters) < len(args) {
+		return nil, false
+	}
+	var replacements map[string]string
+	if len(parameters) != 0 {
+		replacements = make(map[string]string, len(parameters))
+	}
+	for i, parameter := range parameters {
+		if i < len(args) {
+			replacements[parameter.Name.Name] = s.resolveAlias(args[i], seen)
+		} else if parameter.DefaultType != nil {
+			replacements[parameter.Name.Name] = substituteTypeNames(parameter.DefaultType.Name, replacements)
+		} else {
+			return nil, false
+		}
+	}
+	return replacements, true
 }
 
 func typeIdentifier(name string) bool {
