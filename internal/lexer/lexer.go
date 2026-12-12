@@ -51,6 +51,7 @@ type Token struct {
 // Template records the raw chunks and interpolation starts before the lexer
 // flattens ordinary template literals for the parser.
 type Template struct {
+	Start           Position
 	Parts           []Text
 	ArgumentOffsets []int
 	End             Position

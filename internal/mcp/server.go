@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,12 +69,14 @@ func handle(req jsonrpc.Request, root string) jsonrpc.Response {
 	case "tools/call":
 		var params struct {
 			Name      string
-			Arguments map[string]json.RawMessage
+			Arguments json.RawMessage
 		}
 		if err := json.Unmarshal(req.Params, &params); err != nil || params.Name == "" {
 			return req.Fail(-32000, `Expected string argument "name"`)
 		}
-		value, err := callTool(root, params.Name, params.Arguments)
+		var args map[string]json.RawMessage
+		_ = json.Unmarshal(params.Arguments, &args)
+		value, err := callTool(root, params.Name, args)
 		if err != nil {
 			return req.Fail(-32000, err.Error())
 		}
@@ -99,6 +102,18 @@ func option[T any](args map[string]json.RawMessage, name string, fallback T) T {
 	return value
 }
 
+func coordinate(args map[string]json.RawMessage, name string) (int, error) {
+	number := option(args, name, (*float64)(nil))
+	if number == nil || *number < 0 || math.Trunc(*number) != *number {
+		return 0, fmt.Errorf("Expected non-negative integer argument %q", name)
+	}
+	maximum := int(^uint(0) >> 1)
+	if *number >= float64(maximum) {
+		return maximum, nil
+	}
+	return int(*number), nil
+}
+
 func location(root, path string) string {
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path)
@@ -113,7 +128,7 @@ func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
 		return editor.WorkspaceSymbols(dir, option(args, "query", "")), nil
 	case "vexa_document_symbols", "vexa_hover", "vexa_definition", "vexa_references", "vexa_signature_help", "vexa_rename":
 	default:
-		return nil, fmt.Errorf("Unknown MCP tool %q", name)
+		return nil, fmt.Errorf(`Unknown MCP tool "%s"`, name)
 	}
 
 	file := option(args, "file", "")
@@ -131,12 +146,15 @@ func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
 	if name == "vexa_document_symbols" {
 		return doc.Symbols(), nil
 	}
-	for _, coordinate := range []string{"line", "character"} {
-		if option(args, coordinate, -1) < 0 {
-			return nil, fmt.Errorf("Expected non-negative integer argument %q", coordinate)
-		}
+	line, err := coordinate(args, "line")
+	if err != nil {
+		return nil, err
 	}
-	p := editor.Position{Line: option(args, "line", -1), Character: option(args, "character", -1)}
+	character, err := coordinate(args, "character")
+	if err != nil {
+		return nil, err
+	}
+	p := editor.Position{Line: line, Character: character}
 	switch name {
 	case "vexa_hover":
 		return doc.Hover(p), nil

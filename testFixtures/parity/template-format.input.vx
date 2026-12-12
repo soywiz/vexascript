@@ -1,0 +1,4 @@
+const name="vexa"
+const message=`hello $name ${`nested ${name}`}`
+const note="a backtick: `"
+console.log(message,note)

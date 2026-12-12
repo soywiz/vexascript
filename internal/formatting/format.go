@@ -22,9 +22,6 @@ const (
 )
 
 func Format(source string) (string, error) {
-	if strings.ContainsRune(source, '`') {
-		return "", errors.New("Template formatting is still being ported to Go")
-	}
 	options := lexer.Options{JSX: true}
 	program, err := syntax.Parse(source, options)
 	if err != nil {
@@ -43,7 +40,8 @@ func Format(source string) (string, error) {
 	var beforePrevious string
 	depth := 0
 	afterUnary := false
-	for _, token := range tokens {
+	for index := 0; index < len(tokens); index++ {
+		token := tokens[index]
 		for i, comment := range token.LeadingComments {
 			kind := lineBreak
 			if i == 0 && separators[token.Range.Start.Offset] == blankLine {
@@ -55,7 +53,16 @@ func Format(source string) (string, error) {
 		if token.Kind == lexer.EndOfFile {
 			break
 		}
-		value := lexer.Text(text[token.Range.Start.Offset:token.Range.End.Offset]).String()
+		span := token.Range
+		if template := token.Template; template != nil {
+			span = lexer.Range{Start: template.Start, End: template.End}
+			// The lexer expands interpolation into synthetic concatenations.
+			// Copy the entire template from the source and skip those fragments.
+			for index+1 < len(tokens) && tokens[index+1].Range.Start.Offset < span.End.Offset {
+				index++
+			}
+		}
+		value := lexer.Text(text[span.Start.Offset:span.End.Offset]).String()
 		if token.Kind == lexer.Symbol && value == "}" {
 			depth--
 		}

@@ -9,7 +9,7 @@ func (l *lexer) template() []Token {
 	var fragments []Token
 	var value Text
 	hadInterpolation := false
-	template := &Template{}
+	template := &Template{Start: start}
 
 	pushPlus := func(at Position) {
 		if len(fragments) > 0 {
