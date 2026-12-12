@@ -90,6 +90,7 @@
   {"name": "lsp-completion-keywords", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-keywords.input", "setup": []},
   {"name": "lsp-completion-annotations", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-annotations.input", "setup": []},
   {"name": "lsp-jsx-completion", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-jsx-completion.input", "setup": []},
+  {"name": "lsp-instance-guards", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-instance-guards.input", "setup": []},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},
@@ -241,6 +242,12 @@
   ], "files": {"checked.mjs": "flow-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flow-guards-bundle.run.expected"}},
   {"name": "flow-guards-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "instance-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "instance-guards/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "instance-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "instance-guards-bundle.run.expected"}},
+  {"name": "instance-guards-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "instance-guards/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},

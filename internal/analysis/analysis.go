@@ -809,6 +809,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 	case *syntax.Is:
 		r.expression(node.Left, s)
+		if node.Right.Kind == syntax.PatternType {
+			name := node.Right.Type
+			if binding := s.lookup(name.Name); binding != nil && binding.Kind == "class" {
+				r.Bindings[name] = binding
+			}
+		}
 		r.bindMatchPattern(node.Right, s.child())
 		valueType = "boolean"
 	case *syntax.Match:

@@ -43,7 +43,11 @@ func (d *Document) Hover(p Position) *Hover {
 	if kind == "val" {
 		kind = "const"
 	}
-	text := kind + " " + binding.Name.Name + ": " + binding.Type
+	valueType := binding.Type
+	if inferred := d.Analysis.Types[id]; inferred != "" && inferred != "any" {
+		valueType = inferred
+	}
+	text := kind + " " + binding.Name.Name + ": " + valueType
 	documentation := ""
 	switch node := binding.Declaration.(type) {
 	case *syntax.Function:

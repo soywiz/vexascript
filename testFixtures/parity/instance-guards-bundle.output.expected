@@ -1,0 +1,101 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "positive.vx";
+  const __dirname = ".";
+  class Animal {
+  name = "animal";
+  }
+  class Dog extends Animal {
+  voice = "woof";
+  }
+  class Cat extends Animal {
+  sound = "meow";
+  }
+  function sayDog(value) {
+  console.log(value.voice);
+  }
+  function sayCat(value) {
+  console.log(value.sound);
+  }
+  function run(value) {
+  if (value instanceof Dog) sayDog(value);
+  if (value instanceof Cat) sayCat(value);
+  if (!(value instanceof Dog)) return;
+  sayDog(value);
+  }
+  function runUnion(value) {
+  if (value instanceof Dog && value.voice) sayDog(value); else if (!(value instanceof Dog)) sayCat(value);
+  if (value instanceof Dog) return;
+  sayCat(value);
+  }
+  run(new Dog());
+  run(new Cat());
+  runUnion(new Dog());
+  runUnion(new Cat());
+  exports.Animal = Animal;
+  exports.Dog = Dog;
+  exports.Cat = Cat;
+  exports.sayDog = sayDog;
+  exports.sayCat = sayCat;
+  exports.run = run;
+  exports.runUnion = runUnion;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_Animal = __vexaEntry["Animal"];
+const __vexa_export_Dog = __vexaEntry["Dog"];
+const __vexa_export_Cat = __vexaEntry["Cat"];
+const __vexa_export_sayDog = __vexaEntry["sayDog"];
+const __vexa_export_sayCat = __vexaEntry["sayCat"];
+const __vexa_export_run = __vexaEntry["run"];
+const __vexa_export_runUnion = __vexaEntry["runUnion"];
+export { __vexa_export_Animal as Animal, __vexa_export_Dog as Dog, __vexa_export_Cat as Cat, __vexa_export_sayDog as sayDog, __vexa_export_sayCat as sayCat, __vexa_export_run as run, __vexa_export_runUnion as runUnion };

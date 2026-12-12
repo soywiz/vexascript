@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1,"text":"class Animal { val name: string = \"animal\" }\nclass Dog extends Animal { val voice: string = \"woof\" }\nclass Cat extends Animal { val sound: string = \"meow\" }\nfun sayDog(value: Dog): void { console.log(value.voice) }\nfun sayCat(value: Cat): void { console.log(value.sound) }\nfun run(value: Animal): void {\n  if (value instanceof Dog) sayDog(value)\n  if (value is Cat) sayCat(value)\n  if (!(value instanceof Dog)) return\n  sayDog(value)\n}\nfun runUnion(value: Dog | Cat): void {\n  if (value instanceof Dog && value.voice) sayDog(value)\n  else if (!(value instanceof Dog)) sayCat(value)\n  if (value instanceof Dog) return\n  sayCat(value)\n}\nrun(new Dog())\nrun(new Cat())\nrunUnion(new Dog())\nrunUnion(new Cat())\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":6,"character":36}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":7,"character":28}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":9,"character":10}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":15,"character":10}},"id":5}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":6}
+{"jsonrpc":"2.0","method":"exit","params":null}

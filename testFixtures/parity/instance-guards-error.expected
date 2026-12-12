@@ -1,0 +1,10 @@
+@WORK@/negative.vx:6:39 - error MYL2008: Argument 1 of type 'Animal' is not assignable to parameter 'value' of type 'Dog'
+6   if (!(value instanceof Dog)) sayDog(value)
+                                        ~~~~~
+@WORK@/negative.vx:7:10 - error MYL2008: Argument 1 of type 'Animal' is not assignable to parameter 'value' of type 'Dog'
+7   sayDog(value)
+           ~~~~~
+@WORK@/negative.vx:10:39 - error MYL2008: Argument 1 of type 'Cat' is not assignable to parameter 'value' of type 'Dog'
+10   if (!(value instanceof Dog)) sayDog(value)
+                                         ~~~~~
+Compilation failed for @WORK@/negative.vx

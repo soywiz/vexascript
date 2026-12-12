@@ -179,6 +179,16 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		return wrap(text, 1, parent)
 
 	case *syntax.Is:
+		if n.Right.Kind == syntax.PatternType {
+			name := n.Right.Type.Name
+			switch name {
+			case "string", "int", "number", "boolean", "long", "bigint":
+				// Primitive matchers use a captured pattern test.
+			default:
+				precedence := syntax.Precedence("instanceof")
+				return wrap(e.expression(n.Left, precedence)+" instanceof "+e.bindingName(n.Right.Type), precedence, parent)
+			}
+		}
 		temp := fmt.Sprintf("$$pattern_%d", *e.generated)
 		*e.generated++
 		condition, _ := e.pattern(n.Right, temp)
