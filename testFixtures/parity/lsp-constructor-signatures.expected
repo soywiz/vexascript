@@ -1,0 +1,14 @@
+{"id":1,"result":{"capabilities":{"signatureHelpProvider":{"retriggerCharacters":[","],"triggerCharacters":["(",","]}},"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"new Primary(title: string, count?: int)","parameters":[{"label":"title: string"},{"label":"count?: int"}]}]}}
+{"id":4,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"Primary(title: string, count?: int): Primary","parameters":[{"label":"title: string"},{"label":"count?: int"}]}]}}
+{"id":5,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"new Detailed(label: string, priority?: int)","parameters":[{"label":"label: string"},{"label":"priority?: int"}]}]}}
+{"id":6,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"Detailed(label: string, priority?: int): Detailed","parameters":[{"label":"label: string"},{"label":"priority?: int"}]}]}}
+{"id":7,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"new Empty()","parameters":[]}]}}
+{"id":8,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"new Box(item: T)","parameters":[{"label":"item: T"}]}]}}
+{"id":9,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"Box(item: T): Box","parameters":[{"label":"item: T"}]}]}}
+{"id":10,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"new Imported(enabled: boolean, ident?: string)","parameters":[{"label":"enabled: boolean"},{"label":"ident?: string"}]}]}}
+{"id":11,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"Alias(enabled: boolean, ident?: string): Imported","parameters":[{"label":"enabled: boolean"},{"label":"ident?: string"}]}]}}
+{"id":12,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"Defaults(count?: unknown): Defaults","parameters":[{"label":"count?: unknown"}]}]}}
+{"id":13,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"new Rest(...parts: string[])","parameters":[{"label":"...parts: string[]"}]}]}}
+{"id":14,"result":null}

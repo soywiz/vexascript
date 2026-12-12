@@ -149,6 +149,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go validates explicit primitive return types and exit paths in `internal/analysis/returns.go`. Semantic messages use the parsed source tokens for expression excerpts and CLI highlighting.
 - Go tracks narrowed bindings and properties across null checks, short-circuit conditions, loop conditions, match arms and early exits in `internal/analysis/flow.go`. Literal discriminants can identify a union branch while retaining its declaration scope.
 - Go checks nullable member access, class member visibility, and missing properties on explicitly unknown values and local classes in `internal/analysis/member_diagnostics.go`.
+- Go LSP and MCP share constructor signature help in `internal/editor/navigation.go`, using the project declaration resolver for imported classes.
 - Go offers explicit parameter annotations and field type corrections in `internal/editor/type_actions.go`. Field edits use the declaration’s file, including for imported classes.
 - Go generates optional access and non-null assertion edits from the operator range in `internal/editor/nullable_actions.go`.
 - Go checks inherited abstract members and abstract class construction in `internal/analysis/abstract_classes.go`. Built-in ordering comparisons are checked in `internal/analysis/ordering.go`.

@@ -1,0 +1,20 @@
+class Primary(var title: string, val count: int = 0i)
+class Detailed {
+  constructor(label: string, priority?: int) {}
+}
+class Empty {}
+val first = new Primary("x", 1i)
+val second = Primary("y", 2i)
+val third = new Detailed("z", 4i)
+val fourth = Detailed("w")
+val fifth = new Empty()
+class Box<T>(val item: T)
+val sixth = new Box<string>("str")
+val seventh = Box<string>("str")
+import { Imported as Alias } from "./model.vx"
+val eighth = new Alias(true, "y")
+val ninth = Alias(false, "z")
+class Defaults(val count = 3i)
+class Rest { constructor(...parts: string[]) {} }
+val tenth = Defaults()
+val eleventh = new Rest("a", "b")

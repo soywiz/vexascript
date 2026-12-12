@@ -47,6 +47,9 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
     {"source": "workspace-references/second.vx", "destination": "second.vx"}
   ]},
+  {"name": "mcp-constructor-signatures", "args": ["mcp", "--root", "."], "input": "mcp-constructor-signatures.input", "setup": [
+    {"source": "constructor-signatures", "destination": "."}
+  ]},
   {"name": "mcp-workspace-rename", "args": ["mcp", "--root", "."], "input": "mcp-workspace-rename.input", "setup": [
     {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
@@ -72,6 +75,9 @@
   {"name": "lsp-interface-actions", "args": ["lsp", "--stdio"], "input": "lsp-interface-actions.input", "protocol": "lsp", "setup": [
     {"source": "interface-contracts/contracts.vx", "destination": "contracts.vx"}
   ]},
+  {"name": "lsp-constructor-signatures", "args": ["lsp", "--stdio"], "input": "lsp-constructor-signatures.input", "protocol": "lsp", "setup": [
+    {"source": "constructor-signatures/model.vx", "destination": "model.vx"}
+  ], "capabilities": ["signatureHelpProvider"]},
   {"name": "lsp-type-actions", "args": ["lsp", "--stdio"], "input": "lsp-type-actions.input", "protocol": "lsp", "setup": [
     {"source": "lsp-type-actions/model.vx", "destination": "model.vx"}
   ]},

@@ -1,0 +1,1 @@
+export class Imported(var enabled: boolean, val ident: string = "x")

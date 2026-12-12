@@ -108,8 +108,16 @@ func readDocumentation(comments []lexer.Comment) string {
 	return ""
 }
 
-func (d *Document) SignatureHelp(p Position) *SignatureHelp {
+func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
+	if d == nil || d.Analysis == nil {
+		return nil
+	}
 	selected, binding := d.callAt(p)
+	if constructor := d.constructorAt(p); constructor != nil &&
+		(selected == nil || constructor.Range.Start.Offset > selected.Range.Start.Offset) {
+		class := w.resolveConstructor(d, constructor.Callee)
+		return d.constructorSignature(class, constructor.Callee, constructor.Args, p, true)
+	}
 	if binding == nil {
 		return nil
 	}
@@ -130,25 +138,102 @@ func (d *Document) SignatureHelp(p Position) *SignatureHelp {
 			result = ": " + node.ReturnType.Name
 		}
 	case *syntax.Class:
-		name = node.Name.Name
-		result = ": " + name
-		for _, parameter := range node.PrimaryParameters {
-			if bound := d.Analysis.Bindings[parameter.Name]; bound != nil {
-				labels = append(labels, parameter.Name.Name+": "+bound.Type)
-			}
-		}
+		return d.constructorSignature(node, selected.Callee, selected.Args, p, false)
+	case *syntax.Import:
+		class := w.resolveConstructor(d, selected.Callee)
+		return d.constructorSignature(class, selected.Callee, selected.Args, p, false)
 	default:
 		return nil
 	}
 
-	active := d.activeArgument(selected.Args, p)
+	return buildSignatureHelp(name, labels, result, documentation, d.activeArgument(selected.Args, p))
+}
 
+func buildSignatureHelp(name string, labels []string, result, documentation string, active int) *SignatureHelp {
 	parameters := make([]ParameterInformation, len(labels))
 	for i, label := range labels {
 		parameters[i] = ParameterInformation{label}
 	}
 	label := name + "(" + strings.Join(labels, ", ") + ")" + result
 	return &SignatureHelp{[]Signature{{label, parameters, documentation}}, 0, min(active, max(0, len(labels)-1))}
+}
+
+func (d *Document) constructorAt(p Position) *syntax.New {
+	var selected *syntax.New
+	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
+		if !LSPRange(node).contains(p) {
+			return false
+		}
+		if candidate, ok := node.(*syntax.New); ok && compare(p, LSPRange(candidate.Callee).End) > 0 && compare(p, LSPRange(candidate).End) < 0 {
+			selected = candidate
+		}
+		return true
+	}, nil)
+	return selected
+}
+
+func (w Workspace) resolveConstructor(d *Document, callee syntax.Node) *syntax.Class {
+	id, ok := callee.(*syntax.Identifier)
+	if !ok {
+		return nil
+	}
+	if binding := d.Analysis.Bindings[id]; binding != nil {
+		if class, ok := binding.Declaration.(*syntax.Class); ok {
+			return class
+		}
+		if binding.Kind == "class" || binding.Kind == "import" {
+			hierarchy := newMethodHierarchy(w, d)
+			if owner := hierarchy.resolveType(hierarchy.path, id.Name, false); owner != nil {
+				return hierarchy.document(owner.path).classDeclarations()[owner.name]
+			}
+		}
+	}
+	return nil
+}
+
+func (d *Document) constructorSignature(class *syntax.Class, callee syntax.Node, arguments []syntax.Node, p Position, explicit bool) *SignatureHelp {
+	if class == nil {
+		return nil
+	}
+	var labels []string
+	for _, parameter := range class.PrimaryParameters {
+		labels = append(labels, constructorParameterLabel(parameter.Name.Name, parameter.TypeAnnotation, parameter.DefaultValue != nil, false))
+	}
+	if class.PrimaryParameters == nil {
+		for _, node := range class.Members {
+			method, ok := node.(*syntax.Method)
+			if !ok || method.Name.Name != "constructor" {
+				continue
+			}
+			for _, parameter := range method.Parameters {
+				if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name != "this" {
+					labels = append(labels, constructorParameterLabel(identifier.Name, parameter.TypeAnnotation, parameter.Optional || parameter.DefaultValue != nil, parameter.Rest))
+				}
+			}
+			break
+		}
+	}
+	name, result := class.Name.Name, ": "+class.Name.Name
+	if explicit {
+		name, result = "new "+name, ""
+	} else if identifier, ok := callee.(*syntax.Identifier); ok {
+		name = identifier.Name
+	}
+	return buildSignatureHelp(name, labels, result, "", d.activeArgument(arguments, p))
+}
+
+func constructorParameterLabel(name string, annotation *syntax.Identifier, optional, rest bool) string {
+	if rest {
+		name = "..." + name
+	}
+	if optional {
+		name += "?"
+	}
+	typeName := "unknown"
+	if annotation != nil {
+		typeName = annotation.Name
+	}
+	return name + ": " + typeName
 }
 
 func (d *Document) callAt(p Position) (*syntax.Call, *analysis.Binding) {

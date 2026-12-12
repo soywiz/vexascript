@@ -380,7 +380,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/references":
 		return request.Reply(s.workspace().References(doc, params.Position, params.Context.IncludeDeclaration))
 	case "textDocument/signatureHelp":
-		return request.Reply(doc.SignatureHelp(params.Position))
+		return request.Reply(s.workspace().SignatureHelp(doc, params.Position))
 	case "textDocument/prepareRename":
 		refs := doc.References(params.Position, true)
 		for _, match := range refs {

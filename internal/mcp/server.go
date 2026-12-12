@@ -164,7 +164,7 @@ func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
 	case "vexa_references":
 		return workspace.References(doc, p, option(args, "includeDeclaration", true)), nil
 	case "vexa_signature_help":
-		return doc.SignatureHelp(p), nil
+		return workspace.SignatureHelp(doc, p), nil
 	default:
 		return rename(workspace, doc, p, args)
 	}
