@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":0,"character":0}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1,"text":"let value = \"incomplete\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":0,"character":18}},"id":3}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":4}
+{"jsonrpc":"2.0","method":"exit","params":null}

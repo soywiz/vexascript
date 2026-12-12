@@ -20,6 +20,8 @@ The Go LSP provides pull diagnostics with document versions, reference highlight
 
 Shared LSP transcripts exercise method implementations and go-to-definition for class overrides and interface methods, including named imports. Shared MCP transcripts exercise all seven advertised tools, validate their schemas, and verify that per-request roots scope reference searches and applied renames.
 
+Both LSP servers suggest the same keywords when a document is unavailable and complete local and built-in annotations after `@`. Shared transcripts verify prefix filtering and whether an annotation completion inserts an argument snippet.
+
 When running a VexaScript program with Node, the compiler resolves installed packages and local JavaScript modules using Node's resolver from the importing file. The Go bundler also includes local TypeScript, JavaScript and installed packages. Shared fixtures compare the resulting bundles byte for byte and run them in Node. Package-aware type analysis and broader resolution rules remain in progress.
 
 The Go parser accepts type aliases, interfaces, generic calls and asynchronous arrow functions. Compilation erases type declarations and call type arguments, resolves simple aliases for local type checking, and includes type declarations in document symbols.

@@ -83,6 +83,8 @@
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
   {"name": "lsp-completion", "args": ["lsp"], "input": "lsp-completion.input", "protocol": "lsp"},
+  {"name": "lsp-completion-keywords", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-keywords.input", "setup": []},
+  {"name": "lsp-completion-annotations", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-annotations.input", "setup": []},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},

@@ -30,6 +30,12 @@ var BundleRuntime string
 //go:embed cli/mcp-tools.json
 var MCPTools []byte
 
+//go:embed compiler/lsp/keyword-completions.json
+var KeywordCompletions []byte
+
+//go:embed compiler/runtime/vexascript.d.vx
+var RuntimeDeclarations string
+
 //go:embed cli/test-declarations.txt
 var TestDeclarations string
 

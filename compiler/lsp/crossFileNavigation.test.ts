@@ -1,6 +1,7 @@
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
+import { readLspFixtureDocument } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
@@ -57,24 +58,9 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 
 const methodFixtures = new URL("../../testFixtures/parity/", import.meta.url);
 
-async function localMethodFixture(name: string): Promise<string> {
-  const transcript = await readFile(new URL("lsp-method-navigation-local.input", methodFixtures), "utf8");
-  for (const line of transcript.trim().split("\n")) {
-    const { method, params } = JSON.parse(line) as {
-      method: string;
-      params?: { textDocument?: { uri: string; text?: string } };
-    };
-    const document = params?.textDocument;
-    if (method === "textDocument/didOpen" && document?.uri.endsWith("/" + name) && document.text) {
-      return document.text;
-    }
-  }
-  throw new Error("Missing method navigation source " + name);
-}
-
 describe("cross-file navigation", () => {
   it("navigates an overriding method declaration to the base method", async () => {
-    const fixture = await localMethodFixture("Hierarchy.vx");
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
     const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
 
@@ -96,7 +82,7 @@ describe("cross-file navigation", () => {
   });
 
   it("offers every overriding method when navigating from the base declaration", async () => {
-    const fixture = await localMethodFixture("Hierarchy.vx");
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
     const marked = sourceWithCursor(fixture.replace("run()", "ru^^^n()"));
     const session = createAnalysisSession(marked.source);
 
@@ -114,7 +100,7 @@ describe("cross-file navigation", () => {
   });
 
   it("finds the base method and every overriding implementation", async () => {
-    const fixture = await localMethodFixture("Hierarchy.vx");
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
     const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
 
@@ -130,7 +116,7 @@ describe("cross-file navigation", () => {
   });
 
   it("finds method implementations connected through an interface", async () => {
-    const fixture = await localMethodFixture("Interface.vx");
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Interface.vx");
     const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
     const context = {

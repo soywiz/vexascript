@@ -1,6 +1,7 @@
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
+import { readLspFixtureDocument } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
@@ -530,12 +531,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("suggests annotations after '@'", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      annotation LocalTag(val value: string)
-
-      @^^^
-      fun demo() {}
-    `);
+    const fixture = await readLspFixtureDocument("lsp-completion-annotations.input", "main.vx");
+    const { source, line, character } = sourceWithCursor(fixture.replace("@\n", "@^^^\n"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -554,12 +551,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("inserts zero-argument annotations without parentheses", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      annotation DemoAnnotation
-
-      @^^^
-      fun demo() {}
-    `);
+    const fixture = await readLspFixtureDocument("lsp-completion-annotations.input", "main.vx");
+    const { source, line, character } = sourceWithCursor(fixture.replace("@\n", "@^^^\n"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,

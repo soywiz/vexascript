@@ -1,8 +1,11 @@
 package editor
 
 import (
+	"encoding/json"
 	"strings"
+	"sync"
 
+	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -11,7 +14,7 @@ type CompletionItem struct {
 	Label            string             `json:"label"`
 	Kind             int                `json:"kind"`
 	Detail           string             `json:"detail"`
-	SortText         string             `json:"sortText"`
+	SortText         string             `json:"sortText,omitempty"`
 	InsertText       string             `json:"insertText,omitempty"`
 	InsertTextFormat int                `json:"insertTextFormat,omitempty"`
 	Command          *CompletionCommand `json:"command,omitempty"`
@@ -20,6 +23,31 @@ type CompletionItem struct {
 type CompletionCommand struct {
 	Title   string `json:"title"`
 	Command string `json:"command"`
+}
+
+var keywordCompletions = sync.OnceValue(func() []CompletionItem {
+	var items []CompletionItem
+	if err := json.Unmarshal(vexascript.KeywordCompletions, &items); err != nil {
+		panic(err)
+	}
+	for i := range items {
+		items[i].Kind = 14
+	}
+	return items
+})
+
+func (d *Document) Completions(position Position) []CompletionItem {
+	if d == nil {
+		return keywordCompletions()
+	}
+	if items := d.annotationCompletions(position); items != nil {
+		return items
+	}
+	items := d.CompleteMembers(position)
+	if len(items) == 0 && d.Program == nil {
+		return keywordCompletions()
+	}
+	return items
 }
 
 func (d *Document) CompleteMembers(position Position) []CompletionItem {
