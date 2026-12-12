@@ -53,6 +53,7 @@ type Result struct {
 	Calls                []*syntax.Call
 	ImplicitConstructors map[*syntax.Call]bool
 	AutoAwaited          map[syntax.Node]bool
+	AsyncForStatements   map[*syntax.ForEach]bool
 	ReceiverNames        map[*syntax.Identifier]string
 	staticOwners         map[*Binding]string
 	classes              map[string]classMembers
@@ -122,6 +123,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		imports:              options.Imports,
 		ImplicitConstructors: make(map[*syntax.Call]bool),
 		AutoAwaited:          make(map[syntax.Node]bool),
+		AsyncForStatements:   make(map[*syntax.ForEach]bool),
 		ReceiverNames:        make(map[*syntax.Identifier]string),
 		staticOwners:         make(map[*Binding]string),
 		Interfaces:           make(map[string]*syntax.Interface),
@@ -240,7 +242,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			} else {
 				result := s.annotationType(statement.ReturnType, "any")
 				prior := s.names[statement.Name.Name]
-				binding := r.bind(s, statement.Name, statement, "function", callableResult(result, statement.Async || statement.Sync))
+				binding := r.bind(s, statement.Name, statement, "function", callableResult(result, statement.Async || statement.Sync, statement.Generator))
 				binding.overloaded = prior != nil && prior.Kind == "function"
 			}
 		}
@@ -349,7 +351,22 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		local := r.parameterScope(node.Parameters, s)
 		local.synchronous = node.Sync
+		binding := r.Bindings[node.Name]
+		if binding != nil && node.ReturnType == nil && !binding.overloaded {
+			if node.Generator {
+				local.returns.yield = &yieldInference{}
+			} else {
+				local.returns.promise = &promiseReturnInference{}
+			}
+		}
 		r.callableBody(node.Body, node.Name, node.ReturnType, local, node.Async || node.Sync, node.Generator, node.Declared || node.MissingBody)
+		if inference := local.returns.promise; inference != nil && !inference.incomplete && inference.result != "" &&
+			node.Body != nil && statementsExit(node.Body.Body, false) {
+			binding.Type = inference.result
+		}
+		if inference := local.returns.yield; inference != nil && inference.element != "" {
+			binding.Type = callableResult(inference.element, node.Async || node.Sync, true)
+		}
 	case *syntax.Block:
 		r.statements(node.Body, s.child())
 	case *syntax.Expression:
@@ -380,6 +397,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 	case *syntax.ForEach:
 		local := r.iterationScope(node.Iterator, node.Iterable, s)
+		if _, async := asyncIterableElement(r.Types[node.Iterable]); async || node.IsAwait {
+			r.AsyncForStatements[node] = true
+		}
 		r.statement(node.Body, local)
 	case *syntax.ForLoop:
 		local := s.child()
@@ -410,7 +430,11 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope) *
 	iterableType := r.expression(iterable, parent)
 	valueType := strings.TrimSuffix(iterableType, "[]")
 	if valueType == iterableType {
-		valueType = "any"
+		var async bool
+		valueType, async = asyncIterableElement(iterableType)
+		if !async {
+			valueType = "any"
+		}
 	}
 	local := parent.child()
 	switch variable := iterator.(type) {
@@ -422,6 +446,19 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope) *
 		r.bindPattern(iterator, iterator, local, "const", valueType)
 	}
 	return local
+}
+
+func asyncIterableElement(name string) (string, bool) {
+	base, arguments := typeReference(name)
+	switch base {
+	case "AsyncIterable", "AsyncIterator", "AsyncIterableIterator", "AsyncGenerator", "AsyncIteratorObject":
+		if len(arguments) > 0 {
+			return arguments[0], true
+		}
+		return "any", true
+	default:
+		return "", false
+	}
 }
 
 func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valueType string) {
@@ -627,6 +664,10 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.Unary:
 		valueType = r.expressionWithAwait(node.Argument, s, node.Operator == "await" || node.Operator == "go")
 		switch node.Operator {
+		case "yield", "yield*":
+			if inference := s.returns.yield; inference != nil {
+				inference.observe(valueType, node.Operator == "yield*")
+			}
 		case "!":
 			valueType = "boolean"
 		case "~":
@@ -664,6 +705,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.call(node, s)
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
+		if valueType == "Promise" {
+			resolved := "any"
+			if len(node.TypeArguments) > 0 {
+				resolved = s.annotationType(node.TypeArguments[0], "any")
+			}
+			valueType = "Promise<" + resolved + ">"
+		}
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}

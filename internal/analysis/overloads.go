@@ -35,7 +35,7 @@ func (r *Result) declareOverloads(body []syntax.Node, s *scope) {
 			r.OverloadedFunctions[fn] = runtime
 			result := s.annotationType(fn.ReturnType, "any")
 			r.overloads[binding] = append(r.overloads[binding], Overload{
-				Function: fn, RuntimeName: runtime, Type: callableResult(result, fn.Async || fn.Sync),
+				Function: fn, RuntimeName: runtime, Type: callableResult(result, fn.Async || fn.Sync, fn.Generator),
 			})
 		}
 	}

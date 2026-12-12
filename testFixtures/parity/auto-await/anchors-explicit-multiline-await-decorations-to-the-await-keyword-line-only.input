@@ -1,0 +1,6 @@
+async fun readFile(path: string): Promise<string> { return path }
+async fun demo(): Promise<void> {
+  console.log(await readFile(
+    "hello"
+  ))
+}

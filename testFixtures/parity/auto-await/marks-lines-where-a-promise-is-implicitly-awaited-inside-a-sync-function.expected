@@ -1,0 +1,28 @@
+[
+  {
+    "range": {
+      "start": {
+        "line": 2,
+        "character": 10
+      },
+      "end": {
+        "line": 2,
+        "character": 20
+      }
+    },
+    "message": "Implicit await: this Promise is automatically awaited inside a sync function"
+  },
+  {
+    "range": {
+      "start": {
+        "line": 3,
+        "character": 2
+      },
+      "end": {
+        "line": 3,
+        "character": 12
+      }
+    },
+    "message": "Implicit await: this Promise is automatically awaited inside a sync function"
+  }
+]

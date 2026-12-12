@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"definitionProvider":true}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":[{"range":{"start":{"line":2,"character":2},"end":{"line":2,"character":7}},"message":"Implicit await: this Promise is automatically awaited inside a sync function"},{"range":{"start":{"line":3,"character":2},"end":{"line":3,"character":7}},"message":"Implicit await: this Promise is automatically awaited inside a sync function"}]}
+{"id":4,"result":null}

@@ -1,0 +1,28 @@
+[
+  {
+    "range": {
+      "start": {
+        "line": 2,
+        "character": 9
+      },
+      "end": {
+        "line": 2,
+        "character": 14
+      }
+    },
+    "message": "Awaited expression"
+  },
+  {
+    "range": {
+      "start": {
+        "line": 6,
+        "character": 9
+      },
+      "end": {
+        "line": 6,
+        "character": 14
+      }
+    },
+    "message": "Awaited expression"
+  }
+]

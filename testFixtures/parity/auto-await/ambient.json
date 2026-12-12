@@ -1,0 +1,5 @@
+{
+  "name": "marks-implicit-awaits-for-a-workspace-style-imported-delay-helper-using-ambient-runtime-declarations",
+  "dependency": "time.vx",
+  "ambient": true
+}

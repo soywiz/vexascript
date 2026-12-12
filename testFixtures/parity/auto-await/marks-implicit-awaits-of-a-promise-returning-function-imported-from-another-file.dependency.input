@@ -1,0 +1,3 @@
+class TimeSpan(val ms: number) {}
+val number.seconds => TimeSpan(this * 1000.0)
+fun delay(time: TimeSpan) => new Promise((resolve, reject) => { setTimeout(resolve, time.ms) })

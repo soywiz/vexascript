@@ -659,7 +659,7 @@ func (e emitter) statement(node syntax.Node) string {
 				"; " + iterator + "++) " + body
 		}
 		prefix := "for "
-		if n.IsAwait {
+		if n.IsAwait || e.analysis.AsyncForStatements[n] {
 			prefix += "await "
 		}
 		iterator, kind := e.iterator(n.Iterator), n.IterationKind

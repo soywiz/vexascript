@@ -1,0 +1,5 @@
+declare class Promise<T> {
+  constructor(executor: ((arg1: T) => void, (reason: any) => void) => void)
+}
+declare type TimerHandler = ((value: any) => void) | string
+declare fun setTimeout(handler: TimerHandler, timeout?: number): number

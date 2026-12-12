@@ -69,12 +69,7 @@ func (s *server) importDiagnostics(doc *editor.Document) modulegraph.ImportDiagn
 	if !ok {
 		return modulegraph.ImportDiagnostics{}
 	}
-	return modulegraph.DiagnoseImports(path, doc.Program, func(path string) (*syntax.Program, bool) {
-		if open, found := s.docs[editor.URI(path)]; found {
-			return open.Program, true
-		}
-		return nil, false
-	})
+	return modulegraph.DiagnoseImports(path, doc.Program, s.openProgram)
 }
 
 func (s *server) documentDiagnostics(doc *editor.Document) []diagnostic {

@@ -1,0 +1,5 @@
+import { delay, seconds } from "./dep"
+sync fun demo() {
+  delay(1.seconds)
+  delay(2.seconds)
+}

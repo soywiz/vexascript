@@ -12,6 +12,7 @@ import (
 	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/editor"
 	"github.com/soywiz/vexascript/internal/jsonrpc"
+	"github.com/soywiz/vexascript/internal/syntax"
 )
 
 type server struct {
@@ -100,12 +101,11 @@ func (s *server) notify(request jsonrpc.Request) error {
 	uri := params.TextDocument.URI
 	switch request.Method {
 	case "textDocument/didOpen":
-		doc := editor.Open(uri, params.TextDocument.Text)
+		doc := editor.OpenWithImports(uri, params.TextDocument.Text, s.openProgram)
 		if _, alreadyOpen := s.docs[uri]; !alreadyOpen {
 			s.documentURIs = append(s.documentURIs, uri)
 		}
-		s.docs[uri] = openDocument{doc, params.TextDocument.Version}
-		return s.publish(uri, doc)
+		return s.updateOpenDocument(uri, openDocument{doc, params.TextDocument.Version})
 	case "textDocument/didChange":
 		if doc, found := s.docs[uri]; found {
 			source := doc.Source
@@ -116,9 +116,8 @@ func (s *server) notify(request jsonrpc.Request) error {
 					source = editor.Apply(source, editor.Edit{Range: *change.Range, NewText: change.Text})
 				}
 			}
-			updated := editor.Open(uri, source)
-			s.docs[uri] = openDocument{updated, params.TextDocument.Version}
-			return s.publish(uri, updated)
+			updated := editor.OpenWithImports(uri, source, s.openProgram)
+			return s.updateOpenDocument(uri, openDocument{updated, params.TextDocument.Version})
 		}
 	case "textDocument/didClose":
 		delete(s.docs, uri)
@@ -126,6 +125,22 @@ func (s *server) notify(request jsonrpc.Request) error {
 		return s.publish(uri, nil)
 	}
 	return nil
+}
+
+func (s *server) openProgram(path string) (*syntax.Program, bool) {
+	document, found := s.docs[editor.URI(path)]
+	if !found {
+		return nil, false
+	}
+	return document.Program, true
+}
+
+func (s *server) updateOpenDocument(uri string, doc openDocument) error {
+	s.docs[uri] = doc
+	if err := s.publish(uri, doc.Document); err != nil {
+		return err
+	}
+	return s.send("vexa/autoAwaitDecorations/refresh", map[string]any{"uri": uri, "version": doc.version})
 }
 
 func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
@@ -213,6 +228,15 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Reply(s.workspaceDiagnostics())
 	case "codeAction/resolve":
 		return request.Reply(request.Params)
+	case "vexa/autoAwaitDecorations":
+		var params struct {
+			TextDocument textDocument
+			Range        *editor.Range
+		}
+		if err := json.Unmarshal(request.Params, &params); err != nil {
+			return request.Fail(-32602, err.Error())
+		}
+		return request.Reply(s.docs[params.TextDocument.URI].AutoAwaitDecorations(params.Range))
 	}
 	var params struct {
 		TextDocument textDocument

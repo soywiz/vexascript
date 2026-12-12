@@ -62,6 +62,10 @@
   {"name": "lsp-semantic-tokens", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-semantic-tokens.input", "setup": [], "capabilities": ["semanticTokensProvider"]},
   {"name": "lsp-call-hierarchy", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-call-hierarchy.input", "setup": [], "capabilities": ["callHierarchyProvider", "codeLensProvider"]},
   {"name": "lsp-inlay", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-inlay.input", "setup": []},
+  {"name": "lsp-auto-await", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-auto-await.input", "capabilities": ["definitionProvider"], "setup": []},
+  {"name": "lsp-auto-await-imports", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-auto-await-imports.input", "capabilities": ["definitionProvider"], "setup": [
+    {"source": "async-iteration/time.vx", "destination": "time.vx"}
+  ]},
   {"name": "lsp-completion", "args": ["lsp"], "input": "lsp-completion.input", "protocol": "lsp"},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},
@@ -290,6 +294,9 @@
     {"source": "package-constructors/package", "destination": "app/node_modules/fixture-constructors"}
   ], "files": {"app/bundle.mjs": "package-constructors-bundle.output.expected"}, "execute": {"file": "app/bundle.mjs", "expected": "package-constructors.expected"}},
   {"name": "sync-build", "args": ["build", "sync.input.vx", "--out", "sync.js"], "setup": ["sync.input.vx"], "files": {"sync.js": "sync.js.expected", "sync.js.map": "sync.map.expected"}, "timing": true},
+  {"name": "async-iteration-bundle", "args": ["bundle", "async-iteration.vx", "--platform", "node", "--out", "async-iteration.mjs"], "setup": [
+    {"source": "async-iteration/async-iteration.vx", "destination": "async-iteration.vx"}
+  ], "files": {"async-iteration.mjs": "async-iteration-bundle.output.expected"}, "execute": {"file": "async-iteration.mjs", "expected": "async-iteration-bundle.run.expected"}},
   {"name": "sync-run", "args": ["run", "sync.input.vx"]},
   {"name": "go-outside-sync", "args": ["build", "go-outside-sync.input.vx", "--out", "sync.js"], "setup": ["go-outside-sync.input.vx"], "exitCode": 1},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}

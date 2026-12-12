@@ -38,10 +38,15 @@ func newDeclarationSources() *declarationSources {
 
 // DeclarationImports loads imported declarations for a single-file build.
 func DeclarationImports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
+	return DeclarationImportsWithOpenFiles(path, program, nil)
+}
+
+func DeclarationImportsWithOpenFiles(path string, program *syntax.Program, openProgram func(string) (*syntax.Program, bool)) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
 	if !strings.EqualFold(filepath.Ext(path), ".vx") {
 		return nil, nil
 	}
 	sources := newDeclarationSources()
+	sources.openProgram = openProgram
 	sources.programs[moduleIdentity(path)] = program
 	return sources.imports(path, program)
 }

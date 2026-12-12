@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -10,6 +11,33 @@ type returnContract struct {
 	declared string
 	value    string
 	async    bool
+	promise  *promiseReturnInference
+	yield    *yieldInference
+}
+
+type yieldInference struct {
+	element string
+}
+
+func (inference *yieldInference) observe(value string, delegated bool) {
+	if delegated {
+		if element, array := strings.CutSuffix(value, "[]"); array {
+			value = element
+		} else if _, arguments := typeReference(value); len(arguments) > 0 {
+			value = arguments[0]
+		} else {
+			value = "any"
+		}
+	}
+	if inference.element == "" {
+		inference.element = value
+	} else if inference.element != value {
+		if numeric(inference.element) && numeric(value) {
+			inference.element = "number"
+		} else {
+			inference.element = "any"
+		}
+	}
 }
 
 func checkedReturnType(name string) bool {
@@ -46,6 +74,9 @@ func (contract returnContract) required() bool {
 }
 
 func (r *Result) checkReturn(statement *syntax.Expression, actual string, contract returnContract) {
+	if contract.promise != nil {
+		contract.promise.observe(actual)
+	}
 	if contract.value == "" {
 		return
 	}

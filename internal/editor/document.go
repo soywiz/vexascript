@@ -67,10 +67,18 @@ type Document struct {
 }
 
 func Open(uri, source string) *Document {
+	return OpenWithImports(uri, source, nil)
+}
+
+func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Program, bool)) *Document {
 	doc := &Document{URI: uri, Source: source}
 	doc.Program, doc.ParseError = syntax.Parse(source, doc.lexerOptions())
 	if doc.Program != nil {
-		doc.Analysis = analysis.Analyze(doc.Program, analysis.Options{})
+		var options analysis.Options
+		if path, ok := FilePath(uri); ok {
+			options.Imports, options.Types = modulegraph.DeclarationImportsWithOpenFiles(path, doc.Program, openProgram)
+		}
+		doc.Analysis = analysis.Analyze(doc.Program, options)
 	}
 	return doc
 }

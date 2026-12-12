@@ -12,15 +12,16 @@ type genericSignature struct {
 	typeParameters []*syntax.TypeParameter
 	returnType     *syntax.Identifier
 	async          bool
+	generator      bool
 	receiver       typeMember
 }
 
 func genericSignatureOf(node syntax.Node) genericSignature {
 	switch declaration := node.(type) {
 	case *syntax.Function:
-		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync}
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
 	case *syntax.Method:
-		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync}
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
 	}
 	return genericSignature{}
 }
@@ -66,9 +67,9 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 	}
 	target := signature.returnType.Name
 	result := origin.resolveType(target)
-	if signature.async && awaitedType(result) == result {
-		target = callableResult(target, true)
-		result = callableResult(result, true)
+	if signature.generator || signature.async && awaitedType(result) == result {
+		target = callableResult(target, signature.async, signature.generator)
+		result = callableResult(result, signature.async, signature.generator)
 	}
 	r.typeMembers[call] = typeMember{name: target, scope: origin}
 	return result, true

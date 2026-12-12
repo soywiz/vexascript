@@ -1,0 +1,15 @@
+[
+  {
+    "range": {
+      "start": {
+        "line": 2,
+        "character": 14
+      },
+      "end": {
+        "line": 2,
+        "character": 19
+      }
+    },
+    "message": "Awaited expression"
+  }
+]
