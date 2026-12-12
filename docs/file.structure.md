@@ -116,6 +116,11 @@ This section is the fast onboarding map for agents and contributors.
 
 ### Tooling and Integration Pieces
 
+- Go implementation (`cmd/vexa/`, `internal/`). The native lexer and parser feed primitive analysis, the JavaScript emitter, and shared editor navigation. The LSP and MCP servers own the corresponding transports, and the Go esbuild adapter builds the TypeScript bootstrap seed.
+- Shared CLI contract cases, input files, generated artifact snapshots, and JSON-RPC recordings live in `testFixtures/parity/` and are executed by `cli/parity.test.ts` against both backends.
+- Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `compiler/syntax-assets/`.
+- Go support status and local verification live in `docs/go-port.md`. The two bootstrap seeds and native fixture timings are recorded by `scripts/selfHostCi.ts`.
+
 - Distribution builds: `scripts/build.ts` bundles both the Node CLI and the dependency-free `vexascript/vite` package entrypoint with esbuild, copies the Vite public declaration file plus compiler runtime declarations through asynchronous Node APIs, while `scripts/buildVscodeServer.ts` performs the equivalent plugin-aware server bundle for the VS Code extension; `scripts/build.test.ts` and `compiler/vscodeext-packaging.test.ts` validate the emitted package contracts.
 - Release publishing: `scripts/bumpVersion.ts`, exposed as `pnpm bump <version>`, requires a clean attached Git branch, validates and synchronizes the root package plus VS Code extension versions, creates a release commit when needed, creates an annotated version tag, and pushes that tag to `origin`; `scripts/bumpVersion.test.ts` covers manifest synchronization and the Git release sequence.
 - Compilation pipeline (separate shared parse and parse + analysis artifacts):

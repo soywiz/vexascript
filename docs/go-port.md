@@ -1,0 +1,27 @@
+# Go port
+
+VexaScript has a TypeScript implementation and a native Go implementation in development. The TypeScript implementation powers the production CLI and browser integrations.
+
+| Area | Go support in this checkpoint |
+| --- | --- |
+| CLI metadata | Version, top-level help, and editor syntax output |
+| Lexer | VexaScript and TypeScript modes, lexical errors, templates, JSX tokens, and UTF-16 source positions |
+| Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, and basic control flow. Includes source maps, single-module bundles, and Node or Deno execution |
+| LSP and MCP | Stdio, document and workspace symbols, and single-file hover, definition, references, signature help, and rename for supported syntax |
+| TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
+| Remaining parity | The broader grammar, type system, module graph, project builds, formatting, test runner, dev server, richer editor features, and cross-file semantics |
+
+## Local verification
+
+```sh
+pnpm install --frozen-lockfile
+go test ./...
+go build -o dist/vexa-go ./cmd/vexa
+VEXA_GO=dist/vexa-go pnpm parity
+pnpm test
+pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md
+```
+
+Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
+
+CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The native samples are fresh CLI processes and include startup and disk writes. The Go esbuild bootstrap is measured separately from Go VexaScript compilation.

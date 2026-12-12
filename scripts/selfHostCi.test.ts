@@ -10,10 +10,10 @@ describe("self-hosting CI summary", () => {
         status: "passed",
         detail: "two generations are byte-identical (abc123)",
       },
-    ], "Linux", "/tmp/vexa-self-host-ci");
+    ], "Linux");
 
     expect(summary).toContain("## VexaScript JavaScript self-hosting");
-    expect(summary).toContain("| VexaScript JavaScript | 2.30 s | passed | two generations are byte-identical (abc123) |");
+    expect(summary).toContain("| VexaScript JavaScript | 2.300 s | passed | two generations are byte-identical (abc123) |");
     expect(summary).toContain("Status: **passed** on Linux.");
   });
 });

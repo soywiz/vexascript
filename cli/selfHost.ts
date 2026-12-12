@@ -9,6 +9,8 @@ export interface SelfHostOptions {
   entryFile?: string;
   outputDir: string;
   roundTrips?: number;
+  seed?: { command: string; args?: string[]; outputIsCanonical?: boolean };
+  onRoundTrip?(generation: number, elapsedMilliseconds: number): void;
 }
 
 export interface SelfHostResult {
@@ -34,6 +36,7 @@ async function runGeneratedCompiler(
     compilerPath,
     "bundle",
     entryFile,
+    "--transpile-only",
     "--platform",
     "node",
     "--out",
@@ -51,8 +54,9 @@ async function runGeneratedCompiler(
  */
 export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHostResult> {
   const roundTrips = options.roundTrips ?? 3;
-  if (!Number.isInteger(roundTrips) || roundTrips < 2) {
-    throw new Error("Self-hosting requires at least two roundtrips");
+  const firstCanonicalIndex = options.seed?.outputIsCanonical === false ? 1 : 0;
+  if (!Number.isInteger(roundTrips) || roundTrips < firstCanonicalIndex + 2) {
+    throw new Error(`Self-hosting requires at least ${firstCanonicalIndex + 2} roundtrips`);
   }
 
   const entryFile = resolve(options.entryFile ?? resolve(process.cwd(), "cli", "cli-bin.ts"));
@@ -64,24 +68,31 @@ export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHo
     (_, index) => resolve(outputDir, `vexa-self-host-${index + 1}.js`)
   );
   const firstOutput = outputPaths[0]!;
-  await runCli([
-    process.execPath,
-    "vexa",
-    "bundle",
-    entryFile,
-    "--platform",
-    "node",
-    "--out",
-    firstOutput
-  ]);
+  const seedArgs = [
+    "bundle", entryFile, "--transpile-only", "--platform", "node", "--out", firstOutput,
+  ];
+  let started = performance.now();
+  if (options.seed) {
+    const result = await runCommandCapture(options.seed.command, [
+      ...(options.seed.args ?? []), ...seedArgs,
+    ], { cwd: process.cwd() });
+    if (result.code !== 0) {
+      throw new Error(failedCompilerMessage(options.seed.command, result.stdout, result.stderr));
+    }
+  } else {
+    await runCli([process.execPath, "vexa", ...seedArgs]);
+  }
+  options.onRoundTrip?.(1, performance.now() - started);
 
   for (let index = 1; index < outputPaths.length; index += 1) {
+    started = performance.now();
     await runGeneratedCompiler(outputPaths[index - 1]!, entryFile, outputPaths[index]!, outputDir);
+    options.onRoundTrip?.(index + 1, performance.now() - started);
   }
 
   const outputs = await Promise.all(outputPaths.map((outputPath) => readFile(outputPath)));
-  const first = outputs[0]!;
-  for (let index = 1; index < outputs.length; index += 1) {
+  const first = outputs[firstCanonicalIndex]!;
+  for (let index = firstCanonicalIndex + 1; index < outputs.length; index += 1) {
     if (!first.equals(outputs[index]!)) {
       throw new Error(`Self-hosting did not reach a fixed point at roundtrip ${index + 1}`);
     }

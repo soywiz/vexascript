@@ -1,3 +1,4 @@
+import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/ast/ast";
 import { builtinModules } from "node:module";
 import type { Program, Statement } from "../compiler/ast/ast";
@@ -1661,51 +1662,9 @@ export async function bundleNodeModuleGraph(
     `const __vexaModules = {`,
     moduleFactoriesLiteral,
     `};`,
-    `const __vexaCache = Object.create(null);`,
-    `const process = globalThis.process ?? { env: { NODE_ENV: "production" } };`,
-    `function __vexaMissingExternal(specifier) {`,
-    `  throw new Error(\`Unbundled external dependency '\${specifier}' is not available in browser-safe Vexa bundles.\`);`,
-    `}`,
-    `function __vexaRequireFrom(importerId, specifier) {`,
-    `  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;`,
-    `  if (mapped !== null) {`,
-    `    return __vexaRequireModule(mapped);`,
-    `  }`,
-    externalDependencyStrategy === "node-require"
-      ? `  return __vexaExternalRequire(specifier);`
-      : `  return __vexaMissingExternal(specifier);`,
-    `}`,
-    `async function __vexaImportFrom(importerId, specifier) {`,
-    `  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;`,
-    `  if (mapped !== null) {`,
-    `    return await __vexaAwaitModule(mapped);`,
-    `  }`,
-    externalDependencyStrategy === "node-require"
-      ? `  return __vexaExternalRequire(specifier);`
-      : `  return __vexaMissingExternal(specifier);`,
-    `}`,
-    `function __vexaRequireModule(moduleId) {`,
-    `  const cached = __vexaCache[moduleId];`,
-    `  if (cached) {`,
-    `    return cached.exports;`,
-    `  }`,
-    `  const module = { exports: {} };`,
-    `  __vexaCache[moduleId] = module;`,
-    `  const factory = __vexaModules[moduleId];`,
-    `  if (!factory) {`,
-    `    throw new Error(\`Unknown bundled module '\${moduleId}'\`);`,
-    `  }`,
-    `  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);`,
-    `  return module.exports;`,
-    `}`,
-    `async function __vexaAwaitModule(moduleId) {`,
-    `  __vexaRequireModule(moduleId);`,
-    `  const module = __vexaCache[moduleId];`,
-    `  if (module?.__vexaPromise) {`,
-    `    await module.__vexaPromise;`,
-    `  }`,
-    `  return module?.exports;`,
-    `}`,
+    BUNDLE_RUNTIME.trimEnd().replace(/__VEXA_EXTERNAL__/g, externalDependencyStrategy === "node-require"
+      ? "__vexaExternalRequire"
+      : "__vexaMissingExternal"),
     `const __vexaEntry = await __vexaAwaitModule(${JSON.stringify(entryId)});`,
     exportLines,
     namedExportClause.length > 0 ? `export { ${namedExportClause} };` : `export {};`,

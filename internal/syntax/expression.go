@@ -1,0 +1,182 @@
+package syntax
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
+
+// Precedence reports parser precedence, with assignment as the lowest
+// supported binary precedence and power the highest.
+func Precedence(operator string) int {
+	switch operator {
+	case "=", "+=", "-=", "%=", "*=", "/=", "&=", "|=", "^=", "&&=", "||=", "??=", "<<=", ">>=", ">>>=":
+		return 1
+	case "||", "??":
+		return 2
+	case "&&":
+		return 3
+	case "|":
+		return 4
+	case "^":
+		return 5
+	case "&":
+		return 6
+	case "==", "!=", "===", "!==":
+		return 7
+	case "<", ">", "<=", ">=", "<=>", "in", "instanceof", "is":
+		return 8
+	case "<<", ">>", ">>>":
+		return 9
+	case "...", "..<":
+		return 10
+	case "+", "-":
+		return 11
+	case "*", "/", "\\", "%":
+		return 12
+	case "**":
+		return 13
+	default:
+		return 0
+	}
+}
+
+func RightAssociative(operator string) bool { return operator == "**" || Precedence(operator) == 1 }
+
+func (p *parser) expression(minimum int) Node {
+	p.enter()
+	defer func() { p.depth-- }()
+
+	start := p.position()
+	var left Node
+	if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") {
+		operator := p.advance().Value.String()
+		child := p.expression(14)
+		left = &Unary{p.location(UnaryExpression, start), operator, child}
+	} else {
+		left = p.postfix(p.primary(), start)
+	}
+	for p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier {
+		operator := p.value()
+		precedence := Precedence(operator)
+		if precedence < minimum {
+			break
+		}
+		p.advance()
+		rightMin := precedence + 1
+		if RightAssociative(operator) {
+			rightMin = precedence
+		}
+		right := p.expression(rightMin)
+		kind := BinaryExpression
+		switch {
+		case operator == "..." || operator == "..<":
+			left = &Range{p.location(RangeExpression, start), left, right, operator == "..<"}
+			continue
+		case precedence == 1:
+			kind = AssignmentExpression
+		}
+		left = &Binary{p.location(kind, start), operator, left, right}
+	}
+	return left
+}
+
+func (p *parser) postfix(left Node, start lexer.Position) Node {
+	for {
+		optional := p.take("?.")
+		switch {
+		case p.take("("):
+			left = &Call{Callee: left, Args: p.elements(")", false), Optional: optional}
+			left.(*Call).Base = p.location(CallExpression, start)
+		case p.take("["):
+			property := p.expression(1)
+			p.expect("]")
+			left = &Member{p.location(MemberExpression, start), left, property, true, optional}
+		case optional || p.take("."):
+			property := p.identifier()
+			left = &Member{p.location(MemberExpression, start), left, property, false, optional}
+		default:
+			return left
+		}
+	}
+}
+
+func (p *parser) elements(close string, holes bool) []Node {
+	elements := make([]Node, 0)
+	for !p.take(close) {
+		if holes && p.is(",") {
+			elements = append(elements, p.location(ArrayHole, p.position()))
+		} else {
+			elements = append(elements, p.expression(1))
+		}
+		if !p.take(",") {
+			p.expect(close)
+			break
+		}
+	}
+	return elements
+}
+
+func (p *parser) primary() Node {
+	start := p.position()
+	switch {
+	case p.take("("):
+		value := p.expression(1)
+		p.expect(")")
+		return value
+	case p.take("["):
+		elements := p.elements("]", true)
+		return &Array{p.location(ArrayLiteral, start), elements}
+	}
+	token := p.peek()
+	base := Base{Range: token.Range}
+	switch token.Kind {
+	case lexer.Identifier:
+		switch token.Value.String() {
+		case "true", "false":
+			p.advance()
+			base.Kind = BooleanLiteral
+			return &Literal{Base: base, Value: token.Value.String() == "true"}
+		case "null":
+			p.advance()
+			base.Kind = NullLiteral
+			return base
+		case "undefined":
+			p.advance()
+			base.Kind = UndefinedLiteral
+			return base
+		case "class", "interface", "type", "import", "enum", "namespace", "switch", "match", "new", "sync", "yield", "await":
+			p.fail("Unsupported syntax '" + token.Value.String() + "'")
+		}
+		return p.identifier()
+	case lexer.Number:
+		p.advance()
+		return p.number(token)
+	case lexer.RegExp:
+		p.advance()
+		base.Kind = RegExpLiteral
+		value := token.Value.String()
+		slash := strings.LastIndex(value, "/")
+		return &RegExp{base, value[1:slash], value[slash+1:]}
+	case lexer.Character:
+		text := []rune(token.Value.String())
+		if len(text) != 1 {
+			p.fail("Character literals must contain exactly one Unicode code point; remove # for strings")
+		}
+		p.advance()
+		value := int(text[0])
+		if len(token.Value) == 1 {
+			value = int(token.Value[0])
+		}
+		base.Kind = CharacterLiteral
+		return &Literal{Base: base, Value: value}
+	case lexer.String:
+		p.advance()
+		base.Kind = StringLiteral
+		return &Literal{Base: base, Value: slices.Clone(token.Value)}
+	default:
+		p.fail("Expected expression")
+		return nil
+	}
+}

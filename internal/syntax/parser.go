@@ -1,0 +1,297 @@
+package syntax
+
+import (
+	"fmt"
+	"math"
+	"math/big"
+	"strconv"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
+
+type Error struct {
+	Message string
+	Token   lexer.Token
+}
+
+func (e *Error) Error() string { return e.Message }
+
+type parser struct {
+	tokens []lexer.Token
+	index  int
+	depth  int
+}
+
+func Parse(source string, options lexer.Options) (program *Program, err error) {
+	tokens, err := lexer.Tokenize(source, options)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if failure := recover(); failure != nil {
+			if parseError, ok := failure.(*Error); ok {
+				err = parseError
+			} else {
+				panic(failure)
+			}
+		}
+	}()
+	p := parser{tokens: tokens}
+	start := p.position()
+	body := make([]Node, 0)
+	for p.peek().Kind != lexer.EndOfFile {
+		body = append(body, p.statement())
+	}
+	return &Program{p.location(ProgramKind, start), body}, nil
+}
+
+func (p *parser) peek() lexer.Token        { return p.tokens[p.index] }
+func (p *parser) value() string            { return p.peek().Value.String() }
+func (p *parser) position() lexer.Position { return p.peek().Range.Start }
+
+func (p *parser) advance() lexer.Token {
+	token := p.peek()
+	if token.Kind != lexer.EndOfFile {
+		p.index++
+	}
+	return token
+}
+
+func (p *parser) is(value string) bool {
+	token := p.peek()
+	return (token.Kind == lexer.Identifier || token.Kind == lexer.Symbol) && token.Value.String() == value
+}
+
+func (p *parser) take(value string) bool {
+	if !p.is(value) {
+		return false
+	}
+	p.advance()
+	return true
+}
+
+func (p *parser) expect(value string) {
+	if !p.take(value) {
+		p.fail("Expected '" + value + "'")
+	}
+}
+
+func (p *parser) fail(message string) {
+	panic(&Error{Message: message, Token: p.peek()})
+}
+
+func (p *parser) location(kind Kind, start lexer.Position) Base {
+	end := start
+	if p.index > 0 && p.tokens[p.index-1].Range.End.Offset >= start.Offset {
+		end = p.tokens[p.index-1].Range.End
+	}
+	return Base{Kind: kind, Range: lexer.Range{Start: start, End: end}}
+}
+
+// A cap also bounds recursion for adversarial nesting in editor buffers.
+func (p *parser) enter() {
+	p.depth++
+	if p.depth > 2048 {
+		p.fail("Expression or statement is nested too deeply")
+	}
+}
+
+func (p *parser) identifier() *Identifier {
+	token := p.peek()
+	if token.Kind != lexer.Identifier {
+		p.fail("Expected identifier")
+	}
+	p.advance()
+	return &Identifier{Base{Kind: IdentifierKind, Range: token.Range}, token.Value.String()}
+}
+
+func (p *parser) annotation() *Identifier {
+	if !p.take(":") {
+		return nil
+	}
+	return p.identifier()
+}
+
+func (p *parser) statement() Node {
+	p.enter()
+	defer func() { p.depth-- }()
+
+	start := p.position()
+	switch {
+	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
+		kind := p.advance().Value.String()
+		name := p.identifier()
+		annotation := p.annotation()
+		var value Node
+		if p.take("=") {
+			value = p.expression(1)
+		}
+		node := &Variable{p.location(VariableStatement, start), kind, name, annotation, value}
+		p.endStatement()
+		return node
+	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("async"):
+		return p.function()
+	case p.take("return"):
+		var result Node
+		if p.peek().Range.Start.Line == start.Line && !p.is("}") && !p.is(";") && p.peek().Kind != lexer.EndOfFile {
+			result = p.expression(1)
+		}
+		node := &Expression{p.location(ReturnStatement, start), result}
+		p.endStatement()
+		return node
+	case p.take("export"):
+		declaration := p.statement()
+		switch declaration.(type) {
+		case *Variable, *Function:
+			return &Export{p.location(ExportStatement, start), declaration}
+		default:
+			p.fail("Unsupported export declaration")
+		}
+	case p.take("if"):
+		p.expect("(")
+		condition := p.expression(1)
+		p.expect(")")
+		thenBranch := p.statement()
+		var elseBranch Node
+		if p.take("else") {
+			elseBranch = p.statement()
+		}
+		return &If{p.location(IfStatement, start), condition, thenBranch, elseBranch}
+	case p.take("while"):
+		p.expect("(")
+		condition := p.expression(1)
+		p.expect(")")
+		body := p.statement()
+		return &While{p.location(WhileStatement, start), condition, body}
+	case p.take("for"):
+		p.expect("(")
+		iterator := p.identifier()
+		kind := p.value()
+		if !p.take("in") && !p.take("of") {
+			p.fail("Expected 'in' or 'of'")
+		}
+		iterable := p.expression(1)
+		p.expect(")")
+		body := p.statement()
+		return &ForEach{p.location(ForStatement, start), body, kind, iterator, iterable}
+	case p.take("break"):
+		node := p.location(BreakStatement, start)
+		p.endStatement()
+		return node
+	case p.take("continue"):
+		node := p.location(ContinueStatement, start)
+		p.endStatement()
+		return node
+	case p.is("{"):
+		return p.block()
+	case p.take(";"):
+		return p.location(EmptyStatement, start)
+	}
+	expression := p.expression(1)
+	node := &Expression{p.location(ExpressionStatement, start), expression}
+	p.endStatement()
+	return node
+}
+
+func (p *parser) endStatement() {
+	if p.take(";") || p.peek().Kind == lexer.EndOfFile || p.is("}") || p.is("else") {
+		return
+	}
+	if p.peek().Range.Start.Line <= p.tokens[p.index-1].Range.End.Line {
+		p.fail(fmt.Sprintf("Unexpected token '%s' after statement", p.value()))
+	}
+}
+
+func (p *parser) block() *Block {
+	start := p.position()
+	p.expect("{")
+	body := make([]Node, 0)
+	for !p.take("}") {
+		if p.peek().Kind == lexer.EndOfFile {
+			p.fail("Expected '}'")
+		}
+		body = append(body, p.statement())
+	}
+	return &Block{p.location(BlockStatement, start), body}
+}
+
+func (p *parser) function() *Function {
+	start := p.position()
+	comments := p.peek().LeadingComments
+	async := p.take("async")
+	switch p.value() {
+	case "fn", "fun", "func", "function":
+	default:
+		p.fail("Expected function declaration")
+	}
+	declaration := p.advance().Value.String()
+	name := p.identifier()
+	p.expect("(")
+	parameters := make([]*Parameter, 0)
+	for !p.take(")") {
+		parameterStart := p.position()
+		parameterName := p.identifier()
+		declaredType := p.annotation()
+		var defaultValue Node
+		if p.take("=") {
+			defaultValue = p.expression(1)
+		}
+		parameters = append(parameters, &Parameter{p.location(FunctionParameter, parameterStart), declaredType, defaultValue, parameterName})
+		if !p.take(",") {
+			p.expect(")")
+			break
+		}
+	}
+	returnType := p.annotation()
+	body := p.block()
+	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, returnType, comments}
+}
+
+func (p *parser) number(token lexer.Token) Node {
+	text := strings.ReplaceAll(token.Value.String(), "_", "")
+	kind := IntLiteral
+	explicit := strings.HasSuffix(text, "i")
+	if explicit {
+		text = strings.TrimSuffix(text, "i")
+	}
+	if strings.HasSuffix(text, "n") || strings.HasSuffix(text, "N") || strings.HasSuffix(text, "L") {
+		suffix := text[len(text)-1]
+		raw := text[:len(text)-1]
+		base := 10
+		if len(raw) > 2 && raw[0] == '0' && strings.ContainsRune("xXoObB", rune(raw[1])) {
+			base = 0
+		}
+		value, ok := new(big.Int).SetString(raw, base)
+		if suffix == 'L' {
+			kind = LongLiteral
+		} else {
+			kind = BigIntLiteral
+		}
+		if !ok {
+			panic(&Error{Message: "Invalid bigint or long literal", Token: token})
+		}
+		return &Literal{Base: Base{Kind: kind, Range: token.Range}, Value: BigInt{value}}
+	}
+	var value float64
+	var err error
+	switch {
+	case strings.HasPrefix(strings.ToLower(text), "0x"), strings.HasPrefix(strings.ToLower(text), "0b"), strings.HasPrefix(strings.ToLower(text), "0o"):
+		var n uint64
+		n, err = strconv.ParseUint(text, 0, 64)
+		value = float64(n)
+	default:
+		if strings.ContainsAny(text, ".eE") {
+			kind = FloatLiteral
+		}
+		value, err = strconv.ParseFloat(text, 64)
+	}
+	if err != nil || math.IsInf(value, 0) {
+		panic(&Error{Message: "Invalid number literal", Token: token})
+	}
+	if explicit {
+		value = float64(int32(int64(math.Mod(math.Trunc(value), 4294967296))))
+		kind = IntLiteral
+	}
+	return &Literal{Base{Kind: kind, Range: token.Range}, value, explicit}
+}

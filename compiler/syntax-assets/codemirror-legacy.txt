@@ -1,0 +1,29 @@
+export const vexaMode = {
+  start: [
+    { regex: /^#!.*/, token: "comment" },
+    { regex: /\/\/\/.*/, token: "comment meta" },
+    { regex: /\/\/.*/, token: "comment" },
+    { regex: /\/\*/, token: "comment", next: "blockComment" },
+    { regex: /\boperator(?:\[\]=?|[+\-*\/\\%&|^~<>!=?:]+)/, token: "variableName" },
+    { regex: /\/(?![\/*])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^\/\\\r\n])+\/[dgimsuvy]*/, token: "regexp" },
+    { regex: /#(?:"([^"\\]|\\.)*"|'([^'\\]|\\.)*')/, token: "number" },
+    { regex: /"([^"\\]|\\.)*"/, token: "string" },
+    { regex: /'([^'\\]|\\.)*'/, token: "string" },
+    { regex: /\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?:[inNL])?\b/, token: "number" },
+    { regex: /\bvar!(?=\s|[_$A-Za-z])/, token: "keyword" },
+    { regex: /\b(?:import|export|from|let|var|val|const|by|function|fun|fn|func|declare|namespace|class|interface|annotation|enum|extends|implements|override|readonly|public|private|protected|static|abstract|get|set|init|keyof|infer|async|sync|if|else|return|throw|while|for|switch|case|match|when|default|break|continue|do|try|catch|finally|defer|new|in|is|and|or|instanceof|typeof|void|delete|await|yield|type|fn|true|false|null|undefined)\b/, token: "keyword" },
+    { regex: /[{}()\[\]]/, token: "bracket" },
+    { regex: /(...|..<|..)/, token: "operator" },
+    { regex: /[;,.]/, token: "punctuation" },
+    { regex: /[+\-*/\%&|^~<>!=?:]+/, token: "operator" },
+    { regex: /\b[_A-Za-z][_A-Za-z0-9]*\b/, token: "variableName" }
+  ],
+  blockComment: [
+    { regex: /[^/*]+/, token: "comment" },
+    { regex: /\*\//, token: "comment", next: "start" },
+    { regex: /[/*]/, token: "comment" }
+  ],
+  lineComment: "//",
+  blockCommentStart: "/*",
+  blockCommentEnd: "*/"
+};

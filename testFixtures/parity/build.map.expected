@@ -1,0 +1,1 @@
+{"version":3,"file":"program.js","sources":["program.input.vx"],"sourcesContent":["const answer: int = 42i;\n/// Squares the value.\nfunc square(value: int): int {\n  return value * value;\n}\nconsole.log(square(answer))\n"],"names":[],"mappings":"AAAA;AAEA;AACA;AACA;AACA"}

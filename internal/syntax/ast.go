@@ -1,0 +1,189 @@
+// Package syntax parses VexaScript source into the shared CLI AST format.
+package syntax
+
+import (
+	"errors"
+	"math/big"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
+
+// Kind values are the public numeric discriminators in compiler/ast/ast.ts.
+type Kind int
+
+const (
+	IntLiteral           Kind = 0
+	FloatLiteral         Kind = 1
+	BigIntLiteral        Kind = 2
+	LongLiteral          Kind = 3
+	BooleanLiteral       Kind = 4
+	NullLiteral          Kind = 5
+	UndefinedLiteral     Kind = 6
+	IdentifierKind       Kind = 8
+	StringLiteral        Kind = 12
+	CharacterLiteral     Kind = 13
+	RegExpLiteral        Kind = 14
+	BinaryExpression     Kind = 17
+	RangeExpression      Kind = 18
+	AssignmentExpression Kind = 20
+	MemberExpression     Kind = 25
+	CallExpression       Kind = 27
+	UnaryExpression      Kind = 34
+	ArrayHole            Kind = 36
+	ArrayLiteral         Kind = 37
+	ExportStatement      Kind = 43
+	FunctionParameter    Kind = 45
+	VariableStatement    Kind = 50
+	FunctionStatement    Kind = 52
+	ExpressionStatement  Kind = 68
+	EmptyStatement       Kind = 69
+	BlockStatement       Kind = 71
+	WhileStatement       Kind = 72
+	ForStatement         Kind = 76
+	IfStatement          Kind = 77
+	ReturnStatement      Kind = 80
+	ContinueStatement    Kind = 83
+	BreakStatement       Kind = 84
+	ProgramKind          Kind = 93
+)
+
+type Node interface {
+	Location() lexer.Range
+}
+
+type Base struct {
+	Kind  Kind        `json:"kind"`
+	Range lexer.Range `json:"-"`
+}
+
+func (b Base) Location() lexer.Range { return b.Range }
+
+type Program struct {
+	Base
+	Body []Node `json:"body"`
+}
+
+type Identifier struct {
+	Base
+	Name string `json:"name"`
+}
+
+type Literal struct {
+	Base
+	Value       any  `json:"value"`
+	ExplicitInt bool `json:"explicitInt,omitempty"`
+}
+
+type BigInt struct{ *big.Int }
+
+func (b BigInt) MarshalJSON() ([]byte, error) {
+	return nil, errors.New("Do not know how to serialize a BigInt")
+}
+
+type RegExp struct {
+	Base
+	Pattern string `json:"pattern"`
+	Flags   string `json:"flags"`
+}
+
+type Array struct {
+	Base
+	Elements []Node `json:"elements"`
+}
+
+type Unary struct {
+	Base
+	Operator string `json:"operator"`
+	Argument Node   `json:"argument"`
+}
+
+type Binary struct {
+	Base
+	Operator string `json:"operator"`
+	Left     Node   `json:"left"`
+	Right    Node   `json:"right"`
+}
+
+type Range struct {
+	Base
+	Start     Node `json:"start"`
+	End       Node `json:"end"`
+	Exclusive bool `json:"exclusive"`
+}
+
+type Member struct {
+	Base
+	Object   Node `json:"object"`
+	Property Node `json:"property"`
+	Computed bool `json:"computed"`
+	Optional bool `json:"optional,omitempty"`
+}
+
+type Call struct {
+	Base
+	Callee   Node   `json:"callee"`
+	Args     []Node `json:"args"`
+	Optional bool   `json:"optional,omitempty"`
+}
+
+type Export struct {
+	Base
+	Declaration Node `json:"declaration"`
+}
+
+type Variable struct {
+	Base
+	DeclarationKind string      `json:"declarationKind"`
+	Name            *Identifier `json:"name"`
+	TypeAnnotation  *Identifier `json:"typeAnnotation,omitempty"`
+	Initializer     Node        `json:"initializer,omitempty"`
+}
+
+type Parameter struct {
+	Base
+	TypeAnnotation *Identifier `json:"typeAnnotation,omitempty"`
+	DefaultValue   Node        `json:"defaultValue,omitempty"`
+	Name           *Identifier `json:"name"`
+}
+
+type Function struct {
+	Base
+	DeclarationKind string          `json:"declarationKind"`
+	Name            *Identifier     `json:"name"`
+	Parameters      []*Parameter    `json:"parameters"`
+	Body            *Block          `json:"body"`
+	Async           bool            `json:"async,omitempty"`
+	ReturnType      *Identifier     `json:"returnType,omitempty"`
+	Comments        []lexer.Comment `json:"-"`
+}
+
+type Block struct {
+	Base
+	Body []Node `json:"body"`
+}
+
+type Expression struct {
+	Base
+	Expression Node `json:"expression,omitempty"`
+}
+
+type If struct {
+	Base
+	Condition  Node `json:"condition"`
+	ThenBranch Node `json:"thenBranch"`
+	ElseBranch Node `json:"elseBranch,omitempty"`
+}
+
+type While struct {
+	Base
+	Condition Node `json:"condition"`
+	Body      Node `json:"body"`
+}
+
+type ForEach struct {
+	Base
+	Body          Node        `json:"body"`
+	IterationKind string      `json:"iterationKind"`
+	Iterator      *Identifier `json:"iterator"`
+	Iterable      Node        `json:"iterable"`
+}

@@ -27,11 +27,23 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Prefer one durable source of truth over multiple synchronized maps, caches, or representations. If compatibility views are temporarily necessary, document them as migration shims and plan their removal.
 - Editor semantics must be type-driven. Do not hardcode framework/domain value catalogs, synthesize literal unions that are absent from the declarations, or choose hover/definition targets through package-wide same-name searches. Completion, hover, diagnostics, and navigation must derive from the parsed TypeScript/VexaScript declarations and their resolved aliases, generics, mapped types, inheritance, and declaration provenance. When typings intentionally expose an open type such as `string`, return no finite literal-value completion rather than inventing suggestions.
 
+## TypeScript and Go implementations
+
+- Maintain TypeScript and Go as independent implementations of VexaScript. TypeScript also runs in browsers. Keep its browser compatibility rules and use native Go packages for the Go CLI.
+- Apply behavior changes to both implementations when they share the feature. Run the same fixtures through both executables and compare exit codes, diagnostics, output files, stdout, stderr, and protocol responses.
+- Keep portable cases under `testFixtures/parity/`. Use input and expected files for source text, generated artifacts, and protocol transcripts. Keep tests of private implementation details with their implementation.
+- The Go port is in progress. `docs/go-port.md` tracks current support. Keep the tests explicit about which contracts they exercise.
+- Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `compiler/syntax.ts`.
+- On each commit, CI runs the shared fixtures and both compiler bootstrap routes and publishes wall times. The initial Go bootstrap compiles the TypeScript sources through the Go esbuild API. Subsequent generations are built by the generated VexaScript compiler and must converge to the same bytes across both routes.
+
 ## Commands
 
 - Run tests once: `pnpm test`
 - Validate compiler CLI is working: `pnpm cli vexa testFixtures/sample.vx`
 - Validate the bundled-JavaScript compiler bootstrap and byte-stable fixed point: `pnpm self-host:ci`
+- Build the Go CLI with `go build -o dist/vexa-go ./cmd/vexa` and run `go test ./...`.
+- Compare both CLIs with `VEXA_GO=dist/vexa-go pnpm parity`.
+- Compare both bootstrap routes and benchmark compilation with `pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md`.
 - Keep the `test` script as `tsc --noEmit && node --import tsx --test --test-reporter spec`. Do not add explicit test-file globs or `rg`/`find` enumeration to it unless the current autodiscovery behavior actually breaks. In this repository, Node's test runner with `--import tsx` already discovers and runs the `.test.ts` suite correctly.
 - Run tests with coverage: `pnpm coverage`
 - Run vscode with the plugin+lsp: `pnpm code`

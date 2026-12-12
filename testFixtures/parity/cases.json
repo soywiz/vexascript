@@ -1,0 +1,23 @@
+[
+  {"name": "help", "args": [], "expected": "../../cli/help.txt"},
+  {"name": "version", "args": ["--version"]},
+  {"name": "tokens", "args": ["tokens", "tokens.input"]},
+  {"name": "invalid-number", "args": ["tokens", "invalid-number.input"], "exitCode": 1},
+  {"name": "invalid-template", "args": ["tokens", "invalid-template.input"], "exitCode": 1},
+  {"name": "unknown-option", "args": ["tokens", "--unknown"], "exitCode": 1},
+  {"name": "monaco default", "args": ["syntax"], "expected": "../../compiler/syntax-assets/monaco.txt"},
+  {"name": "monaco language", "args": ["syntax", "--monaco-language"], "expected": "../../compiler/syntax-assets/monaco-language.txt"},
+  {"name": "monaco configuration", "args": ["syntax", "--monaco-configuration"], "expected": "../../compiler/syntax-assets/monaco-configuration.txt"},
+  {"name": "vscode grammar", "args": ["syntax", "--vscode-grammar"], "expected": "../../compiler/syntax-assets/vscode-grammar.txt"},
+  {"name": "vscode configuration", "args": ["syntax", "--vscode-configuration"], "expected": "../../compiler/syntax-assets/vscode-configuration.txt"},
+  {"name": "codemirror", "args": ["syntax", "--codemirror"], "expected": "../../compiler/syntax-assets/codemirror-legacy.txt"},
+  {"name": "textmate alias", "args": ["syntax", "--target", "textmate"], "expected": "../../compiler/syntax-assets/vscode-grammar.txt"},
+  {"name": "multiple syntax targets", "args": ["syntax", "--monaco", "--vscode-grammar"], "expected": "multiple-syntax-targets.expected", "exitCode": 1},
+  {"name": "ast", "args": ["ast", "program.input.vx"]},
+  {"name": "run", "args": ["run", "program.input.vx"]},
+  {"name": "build", "args": ["build", "program.input.vx", "--out", "program.js"], "setup": ["program.input.vx"], "files": {"program.js": "build.js.expected", "program.js.map": "build.map.expected"}},
+  {"name": "bundle", "args": ["bundle", "program.input.vx", "--platform", "node", "--out", "program.mjs"], "setup": ["program.input.vx"], "files": {"program.mjs": "bundle.expected"}, "expected": "bundle.log.expected"},
+  {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
+  {"name": "mcp", "args": ["mcp", "--root", "."], "input": "mcp.input", "setup": ["program.input.vx"], "files": {"program.input.vx": "renamed.expected"}},
+  {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"}
+]

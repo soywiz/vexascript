@@ -1,30 +1,9 @@
 import "./localVfs";
 import { spawn } from "node:child_process";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
-import { LANGUAGE_CLI_BIN } from "../compiler/language";
+import CLI_HELP_TEXT from "./help.txt?text";
 import { fileExists } from "../compiler/utils/fs";
 import { resolve } from "../compiler/utils/path";
-
-const CLI_HELP_TEXT = [
-  `Usage: ${LANGUAGE_CLI_BIN} [options] [command]`,
-  "",
-  "Commands:",
-  "  build [input]     Compile a VexaScript file to JavaScript",
-  "  bundle [input]    Bundle a VexaScript entry file and its local/package modules as ESM",
-  "  run <input>       Transpile and run a VexaScript file with Node.js",
-  "  serve [dir]       Serve a project with bundling, type checking, and live reload",
-  `  test [paths...]    Discover and run .test.vx files`,
-  "  tokens <input>    Show file tokens",
-  "  ast <input>       Show simplified AST",
-  "  format <input>    Format a VexaScript file",
-  "  syntax            Print syntax bundle output",
-  "  lsp               Start the language server",
-  "  mcp               Start the MCP server",
-  "",
-  "Options:",
-  "  -V, --version     Output the compiler version",
-  "  -h, --help        Display help",
-].join("\n");
 
 function isVersionRequest(argv: string[]): boolean {
   return argv.includes("--version") || argv.includes("-V");
@@ -77,7 +56,7 @@ async function main(argv: string[] = process.argv): Promise<void> {
     return;
   }
   if (isHelpRequest(argv)) {
-    process.stdout.write(`${CLI_HELP_TEXT}\n`);
+    process.stdout.write(CLI_HELP_TEXT);
     return;
   }
 
