@@ -347,6 +347,9 @@ func (p *parser) primary() Node {
 		p.expect("=>")
 		return p.arrow(start, parameters, returnType, false, false)
 	case p.take("("):
+		if p.take(")") {
+			return p.location(MissingExpression, start)
+		}
 		value := p.expression(1)
 		if p.take(",") {
 			expressions := []Node{value}

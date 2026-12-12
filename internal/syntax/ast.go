@@ -20,6 +20,7 @@ const (
 	BooleanLiteral                   Kind = 4
 	NullLiteral                      Kind = 5
 	UndefinedLiteral                 Kind = 6
+	MissingExpression                Kind = 7
 	IdentifierKind                   Kind = 8
 	TypeParameterKind                Kind = 11
 	StringLiteral                    Kind = 12
@@ -221,6 +222,20 @@ func (member *Member) Indices() []Node {
 		return comma.Expressions
 	}
 	return []Node{member.Property}
+}
+
+// MemberAccessRange locates the operator between a member and its receiver.
+func (p *Program) MemberAccessRange(member *Member) (lexer.Range, bool) {
+	_, last, found := p.BoundaryTokens(member.Object.Location())
+	if !found {
+		return lexer.Range{}, false
+	}
+	start, end := last.Range.End, last.Range.End
+	if start.Column < member.Property.Location().Start.Column {
+		end.Column++
+		end.Offset++
+	}
+	return lexer.Range{Start: start, End: end}, true
 }
 
 type PropertyReference struct {

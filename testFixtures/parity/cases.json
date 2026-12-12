@@ -62,6 +62,7 @@
   ]},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-code-actions", "args": ["lsp", "--stdio"], "input": "lsp-code-actions.input", "protocol": "lsp", "setup": [], "capabilities": ["codeActionProvider"]},
+  {"name": "lsp-nullable-actions", "args": ["lsp", "--stdio"], "input": "lsp-nullable-actions.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-abstract-actions", "args": ["lsp", "--stdio"], "input": "lsp-abstract-actions.input", "protocol": "lsp", "setup": [
     {"source": "abstract-actions", "destination": "."}
   ]},
@@ -304,6 +305,15 @@
   ], "exitCode": 1},
   {"name": "member-diagnostics-error", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "member-diagnostics/main.vx", "destination": "main.vx"}
+  ], "exitCode": 1},
+  {"name": "missing-expressions-ast", "args": ["ast", "main.vx"], "setup": [
+    {"source": "missing-expressions/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "missing-expressions-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--transpile-only", "--out", "checked.mjs"], "setup": [
+    {"source": "missing-expressions/main.vx", "destination": "main.vx"}
+  ], "files": {"checked.mjs": "missing-expressions-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "missing-expressions-bundle.run.expected"}},
+  {"name": "missing-expressions-error", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "missing-expressions/main.vx", "destination": "main.vx"}
   ], "exitCode": 1},
   {"name": "discriminant-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "discriminant-guards/main.vx", "destination": "main.vx"}

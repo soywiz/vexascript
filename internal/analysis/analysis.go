@@ -633,6 +633,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			valueType = "null"
 		case syntax.UndefinedLiteral:
 			valueType = "undefined"
+		case syntax.MissingExpression:
+			r.addIssue(node, "MYL2000", "Expected an expression")
+			valueType = "unknown"
 		}
 	case *syntax.ReceiverLabel:
 		if binding := s.lookup("this@" + node.Label); binding != nil {

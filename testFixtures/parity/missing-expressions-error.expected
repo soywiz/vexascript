@@ -1,0 +1,4 @@
+@WORK@/main.vx:2:19 - error MYL2000: Expected an expression
+2   toString() => `${}`
+                    ~
+Compilation failed for @WORK@/main.vx

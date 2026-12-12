@@ -3,26 +3,21 @@ package analysis
 import (
 	"strings"
 
-	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
+
+const NullableAccessMessage = "Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'"
 
 func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver string) {
 	if member.NonNullAsserted || optionalReceiver(member) || !nullishUnion(receiver) {
 		return
 	}
-	_, last, found := r.program.BoundaryTokens(member.Object.Location())
+	span, found := r.program.MemberAccessRange(member)
 	if !found {
 		return
 	}
-	start, end := last.Range.End, last.Range.End
-	if start.Column < member.Property.Location().Start.Column {
-		end.Column++
-		end.Offset++
-	}
 	r.Issues = append(r.Issues, Issue{
-		Code: "MYL2019", Range: lexer.Range{Start: start, End: end},
-		Message: "Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'",
+		Code: "MYL2019", Range: span, Message: NullableAccessMessage,
 	})
 }
 

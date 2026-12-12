@@ -1,0 +1,108 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "TimeSpan"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "toString"
+          },
+          "parameters": [],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 17,
+                  "operator": "+",
+                  "left": {
+                    "kind": 17,
+                    "operator": "+",
+                    "left": {
+                      "kind": 12,
+                      "value": ""
+                    },
+                    "right": {
+                      "kind": 7
+                    }
+                  },
+                  "right": {
+                    "kind": 12,
+                    "value": ""
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "ms"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 27,
+                "callee": {
+                  "kind": 8,
+                  "name": "TimeSpan"
+                },
+                "args": [
+                  {
+                    "kind": 0,
+                    "value": 3
+                  }
+                ]
+              },
+              "property": {
+                "kind": 8,
+                "name": "toString"
+              },
+              "computed": false
+            },
+            "args": []
+          }
+        ]
+      }
+    }
+  ]
+}

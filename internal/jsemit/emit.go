@@ -260,7 +260,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		switch n.Kind {
 		case syntax.NullLiteral:
 			return "null"
-		case syntax.UndefinedLiteral:
+		case syntax.UndefinedLiteral, syntax.MissingExpression:
 			return "undefined"
 		case syntax.ArrayHole:
 			return ""

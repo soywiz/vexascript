@@ -1747,8 +1747,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("reports empty template interpolations as semantic missing-expression errors", () => {
-    const source = "class TimeSpan(val ms: number) {\n  toString() => `${}`\n}\n";
+  it("reports empty template interpolations as semantic missing-expression errors", async () => {
+    const source = await readSemanticFixtureSource("reports-empty-template-interpolations-as-semantic-missing-expression-errors");
 
     const ast = parseFile(tokenizeReader(source));
     const parser = new Parser(tokenizeReader(source));

@@ -10,19 +10,30 @@ import (
 )
 
 type CodeAction struct {
-	Title string        `json:"title"`
-	Kind  string        `json:"kind"`
-	Edit  WorkspaceEdit `json:"edit"`
+	Title       string            `json:"title"`
+	Kind        string            `json:"kind"`
+	Edit        WorkspaceEdit     `json:"edit"`
+	Diagnostics []json.RawMessage `json:"diagnostics,omitempty"`
 }
 
 type ActionDiagnostic struct {
 	Source, Message string
 	Code            any
 	Data            json.RawMessage
+	Range           Range
+	wire            json.RawMessage
+}
+
+func (d *ActionDiagnostic) UnmarshalJSON(input []byte) error {
+	type diagnostic ActionDiagnostic
+	if err := json.Unmarshal(input, (*diagnostic)(d)); err != nil {
+		return err
+	}
+	return d.wire.UnmarshalJSON(input)
 }
 
 func (d *Document) quickFix(title string, edits ...Edit) CodeAction {
-	return CodeAction{title, "quickfix", WorkspaceEdit{Changes: map[string][]Edit{d.URI: edits}}}
+	return CodeAction{Title: title, Kind: "quickfix", Edit: WorkspaceEdit{Changes: map[string][]Edit{d.URI: edits}}}
 }
 
 func (d *Document) CodeActions(position Position) []CodeAction {
