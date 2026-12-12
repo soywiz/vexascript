@@ -213,6 +213,12 @@
   {"name": "generic-constructors-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "runtime-collections-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "runtime-collections/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "runtime-collections-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "runtime-collections-bundle.run.expected"}},
+  {"name": "runtime-collections-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "runtime-collections/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "forward-bindings-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "forward-bindings/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "forward-bindings-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "forward-bindings-bundle.run.expected"}},

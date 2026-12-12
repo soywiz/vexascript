@@ -15,6 +15,7 @@ type callSignatures struct {
 	call             bool
 	instance         bool
 	emptyConstructor *syntax.InterfaceMethod
+	valueConstructor *syntax.InterfaceMethod
 }
 
 var standardGlobals = sync.OnceValue(func() *scope {
@@ -41,8 +42,8 @@ var standardGlobals = sync.OnceValue(func() *scope {
 						result := declarationWord(returnType)
 						className := strings.TrimSuffix(currentInterface, "Constructor")
 						signature.instance = signature.instance || result == className
-						if signature.emptyConstructor == nil && strings.HasPrefix(returnType, className+"<") {
-							signature.emptyConstructor = emptyRuntimeConstructor(member)
+						if (signature.emptyConstructor == nil || signature.valueConstructor == nil) && strings.HasPrefix(returnType, className+"<") {
+							signature.addConstructor(member)
 						}
 					}
 				}
@@ -73,6 +74,7 @@ var standardGlobals = sync.OnceValue(func() *scope {
 			if signature.instance {
 				binding.Type = name
 				binding.constructor = signature.emptyConstructor
+				binding.valueConstructor = signature.valueConstructor
 			}
 			binding.Kind = "class"
 		}
@@ -85,48 +87,112 @@ var standardGlobals = sync.OnceValue(func() *scope {
 	return globals
 })
 
-func emptyRuntimeConstructor(declaration string) *syntax.InterfaceMethod {
+func (signature *callSignatures) addConstructor(declaration string) {
 	program, err := syntax.Parse("interface Constructor { "+declaration+"\n}", lexer.Options{TypeScript: true})
 	if err != nil {
-		return nil
+		return
 	}
 	members := program.Body[0].(*syntax.Interface).Members
 	if len(members) == 0 {
-		return nil
+		return
 	}
 	constructor, ok := members[0].(*syntax.InterfaceMethod)
-	if !ok || constructor.ReturnType == nil || slices.ContainsFunc(constructor.Parameters, func(parameter *syntax.Parameter) bool {
+	if !ok || constructor.ReturnType == nil {
+		return
+	}
+	if signature.emptyConstructor == nil && !slices.ContainsFunc(constructor.Parameters, func(parameter *syntax.Parameter) bool {
 		return !parameter.Optional && !parameter.Rest && parameter.DefaultValue == nil
 	}) {
-		return nil
+		signature.emptyConstructor = constructor
 	}
-	return constructor
+	if signature.valueConstructor == nil && len(constructor.TypeParameters) > 0 && len(constructor.Parameters) > 0 {
+		if annotation := constructor.Parameters[0].TypeAnnotation; annotation != nil {
+			for _, option := range splitTypeList(annotation.Name, '|') {
+				if _, _, array := arrayType(option); array {
+					signature.valueConstructor = constructor
+					break
+				}
+			}
+		}
+	}
 }
 
-func runtimeConstructorType(binding *Binding, typeArguments []*syntax.Identifier, provided int, fallback string, s *scope) string {
+func (r *Result) runtimeConstructorType(binding *Binding, typeArguments []*syntax.Identifier, values []syntax.Node, fallback string, s *scope) string {
 	if binding == nil || binding.constructor == nil {
 		return fallback
 	}
-	if provided == 0 {
-		constructor := binding.constructor
-		arguments := make(map[string]string, len(constructor.TypeParameters))
-		for i, parameter := range constructor.TypeParameters {
-			argument := typeName(parameter.DefaultType, "any")
-			if i < len(typeArguments) {
-				argument = s.annotationType(typeArguments[i], "any")
+	constructor := binding.constructor
+	if len(values) > 0 {
+		constructor = binding.valueConstructor
+		if constructor == nil {
+			if len(typeArguments) == 0 {
+				return fallback
 			}
-			arguments[parameter.Name.Name] = argument
+			arguments := make([]string, len(typeArguments))
+			for i, argument := range typeArguments {
+				arguments[i] = s.annotationType(argument, "any")
+			}
+			return binding.Type + "<" + strings.Join(arguments, ", ") + ">"
 		}
-		return substituteTypeNames(constructor.ReturnType.Name, arguments)
+	}
+	arguments := make(map[string]string, len(constructor.TypeParameters))
+	for i, parameter := range constructor.TypeParameters {
+		name := parameter.Name.Name
+		arguments[name] = ""
+		if i < len(typeArguments) {
+			arguments[name] = s.annotationType(typeArguments[i], "any")
+		}
 	}
 	if len(typeArguments) == 0 {
-		return fallback
+		for i, value := range values[:min(len(values), len(constructor.Parameters))] {
+			if annotation := constructor.Parameters[i].TypeAnnotation; annotation != nil {
+				r.inferRuntimeArgument(annotation.Name, value, r.Types[value], arguments)
+			}
+		}
 	}
-	arguments := make([]string, len(typeArguments))
-	for index, argument := range typeArguments {
-		arguments[index] = s.annotationType(argument, "any")
+	for _, parameter := range constructor.TypeParameters {
+		if name := parameter.Name.Name; arguments[name] == "" {
+			arguments[name] = typeName(parameter.DefaultType, "any")
+		}
 	}
-	return binding.Type + "<" + strings.Join(arguments, ", ") + ">"
+	return substituteTypeNames(constructor.ReturnType.Name, arguments)
+}
+
+func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, actual string, arguments map[string]string) {
+	for _, option := range splitTypeList(pattern, '|') {
+		if element, _, expectedArray := arrayType(option); expectedArray {
+			if literal, ok := expression.(*syntax.Array); ok {
+				for _, child := range literal.Elements {
+					r.inferRuntimeArgument(element, child, r.Types[child], arguments)
+				}
+			} else if from, _, actualArray := arrayType(actual); actualArray {
+				r.inferRuntimeArgument(element, nil, from, arguments)
+			}
+			return
+		}
+	}
+	if parts, expectedTuple := tupleElements(strings.TrimPrefix(pattern, "readonly ")); expectedTuple {
+		if literal, ok := expression.(*syntax.Array); ok && len(literal.Elements) == len(parts) {
+			for i, item := range literal.Elements {
+				r.inferRuntimeArgument(parts[i], item, r.Types[item], arguments)
+			}
+		} else if actualParts, actualTuple := tupleElements(strings.TrimPrefix(actual, "readonly ")); actualTuple && len(actualParts) == len(parts) {
+			for i, part := range actualParts {
+				r.inferRuntimeArgument(parts[i], nil, part, arguments)
+			}
+		}
+		return
+	}
+	if prior, parameter := arguments[pattern]; parameter && actual != "" {
+		switch {
+		case prior == "any" || actual == "any":
+			arguments[pattern] = "any"
+		case prior == "", r.expressionAssignable(nil, prior, actual):
+			arguments[pattern] = actual
+		case !r.expressionAssignable(nil, actual, prior):
+			arguments[pattern] = "any"
+		}
+	}
 }
 
 func declarationWord(text string) string {

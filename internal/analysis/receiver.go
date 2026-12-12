@@ -100,7 +100,6 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 						if constructor := binding.constructor; constructor != nil && len(node.Args) == 0 && len(node.TypeArguments) > len(constructor.TypeParameters) {
 							r.addIssue(callee, "MYL2000", "Expected at most %d type argument(s), but got %d", len(constructor.TypeParameters), len(node.TypeArguments))
 						}
-						valueType = runtimeConstructorType(binding, node.TypeArguments, len(node.Args), valueType, s)
 					}
 				}
 				if implicit, ok := r.implicitExtensions[binding]; ok {
@@ -134,6 +133,9 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 	}
 	r.validateLocalCall(node, s)
 	if r.ImplicitConstructors[node] {
+		if callee, ok := node.Callee.(*syntax.Identifier); ok {
+			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
+		}
 		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)
 	}
 	if callee, ok := node.Callee.(*syntax.Identifier); ok {

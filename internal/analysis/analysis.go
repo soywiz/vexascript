@@ -27,15 +27,16 @@ type Options struct {
 }
 
 type Binding struct {
-	Name        *syntax.Identifier
-	Declaration syntax.Node
-	Type        string
-	Kind        string
-	member      typeMember
-	declaredIn  *scope
-	overloaded  bool
-	methodOwner *syntax.Class
-	constructor *syntax.InterfaceMethod
+	Name             *syntax.Identifier
+	Declaration      syntax.Node
+	Type             string
+	Kind             string
+	member           typeMember
+	declaredIn       *scope
+	overloaded       bool
+	methodOwner      *syntax.Class
+	constructor      *syntax.InterfaceMethod
+	valueConstructor *syntax.InterfaceMethod
 }
 
 type Issue struct {
@@ -745,9 +746,6 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.call(node, s)
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
-		if callee, ok := node.Callee.(*syntax.Identifier); ok {
-			valueType = runtimeConstructorType(r.Bindings[callee], node.TypeArguments, len(node.Args), valueType, s)
-		}
 		if valueType == "Promise" {
 			resolved := "any"
 			if len(node.TypeArguments) > 0 {
@@ -757,6 +755,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 		for _, arg := range node.Args {
 			r.expression(arg, s)
+		}
+		if callee, ok := node.Callee.(*syntax.Identifier); ok {
+			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
 		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)
 	case *syntax.PropertyReference:

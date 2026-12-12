@@ -1,0 +1,11 @@
+fun sizes(a: ReadonlySet<int>, b: ReadonlyMap<string, int>): void {}
+val items = new Set(["wrong"])
+val index = new Map([["key", "wrong"]])
+sizes(items, index)
+fun requireMutable(values: Set<int>): void {}
+fun useReadOnly(values: ReadonlySet<int>): void {
+  requireMutable(values)
+}
+val wrongNumbers: readonly string[] = ["wrong"]
+val wrongSet = Set(wrongNumbers)
+sizes(wrongSet, index)

@@ -1,0 +1,16 @@
+@WORK@/negative.vx:4:7 - error MYL2008: Argument 1 of type 'Set<string>' is not assignable to parameter 'a' of type 'ReadonlySet<int>'
+4 sizes(items, index)
+        ~~~~~
+@WORK@/negative.vx:4:14 - error MYL2008: Argument 2 of type 'Map<string, string>' is not assignable to parameter 'b' of type 'ReadonlyMap<string, int>'
+4 sizes(items, index)
+               ~~~~~
+@WORK@/negative.vx:7:18 - error MYL2008: Argument 1 of type 'ReadonlySet<int>' is not assignable to parameter 'values' of type 'Set<int>'
+7   requireMutable(values)
+                   ~~~~~~
+@WORK@/negative.vx:11:7 - error MYL2008: Argument 1 of type 'Set<string>' is not assignable to parameter 'a' of type 'ReadonlySet<int>'
+11 sizes(wrongSet, index)
+         ~~~~~~~~
+@WORK@/negative.vx:11:17 - error MYL2008: Argument 2 of type 'Map<string, string>' is not assignable to parameter 'b' of type 'ReadonlyMap<string, int>'
+11 sizes(wrongSet, index)
+                   ~~~~~
+Compilation failed for @WORK@/negative.vx

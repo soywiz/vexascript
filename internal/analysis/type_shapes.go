@@ -207,8 +207,13 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 	if strings.ContainsRune(from, '<') && strings.ContainsRune(to, '<') {
 		base, arguments := typeReference(from)
 		target, expected := typeReference(to)
-		if base == target && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
-			if binding := standardGlobals().names[base]; binding != nil && binding.constructor != nil {
+		mutableToReadonly := (base == "Map" || base == "Set") && target == "Readonly"+base && r.Interfaces[target] == nil
+		if (base == target || mutableToReadonly) && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
+			binding := standardGlobals().names[base]
+			if binding == nil && (base == "ReadonlyMap" || base == "ReadonlySet") && r.Interfaces[base] == nil {
+				binding = standardGlobals().names[strings.TrimPrefix(base, "Readonly")]
+			}
+			if binding != nil && binding.constructor != nil {
 				for index, argument := range arguments {
 					if !r.expressionAssignable(nil, argument, expected[index]) {
 						return false
