@@ -48,7 +48,7 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
-The [local timing report](compilation-timings.md) compares TypeScript and Go side by side for the first compiler bundle with and without type checks, the Collections example and Hello World. On checked TypeScript inputs, both CLIs run the project's TypeScript compiler and emit JavaScript through their own frontend. CI publishes the same table in the job summary and the `self-host-timings` artifact. The example and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte. The self-hosting section reports the fixed-point checks separately.
+The [local timing report](compilation-timings.md) compares TypeScript and Go side by side for the first compiler bundle, the Collections example and Hello World. Each workload uses `--transpile-only` and measures the frontend analysis and JavaScript emission. CI publishes the same table in the job summary and the `self-host-timings` artifact. The example and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte. The self-hosting section reports the fixed-point checks separately.
 
 The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. CI requires the Go-generated compiler to rebuild itself, checks the regenerated output against the TypeScript fixed point, and compares the first Go bundle with the TypeScript bundle byte for byte.
 
