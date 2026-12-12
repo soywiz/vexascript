@@ -52,7 +52,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 		local.control = controlFlowContext{}
 		local.names["it"] = local.names["this"]
 	} else {
-		local = r.parameterScope(arrow.Parameters, local)
+		local = r.parameterScope(arrow.Parameters, local, false)
 		for _, parameter := range arrow.Parameters {
 			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
 				names = append(names, name.Name)

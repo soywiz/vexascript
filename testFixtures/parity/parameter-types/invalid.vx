@@ -1,0 +1,2 @@
+fun accept(value) => value
+fun collect(...values: string) {}

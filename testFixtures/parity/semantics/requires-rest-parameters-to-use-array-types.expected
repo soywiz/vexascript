@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Rest parameter 'a' must have an array type",
+    "line": 1,
+    "column": 12
+  },
+  {
+    "message": "Rest parameter 'values' must have an array type",
+    "line": 3,
+    "column": 23
+  }
+]

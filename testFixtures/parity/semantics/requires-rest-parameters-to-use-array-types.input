@@ -1,0 +1,5 @@
+declare class Console {
+  log(...a: any)
+}
+fun collect(...values: string) {
+}

@@ -205,6 +205,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		"renameProvider":          map[string]bool{"prepareProvider": true},
 		"signatureHelpProvider":   map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
 		"workspaceSymbolProvider": true,
+		"executeCommandProvider":  map[string][]string{"commands": {editor.RefreshDiagnosticsCommand}},
 	}
 	if s.referenceCodeLens {
 		capabilities["codeLensProvider"] = map[string]bool{"resolveProvider": false}
@@ -227,6 +228,21 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Reply(nil)
 	case "workspace/diagnostic":
 		return request.Reply(s.workspaceDiagnostics())
+	case "workspace/executeCommand":
+		var params struct{ Command string }
+		if err := json.Unmarshal(request.Params, &params); err != nil {
+			return request.Fail(-32602, err.Error())
+		}
+		if params.Command == editor.RefreshDiagnosticsCommand {
+			for _, uri := range s.documentURIs {
+				doc := s.docs[uri]
+				updated := editor.OpenWithImports(uri, doc.Source, s.openProgram)
+				if err := s.updateOpenDocument(uri, openDocument{updated, doc.version}); err != nil {
+					return request.Fail(-32603, err.Error())
+				}
+			}
+		}
+		return request.Reply(nil)
 	case "codeAction/resolve":
 		return request.Reply(request.Params)
 	case "vexa/autoAwaitDecorations":
@@ -290,6 +306,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...)
+		actions = append(actions, s.workspace().TypeActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.InterfaceMemberActions(params.Context.Diagnostics)...)
 		return request.Reply(append(actions, open.OverrideModifierActions(params.Context.Diagnostics)...))
 	case "textDocument/prepareCallHierarchy":

@@ -9,11 +9,17 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
+type CodeActionCommand struct {
+	Title   string `json:"title"`
+	Command string `json:"command"`
+}
+
 type CodeAction struct {
-	Title       string            `json:"title"`
-	Kind        string            `json:"kind"`
-	Edit        WorkspaceEdit     `json:"edit"`
-	Diagnostics []json.RawMessage `json:"diagnostics,omitempty"`
+	Title       string             `json:"title"`
+	Kind        string             `json:"kind"`
+	Edit        WorkspaceEdit      `json:"edit"`
+	Diagnostics []json.RawMessage  `json:"diagnostics,omitempty"`
+	Command     *CodeActionCommand `json:"command,omitempty"`
 }
 
 type ActionDiagnostic struct {

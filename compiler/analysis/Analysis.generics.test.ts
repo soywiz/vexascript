@@ -2000,14 +2000,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("requires rest parameters to use array types", () => {
-    const source = dedent`
-      declare class Console {
-        log(...a: any)
-      }
-      fun collect(...values: string) {
-      }
-    `;
+  it("requires rest parameters to use array types", async () => {
+    const source = await readSemanticFixtureSource("requires-rest-parameters-to-use-array-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

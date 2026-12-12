@@ -645,12 +645,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("reports parameters that omit an explicit type annotation", () => {
-    const source = dedent`
-      fun demo(props) {
-        return props
-      }
-    `;
+  it("reports parameters that omit an explicit type annotation", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-parameter-annotations");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);

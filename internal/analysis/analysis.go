@@ -425,7 +425,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				s.names["this"].member = typeMember{name: name, scope: s}
 			}
 		}
-		local := r.parameterScope(node.Parameters, s)
+		local := r.parameterScope(node.Parameters, s, true)
 		local.synchronous = node.Sync
 		binding := r.Bindings[node.Name]
 		if binding != nil && node.ReturnType == nil && !binding.overloaded {
@@ -576,15 +576,27 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 	}
 }
 
-func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *scope {
+func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, requireAnnotation bool) *scope {
 	local := parent.child()
 	local.functionDepth++
 	local.synchronous = false
 	local.returns = returnContract{}
 	local.control = controlFlowContext{}
 	for _, parameter := range parameters {
+		if !r.skipTypeChecks && requireAnnotation && !r.program.TypeScript && parameter.TypeAnnotation == nil && parameter.DefaultValue == nil {
+			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name != "this" {
+				r.addIssue(identifier, "MYL2023", "Parameter '%s' must declare an explicit type annotation", identifier.Name)
+			}
+		}
 		valueType := r.expression(parameter.DefaultValue, local)
-		r.bindPattern(parameter.Name, parameter, local, "parameter", local.annotationType(parameter.TypeAnnotation, valueType))
+		parameterType := local.annotationType(parameter.TypeAnnotation, valueType)
+		if !r.skipTypeChecks && parameter.Rest && parameter.TypeAnnotation != nil &&
+			(primitiveType(parameterType) != "" && parameterType != "unknown" || parameter.TypeAnnotation.Name == "any") {
+			if identifier, ok := parameter.Name.(*syntax.Identifier); ok {
+				r.addIssue(parameter.TypeAnnotation, "MYL2000", "Rest parameter '%s' must have an array type", identifier.Name)
+			}
+		}
+		r.bindPattern(parameter.Name, parameter, local, "parameter", parameterType)
 	}
 	return local
 }
@@ -740,7 +752,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
 	case *syntax.FunctionValue:
-		local := r.parameterScope(node.Parameters, s)
+		local := r.parameterScope(node.Parameters, s, false)
 		if node.Name != nil {
 			r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))
 		}
@@ -750,7 +762,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		r.trackScope(node.Body, local)
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
-		local := r.parameterScope(node.Parameters, s)
+		local := r.parameterScope(node.Parameters, s, false)
 		local.synchronous = node.Sync
 		r.trackScope(node.Body, local)
 		if body, ok := node.Body.(*syntax.Block); ok {

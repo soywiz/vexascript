@@ -72,6 +72,9 @@
   {"name": "lsp-interface-actions", "args": ["lsp", "--stdio"], "input": "lsp-interface-actions.input", "protocol": "lsp", "setup": [
     {"source": "interface-contracts/contracts.vx", "destination": "contracts.vx"}
   ]},
+  {"name": "lsp-type-actions", "args": ["lsp", "--stdio"], "input": "lsp-type-actions.input", "protocol": "lsp", "setup": [
+    {"source": "lsp-type-actions/model.vx", "destination": "model.vx"}
+  ]},
   {"name": "lsp-initialization-actions", "args": ["lsp", "--stdio"], "input": "lsp-initialization-actions.input", "protocol": "lsp"},
   {"name": "lsp-jsx-opening", "args": ["lsp", "--stdio"], "input": "lsp-jsx-opening.input", "protocol": "lsp", "setup": [
     {"source": "jsx-opening/tsconfig.json", "destination": "tsconfig.json"},
@@ -307,6 +310,9 @@
   ], "files": {"checked.mjs": "class-member-access-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-member-access-bundle.run.expected"}},
   {"name": "class-member-access-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-member-access/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "parameter-types-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "parameter-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "write-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "write-types/valid.vx", "destination": "valid.vx"}

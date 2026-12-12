@@ -228,7 +228,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
 			}
 			r.expression(method.ComputedKey, s)
-			methodScope := r.parameterScope(method.Parameters, local)
+			methodScope := r.parameterScope(method.Parameters, local, true)
 			methodScope.enclosingMethod = method
 			methodScope.synchronous = method.Sync
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator,
