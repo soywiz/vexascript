@@ -131,6 +131,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go import diagnostics use the module graph's declaration resolver in `internal/modulegraph/import_diagnostics.go`. `internal/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
+- Missing override modifiers are checked in `internal/analysis/overrides.go` and fixed by `internal/editor/override_actions.go`.
 - Import quick fixes use `compiler/lsp/importFixes.ts` and `internal/editor/import_actions.go`. They rank workspace declarations and generate the import edit.
 - The LSP servers share `compiler/lsp/jsx-block-completions.json` for JSX block snippets. Go handles the snippets and closing-tag suggestions in `internal/editor/jsx_completion.go`.
 - Go lists lexical symbols, named arguments and workspace imports in `internal/editor/symbol_completion.go`. It reads scope bindings from `internal/analysis/scope_bindings.go` and standard symbols from `compiler/lsp/standard-symbols.json`. After changing the default libraries, regenerate the standard symbols by running `scripts/generateLspStandardSymbols.ts` with tsx and `scripts/registerTextModuleLoader.cjs`.

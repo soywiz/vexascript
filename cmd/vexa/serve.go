@@ -66,10 +66,11 @@ func serve(args []string, out, errOut io.Writer) error {
 	return devserver.Listen(ctx, devserver.Options{
 		Root: root, Entry: input, Port: port, Mappings: mappings,
 		Bundle: func() (devserver.Bundle, error) {
-			graph, err := compileGraph(input, options["--no-type-check"] != "true", errOut)
+			graph, warnings, err := compileGraph(input, options["--no-type-check"] != "true", errOut)
 			if err != nil {
 				return devserver.Bundle{}, err
 			}
+			printWarnings(errOut, warnings)
 			return devserver.Bundle{Code: jsemit.Bundle(graph, false, compilerOptions(input, options)), Files: graph.Files()}, nil
 		},
 		OnListening: func(port int) {

@@ -91,7 +91,7 @@ func buildDirectory(root, output string, flags map[string]string, stdout, stderr
 	if isWithin(output, root) {
 		return fmt.Errorf("Build output directory must not contain the project root: %s", filepath.ToSlash(output))
 	}
-	graph, err := compileGraph(input, true, stderr)
+	graph, warnings, err := compileGraph(input, true, stderr)
 	if err != nil {
 		return compilationFailure(input, err)
 	}
@@ -130,6 +130,7 @@ func buildDirectory(root, output string, flags map[string]string, stdout, stderr
 		return err
 	}
 	_, err = fmt.Fprintf(stdout, "Built: %s -> %s\n", filepath.ToSlash(root), filepath.ToSlash(output))
+	printWarnings(stderr, warnings)
 	return err
 }
 

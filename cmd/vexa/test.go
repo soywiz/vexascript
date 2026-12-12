@@ -125,6 +125,7 @@ func runTests(args []string, out, errOut io.Writer) error {
 		if err := os.WriteFile(filename, []byte(code), 0o666); err != nil {
 			return err
 		}
+		printWarnings(errOut, file.warnings)
 	}
 	nodeArgs := append([]string{"--test"}, flags...)
 	command := exec.Command("node", append(nodeArgs, compiledFiles...)...)

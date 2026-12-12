@@ -45,6 +45,7 @@ type Issue struct {
 	Message string
 	Range   lexer.Range
 	Data    any
+	Warning bool
 }
 
 type Result struct {

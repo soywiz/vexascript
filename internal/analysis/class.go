@@ -218,4 +218,5 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		}
 	}
 	r.checkAbstractMembers(class, s)
+	r.checkMissingOverrides(class, s)
 }

@@ -1,0 +1,12 @@
+abstract class Test(val ms: number) {
+  abstract fun demo(a: int)
+}
+interface Sample {
+  fun lol2()
+}
+class Demo extends Test implements Sample {
+  fun lol2(): void {
+  }
+  fun demo(a: int): void {
+  }
+}

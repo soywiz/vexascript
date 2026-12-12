@@ -26,6 +26,7 @@ type compiled struct {
 	program  *syntax.Program
 	analysis *analysis.Result
 	phases   []phase
+	warnings []analysis.Issue
 }
 
 type phase struct {
@@ -96,17 +97,39 @@ func compileFile(path string, check bool, stderr io.Writer, sourcePrefix string)
 	if err != nil {
 		return nil, err
 	}
-	if check && file.printIssues(stderr) {
-		return nil, emittedDiagnostics{}
+	if check {
+		if file.printErrors(stderr) {
+			return nil, emittedDiagnostics{}
+		}
+		file.warnings = appendWarnings(file.warnings, file.analysis.Issues)
 	}
 	return file, nil
 }
 
-func (f *compiled) printIssues(stderr io.Writer) bool {
+func (f *compiled) printErrors(stderr io.Writer) bool {
+	hasErrors := false
 	for _, issue := range f.analysis.Issues {
-		f.printIssue(stderr, issue)
+		if !issue.Warning {
+			f.printIssue(stderr, issue)
+			hasErrors = true
+		}
 	}
-	return len(f.analysis.Issues) > 0
+	return hasErrors
+}
+
+func appendWarnings(warnings, issues []analysis.Issue) []analysis.Issue {
+	for _, issue := range issues {
+		if issue.Warning {
+			warnings = append(warnings, issue)
+		}
+	}
+	return warnings
+}
+
+func printWarnings(stderr io.Writer, warnings []analysis.Issue) {
+	for _, issue := range warnings {
+		fmt.Fprintf(stderr, "warning: %s at %d:%d\n", issue.Message, issue.Range.Start.Line+1, issue.Range.Start.Column+1)
+	}
 }
 
 func (f *compiled) printIssue(stderr io.Writer, issue analysis.Issue) {
@@ -196,7 +219,11 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return compilationFailure(input, err)
 	}
-	return writeCompiledFile(file, output, compilerOptions(input, options), start, stdout)
+	if err := writeCompiledFile(file, output, compilerOptions(input, options), start, stdout); err != nil {
+		return err
+	}
+	printWarnings(stderr, file.warnings)
+	return nil
 }
 
 func compilationFailure(input string, err error) error {
@@ -214,7 +241,7 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	if err := ensureRuntimeDependencies(input, stdout, stderr); err != nil {
 		return err
 	}
-	graph, err := compileGraph(input, check, stderr)
+	graph, warnings, err := compileGraph(input, check, stderr)
 	if err != nil {
 		return compilationFailure(input, err)
 	}
@@ -224,14 +251,15 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 		return err
 	}
 	_, err = fmt.Fprintf(stdout, "Bundled: %s -> %s\n", filepath.ToSlash(input), filepath.ToSlash(output))
+	printWarnings(stderr, warnings)
 	return err
 }
 
-func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, error) {
+func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
 	return compileGraphWithOptions(input, check, modulegraph.Options{}, stderr)
 }
 
-func compileGraphWithOptions(input string, check bool, options modulegraph.Options, stderr io.Writer) (*modulegraph.Graph, error) {
+func compileGraphWithOptions(input string, check bool, options modulegraph.Options, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
 	externalCheck := startTypeScriptCheck(input, check)
 	var parseDiagnostics bytes.Buffer
 	diagnostics := stderr
@@ -252,31 +280,33 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	}
 	if externalCheck != nil {
 		if result := <-externalCheck; result.err != nil {
-			return nil, result.err
+			return nil, nil, result.err
 		}
 		check = false
 		if _, writeError := parseDiagnostics.WriteTo(stderr); writeError != nil {
-			return nil, writeError
+			return nil, nil, writeError
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var warnings []analysis.Issue
 	if check {
-		hasIssues := false
+		hasErrors := false
 		for _, module := range graph.Modules {
 			file := sources[module.Path]
 			if file == nil {
 				continue
 			}
 			file.analysis = module.Analysis
-			hasIssues = file.printIssues(stderr) || hasIssues
+			hasErrors = file.printErrors(stderr) || hasErrors
+			warnings = appendWarnings(warnings, file.analysis.Issues)
 		}
-		if hasIssues {
-			return nil, emittedDiagnostics{}
+		if hasErrors {
+			return nil, nil, emittedDiagnostics{}
 		}
 	}
-	return graph, nil
+	return graph, warnings, nil
 }
 
 func writeCompiledFile(file *compiled, output string, options jsemit.Options, started time.Time, stdout io.Writer) error {
@@ -329,7 +359,7 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	if err := ensureRuntimeDependencies(path, stdout, stderr); err != nil {
 		return err
 	}
-	graph, err := compileGraphWithOptions(path, true, modulegraph.Options{NodeExternals: !deno}, stderr)
+	graph, warnings, err := compileGraphWithOptions(path, true, modulegraph.Options{NodeExternals: !deno}, stderr)
 	if err != nil {
 		return err
 	}
@@ -349,5 +379,9 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 		command = exec.Command("deno", "run", "-A", js.Name())
 	}
 	command.Stdin, command.Stdout, command.Stderr = stdin, stdout, stderr
-	return command.Run()
+	if err := command.Run(); err != nil {
+		return err
+	}
+	printWarnings(stderr, warnings)
+	return nil
 }

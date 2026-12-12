@@ -288,7 +288,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		actions := open.CodeActions(params.Range.Start)
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
-		return request.Reply(append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...))
+		actions = append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...)
+		return request.Reply(append(actions, open.OverrideModifierActions(params.Context.Diagnostics)...))
 	case "textDocument/prepareCallHierarchy":
 		return request.Reply(open.PrepareCallHierarchy(params.Position))
 	case "textDocument/codeLens":

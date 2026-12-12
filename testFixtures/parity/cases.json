@@ -66,6 +66,9 @@
   {"name": "lsp-abstract-actions", "args": ["lsp", "--stdio"], "input": "lsp-abstract-actions.input", "protocol": "lsp", "setup": [
     {"source": "abstract-actions", "destination": "."}
   ]},
+  {"name": "lsp-override-actions", "args": ["lsp", "--stdio"], "input": "lsp-override-actions.input", "protocol": "lsp", "setup": [
+    {"source": "override-modifiers/contracts.vx", "destination": "contracts.vx"}
+  ]},
   {"name": "lsp-import-actions", "args": ["lsp", "--stdio"], "input": "lsp-import-actions.input", "protocol": "lsp", "setup": [
     {"source": "import-actions/models.vx", "destination": "models.vx"},
     {"source": "import-actions/alternate.vx", "destination": "alternate.vx"}
@@ -279,6 +282,9 @@
   {"name": "abstract-classes-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "abstract-classes/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "override-modifiers-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "override-modifiers/main.vx", "destination": "main.vx"}
+  ], "stderrExpected": "override-modifiers-bundle.stderr.expected", "files": {"checked.mjs": "override-modifiers-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "override-modifiers-bundle.run.expected"}},
   {"name": "constructor-arguments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "constructor-arguments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "constructor-arguments-bundle.run.expected"}},

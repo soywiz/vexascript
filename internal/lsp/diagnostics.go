@@ -38,8 +38,12 @@ type workspaceDiagnosticReport struct {
 
 func issueDiagnostics(items []diagnostic, issues []analysis.Issue) []diagnostic {
 	for _, issue := range issues {
+		severity := 1
+		if issue.Warning {
+			severity = 2
+		}
 		items = append(items, diagnostic{
-			Range: editor.FromSourceRange(issue.Range), Severity: 1, Source: "vexa-sema",
+			Range: editor.FromSourceRange(issue.Range), Severity: severity, Source: "vexa-sema",
 			Code: issue.Code, Message: issue.Message, Data: issue.Data,
 		})
 	}

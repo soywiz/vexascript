@@ -1788,21 +1788,9 @@ describe("Analysis", () => {
       );
     });
 
-    it("requires 'override' on members that implement a project interface or abstract base", () => {
-      const missing = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo(a: int)
-        }
-        interface Sample {
-          fun lol2()
-        }
-        class Demo extends Test implements Sample {
-          fun lol2(): void {
-          }
-          fun demo(a: int): void {
-          }
-        }
-      `)
+    it("requires 'override' on members that implement a project interface or abstract base", async () => {
+      const source = await readSemanticFixtureSource("requires-override-on-members-that-implement-a-project-interface-or-abstract-base");
+      const missing = issuesFor(source)
         .filter((issue) => issue.code === "MISSING_OVERRIDE_MODIFIER")
         .map((issue) => issue.message);
       expect(missing).toContain(
