@@ -198,7 +198,7 @@ func (e emitter) assetLiteral(asset modulegraph.Asset) string {
 func (e emitter) runtimeExportNames(node syntax.Node) []string {
 	switch n := node.(type) {
 	case *syntax.Variable:
-		if n.Delegate != nil {
+		if n.Declared || n.Delegate != nil {
 			return nil
 		}
 		if n.ReceiverType != nil {

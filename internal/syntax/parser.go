@@ -139,6 +139,12 @@ func (p *parser) statement() Node {
 		return p.namespaceStatement()
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement()
+	case p.is("declare") && (p.tokenAfterIs("let") || p.tokenAfterIs("var") || p.tokenAfterIs("const")):
+		p.advance()
+		node := p.variable(start)
+		node.Declared = true
+		p.endStatement()
+		return node
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
 		node := p.variable(start)
 		p.endStatement()
@@ -246,7 +252,11 @@ func (p *parser) variable(start lexer.Position) *Variable {
 	} else if p.take("by") {
 		delegate = p.expression(1)
 	}
-	return &Variable{p.location(VariableStatement, start), kind, name, delegate, receiver, arguments, parameters, annotation, value}
+	return &Variable{
+		Base: p.location(VariableStatement, start), DeclarationKind: kind, Name: name, Delegate: delegate,
+		ReceiverType: receiver, ReceiverTypeArguments: arguments, TypeParameters: parameters,
+		TypeAnnotation: annotation, Initializer: value,
+	}
 }
 
 func (p *parser) endStatement() {

@@ -86,6 +86,9 @@
     {"source": "checked-typescript/invalid.input.ts", "destination": "invalid.ts"}
   ], "exitCode": 1},
   {"name": "typescript-entry-bundle", "args": ["bundle", "mixed-modules/count.ts", "--transpile-only", "--platform", "node", "--out", "count.mjs"], "setup": ["mixed-modules"], "files": {"count.mjs": "typescript-entry-bundle.output.expected"}},
+  {"name": "ambient-declarations-bundle", "args": ["bundle", "vexa-ambient-declarations.ts", "--transpile-only", "--platform", "node", "--out", "ambient.mjs"], "setup": [
+    {"source": "parser/typescript-declarations.ts.input", "destination": "vexa-ambient-declarations.ts"}
+  ], "files": {"ambient.mjs": "ambient-declarations-bundle.output.expected"}, "execute": {"file": "ambient.mjs", "expected": "ambient-declarations-bundle.run.expected"}},
   {"name": "typescript-bootstrap-ast", "args": ["ast", "typescript-bootstrap/src/main.ts"]},
   {"name": "typescript-bootstrap-bundle", "args": ["bundle", "typescript-bootstrap/src/main.ts", "--transpile-only", "--platform", "node", "--out", "compiler.mjs"], "setup": ["typescript-bootstrap"], "files": {"compiler.mjs": "typescript-bootstrap-bundle.output.expected"}, "execute": {"file": "compiler.mjs", "expected": "typescript-bootstrap-bundle.run.expected"}},
   {"name": "type-flow-ast", "args": ["ast", "type-flow.input.ts"]},

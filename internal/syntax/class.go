@@ -256,7 +256,8 @@ func (p *parser) classMember(declared bool) Node {
 	start := p.position()
 	modifiers := p.modifiers()
 	kind := p.declarationKind()
-	if p.is("func") || p.is("fun") || p.is("fn") || p.is("function") {
+	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
+		(p.is("func") || p.is("fun") || p.is("fn") || p.is("function")) {
 		kind = p.advance().Value.String()
 	}
 	generator := p.take("*")
@@ -280,7 +281,7 @@ func (p *parser) classMember(declared bool) Node {
 		}
 		name = &Identifier{p.location(IdentifierKind, keyStart), label}
 	} else {
-		name, operator = p.overloadedName(p.identifier())
+		name, operator = p.overloadedName(p.propertyName())
 	}
 	optional := p.take("?")
 	var typeParameters []*TypeParameter

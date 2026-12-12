@@ -251,6 +251,7 @@ type Variable struct {
 	Base
 	DeclarationKind       string           `json:"declarationKind"`
 	Name                  Node             `json:"name"`
+	Declared              bool             `json:"declared,omitempty"`
 	Delegate              Node             `json:"delegate,omitempty"`
 	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
 	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`

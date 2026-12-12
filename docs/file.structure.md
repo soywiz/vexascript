@@ -129,6 +129,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go semantic token classification and delta encoding for full and range LSP requests live in `internal/editor/semantic_tokens.go`.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.
 - Go named import formatting uses declaration spans in `internal/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
+- Shared parser inputs and AST snapshots live in `testFixtures/parity/parser/`. The TypeScript and Go parser tests infer the parser mode from each fixture's source extension.
 - Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
 - Native module resolution in `internal/modulegraph/` uses `packages.go` for installed packages and the pnpm virtual store, and `node_builtins.go` for Node builtin modules.
 - Go support status and local verification live in `docs/go-port.md`. `scripts/selfHostCi.ts` records the TypeScript and native Go bootstrap attempts, the independent seed built by `cmd/vexa-esbuild-bootstrap/`, and the side-by-side transpile-only timings for the first compiler bundle, the Collections example and Hello World. The default CLI check for TypeScript source is implemented in `cmd/vexa/typescript_check.go`. `cli/parityFiles.ts` stages the files used by the shared CLI fixtures.

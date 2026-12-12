@@ -33,6 +33,8 @@ type InterfaceMethod struct {
 	TypeParameters  []*TypeParameter `json:"typeParameters,omitempty"`
 	Optional        bool             `json:"optional,omitempty"`
 	DeclarationKind string           `json:"declarationKind,omitempty"`
+	Computed        bool             `json:"computed,omitempty"`
+	ComputedKey     Node             `json:"computedKey,omitempty"`
 }
 
 func (p *parser) typeAlias(start lexer.Position) *TypeAlias {
@@ -64,8 +66,12 @@ func (p *parser) interfaceStatement(start lexer.Position) *Interface {
 	if p.take("{") {
 		for !p.take("}") {
 			if !p.take(";") {
-				node.Members = append(node.Members, p.interfaceMember())
-				p.endStatement()
+				if member := p.interfaceMember(); member != nil {
+					node.Members = append(node.Members, member)
+				}
+				if !p.take(",") {
+					p.endStatement()
+				}
 			}
 		}
 	} else if p.typeScript {
@@ -90,16 +96,34 @@ func (p *parser) interfaceMember() Node {
 			Parameters: parameters, ReturnType: returnType, TypeParameters: typeParameters,
 		}
 	}
-	if p.is("readonly") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier {
+	if p.is("readonly") && !p.tokenAfterIs(":") && !p.tokenAfterIs("?") && !p.tokenAfterIs("(") {
 		p.advance()
 	}
 	variableKind := p.declarationKind()
 	var functionKind string
-	if p.is("fun") || p.is("fn") || p.is("func") || p.is("function") {
+	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
+		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function")) {
 		functionKind = p.advance().Value.String()
 	}
 	start := p.position()
-	name := p.identifier()
+	var name *Identifier
+	var key Node
+	if p.take("[") {
+		indexStart := p.index - 1
+		if p.tokenAfterIs(":") {
+			p.identifier()
+			p.expect(":")
+			indexType := p.typeText()
+			p.expect("]")
+			name = &Identifier{p.location(IdentifierKind, start), "[" + indexType + "]"}
+		} else {
+			key = p.expression(1)
+			p.expect("]")
+			name = &Identifier{p.location(IdentifierKind, start), compactTypeText(p.tokens[indexStart:p.index])}
+		}
+	} else {
+		name = p.propertyName()
+	}
 	optional := p.take("?")
 	var parameters []*TypeParameter
 	if p.take("<") {
@@ -108,9 +132,26 @@ func (p *parser) interfaceMember() Node {
 	if p.is("(") {
 		values := p.parameters()
 		returnType := p.returnAnnotation()
-		return &InterfaceMethod{p.location(InterfaceMethodMember, start), name, values, returnType, parameters, optional, functionKind}
+		return &InterfaceMethod{
+			Base: p.location(InterfaceMethodMember, start), Name: name, Parameters: values, ReturnType: returnType,
+			TypeParameters: parameters, Optional: optional, DeclarationKind: functionKind, Computed: key != nil, ComputedKey: key,
+		}
 	}
 	p.expect(":")
 	annotation := p.typeAnnotation()
+	if key != nil {
+		return nil
+	}
 	return &InterfaceProperty{p.location(InterfacePropertyMember, start), name, annotation, variableKind, optional}
+}
+
+func (p *parser) propertyName() *Identifier {
+	token := p.peek()
+	switch token.Kind {
+	case lexer.String, lexer.Number:
+		p.advance()
+		return &Identifier{p.location(IdentifierKind, token.Range.Start), compactTypeText([]lexer.Token{token})}
+	default:
+		return p.identifier()
+	}
 }

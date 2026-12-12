@@ -225,12 +225,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 func (p *parser) taggedTemplate(tag Node, start lexer.Position, template *lexer.Template) *Call {
 	args := make([]Node, 0, len(template.ArgumentOffsets))
 	for _, offset := range template.ArgumentOffsets {
-		for p.position().Offset < offset || p.position().Offset == offset && !p.is("(") {
-			p.advance()
-		}
-		if p.position().Offset != offset || !p.is("(") {
-			p.fail("Expected template interpolation")
-		}
+		p.moveToTemplateArgument(offset)
 		args = append(args, p.primary())
 	}
 	for p.position().Offset < template.End.Offset {
@@ -239,6 +234,15 @@ func (p *parser) taggedTemplate(tag Node, start lexer.Position, template *lexer.
 	return &Call{
 		Base:   Base{Kind: CallExpression, Range: lexer.Range{Start: start, End: template.End}},
 		Callee: tag, Args: args, TemplateParts: template.Parts,
+	}
+}
+
+func (p *parser) moveToTemplateArgument(offset int) {
+	for p.position().Offset < offset || p.position().Offset == offset && !p.is("(") {
+		p.advance()
+	}
+	if p.position().Offset != offset || !p.is("(") {
+		p.fail("Expected template interpolation")
 	}
 }
 

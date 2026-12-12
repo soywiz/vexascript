@@ -535,6 +535,9 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.Import:
 		return e.importCode(n, false, e.options.RewriteImports)
 	case *syntax.Variable:
+		if n.Declared {
+			return ""
+		}
 		if n.Delegate != nil {
 			return "const __$delegate_" + e.binding(n.Name) + " = " + e.expression(n.Delegate, 0) + ";"
 		}

@@ -54,11 +54,16 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 	switch {
 	case p.take("readonly"):
 		return "readonly " + p.typeTextWithConditional(conditional)
+	case p.take("unique"):
+		return "unique " + p.typeTextWithConditional(conditional)
 	case p.take("keyof"):
 		return "keyof " + p.typeTextWithConditional(conditional)
 	case p.is("infer") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
 		p.advance()
 		text = "infer " + p.identifier().Name
+		if p.take("extends") {
+			text += " extends " + p.typeTextWithConditional(false)
+		}
 	case p.take("{"):
 		text = p.objectType()
 	case p.take("typeof"):
@@ -71,7 +76,14 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 	case p.take("["):
 		entries := make([]string, 0)
 		for !p.take("]") {
-			entry := p.typeText()
+			entry := ""
+			if p.take("...") {
+				entry = "..."
+			}
+			entry += p.typeText()
+			if p.take("?") {
+				entry += "?"
+			}
 			if p.take(":") {
 				entry += ": " + p.typeText()
 			}
@@ -82,6 +94,8 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 			}
 		}
 		text = "[" + strings.Join(entries, ", ") + "]"
+	case p.peek().Template != nil && len(p.peek().Template.ArgumentOffsets) > 0:
+		text = p.templateType(p.peek().Template)
 	case p.peek().Kind == lexer.String || p.peek().Kind == lexer.Number:
 		token := p.advance()
 		text = token.Value.String()
@@ -89,6 +103,8 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 			escaped, _ := token.Value.MarshalJSON()
 			text = string(escaped)
 		}
+	case p.is("new") && (p.tokenAfterIs("(") || p.tokenAfterIs("<")), p.is("abstract") && p.tokenAfterIs("new"):
+		return p.constructType()
 	case p.take("("):
 		after := p.afterParentheses(p.index - 1)
 		if after >= 0 {
@@ -137,6 +153,50 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 		return text + " extends " + constraint + " ? " + consequent + " : " + p.typeText()
 	}
 	return text
+}
+
+func (p *parser) templateType(template *lexer.Template) string {
+	var text strings.Builder
+	text.WriteByte('`')
+	for i, offset := range template.ArgumentOffsets {
+		p.moveToTemplateArgument(offset)
+		p.expect("(")
+		text.WriteString(template.Parts[i].String())
+		text.WriteString("${")
+		text.WriteString(p.typeText())
+		p.expect(")")
+		text.WriteByte('}')
+	}
+	for p.position().Offset < template.End.Offset {
+		p.advance()
+	}
+	text.WriteString(template.Parts[len(template.Parts)-1].String())
+	text.WriteByte('`')
+	return text.String()
+}
+
+func (p *parser) constructType() string {
+	prefix := ""
+	if p.take("abstract") {
+		prefix = "abstract "
+	}
+	p.expect("new")
+	prefix += "new"
+	if p.take("<") {
+		start := p.index - 1
+		p.typeParameters()
+		prefix += compactTypeText(p.tokens[start:p.index])
+	}
+	open := p.index
+	p.expect("(")
+	after := p.afterParentheses(open)
+	if after < 0 {
+		p.fail("Expected ')' to close function type annotation")
+	}
+	parameters := compactTypeText(p.tokens[p.index : after-1])
+	p.index = after
+	p.expect("=>")
+	return prefix + " (" + parameters + ") => " + p.typeText()
 }
 
 func (p *parser) typeQueryOperand() string {
@@ -238,16 +298,19 @@ func (p *parser) objectTypeMember() string {
 	}
 
 	var name string
+	computed := false
+	nameStart := p.index
 	if p.take("[") {
-		parameter := p.identifier().Name
+		parameter := p.typeText()
 		if p.take("in") {
 			name = parameter + " in " + p.typeText()
 			if p.take("as") {
 				name += " as " + p.typeText()
 			}
-		} else {
-			p.expect(":")
+		} else if p.take(":") {
 			name = parameter + ": " + p.typeText()
+		} else {
+			computed = true
 		}
 		p.expect("]")
 		name = "[" + name + "]"
@@ -281,7 +344,11 @@ func (p *parser) objectTypeMember() string {
 		p.index = after
 	}
 	p.expect(":")
-	return prefix + name + ": " + p.typeText()
+	annotation := p.typeText()
+	if computed {
+		return strings.TrimSpace(prefix) + compactTypeText(p.tokens[nameStart:p.index])
+	}
+	return prefix + name + ": " + annotation
 }
 
 type TypeParameter struct {
@@ -289,12 +356,18 @@ type TypeParameter struct {
 	Name        *Identifier `json:"name"`
 	Constraint  *Identifier `json:"constraint,omitempty"`
 	DefaultType *Identifier `json:"defaultType,omitempty"`
+	Const       bool        `json:"isConst,omitempty"`
 }
 
 func (p *parser) typeParameters() []*TypeParameter {
 	var parameters []*TypeParameter
 	for {
 		start := p.position()
+		isConst := false
+		for p.typeScript && (p.is("const") || p.is("in") || p.is("out")) {
+			isConst = isConst || p.is("const")
+			p.advance()
+		}
 		name := p.identifier()
 		var constraint, defaultType *Identifier
 		if p.take("extends") {
@@ -307,7 +380,7 @@ func (p *parser) typeParameters() []*TypeParameter {
 			typeName := p.typeText()
 			defaultType = &Identifier{p.location(IdentifierKind, typeStart), typeName}
 		}
-		parameters = append(parameters, &TypeParameter{p.location(TypeParameterKind, start), name, constraint, defaultType})
+		parameters = append(parameters, &TypeParameter{p.location(TypeParameterKind, start), name, constraint, defaultType, isConst})
 		if !p.take(",") {
 			p.expectTypeClose()
 			return parameters
