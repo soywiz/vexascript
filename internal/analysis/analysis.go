@@ -292,7 +292,7 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 		}
 	case *syntax.BindingItem:
 		r.expression(n.Initializer, s)
-		r.bindPattern(n.Name, declaration, s, kind, valueType)
+		r.bindPattern(n.Name, declaration, s, kind, typeName(n.TypeAnnotation, valueType))
 	}
 }
 
@@ -479,14 +479,44 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 				valueType = "any"
 			}
 		}
+	case *syntax.JSX:
+		if node.Reference != nil {
+			r.expression(node.Reference, s)
+		}
+		for _, attribute := range node.Attributes {
+			r.expression(attribute, s)
+		}
+		for _, child := range node.Children {
+			r.expression(child, s)
+		}
+	case *syntax.Fragment:
+		for _, child := range node.Children {
+			r.expression(child, s)
+		}
+	case *syntax.JSXContainer:
+		r.expression(node.Expression, s)
+	case *syntax.JSXAttribute:
+		r.expression(node.Value, s)
 	case *syntax.Object:
 		for _, property := range node.Properties {
-			if property.Computed {
-				r.expression(property.Key, s)
-			}
-			r.expression(property.Value, s)
+			r.expression(property, s)
 		}
 		valueType = "object"
+	case *syntax.ObjectEntry:
+		if node.Computed {
+			r.expression(node.Key, s)
+		}
+		valueType = r.expression(node.Value, s)
+	case *syntax.ObjectSpread:
+		valueType = r.expression(node.Argument, s)
+	case *syntax.NonNull:
+		valueType = strings.TrimSuffix(r.expression(node.Expression, s), "?")
+	case *syntax.Conditional:
+		r.expression(node.Test, s)
+		thenType := r.expression(node.Consequent, s)
+		if r.expression(node.Alternate, s) == thenType {
+			valueType = thenType
+		}
 	case *syntax.Comma:
 		for _, child := range node.Expressions {
 			valueType = r.expression(child, s)

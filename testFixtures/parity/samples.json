@@ -1,5 +1,6 @@
 [
   "json-text-import",
+  "jsx-blocks",
   "preact",
   "react",
   "react-query",

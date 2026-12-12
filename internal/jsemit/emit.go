@@ -14,10 +14,9 @@ import (
 type emitter struct {
 	types               map[syntax.Node]string
 	generated           *int
-	rewriteImports      bool
+	options             Options
 	constructors        map[*syntax.Call]bool
 	receiverNames       map[*syntax.Identifier]bool
-	conservative        bool
 	enumReferences      map[*syntax.Identifier]string
 	enumMembers         map[string][]string
 	bindings            map[*syntax.Identifier]*analysis.Binding
@@ -30,9 +29,15 @@ type emitter struct {
 	receiverLabels      map[*syntax.ReceiverLabel]string
 }
 
-func newEmitter(result *analysis.Result) emitter {
+func newEmitter(result *analysis.Result, options Options) emitter {
+	if options.JSXFactory == "" {
+		options.JSXFactory = "React.createElement"
+	}
+	if options.JSXFragmentFactory == "" {
+		options.JSXFragmentFactory = "React.Fragment"
+	}
 	return emitter{
-		types: result.Types, generated: new(int),
+		types: result.Types, generated: new(int), options: options,
 		constructors: result.ImplicitConstructors, receiverNames: result.ReceiverNames,
 		enumReferences:      result.EnumReferences,
 		enumMembers:         result.EnumMembers,
@@ -52,14 +57,14 @@ type Output struct {
 }
 
 type Options struct {
-	RewriteImports bool
-	Conservative   bool
+	RewriteImports     bool
+	Conservative       bool
+	JSXFactory         string
+	JSXFragmentFactory string
 }
 
 func Emit(program *syntax.Program, result *analysis.Result, options Options) Output {
-	e := newEmitter(result)
-	e.rewriteImports = options.RewriteImports
-	e.conservative = options.Conservative
+	e := newEmitter(result, options)
 	var segments []string
 	var lines []int
 	for _, statement := range program.Body {
@@ -149,20 +154,36 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		return "((" + temp + ") => " + condition + ")(" + e.expression(n.Left, 0) + ")"
 	case *syntax.Match:
 		return e.match(n)
-	case *syntax.Object:
-		properties := make([]string, len(n.Properties))
-		for i, entry := range n.Properties {
-			if entry.Shorthand {
-				properties[i] = entry.Key.(*syntax.Identifier).Name
-				continue
-			}
-			key := e.expression(entry.Key, 0)
-			if entry.Computed {
-				key = "[" + key + "]"
-			}
-			properties[i] = key + ": " + e.expression(entry.Value, 0)
+	case *syntax.JSX:
+		tag := quoted(n.TagName)
+		if n.Reference != nil {
+			tag = e.expression(n.Reference, 0)
 		}
-		return "{" + strings.Join(properties, ", ") + "}"
+		return e.jsxCall(tag, e.jsxProperties(n.Attributes), n.Children)
+	case *syntax.Fragment:
+		return e.jsxCall(e.options.JSXFragmentFactory, "null", n.Children)
+	case *syntax.JSXContainer:
+		return e.expression(n.Expression, parent)
+	case *syntax.JSXText:
+		return quoted(n.Value)
+	case *syntax.Object:
+		return "{" + e.arguments(n.Properties) + "}"
+	case *syntax.ObjectEntry:
+		if n.Shorthand {
+			return n.Key.(*syntax.Identifier).Name
+		}
+		key := e.expression(n.Key, 0)
+		if n.Computed {
+			key = "[" + key + "]"
+		}
+		return key + ": " + e.expression(n.Value, 0)
+	case *syntax.ObjectSpread:
+		return "..." + e.expression(n.Argument, 1)
+	case *syntax.NonNull:
+		return e.expression(n.Expression, parent)
+	case *syntax.Conditional:
+		text := e.expression(n.Test, 2) + " ? " + e.expression(n.Consequent, 1) + " : " + e.expression(n.Alternate, 1)
+		return wrap(text, 1, parent)
 	case *syntax.RegExp:
 		return "/" + n.Pattern + "/" + n.Flags
 	case syntax.Base:
@@ -361,6 +382,9 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 	names := make([]string, len(parameters))
 	for i, param := range parameters {
 		names[i] = e.binding(param.Name)
+		if param.Rest {
+			names[i] = "..." + names[i]
+		}
 		if param.DefaultValue != nil {
 			names[i] += " = " + e.expression(param.DefaultValue, 0)
 		}
@@ -377,7 +401,7 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.Class:
 		return e.class(n)
 	case *syntax.Import:
-		return e.importCode(n, false, e.rewriteImports)
+		return e.importCode(n, false, e.options.RewriteImports)
 	case *syntax.Variable:
 		if n.Delegate != nil {
 			return "const __$delegate_" + e.binding(n.Name) + " = " + e.expression(n.Delegate, 0) + ";"
@@ -438,7 +462,7 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.ForEach:
 		body := e.statement(n.Body)
 		identifier, single := n.Iterator.(*syntax.Identifier)
-		if interval, ok := n.Iterable.(*syntax.Range); ok && single && n.IterationKind == "of" && !e.conservative {
+		if interval, ok := n.Iterable.(*syntax.Range); ok && single && n.IterationKind == "of" && !e.options.Conservative {
 			iterator := identifier.Name
 			comparison := "<="
 			if interval.Exclusive {

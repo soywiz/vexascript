@@ -57,6 +57,9 @@ func (p *parser) typeText() string {
 		p.expect("]")
 		text += "[]"
 	}
+	if !p.typeScript && p.take("?") {
+		text += "?"
+	}
 	if p.is("|") || p.is("&") {
 		text += " " + p.advance().Value.String() + " " + p.typeText()
 	}

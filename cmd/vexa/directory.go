@@ -17,8 +17,53 @@ import (
 type projectConfig struct {
 	Entrypoint      string
 	OutDir          string
-	CompilerOptions struct{ OutDir string }
+	CompilerOptions projectCompilerOptions
 	ServeMappings   json.RawMessage
+}
+
+type projectCompilerOptions struct {
+	OutDir             string
+	JSXFactory         *string
+	JSXFragmentFactory *string
+}
+
+func nearestCompilerOptions(root, filename string) projectCompilerOptions {
+	for {
+		data, err := os.ReadFile(filepath.Join(root, filename))
+		if err == nil {
+			var config *projectConfig
+			if json.Unmarshal(data, &config) == nil && config != nil {
+				return config.CompilerOptions
+			}
+		}
+		parent := filepath.Dir(root)
+		if parent == root {
+			return projectCompilerOptions{}
+		}
+		root = parent
+	}
+}
+
+func compilerOptions(input string, flags map[string]string) jsemit.Options {
+	root := filepath.Dir(input)
+	vexa := nearestCompilerOptions(root, "vexascript.json")
+	ts := nearestCompilerOptions(root, "tsconfig.json")
+	jsxOption := func(flag string, values ...*string) string {
+		if option := flags[flag]; option != "" {
+			return option
+		}
+		for _, option := range values {
+			if option != nil {
+				return *option
+			}
+		}
+		return ""
+	}
+	return jsemit.Options{
+		Conservative:       flags["--target"] == "conservative",
+		JSXFactory:         jsxOption("--jsx-factory", vexa.JSXFactory, ts.JSXFactory),
+		JSXFragmentFactory: jsxOption("--jsx-fragment-factory", vexa.JSXFragmentFactory, ts.JSXFragmentFactory),
+	}
 }
 
 func readProject(root string) (projectConfig, error) {
@@ -37,7 +82,7 @@ func readProject(root string) (projectConfig, error) {
 	return project, nil
 }
 
-func buildDirectory(root, output string, conservative bool, stdout, stderr io.Writer) error {
+func buildDirectory(root, output string, flags map[string]string, stdout, stderr io.Writer) error {
 	project, err := readProject(root)
 	if err != nil {
 		return err
@@ -97,7 +142,7 @@ func buildDirectory(root, output string, conservative bool, stdout, stderr io.Wr
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(stage, bundleName), []byte(jsemit.Bundle(graph, false, conservative)), 0o666); err != nil {
+	if err := os.WriteFile(filepath.Join(stage, bundleName), []byte(jsemit.Bundle(graph, false, compilerOptions(input, flags))), 0o666); err != nil {
 		return err
 	}
 	if err := replaceDirectory(stage, output); err != nil {

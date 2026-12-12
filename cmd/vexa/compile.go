@@ -148,7 +148,7 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if info, err := os.Stat(input); err == nil && info.IsDir() {
-		return buildDirectory(input, options["--out"], options["--target"] == "conservative", stdout, stderr)
+		return buildDirectory(input, options["--out"], options, stdout, stderr)
 	}
 	output := options["--out"]
 	if output == "" {
@@ -167,7 +167,7 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return compilationFailure(input, err)
 	}
-	return writeCompiledFile(file, output, options["--target"] == "conservative", start, stdout)
+	return writeCompiledFile(file, output, compilerOptions(input, options), start, stdout)
 }
 
 func compilationFailure(input string, err error) error {
@@ -182,6 +182,7 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	if platform != "browser" && platform != "node" {
 		return fmt.Errorf("Unsupported bundle platform %q. Supported platforms: browser, node", platform)
 	}
+	emit := compilerOptions(input, options)
 	switch strings.ToLower(filepath.Ext(input)) {
 	case ".ts", ".tsx":
 		if check {
@@ -189,7 +190,7 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 		}
 		if err := jsbundle.Build(jsbundle.Options{
 			Input: input, Output: output, Platform: platform,
-			JSXFactory: options["--jsx-factory"], JSXFragment: options["--jsx-fragment-factory"],
+			JSXFactory: emit.JSXFactory, JSXFragment: emit.JSXFragmentFactory,
 		}); err != nil {
 			return err
 		}
@@ -198,7 +199,7 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 		if err != nil {
 			return compilationFailure(input, err)
 		}
-		code := jsemit.Bundle(graph, platform == "node", options["--target"] == "conservative")
+		code := jsemit.Bundle(graph, platform == "node", emit)
 		if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
 			return err
 		}
@@ -235,9 +236,10 @@ func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Grap
 	return graph, nil
 }
 
-func writeCompiledFile(file *compiled, output string, conservative bool, started time.Time, stdout io.Writer) error {
+func writeCompiledFile(file *compiled, output string, options jsemit.Options, started time.Time, stdout io.Writer) error {
 	start := time.Now()
-	emitted := jsemit.Emit(file.program, file.analysis, jsemit.Options{RewriteImports: true, Conservative: conservative})
+	options.RewriteImports = true
+	emitted := jsemit.Emit(file.program, file.analysis, options)
 	sourceMap, err := emitted.SourceMap(filepath.Base(file.path), filepath.Base(output), file.source)
 	if err != nil {
 		return err
@@ -290,7 +292,7 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	}
 	defer os.Remove(js.Name())
 	deno := options["--deno"] == "true"
-	code := jsemit.Bundle(graph, !deno, options["--target"] == "conservative")
+	code := jsemit.Bundle(graph, !deno, compilerOptions(path, options))
 	_, writeErr := io.WriteString(js, code+"\n//# sourceURL="+filepath.ToSlash(path))
 	closeErr := js.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {

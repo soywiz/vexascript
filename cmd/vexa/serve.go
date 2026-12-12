@@ -67,7 +67,7 @@ func serve(args []string, out, errOut io.Writer) error {
 			if err != nil {
 				return devserver.Bundle{}, err
 			}
-			return devserver.Bundle{Code: jsemit.Bundle(graph, false, options["--target"] == "conservative"), Files: graph.Files()}, nil
+			return devserver.Bundle{Code: jsemit.Bundle(graph, false, compilerOptions(input, options)), Files: graph.Files()}, nil
 		},
 		OnListening: func(port int) {
 			url := fmt.Sprintf("http://localhost:%d", port)

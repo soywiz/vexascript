@@ -1,0 +1,1 @@
+{"version":3,"file":"view.js","sources":["view.vx"],"sourcesContent":["const props = { shade: \"blue\" }\nconst UI = { Title: 1 }\nconst view = <>\n  <article data-kind=\"test\" hidden {...props}>\n    Header\n    <UI.Title size={2} />\n    {/* comment */}\n    {1 + 2}\n  </article>\n</>\n"],"names":[],"mappings":"AAAA;AACA;AACA"}

@@ -91,6 +91,18 @@ func (p *parser) expression(minimum int) Node {
 	return left
 }
 
+type NonNull struct {
+	Base
+	Expression Node `json:"expression"`
+}
+
+type Conditional struct {
+	Base
+	Test       Node `json:"test"`
+	Consequent Node `json:"consequent"`
+	Alternate  Node `json:"alternate"`
+}
+
 func (p *parser) postfix(left Node, start lexer.Position) Node {
 	for !p.startsMatchArm() {
 		optional := p.take("?.")
@@ -102,6 +114,9 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			property := p.expression(1)
 			p.expect("]")
 			left = &Member{p.location(MemberExpression, start), left, property, true, optional}
+		case p.is("!") && p.position().Line == left.Location().End.Line:
+			p.advance()
+			left = &NonNull{p.location(NonNullExpression, start), left}
 		case p.take("::"):
 			property := p.identifier()
 			left = &PropertyReference{p.location(PropertyReferenceExpression, start), left, property}
@@ -181,6 +196,8 @@ func (p *parser) primary() Node {
 		return p.array(start)
 	case p.take("if"):
 		return p.ifExpression(start)
+	case p.jsxEnabled && p.take("<"):
+		return p.jsx(start)
 	case p.take("match"):
 		return p.match(start)
 	}

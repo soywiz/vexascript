@@ -28,6 +28,8 @@ const (
 	BinaryExpression                 Kind = 17
 	RangeExpression                  Kind = 18
 	AssignmentExpression             Kind = 20
+	ConditionalExpression            Kind = 21
+	NonNullExpression                Kind = 24
 	MemberExpression                 Kind = 25
 	PropertyReferenceExpression      Kind = 26
 	CallExpression                   Kind = 27
@@ -39,6 +41,7 @@ const (
 	ArrayHole                        Kind = 36
 	ArrayLiteral                     Kind = 37
 	ObjectProperty                   Kind = 38
+	ObjectSpreadProperty             Kind = 39
 	ObjectLiteral                    Kind = 40
 	ImportSpecifier                  Kind = 41
 	ExportStatement                  Kind = 43
@@ -66,6 +69,12 @@ const (
 	ReturnStatement                  Kind = 80
 	ContinueStatement                Kind = 83
 	BreakStatement                   Kind = 84
+	JSXElement                       Kind = 87
+	JSXFragment                      Kind = 88
+	JSXAttributeKind                 Kind = 89
+	JSXSpreadAttribute               Kind = 90
+	JSXExpressionContainer           Kind = 91
+	JSXTextKind                      Kind = 92
 	ProgramKind                      Kind = 93
 	ArrayComprehension               Kind = 94
 	MatchExpression                  Kind = 95
@@ -195,6 +204,8 @@ type Parameter struct {
 	Name           Node        `json:"name"`
 	AccessModifier string      `json:"accessModifier,omitempty"`
 	Readonly       bool        `json:"isReadonly,omitempty"`
+	Rest           bool        `json:"rest,omitempty"`
+	Optional       bool        `json:"optional,omitempty"`
 }
 
 type Function struct {

@@ -39,11 +39,12 @@ type ObjectBinding struct {
 
 type BindingItem struct {
 	Base
-	Name         Node `json:"name"`
-	PropertyName Node `json:"propertyName,omitempty"`
-	Shorthand    bool `json:"shorthand,omitempty"`
-	Rest         bool `json:"rest,omitempty"`
-	Initializer  Node `json:"initializer,omitempty"`
+	Name           Node        `json:"name"`
+	PropertyName   Node        `json:"propertyName,omitempty"`
+	TypeAnnotation *Identifier `json:"typeAnnotation,omitempty"`
+	Shorthand      bool        `json:"shorthand,omitempty"`
+	Rest           bool        `json:"rest,omitempty"`
+	Initializer    Node        `json:"initializer,omitempty"`
 }
 
 func (p *parser) iterator() Node {
@@ -97,7 +98,7 @@ func (p *parser) bindingItem(start lexer.Position, object bool) *BindingItem {
 		} else {
 			property = p.identifier()
 		}
-		if p.take("::") || p.take(":") {
+		if p.take("::") || p.typeScript && p.take(":") {
 			name = p.binding()
 		} else {
 			if _, ok := property.(*Identifier); !ok {
@@ -108,11 +109,15 @@ func (p *parser) bindingItem(start lexer.Position, object bool) *BindingItem {
 	} else {
 		name = p.binding()
 	}
+	var annotation *Identifier
+	if !p.typeScript && !rest {
+		annotation = p.annotation()
+	}
 	var initializer Node
 	if p.take("=") {
 		initializer = p.expression(1)
 	}
-	return &BindingItem{p.location(BindingElement, start), name, property, shorthand, rest, initializer}
+	return &BindingItem{p.location(BindingElement, start), name, property, annotation, shorthand, rest, initializer}
 }
 
 func BindingIdentifiers(node Node) []*Identifier {

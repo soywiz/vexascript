@@ -234,19 +234,6 @@ describe("CLI", () => {
       .rejects.toThrow("TypeScript semantic analysis failed");
   });
 
-  it("build command uses JSX factories from vexascript.json", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-"));
-    const input = join(dir, "input-jsx.vx");
-    const output = join(dir, "output-jsx.js");
-    await writeFile(join(dir, "vexascript.json"), JSON.stringify({ compilerOptions: { jsxFactory: "h", jsxFragmentFactory: "Fragment" } }), "utf8");
-    await writeFile(input, "const view = <><span>hi</span></>", "utf8");
-
-    await runCli(["node", "vexa", "build", input, "--out", output]);
-
-    const outputCode = await readFile(output, "utf8");
-    expect(outputCode).toContain('h(Fragment, null, h("span", null, "hi"))');
-  });
-
   it("build command creates an ESM bundle inlining VexaScript, JavaScript, and node_modules dependencies", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vexa-cli-bundle-"));
     const input = join(dir, "main.vx");

@@ -18,10 +18,12 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 type parser struct {
-	tokens   []lexer.Token
-	index    int
-	depth    int
-	armDepth int
+	tokens     []lexer.Token
+	index      int
+	depth      int
+	armDepth   int
+	jsxEnabled bool
+	typeScript bool
 }
 
 func Parse(source string, options lexer.Options) (program *Program, err error) {
@@ -38,7 +40,7 @@ func Parse(source string, options lexer.Options) (program *Program, err error) {
 			}
 		}
 	}()
-	p := parser{tokens: tokens}
+	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript}
 	start := p.position()
 	body := make([]Node, 0)
 	for p.peek().Kind != lexer.EndOfFile {
@@ -275,13 +277,15 @@ func (p *parser) parameters() []*Parameter {
 	for !p.take(")") {
 		parameterStart := p.position()
 		modifiers := p.modifiers()
+		rest := p.take("...")
 		parameterName := p.binding()
+		optional := p.take("?")
 		declaredType := p.annotation()
 		var defaultValue Node
 		if p.take("=") {
 			defaultValue = p.expression(1)
 		}
-		parameters = append(parameters, &Parameter{p.location(FunctionParameter, parameterStart), declaredType, defaultValue, parameterName, modifiers.access, modifiers.readonly})
+		parameters = append(parameters, &Parameter{p.location(FunctionParameter, parameterStart), declaredType, defaultValue, parameterName, modifiers.access, modifiers.readonly, rest, optional})
 		if !p.take(",") {
 			p.expect(")")
 			break

@@ -10,7 +10,7 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-func Bundle(graph *modulegraph.Graph, nodePlatform, conservative bool) string {
+func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) string {
 	var out strings.Builder
 	external := "__vexaMissingExternal"
 	if nodePlatform {
@@ -33,7 +33,7 @@ func Bundle(graph *modulegraph.Graph, nodePlatform, conservative bool) string {
 		if index > 0 {
 			out.WriteString(",\n")
 		}
-		code, names := moduleCode(module, conservative)
+		code, names := moduleCode(module, options)
 		if module == graph.Entry {
 			exported = names
 		}
@@ -106,9 +106,8 @@ func writeExports(out *strings.Builder, names []string) {
 	}
 }
 
-func moduleCode(module *modulegraph.Module, conservative bool) (string, []string) {
-	e := newEmitter(module.Analysis)
-	e.conservative = conservative
+func moduleCode(module *modulegraph.Module, options Options) (string, []string) {
+	e := newEmitter(module.Analysis, options)
 	e.importedExtensions = module.ImportedExtensions
 	var body, exported, implicit []string
 	for _, statement := range module.Program.Body {
