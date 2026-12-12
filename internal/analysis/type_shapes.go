@@ -186,13 +186,17 @@ func (r *Result) annotatedAssignable(expression syntax.Node, resolved string, so
 }
 
 func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string, source, target *scope) bool {
+	return r.expressionAssignableGuarded(expression, from, to, source, target, nil)
+}
+
+func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to string, source, target *scope, records map[recordComparison]bool) bool {
 	if from == to || from == "never" {
 		return true
 	}
 	if strings.ContainsRune(from, '|') {
 		if sources := splitTypeList(from, '|'); len(sources) > 1 {
 			for _, member := range sources {
-				if !r.expressionAssignableIn(nil, member, to, source, target) {
+				if !r.expressionAssignableGuarded(nil, member, to, source, target, records) {
 					return false
 				}
 			}
@@ -204,7 +208,7 @@ func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string,
 	}
 	if alternatives := splitTypeList(to, '|'); len(alternatives) > 1 {
 		for _, alternative := range alternatives {
-			if r.expressionAssignableIn(expression, from, alternative, source, target) {
+			if r.expressionAssignableGuarded(expression, from, alternative, source, target, records) {
 				return true
 			}
 		}
@@ -212,11 +216,23 @@ func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string,
 	}
 	if parts := splitTypeList(to, '&'); len(parts) > 1 {
 		for _, part := range parts {
-			if !r.expressionAssignableIn(expression, from, part, source, target) {
+			if !r.expressionAssignableGuarded(expression, from, part, source, target, records) {
 				return false
 			}
 		}
 		return true
+	}
+	targetMember := typeMember{name: to, scope: target}
+	if record, known := recordTypeOf(targetMember); known {
+		if conditional, ok := expression.(*syntax.Conditional); ok {
+			return r.recordValueAssignable(r.inferenceType(conditional.Consequent, source), targetMember, records) &&
+				r.recordValueAssignable(r.inferenceType(conditional.Alternate, source), targetMember, records)
+		}
+		actual := typeMember{name: from, scope: source}
+		if member := r.typeMembers[expression]; member.shape != nil {
+			actual.shape = member.shape
+		}
+		return r.assignableToRecord(actual, targetMember, record, records)
 	}
 	if strings.ContainsRune(from, '<') && strings.ContainsRune(to, '<') {
 		base, arguments := typeReference(from)
@@ -229,7 +245,7 @@ func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string,
 			}
 			if binding != nil && binding.constructor != nil {
 				for index, argument := range arguments {
-					if !r.expressionAssignableIn(nil, argument, expected[index], source, target) {
+					if !r.expressionAssignableGuarded(nil, argument, expected[index], source, target, records) {
 						return false
 					}
 				}
@@ -258,7 +274,7 @@ func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string,
 			if !homogeneous {
 				elementType = expected[i]
 			}
-			if !r.expressionAssignableIn(element, r.Types[element], elementType, source, target) {
+			if !r.expressionAssignableGuarded(element, r.Types[element], elementType, source, target, records) {
 				return false
 			}
 		}

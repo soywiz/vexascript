@@ -90,6 +90,7 @@ type scope struct {
 	parent            *scope
 	names             map[string]*Binding
 	narrowed          map[*Binding]string
+	narrowedMembers   map[flowReference]string
 	classDeclarations map[string]*syntax.Class
 	aliases           map[string]typeAlias
 	arguments         map[string]typeMember
@@ -369,6 +370,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
 			target := (typeMember{name: node.TypeAnnotation.Name, scope: s}).comparisonType()
 			if !r.annotatedAssignable(node.Initializer, inferred, s, target) {
+				inferred, chosen := r.recordDiagnosticLabels(node.Initializer, inferred, chosen, target.scope)
 				r.assignmentMismatch(node, inferred, chosen)
 			}
 		}
@@ -825,6 +827,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				valueType = enumType
 			}
 		}
+		if narrowed := s.memberNarrowing(r.flowReference(node)); narrowed != "" {
+			valueType = narrowed
+			if member := r.typeMembers[node]; member.scope != nil {
+				member.name = narrowed
+				r.typeMembers[node] = member
+			}
+		}
 	case *syntax.Is:
 		r.expression(node.Left, s)
 		if node.Right.Kind == syntax.PatternType {
@@ -874,6 +883,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.expression(property, s)
 		}
 		valueType = "object"
+		if shape := r.inferenceType(node, s); shape.scope != nil {
+			r.typeMembers[node] = shape
+		}
 	case *syntax.ObjectEntry:
 		if node.Computed {
 			r.expression(node.Key, s)

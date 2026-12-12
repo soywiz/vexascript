@@ -157,6 +157,11 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if shape, mapped := member.scope.mappedShape(member.name, seen); mapped {
 		return shape.at(index)
 	}
+	if record, known := recordTypeOf(member); known && record.open {
+		if _, err := strconv.Unquote(index); index == "string" || err == nil {
+			return record.value, true
+		}
+	}
 	if text, exists := indexedMember(member.name, index); exists {
 		return typeMember{name: text, scope: member.scope}, true
 	}

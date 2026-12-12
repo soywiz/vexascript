@@ -1,0 +1,13 @@
+@WORK@/negative.vx:4:46 - error MYL2008: Argument 1 of type 'string?' is not assignable to parameter 'text' of type 'string'
+4   if (parcel.note !== undefined) return show(other.note)
+                                               ~~~~~
+@WORK@/negative.vx:4:46 - error MYL2000: Nested type mismatch: expression 'other ... note' is 'string?' but expected 'string'
+4   if (parcel.note !== undefined) return show(other.note)
+                                               ~~~~~
+@WORK@/negative.vx:5:15 - error MYL2008: Argument 1 of type 'undefined' is not assignable to parameter 'text' of type 'string'
+5   return show(parcel.note)
+                ~~~~~~
+@WORK@/negative.vx:5:15 - error MYL2000: Nested type mismatch: expression 'parcel ... note' is 'undefined' but expected 'string'
+5   return show(parcel.note)
+                ~~~~~~
+Compilation failed for @WORK@/negative.vx

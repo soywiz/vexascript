@@ -6,6 +6,47 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
+type flowReference struct {
+	binding *Binding
+	path    string
+}
+
+func (r *Result) flowReference(expression syntax.Node) flowReference {
+	switch node := expression.(type) {
+	case *syntax.Identifier:
+		return flowReference{binding: r.Bindings[node]}
+	case *syntax.Member:
+		if property, ok := node.Property.(*syntax.Identifier); ok && !node.Computed && !node.Optional {
+			reference := r.flowReference(node.Object)
+			if reference.binding != nil {
+				reference.path += "." + property.Name
+				return reference
+			}
+		}
+	case *syntax.NonNull:
+		return r.flowReference(node.Expression)
+	case *syntax.Assertion:
+		return r.flowReference(node.Expression)
+	}
+	return flowReference{}
+}
+
+func (s *scope) memberNarrowing(reference flowReference) string {
+	for current := s; current != nil; current = current.parent {
+		if selected, exists := current.narrowedMembers[reference]; exists {
+			return selected
+		}
+	}
+	return ""
+}
+
+func (s *scope) setMemberNarrowing(reference flowReference, narrowed string) {
+	if s.narrowedMembers == nil {
+		s.narrowedMembers = make(map[flowReference]string)
+	}
+	s.narrowedMembers[reference] = narrowed
+}
+
 func (s *scope) bindingType(binding *Binding) string {
 	for current := s; current != nil; current = current.parent {
 		if narrowed := current.narrowed[binding]; narrowed != "" {
@@ -27,9 +68,9 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 		if condition.Operator == "!" {
 			r.narrowCondition(condition.Argument, target, !truthy)
 		}
-	case *syntax.Identifier:
+	case *syntax.Identifier, *syntax.Member:
 		if truthy {
-			target.narrowBinding(r.Bindings[condition], func(member string) bool {
+			r.narrowReference(condition, target, func(member string) bool {
 				return member != "null" && member != "undefined" && member != "void"
 			})
 		}
@@ -50,16 +91,34 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			}
 		case "==", "===", "!=", "!==":
 			matches := truthy != (condition.Operator == "!=" || condition.Operator == "!==")
-			name, _ := condition.Left.(*syntax.Identifier)
+			expression := condition.Left
 			checked := r.Types[condition.Right]
 			if checked != "null" && checked != "undefined" {
-				name, _ = condition.Right.(*syntax.Identifier)
+				expression = condition.Right
 				checked = r.Types[condition.Left]
 			}
-			if name != nil && (checked == "null" || checked == "undefined") {
-				target.narrowBinding(r.Bindings[name], func(member string) bool { return (member == checked) == matches })
+			if checked == "null" || checked == "undefined" {
+				r.narrowReference(expression, target, func(member string) bool { return (member == checked) == matches })
 			}
 		}
+	}
+}
+
+func (r *Result) narrowReference(expression syntax.Node, target *scope, keep func(string) bool) {
+	reference := r.flowReference(expression)
+	if reference.binding == nil {
+		return
+	}
+	if reference.path == "" {
+		target.narrowBinding(reference.binding, keep)
+		return
+	}
+	prior := target.memberNarrowing(reference)
+	if prior == "" {
+		prior = r.Types[expression]
+	}
+	if selected := flowSelection(prior, keep); selected != "" {
+		target.setMemberNarrowing(reference, selected)
 	}
 }
 
@@ -97,10 +156,18 @@ func (s *scope) narrowBinding(binding *Binding, keep func(string) bool) {
 	if binding == nil {
 		return
 	}
-	prior := s.bindingType(binding)
+	if narrowed := flowSelection(s.bindingType(binding), keep); narrowed != "" {
+		s.narrowBindingTo(binding, narrowed)
+	}
+}
+
+func flowSelection(prior string, keep func(string) bool) string {
 	members := splitTypeList(prior, '|')
+	if member, optional := strings.CutSuffix(prior, "?"); len(members) == 1 && optional {
+		members = []string{member, "undefined"}
+	}
 	if len(members) < 2 {
-		return
+		return ""
 	}
 	var retained []string
 	for _, member := range members {
@@ -109,13 +176,13 @@ func (s *scope) narrowBinding(binding *Binding, keep func(string) bool) {
 		}
 	}
 	if len(members) == len(retained) {
-		return
+		return ""
 	}
 	selected := strings.Join(retained, " | ")
 	if selected == "" {
 		selected = "never"
 	}
-	s.narrowBindingTo(binding, selected)
+	return selected
 }
 
 func (s *scope) narrowBindingTo(binding *Binding, selected string) {

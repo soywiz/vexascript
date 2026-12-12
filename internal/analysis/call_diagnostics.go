@@ -191,6 +191,7 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	if dependsOnLiteral(expected) {
 		actual = argumentLiteralName(argument, actual)
 	}
+	actual, expected = r.recordDiagnosticLabels(argument, actual, expected, target.scope)
 	actual = optionalTypeLabel(actual)
 	if parameter.Optional {
 		alternatives := splitTypeList(expected, '|')

@@ -122,8 +122,23 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 	case *syntax.NamedArgument:
 		return r.inferenceType(argument.Value, caller)
 	case *syntax.Object:
+		if inferred := r.typeMembers[argument]; inferred.scope != nil {
+			return inferred
+		}
 		fields := make([]typeField, 0, len(argument.Properties))
 		for _, property := range argument.Properties {
+			if spread, ok := property.(*syntax.ObjectSpread); ok {
+				member := r.inferenceType(spread.Argument, caller)
+				if len(argument.Properties) == 1 {
+					if record, known := recordTypeOf(member.comparisonType()); known && record.open {
+						return member
+					}
+				}
+				if shape, known := member.record(make(map[aliasReference]bool)); known {
+					fields = append(fields, shape.fields...)
+					continue
+				}
+			}
 			field, ok := property.(*syntax.ObjectEntry)
 			if !ok || field.Computed {
 				return r.expressionType(argument, caller)

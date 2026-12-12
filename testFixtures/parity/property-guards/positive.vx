@@ -1,0 +1,12 @@
+class Parcel(val note: string?, val quantity: number?)
+fun show(text: string): string => text
+fun twice(n: number): number => n * 2
+fun label(parcel: Parcel): string {
+  if (parcel.note === undefined) return "missing"
+  return show(parcel.note)
+}
+fun quantity(parcel: Parcel): number {
+  if (parcel.quantity != undefined && parcel.quantity >= 0) return twice(parcel.quantity)
+  return 0
+}
+console.log(label(Parcel("ready", 4)), quantity(Parcel("ready", 4)))

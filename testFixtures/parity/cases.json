@@ -290,6 +290,18 @@
   {"name": "flow-guards-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "record-assignments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "record-assignments/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "record-assignments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "record-assignments-bundle.run.expected"}},
+  {"name": "record-assignments-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "record-assignments/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "property-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "property-guards/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "property-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "property-guards-bundle.run.expected"}},
+  {"name": "property-guards-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "property-guards/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "instance-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "instance-guards/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "instance-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "instance-guards-bundle.run.expected"}},

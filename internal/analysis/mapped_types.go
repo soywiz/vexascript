@@ -46,6 +46,13 @@ func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool)
 		}
 		return shape, true
 	}
+	if record, known := recordTypeOf(member); known && !record.open {
+		shape := &typeShape{}
+		for _, key := range record.keys {
+			shape.fields = append(shape.fields, typeField{name: key, member: record.value})
+		}
+		return shape, true
+	}
 	if shape, known := member.scope.mappedShape(member.name, seen); known {
 		return shape, true
 	}
