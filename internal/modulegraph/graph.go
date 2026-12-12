@@ -297,6 +297,7 @@ func (g *Graph) Analyze() {
 		if module.Program == nil {
 			continue
 		}
+		sources.values[module.Program] = declarationValues{}
 		fromPath := make(map[string]*Module, len(module.Dependencies))
 		for _, dependency := range module.Dependencies {
 			fromPath[dependency.Specifier] = dependency.Module
@@ -319,7 +320,7 @@ func (g *Graph) Analyze() {
 			if target == nil {
 				available = nodeFunctionTypes(module.Path, decl.Path())
 			} else {
-				available = sources.values[target.Program]
+				available = sources.values[target.Program].local
 			}
 			sources.addImports(module.Path, baseURL, decl, imports, types)
 			for _, specifier := range decl.Specifiers {
@@ -336,11 +337,10 @@ func (g *Graph) Analyze() {
 			}
 		}
 		module.ImportedExtensions = extensions
-		sources.values[module.Program] = nil
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types,
 		})
-		sources.values[module.Program] = module.Analysis.ExportTypes(module.Program)
+		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}
 	}
 }
 

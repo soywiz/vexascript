@@ -90,7 +90,7 @@ Shared parser cases cover statement separators after blocks, leading brackets on
 
 Go evaluates `typeof` queries of named values and their typed properties, indexed access in tuples and structural object types, and conditional aliases that test a structural constraint. The shared type-query cases compare successful emission, execution and diagnostics for the evaluated types.
 
-Imported aliases can query values defined in their source modules. Go analyzes type-only modules on demand and keeps them outside the runtime bundle. The shared fixture infers a property type through a generic call in a type-only dependency and compares the resulting diagnostics and output.
+Imported aliases can query local and imported values in their source modules. Go analyzes type-only modules and their dependencies on demand and keeps them outside the runtime bundle. The shared fixture infers a property type from a transitive dependency, applies the same generic alias twice with distinct arguments, and compares the resulting diagnostics and output.
 
 Indexed access and structural conditional constraints follow local and imported interface properties, including inherited properties and generic defaults. A shared package fixture verifies chained access through a generic interface and compares the resulting diagnostics and bundle.
 

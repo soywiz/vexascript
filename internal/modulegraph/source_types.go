@@ -13,13 +13,25 @@ import (
 
 type declarationSources struct {
 	programs map[string]*syntax.Program
-	values   map[*syntax.Program]map[string]analysis.ImportedType
+	values   map[*syntax.Program]declarationValues
+}
+
+type declarationValues struct {
+	local    map[string]analysis.ImportedType
+	imported map[string]analysis.ImportedType
+}
+
+func (values declarationValues) lookup(name string) analysis.ImportedType {
+	if value, found := values.local[name]; found {
+		return value
+	}
+	return values.imported[name]
 }
 
 func newDeclarationSources() *declarationSources {
 	return &declarationSources{
 		programs: make(map[string]*syntax.Program),
-		values:   make(map[*syntax.Program]map[string]analysis.ImportedType),
+		values:   make(map[*syntax.Program]declarationValues),
 	}
 }
 
@@ -79,6 +91,13 @@ func (sources *declarationSources) addImports(path, baseURL string, decl *syntax
 		if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
 			types[name.BoundName().Name] = declared
 		}
+		if !packageImport && strings.EqualFold(filepath.Ext(entry), ".vx") && !decl.TypeOnly && !name.TypeOnly {
+			if program := sources.program(entry); program != nil {
+				if imported, known := sources.valueTypes(entry, program).local[name.Imported.Name]; known {
+					values[name.BoundName().Name] = imported
+				}
+			}
+		}
 		if node, ok := found.node.(*syntax.Class); ok && packageImport {
 			if !decl.TypeOnly && !name.TypeOnly && !found.typeOnly && isPublicClass(node) &&
 				node.Name.Name == name.Imported.Name && node.Name.Name == name.BoundName().Name {
@@ -103,7 +122,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 				return sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
 			},
 			LookupValueType: func(name string) analysis.ImportedType {
-				return sources.valueTypes(found.path, found.program)[name]
+				return sources.valueTypes(found.path, found.program).lookup(name)
 			},
 		}
 	}
@@ -127,16 +146,16 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 	return program
 }
 
-func (sources *declarationSources) valueTypes(path string, program *syntax.Program) map[string]analysis.ImportedType {
+func (sources *declarationSources) valueTypes(path string, program *syntax.Program) declarationValues {
 	if values, known := sources.values[program]; known {
 		return values
 	}
 	// Type-only modules are absent from the runtime graph. Analyze them on demand
 	// and mark the in-progress entry before following any type queries they make.
-	sources.values[program] = nil
+	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
 	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types})
-	sources.values[program] = result.ExportTypes(program)
+	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values}
 	return sources.values[program]
 }
 

@@ -1,4 +1,4 @@
-fun keep<T>(item: T): T => item
-const record = keep({ progress: 7 })
-export type Progress = typeof record.progress
+import { record } from "./record.vx"
+type Identity<T> = T
+export type Progress = Identity<Identity<typeof record.progress>>
 console.log("the type-only module must not execute")

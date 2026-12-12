@@ -98,7 +98,44 @@ func (s *scope) setAlias(name string, alias typeAlias) {
 	s.aliases[name] = alias
 }
 
-type aliasReference = syntax.Node
+type aliasReference struct {
+	definition syntax.Node
+	arguments  string
+}
+
+func (alias typeAlias) reference(instance *scope) aliasReference {
+	var arguments []string
+	names := make(map[typeMember]string)
+	for _, parameter := range alias.parameters {
+		argument, _ := instance.typeParameter(parameter.Name.Name)
+		arguments = append(arguments, argument.boundName(names))
+	}
+	return aliasReference{definition: alias.definition, arguments: strings.Join(arguments, "\x00")}
+}
+
+func (member typeMember) boundName(names map[typeMember]string) string {
+	if name, found := names[member]; found {
+		return name
+	}
+	name := rewriteTypeNames(member.name, func(name string) (string, bool) {
+		argument, found := member.scope.typeParameter(name)
+		if !found {
+			return "", false
+		}
+		return argument.boundName(names), true
+	})
+	// An invalid recursive alias can grow its type argument on each visit.
+	// Bound the key length as well as the number of active specializations.
+	const maxAliasKeyLength = 4096
+	name = name[:min(len(name), maxAliasKeyLength)]
+	names[member] = name
+	return name
+}
+
+func (reference aliasReference) active(seen map[aliasReference]bool) bool {
+	const maxAliasDepth = 64
+	return seen[reference] || len(seen) >= maxAliasDepth
+}
 
 func (s *scope) resolveType(name string) string {
 	return s.resolveAlias(name, make(map[aliasReference]bool))
@@ -148,21 +185,27 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		if !exists {
 			continue
 		}
-		reference := alias.definition
-		if seen[reference] {
-			return "any"
-		}
 		origin, valid := alias.specialize(s, args, seen)
 		if !valid {
 			continue
 		}
 		if alias.object != nil && len(alias.parameters) > 0 {
-			return s.substituteArguments(name, seen)
+			break
+		}
+		reference := alias.reference(origin)
+		if reference.active(seen) {
+			return "any"
 		}
 		seen[reference] = true
 		resolved := origin.resolveAlias(alias.target, seen)
 		delete(seen, reference)
 		return resolved
+	}
+	if len(args) > 0 {
+		for i, argument := range args {
+			args[i] = s.resolveAlias(argument, seen)
+		}
+		return base + "<" + strings.Join(args, ", ") + ">"
 	}
 	return s.substituteArguments(name, seen)
 }

@@ -99,15 +99,16 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		if !exists {
 			continue
 		}
-		if seen[alias.definition] {
-			return typeMember{}, false
-		}
 		origin, valid := alias.specialize(member.scope, args, seen)
 		if !valid {
 			continue
 		}
-		seen[alias.definition] = true
-		defer delete(seen, alias.definition)
+		reference := alias.reference(origin)
+		if reference.active(seen) {
+			return typeMember{}, false
+		}
+		seen[reference] = true
+		defer delete(seen, reference)
 		if alias.object != nil {
 			return alias.interfaceMember(index, origin, seen)
 		}
@@ -304,7 +305,7 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 		for key, expected := range fields {
 			actual, exists := source.at(strconv.Quote(key), seen)
 			if !exists {
-				return false, source.scope.knownStructure(source.name) || primitiveType(source.name) != ""
+				return false, source.knownStructure(seen) || primitiveType(source.scope.resolveAlias(source.name, seen)) != ""
 			}
 			matches, known := s.extendsType(actual, s.resolveAlias(expected, seen), seen, active)
 			if !matches && known {
@@ -325,17 +326,24 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 	return false, false
 }
 
-func (s *scope) knownStructure(name string) bool {
-	if _, shape := objectTypeFields(name); shape {
+func (member typeMember) knownStructure(seen map[aliasReference]bool) bool {
+	if argument, exists := member.scope.typeParameter(member.name); exists {
+		return argument.knownStructure(seen)
+	}
+	if _, shape := objectTypeFields(member.name); shape {
 		return true
 	}
-	base, _ := typeReference(name)
-	for current := s; current != nil; current = current.parent {
+	base, _ := typeReference(member.name)
+	for current := member.scope; current != nil; current = current.parent {
 		if alias, exists := current.aliasAt(base); exists {
-			return alias.object != nil
+			if alias.object != nil {
+				return true
+			}
+			break
 		}
 	}
-	return false
+	_, shape := objectTypeFields(member.scope.resolveAlias(member.name, seen))
+	return shape
 }
 
 func primitiveType(name string) string {
