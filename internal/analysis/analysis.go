@@ -330,6 +330,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.While:
 		r.expression(node.Condition, s)
 		r.statement(node.Body, s)
+	case *syntax.DoWhile:
+		r.statement(node.Body, s)
+		r.expression(node.Condition, s)
 	case *syntax.ForEach:
 		local := r.iterationScope(node.Iterator, node.Iterable, s)
 		r.statement(node.Body, local)

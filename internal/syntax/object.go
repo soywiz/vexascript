@@ -59,7 +59,7 @@ func (p *parser) objectProperty() Node {
 	}
 	if p.is("(") {
 		parameters := p.parameters()
-		returnType := p.annotation()
+		returnType := p.returnAnnotation()
 		body := p.block()
 		function := &FunctionValue{p.location(FunctionExpression, propertyStart), parameters, returnType, body, key}
 		return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, function, false, computed, true}

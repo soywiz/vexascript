@@ -70,6 +70,7 @@ const (
 	EmptyStatement                   Kind = 69
 	BlockStatement                   Kind = 71
 	WhileStatement                   Kind = 72
+	DoWhileStatement                 Kind = 75
 	ForStatement                     Kind = 76
 	IfStatement                      Kind = 77
 	ReturnStatement                  Kind = 80
@@ -189,6 +190,7 @@ type Arrow struct {
 	Parameters        []*Parameter `json:"parameters"`
 	Async             bool         `json:"async,omitempty"`
 	Sync              bool         `json:"sync,omitempty"`
+	ReturnType        *Identifier  `json:"returnType,omitempty"`
 	Body              Node         `json:"body"`
 	ImplicitParameter bool         `json:"-"`
 }
@@ -258,6 +260,12 @@ type While struct {
 	Base
 	Condition Node `json:"condition"`
 	Body      Node `json:"body"`
+}
+
+type DoWhile struct {
+	Base
+	Body      Node `json:"body"`
+	Condition Node `json:"condition"`
 }
 
 type ForEach struct {

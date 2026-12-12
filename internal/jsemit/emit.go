@@ -497,6 +497,8 @@ func (e emitter) statement(node syntax.Node) string {
 		return text
 	case *syntax.While:
 		return "while (" + e.expression(n.Condition, 0) + ") " + e.statement(n.Body)
+	case *syntax.DoWhile:
+		return "do " + e.statement(n.Body) + " while (" + e.expression(n.Condition, 0) + ");"
 	case *syntax.ForEach:
 		body := e.statement(n.Body)
 		identifier, single := n.Iterator.(*syntax.Identifier)

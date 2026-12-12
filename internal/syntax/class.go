@@ -207,7 +207,7 @@ func (p *parser) classMember(declared bool) Node {
 	}
 	if p.is("(") || accessor != "" {
 		parameters := p.parameters()
-		returnType := p.annotation()
+		returnType := p.returnAnnotation()
 		var body *Block
 		if declared && !p.is("{") {
 			body = &Block{p.location(BlockStatement, p.position()), []Node{}}

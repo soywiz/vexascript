@@ -53,3 +53,5 @@ The [local timing report](compilation-timings.md) records the latest local measu
 The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. Pass `--require-native-bootstrap` to make the CI script fail if the native Go CLI cannot build the compiler or if the resulting compiler fails fixed-point or sample checks.
 
 The Go bundle graph follows literal dynamic imports and resolves bare local modules relative to the configured `compilerOptions.baseUrl`. The shared TypeScript project fixture covers both import forms, an asynchronous class override, explicit TypeScript exports and execution of the resulting bundle.
+
+The Go parser retains arrow return annotations, predicates and indexed access types in the AST. The shared TypeScript fixture verifies these forms alongside readonly arrays, contextual keywords and `do ... while` loops. The bundle erases the type syntax and preserves the loop's execution order.

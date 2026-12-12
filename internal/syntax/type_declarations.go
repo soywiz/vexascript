@@ -91,7 +91,7 @@ func (p *parser) interfaceMember() Node {
 	}
 	if p.is("(") {
 		values := p.parameters()
-		returnType := p.annotation()
+		returnType := p.returnAnnotation()
 		return &InterfaceMethod{p.location(InterfaceMethodMember, start), name, values, returnType, parameters, optional, functionKind}
 	}
 	p.expect(":")

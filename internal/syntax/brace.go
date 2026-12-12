@@ -14,8 +14,11 @@ func (p *parser) braceExpression(start lexer.Position) Node {
 	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
 	if current.Kind == lexer.Identifier && next.Kind == lexer.Symbol && next.Value.String() == "(" {
 		after := p.afterParentheses(p.index + 1)
-		if after != nil && after.Kind == lexer.Symbol && (after.Value.String() == "{" || after.Value.String() == ":") {
-			return p.object(start)
+		if after >= 0 {
+			token := p.tokens[after]
+			if token.Kind == lexer.Symbol && (token.Value.String() == "{" || token.Value.String() == ":") {
+				return p.object(start)
+			}
 		}
 	}
 	if current.Kind == lexer.String || current.Kind == lexer.Number || p.is("[") ||
@@ -59,7 +62,7 @@ func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, impl
 	body := p.blockContents(start)
 	if len(body.Body) == 1 {
 		if expr, ok := body.Body[0].(*Expression); ok && expr.Kind == ExpressionStatement {
-			return &Arrow{p.location(ArrowFunctionExpression, start), parameters, false, false, expr.Expression, implicit}
+			return &Arrow{Base: p.location(ArrowFunctionExpression, start), Parameters: parameters, Body: expr.Expression, ImplicitParameter: implicit}
 		}
 	}
 	if len(body.Body) > 0 {
@@ -68,7 +71,7 @@ func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, impl
 			expr.Kind = ReturnStatement
 		}
 	}
-	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, false, false, body, implicit}
+	return &Arrow{Base: p.location(ArrowFunctionExpression, start), Parameters: parameters, Body: body, ImplicitParameter: implicit}
 }
 
 func (p *parser) trailingLambda() *Arrow {

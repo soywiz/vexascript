@@ -13,6 +13,22 @@ func (p *parser) annotation() *Identifier {
 	return p.typeAnnotation()
 }
 
+func (p *parser) returnAnnotation() *Identifier {
+	if !p.take(":") {
+		return nil
+	}
+	start := p.position()
+	assertion := p.take("asserts")
+	text := p.typeText()
+	if p.take("is") {
+		text += " is " + p.typeText()
+	}
+	if assertion {
+		text = "asserts " + text
+	}
+	return &Identifier{p.location(IdentifierKind, start), text}
+}
+
 func (p *parser) typeAnnotation() *Identifier {
 	start := p.position()
 	text := p.typeText()
@@ -25,6 +41,10 @@ func (p *parser) typeText() string {
 
 	var text string
 	switch {
+	case p.take("readonly"):
+		return "readonly " + p.typeText()
+	case p.take("keyof"):
+		return "keyof " + p.typeText()
 	case p.take("{"):
 		text = p.objectType()
 	case p.take("typeof"):
@@ -83,13 +103,14 @@ func (p *parser) typeText() string {
 			text += "<" + strings.Join(p.typeArguments(), ", ") + ">"
 		}
 	}
-	for p.is("[") {
-		if p.tokens[min(p.index+1, len(p.tokens)-1)].Value.String() != "]" {
-			break
+	for p.is("[") && p.position().Line == p.tokens[p.index-1].Range.End.Line {
+		p.advance()
+		index := ""
+		if !p.is("]") {
+			index = p.typeText()
 		}
-		p.expect("[")
 		p.expect("]")
-		text += "[]"
+		text += "[" + index + "]"
 	}
 	if !p.typeScript && p.take("?") {
 		text += "?"

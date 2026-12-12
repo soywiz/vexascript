@@ -122,7 +122,8 @@ func (p *parser) statement() Node {
 	case p.is("declare") && p.tokenAfterIs("class"):
 		p.advance()
 		return p.classStatement(true)
-	case p.take("type"):
+	case p.is("type") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
+		p.advance()
 		return p.typeAlias(start)
 	case p.take("interface"):
 		return p.interfaceStatement(start)
@@ -168,6 +169,14 @@ func (p *parser) statement() Node {
 		p.expect(")")
 		body := p.statement()
 		return &While{p.location(WhileStatement, start), condition, body}
+	case p.take("do"):
+		body := p.statement()
+		p.expect("while")
+		p.expect("(")
+		condition := p.expression(1)
+		p.expect(")")
+		p.take(";")
+		return &DoWhile{p.location(DoWhileStatement, start), body, condition}
 	case p.take("for"):
 		return p.forStatement(start)
 	case p.take("try"):
@@ -279,7 +288,7 @@ func (p *parser) function() *Function {
 	}
 	name, operator := p.overloadedName(name)
 	parameters := p.parameters()
-	returnType := p.annotation()
+	returnType := p.returnAnnotation()
 	body := p.callableBody()
 	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, synchronous, receiver, arguments, operator, typeParameters, returnType, comments}
 }
