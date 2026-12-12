@@ -347,7 +347,7 @@ func (g *Graph) Analyze() {
 		}
 		module.ImportedExtensions = extensions
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
-			Imports: imports, Extensions: allExtensions, Types: types,
+			Imports: imports, Extensions: allExtensions, Types: types, AmbientDeclarations: sources.projectAmbient(module.Path),
 		})
 		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}
 	}

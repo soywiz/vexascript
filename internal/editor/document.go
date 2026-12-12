@@ -76,7 +76,7 @@ func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Progr
 	if doc.Program != nil {
 		var options analysis.Options
 		if path, ok := FilePath(uri); ok {
-			options.Imports, options.Types = modulegraph.DeclarationImportsWithOpenFiles(path, doc.Program, openProgram)
+			options = modulegraph.DeclarationOptions(path, doc.Program, openProgram)
 		}
 		doc.Analysis = analysis.Analyze(doc.Program, options)
 	}

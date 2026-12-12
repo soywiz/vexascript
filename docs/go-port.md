@@ -82,6 +82,8 @@ Optional parameters accept values typed as a compatible union with `undefined`. 
 
 Enum fixtures verify computed indexing after a named import, initializer type checks, and diagnostics for missing members. An omitted initializer is checked against the previous member's numeric constant value.
 
+Both compilers use `compilerOptions.types` to load ambient global declarations, follow triple-slash path references, and respect an empty VexaScript override of the TypeScript configuration. Shared fixtures check global property types and the visibility of declarations inside an ambient module.
+
 The Go bundler resolves installed packages in the pnpm virtual store, deduplicates modules by physical path, and recognizes bare Node builtins. The shared fixture also covers TypeScript import types, callable interfaces, methods in object types, delegated generator yields and `import.meta`.
 
 The Go compiler emits delegated variables backed by simple getter functions and objects with a value property. It forwards locally declared interface properties and methods through class delegates. Shared fixtures compare the parsed structure and the executable JavaScript bundle.

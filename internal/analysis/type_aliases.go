@@ -199,7 +199,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		if !valid {
 			continue
 		}
-		if alias.object != nil && len(alias.parameters) > 0 {
+		if alias.object != nil && (current.namedInterfaces || len(alias.parameters) > 0) {
 			break
 		}
 		reference := alias.reference(origin)

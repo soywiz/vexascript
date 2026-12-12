@@ -1,0 +1,4 @@
+fun title(): string {
+  return process.title
+}
+console.log(typeof title(), typeof process.pid)

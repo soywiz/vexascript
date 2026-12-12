@@ -126,6 +126,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go variable delegation is classified in `internal/analysis/delegates.go` and emitted from `internal/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
 - Go variable declaration lists use `internal/syntax/variables.go` for the shared AST shape and `internal/jsemit/variables.go` for JavaScript emission.
 - Go enum declarations and constant-expression checks live in `internal/analysis/enum.go`. JavaScript emission and enum indexing consume the same declarations from the analyzer.
+- Configured ambient type packages and their triple-slash declaration references are resolved in `internal/modulegraph/ambient_types.go`.
 - Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go import diagnostics use the module graph's declaration resolver in `internal/modulegraph/import_diagnostics.go`. `internal/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.

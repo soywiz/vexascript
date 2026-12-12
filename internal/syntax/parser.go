@@ -32,31 +32,40 @@ type parser struct {
 }
 
 func Parse(source string, options lexer.Options) (*Program, error) {
-	return parse(source, options, false)
+	return parse(source, options, false, false)
 }
 
 // ParseForFormatting can recover a missing space between a type argument list and an assignment.
 func ParseForFormatting(source string, options lexer.Options) (*Program, error) {
-	return parse(source, options, true)
+	return parse(source, options, true, false)
 }
 
-func parse(source string, options lexer.Options, formatTypeAssignment bool) (program *Program, err error) {
+// ParseDeclarations preserves complete declarations before a syntax error in a declaration file.
+func ParseDeclarations(source string) *Program {
+	program, _ := parse(source, lexer.Options{TypeScript: true}, false, true)
+	return program
+}
+
+func parse(source string, options lexer.Options, formatTypeAssignment, keepDeclarations bool) (program *Program, err error) {
 	tokens, err := lexer.Tokenize(source, options)
 	if err != nil {
 		return nil, err
 	}
+	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript, formatTypeAssignment: formatTypeAssignment}
+	start := p.position()
+	body := make([]Node, 0)
 	defer func() {
 		if failure := recover(); failure != nil {
 			if parseError, ok := failure.(*Error); ok {
 				err = parseError
+				if keepDeclarations {
+					program = &Program{p.location(ProgramKind, start), body, tokens}
+				}
 			} else {
 				panic(failure)
 			}
 		}
 	}()
-	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript, formatTypeAssignment: formatTypeAssignment}
-	start := p.position()
-	body := make([]Node, 0)
 	for p.peek().Kind != lexer.EndOfFile {
 		body = append(body, p.listStatement())
 	}

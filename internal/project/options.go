@@ -12,6 +12,25 @@ type Options struct {
 	JSXFactory         *string
 	JSXFragmentFactory *string
 	BaseURL            *string `json:"baseUrl"`
+	Types              json.RawMessage
+}
+
+func TypePackages(root string) []string {
+	options, _ := NearestCompilerOptions(root, "vexascript.json")
+	if options.Types == nil {
+		options, _ = NearestCompilerOptions(root, "tsconfig.json")
+	}
+	var configured []any
+	if json.Unmarshal(options.Types, &configured) != nil {
+		return nil
+	}
+	var packages []string
+	for _, entry := range configured {
+		if name, ok := entry.(string); ok && name != "" {
+			packages = append(packages, name)
+		}
+	}
+	return packages
 }
 
 type projectOptions struct {

@@ -189,6 +189,22 @@
     {"source": "enum-diagnostics/negative.vx", "destination": "negative.vx"},
     {"source": "enum-diagnostics/colors.vx", "destination": "colors.vx"}
   ], "exitCode": 1},
+  {"name": "ambient-types-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ambient-types/positive.vx", "destination": "positive.vx"},
+    {"source": "ambient-types/tsconfig.json", "destination": "tsconfig.json"},
+    {"source": "ambient-types/declarations", "destination": "node_modules/@types/fixture-env"}
+  ], "files": {"checked.mjs": "ambient-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ambient-types-bundle.run.expected"}},
+  {"name": "ambient-types-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ambient-types/negative.vx", "destination": "negative.vx"},
+    {"source": "ambient-types/tsconfig.json", "destination": "tsconfig.json"},
+    {"source": "ambient-types/declarations", "destination": "node_modules/@types/fixture-env"}
+  ], "exitCode": 1},
+  {"name": "ambient-types-override", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ambient-types/positive.vx", "destination": "positive.vx"},
+    {"source": "ambient-types/tsconfig.json", "destination": "tsconfig.json"},
+    {"source": "ambient-types/vexascript.json", "destination": "vexascript.json"},
+    {"source": "ambient-types/declarations", "destination": "node_modules/@types/fixture-env"}
+  ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},
     {"source": "variable-declarations/values.vx", "destination": "values.vx"}

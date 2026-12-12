@@ -15,6 +15,7 @@ type declarationSources struct {
 	programs    map[string]*syntax.Program
 	values      map[*syntax.Program]declarationValues
 	openProgram func(string) (*syntax.Program, bool)
+	ambient     map[string][]syntax.Node
 }
 
 type declarationValues struct {
@@ -33,22 +34,17 @@ func newDeclarationSources() *declarationSources {
 	return &declarationSources{
 		programs: make(map[string]*syntax.Program),
 		values:   make(map[*syntax.Program]declarationValues),
+		ambient:  make(map[string][]syntax.Node),
 	}
 }
 
-// DeclarationImports loads imported declarations for a single-file build.
-func DeclarationImports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
-	return DeclarationImportsWithOpenFiles(path, program, nil)
-}
-
-func DeclarationImportsWithOpenFiles(path string, program *syntax.Program, openProgram func(string) (*syntax.Program, bool)) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
-	if !strings.EqualFold(filepath.Ext(path), ".vx") {
-		return nil, nil
-	}
+// DeclarationOptions loads project and imported declarations for a single source file.
+func DeclarationOptions(path string, program *syntax.Program, openProgram func(string) (*syntax.Program, bool)) analysis.Options {
 	sources := newDeclarationSources()
 	sources.openProgram = openProgram
 	sources.programs[moduleIdentity(path)] = program
-	return sources.imports(path, program)
+	imports, types := sources.imports(path, program)
+	return analysis.Options{Imports: imports, Types: types, AmbientDeclarations: sources.projectAmbient(path)}
 }
 
 func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
@@ -170,7 +166,7 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 	// and mark the in-progress entry before following any type queries they make.
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
-	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types})
+	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path)})
 	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values}
 	return sources.values[program]
 }

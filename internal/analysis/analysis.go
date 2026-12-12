@@ -19,10 +19,11 @@ type ImportedType struct {
 }
 
 type Options struct {
-	Globals    []string
-	Imports    map[string]ImportedType
-	Extensions []Extension
-	Types      map[string]TypeImport
+	Globals             []string
+	Imports             map[string]ImportedType
+	Extensions          []Extension
+	Types               map[string]TypeImport
+	AmbientDeclarations []syntax.Node
 }
 
 type Binding struct {
@@ -81,16 +82,17 @@ type Result struct {
 }
 
 type scope struct {
-	parent        *scope
-	names         map[string]*Binding
-	aliases       map[string]typeAlias
-	arguments     map[string]typeMember
-	imports       map[string]TypeImport
-	lookupImport  func(string) TypeImport
-	lookupValue   func(string) ImportedType
-	functionDepth int
-	synchronous   bool
-	returns       returnContract
+	parent          *scope
+	names           map[string]*Binding
+	aliases         map[string]typeAlias
+	arguments       map[string]typeMember
+	imports         map[string]TypeImport
+	lookupImport    func(string) TypeImport
+	lookupValue     func(string) ImportedType
+	namedInterfaces bool
+	functionDepth   int
+	synchronous     bool
+	returns         returnContract
 }
 
 func (s *scope) child() *scope {
@@ -155,6 +157,15 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	globals := standardGlobals().child()
 	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
+	}
+	if len(options.AmbientDeclarations) > 0 {
+		globals.namedInterfaces = true
+		result.statements(options.AmbientDeclarations, globals)
+		result.Issues = nil
+		clear(result.Bindings)
+		clear(result.Types)
+		clear(result.typeMembers)
+		result.Calls = nil
 	}
 	file := globals.child()
 	result.installTypeImports(file, options.Types)
