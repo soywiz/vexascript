@@ -62,6 +62,10 @@
   ]},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-code-actions", "args": ["lsp", "--stdio"], "input": "lsp-code-actions.input", "protocol": "lsp", "setup": [], "capabilities": ["codeActionProvider"]},
+  {"name": "lsp-import-actions", "args": ["lsp", "--stdio"], "input": "lsp-import-actions.input", "protocol": "lsp", "setup": [
+    {"source": "import-actions/models.vx", "destination": "models.vx"},
+    {"source": "import-actions/alternate.vx", "destination": "alternate.vx"}
+  ]},
   {"name": "lsp-project-imports", "args": ["lsp", "--stdio"], "input": "lsp-project-imports.input", "protocol": "lsp", "capabilities": ["definitionProvider"], "setup": [
     {"source": "project-imports", "destination": "."}
   ]},

@@ -1,5 +1,6 @@
 import { NodeKind } from "compiler/ast/ast";
-import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
+import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
+import { readLspFixtureDocument } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { parseSource } from "compiler/pipeline/parse";
 import type { Statement } from "compiler/ast/ast";
@@ -62,16 +63,19 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
   return namespace?.body?.body ?? [];
 }
 
+const importFixture = "lsp-import-actions.input";
+const modelFixture = new URL("../../testFixtures/parity/import-actions/models.vx", import.meta.url);
+
 describe("import quick fixes", () => {
   it("suggests import from another .vx file in source roots", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-fix-"));
-    const fileA = join(root, "a.vx");
+    const fileA = join(root, "models.vx");
     const fileB = join(root, "b.vx");
 
-    await writeFile(fileA, "class Point\n", "utf8");
-    await writeFile(fileB, "fun demo() {\n  return new Point()\n}\n", "utf8");
+    await writeFile(fileA, await readFile(modelFixture, "utf8"), "utf8");
+    const sourceB = await readLspFixtureDocument(importFixture, "main.vx", 1);
+    await writeFile(fileB, sourceB, "utf8");
 
-    const sourceB = "fun demo() {\n  return new Point()\n}\n";
     const sessionB = createAnalysisSession(sourceB);
     const actions = await createAutoImportCodeActions({
       uri: pathToFileURL(fileB).toString(),
@@ -81,9 +85,9 @@ describe("import quick fixes", () => {
     });
 
     expect(actions).toHaveLength(1);
-    expect(actions[0]?.title).toBe("Import 'Point' from './a.vx'");
+    expect(actions[0]?.title).toBe("Import 'Point' from './models.vx'");
     expect(actions[0]?.edit?.changes?.[pathToFileURL(fileB).toString()]?.[0]?.newText).toBe(
-      "import { Point } from \"./a.vx\"\n"
+      "import { Point } from \"./models.vx\"\n"
     );
   });
 
@@ -106,11 +110,11 @@ describe("import quick fixes", () => {
 
   it("merges import into existing import from the same file", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-fix-"));
-    const fileA = join(root, "a.vx");
+    const fileA = join(root, "models.vx");
     const fileB = join(root, "b.vx");
 
-    await writeFile(fileA, "class Point\nclass Vector\n", "utf8");
-    const sourceB = 'import { Point } from "./a.vx"\nfun demo() {\n  return new Vector()\n}\n';
+    await writeFile(fileA, await readFile(modelFixture, "utf8"), "utf8");
+    const sourceB = await readLspFixtureDocument(importFixture, "main.vx", 2);
     await writeFile(fileB, sourceB, "utf8");
 
     const sessionB = createAnalysisSession(sourceB);
@@ -122,19 +126,19 @@ describe("import quick fixes", () => {
     });
 
     expect(actions).toHaveLength(1);
-    expect(actions[0]?.title).toBe("Import 'Vector' from './a.vx'");
+    expect(actions[0]?.title).toBe("Import 'Vector' from './models.vx'");
     const edit = actions[0]?.edit?.changes?.[pathToFileURL(fileB).toString()]?.[0];
-    expect(edit?.newText).toBe('import { Point, Vector } from "./a.vx"');
+    expect(edit?.newText).toBe('import { Point, Vector } from "./models.vx"');
     expect(edit?.range.start).toEqual({ line: 0, character: 0 });
   });
 
   it("does not suggest duplicate import when symbol is already imported", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-fix-"));
-    const fileA = join(root, "a.vx");
+    const fileA = join(root, "models.vx");
     const fileB = join(root, "b.vx");
 
-    await writeFile(fileA, "class Point\n", "utf8");
-    const sourceB = "import { Point } from \"./a.vx\"\nfun demo() {\n  return new Point()\n}\n";
+    await writeFile(fileA, await readFile(modelFixture, "utf8"), "utf8");
+    const sourceB = await readLspFixtureDocument(importFixture, "main.vx", 4);
     await writeFile(fileB, sourceB, "utf8");
 
     const sessionB = createAnalysisSession(sourceB);
