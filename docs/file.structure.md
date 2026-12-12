@@ -145,6 +145,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks local function, method and class constructor arguments in `internal/analysis/call_diagnostics.go`, including named argument binding and generic class receiver context.
 - Go validates assignment and increment targets in `internal/analysis/write_targets.go`. Readonly checks use resolved tuple, array, mapped type and class member declarations.
 - Go tracks definite assignment in `internal/analysis/definite_assignment.go`. The LSP uses the shared diagnostic offsets in `internal/editor/initialization_actions.go` to insert `var!`.
+- Go validates the placement of return, yield and labeled branches, and checks switch case exit paths in `internal/analysis/control_diagnostics.go`.
 - Go validates explicit primitive return types and exit paths in `internal/analysis/returns.go`. Semantic messages use the parsed source tokens for expression excerpts and CLI highlighting.
 - Go tracks narrowed bindings and properties across null checks, short-circuit conditions, loop conditions, match arms and early exits in `internal/analysis/flow.go`. Literal discriminants can identify a union branch while retaining its declaration scope.
 - Go checks nullable member access and missing properties on explicitly unknown values and local classes in `internal/analysis/member_diagnostics.go`.

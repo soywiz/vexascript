@@ -206,7 +206,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		}
 	}
 	for _, init := range class.InitBlocks {
-		r.statements(init.Body.Body, local.child())
+		body := local.child()
+		body.control = controlFlowContext{allowsReturn: true}
+		r.statements(init.Body.Body, body)
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {

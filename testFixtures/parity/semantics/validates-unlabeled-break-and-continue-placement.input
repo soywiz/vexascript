@@ -1,0 +1,11 @@
+break
+continue
+switch (x) {
+  case 1:
+    break
+    continue
+}
+while (x) {
+  continue
+  break
+}

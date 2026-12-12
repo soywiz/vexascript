@@ -1,0 +1,18 @@
+fun* values(): Generator<number> {
+  yield 1
+  yield* [2, 3]
+}
+var total = 0
+outer: for (val value of values()) {
+  switch (value) {
+    case 1:
+      total += value
+      continue outer
+    case 2:
+      total += value
+      break
+    default:
+      break outer
+  }
+}
+console.log(total)

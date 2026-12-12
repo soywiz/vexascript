@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Illegal 'return' outside of a function",
+    "line": 0,
+    "column": 8
+  },
+  {
+    "message": "Illegal 'break' statement outside of a loop or switch",
+    "line": 1,
+    "column": 8
+  },
+  {
+    "message": "Illegal 'continue' statement outside of a loop",
+    "line": 2,
+    "column": 8
+  },
+  {
+    "message": "Undefined statement label 'missing'",
+    "line": 4,
+    "column": 19
+  }
+]

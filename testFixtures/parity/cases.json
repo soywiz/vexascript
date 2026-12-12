@@ -326,6 +326,12 @@
   {"name": "definite-assignments-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "definite-assignments/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "control-diagnostics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "control-diagnostics/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "control-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "control-diagnostics-bundle.run.expected"}},
+  {"name": "control-diagnostics-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "control-diagnostics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "constructor-arguments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "constructor-arguments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "constructor-arguments-bundle.run.expected"}},

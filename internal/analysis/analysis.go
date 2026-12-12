@@ -108,10 +108,11 @@ type scope struct {
 	global            bool
 	synchronous       bool
 	returns           returnContract
+	control           controlFlowContext
 }
 
 func (s *scope) child() *scope {
-	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, synchronous: s.synchronous, returns: s.returns}
+	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, synchronous: s.synchronous, returns: s.returns, control: s.control}
 }
 
 func (s *scope) lookup(name string) *Binding {
@@ -332,7 +333,15 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 		}
 	case *syntax.Label:
+		if s.control.label(node.Label.Name) != nil {
+			r.addIssue(node.Label, "MYL2000", "Duplicate active statement label '%s'", node.Label.Name)
+		}
+		outer := s.control.labels
+		s.control.labels = &controlFlowLabel{name: node.Label.Name, loop: labelsLoop(node.Body), outer: outer}
 		r.statement(node.Body, s)
+		s.control.labels = outer
+	case *syntax.BranchStatement:
+		r.checkControlBranch(node, s.control)
 	case *syntax.Class:
 		r.analyzeClass(node, s)
 	case *syntax.Namespace:
@@ -438,6 +447,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.statements(node.Body, local)
 	case *syntax.Expression:
 		returned := node.Kind == syntax.ReturnStatement
+		if returned {
+			r.checkReturnContext(node, s)
+		}
 		actual := r.expressionWithAwait(node.Expression, s, returned)
 		if returned {
 			r.checkReturn(node, actual, s.returns)
@@ -454,22 +466,30 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 	case *syntax.While:
 		r.expression(node.Condition, s)
-		r.statement(node.Body, r.conditionScope(node.Condition, s, true))
+		body := r.conditionScope(node.Condition, s, true)
+		body.control.inLoop = true
+		r.statement(node.Body, body)
 	case *syntax.With:
 		r.expression(node.Object, s)
 		r.statement(node.Body, s.child())
 	case *syntax.DoWhile:
+		inLoop := s.control.inLoop
+		s.control.inLoop = true
 		r.statement(node.Body, s)
+		s.control.inLoop = inLoop
 		r.expression(node.Condition, s)
 	case *syntax.Switch:
 		r.expression(node.Discriminant, s)
+		r.checkSwitchCases(node)
 		local := s.child()
+		local.control.inSwitch = true
 		for _, clause := range node.Cases {
 			r.expression(clause.Test, local)
 			r.statements(clause.Consequent, local)
 		}
 	case *syntax.ForEach:
 		local := r.iterationScope(node.Iterator, node.Iterable, s)
+		local.control.inLoop = true
 		if _, async := asyncIterableElement(r.Types[node.Iterable]); async || node.IsAwait {
 			r.AsyncForStatements[node] = true
 		}
@@ -483,6 +503,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		r.expression(node.Condition, local)
 		body := r.conditionScope(node.Condition, local, true)
+		body.control.inLoop = true
 		r.expression(node.Update, body)
 		r.statement(node.Body, body)
 	case *syntax.Try:
@@ -558,6 +579,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *
 	local.functionDepth++
 	local.synchronous = false
 	local.returns = returnContract{}
+	local.control = controlFlowContext{}
 	for _, parameter := range parameters {
 		valueType := r.expression(parameter.DefaultValue, local)
 		r.bindPattern(parameter.Name, parameter, local, "parameter", local.annotationType(parameter.TypeAnnotation, valueType))
@@ -722,6 +744,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 		local.names["this"] = &Binding{Type: "any"}
 		local.synchronous = node.Sync
+		local.control.generator = node.Generator
 		r.trackScope(node.Body, local)
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
@@ -787,7 +810,10 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.expressionWithAwait(node.Argument, s, node.Operator == "await" || node.Operator == "go")
 		switch node.Operator {
 		case "yield", "yield*":
-			if inference := s.returns.yield; inference != nil {
+			if !s.control.generator {
+				r.addIssue(node, "MYL2016", "The 'yield' keyword is only allowed inside generator functions")
+				valueType = "any"
+			} else if inference := s.returns.yield; inference != nil {
 				inference.observe(valueType, node.Operator == "yield*")
 			}
 		case "!":
@@ -1027,11 +1053,15 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			valueType = elseType
 		}
 	case *syntax.Expression:
+		if node.Kind == syntax.ReturnStatement {
+			r.checkReturnContext(node, s)
+		}
 		valueType = r.expression(node.Expression, s)
 		if node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement {
 			valueType = "never"
 		}
 	case *syntax.BranchStatement:
+		r.checkControlBranch(node, s.control)
 		valueType = "never"
 	case *syntax.Array:
 		var elementType string

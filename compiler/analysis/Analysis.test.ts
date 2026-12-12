@@ -1154,25 +1154,8 @@ describe("Analysis", () => {
     });
   });
 
-  it("allows yield only inside generator functions", () => {
-    const source = dedent`
-      function* ok() {
-        yield 1
-        yield* []
-      }
-      function bad() {
-        yield 2
-      }
-      class Store {
-        *values() {
-          yield 3
-        }
-        async save() {
-          yield 4
-        }
-      }
-      
-`;
+  it("allows yield only inside generator functions", async () => {
+    const source = await readSemanticFixtureSource("allows-yield-only-inside-generator-functions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1504,19 +1487,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'a'"))).toBe(false);
   });
 
-  it("infers regular expression literals, sparse array holes, and duplicate switch defaults", () => {
-    const source = dedent`
-      declare class RegExp {}
-      let re: RegExp = /a+/g
-      let values: (int | undefined)[] = [1, , 3]
-      switch (values[0]) {
-        default:
-          break
-        default:
-          break
-      }
-      
-`;
+  it("infers regular expression literals, sparse array holes, and duplicate switch defaults", async () => {
+    const source = await readSemanticFixtureSource("reports-duplicate-switch-default-clauses");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1527,23 +1499,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("undefined") && message.includes("assignable"))).toBe(false);
   });
 
-  it("reports switch case fallthrough unless control flow exits before the next case", () => {
-    const source = dedent`
-      switch (value) {
-        case 1:
-          let one = value
-        case 2:
-          break
-        case 3:
-          if (value > 0) {
-            return
-          } else {
-            throw value
-          }
-        default:
-          let other = value
-      }
-    `;
+  it("reports switch case fallthrough unless control flow exits before the next case", async () => {
+    const source = await readSemanticFixtureSource("reports-switch-case-fallthrough-unless-control-flow-exits");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1553,21 +1510,8 @@ let bad = "Ada" satisfies number
     expect(messages.filter((message) => message.includes("falls through"))).toHaveLength(1);
   });
 
-  it("reports semantic errors for illegal break/continue usage", () => {
-    const source = dedent`
-      break
-      continue
-      switch (x) {
-        case 1:
-          break
-          continue
-      }
-      while (x) {
-        continue
-        break
-      }
-      
-`;
+  it("reports semantic errors for illegal break/continue usage", async () => {
+    const source = await readSemanticFixtureSource("validates-unlabeled-break-and-continue-placement");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1631,15 +1575,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getHoverAt(6, 38)?.contents).toContain("string");
   });
 
-  it("reports illegal control-flow expressions using their enclosing context", () => {
-    const source = dedent`
-      true || return 1
-      true || break
-      true || continue
-      while (true) {
-        true || continue missing
-      }
-    `;
+  it("reports illegal control-flow expressions using their enclosing context", async () => {
+    const source = await readSemanticFixtureSource("reports-illegal-control-flow-expressions-using-their-enclosing-context");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
@@ -1671,19 +1608,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Not all code paths return a value");
   });
 
-  it("validates labeled break and continue targets", () => {
-    const source = dedent`
-      outer: while (ok) {
-        continue outer
-        break outer
-      }
-      blockLabel: {
-        break blockLabel
-        continue blockLabel
-      }
-      break missingLabel
-      
-`;
+  it("validates labeled break and continue targets", async () => {
+    const source = await readSemanticFixtureSource("validates-labeled-break-and-continue-targets");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

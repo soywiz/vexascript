@@ -49,6 +49,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 	names := []string{alias}
 	if arrow.ImplicitParameter && !visible {
 		local.functionDepth++
+		local.control = controlFlowContext{}
 		local.names["it"] = local.names["this"]
 	} else {
 		local = r.parameterScope(arrow.Parameters, local)

@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Illegal 'break' statement outside of a loop or switch",
+    "line": 0,
+    "column": 0
+  },
+  {
+    "message": "Illegal 'continue' statement outside of a loop",
+    "line": 1,
+    "column": 0
+  },
+  {
+    "message": "Undefined variable 'x'",
+    "line": 2,
+    "column": 8
+  },
+  {
+    "message": "Illegal 'continue' statement outside of a loop",
+    "line": 5,
+    "column": 4
+  },
+  {
+    "message": "Undefined variable 'x'",
+    "line": 7,
+    "column": 7
+  }
+]
