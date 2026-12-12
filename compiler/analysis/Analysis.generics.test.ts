@@ -618,19 +618,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("treats readonly arrays and tuples as non-mutable targets", () => {
-    const source = dedent`
-      type ReadonlyNames = readonly string[]
-      type ReadonlyPair = readonly [name: string, count: int]
-
-      let mutableNames: string[] = ["Ada"]
-      let readonlyNames: ReadonlyNames = mutableNames
-      let mutableFromReadonly: string[] = readonlyNames
-
-      let readonlyPair: ReadonlyPair = ["Ada", 1i]
-      readonlyNames[0i] = "Grace"
-      readonlyPair[1i]++
-    `;
+  it("treats readonly arrays and tuples as non-mutable targets", async () => {
+    const source = await readSemanticFixtureSource("treats-readonly-arrays-and-tuples-as-non-mutable-targets");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

@@ -113,6 +113,7 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		return nil, false
 	}
 	body := strings.TrimSpace(name[1 : len(name)-1])
+	readonly := strings.HasPrefix(body, "readonly ") || strings.HasPrefix(body, "+readonly ")
 	for _, modifier := range []string{"-readonly ", "+readonly ", "readonly "} {
 		body = strings.TrimPrefix(body, modifier)
 	}
@@ -160,7 +161,7 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		}
 		shape.fields = append(shape.fields, typeField{
 			name: name, optional: modifier == "?" || modifier == "+?",
-			member: typeMember{name: value, scope: origin},
+			member: typeMember{name: value, scope: origin}, readonly: readonly,
 		})
 	}
 	return shape, true

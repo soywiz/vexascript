@@ -1,0 +1,8 @@
+var count = 0
+count += 1
+val state = { count: 2 }
+state.count++
+class Counter(var value: number)
+val counter = Counter(1)
+counter.value += 3
+console.log(count, state.count, counter.value)

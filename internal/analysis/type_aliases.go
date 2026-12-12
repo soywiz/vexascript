@@ -257,7 +257,11 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		for i, element := range elements {
 			elements[i] = s.resolveAlias(element, seen)
 		}
-		return "[" + strings.Join(elements, ", ") + "]"
+		resolved := "[" + strings.Join(elements, ", ") + "]"
+		if strings.HasPrefix(name, "readonly ") {
+			return "readonly " + resolved
+		}
+		return resolved
 	}
 	if shape, mapped := s.mappedShape(name, seen); mapped {
 		return (typeMember{scope: s, shape: shape}).resolvedName(seen)

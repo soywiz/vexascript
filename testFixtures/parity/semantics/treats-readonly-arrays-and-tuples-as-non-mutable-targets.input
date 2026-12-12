@@ -1,0 +1,10 @@
+type ReadonlyNames = readonly string[]
+type ReadonlyPair = readonly [name: string, count: int]
+
+let mutableNames: string[] = ["Ada"]
+let readonlyNames: ReadonlyNames = mutableNames
+let mutableFromReadonly: string[] = readonlyNames
+
+let readonlyPair: ReadonlyPair = ["Ada", 1i]
+readonlyNames[0i] = "Grace"
+readonlyPair[1i]++

@@ -1,0 +1,23 @@
+val constant = 1
+constant++
+const fixed = 2
+fixed = 3
+var text = "sample"
+text++
+3++
+class Counter(val value: number)
+val counter = Counter(1)
+counter.value = 2
+fun read(items: readonly number[]) {
+  items[0i] = 5
+}
+fun change(pair: readonly [name: string, count: int]) {
+  pair[1i]++
+}
+type Item = { id: int }
+type Frozen = Readonly<Item>
+type Freeze<T> = { readonly [K in keyof T]: T[K] }
+declare var frozen: Frozen
+declare var mapped: Freeze<Item>
+frozen.id = 1i
+mapped["id"]++

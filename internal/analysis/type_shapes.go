@@ -116,6 +116,7 @@ func rewriteTypeNames(text string, replace func(string) (string, bool)) string {
 }
 
 func tupleElements(name string) ([]string, bool) {
+	name = strings.TrimPrefix(name, "readonly ")
 	if !strings.HasPrefix(name, "[") || !strings.HasSuffix(name, "]") {
 		return nil, false
 	}

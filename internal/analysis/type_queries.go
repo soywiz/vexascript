@@ -64,6 +64,7 @@ type typeField struct {
 	name     string
 	member   typeMember
 	optional bool
+	readonly bool
 }
 
 type typeShape struct {
@@ -323,11 +324,12 @@ func objectShape(name string, origin *scope) (*typeShape, bool) {
 		if separator < 0 {
 			return nil, false
 		}
-		key := strings.TrimSpace(strings.TrimPrefix(field[:separator], "readonly "))
+		key, readonly := strings.CutPrefix(field[:separator], "readonly ")
+		key = strings.TrimSpace(key)
 		key, optional := strings.CutSuffix(key, "?")
 		value := strings.TrimSpace(field[separator+1:])
 		shape.fields = append(shape.fields, typeField{
-			name: key, member: typeMember{name: value, scope: origin}, optional: optional,
+			name: key, member: typeMember{name: value, scope: origin}, optional: optional, readonly: readonly,
 		})
 	}
 	return shape, true

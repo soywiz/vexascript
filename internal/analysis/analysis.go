@@ -709,7 +709,14 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.expression(node.Body, local)
 		}
 	case *syntax.Binary:
+		assignment := node.Kind == syntax.AssignmentExpression
+		if assignment && !isAssignmentTarget(node.Left) {
+			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
+		}
 		left := r.expression(node.Left, s)
+		if assignment {
+			r.checkReadonlyWrite(node.Left, s)
+		}
 		rightScope := s
 		if node.Operator == "&&" || node.Operator == "||" {
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
@@ -738,7 +745,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.checkOrderingComparison(node, left, right, s)
 		}
 	case *syntax.Update:
+		if !isUpdateTarget(node.Argument) {
+			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
+		}
 		valueType = r.expression(node.Argument, s)
+		if !r.checkReadonlyWrite(node.Argument, s) && invalidUpdateType(valueType) {
+			r.addIssue(node.Argument, "MYL2021", "Operator '%s' cannot be applied to type '%s'", node.Operator, valueType)
+		}
 	case *syntax.Unary:
 		valueType = r.expressionWithAwait(node.Argument, s, node.Operator == "await" || node.Operator == "go")
 		switch node.Operator {

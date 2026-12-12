@@ -3238,14 +3238,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("reports reassignment of const/val variables", () => {
-    const source = dedent`
-      const point = 1
-      point = 2
-      val count = 1
-      count += 1
-      
-`;
+  it("reports reassignment of const/val variables", async () => {
+    const source = await readSemanticFixtureSource("reports-reassignment-of-const-val-variables");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3255,12 +3249,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Cannot assign to 'count' because it is a constant");
   });
 
-  it("reports update expressions on const/val variables", () => {
-    const source = dedent`
-      const n = 1
-      n++
-      
-`;
+  it("reports update expressions on const/val variables", async () => {
+    const source = await readSemanticFixtureSource("reports-update-expressions-on-const-val-variables");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

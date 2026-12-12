@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Cannot assign to 'point' because it is a constant",
+    "line": 1,
+    "column": 0
+  },
+  {
+    "message": "Cannot assign to 'count' because it is a constant",
+    "line": 3,
+    "column": 0
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Cannot assign to 'n' because it is a constant",
+    "line": 1,
+    "column": 0
+  }
+]

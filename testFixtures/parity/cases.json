@@ -285,6 +285,12 @@
   {"name": "override-modifiers-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "override-modifiers/main.vx", "destination": "main.vx"}
   ], "stderrExpected": "override-modifiers-bundle.stderr.expected", "files": {"checked.mjs": "override-modifiers-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "override-modifiers-bundle.run.expected"}},
+  {"name": "write-targets-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "write-targets/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "write-targets-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "write-targets-bundle.run.expected"}},
+  {"name": "write-targets-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "write-targets/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "constructor-arguments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "constructor-arguments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "constructor-arguments-bundle.run.expected"}},
