@@ -2741,15 +2741,15 @@ let bad = "Ada" satisfies number
     expect(new Analysis(invalid).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
 
-    const assigned = parseFile(tokenizeReader("var value: int\nvalue = 1\nconsole.log(value)"));
+    const assigned = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-in-definite-assignment")));
     expect(new Analysis(assigned).getIssues().map((issue) => issue.message))
       .not.toContain("Variable 'value' is used before being initialized");
 
-    const branched = parseFile(tokenizeReader("var value: int\nif (ready) { value = 1 } else { value = 2 }\nconsole.log(value)"));
+    const branched = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-in-definite-assignment-branches")));
     expect(new Analysis(branched).getIssues().map((issue) => issue.message))
       .not.toContain("Variable 'value' is used before being initialized");
 
-    const partial = parseFile(tokenizeReader("var value: int\nif (ready) { value = 1 }\nconsole.log(value)"));
+    const partial = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-in-partial-definite-assignment")));
     expect(new Analysis(partial).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
 
@@ -2763,7 +2763,7 @@ let bad = "Ada" satisfies number
   });
 
   it("uses init blocks for class-field definite assignment", async () => {
-    const valid = parseFile(tokenizeReader("class Demo { var value: int; init { value = 1 }; fun read(): int { return value } }"));
+    const valid = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-in-class-init-block-assignment")));
     expect(new Analysis(valid).getIssues().map((issue) => issue.message))
       .not.toContain("Variable 'value' is used before being initialized");
 
@@ -2781,29 +2781,15 @@ let bad = "Ada" satisfies number
     expect(new Analysis(unchecked).getIssues().map((issue) => issue.message))
       .not.toContain("Class field 'value' is not initialized");
 
-    const initializedInSitu = parseFile(tokenizeReader("class Demo { var value: int = 1 }"));
+    const initializedInSitu = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-in-class-field-definite-initializers")));
     expect(new Analysis(initializedInSitu).getIssues().map((issue) => issue.message))
       .not.toContain("Class field 'value' is not initialized");
 
-    const initializedOnEveryConstructorPath = parseFile(tokenizeReader(`
-      class Demo {
-        var value: int
-        constructor(ready: boolean) {
-          if (ready) { value = 1 } else { value = 2 }
-        }
-      }
-    `));
+    const initializedOnEveryConstructorPath = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-on-every-constructor-path")));
     expect(new Analysis(initializedOnEveryConstructorPath).getIssues().map((issue) => issue.message))
       .not.toContain("Class field 'value' is not initialized");
 
-    const missingOnOneConstructorPath = parseFile(tokenizeReader(`
-      class Demo {
-        var value: int
-        constructor(ready: boolean) {
-          if (ready) { value = 1 }
-        }
-      }
-    `));
+    const missingOnOneConstructorPath = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-types-and-definite-assignment-on-constructor-paths")));
     expect(new Analysis(missingOnOneConstructorPath).getIssues().map((issue) => issue.message))
       .toContain("Class field 'value' is not initialized");
   });
@@ -2829,12 +2815,8 @@ let bad = "Ada" satisfies number
     expect(msgsDeclare).not.toContain("Variable 'a' implicitly has an 'any' type");
   });
 
-  it("reports incompatible assignment types", () => {
-    const source = dedent`
-      var a = 10i
-      a = "test"
-
-`;
+  it("reports incompatible assignment types", async () => {
+    const source = await readSemanticFixtureSource("reports-incompatible-assignment-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3130,13 +3112,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type '{ x: int, label: int }' is not assignable to type '{ x: int, label: string }'");
   });
 
-  it("supports optional type suffix annotations as sugar for '| undefined'", () => {
-    const source = dedent`
-      let maybe: string? = "ok"
-      maybe = undefined
-      maybe = 1i
-      let callback: (() => void)? = undefined
-    `;
+  it("supports optional type suffix annotations as sugar for '| undefined'", async () => {
+    const source = await readSemanticFixtureSource("supports-optional-type-suffix-annotations");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3185,14 +3162,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Cannot assign to 'n' because it is a constant");
   });
 
-  it("reports incompatible assignment types for class members", () => {
-    const source = dedent`
-      class Point(var y: int)
-      fun demo() {
-        const point = new Point(1)
-        point.y = "test"
-      }
-    `;
+  it("reports incompatible assignment types for class members", async () => {
+    const source = await readSemanticFixtureSource("reports-incompatible-assignment-types-for-class-members");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3201,8 +3172,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("reports class field initializers that are not assignable to their declared type", () => {
-    const ast = parseFile(tokenizeReader("class Demo { var demo: int = 0.5; var ready: int = 1i; var label?: string = undefined }"));
+  it("reports class field initializers that are not assignable to their declared type", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-class-field-initializer-type-mismatches")));
     const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
 
     expect(messages).toContain("Type 'number' is not assignable to type 'int'");

@@ -202,6 +202,13 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				r.addIssue(field.Name, "MYL2000", "'%s' declarations must be initialized", field.DeclarationKind)
 			}
 			inferred := r.expression(field.Initializer, local)
+			if field.TypeAnnotation != nil && field.Initializer != nil && !r.skipTypeChecks {
+				name := field.TypeAnnotation.Name
+				if field.Optional {
+					name += " | undefined"
+				}
+				r.checkWriteType(field.Name, field.Initializer, inferred, typeMember{name: name, scope: local}, local)
+			}
 			local.names[field.Name.Name].Type = typeName(field.TypeAnnotation, inferred)
 		}
 	}

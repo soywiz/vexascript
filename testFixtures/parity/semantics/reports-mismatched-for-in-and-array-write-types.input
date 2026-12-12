@@ -1,0 +1,5 @@
+let nums = [1i, 2i, 3i]
+for (value in nums) {
+  let s: string = value
+}
+nums[0i] = "x"

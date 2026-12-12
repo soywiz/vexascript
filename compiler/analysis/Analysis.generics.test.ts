@@ -210,14 +210,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("propagates array element type through iterator and computed assignment", () => {
-    const source = dedent`
-      let nums = [1i, 2i, 3i]
-      for (value in nums) {
-        let s: string = value
-      }
-      nums[0i] = "x"
-    `;
+  it("propagates array element type through iterator and computed assignment", async () => {
+    const source = await readSemanticFixtureSource("reports-mismatched-for-in-and-array-write-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

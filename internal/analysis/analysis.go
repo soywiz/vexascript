@@ -768,9 +768,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
 		}
 		left := r.expression(node.Left, s)
-		if assignment && !r.skipTypeChecks {
-			r.checkReadonlyWrite(node.Left, s)
-		}
+		readonlyTarget := assignment && !r.skipTypeChecks && r.checkReadonlyWrite(node.Left, s)
 		rightScope := s
 		if node.Operator == "&&" || node.Operator == "||" {
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
@@ -787,6 +785,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 					r.PropertyWrites[node] = extension.Setter
 				}
 			}
+		}
+		if assignment && !r.skipTypeChecks && !readonlyTarget && r.IndexWrites[node].Name == "" {
+			r.checkAssignmentType(node, right, s)
 		}
 		if operator, ok := r.operator(node, left, right); ok {
 			r.OperatorCalls[node] = operator

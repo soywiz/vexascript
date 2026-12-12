@@ -1,0 +1,8 @@
+
+      class Demo {
+        var value: int
+        constructor(ready: boolean) {
+          if (ready) { value = 1 } else { value = 2 }
+        }
+      }
+    

@@ -1,0 +1,4 @@
+let maybe: string? = "ok"
+maybe = undefined
+maybe = 1i
+let callback: (() => void)? = undefined

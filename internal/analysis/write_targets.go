@@ -120,3 +120,48 @@ func readonlySequence(receiver typeMember) bool {
 	}
 	return false
 }
+
+func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, origin *scope) {
+	expected := r.expressionType(assignment.Left, origin)
+	if identifier, ok := assignment.Left.(*syntax.Identifier); ok && assignment.Operator == "=" {
+		if binding := r.Bindings[identifier]; binding != nil {
+			if binding.member.scope != nil {
+				expected = binding.member
+			} else {
+				expected = typeMember{name: binding.Type, scope: binding.declaredIn}
+			}
+		}
+	}
+	r.checkWriteType(assignment.Right, assignment.Right, actual, expected, origin)
+}
+
+func (r *Result) checkWriteType(target, expression syntax.Node, actual string, expected typeMember, origin *scope) {
+	resolved := expected.resolvedName(make(map[aliasReference]bool))
+	if !primitiveAssignmentType(resolved) || !primitiveAssignmentType(actual) || actual == "unknown" ||
+		r.writeExpressionAssignable(expression, actual, resolved, origin, expected) {
+		return
+	}
+	actual, resolved = optionalTypeLabel(actual), optionalTypeLabel(resolved)
+	r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, resolved)
+	r.nestedTypeMismatch(expression, actual, resolved)
+}
+
+func (r *Result) writeExpressionAssignable(expression syntax.Node, actual, resolved string, origin *scope, expected typeMember) bool {
+	if r.expressionAssignable(expression, actual, resolved) || r.annotatedAssignable(expression, actual, origin, expected) {
+		return true
+	}
+	if conditional, ok := expression.(*syntax.Conditional); ok {
+		return r.writeExpressionAssignable(conditional.Consequent, r.Types[conditional.Consequent], resolved, origin, expected) &&
+			r.writeExpressionAssignable(conditional.Alternate, r.Types[conditional.Alternate], resolved, origin, expected)
+	}
+	return false
+}
+
+func primitiveAssignmentType(name string) bool {
+	for _, alternative := range splitTypeList(strings.TrimSuffix(name, "?"), '|') {
+		if primitiveType(alternative) == "" {
+			return false
+		}
+	}
+	return true
+}

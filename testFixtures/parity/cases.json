@@ -302,6 +302,12 @@
   {"name": "write-targets-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "write-targets/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "write-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "write-types/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "write-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "write-types-bundle.run.expected"}},
+  {"name": "write-types-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "write-types/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "interface-contracts-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "interface-contracts/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "interface-contracts-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "interface-contracts-bundle.run.expected"}},

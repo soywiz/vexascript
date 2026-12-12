@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type 'int'",
+    "line": 0,
+    "column": 44
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 0,
+    "column": 44
+  }
+]
