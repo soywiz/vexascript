@@ -98,6 +98,8 @@ Generic call results retain the lexical context of their return types across mod
 
 Generic calls use explicit type arguments, default types, or types inferred from call arguments. Go resolves annotated return types for local functions and functions found through installed package declarations. Shared cases check primitive, array and object inference, including a `typeof` diagnostic that depends on the inferred return type.
 
+Go follows methods inherited from package interfaces. A shared package fixture checks a non-generic factory, a method returning `this`, a generic wrapper around `this`, and a method whose return type comes from an inherited type parameter. Both CLIs verify the emitted bundle and a diagnostic derived from the runtime value's static type.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.

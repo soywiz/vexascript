@@ -12,27 +12,33 @@ type genericSignature struct {
 	typeParameters []*syntax.TypeParameter
 	returnType     *syntax.Identifier
 	async          bool
+	receiver       typeMember
 }
 
 func genericSignatureOf(node syntax.Node) genericSignature {
 	switch declaration := node.(type) {
 	case *syntax.Function:
-		return genericSignature{declaration.Parameters, declaration.TypeParameters, declaration.ReturnType, declaration.Async || declaration.Sync}
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync}
 	case *syntax.Method:
-		return genericSignature{declaration.Parameters, declaration.TypeParameters, declaration.ReturnType, declaration.Async || declaration.Sync}
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync}
 	}
 	return genericSignature{}
 }
 
-func (r *Result) genericCallResult(call *syntax.Call, signature genericSignature, origin, caller *scope) (string, bool) {
-	if signature.returnType == nil || len(signature.typeParameters) == 0 {
+func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, origin, caller *scope) (string, bool) {
+	if signature.returnType == nil {
 		return "", false
 	}
-	arguments := make(map[string]string, len(signature.typeParameters))
+	if signature.receiver.scope != nil {
+		origin = origin.child()
+		origin.arguments = map[string]typeMember{"this": signature.receiver}
+	}
+	arguments := make(map[string]typeMember, len(signature.typeParameters))
+	seen := make(map[aliasReference]bool)
 	for i, parameter := range signature.typeParameters {
-		argument := ""
+		var argument typeMember
 		if i < len(call.TypeArguments) {
-			argument = caller.resolveType(call.TypeArguments[i].Name)
+			argument = caller.scopedArgument(call.TypeArguments[i].Name, seen)
 		}
 		arguments[parameter.Name.Name] = argument
 	}
@@ -43,20 +49,29 @@ func (r *Result) genericCallResult(call *syntax.Call, signature genericSignature
 			if parameter.Rest {
 				expected = strings.TrimSuffix(expected, "[]")
 			}
-			inferCallArgument(expected, r.inferenceType(arg), arguments)
+			inferCallArgument(expected, r.inferenceType(arg, caller), arguments)
 		}
 	}
 	for _, parameter := range signature.typeParameters {
 		name := parameter.Name.Name
-		if arguments[name] == "" {
+		argument := arguments[name]
+		if argument.name == "" {
 			if parameter.DefaultType == nil {
 				return "", false
 			}
-			arguments[name] = origin.resolveType(substituteTypeNames(parameter.DefaultType.Name, arguments))
+			argument = origin.scopedArgument(parameter.DefaultType.Name, seen)
 		}
+		origin = origin.child()
+		origin.arguments = map[string]typeMember{name: argument}
 	}
-	result := origin.resolveType(substituteTypeNames(signature.returnType.Name, arguments))
-	return callableResult(result, signature.async), true
+	target := signature.returnType.Name
+	result := origin.resolveType(target)
+	if signature.async && awaitedType(result) == result {
+		target = callableResult(target, true)
+		result = callableResult(result, true)
+	}
+	r.typeMembers[call] = typeMember{name: target, scope: origin}
+	return result, true
 }
 
 func callParameter(parameters []*syntax.Parameter, argument syntax.Node, index int) *syntax.Parameter {
@@ -77,40 +92,40 @@ func callParameter(parameters []*syntax.Parameter, argument syntax.Node, index i
 	return nil
 }
 
-func inferCallArgument(pattern, value string, arguments map[string]string) {
+func inferCallArgument(pattern string, value typeMember, arguments map[string]typeMember) {
 	if prior, parameter := arguments[pattern]; parameter {
-		if prior == "" {
+		if prior.name == "" {
 			arguments[pattern] = value
 		}
 		return
 	}
 	if element, array := strings.CutSuffix(pattern, "[]"); array {
-		if actual, array := strings.CutSuffix(value, "[]"); array {
-			inferCallArgument(element, actual, arguments)
+		if actual, array := strings.CutSuffix(value.name, "[]"); array {
+			inferCallArgument(element, typeMember{name: actual, scope: value.scope}, arguments)
 		}
 		return
 	}
 	base, nested, generic := strings.Cut(pattern, "<")
-	actualBase, actual, actualGeneric := strings.Cut(value, "<")
+	actualBase, actual, actualGeneric := strings.Cut(value.name, "<")
 	if generic && actualGeneric && base == actualBase && strings.HasSuffix(nested, ">") && strings.HasSuffix(actual, ">") {
 		expected := splitTypeList(strings.TrimSuffix(nested, ">"), ',')
 		provided := splitTypeList(strings.TrimSuffix(actual, ">"), ',')
 		for i := 0; i < min(len(expected), len(provided)); i++ {
-			inferCallArgument(expected[i], provided[i], arguments)
+			inferCallArgument(expected[i], typeMember{name: provided[i], scope: value.scope}, arguments)
 		}
 	}
 }
 
-func (r *Result) inferenceType(argument syntax.Node) string {
+func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 	switch argument := argument.(type) {
 	case *syntax.NamedArgument:
-		return r.inferenceType(argument.Value)
+		return r.inferenceType(argument.Value, caller)
 	case *syntax.Object:
 		fields := make([]string, 0, len(argument.Properties))
 		for _, property := range argument.Properties {
 			field, ok := property.(*syntax.ObjectEntry)
 			if !ok || field.Computed {
-				return r.Types[argument]
+				return r.expressionType(argument, caller)
 			}
 			var key string
 			switch name := field.Key.(type) {
@@ -123,16 +138,24 @@ func (r *Result) inferenceType(argument syntax.Node) string {
 				}
 			}
 			if key == "" {
-				return r.Types[argument]
+				return r.expressionType(argument, caller)
 			}
-			fields = append(fields, key+": "+r.inferenceType(field.Value))
+			member := r.inferenceType(field.Value, caller)
+			if member.scope != nil {
+				fields = append(fields, key+": "+member.scope.resolveType(member.name))
+			} else {
+				fields = append(fields, key+": any")
+			}
 		}
 		if len(fields) == 0 {
-			return "{}"
+			return typeMember{name: "{}", scope: caller}
 		}
-		return "{ " + strings.Join(fields, ", ") + " }"
+		return typeMember{name: "{ " + strings.Join(fields, ", ") + " }", scope: caller}
 	default:
-		return r.Types[argument]
+		if member := r.expressionType(argument, caller); member.scope != nil {
+			return member
+		}
+		return typeMember{name: r.Types[argument], scope: caller}
 	}
 }
 
@@ -144,6 +167,13 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 	case *syntax.Member:
 		if !node.Computed {
 			name, _ = node.Property.(*syntax.Identifier)
+			if member := r.typeMembers[node]; member.method != nil {
+				method := member.method
+				return genericSignature{
+					parameters: method.Parameters, typeParameters: method.TypeParameters, returnType: method.ReturnType,
+					receiver: r.expressionType(node.Object, s),
+				}, member.scope
+			}
 		}
 	}
 	if binding := r.Bindings[name]; binding != nil {
@@ -156,7 +186,7 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		if _, imported := binding.Declaration.(*syntax.Import); imported {
 			for owner := s; owner != nil; owner = owner.parent {
 				item := owner.importedType(path)
-				if signature := genericSignatureOf(item.Declaration); len(signature.typeParameters) > 0 {
+				if signature := genericSignatureOf(item.Declaration); signature.returnType != nil {
 					return signature, owner.importScope(item)
 				}
 			}

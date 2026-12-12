@@ -158,6 +158,14 @@
     {"source": "declared-return-types/data.vx", "destination": "declared-return-types/data.vx"},
     {"source": "declared-return-types/package", "destination": "declared-return-types/node_modules/fixture-return-types"}
   ], "exitCode": 1},
+  {"name": "fluent-calls-bundle", "args": ["bundle", "fluent-calls/main.vx", "--platform", "node", "--out", "fluent.mjs"], "setup": [
+    {"source": "fluent-calls/main.vx", "destination": "fluent-calls/main.vx"},
+    {"source": "fluent-calls/package", "destination": "fluent-calls/node_modules/fixture-fluent"}
+  ], "files": {"fluent.mjs": "fluent-calls-bundle.output.expected"}, "execute": {"file": "fluent.mjs", "expected": "fluent-calls-bundle.run.expected"}},
+  {"name": "fluent-calls-error", "args": ["bundle", "fluent-calls/invalid.vx", "--platform", "node", "--out", "fluent.mjs"], "setup": [
+    {"source": "fluent-calls/invalid.vx", "destination": "fluent-calls/invalid.vx"},
+    {"source": "fluent-calls/package", "destination": "fluent-calls/node_modules/fixture-fluent"}
+  ], "exitCode": 1},
   {"name": "generic-inference-bundle", "args": ["bundle", "generic-inference/main.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
     {"source": "generic-inference/main.vx", "destination": "generic-inference/main.vx"},
     {"source": "generic-inference/package", "destination": "generic-inference/node_modules/fixture-generics"}

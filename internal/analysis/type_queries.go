@@ -33,20 +33,20 @@ func (s *scope) queriedType(reference string, seen map[aliasReference]bool) (typ
 func (s *scope) queryValueType(name string) typeMember {
 	for current := s; current != nil; current = current.parent {
 		if binding := current.names[name]; binding != nil {
-			if binding.typeScope != nil {
-				return typeMember{binding.Type, binding.typeScope}
+			if binding.member.scope != nil {
+				return binding.member
 			}
 			if declared, ok := binding.Declaration.(*syntax.Variable); ok && binding.Type == "object" && declared.TypeAnnotation != nil {
-				return typeMember{declared.TypeAnnotation.Name, current}
+				return typeMember{name: declared.TypeAnnotation.Name, scope: current}
 			}
-			return typeMember{binding.Type, current}
+			return typeMember{name: binding.Type, scope: current}
 		}
 		if current.lookupValue != nil {
 			if result := current.lookupValue(name); result.Type != "" {
-				if result.typeScope != nil {
-					return typeMember{result.Type, result.typeScope}
+				if result.member.scope != nil {
+					return result.member
 				}
-				return typeMember{result.Type, current}
+				return typeMember{name: result.Type, scope: current}
 			}
 		}
 	}
@@ -54,25 +54,31 @@ func (s *scope) queryValueType(name string) typeMember {
 }
 
 type typeMember struct {
-	name  string
-	scope *scope
+	name   string
+	scope  *scope
+	method *syntax.InterfaceMethod
 }
 
 func (r *Result) expressionMember(source syntax.Node, property string, s *scope) (typeMember, bool) {
-	valueType := r.Types[source]
-	if valueType == "any" || valueType == "" {
-		return typeMember{}, false
-	}
-	member := typeMember{valueType, s}
-	if origin := r.typeScopes[source]; origin != nil {
-		member.scope = origin
-	} else if name, ok := source.(*syntax.Identifier); ok && valueType == "object" {
-		member = s.queryValueType(name.Name)
-	}
+	member := r.expressionType(source, s)
 	if member.scope == nil {
 		return typeMember{}, false
 	}
 	return member.at(strconv.Quote(property), make(map[aliasReference]bool))
+}
+
+func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
+	if member := r.typeMembers[source]; member.scope != nil {
+		return member
+	}
+	valueType := r.Types[source]
+	if valueType == "any" || valueType == "" {
+		return typeMember{}
+	}
+	if name, ok := source.(*syntax.Identifier); ok && valueType == "object" {
+		return s.queryValueType(name.Name)
+	}
+	return typeMember{name: valueType, scope: s}
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
@@ -85,7 +91,7 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		}
 	}
 	if text, exists := indexedMember(member.name, index); exists {
-		return typeMember{text, member.scope}, true
+		return typeMember{name: text, scope: member.scope}, true
 	}
 	base, args := typeReference(member.name)
 	for owner := member.scope; owner != nil; owner = owner.parent {
@@ -105,10 +111,10 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		if alias.object != nil {
 			return alias.interfaceMember(index, origin, seen)
 		}
-		return (typeMember{alias.target, origin}).at(index, seen)
+		return (typeMember{name: alias.target, scope: origin}).at(index, seen)
 	}
 	if normalized := member.scope.resolveAlias(member.name, seen); normalized != member.name {
-		return (typeMember{normalized, member.scope}).at(index, seen)
+		return (typeMember{name: normalized, scope: member.scope}).at(index, seen)
 	}
 	return typeMember{}, false
 }
@@ -116,16 +122,24 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {
 	name := propertyKey(index)
 	for _, child := range alias.object.Members {
-		if property, ok := child.(*syntax.InterfaceProperty); ok && propertyKey(property.Name.Name) == name {
+		switch property := child.(type) {
+		case *syntax.InterfaceProperty:
+			if propertyKey(property.Name.Name) != name {
+				continue
+			}
 			target := property.TypeAnnotation.Name
 			if property.Optional {
 				target += " | undefined"
 			}
-			return typeMember{target, origin}, true
+			return typeMember{name: target, scope: origin}, true
+		case *syntax.InterfaceMethod:
+			if !property.Computed && propertyKey(property.Name.Name) == name {
+				return typeMember{name: "function", scope: origin, method: property}, true
+			}
 		}
 	}
 	for _, parent := range alias.object.ExtendsTypes {
-		if result, exists := (typeMember{parent.Name, origin}).at(index, seen); exists {
+		if result, exists := (typeMember{name: parent.Name, scope: origin}).at(index, seen); exists {
 			return result, true
 		}
 	}

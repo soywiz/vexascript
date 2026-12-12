@@ -123,7 +123,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return s.resolveAlias(element, seen) + "[]"
 	}
 	if source, indexes := indexedType(name); len(indexes) != 0 {
-		member := typeMember{source, s}
+		member := typeMember{name: source, scope: s}
 		for _, index := range indexes {
 			var exists bool
 			member, exists = member.at(s.resolveAlias(index, seen), seen)
@@ -237,7 +237,7 @@ func (s *scope) scopedArgument(name string, seen map[aliasReference]bool) typeMe
 			return member
 		}
 	}
-	return typeMember{name, s}
+	return typeMember{name: name, scope: s}
 }
 
 func typeIdentifier(name string) bool {

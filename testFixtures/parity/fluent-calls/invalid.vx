@@ -1,0 +1,4 @@
+import { begin } from "fixture-fluent"
+const chain = begin().next().wrap().value
+const value = chain.read()
+const invalid: typeof value = "invalid"

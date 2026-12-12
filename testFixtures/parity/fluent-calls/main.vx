@@ -1,0 +1,5 @@
+import { begin } from "fixture-fluent"
+const current = begin().next().wrap().value
+const value: number = current.read()
+const wrapped: string = current.convert("ok").value
+console.log(value, wrapped)
