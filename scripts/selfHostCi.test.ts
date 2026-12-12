@@ -24,15 +24,15 @@ describe("self-hosting CI summary", () => {
       status: "passed",
       detail: "",
     }, {
-      name: "VexaScript (native Go implementation) bootstrap",
+      name: "Native Go first generation compared with TypeScript",
       elapsedMilliseconds: 50,
       status: "pending",
-      detail: "Unsupported syntax 'import'",
+      detail: "Compiler bundles differ",
     }], "Linux");
 
     expect(summary).toContain("| esbuild (Go API) generation 1 | 0.100 s | passed |");
-    expect(summary).toContain("| VexaScript (native Go implementation) bootstrap | 0.050 s | pending | Unsupported syntax 'import' |");
-    expect(summary).toContain("Status: **checks passed, bootstrap incomplete** on Linux.");
+    expect(summary).toContain("| Native Go first generation compared with TypeScript | 0.050 s | pending | Compiler bundles differ |");
+    expect(summary).toContain("Status: **checks passed, output parity incomplete** on Linux.");
   });
 
   it("reports strict native bootstrap failures as failed", () => {

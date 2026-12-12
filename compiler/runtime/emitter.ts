@@ -1181,7 +1181,8 @@ function replaceChainReceiver(expression: Expr, receiver: Expr, replacement: Ide
         replaceChainReceiver(call.callee, receiver, replacement),
         call.args.map((argument) => replaceChainReceiver(argument, receiver, replacement)),
         call.typeArguments,
-        call.optional
+        call.optional,
+        call.templateParts
       );
       if (call.receiverBlockShorthand) {
         rewritten.receiverBlockShorthand = true;
@@ -1682,6 +1683,16 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
       }
       case NodeKind.CallExpression: {
         const call = expression as CallExpression;
+        if (call.templateParts) {
+          let template = emitExpression(call.callee, PREC_MEMBER) + "`";
+          for (let index = 0; index < call.templateParts.length; index += 1) {
+            if (index > 0) {
+              template += "${" + emitExpression(call.args[index - 1]!) + "}";
+            }
+            template += call.templateParts[index]!;
+          }
+          return template + "`";
+        }
         if (call.callee instanceof Identifier && (call.callee as Identifier).name === "int" && call.args.length === 1) {
           return `(${emitExpression(call.args[0]!, PREC_ASSIGNMENT)} | 0)`;
         }

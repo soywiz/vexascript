@@ -188,6 +188,7 @@ type Call struct {
 	TypeArguments          []*Identifier `json:"typeArguments,omitempty"`
 	Optional               bool          `json:"optional,omitempty"`
 	ReceiverBlockShorthand bool          `json:"receiverBlockShorthand,omitempty"`
+	TemplateParts          []lexer.Text  `json:"templateParts,omitempty"`
 }
 
 type Arrow struct {

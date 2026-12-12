@@ -3625,6 +3625,33 @@ export class Parser {
         while (this.tokens.hasMore) {
             const token = this.tokens.peek();
 
+            if (token?.template && this.language === "typescript") {
+                const { argumentOffsets, endOffset, parts } = token.template;
+                const argumentsList: Expr[] = [];
+                for (const offset of argumentOffsets) {
+                    let current = this.tokens.peek();
+                    while (current && (current.range.start.offset < offset ||
+                        (current.range.start.offset === offset && (current.type !== TokenType.SYMBOL || current.value !== "(")))) {
+                        this.tokens.skip();
+                        current = this.tokens.peek();
+                    }
+                    if (current?.range.start.offset !== offset) {
+                        this.fail("Expected template interpolation", this.tokenAt(current));
+                    }
+                    argumentsList.push(this.parsePrimary());
+                }
+                while ((this.tokens.peek()?.range.start.offset ?? endOffset) < endOffset) {
+                    this.tokens.skip();
+                }
+                expr = this.attachNodeBounds(
+                    new CallExpression(expr, argumentsList, pendingTypeArguments, undefined, parts),
+                    expr.firstToken,
+                    this.getLastReadToken() ?? token
+                );
+                pendingTypeArguments = undefined;
+                continue;
+            }
+
             if (token?.type === TokenType.SYMBOL && token.value === "<") {
                 const parsedTypeArguments = this.tryParseInvocationTypeArguments();
                 if (parsedTypeArguments) {

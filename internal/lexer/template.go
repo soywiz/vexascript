@@ -9,6 +9,7 @@ func (l *lexer) template() []Token {
 	var fragments []Token
 	var value Text
 	hadInterpolation := false
+	template := &Template{}
 
 	pushPlus := func(at Position) {
 		if len(fragments) > 0 {
@@ -20,11 +21,16 @@ func (l *lexer) template() []Token {
 		charStart := l.pos
 		switch char := l.read(); char {
 		case '`':
+			template.Parts = append(template.Parts, l.source[literalStart.Offset:charStart.Offset])
 			if !hadInterpolation && len(value) == 0 {
-				return []Token{l.fragment(start, String, nil)}
+				fragments = []Token{l.fragment(start, String, nil)}
+			} else {
+				pushPlus(charStart)
+				fragments = append(fragments, Token{Kind: String, Value: value, Range: Range{literalStart, charStart}})
 			}
-			pushPlus(charStart)
-			return append(fragments, Token{Kind: String, Value: value, Range: Range{literalStart, charStart}})
+			template.End = l.pos
+			fragments[0].Template = template
+			return fragments
 		case '\\':
 			value = append(value, l.escape(start, true))
 		case '$':
@@ -34,6 +40,7 @@ func (l *lexer) template() []Token {
 				continue
 			}
 			hadInterpolation = true
+			template.Parts = append(template.Parts, l.source[literalStart.Offset:charStart.Offset])
 			if len(value) > 0 || len(fragments) == 0 {
 				pushPlus(charStart)
 				fragments = append(fragments, Token{Kind: String, Value: value, Range: Range{literalStart, charStart}})
@@ -41,11 +48,13 @@ func (l *lexer) template() []Token {
 			value = nil
 			if braced {
 				open := l.pos
+				template.ArgumentOffsets = append(template.ArgumentOffsets, open.Offset)
 				l.read()
 				pushPlus(open)
 				fragments = l.templateExpression(append(fragments, syntheticSymbol("(", open)), start)
 			} else {
 				identifierStart := l.pos
+				template.ArgumentOffsets = append(template.ArgumentOffsets, charStart.Offset)
 				l.readWhile(identifierPart)
 				pushPlus(charStart)
 				fragments = append(fragments,

@@ -479,7 +479,7 @@ export class CallExpression extends Expr {
     /** `match (subject) { ... }`, lowered to an immediately invoked arrow. */
     matchSubjectLowering?: boolean
 
-    constructor(public callee: Expr, public args: Expr[], public typeArguments?: Identifier[], public optional?: boolean) {
+    constructor(public callee: Expr, public args: Expr[], public typeArguments?: Identifier[], public optional?: boolean, public templateParts?: string[]) {
         super(NodeKind.CallExpression)
     }
 }

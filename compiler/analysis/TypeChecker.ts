@@ -4275,6 +4275,15 @@ export class TypeChecker {
       }
       case NodeKind.CallExpression: {
         const call = expression as CallExpression;
+        if (call.templateParts) {
+          const tagType = this.visitExpression(call.callee, scope);
+          const argumentTypes = [
+            namedType("TemplateStringsArray"),
+            ...call.args.map((argument) => this.visitExpression(argument, scope))
+          ];
+          result = this.callableTypeFrom(tagType, argumentTypes)?.returnType ?? UNKNOWN_TYPE;
+          break;
+        }
         if (
           call.matchSubjectLowering === true &&
           call.callee instanceof ArrowFunctionExpression &&

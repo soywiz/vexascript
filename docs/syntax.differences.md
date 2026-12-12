@@ -38,6 +38,10 @@ val greeting = `Hello $name; next year you are ${age + 1}`
 
 TypeScript requires `${name}` for the first interpolation.
 
+TypeScript mode uses JavaScript tagged-template semantics. Tags such as
+`String.raw` see the original escapes. VexaScript treats a template after a
+callable as string-argument shorthand.
+
 ## Variable declarations
 
 ### Immutable declaration aliases

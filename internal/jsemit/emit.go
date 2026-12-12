@@ -291,6 +291,21 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	case *syntax.New:
 		return "new " + e.expression(n.Callee, 15) + "(" + e.arguments(n.Args) + ")"
 	case *syntax.Call:
+		if n.TemplateParts != nil {
+			var template strings.Builder
+			template.WriteString(e.expression(n.Callee, 15))
+			template.WriteByte('`')
+			for index, part := range n.TemplateParts {
+				if index != 0 {
+					template.WriteString("${")
+					template.WriteString(e.expression(n.Args[index-1], 0))
+					template.WriteByte('}')
+				}
+				template.WriteString(part.String())
+			}
+			template.WriteByte('`')
+			return template.String()
+		}
 		if e.bundled {
 			if _, ok := n.StaticImportPath(); ok {
 				return "__vexaImport(" + e.arguments(n.Args) + ")"

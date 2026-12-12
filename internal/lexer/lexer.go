@@ -45,6 +45,15 @@ type Token struct {
 	Range           Range     `json:"range"`
 	LeadingComments []Comment `json:"leadingComments,omitempty"`
 	StringQuote     string    `json:"stringQuote,omitempty"`
+	Template        *Template `json:"-"`
+}
+
+// Template records the raw chunks and interpolation starts before the lexer
+// flattens ordinary template literals for the parser.
+type Template struct {
+	Parts           []Text
+	ArgumentOffsets []int
+	End             Position
 }
 
 // Text retains individual UTF-16 code units, including unpaired surrogates.

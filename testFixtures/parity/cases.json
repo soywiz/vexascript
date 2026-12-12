@@ -87,6 +87,9 @@
     "module-types.input.ts",
     {"source": "virtual-package", "destination": "node_modules/.pnpm/fixture-virtual@1.0.0/node_modules/fixture-virtual"}
   ], "files": {"module-types.mjs": "module-types-bundle.output.expected"}, "execute": {"file": "module-types.mjs", "expected": "module-types-bundle.run.expected"}},
+  {"name": "tagged-bundle", "args": ["bundle", "tagged.input.ts", "--transpile-only", "--platform", "node", "--out", "tagged.mjs"], "setup": ["tagged.input.ts"], "files": {"tagged.mjs": "tagged-bundle.output.expected"}, "execute": {"file": "tagged.mjs", "expected": "tagged-bundle.run.expected"}},
+  {"name": "tagged-legacy-ast", "args": ["ast", "tagged-legacy.input.vx"]},
+  {"name": "tagged-legacy-run", "args": ["run", "tagged-legacy.input.vx"]},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

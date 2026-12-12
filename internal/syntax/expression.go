@@ -132,6 +132,10 @@ type Conditional struct {
 
 func (p *parser) postfix(left Node, start lexer.Position) Node {
 	for !p.startsMatchArm() {
+		if template := p.peek().Template; template != nil && p.typeScript {
+			left = p.taggedTemplate(left, start, template)
+			continue
+		}
 		optional := p.take("?.")
 		var typeArguments []*Identifier
 		if p.is("<") {
@@ -141,6 +145,10 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case p.take("("):
 			args := p.elements(")", false)
 			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: args, TypeArguments: typeArguments, Optional: optional}
+		case !optional && (p.peek().Kind == lexer.String || p.peek().Kind == lexer.Character) &&
+			p.position().Line == left.Location().End.Line:
+			argument := p.primary()
+			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{argument}}
 		case p.take("["):
 			property := p.expression(1)
 			p.expect("]")
@@ -184,6 +192,26 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		}
 	}
 	return left
+}
+
+func (p *parser) taggedTemplate(tag Node, start lexer.Position, template *lexer.Template) *Call {
+	args := make([]Node, 0, len(template.ArgumentOffsets))
+	for _, offset := range template.ArgumentOffsets {
+		for p.position().Offset < offset || p.position().Offset == offset && !p.is("(") {
+			p.advance()
+		}
+		if p.position().Offset != offset || !p.is("(") {
+			p.fail("Expected template interpolation")
+		}
+		args = append(args, p.primary())
+	}
+	for p.position().Offset < template.End.Offset {
+		p.advance()
+	}
+	return &Call{
+		Base:   Base{Kind: CallExpression, Range: lexer.Range{Start: start, End: template.End}},
+		Callee: tag, Args: args, TemplateParts: template.Parts,
+	}
 }
 
 func (p *parser) typeArgumentsFollowedBy(next string) (arguments []*Identifier) {

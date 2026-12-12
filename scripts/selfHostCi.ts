@@ -25,7 +25,7 @@ export function renderSelfHostSummary(
 ): string {
   const failed = stages.some((stage) => stage.status === "failed");
   const pending = stages.some((stage) => stage.status === "pending");
-  const status = failed ? "failed" : pending ? "checks passed, bootstrap incomplete" : "passed";
+  const status = failed ? "failed" : pending ? "checks passed, output parity incomplete" : "passed";
   const includesEsbuild = stages.some((stage) => stage.name.startsWith("esbuild (Go API)"));
   return [
     "## VexaScript JavaScript self-hosting",
@@ -162,6 +162,14 @@ async function verifySample(compiler: string, cwd: string): Promise<void> {
   }
 }
 
+async function verifySyntax(compiler: string, cwd: string): Promise<void> {
+  const syntax = await runCommandCapture(process.execPath, [compiler, "syntax", "--monaco"], { cwd });
+  const expected = await readFile(resolve("compiler", "syntax-assets", "monaco.txt"), "utf8");
+  if (syntax.code !== 0 || syntax.stderr || syntax.stdout !== expected) {
+    throw new Error("Generated compiler produced unexpected Monaco syntax\n" + syntax.stderr);
+  }
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -205,14 +213,14 @@ async function main(): Promise<void> {
       command: process.execPath,
       args: ["--import", "tsx", "--import", "./scripts/registerTextModuleLoader.cjs", "./cli/cli.ts"],
     };
-    const seeds: Array<{ name: string; backend: string; seed: CompilerSeed; required: boolean }> = [
-      { name: "typescript", backend: "VexaScript (TypeScript implementation)", seed: typeScriptSeed, required: true },
+    const seeds: Array<{ name: string; backend: string; seed: CompilerSeed }> = [
+      { name: "typescript", backend: "VexaScript (TypeScript implementation)", seed: typeScriptSeed },
     ];
     const esbuildBootstrap = values["esbuild-bootstrap"];
     const nativeGo = values.go;
     if (esbuildBootstrap) {
       seeds.push({
-        name: "esbuild", backend: "esbuild (Go API)", required: true,
+        name: "esbuild", backend: "esbuild (Go API)",
         seed: {
           command: resolve(esbuildBootstrap),
           outputIsCanonical: false,
@@ -223,13 +231,12 @@ async function main(): Promise<void> {
     if (nativeGo) {
       seeds.push({
         name: "native-go", backend: "VexaScript (native Go implementation)",
-        required: values["require-native-bootstrap"] ?? false,
-        seed: { command: resolve(nativeGo) },
+        seed: { command: resolve(nativeGo), outputIsCanonical: false },
       });
     }
     let typeScriptHash: string | undefined;
     let typeScriptCompiler: string | undefined;
-    for (const { name, backend, seed, required } of seeds) {
+    for (const { name, backend, seed } of seeds) {
       const cwd = join(temporary, name);
       const result = await record(backend + " bootstrap", async () =>
         selfHostCompiler({
@@ -240,7 +247,7 @@ async function main(): Promise<void> {
             stages.push({ name: backend + " generation " + generation, elapsedMilliseconds, status: "passed", detail: "" });
           },
         }),
-      (result) => "fixed point " + result.sha256, required);
+      (result) => "fixed point " + result.sha256);
       if (!result) continue;
       if (name === "typescript") {
         typeScriptHash = result.sha256;
@@ -248,11 +255,27 @@ async function main(): Promise<void> {
       } else if (typeScriptHash) {
         await record(backend + " fixed point compared with TypeScript", async () => {
           if (result.sha256 !== typeScriptHash) throw new Error("The bootstrap chains reached different fixed points");
-        }, () => "Both series produce identical VexaScript bundles", required);
+        }, () => "Both series produce identical VexaScript bundles");
       }
-      await record(backend + " generated compiler sample", async () => {
+      await record(backend + " generated compiler sample and syntax", async () => {
         await verifySample(result.outputPaths.at(-1)!, cwd);
-      }, () => "Compiled and ran sample.vx", required);
+        await verifySyntax(result.outputPaths.at(-1)!, cwd);
+      }, () => "Compiled and ran sample.vx and verified Monaco syntax");
+      if (name === "native-go" && typeScriptCompiler) {
+        await record("Native Go first-generation compiler sample and syntax", async () => {
+          await verifySample(result.outputPaths[0]!, cwd);
+          await verifySyntax(result.outputPaths[0]!, cwd);
+        }, () => "Compiled and ran sample.vx and verified Monaco syntax");
+        const canonicalCompiler = typeScriptCompiler;
+        await record("Native Go first generation compared with TypeScript", async () => {
+          const [native, canonical] = await Promise.all([
+            readFile(result.outputPaths[0]!), readFile(canonicalCompiler),
+          ]);
+          if (!native.equals(canonical)) {
+            throw new Error(`Compiler bundles differ (${native.length} native Go bytes, ${canonical.length} TypeScript bytes)`);
+          }
+        }, () => "The executable compiler bundles are byte-identical", values["require-native-bootstrap"] ?? false);
+      }
     }
     if (values.go && typeScriptCompiler) {
       const compilers = [

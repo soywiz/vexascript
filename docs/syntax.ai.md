@@ -25,6 +25,10 @@ match (str.codePointAt(0)) {
 Backtick templates accept both `${expression}` and `$identifier`; use `\$` for
 a literal dollar sign.
 
+In TypeScript mode, a tag directly before a template receives the JavaScript
+template strings and substitution values. In VexaScript, a template after a
+callable uses string-argument shorthand.
+
 ## Variables
 
 | VexaScript | TypeScript | Notes |

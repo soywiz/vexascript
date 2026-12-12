@@ -15,6 +15,16 @@ const total = `${x + y}`
 
 In VexaScript, `$x` is equivalent to `${x}`. Use braces for member access, calls, operators, and other compound expressions. Escape the dollar sign as `\$` when it should remain literal. TypeScript mode deliberately keeps the TypeScript rule and requires `${x}`; `$x` remains literal text in `.ts` and `.tsx` files.
 
+In TypeScript mode, a tag before the opening backtick receives the template
+strings and interpolated values. The JavaScript emitter preserves the raw
+segments, so tags such as `String.raw` receive the original escapes. In
+VexaScript, a backtick template after a callable uses string-argument shorthand.
+
+```ts
+const property = "title"
+const pattern = String.raw`\b${property}\b`
+```
+
 ## Variables
 
 ### Declaration keywords
