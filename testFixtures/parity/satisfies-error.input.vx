@@ -1,0 +1,3 @@
+function verify(value: string) {
+    return value satisfies number;
+}

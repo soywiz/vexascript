@@ -10,7 +10,7 @@ type classMembers struct {
 
 func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	r.bind(s, class.Name, class, "class", class.Name.Name)
-	info := classMembers{Declaration: class, Parent: typeName(class.ExtendsType, ""), Members: make(map[string]*Binding)}
+	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
 		info.Members[parameter.Name.Name] = &Binding{parameter.Name, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
 	}

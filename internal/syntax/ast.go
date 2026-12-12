@@ -30,6 +30,7 @@ const (
 	AssignmentExpression             Kind = 20
 	ConditionalExpression            Kind = 21
 	AsExpression                     Kind = 22
+	SatisfiesExpression              Kind = 23
 	NonNullExpression                Kind = 24
 	MemberExpression                 Kind = 25
 	PropertyReferenceExpression      Kind = 26
@@ -74,6 +75,8 @@ const (
 	DoWhileStatement                 Kind = 75
 	ForStatement                     Kind = 76
 	IfStatement                      Kind = 77
+	SwitchCaseKind                   Kind = 78
+	SwitchStatement                  Kind = 79
 	ReturnStatement                  Kind = 80
 	ThrowStatement                   Kind = 81
 	DeferStatement                   Kind = 82

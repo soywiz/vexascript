@@ -1,18 +1,31 @@
 package syntax
 
-import "github.com/soywiz/vexascript/internal/lexer"
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
 
 type Class struct {
 	Base
 	Name              *Identifier         `json:"name"`
 	Members           []Node              `json:"members"`
 	Declared          bool                `json:"declared,omitempty"`
+	Abstract          bool                `json:"abstract,omitempty"`
 	TypeParameters    []*TypeParameter    `json:"typeParameters,omitempty"`
 	ExtendsType       *Identifier         `json:"extendsType,omitempty"`
 	ImplementsTypes   []*Identifier       `json:"implementsTypes,omitempty"`
 	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
 	ExtendsArguments  []Node              `json:"extendsArguments,omitempty"`
 	Comments          []lexer.Comment     `json:"-"`
+}
+
+func (c *Class) BaseName() string {
+	if c.ExtendsType == nil {
+		return ""
+	}
+	name, _, _ := strings.Cut(c.ExtendsType.Name, "<")
+	return name
 }
 
 type PrimaryParameter struct {
@@ -27,14 +40,18 @@ type PrimaryParameter struct {
 
 type Field struct {
 	Base
-	Name            *Identifier `json:"name"`
-	DeclarationKind string      `json:"declarationKind,omitempty"`
-	TypeAnnotation  *Identifier `json:"typeAnnotation,omitempty"`
-	Initializer     Node        `json:"initializer,omitempty"`
-	AccessModifier  string      `json:"accessModifier,omitempty"`
-	Readonly        bool        `json:"isReadonly,omitempty"`
-	Static          bool        `json:"isStatic,omitempty"`
-	Override        bool        `json:"override,omitempty"`
+	Name               *Identifier `json:"name"`
+	DeclarationKind    string      `json:"declarationKind,omitempty"`
+	Override           bool        `json:"override,omitempty"`
+	Optional           bool        `json:"optional,omitempty"`
+	DefiniteAssignment bool        `json:"definiteAssignment,omitempty"`
+	TypeAnnotation     *Identifier `json:"typeAnnotation,omitempty"`
+	Initializer        Node        `json:"initializer,omitempty"`
+	AccessModifier     string      `json:"accessModifier,omitempty"`
+	Readonly           bool        `json:"isReadonly,omitempty"`
+	Static             bool        `json:"isStatic,omitempty"`
+	Abstract           bool        `json:"abstract,omitempty"`
+	Declared           bool        `json:"declared,omitempty"`
 }
 
 type Method struct {
@@ -42,6 +59,7 @@ type Method struct {
 	Name            *Identifier  `json:"name"`
 	Parameters      []*Parameter `json:"parameters"`
 	ReturnType      *Identifier  `json:"returnType,omitempty"`
+	Optional        bool         `json:"optional,omitempty"`
 	Body            *Block       `json:"body"`
 	DeclarationKind string       `json:"declarationKind,omitempty"`
 	Accessor        string       `json:"accessorKind,omitempty"`
@@ -51,9 +69,11 @@ type Method struct {
 	Computed        bool         `json:"computed,omitempty"`
 	ComputedKey     Node         `json:"computedKey,omitempty"`
 	Operator        string       `json:"operator,omitempty"`
-	AccessModifier  string       `json:"accessModifier,omitempty"`
-	Static          bool         `json:"isStatic,omitempty"`
 	Override        bool         `json:"override,omitempty"`
+	AccessModifier  string       `json:"accessModifier,omitempty"`
+	Readonly        bool         `json:"isReadonly,omitempty"`
+	Static          bool         `json:"isStatic,omitempty"`
+	Abstract        bool         `json:"abstract,omitempty"`
 }
 
 type New struct {
@@ -70,11 +90,17 @@ type modifiers struct {
 	async    bool
 	sync     bool
 	override bool
+	abstract bool
+	declared bool
 }
 
 func (p *parser) modifiers() modifiers {
 	var result modifiers
 	for p.peek().Kind == lexer.Identifier {
+		next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+		if next.Kind != lexer.Identifier && !p.tokenAfterIs("[") && !p.tokenAfterIs("*") {
+			return result
+		}
 		switch p.value() {
 		case "public", "private", "protected":
 			result.access = p.value()
@@ -82,19 +108,17 @@ func (p *parser) modifiers() modifiers {
 			result.readonly = true
 		case "static":
 			result.static = true
-		case "override":
-			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
-			if next.Kind != lexer.Identifier && !p.tokenAfterIs("[") && !p.tokenAfterIs("*") {
-				return result
+		case "abstract", "declare":
+			if p.is("abstract") {
+				result.abstract = true
+			} else {
+				result.declared = true
 			}
+		case "override":
 			result.override = true
 		case "async":
 			result.async = true
 		case "sync":
-			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
-			if next.Kind != lexer.Identifier {
-				return result
-			}
 			result.sync = true
 		default:
 			return result
@@ -107,8 +131,9 @@ func (p *parser) modifiers() modifiers {
 func (p *parser) classStatement(declared bool) *Class {
 	start := p.position()
 	comments := p.peek().LeadingComments
+	abstract := p.take("abstract")
 	p.expect("class")
-	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared}
+	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared, Abstract: abstract}
 	if p.take("<") {
 		class.TypeParameters = p.typeParameters()
 	}
@@ -116,7 +141,7 @@ func (p *parser) classStatement(declared bool) *Class {
 		class.PrimaryParameters = p.primaryParameters()
 	}
 	if p.take("extends") || p.take(":") {
-		class.ExtendsType = p.identifier()
+		class.ExtendsType = p.typeAnnotation()
 		if p.take("(") {
 			class.ExtendsArguments = p.elements(")", false)
 		}
@@ -205,33 +230,49 @@ func (p *parser) classMember(declared bool) Node {
 	} else {
 		name, operator = p.overloadedName(p.identifier())
 	}
+	optional := p.take("?")
 	if p.is("(") || accessor != "" {
 		parameters := p.parameters()
 		returnType := p.returnAnnotation()
 		var body *Block
-		if declared && !p.is("{") {
+		if (declared || modifiers.abstract) && !p.is("{") {
 			body = &Block{p.location(BlockStatement, p.position()), []Node{}}
 		} else {
 			body = p.callableBody()
 		}
-		method := &Method{p.location(ClassMethodMember, start), name, parameters, returnType, body,
-			kind, accessor, modifiers.async, modifiers.sync, generator, key != nil, key, operator, modifiers.access, modifiers.static, modifiers.override}
-		if declared {
+		method := &Method{
+			Base: p.location(ClassMethodMember, start), Name: name, Parameters: parameters, ReturnType: returnType,
+			Optional: optional, Body: body, DeclarationKind: kind, Accessor: accessor, Async: modifiers.async,
+			Sync: modifiers.sync, Generator: generator, Computed: key != nil, ComputedKey: key, Operator: operator,
+			Override: modifiers.override, AccessModifier: modifiers.access, Readonly: modifiers.readonly,
+			Static: modifiers.static, Abstract: modifiers.abstract,
+		}
+		if declared || modifiers.abstract {
 			p.endStatement()
 		}
 		return method
 	}
+	definite := !optional && p.take("!")
 	annotation := p.annotation()
 	if p.is("=>") {
 		body := p.callableBody()
-		return &Method{p.location(ClassMethodMember, start), name, []*Parameter{}, annotation, body,
-			"", "get", false, false, false, false, nil, "", modifiers.access, modifiers.static, modifiers.override}
+		return &Method{
+			Base: p.location(ClassMethodMember, start), Name: name, Parameters: []*Parameter{}, ReturnType: annotation,
+			Body: body, Accessor: "get", Override: modifiers.override, AccessModifier: modifiers.access,
+			Static: modifiers.static, Abstract: modifiers.abstract,
+		}
 	}
 	var value Node
 	if p.take("=") {
 		value = p.expression(1)
 	}
-	field := &Field{p.location(ClassFieldMember, start), name, kind, annotation, value, modifiers.access, modifiers.readonly || kind == "val", modifiers.static, modifiers.override}
+	field := &Field{
+		Base: p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind,
+		Override: modifiers.override, Optional: optional, DefiniteAssignment: definite,
+		TypeAnnotation: annotation, Initializer: value, AccessModifier: modifiers.access,
+		Readonly: modifiers.readonly || kind == "val", Static: modifiers.static,
+		Abstract: modifiers.abstract, Declared: modifiers.declared,
+	}
 	p.endStatement()
 	return field
 }

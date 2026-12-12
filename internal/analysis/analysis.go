@@ -333,6 +333,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.DoWhile:
 		r.statement(node.Body, s)
 		r.expression(node.Condition, s)
+	case *syntax.Switch:
+		r.expression(node.Discriminant, s)
+		local := s.child()
+		for _, clause := range node.Cases {
+			r.expression(clause.Test, local)
+			r.statements(clause.Consequent, local)
+		}
 	case *syntax.ForEach:
 		local := r.iterationScope(node.Iterator, node.Iterable, s)
 		r.statement(node.Body, local)
@@ -652,7 +659,14 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.Assertion:
 		valueType = r.expression(node.Expression, s)
 		asserted := s.annotationType(node.TypeAnnotation, valueType)
-		if asserted != "const" {
+		if node.Kind == syntax.SatisfiesExpression {
+			switch asserted {
+			case "int", "number", "bigint", "boolean", "string", "null", "undefined":
+				if !assignable(valueType, asserted) {
+					r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", valueType, asserted)
+				}
+			}
+		} else if asserted != "const" {
 			if !assignable(valueType, asserted) && !assignable(asserted, valueType) {
 				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
 			}

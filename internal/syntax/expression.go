@@ -71,12 +71,14 @@ func (p *parser) expression(minimum int) Node {
 			left = &Conditional{p.location(ConditionalExpression, start), left, consequent, alternate}
 			continue
 		}
-		if minimum <= 2 && operator == "as" {
+		if minimum <= 2 && (operator == "as" || operator == "satisfies") {
 			p.advance()
-			typeStart := p.position()
-			name := p.typeText()
-			annotation := &Identifier{p.location(IdentifierKind, typeStart), name}
-			left = &Assertion{p.location(AsExpression, start), left, annotation}
+			annotation := p.typeAnnotation()
+			kind := AsExpression
+			if operator == "satisfies" {
+				kind = SatisfiesExpression
+			}
+			left = &Assertion{p.location(kind, start), left, annotation}
 			continue
 		}
 		precedence := Precedence(operator)
@@ -279,7 +281,7 @@ func (p *parser) primary() Node {
 			p.advance()
 			base.Kind = UndefinedLiteral
 			return base
-		case "class", "interface", "import", "enum", "namespace", "switch", "match", "new", "sync", "yield", "await":
+		case "class", "interface", "import", "enum", "namespace", "switch", "match", "new", "yield", "await":
 			p.fail("Unsupported syntax '" + token.Value.String() + "'")
 		}
 		id := p.identifier()

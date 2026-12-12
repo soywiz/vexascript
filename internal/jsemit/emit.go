@@ -495,6 +495,24 @@ func (e emitter) statement(node syntax.Node) string {
 		return "while (" + e.expression(n.Condition, 0) + ") " + e.statement(n.Body)
 	case *syntax.DoWhile:
 		return "do " + e.statement(n.Body) + " while (" + e.expression(n.Condition, 0) + ");"
+	case *syntax.Switch:
+		lines := []string{"switch (" + e.expression(n.Discriminant, 0) + ") {"}
+		if len(n.Cases) == 0 {
+			return lines[0] + "}"
+		}
+		for _, clause := range n.Cases {
+			if clause.Test == nil {
+				lines = append(lines, "default:")
+			} else {
+				lines = append(lines, "case "+e.expression(clause.Test, 0)+":")
+			}
+			for _, child := range clause.Consequent {
+				if code := e.statement(child); code != "" {
+					lines = append(lines, code)
+				}
+			}
+		}
+		return strings.Join(append(lines, "}"), "\n")
 	case *syntax.ForEach:
 		body := e.statement(n.Body)
 		identifier, single := n.Iterator.(*syntax.Identifier)

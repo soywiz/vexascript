@@ -2,6 +2,47 @@ package syntax
 
 import "github.com/soywiz/vexascript/internal/lexer"
 
+type Switch struct {
+	Base
+	Discriminant Node          `json:"discriminant"`
+	Cases        []*SwitchCase `json:"cases"`
+}
+
+type SwitchCase struct {
+	Base
+	Consequent []Node `json:"consequent"`
+	Test       Node   `json:"test,omitempty"`
+}
+
+func (p *parser) switchStatement(start lexer.Position) *Switch {
+	p.expect("(")
+	value := p.expression(1)
+	p.expect(")")
+	p.expect("{")
+	cases := make([]*SwitchCase, 0)
+	for !p.take("}") {
+		if p.take(";") {
+			continue
+		}
+		caseStart := p.position()
+		var test Node
+		if p.take("case") {
+			test = p.expression(1)
+		} else {
+			p.expect("default")
+		}
+		p.expect(":")
+		body := make([]Node, 0)
+		for !p.is("case") && !p.is("default") && !p.is("}") && p.peek().Kind != lexer.EndOfFile {
+			if !p.take(";") {
+				body = append(body, p.statement())
+			}
+		}
+		cases = append(cases, &SwitchCase{p.location(SwitchCaseKind, caseStart), body, test})
+	}
+	return &Switch{p.location(SwitchStatement, start), value, cases}
+}
+
 type ForLoop struct {
 	Base
 	Body        Node `json:"body"`

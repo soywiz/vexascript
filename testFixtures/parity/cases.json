@@ -76,6 +76,9 @@
   {"name": "reexports-ast", "args": ["ast", "reexports/lib/index.ts"]},
   {"name": "reexports-enum-ast", "args": ["ast", "reexports/lib/other.ts"]},
   {"name": "reexports-bundle", "args": ["bundle", "reexports/main.ts", "--transpile-only", "--platform", "node", "--out", "reexports.mjs"], "setup": ["reexports"], "files": {"reexports.mjs": "reexports-bundle.output.expected"}, "execute": {"file": "reexports.mjs", "expected": "reexports-bundle.run.expected"}},
+  {"name": "mapped-classes-ast", "args": ["ast", "mapped-classes.input.ts"]},
+  {"name": "mapped-classes-bundle", "args": ["bundle", "mapped-classes.input.ts", "--transpile-only", "--platform", "node", "--out", "mapped-classes.mjs"], "setup": ["mapped-classes.input.ts"], "files": {"mapped-classes.mjs": "mapped-classes-bundle.output.expected"}, "execute": {"file": "mapped-classes.mjs", "expected": "mapped-classes-bundle.run.expected"}},
+  {"name": "satisfies-error", "args": ["build", "satisfies-error.input.vx", "--out", "error.js"], "setup": ["satisfies-error.input.vx"], "exitCode": 1},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

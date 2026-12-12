@@ -76,7 +76,9 @@ func (p *parser) interfaceStatement(start lexer.Position) *Interface {
 }
 
 func (p *parser) interfaceMember() Node {
-	p.take("readonly")
+	if p.is("readonly") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier {
+		p.advance()
+	}
 	variableKind := p.declarationKind()
 	var functionKind string
 	if p.is("fun") || p.is("fn") || p.is("func") || p.is("function") {

@@ -57,3 +57,5 @@ The Go bundle graph follows literal dynamic imports and resolves bare local modu
 The Go parser retains arrow return annotations, predicates and indexed access types in the AST. The shared TypeScript fixture verifies these forms alongside readonly arrays, contextual keywords and `do ... while` loops. The bundle erases the type syntax and preserves the loop's execution order.
 
 The Go parser and bundler handle named, namespace, wildcard and type-only re-exports, default expressions and `const enum` declarations. The shared module fixture exercises the emitted bundle and confirms that a type-only dependency is skipped.
+
+The Go parser accepts mapped types, `satisfies` checks, abstract and generic class declarations, and optional, definite-assignment and declared class fields. Shared fixtures verify their AST, JavaScript output and primitive mismatch diagnostics. They also verify that `switch` preserves fallthrough.

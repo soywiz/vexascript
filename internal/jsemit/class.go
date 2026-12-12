@@ -11,8 +11,8 @@ func (e emitter) class(node *syntax.Class) string {
 		return ""
 	}
 	name := "class " + node.Name.Name
-	if node.ExtendsType != nil {
-		name += " extends " + node.ExtendsType.Name
+	if base := node.BaseName(); base != "" {
+		name += " extends " + base
 	}
 	var methods []string
 	explicitConstructor := false
@@ -28,6 +28,9 @@ func (e emitter) class(node *syntax.Class) string {
 	for _, member := range node.Members {
 		switch member := member.(type) {
 		case *syntax.Field:
+			if member.Declared {
+				continue
+			}
 			declaration := member.Name.Name
 			if member.Static {
 				declaration = "static " + declaration
@@ -62,7 +65,7 @@ func (e emitter) primaryConstructor(node *syntax.Class) string {
 		body = append(body, assignProperty(name, name))
 	}
 	for _, member := range node.Members {
-		if field, ok := member.(*syntax.Field); ok && !field.Static && field.Initializer != nil {
+		if field, ok := member.(*syntax.Field); ok && !field.Declared && !field.Static && field.Initializer != nil {
 			body = append(body, assignProperty(field.Name.Name, e.expression(field.Initializer, 0)))
 		}
 	}

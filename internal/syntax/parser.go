@@ -117,7 +117,7 @@ func (p *parser) statement() Node {
 	switch {
 	case p.is("import"):
 		return p.importStatement()
-	case p.is("class"):
+	case p.is("class") || p.is("abstract") && p.tokenAfterIs("class"):
 		return p.classStatement(false)
 	case p.is("declare") && p.tokenAfterIs("class"):
 		p.advance()
@@ -173,6 +173,8 @@ func (p *parser) statement() Node {
 		return &DoWhile{p.location(DoWhileStatement, start), body, condition}
 	case p.take("for"):
 		return p.forStatement(start)
+	case p.take("switch"):
+		return p.switchStatement(start)
 	case p.take("try"):
 		return p.tryStatement(start)
 	case p.take("throw"):

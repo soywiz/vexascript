@@ -155,12 +155,7 @@ func (p *parser) expectTypeClose() {
 func (p *parser) objectType() string {
 	var entries []string
 	for !p.take("}") {
-		name := p.identifier().Name
-		if p.take("?") {
-			name += "?"
-		}
-		p.expect(":")
-		entries = append(entries, name+": "+p.typeText())
+		entries = append(entries, p.objectTypeMember())
 		if !p.take(";") && !p.take(",") && !p.is("}") &&
 			p.position().Line <= p.tokens[p.index-1].Range.End.Line {
 			p.fail("Expected a separator in object type")
@@ -169,7 +164,51 @@ func (p *parser) objectType() string {
 	if len(entries) == 0 {
 		return "{}"
 	}
-	return "{ " + strings.Join(entries, "; ") + " }"
+	return "{ " + strings.Join(entries, ", ") + " }"
+}
+
+func (p *parser) objectTypeMember() string {
+	var prefix string
+	if p.is("+") || p.is("-") {
+		prefix = p.advance().Value.String()
+		p.expect("readonly")
+		prefix += "readonly "
+	} else if p.is("readonly") && !p.tokenAfterIs(":") && !p.tokenAfterIs("?") {
+		p.advance()
+		prefix = "readonly "
+	}
+
+	var name string
+	if p.take("[") {
+		parameter := p.identifier().Name
+		if p.take("in") {
+			name = parameter + " in " + p.typeText()
+			if p.take("as") {
+				name += " as " + p.typeText()
+			}
+		} else {
+			p.expect(":")
+			name = parameter + ": " + p.typeText()
+		}
+		p.expect("]")
+		name = "[" + name + "]"
+	} else if p.peek().Kind == lexer.String {
+		quoted, _ := p.advance().Value.MarshalJSON()
+		name = string(quoted)
+	} else if p.peek().Kind == lexer.Number {
+		name = p.advance().Value.String()
+	} else {
+		name = p.identifier().Name
+	}
+	if p.is("+") || p.is("-") {
+		name += p.advance().Value.String()
+		p.expect("?")
+		name += "?"
+	} else if p.take("?") {
+		name += "?"
+	}
+	p.expect(":")
+	return prefix + name + ": " + p.typeText()
 }
 
 type TypeParameter struct {
