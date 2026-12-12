@@ -172,25 +172,38 @@ func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected str
 }
 
 func (r *Result) expressionAssignable(expression syntax.Node, from, to string) bool {
+	return r.expressionAssignableIn(expression, from, to, nil, nil)
+}
+
+func (r *Result) annotatedAssignable(expression syntax.Node, resolved string, source *scope, target typeMember) bool {
+	actual := typeMember{name: resolved, scope: source}
+	if member := r.typeMembers[expression]; member.scope != nil && member.name != "" {
+		actual = member
+	}
+	actual = actual.comparisonType()
+	return r.expressionAssignableIn(expression, actual.name, target.name, actual.scope, target.scope)
+}
+
+func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string, source, target *scope) bool {
 	if from == to || from == "never" {
 		return true
 	}
 	if strings.ContainsRune(from, '|') {
 		if sources := splitTypeList(from, '|'); len(sources) > 1 {
-			for _, source := range sources {
-				if !r.expressionAssignable(nil, source, to) {
+			for _, member := range sources {
+				if !r.expressionAssignableIn(nil, member, to, source, target) {
 					return false
 				}
 			}
 			return true
 		}
 	}
-	if assignable(from, to) || r.inheritsClass(from, to) {
+	if assignable(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
 		return true
 	}
 	if alternatives := splitTypeList(to, '|'); len(alternatives) > 1 {
 		for _, alternative := range alternatives {
-			if r.expressionAssignable(expression, from, alternative) {
+			if r.expressionAssignableIn(expression, from, alternative, source, target) {
 				return true
 			}
 		}
@@ -198,7 +211,7 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 	}
 	if parts := splitTypeList(to, '&'); len(parts) > 1 {
 		for _, part := range parts {
-			if !r.expressionAssignable(expression, from, part) {
+			if !r.expressionAssignableIn(expression, from, part, source, target) {
 				return false
 			}
 		}
@@ -206,16 +219,16 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 	}
 	if strings.ContainsRune(from, '<') && strings.ContainsRune(to, '<') {
 		base, arguments := typeReference(from)
-		target, expected := typeReference(to)
-		mutableToReadonly := (base == "Map" || base == "Set") && target == "Readonly"+base && r.Interfaces[target] == nil
-		if (base == target || mutableToReadonly) && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
+		targetBase, expected := typeReference(to)
+		mutableToReadonly := (base == "Map" || base == "Set") && targetBase == "Readonly"+base && r.Interfaces[targetBase] == nil
+		if (base == targetBase || mutableToReadonly) && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
 			binding := standardGlobals().names[base]
 			if binding == nil && (base == "ReadonlyMap" || base == "ReadonlySet") && r.Interfaces[base] == nil {
 				binding = standardGlobals().names[strings.TrimPrefix(base, "Readonly")]
 			}
 			if binding != nil && binding.constructor != nil {
 				for index, argument := range arguments {
-					if !r.expressionAssignable(nil, argument, expected[index]) {
+					if !r.expressionAssignableIn(nil, argument, expected[index], source, target) {
 						return false
 					}
 				}
@@ -244,7 +257,7 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 			if !homogeneous {
 				elementType = expected[i]
 			}
-			if !r.expressionAssignable(element, r.Types[element], elementType) {
+			if !r.expressionAssignableIn(element, r.Types[element], elementType, source, target) {
 				return false
 			}
 		}

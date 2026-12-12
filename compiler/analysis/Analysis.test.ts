@@ -946,13 +946,8 @@ describe("Analysis", () => {
       expect(messages.some((message) => message.startsWith("Operator '<' is not defined"))).toBe(true);
     });
 
-    it("accepts built-in numeric and string ordering comparisons", () => {
-      const messages = comparisonIssues(dedent`
-        val n = 1 < 2
-        val m = 3 >= 4
-        val s = "a" < "b"
-        val o = 5 <=> 6
-      `);
+    it("accepts built-in numeric and string ordering comparisons", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("accepts-built-in-numeric-and-string-ordering-comparisons"));
       expect(messages).toEqual([]);
     });
 
@@ -961,12 +956,8 @@ describe("Analysis", () => {
       expect(messages).toEqual([]);
     });
 
-    it("accepts a comparison when one operand is 'any'", () => {
-      const messages = comparisonIssues(dedent`
-        class Test
-        val a: any = 1
-        val r = a < Test()
-      `);
+    it("accepts a comparison when one operand is 'any'", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("accepts-a-comparison-when-one-operand-is-any"));
       expect(messages).toEqual([]);
     });
 
@@ -991,10 +982,8 @@ describe("Analysis", () => {
       expect(messages).toEqual([]);
     });
 
-    it("does not police comparisons on bare generic type parameters", () => {
-      const messages = comparisonIssues(dedent`
-        fun <T> pick(a: T, b: T): T => a < b ? a : b
-      `);
+    it("does not police comparisons on bare generic type parameters", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("does-not-police-comparisons-on-bare-generic-type-parameters"));
       expect(messages).toEqual([]);
     });
   });

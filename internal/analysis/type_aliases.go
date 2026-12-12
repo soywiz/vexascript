@@ -152,6 +152,29 @@ func (s *scope) resolveType(name string) string {
 	return s.resolveAlias(name, make(map[aliasReference]bool))
 }
 
+func (member typeMember) comparisonType() typeMember {
+	if member.scope == nil || member.shape != nil {
+		return member
+	}
+	base, arguments := typeReference(member.name)
+	seen := make(map[aliasReference]bool)
+	if argument, found := member.scope.typeParameter(member.name); found && argument.scope != nil {
+		argument.name = argument.resolvedName(seen)
+		return argument
+	}
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		alias, found := owner.aliasAt(base)
+		if !found || alias.object != nil {
+			continue
+		}
+		if origin, valid := alias.specialize(member.scope, arguments, seen); valid {
+			return typeMember{name: origin.resolveAlias(alias.target, seen), scope: origin}
+		}
+	}
+	member.name = member.scope.resolveAlias(member.name, seen)
+	return member
+}
+
 func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	if argument, ok := s.typeParameter(name); ok {
 		return argument.resolvedName(seen)

@@ -77,11 +77,11 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 	if decl.DefaultImport != nil {
 		found := sources.exportedDeclaration(entry, "default", make(map[declarationKey]bool))
-		sources.installTypeImport(types, decl.DefaultImport.Name, found, vexa)
+		sources.installTypeImport(types, decl.DefaultImport.Name, found)
 	}
 	for _, name := range decl.Specifiers {
 		found := sources.exportedDeclaration(entry, name.Imported.Name, make(map[declarationKey]bool))
-		sources.installTypeImport(types, name.BoundName().Name, found, vexa)
+		sources.installTypeImport(types, name.BoundName().Name, found)
 		if !vexa {
 			continue
 		}
@@ -101,12 +101,7 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 }
 
-func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration, vexa bool) {
-	if !vexa {
-		if _, class := found.node.(*syntax.Class); !class {
-			return
-		}
-	}
+func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration) {
 	if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
 		types[name] = declared
 	}

@@ -1,0 +1,7 @@
+interface Sample {
+  fun lol2()
+}
+class Demo implements Sample {
+  override fun lol2(): void {
+  }
+}

@@ -159,14 +159,15 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	if parameter.TypeAnnotation == nil || name == "" {
 		return
 	}
-	expected := origin.resolveType(parameter.TypeAnnotation.Name)
+	target := (typeMember{name: parameter.TypeAnnotation.Name, scope: origin}).comparisonType()
+	expected := target.name
 	if restElement {
 		if element, _, array := arrayType(expected); array {
 			expected = element
 		}
 	}
 	actual := r.Types[argument]
-	source := r.expressionScope(argument, caller)
+	source := caller
 	location := argument.Location()
 	if spread, ok := argument.(*syntax.Spread); ok {
 		actual = r.Types[spread.Argument]
@@ -182,8 +183,9 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	if parameter.Optional {
 		accepted += " | undefined"
 	}
+	target.name = accepted
 	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) ||
-		classAssignable(actual, source, expected, origin) {
+		r.annotatedAssignable(argument, actual, source, target) {
 		return
 	}
 	if dependsOnLiteral(expected) {

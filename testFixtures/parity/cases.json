@@ -259,6 +259,16 @@
     {"source": "member-origins/negative-check.ts.input", "destination": "negative-check.ts"},
     {"source": "member-origins/definitions.ts.input", "destination": "definitions.ts"}
   ], "exitCode": 1},
+  {"name": "imported-unions-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "imported-unions/positive.vx", "destination": "positive.vx"},
+    {"source": "imported-unions/positive-check.ts.input", "destination": "positive-check.ts"},
+    {"source": "imported-unions/definitions.ts.input", "destination": "definitions.ts"}
+  ], "files": {"checked.mjs": "imported-unions-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "imported-unions-bundle.run.expected"}},
+  {"name": "imported-unions-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "imported-unions/negative.vx", "destination": "negative.vx"},
+    {"source": "imported-unions/negative-check.ts.input", "destination": "negative-check.ts"},
+    {"source": "imported-unions/definitions.ts.input", "destination": "definitions.ts"}
+  ], "exitCode": 1},
   {"name": "flow-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "flow-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flow-guards-bundle.run.expected"}},

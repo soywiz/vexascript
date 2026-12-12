@@ -1635,14 +1635,9 @@ describe("Analysis", () => {
       expect(messages.filter((message) => message.includes("does not implement inherited abstract"))).toEqual([]);
     });
 
-    it("does not require an abstract subclass to implement abstract members", () => {
-      const messages = issuesFor(dedent`
-        abstract class Test {
-          abstract fun demo()
-        }
-        abstract class Middle extends Test {
-        }
-      `).map((issue) => issue.message);
+    it("does not require an abstract subclass to implement abstract members", async () => {
+      const source = await readSemanticFixtureSource("does-not-require-an-abstract-subclass-to-implement-abstract-members");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("does not implement inherited abstract"))).toEqual([]);
     });
 
@@ -1781,22 +1776,9 @@ describe("Analysis", () => {
       return new Analysis(ast).getIssues();
     }
 
-    it("allows 'override' for members declared in an implemented interface", () => {
-      const messages = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo(a: int)
-        }
-        interface Sample {
-          fun lol2()
-        }
-        class Demo extends Test implements Sample {
-          override fun demo(a: int) {
-          }
-          override fun lol2(): void {
-            throw new Error("Not implemented")
-          }
-        }
-      `).map((issue) => issue.message);
+    it("allows 'override' for members declared in an implemented interface", async () => {
+      const source = await readSemanticFixtureSource("allows-override-for-members-declared-in-an-implemented-interface");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("cannot override"))).toEqual([]);
       expect(messages.filter((message) => message.includes("cannot use 'override'"))).toEqual([]);
     });
@@ -1853,16 +1835,9 @@ describe("Analysis", () => {
       );
     });
 
-    it("accepts members that already declare 'override'", () => {
-      const messages = issuesFor(dedent`
-        interface Sample {
-          fun lol2()
-        }
-        class Demo implements Sample {
-          override fun lol2(): void {
-          }
-        }
-      `).map((issue) => issue.message);
+    it("accepts members that already declare 'override'", async () => {
+      const source = await readSemanticFixtureSource("accepts-members-that-already-declare-override");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("must be declared with 'override'"))).toEqual([]);
     });
 
@@ -1897,13 +1872,9 @@ describe("Analysis", () => {
       );
     });
 
-    it("accepts a single extends and a single comma-separated implements clause", () => {
-      const messages = issuesFor(dedent`
-        class A {}
-        interface I {}
-        interface J {}
-        class Good extends A implements I, J {}
-      `).map((issue) => issue.message);
+    it("accepts a single extends and a single comma-separated implements clause", async () => {
+      const source = await readSemanticFixtureSource("accepts-a-single-extends-and-a-single-comma-separated-implements-clause");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("can only"))).toEqual([]);
     });
 

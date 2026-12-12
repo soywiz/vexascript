@@ -365,9 +365,11 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			delete(r.initializing, binding)
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
-		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) &&
-			!classAssignable(inferred, r.expressionScope(node.Initializer, s), chosen, s) {
-			r.assignmentMismatch(node, inferred, chosen)
+		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
+			target := (typeMember{name: node.TypeAnnotation.Name, scope: s}).comparisonType()
+			if !r.annotatedAssignable(node.Initializer, inferred, s, target) {
+				r.assignmentMismatch(node, inferred, chosen)
+			}
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 		if name, ok := node.Name.(*syntax.Identifier); ok {

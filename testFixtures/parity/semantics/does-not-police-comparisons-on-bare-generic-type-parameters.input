@@ -1,0 +1,1 @@
+fun <T> pick(a: T, b: T): T => a < b ? a : b
