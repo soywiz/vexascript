@@ -68,11 +68,17 @@ type Document struct {
 
 func Open(uri, source string) *Document {
 	doc := &Document{URI: uri, Source: source}
-	doc.Program, doc.ParseError = syntax.Parse(source, lexer.Options{JSX: true})
+	doc.Program, doc.ParseError = syntax.Parse(source, doc.lexerOptions())
 	if doc.Program != nil {
 		doc.Analysis = analysis.Analyze(doc.Program, analysis.Options{})
 	}
 	return doc
+}
+
+func (d *Document) lexerOptions() lexer.Options {
+	path, _ := FilePath(d.URI)
+	extension := strings.ToLower(filepath.Ext(path))
+	return lexer.Options{JSX: extension != ".ts", TypeScript: extension == ".ts" || extension == ".tsx"}
 }
 
 func FromDisk(path string) (*Document, error) {

@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[]}
+{"id":3,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":4,"result":[{"position":{"line":0,"character":14},"kind":1,"label":": int"},{"position":{"line":3,"character":24},"kind":1,"label":": int"},{"position":{"line":7,"character":12},"kind":1,"label":": int"},{"position":{"line":7,"character":19},"kind":2,"label":"left: "},{"position":{"line":7,"character":23},"kind":2,"label":"right: "},{"position":{"line":8,"character":11},"kind":1,"label":": int"},{"position":{"line":8,"character":18},"kind":2,"label":"left: "},{"position":{"line":9,"character":13},"kind":1,"label":": Counter"},{"position":{"line":9,"character":28},"kind":2,"label":"number: "}]}
+{"id":5,"result":[{"position":{"line":8,"character":11},"kind":1,"label":": int"},{"position":{"line":8,"character":18},"kind":2,"label":"left: "}]}
+{"id":6,"result":null}

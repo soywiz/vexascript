@@ -20,7 +20,7 @@ func (d *Document) FoldingRanges() []FoldingRange {
 	if d == nil || d.Program == nil {
 		return ranges
 	}
-	tokens, _ := lexer.Tokenize(d.Source, lexer.Options{JSX: true})
+	tokens, _ := lexer.Tokenize(d.Source, d.lexerOptions())
 	comments := make(map[int][]lexer.Comment)
 	for _, token := range tokens {
 		if len(token.LeadingComments) > 0 {

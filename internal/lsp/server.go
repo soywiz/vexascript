@@ -14,10 +14,12 @@ import (
 )
 
 type server struct {
-	out      io.Writer
-	docs     map[string]openDocument
-	roots    []string
-	shutdown bool
+	out             io.Writer
+	docs            map[string]openDocument
+	roots           []string
+	shutdown        bool
+	inlayParameters bool
+	inlayTypes      bool
 }
 
 type openDocument struct {
@@ -115,9 +117,13 @@ func (s *server) notify(request jsonrpc.Request) error {
 
 func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 	var params struct {
-		RootURI          string
-		RootPath         string
-		WorkspaceFolders []textDocument
+		RootURI               string
+		RootPath              string
+		WorkspaceFolders      []textDocument
+		InitializationOptions struct {
+			EnableInlayHintsParameters *bool
+			EnableInlayHintsTypes      *bool
+		}
 	}
 	if err := json.Unmarshal(request.Params, &params); err != nil && len(request.Params) != 0 {
 		return request.Fail(-32602, err.Error())
@@ -135,6 +141,11 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		}
 	}
 
+	s.inlayParameters = params.InitializationOptions.EnableInlayHintsParameters == nil ||
+		*params.InitializationOptions.EnableInlayHintsParameters
+	s.inlayTypes = params.InitializationOptions.EnableInlayHintsTypes == nil ||
+		*params.InitializationOptions.EnableInlayHintsTypes
+
 	return request.Reply(map[string]any{
 		"serverInfo": map[string]string{"name": "VexaScript", "version": vexascript.Version},
 		"capabilities": map[string]any{
@@ -147,6 +158,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 			"linkedEditingRangeProvider":      true,
 			"foldingRangeProvider":            true,
 			"selectionRangeProvider":          true,
+			"inlayHintProvider":               true,
 			"documentSymbolProvider":          true,
 			"documentFormattingProvider":      true,
 			"documentRangeFormattingProvider": true,
@@ -197,6 +209,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	}
 	open := s.docs[params.TextDocument.URI]
 	switch request.Method {
+	case "textDocument/inlayHint":
+		return request.Reply(open.InlayHints(params.Range, s.inlayTypes, s.inlayParameters))
 	case "textDocument/rangeFormatting":
 		if open.Document == nil {
 			return request.Reply([]editor.Edit{})
