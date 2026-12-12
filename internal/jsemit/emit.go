@@ -179,6 +179,8 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		return key + ": " + e.expression(n.Value, 0)
 	case *syntax.ObjectSpread:
 		return "..." + e.expression(n.Argument, 1)
+	case *syntax.Assertion:
+		return e.expression(n.Expression, parent)
 	case *syntax.NonNull:
 		return e.expression(n.Expression, parent)
 	case *syntax.Conditional:
@@ -217,10 +219,13 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			parameters = strings.Join(receiverNames, ", ")
 		}
 		text := "(" + parameters + ") => "
-		if block, ok := n.Body.(*syntax.Block); ok {
-			text += e.statement(block)
-		} else {
-			text += e.expression(n.Body, 0)
+		switch body := n.Body.(type) {
+		case *syntax.Block:
+			text += e.statement(body)
+		case *syntax.Object:
+			text += "(" + e.expression(body, 0) + ")"
+		default:
+			text += e.expression(body, 0)
 		}
 		return wrap(text, 1, parent)
 	case *syntax.Range:

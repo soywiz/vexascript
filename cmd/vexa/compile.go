@@ -209,8 +209,12 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 }
 
 func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, error) {
+	return compileGraphWithOptions(input, check, modulegraph.Options{}, stderr)
+}
+
+func compileGraphWithOptions(input string, check bool, options modulegraph.Options, stderr io.Writer) (*modulegraph.Graph, error) {
 	sources := make(map[string]*compiled)
-	graph, err := modulegraph.Load(input, func(filename string) (*syntax.Program, error) {
+	graph, err := modulegraph.Load(input, options, func(filename string) (*syntax.Program, error) {
 		file, err := parseFile(filename, stderr)
 		if err != nil {
 			return nil, err
@@ -282,7 +286,8 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	graph, err := compileGraph(path, true, stderr)
+	deno := options["--deno"] == "true"
+	graph, err := compileGraphWithOptions(path, true, modulegraph.Options{NodeExternals: !deno}, stderr)
 	if err != nil {
 		return err
 	}
@@ -291,7 +296,6 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 		return err
 	}
 	defer os.Remove(js.Name())
-	deno := options["--deno"] == "true"
 	code := jsemit.Bundle(graph, !deno, compilerOptions(path, options))
 	_, writeErr := io.WriteString(js, code+"\n//# sourceURL="+filepath.ToSlash(path))
 	closeErr := js.Close()

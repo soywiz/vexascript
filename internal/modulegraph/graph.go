@@ -31,8 +31,9 @@ type Asset struct {
 }
 
 type Dependency struct {
-	Specifier string
-	Module    *Module
+	Specifier    string
+	Module       *Module
+	NodeExternal bool
 }
 
 type Graph struct {
@@ -43,7 +44,11 @@ type Graph struct {
 
 type ReadModule func(string) (*syntax.Program, error)
 
-func Load(entry string, read ReadModule) (*Graph, error) {
+type Options struct {
+	NodeExternals bool
+}
+
+func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
 	modules := make(map[string]*Module)
 	moduleIndex := 0
@@ -70,7 +75,7 @@ func Load(entry string, read ReadModule) (*Graph, error) {
 				continue
 			}
 			specifier := statement.Path()
-			dependencyPath, err := Resolve(path, specifier)
+			dependencyPath, err := resolve(path, specifier, options.NodeExternals)
 			if err != nil {
 				return nil, err
 			}
@@ -92,7 +97,10 @@ func Load(entry string, read ReadModule) (*Graph, error) {
 				continue
 			}
 			seenSpecifiers[specifier] = true
-			dependency := Dependency{Specifier: specifier}
+			dependency := Dependency{
+				Specifier:    specifier,
+				NodeExternal: options.NodeExternals && dependencyPath == "" && !strings.HasPrefix(specifier, "node:"),
+			}
 			if dependencyPath != "" {
 				dependency.Module, err = visit(dependencyPath, "")
 				if err != nil {
@@ -149,12 +157,19 @@ func (g *Graph) Analyze() {
 }
 
 func Resolve(importer, specifier string) (string, error) {
+	return resolve(importer, specifier, false)
+}
+
+func resolve(importer, specifier string, nodeExternals bool) (string, error) {
 	if strings.HasPrefix(specifier, "node:") {
 		return "", nil
 	}
 	asset := strings.HasSuffix(specifier, "?text")
 	relative := filepath.FromSlash(strings.TrimSuffix(specifier, "?text"))
 	if !filepath.IsAbs(relative) && !strings.HasPrefix(specifier, "./") && !strings.HasPrefix(specifier, "../") {
+		if nodeExternals && !asset {
+			return "", nil
+		}
 		return "", fmt.Errorf("Package imports are still being ported to Go: %q", specifier)
 	}
 	path := relative
@@ -163,6 +178,9 @@ func Resolve(importer, specifier string) (string, error) {
 	}
 	candidates := []string{path, path + ".vx", path + ".ts", path + ".tsx",
 		filepath.Join(path, "index.vx"), filepath.Join(path, "index.ts")}
+	if nodeExternals && !asset {
+		candidates = append(candidates, path+".js", filepath.Join(path, "index.js"))
+	}
 	for _, candidate := range candidates {
 		stat, err := os.Stat(candidate)
 		if err == nil && stat.Mode().IsRegular() {
@@ -172,9 +190,12 @@ func Resolve(importer, specifier string) (string, error) {
 			switch strings.ToLower(filepath.Ext(candidate)) {
 			case ".vx", ".ts", ".tsx", ".json", ".txt":
 				return filepath.Clean(candidate), nil
-			default:
-				return "", fmt.Errorf("Unsupported bundled source %q", specifier)
+			case ".js", ".cjs", ".mjs":
+				if nodeExternals {
+					return "", nil
+				}
 			}
+			return "", fmt.Errorf("Unsupported bundled source %q", specifier)
 		}
 	}
 	return "", fmt.Errorf("Unable to resolve %q imported by %q", specifier, filepath.ToSlash(importer))

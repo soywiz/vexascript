@@ -36,5 +36,10 @@
   {"name": "range-conservative", "args": ["build", "range.input.vx", "--target", "conservative", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-conservative.output.expected"}, "expected": "range-build.expected", "timing": true},
   {"name": "jsx-build", "args": ["build", "jsx-project/src/view.vx", "--out", "view.js"], "setup": ["jsx-project"], "files": {"view.js": "jsx.js.expected", "view.js.map": "jsx.map.expected"}, "timing": true},
   {"name": "jsx-factory-override", "args": ["build", "jsx-project/src/view.vx", "--jsx-factory", "makeView", "--jsx-fragment-factory", "FragmentNode", "--out", "view.js"], "setup": ["jsx-project"], "files": {"view.js": "jsx-override.js.expected", "view.js.map": "jsx.map.expected"}, "expected": "jsx-build.expected", "timing": true},
+  {"name": "package-run", "args": ["run", "app/main.vx"], "setup": [
+    {"source": "package-run/app", "destination": "app"},
+    {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},
+    {"source": "package-run/packages/fixture-esm", "destination": "app/node_modules/fixture-esm"}
+  ]},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
 ]

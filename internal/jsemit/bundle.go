@@ -37,7 +37,7 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) string
 		if module == graph.Entry {
 			exported = names
 		}
-		writeModule(&out, module.ID, displayFilename(root, module.Path), code)
+		writeModule(&out, module, displayFilename(root, module.Path), code)
 	}
 
 	out.WriteString("\n};\n")
@@ -71,14 +71,29 @@ func displayFilename(root, module string) string {
 	return relative
 }
 
-func writeModule(out *strings.Builder, id, filename, code string) {
-	fmt.Fprintf(out, `%q: async function (module, exports, __requireFrom) {
-  const require = (specifier) => __requireFrom(%q, specifier);
+func writeModule(out *strings.Builder, module *modulegraph.Module, filename, code string) {
+	id := module.ID
+	fmt.Fprintf(out, "%q: async function (module, exports, __requireFrom) {\n", id)
+	var external []string
+	for _, dependency := range module.Dependencies {
+		if dependency.NodeExternal {
+			external = append(external, quoted(dependency.Specifier))
+		}
+	}
+	fallback := fmt.Sprintf("__requireFrom(%q, specifier)", id)
+	resolve := "specifier"
+	if len(external) > 0 {
+		fmt.Fprintf(out, "  const __vexaRequireHere = __vexaCreateRequire(%s);\n", quoted(module.Path))
+		fmt.Fprintf(out, "  const __vexaIsExternal = (specifier) => [%s].includes(specifier);\n", strings.Join(external, ", "))
+		fallback = "__vexaIsExternal(specifier) ? __vexaRequireHere(specifier) : " + fallback
+		resolve = "__vexaIsExternal(specifier) ? __vexaRequireHere.resolve(specifier) : " + resolve
+	}
+	fmt.Fprintf(out, `  const require = (specifier) => %s;
   const __vexaImport = (specifier) => __vexaImportFrom(%q, specifier);
-  require.resolve = (specifier) => specifier;
+  require.resolve = (specifier) => %s;
   const __filename = %s;
   const __dirname = %s;
-`, id, id, id, quoted(filename), quoted(filepath.ToSlash(filepath.Dir(filename))))
+`, fallback, id, resolve, quoted(filename), quoted(filepath.ToSlash(filepath.Dir(filename))))
 	for line := range strings.SplitSeq(code, "\n") {
 		if line != "" {
 			out.WriteString("  " + line)

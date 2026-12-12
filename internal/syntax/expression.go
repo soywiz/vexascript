@@ -63,6 +63,14 @@ func (p *parser) expression(minimum int) Node {
 	}
 	for !p.startsMatchArm() && (p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier) {
 		operator := p.value()
+		if minimum <= 2 && operator == "as" {
+			p.advance()
+			typeStart := p.position()
+			name := p.typeText()
+			annotation := &Identifier{p.location(IdentifierKind, typeStart), name}
+			left = &Assertion{p.location(AsExpression, start), left, annotation}
+			continue
+		}
 		precedence := Precedence(operator)
 		if precedence < minimum {
 			break
@@ -89,6 +97,12 @@ func (p *parser) expression(minimum int) Node {
 		left = &Binary{p.location(kind, start), operator, left, right}
 	}
 	return left
+}
+
+type Assertion struct {
+	Base
+	Expression     Node        `json:"expression"`
+	TypeAnnotation *Identifier `json:"typeAnnotation"`
 }
 
 type NonNull struct {

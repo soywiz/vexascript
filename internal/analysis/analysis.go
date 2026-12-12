@@ -509,6 +509,15 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		valueType = r.expression(node.Value, s)
 	case *syntax.ObjectSpread:
 		valueType = r.expression(node.Argument, s)
+	case *syntax.Assertion:
+		valueType = r.expression(node.Expression, s)
+		asserted := typeName(node.TypeAnnotation, valueType)
+		if asserted != "const" {
+			if !assignable(valueType, asserted) && !assignable(asserted, valueType) {
+				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
+			}
+			valueType = asserted
+		}
 	case *syntax.NonNull:
 		valueType = strings.TrimSuffix(r.expression(node.Expression, s), "?")
 	case *syntax.Conditional:

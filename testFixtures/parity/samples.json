@@ -1,10 +1,18 @@
 [
+  "date-fns",
+  "drizzle",
+  "effect",
   "json-text-import",
   "jsx-blocks",
+  "minimist",
+  "moment",
   "preact",
   "react",
   "react-query",
   "react-router",
+  "rxjs",
+  "viem",
   "virtual-dom",
-  "vite"
+  "vite",
+  "xstate"
 ]

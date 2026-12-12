@@ -15,7 +15,7 @@ interface Fixture {
   expected?: string;
   exitCode?: number;
   timing?: boolean;
-  setup?: string[];
+  setup?: Array<string | { source: string; destination: string }>;
   files?: Record<string, string>;
   protocol?: "lsp" | "http";
 }
@@ -192,7 +192,10 @@ async function expectedText(path: string): Promise<string> {
 async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
   const cwd = fixture.setup ? await mkdtemp(join(tmpdir(), "vexa-parity-")) : fixtures;
   try {
-    await Promise.all((fixture.setup ?? []).map((file) => cp(resolve(fixtures, file), resolve(cwd, file), { recursive: true })));
+    for (const entry of fixture.setup ?? []) {
+      const { source, destination } = typeof entry === "string" ? { source: entry, destination: entry } : entry;
+      await cp(resolve(fixtures, source), resolve(cwd, destination), { recursive: true });
+    }
     const input = fixture.input ? (await readFile(resolve(fixtures, fixture.input), "utf8"))
       .replace(/@ROOT_URI@/g, pathToFileURL(cwd).href) : "";
     const expected = await expectedText(fixture.expected ?? (fixture.name + ".expected"));

@@ -29,6 +29,7 @@ const (
 	RangeExpression                  Kind = 18
 	AssignmentExpression             Kind = 20
 	ConditionalExpression            Kind = 21
+	AsExpression                     Kind = 22
 	NonNullExpression                Kind = 24
 	MemberExpression                 Kind = 25
 	PropertyReferenceExpression      Kind = 26
