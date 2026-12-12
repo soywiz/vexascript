@@ -164,6 +164,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 	capabilities := map[string]any{
 		"textDocumentSync":           2,
 		"definitionProvider":         true,
+		"codeActionProvider":         map[string]bool{"resolveProvider": false},
 		"declarationProvider":        true,
 		"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
 		"diagnosticProvider":         map[string]bool{"interFileDependencies": true, "workspaceDiagnostics": true},
@@ -210,6 +211,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Reply(nil)
 	case "workspace/diagnostic":
 		return request.Reply(s.workspaceDiagnostics())
+	case "codeAction/resolve":
+		return request.Reply(request.Params)
 	}
 	var params struct {
 		TextDocument textDocument
@@ -254,6 +257,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	}
 	open := s.docs[params.TextDocument.URI]
 	switch request.Method {
+	case "textDocument/codeAction":
+		return request.Reply(open.CodeActions(params.Range.Start))
 	case "textDocument/prepareCallHierarchy":
 		return request.Reply(open.PrepareCallHierarchy(params.Position))
 	case "textDocument/codeLens":

@@ -104,6 +104,8 @@ Go preserves types of inferred object fields across generic calls and evaluates 
 
 Both parsers handle trailing brace lambdas on constructor calls and call arguments marked `sync` or `async`. The shared fixture compares the AST, emitted bundle and execution results, including the parenthesized form.
 
+Both LSPs return edits for removing an empty class body, using function body shorthand, moving a brace lambda outside call parentheses, and adding or removing an unambiguous `this.` qualifier. The shared protocol fixture checks edits and member shadowing.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.

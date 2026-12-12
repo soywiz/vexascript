@@ -2,6 +2,7 @@ import { Identifier, MemberExpression } from "compiler/ast/ast";
 import type { Program } from "compiler/ast/ast";
 import type { Analysis } from "compiler/analysis/Analysis";
 import type { AnalysisSymbol } from "compiler/analysis/model";
+import { walkAst } from "compiler/ast/traversal";
 
 import type { CodeAction } from "vscode-languageserver/node.js";
 import { CodeActionKind } from "./codeActionKinds";
@@ -31,8 +32,14 @@ function findImplicitReceiverIdentifierAtPosition(
   analysis: Analysis,
   position: Position
 ): ImplicitReceiverTarget | null {
+  const qualifiedMembers = new Set<Identifier>();
+  walkAst(ast, (node) => {
+    if (node instanceof MemberExpression && !node.computed && node.property instanceof Identifier) {
+      qualifiedMembers.add(node.property);
+    }
+  });
   return findBestMatchAtPosition(ast, position, (node) => {
-    if (!(node instanceof Identifier)) {
+    if (!(node instanceof Identifier) || qualifiedMembers.has(node)) {
       return null;
     }
 

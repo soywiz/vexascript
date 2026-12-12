@@ -1,0 +1,234 @@
+package editor
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf16"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type CodeAction struct {
+	Title string        `json:"title"`
+	Kind  string        `json:"kind"`
+	Edit  WorkspaceEdit `json:"edit"`
+}
+
+func (d *Document) quickFix(title string, edits ...Edit) CodeAction {
+	return CodeAction{title, "quickfix", WorkspaceEdit{Changes: map[string][]Edit{d.URI: edits}}}
+}
+
+func (d *Document) CodeActions(position Position) []CodeAction {
+	actions := make([]CodeAction, 0)
+	if d == nil || d.Program == nil || d.lexerOptions().TypeScript {
+		return actions
+	}
+	source := utf16.Encode([]rune(d.Source))
+	var shorthand, trailing, empty, removeThis *CodeAction
+	var shorthandSize, trailingSize, classSize, memberSize int
+	syntax.Walk(d.Program, func(node syntax.Node) {
+		location := LSPRange(node)
+		if !location.contains(position) {
+			return
+		}
+		size := rangeSize(location)
+		switch node := node.(type) {
+		case *syntax.Function:
+			if shorthand == nil || size < shorthandSize {
+				if action := d.functionBodyFix(source, node, node.Body, node.ReturnType, position); action != nil {
+					shorthand, shorthandSize = action, size
+				}
+			}
+		case *syntax.Method:
+			if node.Accessor == "" && (shorthand == nil || size < shorthandSize) {
+				if action := d.functionBodyFix(source, node, node.Body, node.ReturnType, position); action != nil {
+					shorthand, shorthandSize = action, size
+				}
+			}
+		case *syntax.Call:
+			if !node.Optional && (trailing == nil || size < trailingSize) {
+				if action := d.trailingLambdaFix(source, node.Callee, node.TypeArguments, node.Args, node.Range.End.Offset); action != nil {
+					trailing, trailingSize = action, size
+				}
+			}
+		case *syntax.New:
+			if trailing == nil || size < trailingSize {
+				if action := d.trailingLambdaFix(source, node.Callee, node.TypeArguments, node.Args, node.Range.End.Offset); action != nil {
+					trailing, trailingSize = action, size
+				}
+			}
+		case *syntax.Class:
+			if empty == nil || size < classSize {
+				if action := d.emptyClassFix(source, node); action != nil {
+					empty, classSize = action, size
+				}
+			}
+		case *syntax.Member:
+			if removeThis == nil || size < memberSize {
+				if action := d.removeThisFix(node, position); action != nil {
+					removeThis, memberSize = action, size
+				}
+			}
+		}
+	})
+	for _, action := range []*CodeAction{shorthand, trailing, empty, removeThis} {
+		if action != nil {
+			actions = append(actions, *action)
+		}
+	}
+	if _, identifier := d.bindingAt(position); identifier != nil && d.Analysis.ReceiverNames[identifier] == "this" {
+		start := LSPRange(identifier).Start
+		actions = append(actions, d.quickFix("Add 'this.' to '"+identifier.Name+"'", Edit{Range{start, start}, "this."}))
+	}
+	return actions
+}
+
+func (d *Document) functionBodyFix(source []uint16, node syntax.Node, body *syntax.Block, returnType *syntax.Identifier, point Position) *CodeAction {
+	if body == nil || len(body.Body) != 1 {
+		return nil
+	}
+	returned, ok := body.Body[0].(*syntax.Expression)
+	if !ok || returned.Kind != syntax.ReturnStatement || returned.Expression == nil {
+		return nil
+	}
+	bodyStart, bodyEnd := body.Range.Start.Offset, body.Range.End.Offset
+	if bodyEnd <= bodyStart {
+		return nil
+	}
+	shorthand := bodyEnd >= bodyStart+2 && source[bodyStart] == '=' && source[bodyStart+1] == '>'
+	trigger := LSPRange(returned)
+	if shorthand {
+		trigger = sourceOffsetRange(source, bodyStart, bodyStart+2)
+	}
+	if !trigger.contains(point) {
+		return nil
+	}
+	start := bodyStart
+	if returnType != nil {
+		start = returnType.Range.Start.Offset
+		for start > 0 && unicode.IsSpace(rune(source[start-1])) {
+			start--
+		}
+		if start == 0 || source[start-1] != ':' {
+			return nil
+		}
+		start--
+	}
+	for start > 0 && unicode.IsSpace(rune(source[start-1])) {
+		start--
+	}
+	if start == 0 || source[start-1] != ')' {
+		return nil
+	}
+	value := returned.Expression.Location()
+	text := string(utf16.Decode(source[value.Start.Offset:value.End.Offset]))
+	title, replacement := "Convert single-return body to '=>' shorthand", " => "+text
+	if shorthand {
+		line := node.Location().Start.Offset
+		for line > 0 && source[line-1] != '\n' {
+			line--
+		}
+		indentEnd := line
+		for indentEnd < len(source) && (source[indentEnd] == ' ' || source[indentEnd] == '\t') {
+			indentEnd++
+		}
+		indent := string(utf16.Decode(source[line:indentEnd]))
+		annotation := strings.TrimRightFunc(string(utf16.Decode(source[start:bodyStart])), unicode.IsSpace)
+		title = "Convert '=>' shorthand to full body"
+		replacement = annotation + " {\n" + indent + "  return " + text + "\n" + indent + "}"
+	}
+	action := d.quickFix(title, Edit{sourceOffsetRange(source, start, bodyEnd), replacement})
+	return &action
+}
+
+func (d *Document) emptyClassFix(source []uint16, node *syntax.Class) *CodeAction {
+	start, end := node.Range.Start.Offset, node.Range.End.Offset
+	if len(node.Members) != 0 || len(node.InitBlocks) != 0 || end <= start || source[end-1] != '}' {
+		return nil
+	}
+	open := end - 2
+	for open >= start && unicode.IsSpace(rune(source[open])) {
+		open--
+	}
+	if open < start || source[open] != '{' {
+		return nil
+	}
+	for open > start && unicode.IsSpace(rune(source[open-1])) {
+		open--
+	}
+	action := d.quickFix("Remove empty class body", Edit{sourceOffsetRange(source, open, end), ""})
+	return &action
+}
+
+func (d *Document) trailingLambdaFix(source []uint16, callee syntax.Node, typeArgs []*syntax.Identifier, args []syntax.Node, end int) *CodeAction {
+	if len(args) == 0 || end == 0 || source[end-1] != ')' {
+		return nil
+	}
+	lambda, ok := args[len(args)-1].(*syntax.Arrow)
+	if !ok || lambda.Async || lambda.Sync || source[lambda.Range.Start.Offset] != '{' || lambda.Range.End.Offset >= end {
+		return nil
+	}
+	start, replacement := callee.Location().End.Offset, " "
+	if len(args) > 1 {
+		start = args[len(args)-2].Location().End.Offset
+		if strings.TrimSpace(string(utf16.Decode(source[start:lambda.Range.Start.Offset]))) != "," {
+			return nil
+		}
+		replacement = ") "
+	} else {
+		if len(typeArgs) != 0 {
+			return nil
+		}
+		for start < lambda.Range.Start.Offset && unicode.IsSpace(rune(source[start])) {
+			start++
+		}
+		if strings.TrimSpace(string(utf16.Decode(source[start:lambda.Range.Start.Offset]))) != "(" {
+			return nil
+		}
+	}
+	after := strings.TrimSpace(string(utf16.Decode(source[lambda.Range.End.Offset : end-1])))
+	if after != "" && after != "," {
+		return nil
+	}
+	action := d.quickFix("Move lambda out of the call parentheses",
+		Edit{sourceOffsetRange(source, start, lambda.Range.Start.Offset), replacement},
+		Edit{sourceOffsetRange(source, lambda.Range.End.Offset, end), ""})
+	return &action
+}
+
+func (d *Document) removeThisFix(member *syntax.Member, position Position) *CodeAction {
+	receiver, explicit := member.Object.(*syntax.Identifier)
+	property, named := member.Property.(*syntax.Identifier)
+	if !explicit || !named || receiver.Name != "this" || member.Computed || !LSPRange(property).contains(position) {
+		return nil
+	}
+	start, end := LSPRange(receiver).Start, LSPRange(property).Start
+	edit := Edit{Range{start, end}, ""}
+	text := Apply(d.Source, edit)
+	updated := Open(d.URI, text)
+	if _, id := updated.bindingAt(start); id == nil || updated.Analysis.ReceiverNames[id] != "this" {
+		return nil
+	}
+	action := d.quickFix("Remove 'this.' from '"+property.Name+"'", edit)
+	return &action
+}
+
+func sourceOffsetRange(source []uint16, start, end int) Range {
+	position := Position{}
+	var from Position
+	for index, unit := range source[:end] {
+		if index == start {
+			from = position
+		}
+		if unit == '\n' {
+			position.Line++
+			position.Character = 0
+		} else {
+			position.Character++
+		}
+	}
+	if start == end {
+		from = position
+	}
+	return Range{from, position}
+}
