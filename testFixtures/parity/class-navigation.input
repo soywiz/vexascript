@@ -1,0 +1,6 @@
+{"id":1,"method":"tools/call","params":{"name":"vexa_document_symbols","arguments":{"file":"class.input.vx"}}}
+{"id":2,"method":"tools/call","params":{"name":"vexa_hover","arguments":{"file":"class.input.vx","line":4,"character":15}}}
+{"id":3,"method":"tools/call","params":{"name":"vexa_hover","arguments":{"file":"class.input.vx","line":5,"character":19}}}
+{"id":4,"method":"tools/call","params":{"name":"vexa_definition","arguments":{"file":"class.input.vx","line":5,"character":19}}}
+{"id":5,"method":"tools/call","params":{"name":"vexa_signature_help","arguments":{"file":"class.input.vx","line":4,"character":23}}}
+{"id":6,"method":"tools/call","params":{"name":"vexa_workspace_symbols","arguments":{"query":"sum"}}}

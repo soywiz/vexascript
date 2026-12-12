@@ -1,0 +1,107 @@
+package jsemit
+
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func (e emitter) class(node *syntax.Class) string {
+	name := "class " + node.Name.Name
+	if node.ExtendsType != nil {
+		name += " extends " + node.ExtendsType.Name
+	}
+	var methods []string
+	explicitConstructor := false
+	for _, member := range node.Members {
+		if method, ok := member.(*syntax.Method); ok && method.Name.Name == "constructor" {
+			explicitConstructor = true
+		}
+	}
+	hasPrimary := !explicitConstructor && (len(node.PrimaryParameters) > 0 || node.ExtendsArguments != nil)
+	if hasPrimary {
+		methods = append(methods, e.primaryConstructor(node))
+	}
+	for _, member := range node.Members {
+		switch member := member.(type) {
+		case *syntax.Field:
+			declaration := member.Name.Name
+			if member.Static {
+				declaration = "static " + declaration
+			}
+			if member.Initializer != nil && (!hasPrimary || member.Static) {
+				declaration += " = " + e.expression(member.Initializer, 0)
+			}
+			methods = append(methods, declaration+";")
+		case *syntax.Method:
+			methods = append(methods, e.method(member))
+		}
+	}
+	if len(methods) == 0 {
+		return name + " {}"
+	}
+	return name + " {\n" + strings.Join(methods, "\n") + "\n}"
+}
+
+func (e emitter) primaryConstructor(node *syntax.Class) string {
+	var body []string
+	if node.ExtendsType != nil {
+		body = append(body, "super("+e.arguments(node.ExtendsArguments)+");")
+	}
+	var parameters []string
+	for _, param := range node.PrimaryParameters {
+		name := param.Name.Name
+		declaration := name
+		if param.DefaultValue != nil {
+			declaration += " = " + e.expression(param.DefaultValue, 0)
+		}
+		parameters = append(parameters, declaration)
+		body = append(body, assignProperty(name, name))
+	}
+	for _, member := range node.Members {
+		if field, ok := member.(*syntax.Field); ok && !field.Static && field.Initializer != nil {
+			body = append(body, assignProperty(field.Name.Name, e.expression(field.Initializer, 0)))
+		}
+	}
+
+	start := "constructor(" + strings.Join(parameters, ", ") + ") {"
+	if len(body) == 0 {
+		return start + " }"
+	}
+	return start + " " + strings.Join(body, " ") + " }"
+}
+
+func assignProperty(name, value string) string { return "this." + name + " = " + value + ";" }
+
+func (e emitter) method(node *syntax.Method) string {
+	prefix := ""
+	if node.Static {
+		prefix = "static "
+	}
+	if node.Async {
+		prefix += "async "
+	}
+	start := prefix + node.Name.Name + "(" + e.parameters(node.Parameters) + ") "
+	if node.Name.Name != "constructor" {
+		return start + e.statement(node.Body)
+	}
+	lines := make([]string, 0, len(node.Parameters)+len(node.Body.Body))
+	for _, param := range node.Parameters {
+		if param.AccessModifier != "" || param.Readonly {
+			lines = append(lines, assignProperty(param.Name.Name, param.Name.Name))
+		}
+	}
+	assignments := len(lines)
+	for i, child := range node.Body.Body {
+		code := e.statement(child)
+		if i == 0 && assignments > 0 && strings.HasPrefix(code, "super(") {
+			lines = append([]string{code}, lines...)
+		} else {
+			lines = append(lines, code)
+		}
+	}
+	if len(lines) == 0 {
+		return start + "{}"
+	}
+	return start + "{\n" + strings.Join(lines, "\n") + "\n}"
+}

@@ -91,7 +91,7 @@ func runTests(args []string, out, errOut io.Writer) error {
 		if err != nil {
 			return err
 		}
-		code := jsemit.Emit(file.program, file.analysis, false).Code
+		code := jsemit.Emit(file.program, file.analysis, jsemit.Options{Conservative: true}).Code
 		tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".vexa-test-*.mjs")
 		if err != nil {
 			return err

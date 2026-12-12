@@ -15,7 +15,7 @@
   {"name": "multiple syntax targets", "args": ["syntax", "--monaco", "--vscode-grammar"], "expected": "multiple-syntax-targets.expected", "exitCode": 1},
   {"name": "ast", "args": ["ast", "program.input.vx"]},
   {"name": "run", "args": ["run", "program.input.vx"]},
-  {"name": "build", "args": ["build", "program.input.vx", "--out", "program.js"], "setup": ["program.input.vx"], "files": {"program.js": "build.js.expected", "program.js.map": "build.map.expected"}},
+  {"name": "build", "args": ["build", "program.input.vx", "--out", "program.js"], "setup": ["program.input.vx"], "files": {"program.js": "build.js.expected", "program.js.map": "build.map.expected"}, "timing": true},
   {"name": "bundle", "args": ["bundle", "program.input.vx", "--platform", "node", "--out", "program.mjs"], "setup": ["program.input.vx"], "files": {"program.mjs": "bundle.expected"}, "expected": "bundle.log.expected"},
   {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
   {"name": "mcp", "args": ["mcp", "--root", "."], "input": "mcp.input", "setup": ["program.input.vx"], "files": {"program.input.vx": "renamed.expected"}},
@@ -28,5 +28,9 @@
   {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},
   {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},
   {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},
-  {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]}
+  {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]},
+  {"name": "class-navigation", "args": ["mcp"], "input": "class-navigation.input", "setup": ["class.input.vx"]},
+  {"name": "class-ast", "args": ["ast", "class.input.vx"]},
+  {"name": "range-optimized", "args": ["build", "range.input.vx", "--target", "optimized", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-optimized.output.expected"}, "expected": "range-build.expected", "timing": true},
+  {"name": "range-conservative", "args": ["build", "range.input.vx", "--target", "conservative", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-conservative.output.expected"}, "expected": "range-build.expected", "timing": true}
 ]

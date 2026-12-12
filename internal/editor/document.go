@@ -35,16 +35,18 @@ type Location struct {
 }
 
 type DocumentSymbol struct {
-	Name           string `json:"name"`
-	Kind           int    `json:"kind"`
-	Range          Range  `json:"range"`
-	SelectionRange Range  `json:"selectionRange"`
+	Name           string            `json:"name"`
+	Kind           int               `json:"kind"`
+	Range          Range             `json:"range"`
+	SelectionRange Range             `json:"selectionRange"`
+	Children       *[]DocumentSymbol `json:"children,omitempty"`
 }
 
 type WorkspaceSymbol struct {
-	Name     string   `json:"name"`
-	Kind     int      `json:"kind"`
-	Location Location `json:"location"`
+	Name          string   `json:"name"`
+	Kind          int      `json:"kind"`
+	Location      Location `json:"location"`
+	ContainerName string   `json:"containerName,omitempty"`
 }
 
 type Edit struct {
@@ -131,7 +133,18 @@ func WorkspaceSymbols(root, query string) []WorkspaceSymbol {
 			}
 			for _, symbol := range doc.Symbols() {
 				if strings.Contains(strings.ToLower(symbol.Name), query) {
-					symbols = append(symbols, WorkspaceSymbol{symbol.Name, symbol.Kind, Location{doc.URI, symbol.SelectionRange}})
+					symbols = append(symbols, WorkspaceSymbol{symbol.Name, symbol.Kind, Location{doc.URI, symbol.SelectionRange}, ""})
+				}
+				if symbol.Children != nil {
+					for _, child := range *symbol.Children {
+						if strings.Contains(strings.ToLower(child.Name), query) {
+							kind := 13
+							if child.Kind == 6 {
+								kind = 12
+							}
+							symbols = append(symbols, WorkspaceSymbol{child.Name, kind, Location{doc.URI, child.SelectionRange}, symbol.Name})
+						}
+					}
 				}
 			}
 		}
@@ -149,10 +162,21 @@ func (d *Document) Symbols() []DocumentSymbol {
 			node = export.Declaration
 		}
 		switch n := node.(type) {
+		case *syntax.Class:
+			children := make([]DocumentSymbol, 0, len(n.Members))
+			for _, member := range n.Members {
+				switch m := member.(type) {
+				case *syntax.Field:
+					children = append(children, DocumentSymbol{m.Name.Name, 8, LSPRange(m), LSPRange(m.Name), nil})
+				case *syntax.Method:
+					children = append(children, DocumentSymbol{m.Name.Name, 6, LSPRange(m), LSPRange(m.Name), nil})
+				}
+			}
+			symbols = append(symbols, DocumentSymbol{n.Name.Name, 5, LSPRange(n), LSPRange(n.Name), &children})
 		case *syntax.Variable:
-			symbols = append(symbols, DocumentSymbol{n.Name.Name, 13, LSPRange(n), LSPRange(n.Name)})
+			symbols = append(symbols, DocumentSymbol{n.Name.Name, 13, LSPRange(n), LSPRange(n.Name), nil})
 		case *syntax.Function:
-			symbols = append(symbols, DocumentSymbol{n.Name.Name, 12, LSPRange(n), LSPRange(n.Name)})
+			symbols = append(symbols, DocumentSymbol{n.Name.Name, 12, LSPRange(n), LSPRange(n.Name), nil})
 		}
 	}
 	return symbols

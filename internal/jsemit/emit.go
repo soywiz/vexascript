@@ -15,6 +15,16 @@ type emitter struct {
 	types          map[syntax.Node]string
 	generated      *int
 	rewriteImports bool
+	constructors   map[*syntax.Call]bool
+	receiverNames  map[*syntax.Identifier]bool
+	conservative   bool
+}
+
+func newEmitter(result *analysis.Result) emitter {
+	return emitter{
+		types: result.Types, generated: new(int),
+		constructors: result.ImplicitConstructors, receiverNames: result.ReceiverNames,
+	}
 }
 
 type Output struct {
@@ -22,8 +32,15 @@ type Output struct {
 	SourceLines []int
 }
 
-func Emit(program *syntax.Program, result *analysis.Result, rewriteImports bool) Output {
-	e := emitter{types: result.Types, generated: new(int), rewriteImports: rewriteImports}
+type Options struct {
+	RewriteImports bool
+	Conservative   bool
+}
+
+func Emit(program *syntax.Program, result *analysis.Result, options Options) Output {
+	e := newEmitter(result)
+	e.rewriteImports = options.RewriteImports
+	e.conservative = options.Conservative
 	var segments []string
 	var lines []int
 	for _, statement := range program.Body {
@@ -72,6 +89,9 @@ func (e emitter) arguments(args []syntax.Node) string {
 func (e emitter) expression(node syntax.Node, parent int) string {
 	switch n := node.(type) {
 	case *syntax.Identifier:
+		if e.receiverNames[n] {
+			return "this." + n.Name
+		}
 		return n.Name
 	case *syntax.Literal:
 		return emitLiteral(n)
@@ -83,6 +103,20 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			}
 		}
 		return "[" + emitted + "]"
+	case *syntax.Object:
+		properties := make([]string, len(n.Properties))
+		for i, entry := range n.Properties {
+			if entry.Shorthand {
+				properties[i] = entry.Key.(*syntax.Identifier).Name
+				continue
+			}
+			key := e.expression(entry.Key, 0)
+			if entry.Computed {
+				key = "[" + key + "]"
+			}
+			properties[i] = key + ": " + e.expression(entry.Value, 0)
+		}
+		return "{" + strings.Join(properties, ", ") + "}"
 	case *syntax.RegExp:
 		return "/" + n.Pattern + "/" + n.Flags
 	case syntax.Base:
@@ -137,8 +171,13 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			return of + dot + "[" + e.expression(n.Property, 0) + "]"
 		}
 		return of + dot + e.expression(n.Property, 0)
+	case *syntax.New:
+		return "new " + e.expression(n.Callee, 15) + "(" + e.arguments(n.Args) + ")"
 	case *syntax.Call:
 		call := e.expression(n.Callee, 15)
+		if e.constructors[n] {
+			call = "new " + call
+		}
 		if n.Optional {
 			call += "?."
 		}
@@ -195,6 +234,8 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 
 func (e emitter) statement(node syntax.Node) string {
 	switch n := node.(type) {
+	case *syntax.Class:
+		return e.class(n)
 	case *syntax.Import:
 		return e.importCode(n, false, e.rewriteImports)
 	case *syntax.Variable:
@@ -241,7 +282,18 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.While:
 		return "while (" + e.expression(n.Condition, 0) + ") " + e.statement(n.Body)
 	case *syntax.ForEach:
-		return "for (const " + n.Iterator.Name + " of " + e.expression(n.Iterable, 0) + ") " + e.statement(n.Body)
+		iterator := n.Iterator.Name
+		body := e.statement(n.Body)
+		if interval, ok := n.Iterable.(*syntax.Range); ok && n.IterationKind == "of" && !e.conservative {
+			comparison := "<="
+			if interval.Exclusive {
+				comparison = "<"
+			}
+			return "for (let " + iterator + " = " + e.expression(interval.Start, 0) + "; " +
+				iterator + " " + comparison + " " + e.expression(interval.End, syntax.Precedence(comparison)+1) +
+				"; " + iterator + "++) " + body
+		}
+		return "for (const " + iterator + " of " + e.expression(n.Iterable, 0) + ") " + body
 	case syntax.Base:
 		switch n.Kind {
 		case syntax.EmptyStatement:

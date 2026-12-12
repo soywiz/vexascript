@@ -12,6 +12,7 @@ import (
 type ImportedType struct {
 	Type     string
 	Function bool
+	Class    bool
 }
 
 type Options struct {
@@ -33,11 +34,14 @@ type Issue struct {
 }
 
 type Result struct {
-	Types    map[syntax.Node]string
-	Bindings map[*syntax.Identifier]*Binding
-	Issues   []Issue
-	imports  map[string]ImportedType
-	Calls    []*syntax.Call
+	Types                map[syntax.Node]string
+	Bindings             map[*syntax.Identifier]*Binding
+	Issues               []Issue
+	imports              map[string]ImportedType
+	Calls                []*syntax.Call
+	ImplicitConstructors map[*syntax.Call]bool
+	ReceiverNames        map[*syntax.Identifier]bool
+	classes              map[string]classMembers
 }
 
 type scope struct {
@@ -61,9 +65,12 @@ func (s *scope) lookup(name string) *Binding {
 
 func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
-		Types:    make(map[syntax.Node]string),
-		Bindings: make(map[*syntax.Identifier]*Binding),
-		imports:  options.Imports,
+		Types:                make(map[syntax.Node]string),
+		Bindings:             make(map[*syntax.Identifier]*Binding),
+		imports:              options.Imports,
+		ImplicitConstructors: make(map[*syntax.Call]bool),
+		ReceiverNames:        make(map[*syntax.Identifier]bool),
+		classes:              make(map[string]classMembers),
 	}
 	globals := &scope{names: make(map[string]*Binding)}
 	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite"} {
@@ -106,9 +113,11 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 			name = node.Name
 		case *syntax.Function:
 			name = node.Name
+		case *syntax.Class:
+			name = node.Name
 		}
 		if symbol := r.Bindings[name]; symbol != nil {
-			result[name.Name] = ImportedType{symbol.Type, symbol.Kind == "function"}
+			result[name.Name] = ImportedType{symbol.Type, symbol.Kind == "function", symbol.Kind == "class"}
 		}
 	}
 	return result
@@ -117,8 +126,11 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 func (r *Result) statements(body []syntax.Node, s *scope) {
 	// Function declarations are visible throughout their lexical scope.
 	for _, node := range body {
-		if fn, ok := declaration(node).(*syntax.Function); ok {
-			r.bind(s, fn.Name, fn, "function", typeName(fn.ReturnType, "any"))
+		switch statement := declaration(node).(type) {
+		case *syntax.Class:
+			r.declareClass(statement, s)
+		case *syntax.Function:
+			r.bind(s, statement.Name, statement, "function", typeName(statement.ReturnType, "any"))
 		}
 	}
 	for _, node := range body {
@@ -142,10 +154,14 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				valueType = imported.Type
 				if imported.Function {
 					kind = "function"
+				} else if imported.Class {
+					kind = "class"
 				}
 			}
 			r.bind(s, name, node, kind, valueType)
 		}
+	case *syntax.Class:
+		r.analyzeClass(node, s)
 	case *syntax.Variable:
 		inferred := r.expression(node.Initializer, s)
 		chosen := typeName(node.TypeAnnotation, inferred)
@@ -268,6 +284,9 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			if binding.Kind != "function" {
 				valueType = binding.Type
 			}
+			if binding.Kind == "field" || binding.Kind == "method" {
+				r.ReceiverNames[node] = true
+			}
 		} else {
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
@@ -296,14 +315,23 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		}
 	case *syntax.Call:
 		r.Calls = append(r.Calls, node)
-		r.expression(node.Callee, s)
+		calleeType := r.expression(node.Callee, s)
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}
-		if name, ok := node.Callee.(*syntax.Identifier); ok {
-			if binding := r.Bindings[name]; binding != nil && binding.Kind == "function" {
+		switch callee := node.Callee.(type) {
+		case *syntax.Identifier:
+			if binding := r.Bindings[callee]; binding != nil && (binding.Kind == "function" || binding.Kind == "class" || binding.Kind == "method") {
 				valueType = binding.Type
+				r.ImplicitConstructors[node] = binding.Kind == "class"
 			}
+		case *syntax.Member:
+			valueType = calleeType
+		}
+	case *syntax.New:
+		valueType = r.expression(node.Callee, s)
+		for _, arg := range node.Args {
+			r.expression(arg, s)
 		}
 	case *syntax.Member:
 		of := r.expression(node.Object, s)
@@ -312,7 +340,20 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			if strings.HasSuffix(of, "[]") {
 				valueType = strings.TrimSuffix(of, "[]")
 			}
+		} else if name, ok := node.Property.(*syntax.Identifier); ok {
+			if member := r.member(of, name.Name); member != nil {
+				r.Bindings[name] = member
+				valueType = member.Type
+			}
 		}
+	case *syntax.Object:
+		for _, property := range node.Properties {
+			if property.Computed {
+				r.expression(property.Key, s)
+			}
+			r.expression(property.Value, s)
+		}
+		valueType = "object"
 	case *syntax.Array:
 		var elementType string
 		for i, child := range node.Elements {

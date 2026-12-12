@@ -37,7 +37,7 @@ func readProject(root string) (projectConfig, error) {
 	return project, nil
 }
 
-func buildDirectory(root, output string, stdout, stderr io.Writer) error {
+func buildDirectory(root, output string, conservative bool, stdout, stderr io.Writer) error {
 	project, err := readProject(root)
 	if err != nil {
 		return err
@@ -97,7 +97,7 @@ func buildDirectory(root, output string, stdout, stderr io.Writer) error {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(stage, bundleName), []byte(jsemit.Bundle(graph, false)), 0o666); err != nil {
+	if err := os.WriteFile(filepath.Join(stage, bundleName), []byte(jsemit.Bundle(graph, false, conservative)), 0o666); err != nil {
 		return err
 	}
 	if err := replaceDirectory(stage, output); err != nil {

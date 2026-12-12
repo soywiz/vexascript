@@ -14,6 +14,7 @@ interface Fixture {
   input?: string;
   expected?: string;
   exitCode?: number;
+  timing?: boolean;
   setup?: string[];
   files?: Record<string, string>;
   protocol?: "lsp" | "http";
@@ -204,7 +205,7 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
       assert.deepEqual(stdout.trim().split("\n").map((line) => JSON.parse(line)),
         expected.trim().split("\n").map((line) => JSON.parse(line)));
     } else {
-      const stableOutput = fixture.name === "build" ? stdout.replace(/\b\d+(?:\.\d+)?ms\b/g, "@TIME@ms") : stdout;
+      const stableOutput = fixture.timing ? stdout.replace(/\b\d+(?:\.\d+)?ms\b/g, "@TIME@ms") : stdout;
       assert.equal(stableOutput, exitCode === 0 ? expected : "");
     }
     assert.equal(result.stderr.split(cwd).join("@WORK@"), exitCode === 0 ? "" : expected);

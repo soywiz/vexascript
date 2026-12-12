@@ -147,6 +147,10 @@ func (p *parser) primary() Node {
 		value := p.expression(1)
 		p.expect(")")
 		return value
+	case p.take("{"):
+		return p.object(start)
+	case p.take("new"):
+		return p.newExpression(start)
 	case p.take("["):
 		elements := p.elements("]", true)
 		return &Array{p.location(ArrayLiteral, start), elements}

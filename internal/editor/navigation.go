@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/soywiz/vexascript/internal/lexer"
 	"slices"
 	"strings"
 
@@ -44,9 +45,14 @@ func (d *Document) Hover(p Position) *Hover {
 	}
 	text := kind + " " + binding.Name.Name + ": " + binding.Type
 	documentation := ""
-	if function, ok := binding.Declaration.(*syntax.Function); ok {
-		text = "function " + function.Name.Name + ": (" + strings.Join(d.parameterLabels(function), ", ") + ") => " + binding.Type
-		documentation = functionDocumentation(function)
+	switch node := binding.Declaration.(type) {
+	case *syntax.Function:
+		text = "function " + node.Name.Name + ": (" + strings.Join(d.parameterLabels(node.Parameters), ", ") + ") => " + binding.Type
+		documentation = readDocumentation(node.Comments)
+	case *syntax.Method:
+		text = "method " + node.Name.Name + ": (" + strings.Join(d.parameterLabels(node.Parameters), ", ") + ") => " + binding.Type
+	case *syntax.Class:
+		documentation = readDocumentation(node.Comments)
 	}
 	markdown := "```typescript\n" + text + "\n```"
 	if documentation != "" {
@@ -55,18 +61,18 @@ func (d *Document) Hover(p Position) *Hover {
 	return &Hover{Markup{"markdown", markdown}, LSPRange(id)}
 }
 
-func (d *Document) parameterLabels(function *syntax.Function) []string {
-	labels := make([]string, len(function.Parameters))
-	for i, parameter := range function.Parameters {
+func (d *Document) parameterLabels(parameters []*syntax.Parameter) []string {
+	labels := make([]string, len(parameters))
+	for i, parameter := range parameters {
 		labels[i] = parameter.Name.Name + ": " + d.Analysis.Bindings[parameter.Name].Type
 	}
 	return labels
 }
 
-func functionDocumentation(function *syntax.Function) string {
+func readDocumentation(comments []lexer.Comment) string {
 	var lines []string
-	for i := len(function.Comments) - 1; i >= 0; i-- {
-		comment := function.Comments[i].Value.String()
+	for i := len(comments) - 1; i >= 0; i-- {
+		comment := comments[i].Value.String()
 		if strings.HasPrefix(comment, "///") {
 			lines = append(lines, strings.TrimSpace(strings.TrimPrefix(comment, "///")))
 		} else if len(lines) > 0 {
@@ -77,8 +83,8 @@ func functionDocumentation(function *syntax.Function) string {
 	if len(lines) > 0 {
 		return strings.TrimSpace(strings.Join(lines, "\n"))
 	}
-	for i := len(function.Comments) - 1; i >= 0; i-- {
-		comment := function.Comments[i].Value.String()
+	for i := len(comments) - 1; i >= 0; i-- {
+		comment := comments[i].Value.String()
 		if strings.HasPrefix(comment, "/**") {
 			raw := strings.TrimSuffix(strings.TrimPrefix(comment, "/**"), "*/")
 			lines := strings.Split(raw, "\n")
@@ -105,33 +111,72 @@ func (d *Document) SignatureHelp(p Position) *SignatureHelp {
 	if selected == nil {
 		return nil
 	}
-	id, ok := selected.Callee.(*syntax.Identifier)
-	if !ok {
-		return nil
+	var id *syntax.Identifier
+	switch callee := selected.Callee.(type) {
+	case *syntax.Identifier:
+		id = callee
+	case *syntax.Member:
+		id, _ = callee.Property.(*syntax.Identifier)
 	}
 	binding := d.Analysis.Bindings[id]
 	if binding == nil {
 		return nil
 	}
-	function, ok := binding.Declaration.(*syntax.Function)
-	if !ok {
+	var labels []string
+	var name, result, documentation string
+	switch node := binding.Declaration.(type) {
+	case *syntax.Function:
+		name = node.Name.Name
+		labels = d.parameterLabels(node.Parameters)
+		if node.ReturnType != nil {
+			result = ": " + node.ReturnType.Name
+		}
+		documentation = readDocumentation(node.Comments)
+	case *syntax.Method:
+		name = node.Name.Name
+		labels = d.parameterLabels(node.Parameters)
+		if node.ReturnType != nil {
+			result = ": " + node.ReturnType.Name
+		}
+	case *syntax.Class:
+		name = node.Name.Name
+		result = ": " + name
+		for _, parameter := range node.PrimaryParameters {
+			if bound := d.Analysis.Bindings[parameter.Name]; bound != nil {
+				labels = append(labels, parameter.Name.Name+": "+bound.Type)
+			}
+		}
+	default:
 		return nil
 	}
-	active := 0
-	for i, argument := range selected.Args {
-		if compare(p, LSPRange(argument).Start) >= 0 {
-			active = i
-		}
-	}
 
-	labels := d.parameterLabels(function)
+	active := d.activeArgument(selected.Args, p)
+
 	parameters := make([]ParameterInformation, len(labels))
 	for i, label := range labels {
 		parameters[i] = ParameterInformation{label}
 	}
-	label := function.Name.Name + "(" + strings.Join(labels, ", ") + ")"
-	if function.ReturnType != nil {
-		label += ": " + function.ReturnType.Name
+	label := name + "(" + strings.Join(labels, ", ") + ")" + result
+	return &SignatureHelp{[]Signature{{label, parameters, documentation}}, 0, min(active, max(0, len(labels)-1))}
+}
+
+func (d *Document) activeArgument(arguments []syntax.Node, p Position) int {
+	offset := byteOffset(d.Source, p)
+	active := 0
+	for i := 1; i < len(arguments); i++ {
+		previous := byteOffset(d.Source, LSPRange(arguments[i-1]).End)
+		start := byteOffset(d.Source, LSPRange(arguments[i]).Start)
+		if offset >= start {
+			active = i
+			continue
+		}
+		if previous <= offset {
+			tokens, err := lexer.Tokenize(d.Source[previous:offset], lexer.Options{})
+			if err == nil && len(tokens) == 2 && tokens[0].Kind == lexer.Symbol && tokens[0].Value.String() == "," {
+				active = i
+			}
+		}
+		break
 	}
-	return &SignatureHelp{[]Signature{{label, parameters, functionDocumentation(function)}}, 0, min(active, max(0, len(labels)-1))}
+	return active
 }

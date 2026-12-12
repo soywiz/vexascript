@@ -1,0 +1,83 @@
+package analysis
+
+import "github.com/soywiz/vexascript/internal/syntax"
+
+type classMembers struct {
+	Parent  string
+	Members map[string]*Binding
+}
+
+func (r *Result) declareClass(class *syntax.Class, s *scope) {
+	r.bind(s, class.Name, class, "class", class.Name.Name)
+	info := classMembers{Parent: typeName(class.ExtendsType, ""), Members: make(map[string]*Binding)}
+	for _, parameter := range class.PrimaryParameters {
+		info.Members[parameter.Name.Name] = &Binding{parameter.Name, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
+	}
+	for _, member := range class.Members {
+		switch member := member.(type) {
+		case *syntax.Field:
+			info.Members[member.Name.Name] = &Binding{member.Name, member, typeName(member.TypeAnnotation, "any"), "field"}
+		case *syntax.Method:
+			info.Members[member.Name.Name] = &Binding{member.Name, member, typeName(member.ReturnType, "any"), "method"}
+			if member.Name.Name == "constructor" {
+				for _, parameter := range member.Parameters {
+					if parameter.AccessModifier != "" || parameter.Readonly {
+						info.Members[parameter.Name.Name] = &Binding{parameter.Name, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
+					}
+				}
+			}
+		}
+	}
+	r.classes[class.Name.Name] = info
+}
+
+func (r *Result) member(class, name string) *Binding {
+	for checked := 0; checked < len(r.classes) && class != ""; checked++ {
+		info := r.classes[class]
+		if member := info.Members[name]; member != nil {
+			return member
+		}
+		class = info.Parent
+	}
+	return nil
+}
+
+func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
+	ctor := s.child()
+	for _, parameter := range class.PrimaryParameters {
+		inferred := r.expression(parameter.DefaultValue, ctor)
+		r.bind(ctor, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, inferred))
+	}
+	for _, argument := range class.ExtendsArguments {
+		r.expression(argument, ctor)
+	}
+
+	local := s.child()
+	name := class.Name.Name
+	local.names["this"] = &Binding{Type: name}
+	parent := r.classes[name].Parent
+	if parent != "" {
+		local.names["super"] = &Binding{Type: parent}
+	}
+	for checked := 0; checked < len(r.classes) && name != ""; checked++ {
+		info := r.classes[name]
+		for key, binding := range info.Members {
+			if local.names[key] == nil {
+				local.names[key] = binding
+				r.Bindings[binding.Name] = binding
+			}
+		}
+		name = info.Parent
+	}
+	for _, node := range class.Members {
+		if field, ok := node.(*syntax.Field); ok {
+			inferred := r.expression(field.Initializer, local)
+			local.names[field.Name.Name].Type = typeName(field.TypeAnnotation, inferred)
+		}
+	}
+	for _, node := range class.Members {
+		if method, ok := node.(*syntax.Method); ok {
+			r.statements(method.Body.Body, r.parameterScope(method.Parameters, local))
+		}
+	}
+}

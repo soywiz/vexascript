@@ -121,6 +121,8 @@ func (p *parser) statement() Node {
 	switch {
 	case p.is("import"):
 		return p.importStatement()
+	case p.is("class"):
+		return p.classStatement()
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
 		kind := p.advance().Value.String()
 		name := p.identifier()
@@ -145,7 +147,7 @@ func (p *parser) statement() Node {
 	case p.take("export"):
 		declaration := p.statement()
 		switch declaration.(type) {
-		case *Variable, *Function:
+		case *Variable, *Function, *Class:
 			return &Export{p.location(ExportStatement, start), declaration}
 		default:
 			p.fail("Unsupported export declaration")
@@ -240,13 +242,14 @@ func (p *parser) parameters() []*Parameter {
 	parameters := make([]*Parameter, 0)
 	for !p.take(")") {
 		parameterStart := p.position()
+		modifiers := p.modifiers()
 		parameterName := p.identifier()
 		declaredType := p.annotation()
 		var defaultValue Node
 		if p.take("=") {
 			defaultValue = p.expression(1)
 		}
-		parameters = append(parameters, &Parameter{p.location(FunctionParameter, parameterStart), declaredType, defaultValue, parameterName})
+		parameters = append(parameters, &Parameter{p.location(FunctionParameter, parameterStart), declaredType, defaultValue, parameterName, modifiers.access, modifiers.readonly})
 		if !p.take(",") {
 			p.expect(")")
 			break

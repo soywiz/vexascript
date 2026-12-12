@@ -12,42 +12,49 @@ import (
 type Kind int
 
 const (
-	IntLiteral              Kind = 0
-	FloatLiteral            Kind = 1
-	BigIntLiteral           Kind = 2
-	LongLiteral             Kind = 3
-	BooleanLiteral          Kind = 4
-	NullLiteral             Kind = 5
-	UndefinedLiteral        Kind = 6
-	IdentifierKind          Kind = 8
-	StringLiteral           Kind = 12
-	CharacterLiteral        Kind = 13
-	RegExpLiteral           Kind = 14
-	BinaryExpression        Kind = 17
-	RangeExpression         Kind = 18
-	AssignmentExpression    Kind = 20
-	MemberExpression        Kind = 25
-	CallExpression          Kind = 27
-	ArrowFunctionExpression Kind = 28
-	UnaryExpression         Kind = 34
-	ArrayHole               Kind = 36
-	ArrayLiteral            Kind = 37
-	ImportSpecifier         Kind = 41
-	ExportStatement         Kind = 43
-	ImportStatement         Kind = 44
-	FunctionParameter       Kind = 45
-	VariableStatement       Kind = 50
-	FunctionStatement       Kind = 52
-	ExpressionStatement     Kind = 68
-	EmptyStatement          Kind = 69
-	BlockStatement          Kind = 71
-	WhileStatement          Kind = 72
-	ForStatement            Kind = 76
-	IfStatement             Kind = 77
-	ReturnStatement         Kind = 80
-	ContinueStatement       Kind = 83
-	BreakStatement          Kind = 84
-	ProgramKind             Kind = 93
+	IntLiteral                       Kind = 0
+	FloatLiteral                     Kind = 1
+	BigIntLiteral                    Kind = 2
+	LongLiteral                      Kind = 3
+	BooleanLiteral                   Kind = 4
+	NullLiteral                      Kind = 5
+	UndefinedLiteral                 Kind = 6
+	IdentifierKind                   Kind = 8
+	StringLiteral                    Kind = 12
+	CharacterLiteral                 Kind = 13
+	RegExpLiteral                    Kind = 14
+	BinaryExpression                 Kind = 17
+	RangeExpression                  Kind = 18
+	AssignmentExpression             Kind = 20
+	MemberExpression                 Kind = 25
+	CallExpression                   Kind = 27
+	ArrowFunctionExpression          Kind = 28
+	NewExpression                    Kind = 31
+	UnaryExpression                  Kind = 34
+	ArrayHole                        Kind = 36
+	ArrayLiteral                     Kind = 37
+	ObjectProperty                   Kind = 38
+	ObjectLiteral                    Kind = 40
+	ImportSpecifier                  Kind = 41
+	ExportStatement                  Kind = 43
+	ImportStatement                  Kind = 44
+	FunctionParameter                Kind = 45
+	VariableStatement                Kind = 50
+	FunctionStatement                Kind = 52
+	ClassFieldMember                 Kind = 55
+	ClassMethodMember                Kind = 56
+	ClassPrimaryConstructorParameter Kind = 58
+	ClassStatement                   Kind = 60
+	ExpressionStatement              Kind = 68
+	EmptyStatement                   Kind = 69
+	BlockStatement                   Kind = 71
+	WhileStatement                   Kind = 72
+	ForStatement                     Kind = 76
+	IfStatement                      Kind = 77
+	ReturnStatement                  Kind = 80
+	ContinueStatement                Kind = 83
+	BreakStatement                   Kind = 84
+	ProgramKind                      Kind = 93
 )
 
 type Node interface {
@@ -153,6 +160,8 @@ type Parameter struct {
 	TypeAnnotation *Identifier `json:"typeAnnotation,omitempty"`
 	DefaultValue   Node        `json:"defaultValue,omitempty"`
 	Name           *Identifier `json:"name"`
+	AccessModifier string      `json:"accessModifier,omitempty"`
+	Readonly       bool        `json:"isReadonly,omitempty"`
 }
 
 type Function struct {
