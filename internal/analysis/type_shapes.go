@@ -54,6 +54,16 @@ func walkTopLevelType(text string, visit func(int, rune) bool) {
 }
 
 func substituteTypeNames(text string, replacements map[string]string) string {
+	if len(replacements) == 0 {
+		return text
+	}
+	return rewriteTypeNames(text, func(name string) (string, bool) {
+		replacement, exists := replacements[name]
+		return replacement, exists
+	})
+}
+
+func rewriteTypeNames(text string, replace func(string) (string, bool)) string {
 	var result strings.Builder
 	var name strings.Builder
 	var quote rune
@@ -62,7 +72,7 @@ func substituteTypeNames(text string, replacements map[string]string) string {
 		if name.Len() == 0 {
 			return
 		}
-		if replacement, ok := replacements[name.String()]; ok {
+		if replacement, ok := replace(name.String()); ok {
 			result.WriteString(replacement)
 		} else {
 			result.WriteString(name.String())

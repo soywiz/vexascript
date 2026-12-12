@@ -8,19 +8,26 @@ import (
 )
 
 func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) string {
+	if member, found := s.queriedType(reference, seen); found {
+		return member.scope.resolveAlias(member.name, seen)
+	}
+	return name
+}
+
+func (s *scope) queriedType(reference string, seen map[aliasReference]bool) (typeMember, bool) {
 	parts := strings.Split(reference, ".")
 	member := s.queryValueType(parts[0])
 	if member.name == "" || member.name == "any" || strings.HasPrefix(member.name, "typeof ") {
-		return name
+		return typeMember{}, false
 	}
 	for _, property := range parts[1:] {
 		var exists bool
 		member, exists = member.at(strconv.Quote(property), seen)
 		if !exists {
-			return name
+			return typeMember{}, false
 		}
 	}
-	return member.scope.resolveAlias(member.name, seen)
+	return member, true
 }
 
 func (s *scope) queryValueType(name string) typeMember {
@@ -69,6 +76,14 @@ func (r *Result) expressionMember(source syntax.Node, property string, s *scope)
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
+	if argument, exists := member.scope.typeParameter(member.name); exists {
+		return argument.at(index, seen)
+	}
+	if reference, query := strings.CutPrefix(member.name, "typeof "); query {
+		if resolved, exists := member.scope.queriedType(reference, seen); exists {
+			return resolved.at(index, seen)
+		}
+	}
 	if text, exists := indexedMember(member.name, index); exists {
 		return typeMember{text, member.scope}, true
 	}
@@ -81,17 +96,16 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		if seen[alias.definition] {
 			return typeMember{}, false
 		}
-		arguments, valid := member.scope.typeArguments(alias.parameters, args, seen)
+		origin, valid := alias.specialize(member.scope, args, seen)
 		if !valid {
 			continue
 		}
 		seen[alias.definition] = true
 		defer delete(seen, alias.definition)
 		if alias.object != nil {
-			return alias.interfaceMember(index, arguments, seen)
+			return alias.interfaceMember(index, origin, seen)
 		}
-		target := substituteTypeNames(alias.target, arguments)
-		return (typeMember{target, alias.scope}).at(index, seen)
+		return (typeMember{alias.target, origin}).at(index, seen)
 	}
 	if normalized := member.scope.resolveAlias(member.name, seen); normalized != member.name {
 		return (typeMember{normalized, member.scope}).at(index, seen)
@@ -99,19 +113,19 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	return typeMember{}, false
 }
 
-func (alias typeAlias) interfaceMember(index string, arguments map[string]string, seen map[aliasReference]bool) (typeMember, bool) {
+func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {
 	name := propertyKey(index)
 	for _, child := range alias.object.Members {
 		if property, ok := child.(*syntax.InterfaceProperty); ok && propertyKey(property.Name.Name) == name {
-			target := substituteTypeNames(property.TypeAnnotation.Name, arguments)
+			target := property.TypeAnnotation.Name
 			if property.Optional {
 				target += " | undefined"
 			}
-			return typeMember{target, alias.scope}, true
+			return typeMember{target, origin}, true
 		}
 	}
 	for _, parent := range alias.object.ExtendsTypes {
-		if result, exists := (typeMember{substituteTypeNames(parent.Name, arguments), alias.scope}).at(index, seen); exists {
+		if result, exists := (typeMember{parent.Name, origin}).at(index, seen); exists {
 			return result, true
 		}
 	}
@@ -237,23 +251,23 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return name, false
 	}
 	positive, negative := branches[:separator], branches[separator+len(" : "):]
-	left = s.resolveAlias(left, seen)
+	source := s.scopedArgument(left, seen)
 	if variable, inferred := strings.CutPrefix(constraint, "(infer "); inferred {
 		if variable, array := strings.CutSuffix(variable, ")[]"); array && typeIdentifier(variable) {
-			if element, array := strings.CutSuffix(left, "[]"); array {
+			if element, array := strings.CutSuffix(source.scope.resolveAlias(source.name, seen), "[]"); array {
 				return s.resolveAlias(substituteTypeNames(positive, map[string]string{variable: element}), seen), true
 			}
 			return s.resolveAlias(negative, seen), true
 		}
 	}
 	constraint = s.resolveAlias(constraint, seen)
-	if matches, known := s.extendsType(typeMember{left, s}, constraint, seen, make(map[typeComparison]bool)); known {
+	if matches, known := s.extendsType(source, constraint, seen, make(map[typeComparison]bool)); known {
 		if matches {
 			return s.resolveAlias(positive, seen), true
 		}
 		return s.resolveAlias(negative, seen), true
 	}
-	return name, true
+	return s.substituteArguments(name, seen), true
 }
 
 type typeComparison struct {
@@ -278,7 +292,6 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 			if !exists {
 				return false, source.scope.knownStructure(source.name) || primitiveType(source.name) != ""
 			}
-			actual.name = actual.scope.resolveAlias(actual.name, seen)
 			matches, known := s.extendsType(actual, s.resolveAlias(expected, seen), seen, active)
 			if !matches && known {
 				return false, true
@@ -287,7 +300,11 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 		}
 		return allKnown, allKnown
 	}
-	if from, to := primitiveType(source.name), primitiveType(target); from != "" && to != "" {
+	normalized := source.scope.resolveAlias(source.name, seen)
+	if normalized == target && (source.scope == s || primitiveType(target) != "") {
+		return true, true
+	}
+	if from, to := primitiveType(normalized), primitiveType(target); from != "" && to != "" {
 		_, targetLiteral := literalPrimitive(target)
 		return !targetLiteral && assignable(from, to), true
 	}

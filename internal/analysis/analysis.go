@@ -78,6 +78,7 @@ type scope struct {
 	parent        *scope
 	names         map[string]*Binding
 	aliases       map[string]typeAlias
+	arguments     map[string]typeMember
 	imports       map[string]TypeImport
 	lookupImport  func(string) TypeImport
 	lookupValue   func(string) ImportedType

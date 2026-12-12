@@ -1,3 +1,4 @@
 import { model } from "fixture-return-types"
 export const item = model.wrap({ count: 7 })
-export type Count = typeof item.payload.count
+type Payload<T> = T extends { payload: any } ? T["payload"] : boolean
+export type Count = Payload<typeof item>["count"]

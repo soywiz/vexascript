@@ -105,6 +105,9 @@ func (s *scope) resolveType(name string) string {
 }
 
 func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
+	if argument, ok := s.typeParameter(name); ok {
+		return argument.scope.resolveAlias(argument.name, seen)
+	}
 	if result, conditional := s.conditionalType(name, seen); conditional {
 		return result
 	}
@@ -142,24 +145,26 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	base, args := typeReference(name)
 	for current := s; current != nil; current = current.parent {
 		alias, exists := current.aliasAt(base)
-		if !exists || len(alias.parameters) != len(args) {
+		if !exists {
 			continue
-		}
-		if alias.object != nil && len(args) > 0 {
-			return name
 		}
 		reference := alias.definition
 		if seen[reference] {
 			return "any"
 		}
-		replacements, _ := s.typeArguments(alias.parameters, args, seen)
-		target := substituteTypeNames(alias.target, replacements)
+		origin, valid := alias.specialize(s, args, seen)
+		if !valid {
+			continue
+		}
+		if alias.object != nil && len(alias.parameters) > 0 {
+			return s.substituteArguments(name, seen)
+		}
 		seen[reference] = true
-		resolved := alias.scope.resolveAlias(target, seen)
+		resolved := origin.resolveAlias(alias.target, seen)
 		delete(seen, reference)
 		return resolved
 	}
-	return name
+	return s.substituteArguments(name, seen)
 }
 
 func typeReference(name string) (string, []string) {
@@ -170,24 +175,69 @@ func typeReference(name string) (string, []string) {
 	return name, nil
 }
 
-func (s *scope) typeArguments(parameters []*syntax.TypeParameter, args []string, seen map[aliasReference]bool) (map[string]string, bool) {
-	if len(parameters) < len(args) {
-		return nil, false
-	}
-	var replacements map[string]string
-	if len(parameters) != 0 {
-		replacements = make(map[string]string, len(parameters))
-	}
-	for i, parameter := range parameters {
-		if i < len(args) {
-			replacements[parameter.Name.Name] = s.resolveAlias(args[i], seen)
-		} else if parameter.DefaultType != nil {
-			replacements[parameter.Name.Name] = substituteTypeNames(parameter.DefaultType.Name, replacements)
-		} else {
-			return nil, false
+func (s *scope) typeParameter(name string) (typeMember, bool) {
+	for current := s; current != nil; current = current.parent {
+		if value, found := current.arguments[name]; found {
+			return value, true
+		}
+		if _, shadowed := current.aliases[name]; shadowed {
+			break
 		}
 	}
-	return replacements, true
+	return typeMember{}, false
+}
+
+func (s *scope) substituteArguments(name string, seen map[aliasReference]bool) string {
+	for current := s; current != nil; current = current.parent {
+		if len(current.arguments) != 0 {
+			return rewriteTypeNames(name, func(identifier string) (string, bool) {
+				argument, known := s.typeParameter(identifier)
+				if !known {
+					return "", false
+				}
+				return argument.scope.resolveAlias(argument.name, seen), true
+			})
+		}
+	}
+	return name
+}
+
+func (alias typeAlias) specialize(caller *scope, args []string, seen map[aliasReference]bool) (*scope, bool) {
+	if len(alias.parameters) < len(args) {
+		return nil, false
+	}
+	if len(alias.parameters) == 0 {
+		return alias.scope, true
+	}
+	origin := alias.scope.child()
+	origin.arguments = make(map[string]typeMember, len(alias.parameters))
+	for i, parameter := range alias.parameters {
+		if i < len(args) {
+			origin.arguments[parameter.Name.Name] = caller.scopedArgument(args[i], seen)
+			continue
+		}
+		if parameter.DefaultType == nil {
+			return nil, false
+		}
+		// A default can refer to earlier parameters. Keep its lexical context
+		// separate from later bindings so malformed defaults cannot form cycles.
+		previous := origin
+		origin = previous.child()
+		origin.arguments = map[string]typeMember{parameter.Name.Name: previous.scopedArgument(parameter.DefaultType.Name, seen)}
+	}
+	return origin, true
+}
+
+func (s *scope) scopedArgument(name string, seen map[aliasReference]bool) typeMember {
+	if argument, found := s.typeParameter(name); found {
+		return argument
+	}
+	if reference, query := strings.CutPrefix(name, "typeof "); query {
+		if member, resolved := s.queriedType(reference, seen); resolved {
+			return member
+		}
+	}
+	return typeMember{name, s}
 }
 
 func typeIdentifier(name string) bool {
