@@ -1,0 +1,13 @@
+
+class PlainPoint(var x: number, var y: number)
+class TrapPoint(var x: number, var applyCalls: int = 0i) {
+  apply(block: TrapPoint.() -> void): TrapPoint {
+    applyCalls += 1i
+    block(this)
+    return this
+  }
+}
+
+val plain = PlainPoint(3i, 4i). { it.x += it.y; y = this.x * 2i }
+val trap = TrapPoint(5i). { x *= 3i }
+console.log(plain.x, plain.y, trap.x, trap.applyCalls)

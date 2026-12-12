@@ -1,0 +1,9 @@
+
+const omitted = [1, if (false) 2, 3]
+const included = [1, if (true) 2, 3]
+const spreadEquivalent = [1, ...(if (false) [2] else []), 3]
+const commaExpression = [1, (2, 3), 4]
+console.log(omitted.join(","))
+console.log(included.join(","))
+console.log(spreadEquivalent.join(","))
+console.log(commaExpression.join(","))

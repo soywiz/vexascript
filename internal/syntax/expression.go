@@ -96,6 +96,24 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case optional || p.take("."):
 			property := p.identifier()
 			left = &Member{p.location(MemberExpression, start), left, property, false, optional}
+		case p.is("{") && p.position().Line == left.Location().End.Line:
+			call, ok := left.(*Call)
+			if !ok {
+				return left
+			}
+			beginning := p.position()
+			body := p.block()
+			var content Node = body
+			if len(body.Body) == 1 {
+				if expression, ok := body.Body[0].(*Expression); ok && expression.Kind == ExpressionStatement {
+					content = expression.Expression
+				}
+			}
+			it := &Identifier{Base{Kind: IdentifierKind, Range: lexer.Range{Start: beginning, End: beginning}}, "it"}
+			parameter := &Parameter{Base: it.Base, Name: it}
+			parameter.Kind = FunctionParameter
+			call.Args = append(call.Args, &Arrow{p.location(ArrowFunctionExpression, beginning), []*Parameter{parameter}, content})
+			call.Base = p.location(CallExpression, start)
 		default:
 			return left
 		}
@@ -121,6 +139,10 @@ func (p *parser) elements(close string, holes bool) []Node {
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
+	case p.is("(") && p.hasArrowParameters():
+		parameters := p.parameters()
+		p.expect("=>")
+		return p.arrow(start, parameters)
 	case p.take("("):
 		value := p.expression(1)
 		p.expect(")")
@@ -149,7 +171,11 @@ func (p *parser) primary() Node {
 		case "class", "interface", "type", "import", "enum", "namespace", "switch", "match", "new", "sync", "yield", "await":
 			p.fail("Unsupported syntax '" + token.Value.String() + "'")
 		}
-		return p.identifier()
+		id := p.identifier()
+		if p.take("=>") {
+			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}})
+		}
+		return id
 	case lexer.Number:
 		p.advance()
 		return p.number(token)
@@ -179,4 +205,34 @@ func (p *parser) primary() Node {
 		p.fail("Expected expression")
 		return nil
 	}
+}
+
+func (p *parser) hasArrowParameters() bool {
+	depth := 0
+	for i := p.index; i < len(p.tokens)-1; i++ {
+		token := p.tokens[i]
+		if token.Kind != lexer.Symbol {
+			continue
+		}
+		switch token.Value.String() {
+		case "(":
+			depth++
+		case ")":
+			depth--
+			if depth == 0 {
+				return p.tokens[i+1].Kind == lexer.Symbol && p.tokens[i+1].Value.String() == "=>"
+			}
+		}
+	}
+	return false
+}
+
+func (p *parser) arrow(start lexer.Position, parameters []*Parameter) *Arrow {
+	var body Node
+	if p.is("{") {
+		body = p.block()
+	} else {
+		body = p.expression(1)
+	}
+	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, body}
 }

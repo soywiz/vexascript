@@ -1,0 +1,5 @@
+let total = 0
+for (n of 0 ..< 5) {
+  total = total + n
+}
+console.log(total)

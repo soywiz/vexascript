@@ -1,0 +1,17 @@
+
+fun <T> T.apply(block: T.() -> void): T { block(this); return this }
+class Point(var x: number, var y: number)
+fun Point.demo(block: Point.() -> void): Point { block(this); return this }
+class ExistingApply {
+  apply(value: number): number { return value + 1 }
+}
+
+val first = Point(10, 20).apply { x = y * 2; y = this.x * 3 }
+val second = Point(4, 6). {
+  x *= 2
+  demo {
+    this@demo.x += 1
+    this@apply.y += this@demo.x / 2
+  }
+}
+console.log(first.x, first.y, second.x, second.y, ExistingApply().apply(4))

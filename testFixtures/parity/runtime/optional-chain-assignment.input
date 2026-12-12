@@ -1,0 +1,4 @@
+let target: { current?: { style?: { background: string } } } = { current: { style: { background: "white" } } }
+console.log(target.current?.style?.background = "grey")
+target.current = undefined
+console.log(target.current?.style?.background = "black")

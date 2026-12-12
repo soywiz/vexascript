@@ -162,15 +162,16 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 	return request.Reply(map[string]any{
 		"serverInfo": map[string]string{"name": "VexaScript", "version": vexascript.Version},
 		"capabilities": map[string]any{
-			"textDocumentSync":        2,
-			"definitionProvider":      true,
-			"declarationProvider":     true,
-			"documentSymbolProvider":  true,
-			"hoverProvider":           true,
-			"referencesProvider":      true,
-			"renameProvider":          map[string]bool{"prepareProvider": true},
-			"signatureHelpProvider":   map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
-			"workspaceSymbolProvider": true,
+			"textDocumentSync":           2,
+			"definitionProvider":         true,
+			"declarationProvider":        true,
+			"documentSymbolProvider":     true,
+			"documentFormattingProvider": true,
+			"hoverProvider":              true,
+			"referencesProvider":         true,
+			"renameProvider":             map[string]bool{"prepareProvider": true},
+			"signatureHelpProvider":      map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
+			"workspaceSymbolProvider":    true,
 		},
 	})
 }
@@ -222,6 +223,12 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Reply(doc.Symbols())
 	case "textDocument/hover":
 		return request.Reply(doc.Hover(params.Position))
+	case "textDocument/formatting":
+		edits, err := doc.Format()
+		if err != nil {
+			return request.Fail(-32603, err.Error())
+		}
+		return request.Reply(edits)
 	case "textDocument/definition", "textDocument/declaration":
 		return request.Reply(doc.Definition(params.Position))
 	case "textDocument/references":

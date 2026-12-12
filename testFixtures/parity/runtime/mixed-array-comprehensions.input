@@ -1,0 +1,4 @@
+
+val items = [20, 21]
+val mixed = [1, 2, for (n in 0 ... 2) n, ...items, for (n in 0 ... 2) n * 2, 0]
+console.log(mixed.join(","))

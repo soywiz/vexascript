@@ -12,39 +12,40 @@ import (
 type Kind int
 
 const (
-	IntLiteral           Kind = 0
-	FloatLiteral         Kind = 1
-	BigIntLiteral        Kind = 2
-	LongLiteral          Kind = 3
-	BooleanLiteral       Kind = 4
-	NullLiteral          Kind = 5
-	UndefinedLiteral     Kind = 6
-	IdentifierKind       Kind = 8
-	StringLiteral        Kind = 12
-	CharacterLiteral     Kind = 13
-	RegExpLiteral        Kind = 14
-	BinaryExpression     Kind = 17
-	RangeExpression      Kind = 18
-	AssignmentExpression Kind = 20
-	MemberExpression     Kind = 25
-	CallExpression       Kind = 27
-	UnaryExpression      Kind = 34
-	ArrayHole            Kind = 36
-	ArrayLiteral         Kind = 37
-	ExportStatement      Kind = 43
-	FunctionParameter    Kind = 45
-	VariableStatement    Kind = 50
-	FunctionStatement    Kind = 52
-	ExpressionStatement  Kind = 68
-	EmptyStatement       Kind = 69
-	BlockStatement       Kind = 71
-	WhileStatement       Kind = 72
-	ForStatement         Kind = 76
-	IfStatement          Kind = 77
-	ReturnStatement      Kind = 80
-	ContinueStatement    Kind = 83
-	BreakStatement       Kind = 84
-	ProgramKind          Kind = 93
+	IntLiteral              Kind = 0
+	FloatLiteral            Kind = 1
+	BigIntLiteral           Kind = 2
+	LongLiteral             Kind = 3
+	BooleanLiteral          Kind = 4
+	NullLiteral             Kind = 5
+	UndefinedLiteral        Kind = 6
+	IdentifierKind          Kind = 8
+	StringLiteral           Kind = 12
+	CharacterLiteral        Kind = 13
+	RegExpLiteral           Kind = 14
+	BinaryExpression        Kind = 17
+	RangeExpression         Kind = 18
+	AssignmentExpression    Kind = 20
+	MemberExpression        Kind = 25
+	CallExpression          Kind = 27
+	ArrowFunctionExpression Kind = 28
+	UnaryExpression         Kind = 34
+	ArrayHole               Kind = 36
+	ArrayLiteral            Kind = 37
+	ExportStatement         Kind = 43
+	FunctionParameter       Kind = 45
+	VariableStatement       Kind = 50
+	FunctionStatement       Kind = 52
+	ExpressionStatement     Kind = 68
+	EmptyStatement          Kind = 69
+	BlockStatement          Kind = 71
+	WhileStatement          Kind = 72
+	ForStatement            Kind = 76
+	IfStatement             Kind = 77
+	ReturnStatement         Kind = 80
+	ContinueStatement       Kind = 83
+	BreakStatement          Kind = 84
+	ProgramKind             Kind = 93
 )
 
 type Node interface {
@@ -124,6 +125,12 @@ type Call struct {
 	Callee   Node   `json:"callee"`
 	Args     []Node `json:"args"`
 	Optional bool   `json:"optional,omitempty"`
+}
+
+type Arrow struct {
+	Base
+	Parameters []*Parameter `json:"parameters"`
+	Body       Node         `json:"body"`
 }
 
 type Export struct {

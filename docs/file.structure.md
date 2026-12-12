@@ -116,8 +116,8 @@ This section is the fast onboarding map for agents and contributors.
 
 ### Tooling and Integration Pieces
 
-- Go implementation (`cmd/vexa/`, `internal/`). The native lexer and parser feed primitive analysis, the JavaScript emitter, and shared editor navigation. The LSP and MCP servers own the corresponding transports, and the Go esbuild adapter builds the TypeScript bootstrap seed.
-- Shared CLI contract cases, input files, generated artifact snapshots, and JSON-RPC recordings live in `testFixtures/parity/` and are executed by `cli/parity.test.ts` against both backends.
+- Go implementation (`cmd/vexa/`, `internal/`). The native lexer and parser feed primitive analysis, the JavaScript emitter, and shared editor navigation. The LSP and MCP servers own the corresponding transports, and the Go esbuild adapter builds the TypeScript bootstrap seed. The formatter and dev server also have native implementations.
+- Shared CLI contract cases, input files, generated artifact snapshots, and JSON-RPC recordings live in `testFixtures/parity/` and are executed by `cli/parity.test.ts` against both backends. Runtime cases share the log-capture harness in `compiler/test/runtimeFixtures.ts`.
 - Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `compiler/syntax-assets/`.
 - Go support status and local verification live in `docs/go-port.md`. The two bootstrap seeds and native fixture timings are recorded by `scripts/selfHostCi.ts`.
 

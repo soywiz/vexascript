@@ -71,8 +71,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 			return err
 		}
 		return mcp.Serve(stdin, stdout, root)
-	case "serve", "test", "format":
-		return fmt.Errorf("Command %q is still being ported to Go", command)
+	case "format":
+		return formatFile(args, stdout)
+	case "test":
+		return runTests(args, stdout, stderr)
+	case "serve":
+		return serve(args, stdout, stderr)
 	default:
 		_, pathError := os.Stat(command)
 		if !strings.HasPrefix(command, "-") && (strings.ContainsAny(command, "/.") || pathError == nil) {

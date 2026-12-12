@@ -102,6 +102,14 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			value = "(" + value + ")"
 		}
 		return wrap(operator+value, 14, parent)
+	case *syntax.Arrow:
+		text := "(" + e.parameters(n.Parameters) + ") => "
+		if block, ok := n.Body.(*syntax.Block); ok {
+			text += e.statement(block)
+		} else {
+			text += e.expression(n.Body, 0)
+		}
+		return wrap(text, 1, parent)
 	case *syntax.Range:
 		comparison := "<="
 		if n.Exclusive {
@@ -172,6 +180,17 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	return wrap(left+" "+operator+" "+right, precedence, parent)
 }
 
+func (e emitter) parameters(parameters []*syntax.Parameter) string {
+	names := make([]string, len(parameters))
+	for i, param := range parameters {
+		names[i] = param.Name.Name
+		if param.DefaultValue != nil {
+			names[i] += " = " + e.expression(param.DefaultValue, 0)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
 func (e emitter) statement(node syntax.Node) string {
 	switch n := node.(type) {
 	case *syntax.Variable:
@@ -185,18 +204,11 @@ func (e emitter) statement(node syntax.Node) string {
 		}
 		return declaration + ";"
 	case *syntax.Function:
-		parameters := make([]string, len(n.Parameters))
-		for i, param := range n.Parameters {
-			parameters[i] = param.Name.Name
-			if param.DefaultValue != nil {
-				parameters[i] += " = " + e.expression(param.DefaultValue, 0)
-			}
-		}
 		prefix := ""
 		if n.Async {
 			prefix = "async "
 		}
-		return prefix + "function " + n.Name.Name + "(" + strings.Join(parameters, ", ") + ") " + e.statement(n.Body)
+		return prefix + "function " + n.Name.Name + "(" + e.parameters(n.Parameters) + ") " + e.statement(n.Body)
 	case *syntax.Export:
 		return "export " + e.statement(n.Declaration)
 	case *syntax.Block:

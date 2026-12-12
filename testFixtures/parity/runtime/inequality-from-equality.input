@@ -1,0 +1,7 @@
+
+class Tag(val name: string) {
+  operator==(other: Tag): boolean => name == other.name
+}
+console.log(Tag("a") == Tag("a"))
+console.log(Tag("a") != Tag("b"))
+console.log(Tag("a") != Tag("a"))

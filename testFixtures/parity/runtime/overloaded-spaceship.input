@@ -1,0 +1,7 @@
+
+class Money(val cents: int) {
+  operator<=>(other: Money): int => cents <=> other.cents
+}
+console.log(Money(150i) <=> Money(99i))
+console.log(Money(99i) <=> Money(150i))
+console.log(Money(150i) <=> Money(150i))

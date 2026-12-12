@@ -48,13 +48,16 @@ func (s *scope) lookup(name string) *Binding {
 	return nil
 }
 
-func Analyze(program *syntax.Program) *Result {
+func Analyze(program *syntax.Program, extraGlobals ...string) *Result {
 	result := &Result{
 		Types:    make(map[syntax.Node]string),
 		Bindings: make(map[*syntax.Identifier]*Binding),
 	}
 	globals := &scope{names: make(map[string]*Binding)}
 	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite"} {
+		globals.names[name] = &Binding{Type: "any"}
+	}
+	for _, name := range extraGlobals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
 	result.statements(program.Body, globals.child())
@@ -111,12 +114,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		r.bind(s, node.Name, node, node.DeclarationKind, chosen)
 	case *syntax.Function:
-		local := s.child()
-		for _, parameter := range node.Parameters {
-			valueType := r.expression(parameter.DefaultValue, local)
-			r.bind(local, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, valueType))
-		}
-		r.statements(node.Body.Body, local)
+		r.statements(node.Body.Body, r.parameterScope(node.Parameters, s))
 	case *syntax.Block:
 		r.statements(node.Body, s.child())
 	case *syntax.Expression:
@@ -138,6 +136,15 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.bind(local, node.Iterator, node, "const", valueType)
 		r.statement(node.Body, local)
 	}
+}
+
+func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *scope {
+	local := parent.child()
+	for _, parameter := range parameters {
+		valueType := r.expression(parameter.DefaultValue, local)
+		r.bind(local, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, valueType))
+	}
+	return local
 }
 
 func (r *Result) addIssue(node syntax.Node, code, format string, args ...any) {
@@ -216,6 +223,13 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			}
 		} else {
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
+		}
+	case *syntax.Arrow:
+		local := r.parameterScope(node.Parameters, s)
+		if body, ok := node.Body.(*syntax.Block); ok {
+			r.statements(body.Body, local)
+		} else {
+			r.expression(node.Body, local)
 		}
 	case *syntax.Binary:
 		left := r.expression(node.Left, s)

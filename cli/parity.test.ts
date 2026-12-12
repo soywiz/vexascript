@@ -1,10 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assert, describe, it } from "../compiler/test/expect";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
+import { runtimeFixtures, runJavaScriptFixture } from "../compiler/test/runtimeFixtures";
+import { runCommandCapture } from "./io";
 
 interface Fixture {
   name: string;
@@ -14,7 +16,7 @@ interface Fixture {
   exitCode?: number;
   setup?: string[];
   files?: Record<string, string>;
-  protocol?: "lsp";
+  protocol?: "lsp" | "http";
 }
 
 interface Command {
@@ -97,6 +99,53 @@ async function exchangeLsp(child: ChildProcessWithoutNullStreams, input: string)
   return responses.join("\n") + "\n";
 }
 
+async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string): Promise<string> {
+  const listening = new Promise<string>((resolvePromise, reject) => {
+    let output = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      output += chunk;
+      const port = /Serving at http:\/\/localhost:(\d+)/.exec(output)?.[1];
+      if (port) resolvePromise("http://127.0.0.1:" + port);
+    });
+    child.on("error", reject);
+    child.on("close", () => reject(new Error("Server did not start\n" + output)));
+  });
+  const base = await listening;
+  const signal = AbortSignal.timeout(10_000);
+  async function get(path: string): Promise<string> {
+    const response = await fetch(base + path, { signal });
+    assert.equal(response.status, 200);
+    return response.text();
+  }
+  const html = await get("/");
+  const asset = await get("/assets.txt");
+  assert.equal(asset, await expectedText("serve-site/public/assets.txt"));
+  assert.match(await get("/__vexa_bundle__.js"), /console\.log\("hello"\)/);
+  const eventStream = await fetch(base + "/__vexa_live_reload", { signal });
+  assert.match(eventStream.headers.get("content-type") ?? "", /^text\/event-stream/);
+  const reader = eventStream.body?.getReader();
+  assert.ok(reader);
+  const decoder = new TextDecoder();
+  let events = "";
+  try {
+    async function waitFor(event: string): Promise<void> {
+      while (!events.includes(event)) {
+        const { done, value } = await reader!.read();
+        assert.equal(done, false, "Server closed the live reload stream");
+        events += decoder.decode(value, { stream: true });
+      }
+    }
+    await waitFor("event: ready\ndata: 1\n\n");
+    await writeFile(resolve(cwd, "serve-site", "main.vx"), await expectedText("serve-updated.input"));
+    await waitFor("event: reload\ndata: 2\n\n");
+    assert.equal(events, await expectedText("serve-sse.expected"));
+    assert.match(await get("/__vexa_bundle__.js"), /console\.log\("updated"\)/);
+  } finally {
+    await reader.cancel();
+  }
+  return html;
+}
+
 async function execute(command: Command, fixture: Fixture, cwd: string, input: string): Promise<Output> {
   const child = spawn(command.executable, [...command.args, ...fixture.args], {
     cwd,
@@ -115,6 +164,12 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
     if (fixture.protocol === "lsp") {
       stdout = await exchangeLsp(child, input);
       child.stdout.resume();
+    } else if (fixture.protocol === "http") {
+      child.stdin.end();
+      stdout = await exchangeHttp(child, cwd);
+      child.kill();
+      await exit;
+      return { code: 0, stdout, stderr };
     } else {
       child.stdout.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
       child.stdin.end(input);
@@ -135,7 +190,7 @@ async function expectedText(path: string): Promise<string> {
 async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
   const cwd = fixture.setup ? await mkdtemp(join(tmpdir(), "vexa-parity-")) : fixtures;
   try {
-    await Promise.all((fixture.setup ?? []).map((file) => copyFile(resolve(fixtures, file), resolve(cwd, file))));
+    await Promise.all((fixture.setup ?? []).map((file) => cp(resolve(fixtures, file), resolve(cwd, file), { recursive: true })));
     const input = fixture.input ? (await readFile(resolve(fixtures, fixture.input), "utf8"))
       .replace(/@ROOT_URI@/g, pathToFileURL(cwd).href) : "";
     const expected = await expectedText(fixture.expected ?? (fixture.name + ".expected"));
@@ -180,5 +235,28 @@ describe("shared CLI fixtures", async () => {
     for (const fixture of cases) {
       it(backend + " " + fixture.name, () => checkFixture(command, fixture));
     }
+  }
+});
+
+describe("Go runtime fixtures", async () => {
+  const binary = process.env["VEXA_GO"];
+  if (!binary) return;
+  for (const fixture of await runtimeFixtures()) {
+    if (!fixture.go) continue;
+    it(fixture.title, async () => {
+      const cwd = await mkdtemp(join(tmpdir(), "vexa-runtime-"));
+      try {
+        const input = join(cwd, fixture.slug + ".vx");
+        const output = join(cwd, "fixture.js");
+        await copyFile(fixture.input, input);
+        for (const target of fixture.targets) {
+          const result = await runCommandCapture(resolve(binary), ["build", input, "--target", target, "--out", output], { cwd });
+          assert.equal(result.code, 0, result.stderr);
+          await runJavaScriptFixture(await readFile(output, "utf8"), fixture.expected);
+        }
+      } finally {
+        await rm(cwd, { force: true, recursive: true });
+      }
+    });
   }
 });

@@ -227,6 +227,13 @@ func (p *parser) function() *Function {
 	}
 	declaration := p.advance().Value.String()
 	name := p.identifier()
+	parameters := p.parameters()
+	returnType := p.annotation()
+	body := p.block()
+	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, returnType, comments}
+}
+
+func (p *parser) parameters() []*Parameter {
 	p.expect("(")
 	parameters := make([]*Parameter, 0)
 	for !p.take(")") {
@@ -243,9 +250,7 @@ func (p *parser) function() *Function {
 			break
 		}
 	}
-	returnType := p.annotation()
-	body := p.block()
-	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, returnType, comments}
+	return parameters
 }
 
 func (p *parser) number(token lexer.Token) Node {

@@ -9,7 +9,9 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, and basic control flow. Includes source maps, single-module bundles, and Node or Deno execution |
 | LSP and MCP | Stdio, document and workspace symbols, and single-file hover, definition, references, signature help, and rename for supported syntax |
 | TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
-| Remaining parity | The broader grammar, type system, module graph, project builds, formatting, test runner, dev server, richer editor features, and cross-file semantics |
+| Remaining parity | The broader grammar, type system, module graph, project builds, full formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
+
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a single-module project with static assets and live reload. The runtime corpus has 33 portable cases. Go runs the cases whose syntax and semantics have been ported.
 
 ## Local verification
 
@@ -24,4 +26,4 @@ pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md
 
 Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
 
-CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The native samples are fresh CLI processes and include startup and disk writes. The Go esbuild bootstrap is measured separately from Go VexaScript compilation.
+The [local timing report](compilation-timings.md) records the latest local measurements. CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The native samples are fresh CLI processes and include startup and disk writes. The Go esbuild bootstrap is measured separately from Go VexaScript compilation.

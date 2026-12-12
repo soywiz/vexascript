@@ -1,0 +1,8 @@
+enum Direction { Up, Down }
+enum Label { Start = "start", End = "end" }
+console.log(Direction["Up"])
+console.log(Direction[0])
+console.log(Direction[Direction.Up])
+console.log(Label["Start"])
+console.log(Label["start"])
+console.log(Label[Label.Start])

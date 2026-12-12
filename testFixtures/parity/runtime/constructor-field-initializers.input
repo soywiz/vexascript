@@ -1,0 +1,7 @@
+
+class Point(x: number, y: number) {
+  readonly sum = x + y
+  readonly coordinates = { x, y }
+}
+const point = new Point(2, 5)
+console.log(point.sum, point.coordinates.x, point.coordinates.y)

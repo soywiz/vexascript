@@ -1,0 +1,8 @@
+class Counter {
+  async *[Symbol.asyncIterator](): AsyncGenerator<int> {
+    yield 1i
+    yield 2i
+  }
+}
+let counter = new Counter()
+console.log(typeof counter[Symbol.asyncIterator])

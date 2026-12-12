@@ -1,0 +1,213 @@
+// Package formatting formats the native parser's supported VexaScript syntax.
+package formatting
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"unicode/utf16"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type separator int
+
+const (
+	joined separator = iota
+	spaced
+	lineBreak
+	blankLine
+)
+
+func Format(source string) (string, error) {
+	if strings.ContainsRune(source, '`') {
+		return "", errors.New("Template formatting is still being ported to Go")
+	}
+	options := lexer.Options{JSX: true}
+	program, err := syntax.Parse(source, options)
+	if err != nil {
+		return "", err
+	}
+	tokens, err := lexer.Tokenize(source, options)
+	if err != nil {
+		return "", err
+	}
+	text := utf16.Encode([]rune(source))
+	separators := make(map[int]separator, len(program.Body))
+	markStatements(program.Body, true, separators)
+
+	var output strings.Builder
+	var previous string
+	var beforePrevious string
+	depth := 0
+	afterUnary := false
+	for _, token := range tokens {
+		for i, comment := range token.LeadingComments {
+			kind := lineBreak
+			if i == 0 && separators[token.Range.Start.Offset] == blankLine {
+				kind = blankLine
+			}
+			gap(&output, kind, depth)
+			output.WriteString(comment.Value.String())
+		}
+		if token.Kind == lexer.EndOfFile {
+			break
+		}
+		value := lexer.Text(text[token.Range.Start.Offset:token.Range.End.Offset]).String()
+		if token.Kind == lexer.Symbol && value == "}" {
+			depth--
+		}
+		separator := separators[token.Range.Start.Offset]
+		if len(token.LeadingComments) > 0 {
+			separator = lineBreak
+		} else if separator == joined {
+			separator = spacing(previous, value, beforePrevious, afterUnary)
+		}
+		gap(&output, separator, depth)
+		output.WriteString(value)
+		if token.Kind == lexer.Symbol && value == "{" {
+			depth++
+		}
+		afterUnary = token.Kind == lexer.Symbol && unary(previous, value)
+		beforePrevious, previous = previous, value
+	}
+	formatted := strings.TrimRight(output.String(), "\n\r \t")
+	return verifyFormat(program, formatted, options)
+}
+
+func verifyFormat(before *syntax.Program, formatted string, options lexer.Options) (string, error) {
+	after, err := syntax.Parse(formatted, options)
+	if err != nil {
+		return "", err
+	}
+	originalAST, err := json.Marshal(before)
+	if err != nil {
+		return "", err
+	}
+	formattedAST, err := json.Marshal(after)
+	if err != nil {
+		return "", err
+	}
+	if !bytes.Equal(originalAST, formattedAST) {
+		return "", errors.New("Formatting changed the parsed program")
+	}
+	return formatted, nil
+}
+
+func markStatements(nodes []syntax.Node, topLevel bool, starts map[int]separator) {
+	var previous syntax.Node
+	for _, statement := range nodes {
+		if previous != nil {
+			location := statement.Location()
+			gap := lineBreak
+			_, previousFunction := previous.(*syntax.Function)
+			_, function := statement.(*syntax.Function)
+			if location.Start.Line > previous.Location().End.Line+1 || topLevel && (previousFunction || function) {
+				gap = blankLine
+			}
+			starts[location.Start.Offset] = gap
+		}
+		markBody(statement, starts)
+		previous = statement
+	}
+}
+
+func markBody(node syntax.Node, starts map[int]separator) {
+	switch node := node.(type) {
+	case *syntax.Block:
+		markStatements(node.Body, false, starts)
+	case *syntax.Export:
+		markBody(node.Declaration, starts)
+	case *syntax.Function:
+		markBody(node.Body, starts)
+	case *syntax.If:
+		markBody(node.ThenBranch, starts)
+		markBody(node.ElseBranch, starts)
+	case *syntax.While:
+		markBody(node.Body, starts)
+	case *syntax.ForEach:
+		markBody(node.Body, starts)
+	}
+}
+
+func gap(b *strings.Builder, kind separator, depth int) {
+	if b.Len() == 0 {
+		b.WriteString(strings.Repeat("  ", max(0, depth)))
+		return
+	}
+	if kind == joined {
+		return
+	}
+	last := b.String()
+	if strings.HasSuffix(last, "\n") {
+		if kind == blankLine && !strings.HasSuffix(last, "\n\n") {
+			b.WriteByte('\n')
+		}
+		b.WriteString(strings.Repeat("  ", max(0, depth)))
+		return
+	}
+	switch kind {
+	case spaced:
+		b.WriteByte(' ')
+	case lineBreak, blankLine:
+		b.WriteByte('\n')
+		if kind == blankLine {
+			b.WriteByte('\n')
+		}
+		b.WriteString(strings.Repeat("  ", max(0, depth)))
+	}
+}
+
+func spacing(previous, current, beforePrevious string, afterUnary bool) separator {
+	switch {
+	case previous == "{", current == "}":
+		return lineBreak
+	case current == ";":
+		return joined
+	case previous == ";":
+		return lineBreak
+	case afterUnary:
+		if current == previous && (current == "+" || current == "-") {
+			return spaced
+		}
+		return joined
+	case previous == "...", current == "...":
+		return joined
+	case current == ":", current == ".", current == "?.", current == ",", current == ")", current == "]":
+		return joined
+	case previous == ".", previous == "?.", previous == "(", previous == "[":
+		return joined
+	case current == "(":
+		switch previous {
+		case "if", "while", "for", "return", "typeof", "void", "delete":
+			return spaced
+		}
+		if syntax.Precedence(previous) == 0 {
+			return joined
+		}
+	case current == "[":
+		if previous == ")" || previous == "]" || previous == "?." {
+			return joined
+		}
+		if beforePrevious != "" && syntax.Precedence(previous) == 0 && previous != "return" && previous != "in" && previous != "of" && previous != "," {
+			return joined
+		}
+	}
+	return spaced
+}
+
+func unary(previous, current string) bool {
+	switch current {
+	case "!", "~":
+		return true
+	case "+", "-":
+		switch previous {
+		case "", "return", "(", "[", ",", ":", "in", "of", "{":
+			return true
+		}
+		return syntax.Precedence(previous) > 0
+	}
+	return false
+}

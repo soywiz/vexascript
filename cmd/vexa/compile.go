@@ -36,7 +36,7 @@ type emittedDiagnostics struct{}
 
 func (emittedDiagnostics) Error() string { return "Compilation failed" }
 
-func compileFile(path string, check bool, stderr io.Writer) (*compiled, error) {
+func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...string) (*compiled, error) {
 	file := &compiled{path: path}
 	start := time.Now()
 	source, err := readSource(path)
@@ -64,7 +64,7 @@ func compileFile(path string, check bool, stderr io.Writer) (*compiled, error) {
 	}
 	file.phases = append(file.phases, phase{"parse", time.Since(start)})
 	start = time.Now()
-	file.analysis = analysis.Analyze(file.program)
+	file.analysis = analysis.Analyze(file.program, extraGlobals...)
 	file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	if check && len(file.analysis.Issues) > 0 {
 		for _, issue := range file.analysis.Issues {

@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/formatting"
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -226,6 +228,20 @@ func (d *Document) Rename(p Position, newName string) (*WorkspaceEdit, error) {
 		edits[i] = Edit{ref.Range, newName}
 	}
 	return &WorkspaceEdit{map[string][]Edit{d.URI: edits}}, nil
+}
+
+func (d *Document) Format() ([]Edit, error) {
+	formatted, err := formatting.Format(d.Source)
+	if err != nil {
+		return nil, err
+	}
+	if formatted != "" {
+		formatted += "\n"
+	}
+	line := strings.Count(d.Source, "\n")
+	end := d.Source[strings.LastIndexByte(d.Source, '\n')+1:]
+	column := len(utf16.Encode([]rune(end)))
+	return []Edit{{Range: Range{End: Position{line, column}}, NewText: formatted}}, nil
 }
 
 // Apply applies a single LSP edit, converting UTF-16 columns to byte offsets.
