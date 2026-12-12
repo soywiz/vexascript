@@ -11,7 +11,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
-The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and thirty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and thirty-five additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
@@ -28,6 +28,8 @@ Both implementations use the ECMAScript declarations in `compiler/runtime/es2025
 Class analysis resolves unqualified static references and accepts getters and ambient class declarations. Ambient declarations make external constructors visible to analysis and emit no runtime class. The Go emitter also handles method declarations in object literals.
 
 Command help is recorded in `cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
+
+The Go compiler emits `sync` callables as asynchronous JavaScript, inserts `await` for known Promise-producing expressions and preserves Promises passed through `go`. The analyzer uses annotated and asynchronous local imports and recognizes Promise signatures in installed Node declarations.
 
 ## Local verification
 

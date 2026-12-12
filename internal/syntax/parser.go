@@ -134,7 +134,7 @@ func (p *parser) statement() Node {
 		node := p.variable(start)
 		p.endStatement()
 		return node
-	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("async"):
+	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("async") || p.is("sync") && p.isSyncFunction():
 		return p.function()
 	case p.take("return"):
 		var result Node
@@ -249,10 +249,15 @@ func (p *parser) blockContents(start lexer.Position) *Block {
 	return &Block{p.location(BlockStatement, start), body}
 }
 
+func (p *parser) isSyncFunction() bool {
+	return p.tokenAfterIs("fun") || p.tokenAfterIs("fn") || p.tokenAfterIs("func") || p.tokenAfterIs("function")
+}
+
 func (p *parser) function() *Function {
 	start := p.position()
 	comments := p.peek().LeadingComments
 	async := p.take("async")
+	synchronous := !async && p.take("sync")
 	switch p.value() {
 	case "fn", "fun", "func", "function":
 	default:
@@ -276,7 +281,7 @@ func (p *parser) function() *Function {
 	parameters := p.parameters()
 	returnType := p.annotation()
 	body := p.callableBody()
-	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, receiver, arguments, operator, typeParameters, returnType, comments}
+	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, synchronous, receiver, arguments, operator, typeParameters, returnType, comments}
 }
 
 func (p *parser) parameters() []*Parameter {

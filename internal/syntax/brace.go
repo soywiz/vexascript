@@ -59,7 +59,7 @@ func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, impl
 	body := p.blockContents(start)
 	if len(body.Body) == 1 {
 		if expr, ok := body.Body[0].(*Expression); ok && expr.Kind == ExpressionStatement {
-			return &Arrow{p.location(ArrowFunctionExpression, start), parameters, false, expr.Expression, implicit}
+			return &Arrow{p.location(ArrowFunctionExpression, start), parameters, false, false, expr.Expression, implicit}
 		}
 	}
 	if len(body.Body) > 0 {
@@ -68,7 +68,7 @@ func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, impl
 			expr.Kind = ReturnStatement
 		}
 	}
-	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, false, body, implicit}
+	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, false, false, body, implicit}
 }
 
 func (p *parser) trailingLambda() *Arrow {

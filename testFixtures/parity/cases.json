@@ -73,5 +73,8 @@
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},
     {"source": "package-run/packages/fixture-esm", "destination": "app/node_modules/fixture-esm"}
   ], "files": {"bundle.mjs": "package-bundle.output.expected"}, "execute": {"file": "bundle.mjs", "expected": "package-run.expected"}},
+  {"name": "sync-build", "args": ["build", "sync.input.vx", "--out", "sync.js"], "setup": ["sync.input.vx"], "files": {"sync.js": "sync.js.expected", "sync.js.map": "sync.map.expected"}, "timing": true},
+  {"name": "sync-run", "args": ["run", "sync.input.vx"]},
+  {"name": "go-outside-sync", "args": ["build", "go-outside-sync.input.vx", "--out", "sync.js"], "setup": ["go-outside-sync.input.vx"], "exitCode": 1},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
 ]

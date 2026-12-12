@@ -211,9 +211,13 @@ func (g *Graph) Analyze() {
 			if !ok {
 				continue
 			}
+			target := fromPath[decl.Path()]
+			available := exports[target]
+			if target == nil {
+				available = nodeFunctionTypes(module.Path, decl.Path())
+			}
 			for _, specifier := range decl.Specifiers {
-				target := fromPath[decl.Path()]
-				if imported, found := exports[target][specifier.Imported.Name]; found {
+				if imported, found := available[specifier.Imported.Name]; found {
 					imports[specifier.BoundName().Name] = imported
 				}
 				if target != nil && target.Analysis != nil {

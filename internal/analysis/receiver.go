@@ -58,6 +58,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 			}
 		}
 	}
+	local.synchronous = arrow.Sync
 	r.ReceiverParameters[arrow] = names
 	if block, ok := arrow.Body.(*syntax.Block); ok {
 		r.statements(block.Body, local)
@@ -76,7 +77,7 @@ func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
 
 func (r *Result) call(node *syntax.Call, s *scope) string {
 	r.Calls = append(r.Calls, node)
-	calleeType := r.expression(node.Callee, s)
+	calleeType := r.expressionWithAwait(node.Callee, s, true)
 	valueType := "any"
 	receiver, label := "", ""
 	callback, visible := false, false

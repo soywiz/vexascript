@@ -16,6 +16,7 @@ type emitter struct {
 	generated           *int
 	options             Options
 	constructors        map[*syntax.Call]bool
+	autoAwaited         map[syntax.Node]bool
 	receiverNames       map[*syntax.Identifier]string
 	enumReferences      map[*syntax.Identifier]string
 	enumMembers         map[string][]string
@@ -38,7 +39,7 @@ func newEmitter(result *analysis.Result, options Options) emitter {
 	}
 	return emitter{
 		types: result.Types, generated: new(int), options: options,
-		constructors: result.ImplicitConstructors, receiverNames: result.ReceiverNames,
+		constructors: result.ImplicitConstructors, autoAwaited: result.AutoAwaited, receiverNames: result.ReceiverNames,
 		enumReferences:      result.EnumReferences,
 		enumMembers:         result.EnumMembers,
 		bindings:            result.Bindings,
@@ -111,6 +112,13 @@ func (e emitter) arguments(args []syntax.Node) string {
 }
 
 func (e emitter) expression(node syntax.Node, parent int) string {
+	if e.autoAwaited[node] {
+		return wrap("await "+e.expressionValue(node, 14), 14, parent)
+	}
+	return e.expressionValue(node, parent)
+}
+
+func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	switch n := node.(type) {
 	case *syntax.ReceiverLabel:
 		return e.receiverLabels[n]
@@ -208,6 +216,9 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		}
 		return wrap(argument+n.Operator, 14, parent)
 	case *syntax.Unary:
+		if n.Operator == "go" {
+			return e.expression(n.Argument, parent)
+		}
 		operator := n.Operator
 		if len(operator) > 1 {
 			operator += " "
@@ -223,7 +234,7 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			parameters = strings.Join(receiverNames, ", ")
 		}
 		text := "(" + parameters + ") => "
-		if n.Async {
+		if n.Async || n.Sync {
 			text = "async " + text
 		}
 		switch body := n.Body.(type) {
@@ -434,7 +445,7 @@ func (e emitter) statement(node syntax.Node) string {
 		return declaration + ";"
 	case *syntax.Function:
 		prefix := ""
-		if n.Async {
+		if n.Async || n.Sync {
 			prefix = "async "
 		}
 		parameters := e.parameters(n.Parameters)

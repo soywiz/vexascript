@@ -54,7 +54,7 @@ func (p *parser) expression(minimum int) Node {
 		operator := p.advance().Value.String()
 		child := p.expression(14)
 		left = &Update{p.location(UpdateExpression, start), operator, child, true}
-	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") || p.is("yield") {
+	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") || p.is("yield") || p.is("go") && p.isGoExpression() {
 		operator := p.advance().Value.String()
 		child := p.expression(14)
 		left = &Unary{p.location(UnaryExpression, start), operator, child}
@@ -215,8 +215,8 @@ func (p *parser) elements(close string, holes bool) []Node {
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
-	case p.is("async") && p.hasAsyncArrow():
-		p.advance()
+	case (p.is("async") || p.is("sync")) && p.hasAsyncArrow():
+		modifier := p.advance().Value.String()
 		var parameters []*Parameter
 		if p.is("(") {
 			parameters = p.parameters()
@@ -225,11 +225,11 @@ func (p *parser) primary() Node {
 			parameters = []*Parameter{{Base: p.location(FunctionParameter, name.Range.Start), Name: name}}
 		}
 		p.expect("=>")
-		return p.arrow(start, parameters, true)
+		return p.arrow(start, parameters, modifier == "async", modifier == "sync")
 	case p.is("(") && p.hasArrowParameters():
 		parameters := p.parameters()
 		p.expect("=>")
-		return p.arrow(start, parameters, false)
+		return p.arrow(start, parameters, false, false)
 	case p.take("("):
 		value := p.expression(1)
 		if p.take(",") {
@@ -283,7 +283,7 @@ func (p *parser) primary() Node {
 			return &ReceiverLabel{p.location(IdentifierKind, start), "this", name.Name}
 		}
 		if p.take("=>") {
-			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}}, false)
+			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}}, false, false)
 		}
 		return id
 	case lexer.Number:
@@ -358,12 +358,18 @@ func (p *parser) hasAsyncArrow() bool {
 	return probe.is("=>")
 }
 
-func (p *parser) arrow(start lexer.Position, parameters []*Parameter, async bool) *Arrow {
+func (p *parser) isGoExpression() bool {
+	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	return next.Kind == lexer.Identifier && next.Range.Start.Line == p.peek().Range.End.Line &&
+		!slices.Contains([]string{"in", "instanceof", "is", "as"}, next.Value.String())
+}
+
+func (p *parser) arrow(start lexer.Position, parameters []*Parameter, async, synchronous bool) *Arrow {
 	var body Node
 	if p.is("{") {
 		body = p.block()
 	} else {
 		body = p.expression(1)
 	}
-	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, async, body, false}
+	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, async, synchronous, body, false}
 }

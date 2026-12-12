@@ -27,7 +27,8 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 			if member.Accessor != "" {
 				kind = "field"
 			}
-			binding := &Binding{member.Name, member, typeName(member.ReturnType, "any"), kind}
+			result := typeName(member.ReturnType, "any")
+			binding := &Binding{member.Name, member, callableResult(result, member.Async || member.Sync), kind}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
 				r.staticOwners[binding] = class.Name.Name
@@ -93,7 +94,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
 			r.expression(method.ComputedKey, s)
-			r.statements(method.Body.Body, r.parameterScope(method.Parameters, local))
+			methodScope := r.parameterScope(method.Parameters, local)
+			methodScope.synchronous = method.Sync
+			r.statements(method.Body.Body, methodScope)
 		}
 	}
 }

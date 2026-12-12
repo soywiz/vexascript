@@ -1,0 +1,4 @@
+async fun echo(): Promise<int> {
+  return 7i
+}
+const pending = go echo()

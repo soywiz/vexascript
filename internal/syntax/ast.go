@@ -188,6 +188,7 @@ type Arrow struct {
 	Base
 	Parameters        []*Parameter `json:"parameters"`
 	Async             bool         `json:"async,omitempty"`
+	Sync              bool         `json:"sync,omitempty"`
 	Body              Node         `json:"body"`
 	ImplicitParameter bool         `json:"-"`
 }
@@ -227,6 +228,7 @@ type Function struct {
 	Parameters            []*Parameter     `json:"parameters"`
 	Body                  *Block           `json:"body"`
 	Async                 bool             `json:"async,omitempty"`
+	Sync                  bool             `json:"sync,omitempty"`
 	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
 	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`
 	Operator              string           `json:"operator,omitempty"`

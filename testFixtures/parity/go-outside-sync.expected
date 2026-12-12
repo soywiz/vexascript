@@ -1,0 +1,4 @@
+@WORK@/go-outside-sync.input.vx:4:17 - error MYL2000: The 'go' operator is only allowed inside sync functions
+4 const pending = go echo()
+                  ~~
+Compilation failed for @WORK@/go-outside-sync.input.vx

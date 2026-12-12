@@ -81,7 +81,7 @@ func (e emitter) method(node *syntax.Method) string {
 	if node.Static {
 		prefix = "static "
 	}
-	if node.Async {
+	if node.Async || node.Sync {
 		prefix += "async "
 	}
 	if node.Generator {

@@ -9,6 +9,7 @@ type Class struct {
 	Declared          bool                `json:"declared,omitempty"`
 	TypeParameters    []*TypeParameter    `json:"typeParameters,omitempty"`
 	ExtendsType       *Identifier         `json:"extendsType,omitempty"`
+	ImplementsTypes   []*Identifier       `json:"implementsTypes,omitempty"`
 	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
 	ExtendsArguments  []Node              `json:"extendsArguments,omitempty"`
 	Comments          []lexer.Comment     `json:"-"`
@@ -44,6 +45,7 @@ type Method struct {
 	DeclarationKind string       `json:"declarationKind,omitempty"`
 	Accessor        string       `json:"accessorKind,omitempty"`
 	Async           bool         `json:"async,omitempty"`
+	Sync            bool         `json:"sync,omitempty"`
 	Generator       bool         `json:"generator,omitempty"`
 	Computed        bool         `json:"computed,omitempty"`
 	ComputedKey     Node         `json:"computedKey,omitempty"`
@@ -64,6 +66,7 @@ type modifiers struct {
 	readonly bool
 	static   bool
 	async    bool
+	sync     bool
 }
 
 func (p *parser) modifiers() modifiers {
@@ -78,6 +81,12 @@ func (p *parser) modifiers() modifiers {
 			result.static = true
 		case "async":
 			result.async = true
+		case "sync":
+			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+			if next.Kind != lexer.Identifier {
+				return result
+			}
+			result.sync = true
 		default:
 			return result
 		}
@@ -101,6 +110,14 @@ func (p *parser) classStatement(declared bool) *Class {
 		class.ExtendsType = p.identifier()
 		if p.take("(") {
 			class.ExtendsArguments = p.elements(")", false)
+		}
+	}
+	if p.take("implements") {
+		for {
+			class.ImplementsTypes = append(class.ImplementsTypes, p.typeAnnotation())
+			if !p.take(",") {
+				break
+			}
 		}
 	}
 	if p.take("{") {
@@ -189,7 +206,7 @@ func (p *parser) classMember(declared bool) Node {
 			body = p.callableBody()
 		}
 		method := &Method{p.location(ClassMethodMember, start), name, parameters, returnType, body,
-			kind, accessor, modifiers.async, generator, key != nil, key, operator, modifiers.access, modifiers.static}
+			kind, accessor, modifiers.async, modifiers.sync, generator, key != nil, key, operator, modifiers.access, modifiers.static}
 		if declared {
 			p.endStatement()
 		}
@@ -199,7 +216,7 @@ func (p *parser) classMember(declared bool) Node {
 	if p.is("=>") {
 		body := p.callableBody()
 		return &Method{p.location(ClassMethodMember, start), name, []*Parameter{}, annotation, body,
-			"", "get", false, false, false, nil, "", modifiers.access, modifiers.static}
+			"", "get", false, false, false, false, nil, "", modifiers.access, modifiers.static}
 	}
 	var value Node
 	if p.take("=") {

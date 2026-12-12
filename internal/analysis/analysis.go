@@ -41,6 +41,7 @@ type Result struct {
 	imports              map[string]ImportedType
 	Calls                []*syntax.Call
 	ImplicitConstructors map[*syntax.Call]bool
+	AutoAwaited          map[syntax.Node]bool
 	ReceiverNames        map[*syntax.Identifier]string
 	staticOwners         map[*Binding]string
 	classes              map[string]classMembers
@@ -64,10 +65,11 @@ type scope struct {
 	names         map[string]*Binding
 	aliases       map[string]string
 	functionDepth int
+	synchronous   bool
 }
 
 func (s *scope) child() *scope {
-	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth}
+	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, synchronous: s.synchronous}
 }
 
 func (s *scope) lookup(name string) *Binding {
@@ -124,6 +126,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		Bindings:             make(map[*syntax.Identifier]*Binding),
 		imports:              options.Imports,
 		ImplicitConstructors: make(map[*syntax.Call]bool),
+		AutoAwaited:          make(map[syntax.Node]bool),
 		ReceiverNames:        make(map[*syntax.Identifier]string),
 		staticOwners:         make(map[*Binding]string),
 		classes:              make(map[string]classMembers),
@@ -225,7 +228,8 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			if statement.ReceiverType != nil {
 				r.registerFunctionExtension(statement)
 			} else {
-				r.bind(s, statement.Name, statement, "function", s.annotationType(statement.ReturnType, "any"))
+				result := s.annotationType(statement.ReturnType, "any")
+				r.bind(s, statement.Name, statement, "function", callableResult(result, statement.Async || statement.Sync))
 			}
 		}
 	}
@@ -312,11 +316,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
 		}
-		r.statements(node.Body.Body, r.parameterScope(node.Parameters, s))
+		local := r.parameterScope(node.Parameters, s)
+		local.synchronous = node.Sync
+		r.statements(node.Body.Body, local)
 	case *syntax.Block:
 		r.statements(node.Body, s.child())
 	case *syntax.Expression:
-		r.expression(node.Expression, s)
+		r.expressionWithAwait(node.Expression, s, node.Kind == syntax.ReturnStatement)
 	case *syntax.If:
 		r.expression(node.Condition, s)
 		r.statement(node.ThenBranch, s)
@@ -391,6 +397,7 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *scope {
 	local := parent.child()
 	local.functionDepth++
+	local.synchronous = false
 	for _, parameter := range parameters {
 		valueType := r.expression(parameter.DefaultValue, local)
 		r.bindPattern(parameter.Name, parameter, local, "parameter", local.annotationType(parameter.TypeAnnotation, valueType))
@@ -459,6 +466,10 @@ func binaryType(node *syntax.Binary, left, right string) string {
 }
 
 func (r *Result) expression(node syntax.Node, s *scope) string {
+	return r.expressionWithAwait(node, s, false)
+}
+
+func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise bool) string {
 	valueType := "any"
 	switch node := node.(type) {
 	case nil:
@@ -513,6 +524,7 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
 		local := r.parameterScope(node.Parameters, s)
+		local.synchronous = node.Sync
 		if body, ok := node.Body.(*syntax.Block); ok {
 			r.statements(body.Body, local)
 		} else {
@@ -533,7 +545,7 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 	case *syntax.Update:
 		valueType = r.expression(node.Argument, s)
 	case *syntax.Unary:
-		valueType = r.expression(node.Argument, s)
+		valueType = r.expressionWithAwait(node.Argument, s, node.Operator == "await" || node.Operator == "go")
 		switch node.Operator {
 		case "!":
 			valueType = "boolean"
@@ -543,6 +555,19 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			valueType = "string"
 		case "void":
 			valueType = "undefined"
+		case "await":
+			valueType = awaitedType(valueType)
+		case "go":
+			preservePromise = true
+			if !s.synchronous {
+				start, end := node.Range.Start, node.Range.Start
+				end.Offset += len(node.Operator)
+				end.Column += len(node.Operator)
+				r.Issues = append(r.Issues, Issue{
+					Code: "MYL2000", Message: "The 'go' operator is only allowed inside sync functions",
+					Range: lexer.Range{Start: start, End: end},
+				})
+			}
 		}
 	case *syntax.Call:
 		valueType = r.call(node, s)
@@ -555,7 +580,11 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		r.expression(node.Object, s)
 		valueType = "object"
 	case *syntax.Member:
-		of := r.expression(node.Object, s)
+		keepReceiver := false
+		if name, ok := node.Property.(*syntax.Identifier); ok && !node.Computed {
+			keepReceiver = name.Name == "then" || name.Name == "catch" || name.Name == "finally"
+		}
+		of := r.expressionWithAwait(node.Object, s, keepReceiver)
 		if node.Computed {
 			r.expression(node.Property, s)
 			if strings.HasSuffix(of, "[]") {
@@ -668,6 +697,14 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		r.expression(node.End, s)
 	case *syntax.RegExp:
 		valueType = "RegExp"
+	}
+	if !preservePromise && s.synchronous {
+		if _, isReference := node.(*syntax.Identifier); !isReference {
+			if awaited := awaitedType(valueType); awaited != valueType {
+				r.AutoAwaited[node] = true
+				valueType = awaited
+			}
+		}
 	}
 	r.Types[node] = valueType
 	return valueType

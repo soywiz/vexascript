@@ -1,0 +1,11 @@
+async fun echo(value: int): Promise<int> {
+  return value
+}
+sync fun collect(): int {
+  const pending = go echo(3i)
+  const first = echo(1i)
+  const values = [echo(2i), await pending]
+  const last = await echo(4i)
+  return first + values[0] + values[1] + last
+}
+console.log(await collect())

@@ -35,7 +35,11 @@ func (p *parser) typeText() string {
 	case p.take("["):
 		entries := make([]string, 0)
 		for !p.take("]") {
-			entries = append(entries, p.typeText())
+			entry := p.typeText()
+			if p.take(":") {
+				entry += ": " + p.typeText()
+			}
+			entries = append(entries, entry)
 			if !p.take(",") {
 				p.expect("]")
 				break
