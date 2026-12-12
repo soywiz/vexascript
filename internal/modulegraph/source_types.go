@@ -214,7 +214,7 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 	// and mark the in-progress entry before following any type queries they make.
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
-	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path)})
+	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
 	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values}
 	return sources.values[program]
 }

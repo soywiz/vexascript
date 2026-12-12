@@ -68,6 +68,12 @@ func TestSharedSemanticDiagnostics(t *testing.T) {
 				got, _ := json.Marshal(actual)
 				t.Errorf("want %s, got %s", snapshot, got)
 			}
+			if len(expected) > 0 {
+				unchecked := Analyze(program, Options{SkipTypeChecks: true})
+				if len(unchecked.Issues) > 0 {
+					t.Errorf("unchecked analysis reported semantic issues: %v", unchecked.Issues)
+				}
+			}
 		})
 	}
 }

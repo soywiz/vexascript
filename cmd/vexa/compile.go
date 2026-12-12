@@ -78,7 +78,9 @@ func compileFile(path string, check bool, stderr io.Writer, sourcePrefix string)
 	file, err := parseFile(path, diagnostics, sourcePrefix)
 	if err == nil {
 		start := time.Now()
-		file.analysis = analysis.Analyze(file.program, modulegraph.DeclarationOptions(path, file.program, nil))
+		options := modulegraph.DeclarationOptions(path, file.program, nil)
+		options.SkipTypeChecks = !check || externalCheck != nil
+		file.analysis = analysis.Analyze(file.program, options)
 		file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	}
 	if externalCheck != nil {
@@ -276,7 +278,7 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		return file.program, nil
 	})
 	if err == nil {
-		graph.Analyze()
+		graph.Analyze(check && externalCheck == nil)
 	}
 	if externalCheck != nil {
 		if result := <-externalCheck; result.err != nil {

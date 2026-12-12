@@ -295,7 +295,7 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 	return module, nil
 }
 
-func (g *Graph) Analyze() {
+func (g *Graph) Analyze(checkTypes bool) {
 	sources := newDeclarationSources()
 	for _, module := range g.Modules {
 		if module.Program != nil {
@@ -345,6 +345,7 @@ func (g *Graph) Analyze() {
 		module.ImportedExtensions = extensions
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types, AmbientDeclarations: sources.projectAmbient(module.Path),
+			SkipTypeChecks: !checkTypes,
 		})
 		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}
 	}

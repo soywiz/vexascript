@@ -306,6 +306,12 @@
   {"name": "mapped-utilities-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "mapped-utilities/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "transpile-only-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs", "--transpile-only"], "setup": [
+    {"source": "transpile-only/main.vx", "destination": "main.vx"}
+  ], "files": {"checked.mjs": "transpile-only-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "transpile-only-bundle.run.expected"}},
+  {"name": "transpile-only-checked-error", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "transpile-only/main.vx", "destination": "main.vx"}
+  ], "exitCode": 1},
   {"name": "constructor-arguments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "constructor-arguments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "constructor-arguments-bundle.run.expected"}},

@@ -25,6 +25,7 @@ type Options struct {
 	Types               map[string]TypeImport
 	AmbientDeclarations []syntax.Node
 	TrackScopes         bool
+	SkipTypeChecks      bool
 }
 
 type Binding struct {
@@ -50,6 +51,7 @@ type Issue struct {
 
 type Result struct {
 	program              *syntax.Program
+	skipTypeChecks       bool
 	scopedBindings       []scopedBindings
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
@@ -129,6 +131,7 @@ func (s *scope) annotationType(annotation *syntax.Identifier, fallback string) s
 func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		program:              program,
+		skipTypeChecks:       true,
 		Types:                make(map[syntax.Node]string),
 		typeMembers:          make(map[syntax.Node]typeMember),
 		Bindings:             make(map[*syntax.Identifier]*Binding),
@@ -184,6 +187,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
 	}
 	result.installTypeImports(file, options.Types)
+	result.skipTypeChecks = options.SkipTypeChecks
 	result.statements(program.Body, file)
 	return result
 }
@@ -366,7 +370,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			delete(r.initializing, binding)
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
-		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
+		if !r.skipTypeChecks && node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
 			target := (typeMember{name: node.TypeAnnotation.Name, scope: s}).comparisonType()
 			if !r.annotatedAssignable(node.Initializer, inferred, s, target) {
 				inferred, chosen := r.recordDiagnosticLabels(node.Initializer, inferred, chosen, target.scope)
@@ -545,6 +549,9 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *
 }
 
 func (r *Result) addIssue(node syntax.Node, code, format string, args ...any) {
+	if r.skipTypeChecks {
+		return
+	}
 	r.Issues = append(r.Issues, Issue{Code: code, Message: fmt.Sprintf(format, args...), Range: node.Location()})
 }
 
@@ -714,7 +721,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
 		}
 		left := r.expression(node.Left, s)
-		if assignment {
+		if assignment && !r.skipTypeChecks {
 			r.checkReadonlyWrite(node.Left, s)
 		}
 		rightScope := s
@@ -749,7 +756,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
 		}
 		valueType = r.expression(node.Argument, s)
-		if !r.checkReadonlyWrite(node.Argument, s) && invalidUpdateType(valueType) {
+		if !r.skipTypeChecks && !r.checkReadonlyWrite(node.Argument, s) && invalidUpdateType(valueType) {
 			r.addIssue(node.Argument, "MYL2021", "Operator '%s' cannot be applied to type '%s'", node.Operator, valueType)
 		}
 	case *syntax.Unary:
@@ -775,7 +782,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 		case "go":
 			preservePromise = true
-			if !s.synchronous {
+			if !s.synchronous && !r.skipTypeChecks {
 				start, end := node.Range.Start, node.Range.Start
 				end.Offset += len(node.Operator)
 				end.Column += len(node.Operator)

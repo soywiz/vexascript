@@ -9,7 +9,7 @@ import (
 const NullableAccessMessage = "Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'"
 
 func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver string) {
-	if member.NonNullAsserted || optionalReceiver(member) || !nullishUnion(receiver) {
+	if r.skipTypeChecks || member.NonNullAsserted || optionalReceiver(member) || !nullishUnion(receiver) {
 		return
 	}
 	span, found := r.program.MemberAccessRange(member)

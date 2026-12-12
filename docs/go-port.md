@@ -64,6 +64,8 @@ Both formatters run the 95 original formatter cases as shared fixtures with exac
 
 The [local timing report](compilation-timings.md) compares TypeScript and Go side by side with `--transpile-only` and with VexaScript checks enabled. The checked compiler uses a VexaScript entrypoint importing the TypeScript compiler sources. A diagnostic count marks a timed rejection before emission. CI publishes this table in the job summary and the `self-host-timings` artifact. The Collections and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte across implementations and modes. The self-hosting section reports the fixed-point checks separately.
 
+In `--transpile-only` mode, Go skips semantic validation while collecting the type and binding information that JavaScript emission needs. The shared fixture checks that the default mode rejects a type mismatch and that transpile-only mode still lowers an overloaded operator and runs the emitted bundle.
+
 The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. CI requires the Go-generated compiler to rebuild itself, checks the regenerated output against the TypeScript fixed point, and compares the first Go bundle with the TypeScript bundle byte for byte.
 
 The Go bundle graph follows literal dynamic imports and resolves bare local modules relative to the configured `compilerOptions.baseUrl`. The shared TypeScript project fixture covers both import forms, an asynchronous class override, explicit TypeScript exports and execution of the resulting bundle.

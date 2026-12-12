@@ -18,6 +18,9 @@ const (
 )
 
 func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right string, scope *scope) {
+	if r.skipTypeChecks {
+		return
+	}
 	switch binary.Operator {
 	case "<", ">", "<=", ">=", "<=>":
 	default:

@@ -11,6 +11,9 @@ import (
 )
 
 func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
+	if r.skipTypeChecks {
+		return
+	}
 	var name *syntax.Identifier
 	switch callee := call.Callee.(type) {
 	case *syntax.Identifier:
@@ -42,6 +45,9 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 }
 
 func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, caller *scope) {
+	if r.skipTypeChecks {
+		return
+	}
 	name, identifier := callee.(*syntax.Identifier)
 	if !identifier {
 		return

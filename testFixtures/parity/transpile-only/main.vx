@@ -1,0 +1,6 @@
+class Counter(val numberValue: number) {
+  operator+(other: Counter): Counter => Counter(numberValue + other.numberValue)
+}
+const text: string = 42
+val count = Counter(1) + Counter(2)
+console.log(text, count.numberValue)

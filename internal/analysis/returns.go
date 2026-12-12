@@ -49,7 +49,7 @@ func checkedReturnType(name string) bool {
 }
 
 func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *syntax.Identifier, local *scope, async, generator, declared bool) {
-	if annotation != nil && !generator && !declared {
+	if !r.skipTypeChecks && annotation != nil && !generator && !declared {
 		result := local.annotationType(annotation, "any")
 		value := result
 		if async {
