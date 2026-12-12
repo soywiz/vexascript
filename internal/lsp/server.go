@@ -138,22 +138,24 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 	return request.Reply(map[string]any{
 		"serverInfo": map[string]string{"name": "VexaScript", "version": vexascript.Version},
 		"capabilities": map[string]any{
-			"textDocumentSync":           2,
-			"definitionProvider":         true,
-			"declarationProvider":        true,
-			"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
-			"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
-			"documentHighlightProvider":  true,
-			"linkedEditingRangeProvider": true,
-			"foldingRangeProvider":       true,
-			"selectionRangeProvider":     true,
-			"documentSymbolProvider":     true,
-			"documentFormattingProvider": true,
-			"hoverProvider":              true,
-			"referencesProvider":         true,
-			"renameProvider":             map[string]bool{"prepareProvider": true},
-			"signatureHelpProvider":      map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
-			"workspaceSymbolProvider":    true,
+			"textDocumentSync":                2,
+			"definitionProvider":              true,
+			"declarationProvider":             true,
+			"completionProvider":              map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
+			"diagnosticProvider":              map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
+			"documentHighlightProvider":       true,
+			"linkedEditingRangeProvider":      true,
+			"foldingRangeProvider":            true,
+			"selectionRangeProvider":          true,
+			"documentSymbolProvider":          true,
+			"documentFormattingProvider":      true,
+			"documentRangeFormattingProvider": true,
+			"typeDefinitionProvider":          true,
+			"hoverProvider":                   true,
+			"referencesProvider":              true,
+			"renameProvider":                  map[string]bool{"prepareProvider": true},
+			"signatureHelpProvider":           map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
+			"workspaceSymbolProvider":         true,
 		},
 	})
 }
@@ -172,6 +174,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	var params struct {
 		TextDocument textDocument
 		Position     editor.Position
+		Range        editor.Range
 		Positions    []editor.Position
 		Query        string
 		NewName      string
@@ -194,6 +197,20 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	}
 	open := s.docs[params.TextDocument.URI]
 	switch request.Method {
+	case "textDocument/rangeFormatting":
+		if open.Document == nil {
+			return request.Reply([]editor.Edit{})
+		}
+		edits, err := open.FormatRange(params.Range)
+		if err != nil {
+			return request.Fail(-32603, err.Error())
+		}
+		return request.Reply(edits)
+	case "textDocument/typeDefinition":
+		if open.Document == nil {
+			return request.Reply(nil)
+		}
+		return request.Reply(open.Definition(params.Position))
 	case "textDocument/diagnostic":
 		report := documentDiagnosticReport{Kind: "full", Items: diagnostics(open.Document)}
 		if open.Document != nil {
