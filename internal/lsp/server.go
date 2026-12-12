@@ -179,6 +179,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 	capabilities := map[string]any{
 		"textDocumentSync":           2,
 		"definitionProvider":         true,
+		"implementationProvider":     true,
 		"codeActionProvider":         map[string]bool{"resolveProvider": false},
 		"declarationProvider":        true,
 		"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
@@ -309,7 +310,9 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		if open.Document == nil {
 			return request.Reply(nil)
 		}
-		return request.Reply(open.Definition(params.Position))
+		return request.Reply(s.workspace().Definition(open.Document, params.Position, false))
+	case "textDocument/implementation":
+		return request.Reply(s.workspace().Implementations(open.Document, params.Position))
 	case "textDocument/diagnostic":
 		report := documentDiagnosticReport{Kind: "full", Items: s.documentDiagnostics(open.Document)}
 		if open.Document != nil {
@@ -348,7 +351,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		}
 		return request.Reply(edits)
 	case "textDocument/definition", "textDocument/declaration":
-		return request.Reply(doc.Definition(params.Position))
+		return request.Reply(s.workspace().Definition(doc, params.Position, request.Method == "textDocument/definition"))
 	case "textDocument/references":
 		return request.Reply(s.workspace().References(doc, params.Position, params.Context.IncludeDeclaration))
 	case "textDocument/signatureHelp":

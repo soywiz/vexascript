@@ -1,0 +1,14 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/Hierarchy.vx","languageId":"vexa","version":1,"text":"class Base {\n  run(): void {}\n}\n\nclass Child extends Base {\n  override run(): void {}\n}\n\nclass GrandChild extends Child {\n  override run(): void {}\n}\n\nclass Sibling extends Base {\n  override run(): void {}\n}\n\nclass Unrelated {\n  run(): void {}\n}\n\nlet base = new Base()\nbase.run()\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/Interface.vx","languageId":"vexa","version":1,"text":"interface Runner {\n  run(): void\n}\n\nclass First implements Runner {\n  override run(): void {}\n}\n\nclass Second implements Runner {\n  override run(): void {}\n}\n\nlet runner: Runner = new First()\nrunner.run()\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/Hierarchy.vx"},"position":{"line":1,"character":4}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/Hierarchy.vx"},"position":{"line":5,"character":13}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/implementation","params":{"textDocument":{"uri":"@ROOT_URI@/Hierarchy.vx"},"position":{"line":5,"character":13}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/implementation","params":{"textDocument":{"uri":"@ROOT_URI@/Hierarchy.vx"},"position":{"line":21,"character":6}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/declaration","params":{"textDocument":{"uri":"@ROOT_URI@/Interface.vx"},"position":{"line":5,"character":13}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/implementation","params":{"textDocument":{"uri":"@ROOT_URI@/Interface.vx"},"position":{"line":5,"character":13}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/implementation","params":{"textDocument":{"uri":"@ROOT_URI@/Interface.vx"},"position":{"line":13,"character":8}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/implementation","params":{"textDocument":{"uri":"@ROOT_URI@/Interface.vx"},"position":{"line":12,"character":0}},"id":9}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":10}
+{"jsonrpc":"2.0","method":"exit","params":null}

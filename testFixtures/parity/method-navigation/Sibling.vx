@@ -1,0 +1,4 @@
+import { Base as Parent } from "./Base.vx"
+export class Sibling extends Parent {
+  override run(): void {}
+}

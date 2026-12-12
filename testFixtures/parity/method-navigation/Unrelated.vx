@@ -1,0 +1,7 @@
+class Base {
+  run(): void {}
+}
+
+class Unrelated extends Base {
+  override run(): void {}
+}

@@ -1,0 +1,4 @@
+import { Base } from "./Base.vx"
+export class Child extends Base {
+  override run(): void {}
+}

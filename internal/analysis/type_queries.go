@@ -114,6 +114,15 @@ func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
 	return typeMember{name: valueType, scope: s}
 }
 
+// TextualType retains the declared name for navigation when the checker uses
+// a structural representation, such as object for an interface.
+func (r *Result) TextualType(source syntax.Node) string {
+	if member := r.typeMembers[source]; member.name != "" {
+		return member.name
+	}
+	return r.Types[source]
+}
+
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
 	if member.shape != nil {
 		return member.shape.at(index)

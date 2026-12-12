@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/Base.vx","languageId":"vexa","version":1,"text":"export class Base {\n  run(): void {}\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/Child.vx","languageId":"vexa","version":1,"text":"import { Base } from \"./Base.vx\"\nexport class Child extends Base {\n  override run(): void {}\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/Base.vx"},"position":{"line":1,"character":4}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/Child.vx"},"position":{"line":2,"character":13}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/implementation","params":{"textDocument":{"uri":"@ROOT_URI@/Child.vx"},"position":{"line":2,"character":13}},"id":4}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":5}
+{"jsonrpc":"2.0","method":"exit","params":null}

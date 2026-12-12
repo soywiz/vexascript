@@ -66,6 +66,13 @@
   {"name": "lsp-auto-await-imports", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-auto-await-imports.input", "capabilities": ["definitionProvider"], "setup": [
     {"source": "async-iteration/time.vx", "destination": "time.vx"}
   ]},
+  {"name": "lsp-method-navigation-local", "args": ["lsp", "--stdio"], "input": "lsp-method-navigation-local.input", "protocol": "lsp", "capabilities": ["definitionProvider", "implementationProvider"], "setup": []},
+  {"name": "lsp-method-navigation-cross-file", "args": ["lsp", "--stdio"], "input": "lsp-method-navigation-cross-file.input", "protocol": "lsp", "capabilities": ["definitionProvider", "implementationProvider"], "setup": [
+    {"source": "method-navigation/Base.vx", "destination": "Base.vx"},
+    {"source": "method-navigation/Child.vx", "destination": "Child.vx"},
+    {"source": "method-navigation/Sibling.vx", "destination": "Sibling.vx"},
+    {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
+  ]},
   {"name": "lsp-completion", "args": ["lsp"], "input": "lsp-completion.input", "protocol": "lsp"},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},

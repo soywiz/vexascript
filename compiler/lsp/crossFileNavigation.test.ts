@@ -55,17 +55,27 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
   return namespace?.body?.body ?? [];
 }
 
+const methodFixtures = new URL("../../testFixtures/parity/", import.meta.url);
+
+async function localMethodFixture(name: string): Promise<string> {
+  const transcript = await readFile(new URL("lsp-method-navigation-local.input", methodFixtures), "utf8");
+  for (const line of transcript.trim().split("\n")) {
+    const { method, params } = JSON.parse(line) as {
+      method: string;
+      params?: { textDocument?: { uri: string; text?: string } };
+    };
+    const document = params?.textDocument;
+    if (method === "textDocument/didOpen" && document?.uri.endsWith("/" + name) && document.text) {
+      return document.text;
+    }
+  }
+  throw new Error("Missing method navigation source " + name);
+}
+
 describe("cross-file navigation", () => {
   it("navigates an overriding method declaration to the base method", async () => {
-    const marked = sourceWithCursor(dedent`
-      class Base {
-        run(): void {}
-      }
-
-      class Child extends Base {
-        override ru^^^n(): void {}
-      }
-    `);
+    const fixture = await localMethodFixture("Hierarchy.vx");
+    const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
 
     const location = await resolveDefinitionWithLocalFallback({
@@ -86,27 +96,8 @@ describe("cross-file navigation", () => {
   });
 
   it("offers every overriding method when navigating from the base declaration", async () => {
-    const marked = sourceWithCursor(dedent`
-      class Base {
-        ru^^^n(): void {}
-      }
-
-      class Child extends Base {
-        override run(): void {}
-      }
-
-      class GrandChild extends Child {
-        override run(): void {}
-      }
-
-      class Sibling extends Base {
-        override run(): void {}
-      }
-
-      class Unrelated {
-        run(): void {}
-      }
-    `);
+    const fixture = await localMethodFixture("Hierarchy.vx");
+    const marked = sourceWithCursor(fixture.replace("run()", "ru^^^n()"));
     const session = createAnalysisSession(marked.source);
 
     const locations = await resolveDefinitionTargetsWithLocalFallback({
@@ -123,27 +114,8 @@ describe("cross-file navigation", () => {
   });
 
   it("finds the base method and every overriding implementation", async () => {
-    const marked = sourceWithCursor(dedent`
-      class Base {
-        run(): void {}
-      }
-
-      class Child extends Base {
-        override ru^^^n(): void {}
-      }
-
-      class GrandChild extends Child {
-        override run(): void {}
-      }
-
-      class Sibling extends Base {
-        override run(): void {}
-      }
-
-      class Unrelated {
-        run(): void {}
-      }
-    `);
+    const fixture = await localMethodFixture("Hierarchy.vx");
+    const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
 
     const locations = await resolveImplementationsAcrossFiles({
@@ -158,19 +130,8 @@ describe("cross-file navigation", () => {
   });
 
   it("finds method implementations connected through an interface", async () => {
-    const marked = sourceWithCursor(dedent`
-      interface Runner {
-        run(): void
-      }
-
-      class First implements Runner {
-        override ru^^^n(): void {}
-      }
-
-      class Second implements Runner {
-        override run(): void {}
-      }
-    `);
+    const fixture = await localMethodFixture("Interface.vx");
+    const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
     const context = {
       uri: "file:///virtual/main.vx",
@@ -192,23 +153,13 @@ describe("cross-file navigation", () => {
     const baseFile = join(root, "Base.vx");
     const childFile = join(root, "Child.vx");
     const siblingFile = join(root, "Sibling.vx");
-    const base = sourceWithCursor(dedent`
-      export class Base {
-        ru^^^n(): void {}
-      }
-    `);
-    const child = sourceWithCursor(dedent`
-      import { Base } from "./Base.vx"
-      export class Child extends Base {
-        override ru^^^n(): void {}
-      }
-    `);
-    const siblingSource = dedent`
-      import { Base } from "./Base.vx"
-      export class Sibling extends Base {
-        override run(): void {}
-      }
-    `;
+    const readMethodSource = (name: string) =>
+      readFile(new URL("method-navigation/" + name, methodFixtures), "utf8");
+    const [baseSource, childSource, siblingSource] = await Promise.all([
+      readMethodSource("Base.vx"), readMethodSource("Child.vx"), readMethodSource("Sibling.vx")
+    ]);
+    const base = sourceWithCursor(baseSource.replace("run()", "ru^^^n()"));
+    const child = sourceWithCursor(childSource.replace("run()", "ru^^^n()"));
     await writeFile(baseFile, base.source, "utf8");
     await writeFile(childFile, child.source, "utf8");
     await writeFile(siblingFile, siblingSource, "utf8");
