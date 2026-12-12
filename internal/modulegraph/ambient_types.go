@@ -13,14 +13,18 @@ import (
 var declarationReferences = regexp.MustCompile(`(?m)^\s*///\s*<reference\s+path\s*=\s*["']([^"']+)["'][^\r\n]*>`)
 
 func (sources *declarationSources) projectAmbient(importer string) []syntax.Node {
+	directory := filepath.Dir(importer)
+	if declarations, found := sources.projectGlobals[directory]; found {
+		return declarations
+	}
 	var declarations []syntax.Node
 	seen := make(map[string]bool)
-	for _, entry := range project.TypePackages(filepath.Dir(importer)) {
+	for _, entry := range project.TypePackages(directory) {
 		path := ambientEntry(importer, entry)
 		if path == "" {
 			continue
 		}
-		key := moduleIdentity(path)
+		key := sources.identity(path)
 		if seen[key] {
 			continue
 		}
@@ -32,6 +36,7 @@ func (sources *declarationSources) projectAmbient(importer string) []syntax.Node
 		}
 		declarations = append(declarations, loaded...)
 	}
+	sources.projectGlobals[directory] = declarations
 	return declarations
 }
 

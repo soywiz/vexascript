@@ -94,7 +94,7 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 	if path == "" {
 		return exportedDeclaration{}
 	}
-	key := declarationKey{moduleIdentity(path), name}
+	key := declarationKey{sources.identity(path), name}
 	if visiting[key] {
 		return exportedDeclaration{}
 	}
@@ -117,7 +117,7 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 		source := decl.Path()
 		if decl.NamespaceExport != nil {
 			if decl.ExportAll && name == decl.NamespaceExport.Name {
-				return exportedDeclaration{namespace: declarationEntry(path, source), typeOnly: decl.TypeOnly}
+				return exportedDeclaration{namespace: sources.declarationEntry(path, source), typeOnly: decl.TypeOnly}
 			}
 			continue
 		}
@@ -142,7 +142,7 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 			}
 			var found exportedDeclaration
 			if source != "" {
-				found = sources.exportedDeclaration(declarationEntry(path, source), binding.LocalName(), visiting)
+				found = sources.exportedDeclaration(sources.declarationEntry(path, source), binding.LocalName(), visiting)
 			} else {
 				found = sources.localDeclaration(path, program, binding.LocalName(), visiting)
 			}
@@ -152,7 +152,7 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 	}
 	var exported exportedDeclaration
 	for _, decl := range reexports {
-		if other := sources.exportedDeclaration(declarationEntry(path, decl.Path()), name, visiting); other.exists() {
+		if other := sources.exportedDeclaration(sources.declarationEntry(path, decl.Path()), name, visiting); other.exists() {
 			other.typeOnly = other.typeOnly || decl.TypeOnly
 			if exported.exists() {
 				if other.node != exported.node || other.namespace != exported.namespace {
@@ -176,16 +176,16 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 		}
 		if imported, ok := statement.(*syntax.Import); ok {
 			if imported.NamespaceImport != nil && imported.NamespaceImport.Name == name {
-				return exportedDeclaration{namespace: declarationEntry(path, imported.Path()), typeOnly: imported.TypeOnly}
+				return exportedDeclaration{namespace: sources.declarationEntry(path, imported.Path()), typeOnly: imported.TypeOnly}
 			}
 			if imported.DefaultImport != nil && imported.DefaultImport.Name == name {
-				found := sources.exportedDeclaration(declarationEntry(path, imported.Path()), "default", visiting)
+				found := sources.exportedDeclaration(sources.declarationEntry(path, imported.Path()), "default", visiting)
 				found.typeOnly = found.typeOnly || imported.TypeOnly
 				return found
 			}
 			for _, specifier := range imported.Specifiers {
 				if specifier.BoundName().Name == name {
-					found := sources.exportedDeclaration(declarationEntry(path, imported.Path()), specifier.Imported.Name, visiting)
+					found := sources.exportedDeclaration(sources.declarationEntry(path, imported.Path()), specifier.Imported.Name, visiting)
 					found.typeOnly = found.typeOnly || imported.TypeOnly || specifier.TypeOnly
 					return found
 				}
@@ -227,7 +227,17 @@ func declarationName(node syntax.Node) string {
 	return ""
 }
 
-func declarationEntry(importer, specifier string) string {
+func (sources *declarationSources) declarationEntry(importer, specifier string) string {
+	key := declarationKey{filepath.Dir(importer), specifier}
+	if entry, found := sources.entries[key]; found {
+		return entry
+	}
+	entry := resolveDeclarationEntry(importer, specifier)
+	sources.entries[key] = entry
+	return entry
+}
+
+func resolveDeclarationEntry(importer, specifier string) string {
 	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
 		target := filepath.Join(filepath.Dir(importer), filepath.FromSlash(specifier))
 		if declaration := declarationFile(target); declaration != "" {

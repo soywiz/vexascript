@@ -299,7 +299,7 @@ func (g *Graph) Analyze() {
 	sources := newDeclarationSources()
 	for _, module := range g.Modules {
 		if module.Program != nil {
-			sources.programs[moduleIdentity(module.Path)] = module.Program
+			sources.programs[sources.identity(module.Path)] = module.Program
 		}
 	}
 	for _, module := range g.Modules {
@@ -313,7 +313,7 @@ func (g *Graph) Analyze() {
 		}
 		imports := make(map[string]analysis.ImportedType)
 		types := make(map[string]analysis.TypeImport)
-		paths := project.ResolveImportPaths(filepath.Dir(module.Path))
+		paths := sources.importPaths(module.Path)
 		extensions := make(map[string][]analysis.Extension)
 		var allExtensions []analysis.Extension
 		for _, statement := range module.Program.Body {

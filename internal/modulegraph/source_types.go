@@ -12,10 +12,16 @@ import (
 )
 
 type declarationSources struct {
-	programs    map[string]*syntax.Program
-	values      map[*syntax.Program]declarationValues
-	openProgram func(string) (*syntax.Program, bool)
-	ambient     map[string][]syntax.Node
+	programs       map[string]*syntax.Program
+	values         map[*syntax.Program]declarationValues
+	openProgram    func(string) (*syntax.Program, bool)
+	identities     map[string]string
+	entries        map[declarationKey]string
+	lookupTypes    map[declarationKey]analysis.TypeImport
+	siblings       map[*syntax.Program][]syntax.Node
+	paths          map[string]project.ImportPaths
+	ambient        map[string][]syntax.Node
+	projectGlobals map[string][]syntax.Node
 }
 
 type declarationValues struct {
@@ -32,9 +38,15 @@ func (values declarationValues) lookup(name string) analysis.ImportedType {
 
 func newDeclarationSources() *declarationSources {
 	return &declarationSources{
-		programs: make(map[string]*syntax.Program),
-		values:   make(map[*syntax.Program]declarationValues),
-		ambient:  make(map[string][]syntax.Node),
+		programs:       make(map[string]*syntax.Program),
+		values:         make(map[*syntax.Program]declarationValues),
+		identities:     make(map[string]string),
+		entries:        make(map[declarationKey]string),
+		lookupTypes:    make(map[declarationKey]analysis.TypeImport),
+		siblings:       make(map[*syntax.Program][]syntax.Node),
+		paths:          make(map[string]project.ImportPaths),
+		ambient:        make(map[string][]syntax.Node),
+		projectGlobals: make(map[string][]syntax.Node),
 	}
 }
 
@@ -42,7 +54,7 @@ func newDeclarationSources() *declarationSources {
 func DeclarationOptions(path string, program *syntax.Program, openProgram func(string) (*syntax.Program, bool)) analysis.Options {
 	sources := newDeclarationSources()
 	sources.openProgram = openProgram
-	sources.programs[moduleIdentity(path)] = program
+	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
 	return analysis.Options{Imports: imports, Types: types, AmbientDeclarations: sources.projectAmbient(path)}
 }
@@ -50,13 +62,32 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
 	values := make(map[string]analysis.ImportedType)
 	types := make(map[string]analysis.TypeImport)
-	paths := project.ResolveImportPaths(filepath.Dir(path))
+	paths := sources.importPaths(path)
 	for _, statement := range program.Body {
 		if decl, ok := statement.(*syntax.Import); ok {
 			sources.addImports(path, paths, decl, values, types)
 		}
 	}
 	return values, types
+}
+
+func (sources *declarationSources) identity(path string) string {
+	if identity, found := sources.identities[path]; found {
+		return identity
+	}
+	identity := moduleIdentity(path)
+	sources.identities[path] = identity
+	return identity
+}
+
+func (sources *declarationSources) importPaths(path string) project.ImportPaths {
+	directory := filepath.Dir(path)
+	if paths, found := sources.paths[directory]; found {
+		return paths
+	}
+	paths := project.ResolveImportPaths(directory)
+	sources.paths[directory] = paths
+	return paths
 }
 
 func (sources *declarationSources) addImports(path string, paths project.ImportPaths, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
@@ -127,11 +158,22 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 	}
 	switch found.node.(type) {
 	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class:
+		siblings, cached := sources.siblings[found.program]
+		if !cached {
+			siblings = sourceTypeDeclarations(found.program)
+			sources.siblings[found.program] = siblings
+		}
 		return analysis.TypeImport{
 			Declaration: found.node,
-			Siblings:    sourceTypeDeclarations(found.program),
+			Siblings:    siblings,
 			Lookup: func(name string) analysis.TypeImport {
-				return sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
+				key := declarationKey{found.path, name}
+				if imported, known := sources.lookupTypes[key]; known {
+					return imported
+				}
+				imported := sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
+				sources.lookupTypes[key] = imported
+				return imported
 			},
 			LookupValueType: func(name string) analysis.ImportedType {
 				return sources.valueTypes(found.path, found.program).lookup(name)
@@ -146,7 +188,7 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 	if ext != ".vx" && ext != ".ts" && ext != ".tsx" && ext != ".mts" && ext != ".cts" {
 		return nil
 	}
-	key := moduleIdentity(path)
+	key := sources.identity(path)
 	if program, cached := sources.programs[key]; cached {
 		return program
 	}
