@@ -131,20 +131,21 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Build and test the Go CLI
+      - name: Build the native CLI and independent esbuild seed tool
         id: build-go
         run: |
           go test ./...
           go build -o "${RUNNER_TEMP}/vexa-go" ./cmd/vexa
+          go build -o "${RUNNER_TEMP}/vexa-esbuild-bootstrap" ./cmd/vexa-esbuild-bootstrap
 
       - name: Run shared fixtures
         env:
           VEXA_GO: ${{ runner.temp }}/vexa-go
         run: pnpm parity
 
-      - name: Run both bootstrap chains
+      - name: Verify the bootstrap chains and measure native compilation
         if: always() && steps.build-go.conclusion == 'success'
-        run: pnpm self-host:ci --go "${RUNNER_TEMP}/vexa-go" --report self-host-timings.md
+        run: pnpm self-host:ci --go "${RUNNER_TEMP}/vexa-go" --esbuild-bootstrap "${RUNNER_TEMP}/vexa-esbuild-bootstrap" --report self-host-timings.md
 
       - name: Upload compilation timings
         if: always()

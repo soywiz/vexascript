@@ -9,7 +9,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, comprehensions, destructuring, object literals, range loops, classes, namespaces, enums, structural match patterns, JSX and basic control flow. Includes source maps, local-module bundles, JSON and text assets, directory builds, and Node or Deno execution |
 | LSP and MCP | Stdio, document and workspace symbols, single-file hover, references, signature help and rename, constructor signature help, and go-to-definition for local named imports |
 | JavaScript self-hosting | The TypeScript implementation and esbuild through its Go API each produce a seed. Both generated VexaScript compilers reach the same byte-stable fixed point |
-| Native Go bootstrap of the TypeScript compiler sources | Pending |
+| Native Go bootstrap of the TypeScript compiler sources | CI attempts the full bootstrap with the native CLI and records the first failure. The bootstrap is pending |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
 The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and thirty-six additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
@@ -38,9 +38,10 @@ The Go compiler emits `sync` callables as asynchronous JavaScript, inserts `awai
 pnpm install --frozen-lockfile
 go test ./...
 go build -o dist/vexa-go ./cmd/vexa
+go build -o dist/vexa-esbuild-bootstrap ./cmd/vexa-esbuild-bootstrap
 VEXA_GO=dist/vexa-go pnpm parity
 VEXA_GO=dist/vexa-go pnpm test
-pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md
+pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --report /tmp/vexa-timings.md
 ```
 
 Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
@@ -48,3 +49,5 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
 The [local timing report](compilation-timings.md) records the latest local measurements. CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The benchmarks use fresh CLI processes and include startup and disk writes. Both implementations build the same typed single-file program and mixed package bundle. The TypeScript measurements use the generated self-hosted JavaScript compiler. The esbuild seed and subsequent JavaScript self-hosting stages are measured separately from native Go VexaScript compilation.
+
+The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. Pass `--require-native-bootstrap` to make the CI script fail if the native Go CLI cannot build the compiler or if the resulting compiler fails fixed-point or sample checks.

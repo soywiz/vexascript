@@ -23,9 +23,26 @@ describe("self-hosting CI summary", () => {
       elapsedMilliseconds: 100,
       status: "passed",
       detail: "",
+    }, {
+      name: "VexaScript (native Go implementation) bootstrap",
+      elapsedMilliseconds: 50,
+      status: "pending",
+      detail: "Unsupported syntax 'import'",
     }], "Linux");
 
     expect(summary).toContain("| esbuild (Go API) generation 1 | 0.100 s | passed |");
-    expect(summary).toContain("Native Go bootstrap of the TypeScript compiler sources: pending.");
+    expect(summary).toContain("| VexaScript (native Go implementation) bootstrap | 0.050 s | pending | Unsupported syntax 'import' |");
+    expect(summary).toContain("Status: **checks passed, bootstrap incomplete** on Linux.");
+  });
+
+  it("reports strict native bootstrap failures as failed", () => {
+    const summary = renderSelfHostSummary([{
+      name: "VexaScript (native Go implementation) bootstrap",
+      elapsedMilliseconds: 50,
+      status: "failed",
+      detail: "First generation exited with a diagnostic",
+    }], "Linux");
+
+    expect(summary).toContain("Status: **failed** on Linux.");
   });
 });

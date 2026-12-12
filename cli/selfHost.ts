@@ -5,11 +5,18 @@ import { resolve } from "../compiler/utils/path";
 import { runCli } from "./cli";
 import { runCommandCapture } from "./io";
 
+export interface CompilerSeed {
+  command: string;
+  args?: string[];
+  outputIsCanonical?: boolean;
+  bundleArguments?(entryFile: string, outputPath: string): string[];
+}
+
 export interface SelfHostOptions {
   entryFile?: string;
   outputDir: string;
   roundTrips?: number;
-  seed?: { command: string; args?: string[]; outputIsCanonical?: boolean };
+  seed?: CompilerSeed;
   onRoundTrip?(generation: number, elapsedMilliseconds: number): void;
 }
 
@@ -26,6 +33,10 @@ function failedCompilerMessage(outputPath: string, stdout: string, stderr: strin
   ].filter((line) => line.length > 0).join("\n");
 }
 
+function compilerBundleArguments(entryFile: string, outputPath: string): string[] {
+  return ["bundle", entryFile, "--transpile-only", "--platform", "node", "--out", outputPath];
+}
+
 async function runGeneratedCompiler(
   compilerPath: string,
   entryFile: string,
@@ -34,13 +45,7 @@ async function runGeneratedCompiler(
 ): Promise<void> {
   const result = await runCommandCapture(process.execPath, [
     compilerPath,
-    "bundle",
-    entryFile,
-    "--transpile-only",
-    "--platform",
-    "node",
-    "--out",
-    outputPath
+    ...compilerBundleArguments(entryFile, outputPath)
   ], { cwd: isolatedCwd });
   if (result.code !== 0) {
     throw new Error(failedCompilerMessage(compilerPath, result.stdout, result.stderr));
@@ -68,9 +73,8 @@ export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHo
     (_, index) => resolve(outputDir, `vexa-self-host-${index + 1}.js`)
   );
   const firstOutput = outputPaths[0]!;
-  const seedArgs = [
-    "bundle", entryFile, "--transpile-only", "--platform", "node", "--out", firstOutput,
-  ];
+  const seedArgs = options.seed?.bundleArguments?.(entryFile, firstOutput)
+    ?? compilerBundleArguments(entryFile, firstOutput);
   let started = performance.now();
   if (options.seed) {
     const result = await runCommandCapture(options.seed.command, [

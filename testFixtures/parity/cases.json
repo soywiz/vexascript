@@ -68,6 +68,7 @@
   {"name": "class-extra-build", "args": ["build", "class-extra.input.vx", "--out", "class-extra.js"], "setup": ["class-extra.input.vx"], "files": {"class-extra.js": "class-extra.js.expected", "class-extra.js.map": "class-extra.map.expected"}, "timing": true},
   {"name": "class-extra-run", "args": ["run", "class-extra.input.vx"]},
   {"name": "mixed-bundle", "args": ["bundle", "mixed-modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["mixed-modules"], "files": {"bundle.mjs": "mixed-bundle.output.expected"}, "execute": {"file": "bundle.mjs", "expected": "mixed-bundle.run.expected"}},
+  {"name": "typescript-entry-bundle", "args": ["bundle", "mixed-modules/count.ts", "--transpile-only", "--platform", "node", "--out", "count.mjs"], "setup": ["mixed-modules"], "files": {"count.mjs": "typescript-entry-bundle.output.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

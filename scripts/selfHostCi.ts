@@ -5,13 +5,13 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { runCommandCapture } from "../cli/io";
 import { stageParityFiles, type ParitySetupFile } from "../cli/parityFiles";
-import { selfHostCompiler } from "../cli/selfHost";
+import { selfHostCompiler, type CompilerSeed } from "../cli/selfHost";
 import { fileExists } from "../compiler/utils/fs";
 
 export interface SelfHostCiStage {
   name: string;
   elapsedMilliseconds: number;
-  status: "passed" | "failed";
+  status: "passed" | "failed" | "pending";
   detail: string;
 }
 
@@ -23,12 +23,14 @@ export function renderSelfHostSummary(
   stages: readonly SelfHostCiStage[],
   runner: string,
 ): string {
-  const passed = stages.every((stage) => stage.status === "passed");
+  const failed = stages.some((stage) => stage.status === "failed");
+  const pending = stages.some((stage) => stage.status === "pending");
+  const status = failed ? "failed" : pending ? "checks passed, bootstrap incomplete" : "passed";
   const includesEsbuild = stages.some((stage) => stage.name.startsWith("esbuild (Go API)"));
   return [
     "## VexaScript JavaScript self-hosting",
     "",
-    "Status: **" + (passed ? "passed" : "failed") + "** on " + runner + ".",
+    "Status: **" + status + "** on " + runner + ".",
     "",
     "| Stage | Wall time | Status | Result |",
     "| --- | ---: | --- | --- |",
@@ -42,18 +44,11 @@ export function renderSelfHostSummary(
     "Subsequent generations run the generated JavaScript VexaScript compiler.",
     ...(includesEsbuild ? [
       "",
-      "The second seed is produced by esbuild through its Go API.",
-      "**Native Go bootstrap of the TypeScript compiler sources: pending.**",
+      "The esbuild seed uses the independent esbuild Go API. The native Go bootstrap uses the VexaScript Go CLI.",
     ] : []),
     "",
     "Fixed-point checks compare the generated VexaScript bundles byte for byte.",
   ].join("\n");
-}
-
-interface CompilerSeed {
-  command: string;
-  args?: string[];
-  outputIsCanonical?: boolean;
 }
 
 interface BenchmarkFixture {
@@ -169,13 +164,26 @@ async function verifySample(compiler: string, cwd: string): Promise<void> {
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    options: { go: { type: "string" }, report: { type: "string" } },
+    options: {
+      go: { type: "string" },
+      "esbuild-bootstrap": { type: "string" },
+      "require-native-bootstrap": { type: "boolean" },
+      report: { type: "string" },
+    },
   });
+  if (values["require-native-bootstrap"] && !values.go) {
+    throw new Error("--require-native-bootstrap requires --go");
+  }
   const temporary = await mkdtemp(join(resolve("node_modules"), ".vexa-self-host-ci-"));
   const stages: SelfHostCiStage[] = [];
   const failures: Error[] = [];
   const benchmarks: BenchmarkReport[] = [];
-  async function record<T>(name: string, operation: () => Promise<T>, detail: (result: T) => string): Promise<T | undefined> {
+  async function record<T>(
+    name: string,
+    operation: () => Promise<T>,
+    detail: (result: T) => string,
+    required = true,
+  ): Promise<T | undefined> {
     const start = performance.now();
     try {
       const result = await operation();
@@ -183,8 +191,11 @@ async function main(): Promise<void> {
       return result;
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
-      failures.push(failure);
-      stages.push({ name, elapsedMilliseconds: performance.now() - start, status: "failed", detail: failure.message });
+      if (required) failures.push(failure);
+      stages.push({
+        name, elapsedMilliseconds: performance.now() - start,
+        status: required ? "failed" : "pending", detail: failure.message,
+      });
       return undefined;
     }
   }
@@ -194,14 +205,31 @@ async function main(): Promise<void> {
       command: process.execPath,
       args: ["--import", "tsx", "--import", "./scripts/registerTextModuleLoader.cjs", "./cli/cli.ts"],
     };
-    const seeds = [
-      { name: "TypeScript", seed: typeScriptSeed },
-      ...(values.go ? [{ name: "Go", seed: { command: resolve(values.go), outputIsCanonical: false } }] : []),
+    const seeds: Array<{ name: string; backend: string; seed: CompilerSeed; required: boolean }> = [
+      { name: "typescript", backend: "VexaScript (TypeScript implementation)", seed: typeScriptSeed, required: true },
     ];
+    const esbuildBootstrap = values["esbuild-bootstrap"];
+    const nativeGo = values.go;
+    if (esbuildBootstrap) {
+      seeds.push({
+        name: "esbuild", backend: "esbuild (Go API)", required: true,
+        seed: {
+          command: resolve(esbuildBootstrap),
+          outputIsCanonical: false,
+          bundleArguments: (entry, output) => [entry, output],
+        },
+      });
+    }
+    if (nativeGo) {
+      seeds.push({
+        name: "native-go", backend: "VexaScript (native Go implementation)",
+        required: values["require-native-bootstrap"] ?? false,
+        seed: { command: resolve(nativeGo) },
+      });
+    }
     let typeScriptHash: string | undefined;
     let typeScriptCompiler: string | undefined;
-    for (const { name, seed } of seeds) {
-      const backend = seed.outputIsCanonical === false ? "esbuild (Go API)" : "VexaScript (TypeScript implementation)";
+    for (const { name, backend, seed, required } of seeds) {
       const cwd = join(temporary, name);
       const result = await record(backend + " bootstrap", async () =>
         selfHostCompiler({
@@ -212,19 +240,19 @@ async function main(): Promise<void> {
             stages.push({ name: backend + " generation " + generation, elapsedMilliseconds, status: "passed", detail: "" });
           },
         }),
-      (result) => "fixed point " + result.sha256);
+      (result) => "fixed point " + result.sha256, required);
       if (!result) continue;
-      if (name === "TypeScript") {
+      if (name === "typescript") {
         typeScriptHash = result.sha256;
         typeScriptCompiler = result.outputPaths.at(-1);
       } else if (typeScriptHash) {
-        await record("Fixed point across the two seeds", async () => {
-          if (result.sha256 !== typeScriptHash) throw new Error("The esbuild and VexaScript seeds reach different fixed points");
-        }, () => "Both series produce identical VexaScript bundles");
+        await record(backend + " fixed point compared with TypeScript", async () => {
+          if (result.sha256 !== typeScriptHash) throw new Error("The bootstrap chains reached different fixed points");
+        }, () => "Both series produce identical VexaScript bundles", required);
       }
       await record(backend + " generated compiler sample", async () => {
         await verifySample(result.outputPaths.at(-1)!, cwd);
-      }, () => "Compiled and ran sample.vx");
+      }, () => "Compiled and ran sample.vx", required);
     }
     if (values.go && typeScriptCompiler) {
       const compilers = [

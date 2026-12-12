@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -139,7 +139,10 @@ async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string):
       }
     }
     await waitFor("event: ready\ndata: 1\n\n");
-    await writeFile(resolve(cwd, "serve-site", "message.vx"), await expectedText("serve-updated.input"));
+    const source = resolve(cwd, "serve-site", "message.vx");
+    const replacement = source + ".tmp";
+    await writeFile(replacement, await expectedText("serve-updated.input"));
+    await rename(replacement, source);
     await waitFor("event: reload\ndata: 2\n\n");
     assert.equal(events, await expectedText("serve-sse.expected"));
     assert.match(await get("/__vexa_bundle__.js"), /console\.log\("updated"\)/);

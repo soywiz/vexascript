@@ -35,7 +35,7 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - The Go port is in progress. `docs/go-port.md` tracks current support. Keep the tests explicit about which contracts they exercise.
 - When CLI options or help change, update the corresponding command help under `cli/command-help/` and verify the shared CLI fixtures.
 - Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `compiler/syntax.ts`.
-- On each commit, CI verifies the shared fixtures, the bootstrap seeds and the generated compiler fixed point. The current bootstrap seeds use the TypeScript VexaScript compiler and esbuild's Go API. The native Go bootstrap of the TypeScript compiler sources is still pending. Report native VexaScript fixture timings separately from seed and self-hosting routine timings.
+- On each commit, CI verifies the shared fixtures and the compiler fixed point reached from the TypeScript implementation and the independent esbuild seed. CI attempts the native Go bootstrap of the TypeScript compiler sources and records its result. Require the native bootstrap to pass before merging the Go port. Report VexaScript fixture timings separately from the compiler bootstrap.
 
 ## Commands
 
@@ -44,7 +44,8 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Validate the bundled-JavaScript compiler bootstrap and byte-stable fixed point: `pnpm self-host:ci`
 - Build the Go CLI with `go build -o dist/vexa-go ./cmd/vexa` and run `go test ./...`.
 - Compare both CLIs with `VEXA_GO=dist/vexa-go pnpm parity`.
-- Compare both bootstrap routes and benchmark compilation with `pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md`.
+- Build the independent esbuild seed tool with `go build -o dist/vexa-esbuild-bootstrap ./cmd/vexa-esbuild-bootstrap`.
+- Compare the bootstrap routes and benchmark compilation with `pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --report /tmp/vexa-timings.md`. Pass `--require-native-bootstrap` to enforce the native Go bootstrap.
 - Keep the `test` script as `tsc --noEmit && node --import tsx --test --test-reporter spec`. Do not add explicit test-file globs or `rg`/`find` enumeration to it unless the current autodiscovery behavior actually breaks. In this repository, Node's test runner with `--import tsx` already discovers and runs the `.test.ts` suite correctly.
 - Run tests with coverage: `pnpm coverage`
 - Run vscode with the plugin+lsp: `pnpm code`

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/soywiz/vexascript/internal/analysis"
-	"github.com/soywiz/vexascript/internal/jsbundle"
 	"github.com/soywiz/vexascript/internal/jsemit"
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/modulegraph"
@@ -182,29 +181,16 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	if platform != "browser" && platform != "node" {
 		return fmt.Errorf("Unsupported bundle platform %q. Supported platforms: browser, node", platform)
 	}
-	emit := compilerOptions(input, options)
-	switch strings.ToLower(filepath.Ext(input)) {
-	case ".ts", ".tsx":
-		if check {
-			return errors.New("The Go TypeScript bundle backend currently requires --transpile-only")
-		}
-		if err := jsbundle.Build(jsbundle.Options{
-			Input: input, Output: output, Platform: platform,
-			JSXFactory: emit.JSXFactory, JSXFragment: emit.JSXFragmentFactory,
-		}); err != nil {
-			return err
-		}
-	default:
-		graph, err := compileGraph(input, check, stderr)
-		if err != nil {
-			return compilationFailure(input, err)
-		}
-		code := jsemit.Bundle(graph, platform == "node", emit)
-		if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
-			return err
-		}
+	graph, err := compileGraph(input, check, stderr)
+	if err != nil {
+		return compilationFailure(input, err)
 	}
-	_, err := fmt.Fprintf(stdout, "Bundled: %s -> %s\n", filepath.ToSlash(input), filepath.ToSlash(output))
+	emit := compilerOptions(input, options)
+	code := jsemit.Bundle(graph, platform == "node", emit)
+	if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "Bundled: %s -> %s\n", filepath.ToSlash(input), filepath.ToSlash(output))
 	return err
 }
 

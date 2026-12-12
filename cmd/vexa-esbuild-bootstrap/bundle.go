@@ -1,5 +1,4 @@
-// Package jsbundle builds JavaScript modules from TypeScript using Go esbuild.
-package jsbundle
+package main
 
 import (
 	"fmt"
@@ -10,33 +9,15 @@ import (
 	"github.com/evanw/esbuild/pkg/api"
 )
 
-type Options struct {
-	Input       string
-	Output      string
-	Platform    string
-	JSXFactory  string
-	JSXFragment string
-}
-
-func Build(options Options) error {
-	platform := api.PlatformBrowser
-	switch options.Platform {
-	case "node":
-		platform = api.PlatformNode
-	case "browser":
-	default:
-		return fmt.Errorf("Unsupported bundle platform %q. Supported platforms: browser, node", options.Platform)
-	}
+func build(input, destination string) error {
 	output := api.Build(api.BuildOptions{
-		EntryPoints: []string{options.Input},
-		Outfile:     options.Output,
+		EntryPoints: []string{input},
+		Outfile:     destination,
 		Bundle:      true,
 		Format:      api.FormatESModule,
-		Platform:    platform,
+		Platform:    api.PlatformNode,
 		Target:      api.ESNext,
 		Packages:    api.PackagesExternal,
-		JSXFactory:  options.JSXFactory,
-		JSXFragment: options.JSXFragment,
 		Plugins:     []api.Plugin{textModules()},
 		LogLevel:    api.LogLevelSilent,
 	})
@@ -44,9 +25,9 @@ func Build(options Options) error {
 		return fmt.Errorf("%s", strings.TrimSpace(strings.Join(api.FormatMessages(output.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage}), "\n")))
 	}
 	if len(output.OutputFiles) != 1 {
-		return fmt.Errorf("Expected one JavaScript output for %s", options.Input)
+		return fmt.Errorf("expected one JavaScript output for %s", input)
 	}
-	return os.WriteFile(options.Output, output.OutputFiles[0].Contents, 0o666)
+	return os.WriteFile(destination, output.OutputFiles[0].Contents, 0o666)
 }
 
 func textModules() api.Plugin {
