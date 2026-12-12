@@ -150,13 +150,7 @@ suffixes:
 	for {
 		switch {
 		case p.is("[") && p.position().Line == p.tokens[p.index-1].Range.End.Line:
-			p.advance()
-			index := ""
-			if !p.is("]") {
-				index = p.typeText()
-			}
-			p.expect("]")
-			text += "[" + index + "]"
+			text += p.typeBracketSuffix()
 		case nullable && !p.typeScript && p.take("?"):
 			text += "?"
 		default:
@@ -174,6 +168,16 @@ suffixes:
 		return text + " extends " + constraint + " ? " + consequent + " : " + p.typeTextWithOptions(true, nullable)
 	}
 	return text
+}
+
+func (p *parser) typeBracketSuffix() string {
+	p.expect("[")
+	index := ""
+	if !p.is("]") {
+		index = p.typeText()
+	}
+	p.expect("]")
+	return "[" + index + "]"
 }
 
 func (p *parser) templateType(template *lexer.Template) string {

@@ -166,7 +166,7 @@ func (p *parser) statement() Node {
 		return p.namespaceStatement(start, p.ambientDepth > 0)
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement()
-	case p.is("declare") && (p.tokenAfterIs("let") || p.tokenAfterIs("var") || p.tokenAfterIs("const")):
+	case p.is("declare") && next.Kind == lexer.Identifier && p.canStartVariable(next.Value.String()):
 		p.advance()
 		node := p.variable(start)
 		node.Declared = true
@@ -264,7 +264,11 @@ func (p *parser) statement() Node {
 }
 
 func (p *parser) startsVariable() bool {
-	return p.is("let") || p.is("var") || p.is("const") || !p.typeScript && p.is("val")
+	return p.peek().Kind == lexer.Identifier && p.canStartVariable(p.value())
+}
+
+func (p *parser) canStartVariable(keyword string) bool {
+	return keyword == "let" || keyword == "var" || keyword == "const" || !p.typeScript && keyword == "val"
 }
 
 func (p *parser) listStatement() Node {
@@ -296,6 +300,7 @@ func (p *parser) variable(start lexer.Position) *Variable {
 	var receiver *Identifier
 	var arguments []*Identifier
 	if id, ok := name.(*Identifier); ok {
+		id, arguments = p.receiverTypeSuffix(id)
 		if p.take("<") {
 			arguments = p.typeIdentifiers()
 		}
@@ -316,6 +321,29 @@ func (p *parser) variable(start lexer.Position) *Variable {
 		ReceiverType: receiver, ReceiverTypeArguments: arguments, TypeParameters: parameters,
 		TypeAnnotation: annotation, Initializer: value, Unchecked: unchecked,
 	}
+}
+
+func (p *parser) receiverTypeSuffix(name *Identifier) (*Identifier, []*Identifier) {
+	if p.typeScript || !p.is("[") || p.position().Line != name.Range.End.Line {
+		return name, nil
+	}
+	start := p.index
+	var suffix string
+	array := true
+	for p.is("[") {
+		brackets := p.typeBracketSuffix()
+		array = array && brackets == "[]"
+		suffix += brackets
+	}
+	if !p.is(".") {
+		p.index = start
+		return name, nil
+	}
+	base := p.location(IdentifierKind, name.Range.Start)
+	if array {
+		return &Identifier{base, "Array"}, []*Identifier{{base, name.Name + suffix[2:]}}
+	}
+	return &Identifier{base, name.Name + suffix}, nil
 }
 
 func (p *parser) endStatement() {
@@ -371,6 +399,7 @@ func (p *parser) function(start lexer.Position, declared bool) *Function {
 	name := p.identifier()
 	var receiver *Identifier
 	var arguments []*Identifier
+	name, arguments = p.receiverTypeSuffix(name)
 	if p.is("<") {
 		arguments = p.typeArgumentsFollowedBy(".")
 	}

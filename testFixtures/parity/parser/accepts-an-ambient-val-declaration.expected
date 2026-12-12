@@ -1,0 +1,18 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "a"
+      },
+      "declared": true,
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "int"
+      }
+    }
+  ]
+}

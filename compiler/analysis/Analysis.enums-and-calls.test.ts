@@ -167,14 +167,9 @@ describe("enum semantic analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("resolves generic extension methods and properties on array shorthand receivers", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      fun <T> T[].second(): T { return this[1] }
-      val <T> T[].firstItem: T => this[0]
-      let xs: int[] = [10i, 20i, 30i]
-      let first: int = xs.firstItem
-      let value: int = xs.second()
-    `.trimEnd())));
+  it("resolves generic extension methods and properties on array shorthand receivers", async () => {
+    const source = await readSemanticFixtureSource("resolves-generic-extension-methods-and-properties-on-array-shorthand-receivers");
+    const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues()).toEqual([]);
   });
 

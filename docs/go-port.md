@@ -48,9 +48,9 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
-The shared parser corpus contains 225 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
+The shared parser corpus contains 229 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
-The standalone semantic corpus contains 231 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
+The standalone semantic corpus contains 235 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
@@ -67,6 +67,8 @@ The Go parser and bundler handle named, namespace, wildcard and type-only re-exp
 The Go parser accepts mapped types, `satisfies` checks, abstract and generic class declarations, and optional, definite-assignment and declared class fields. Shared fixtures verify their AST, JavaScript output and primitive mismatch diagnostics. They also verify that `switch` preserves fallthrough.
 
 The Go compiler accepts generic functions and methods with constraints, ambient signatures, generator declarations and TypeScript non-null member access. The shared fixtures check declaration erasure and executable bundles containing function-type predicates and contextual identifiers.
+
+Both compilers parse ambient `val` declarations and normalize array shorthand receivers on extension methods and properties. Shared fixtures compare their ASTs and run the resulting JavaScript for the extensions. Class signatures without bodies and surplus heritage clauses parse successfully and produce matching semantic diagnostics when checks are enabled.
 
 The Go bundler resolves installed packages in the pnpm virtual store, deduplicates modules by physical path, and recognizes bare Node builtins. The shared fixture also covers TypeScript import types, callable interfaces, methods in object types, delegated generator yields and `import.meta`.
 

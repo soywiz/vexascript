@@ -1,0 +1,5 @@
+class A {}
+class B {}
+interface I {}
+interface J {}
+class Bad extends A extends B implements I implements J {}

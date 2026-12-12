@@ -2860,7 +2860,7 @@ let bad = "Ada" satisfies number
     expect(optionalMessages).toContain(ERROR_MSG);
   });
 
-  it("requires const and val declarations to have an initializer", () => {
+  it("requires const and val declarations to have an initializer", async () => {
     for (const keyword of ["const", "val"]) {
       const astBad = parseFile(tokenizeReader(`${keyword} a: int`));
       const msgsBad = new Analysis(astBad).getIssues().map((i) => i.message);
@@ -2876,7 +2876,7 @@ let bad = "Ada" satisfies number
     expect(new Analysis(astDeclareConst).getIssues().map((i) => i.message)).not.toContain("'const' declarations must be initialized");
 
     // declare val is exempt (VexaScript mode)
-    const astDeclareVal = parseFile(tokenizeReader("declare val a: int"));
+    const astDeclareVal = parseFile(tokenizeReader(await readSemanticFixtureSource("accepts-an-ambient-val-declaration")));
     expect(new Analysis(astDeclareVal).getIssues().map((i) => i.message)).not.toContain("'val' declarations must be initialized");
   });
 

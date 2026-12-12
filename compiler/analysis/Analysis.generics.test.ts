@@ -1897,14 +1897,9 @@ describe("Analysis", () => {
       expect(issue?.severity).toBe("warning");
     });
 
-    it("reports surplus extends and implements clauses", () => {
-      const messages = issuesFor(dedent`
-        class A {}
-        class B {}
-        interface I {}
-        interface J {}
-        class Bad extends A extends B implements I implements J {}
-      `).map((issue) => issue.message);
+    it("reports surplus extends and implements clauses", async () => {
+      const source = await readSemanticFixtureSource("reports-surplus-extends-and-implements-clauses");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages).toContain("A class can only extend a single class");
       expect(messages).toContain(
         "A class can only have one 'implements' clause; list multiple interfaces separated by commas"
@@ -1937,12 +1932,8 @@ describe("Analysis", () => {
     });
   });
 
-  it("reports class method signatures without body as semantic errors", () => {
-    const source = dedent`
-      class Demo {
-        say(): number
-      }
-    `;
+  it("reports class method signatures without body as semantic errors", async () => {
+    const source = await readSemanticFixtureSource("reports-class-method-signatures-without-body-as-semantic-errors");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

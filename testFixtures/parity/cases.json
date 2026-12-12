@@ -151,6 +151,15 @@
   ], "exitCode": 1},
   {"name": "type-error", "args": ["build", "type-error.input.vx", "--out", "types.js"], "setup": ["type-error.input.vx"], "exitCode": 1},
   {"name": "call-arguments-error", "args": ["bundle", "call-diagnostics/invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["call-diagnostics"], "exitCode": 1},
+  {"name": "class-heritage-diagnostics", "args": ["bundle", "heritage.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "semantics/reports-surplus-extends-and-implements-clauses.input", "destination": "heritage.vx"}
+  ], "exitCode": 1},
+  {"name": "class-signature-diagnostic", "args": ["bundle", "signature.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "semantics/reports-class-method-signatures-without-body-as-semantic-errors.input", "destination": "signature.vx"}
+  ], "exitCode": 1},
+  {"name": "array-receiver-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "array-receiver-run.input", "destination": "main.vx"}
+  ], "files": {"checked.mjs": "array-receiver-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-receiver-bundle.run.expected"}},
   {"name": "return-diagnostics-error", "args": ["bundle", "return-diagnostics.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "semantics/checks-return-values-against-the-nearest-function-return-type.input", "destination": "return-diagnostics.vx"}
   ], "exitCode": 1},

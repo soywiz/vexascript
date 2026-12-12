@@ -8,19 +8,21 @@ import (
 
 type Class struct {
 	Base
-	Name              *Identifier         `json:"name"`
-	Members           []Node              `json:"members"`
-	Declared          bool                `json:"declared,omitempty"`
-	Abstract          bool                `json:"abstract,omitempty"`
-	TypeParameters    []*TypeParameter    `json:"typeParameters,omitempty"`
-	ExtendsType       *Identifier         `json:"extendsType,omitempty"`
-	ImplementsTypes   []*Identifier       `json:"implementsTypes,omitempty"`
-	Delegates         []*ClassDelegate    `json:"classDelegates,omitempty"`
-	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
-	InitBlocks        []*ClassInitBlock   `json:"initBlocks,omitempty"`
-	ExtendsArguments  []Node              `json:"extendsArguments,omitempty"`
-	Comments          []lexer.Comment     `json:"-"`
-	TypeScript        bool                `json:"-"`
+	Name                 *Identifier         `json:"name"`
+	Members              []Node              `json:"members"`
+	Declared             bool                `json:"declared,omitempty"`
+	Abstract             bool                `json:"abstract,omitempty"`
+	TypeParameters       []*TypeParameter    `json:"typeParameters,omitempty"`
+	ExtendsType          *Identifier         `json:"extendsType,omitempty"`
+	ImplementsTypes      []*Identifier       `json:"implementsTypes,omitempty"`
+	ExtraExtendsTypes    []*Identifier       `json:"extraExtendsTypes,omitempty"`
+	ExtraImplementsTypes []*Identifier       `json:"extraImplementsTypes,omitempty"`
+	Delegates            []*ClassDelegate    `json:"classDelegates,omitempty"`
+	PrimaryParameters    []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
+	InitBlocks           []*ClassInitBlock   `json:"initBlocks,omitempty"`
+	ExtendsArguments     []Node              `json:"extendsArguments,omitempty"`
+	Comments             []lexer.Comment     `json:"-"`
+	TypeScript           bool                `json:"-"`
 }
 
 type ClassInitBlock struct {
@@ -76,6 +78,7 @@ type Method struct {
 	ReturnType      *Identifier      `json:"returnType,omitempty"`
 	TypeParameters  []*TypeParameter `json:"typeParameters,omitempty"`
 	Optional        bool             `json:"optional,omitempty"`
+	MissingBody     bool             `json:"missingBody,omitempty"`
 	Body            *Block           `json:"body"`
 	DeclarationKind string           `json:"declarationKind,omitempty"`
 	Accessor        string           `json:"accessorKind,omitempty"`
@@ -167,20 +170,34 @@ func (p *parser) classStatement(declared bool) *Class {
 			class.ImplementsTypes = append(class.ImplementsTypes, typ)
 			p.classDelegate(class, typ)
 		}
-	} else if p.take("extends") {
-		class.ExtendsType = p.typeAnnotation()
-		if p.take("(") {
-			class.ExtendsArguments = p.callArguments()
-		}
 	}
-	if p.take("implements") {
+	for p.is("extends") || p.is("implements") {
+		if p.take("extends") {
+			parent := p.heritageType()
+			if class.ExtendsType != nil {
+				class.ExtraExtendsTypes = append(class.ExtraExtendsTypes, parent)
+				continue
+			}
+			class.ExtendsType = parent
+			if !p.typeScript && p.take("(") {
+				class.ExtendsArguments = p.callArguments()
+			}
+			continue
+		}
+		p.expect("implements")
+		var types []*Identifier
 		for {
-			typ := p.typeAnnotation()
-			class.ImplementsTypes = append(class.ImplementsTypes, typ)
+			typ := p.heritageType()
+			types = append(types, typ)
 			p.classDelegate(class, typ)
 			if !p.take(",") {
 				break
 			}
+		}
+		if len(class.ImplementsTypes) == 0 {
+			class.ImplementsTypes = types
+		} else {
+			class.ExtraImplementsTypes = append(class.ExtraImplementsTypes, types...)
 		}
 	}
 	if p.take("{") {
@@ -202,6 +219,12 @@ func (p *parser) classStatement(declared bool) *Class {
 	}
 	class.Base = p.location(ClassStatement, start)
 	return class
+}
+
+func (p *parser) heritageType() *Identifier {
+	start := p.position()
+	text := p.typeTextWithOptions(false, true)
+	return &Identifier{p.location(IdentifierKind, start), text}
 }
 
 func (p *parser) classDelegate(class *Class, annotation *Identifier) {
@@ -297,19 +320,21 @@ func (p *parser) classMember(declared bool) Node {
 		parameters := p.parameters()
 		returnType := p.returnAnnotation()
 		var body *Block
-		if (declared || modifiers.abstract) && !p.is("{") {
-			body = &Block{p.location(BlockStatement, p.position()), []Node{}}
+		signatureOnly := !p.is("{") && !p.is("=>")
+		if signatureOnly {
+			body = &Block{p.location(BlockStatement, name.Range.Start), []Node{}}
 		} else {
 			body = p.callableBody()
 		}
 		method := &Method{
 			Base: p.location(ClassMethodMember, start), Name: name, Parameters: parameters, ReturnType: returnType,
-			TypeParameters: typeParameters, Optional: optional, Body: body, DeclarationKind: kind, Accessor: accessor, Async: modifiers.async,
+			TypeParameters: typeParameters, Optional: optional, MissingBody: signatureOnly && !declared && !modifiers.abstract,
+			Body: body, DeclarationKind: kind, Accessor: accessor, Async: modifiers.async,
 			Sync: modifiers.sync, Generator: generator, Computed: key != nil, ComputedKey: key, Operator: operator,
 			Override: modifiers.override, AccessModifier: modifiers.access, Readonly: modifiers.readonly,
 			Static: modifiers.static, Abstract: modifiers.abstract,
 		}
-		if declared || modifiers.abstract {
+		if signatureOnly || declared || modifiers.abstract {
 			p.endStatement()
 		}
 		return method

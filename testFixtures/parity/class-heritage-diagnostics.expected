@@ -1,0 +1,7 @@
+@WORK@/heritage.vx:5:29 - error MYL2000: A class can only extend a single class
+5 class Bad extends A extends B implements I implements J {}
+                              ~
+@WORK@/heritage.vx:5:55 - error MYL2000: A class can only have one 'implements' clause; list multiple interfaces separated by commas
+5 class Bad extends A extends B implements I implements J {}
+                                                        ~
+Compilation failed for @WORK@/heritage.vx

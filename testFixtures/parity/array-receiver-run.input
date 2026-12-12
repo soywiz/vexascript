@@ -1,0 +1,6 @@
+fun <T> T[].second(): T { return this[1] }
+val <T> T[].firstItem: T => this[0]
+let xs: int[] = [10i, 20i, 30i]
+let first: int = xs.firstItem
+let value: int = xs.second()
+console.log(first, value)

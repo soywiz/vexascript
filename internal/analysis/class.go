@@ -95,6 +95,12 @@ func (r *Result) member(class, name string) *Binding {
 }
 
 func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
+	for _, extra := range class.ExtraExtendsTypes {
+		r.addIssue(extra, "MYL2000", "A class can only extend a single class")
+	}
+	for _, extra := range class.ExtraImplementsTypes {
+		r.addIssue(extra, "MYL2000", "A class can only have one 'implements' clause; list multiple interfaces separated by commas")
+	}
 	ctor := s.child()
 	for _, parameter := range class.PrimaryParameters {
 		inferred := r.expression(parameter.DefaultValue, ctor)
@@ -135,10 +141,14 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
+			if method.MissingBody {
+				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
+			}
 			r.expression(method.ComputedKey, s)
 			methodScope := r.parameterScope(method.Parameters, local)
 			methodScope.synchronous = method.Sync
-			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator, class.Declared || method.Abstract)
+			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator,
+				class.Declared || method.Abstract || method.MissingBody)
 		}
 	}
 }
