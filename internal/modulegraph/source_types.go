@@ -102,8 +102,8 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			Lookup: func(name string) analysis.TypeImport {
 				return sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
 			},
-			LookupValueType: func(name string) string {
-				return sources.valueTypes(found.path, found.program)[name].Type
+			LookupValueType: func(name string) analysis.ImportedType {
+				return sources.valueTypes(found.path, found.program)[name]
 			},
 		}
 	}

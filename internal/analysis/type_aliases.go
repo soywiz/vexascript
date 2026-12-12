@@ -12,7 +12,7 @@ type TypeImport struct {
 	Siblings        []syntax.Node
 	Namespace       func(string) TypeImport
 	Lookup          func(string) TypeImport
-	LookupValueType func(string) string
+	LookupValueType func(string) ImportedType
 }
 
 type typeAlias struct {

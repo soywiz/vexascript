@@ -9,11 +9,10 @@ import (
 
 func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) string {
 	parts := strings.Split(reference, ".")
-	valueType := s.queryValueType(parts[0])
-	if valueType == "" || valueType == "any" || strings.HasPrefix(valueType, "typeof ") {
+	member := s.queryValueType(parts[0])
+	if member.name == "" || member.name == "any" || strings.HasPrefix(member.name, "typeof ") {
 		return name
 	}
-	member := typeMember{valueType, s}
 	for _, property := range parts[1:] {
 		var exists bool
 		member, exists = member.at(strconv.Quote(property), seen)
@@ -24,26 +23,49 @@ func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) 
 	return member.scope.resolveAlias(member.name, seen)
 }
 
-func (s *scope) queryValueType(name string) string {
+func (s *scope) queryValueType(name string) typeMember {
 	for current := s; current != nil; current = current.parent {
 		if binding := current.names[name]; binding != nil {
-			if declared, ok := binding.Declaration.(*syntax.Variable); ok && binding.Type == "object" && declared.TypeAnnotation != nil {
-				return declared.TypeAnnotation.Name
+			if binding.typeScope != nil {
+				return typeMember{binding.Type, binding.typeScope}
 			}
-			return binding.Type
+			if declared, ok := binding.Declaration.(*syntax.Variable); ok && binding.Type == "object" && declared.TypeAnnotation != nil {
+				return typeMember{declared.TypeAnnotation.Name, current}
+			}
+			return typeMember{binding.Type, current}
 		}
 		if current.lookupValue != nil {
-			if result := current.lookupValue(name); result != "" {
-				return result
+			if result := current.lookupValue(name); result.Type != "" {
+				if result.typeScope != nil {
+					return typeMember{result.Type, result.typeScope}
+				}
+				return typeMember{result.Type, current}
 			}
 		}
 	}
-	return ""
+	return typeMember{}
 }
 
 type typeMember struct {
 	name  string
 	scope *scope
+}
+
+func (r *Result) expressionMember(source syntax.Node, property string, s *scope) (typeMember, bool) {
+	valueType := r.Types[source]
+	if valueType == "any" || valueType == "" {
+		return typeMember{}, false
+	}
+	member := typeMember{valueType, s}
+	if origin := r.typeScopes[source]; origin != nil {
+		member.scope = origin
+	} else if name, ok := source.(*syntax.Identifier); ok && valueType == "object" {
+		member = s.queryValueType(name.Name)
+	}
+	if member.scope == nil {
+		return typeMember{}, false
+	}
+	return member.at(strconv.Quote(property), make(map[aliasReference]bool))
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {

@@ -1,0 +1,3 @@
+import { item, type Count } from "./data.vx"
+const count: Count = "invalid"
+const next: typeof item.payload.count = "invalid"

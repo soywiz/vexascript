@@ -29,12 +29,12 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	r.bind(s, class.Name, class, "class", class.Name.Name)
 	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
-		info.Members[parameter.Name.Name] = &Binding{parameter.Name, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
+		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field"}
 	}
 	for _, member := range class.Members {
 		switch member := member.(type) {
 		case *syntax.Field:
-			binding := &Binding{member.Name, member, typeName(member.TypeAnnotation, "any"), "field"}
+			binding := &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field"}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
 				r.staticOwners[binding] = class.Name.Name
@@ -45,7 +45,7 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 				kind = "field"
 			}
 			result := typeName(member.ReturnType, "any")
-			binding := &Binding{member.Name, member, callableResult(result, member.Async || member.Sync), kind}
+			binding := &Binding{Name: member.Name, Declaration: member, Type: callableResult(result, member.Async || member.Sync), Kind: kind}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
 				r.staticOwners[binding] = class.Name.Name
@@ -54,7 +54,7 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 				for _, parameter := range member.Parameters {
 					if parameter.AccessModifier != "" || parameter.Readonly {
 						if id, ok := parameter.Name.(*syntax.Identifier); ok {
-							info.Members[id.Name] = &Binding{id, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
+							info.Members[id.Name] = &Binding{Name: id, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field"}
 						}
 					}
 				}
@@ -67,9 +67,9 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 				var binding *Binding
 				switch member := member.(type) {
 				case *syntax.InterfaceProperty:
-					binding = &Binding{member.Name, member, typeName(member.TypeAnnotation, "any"), "field"}
+					binding = &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field"}
 				case *syntax.InterfaceMethod:
-					binding = &Binding{member.Name, member, typeName(member.ReturnType, "any"), "method"}
+					binding = &Binding{Name: member.Name, Declaration: member, Type: typeName(member.ReturnType, "any"), Kind: "method"}
 				}
 				if binding != nil && info.Members[binding.Name.Name] == nil {
 					info.Members[binding.Name.Name] = binding

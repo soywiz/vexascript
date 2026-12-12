@@ -1,0 +1,3 @@
+import { model } from "fixture-return-types"
+export const item = model.wrap({ count: 7 })
+export type Count = typeof item.payload.count

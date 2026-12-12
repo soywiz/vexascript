@@ -14,6 +14,7 @@ type ImportedType struct {
 	Function  bool
 	Class     bool
 	classInfo *classMembers
+	typeScope *scope
 	Overloads []Overload
 }
 
@@ -29,6 +30,7 @@ type Binding struct {
 	Declaration syntax.Node
 	Type        string
 	Kind        string
+	typeScope   *scope
 }
 
 type Issue struct {
@@ -39,6 +41,7 @@ type Issue struct {
 
 type Result struct {
 	Types                map[syntax.Node]string
+	typeScopes           map[syntax.Node]*scope
 	Bindings             map[*syntax.Identifier]*Binding
 	Delegates            map[*syntax.Variable]DelegateKind
 	Issues               []Issue
@@ -77,7 +80,7 @@ type scope struct {
 	aliases       map[string]typeAlias
 	imports       map[string]TypeImport
 	lookupImport  func(string) TypeImport
-	lookupValue   func(string) string
+	lookupValue   func(string) ImportedType
 	functionDepth int
 	synchronous   bool
 }
@@ -106,6 +109,7 @@ func (s *scope) annotationType(annotation *syntax.Identifier, fallback string) s
 func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		Types:                make(map[syntax.Node]string),
+		typeScopes:           make(map[syntax.Node]*scope),
 		Bindings:             make(map[*syntax.Identifier]*Binding),
 		Delegates:            make(map[*syntax.Variable]DelegateKind),
 		imports:              options.Imports,
@@ -195,7 +199,7 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 			if symbol := r.Bindings[name]; symbol != nil {
 				imported := ImportedType{
 					Type: symbol.Type, Function: symbol.Kind == "function", Class: symbol.Kind == "class",
-					Overloads: r.overloads[symbol],
+					Overloads: r.overloads[symbol], typeScope: symbol.typeScope,
 				}
 				if info, ok := r.classes[symbol.Type]; imported.Class && ok {
 					imported.classInfo = &info
@@ -264,6 +268,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				}
 			}
 			binding := r.bind(s, name, node, kind, valueType)
+			binding.typeScope = imported.typeScope
 			if len(imported.Overloads) > 0 {
 				r.bindOverloadImport(binding, imported.Overloads)
 			}
@@ -322,6 +327,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.assignmentMismatch(node, inferred, chosen)
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
+		if name, ok := node.Name.(*syntax.Identifier); ok && node.TypeAnnotation == nil {
+			r.Bindings[name].typeScope = r.typeScopes[node.Initializer]
+		}
 	case *syntax.Function:
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
@@ -518,6 +526,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		depth, initializing := r.initializing[binding]
 		if binding != nil && (!initializing || s.functionDepth > depth) {
 			r.Bindings[node] = binding
+			if binding.typeScope != nil {
+				r.typeScopes[node] = binding.typeScope
+			}
 			if binding.Kind != "function" {
 				valueType = binding.Type
 			}
@@ -589,6 +600,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			valueType = "undefined"
 		case "await":
 			valueType = awaitedType(valueType)
+			if origin := r.typeScopes[node.Argument]; origin != nil {
+				r.typeScopes[node] = origin
+			}
 		case "go":
 			preservePromise = true
 			if !s.synchronous {
@@ -653,6 +667,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			} else if member := r.member(of, name.Name); member != nil {
 				r.Bindings[name] = member
 				valueType = member.Type
+			} else if member, found := r.expressionMember(node.Object, name.Name, s); found {
+				valueType = member.scope.resolveType(member.name)
+				r.typeScopes[node] = member.scope
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok && extension.Getter {
 				r.GetterCalls[node] = extension.RuntimeName
 				valueType = extension.Type

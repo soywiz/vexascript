@@ -94,6 +94,8 @@ Imported aliases can query values defined in their source modules. Go analyzes t
 
 Indexed access and structural conditional constraints follow local and imported interface properties, including inherited properties and generic defaults. A shared package fixture verifies chained access through a generic interface and compares the resulting diagnostics and bundle.
 
+Generic call results retain the lexical context of their return types across module imports. Go uses that context to resolve properties in expressions and `typeof` queries. The shared fixture checks a result defined by installed package typings and imported by another VexaScript file.
+
 Generic calls use explicit type arguments, default types, or types inferred from call arguments. Go resolves annotated return types for local functions and functions found through installed package declarations. Shared cases check primitive, array and object inference, including a `typeof` diagnostic that depends on the inferred return type.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
