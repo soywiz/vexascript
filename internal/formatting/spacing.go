@@ -8,8 +8,14 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts map[int]separator, legacyTemplates bool) map[int]bool {
-	skipped := make(map[int]bool)
+type tokenLayout struct {
+	skipped      map[int]bool
+	replacements map[int]string
+	jsx          map[int]lexer.Range
+}
+
+func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts map[int]separator, legacyTemplates bool) tokenLayout {
+	layout := tokenLayout{make(map[int]bool), make(map[int]string), make(map[int]lexer.Range)}
 	firstToken := func(offset int) int {
 		return sort.Search(len(tokens), func(i int) bool { return tokens[i].Range.Start.Offset >= offset })
 	}
@@ -34,7 +40,7 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			if len(node.Elements) > 0 && !arrayElementIsHole(node.Elements[len(node.Elements)-1]) &&
 				close > 0 && close < len(tokens) && tokens[close].Value.String() == "]" &&
 				tokens[close-1].Value.String() == "," && len(tokens[close-1].LeadingComments) == 0 {
-				skipped[tokens[close-1].Range.Start.Offset] = true
+				layout.skipped[tokens[close-1].Range.Start.Offset] = true
 			}
 		case *syntax.Update:
 			if node.Prefix {
@@ -57,6 +63,8 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			if statement, ok := node.ThenBranch.(*syntax.Expression); ok && statement.Kind == syntax.ReturnStatement {
 				markInlineBody(node.ThenBranch)
 			}
+		case *syntax.While:
+			markInlineBody(node.Body)
 		case *syntax.ForEach:
 			markInlineBody(node.Body)
 		case *syntax.ForLoop:
@@ -83,9 +91,100 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				markToken(tokens[token].Range.End.Offset, "(", spaced)
 			}
 			markMatch(node, tokens, firstToken, starts)
+		case *syntax.Method:
+			if node.Operator != "" {
+				end := node.Name.Range.End.Offset
+				for index := firstToken(node.Name.Range.Start.Offset) + 1; index < len(tokens) && tokens[index].Range.Start.Offset < end; index++ {
+					starts[tokens[index].Range.Start.Offset] = joined
+				}
+				markToken(end, "(", joined)
+			}
+		case *syntax.New:
+			if len(node.TypeArguments) != 0 {
+				markTypeArguments(node.Callee, node.TypeArguments, tokens, firstToken, starts)
+			}
+		case *syntax.Arrow:
+			if len(node.Parameters) > 0 && !node.ImplicitParameter {
+				start := firstToken(node.Range.Start.Offset)
+				if start < len(tokens) && (tokens[start].Value.String() == "sync" || tokens[start].Value.String() == "async") {
+					start++
+				}
+				end := firstToken(node.Parameters[len(node.Parameters)-1].Range.End.Offset)
+				if start < len(tokens) && end+1 < len(tokens) && tokens[start].Value.String() == "{" && tokens[end].Value.String() == "->" {
+					starts[node.Parameters[0].Range.Start.Offset] = spaced
+					starts[tokens[end+1].Range.Start.Offset] = lineBreak
+				}
+			}
+		case *syntax.Call:
+			markTrailingLambda(node, tokens, firstToken, starts, layout)
+		case *syntax.JSX, *syntax.Fragment:
+			span := node.Location()
+			layout.jsx[span.Start.Offset] = span
 		}
 	})
-	return skipped
+	return layout
+}
+
+func markTrailingLambda(call *syntax.Call, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator, layout tokenLayout) {
+	if call.Optional || len(call.Args) == 0 {
+		return
+	}
+	lambda, ok := call.Args[len(call.Args)-1].(*syntax.Arrow)
+	if !ok {
+		return
+	}
+	begin := firstToken(lambda.Range.Start.Offset)
+	brace := begin
+	if lambda.Async || lambda.Sync {
+		brace++
+	}
+	if begin == 0 || brace >= len(tokens) || tokens[brace].Value.String() != "{" {
+		return
+	}
+	end := firstToken(lambda.Range.End.Offset)
+	if end >= len(tokens) || tokens[end].Value.String() != ")" || tokens[end].Range.End.Offset != call.Range.End.Offset {
+		return
+	}
+	before, after := tokens[begin-1], tokens[end]
+	if len(before.LeadingComments) != 0 || len(after.LeadingComments) != 0 {
+		return
+	}
+	switch before.Value.String() {
+	case ",":
+		layout.replacements[before.Range.Start.Offset] = ")"
+	case "(":
+		if len(call.TypeArguments) != 0 {
+			return
+		}
+		layout.skipped[before.Range.Start.Offset] = true
+	default:
+		return
+	}
+	layout.skipped[after.Range.Start.Offset] = true
+	starts[lambda.Range.Start.Offset] = spaced
+}
+
+func markTypeArguments(callee syntax.Node, arguments []*syntax.Identifier, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator) {
+	start := firstToken(callee.Location().End.Offset)
+	end := firstToken(arguments[len(arguments)-1].Range.End.Offset)
+	for i := start; i <= end && i < len(tokens); i++ {
+		if tokens[i].Kind == lexer.Symbol {
+			switch tokens[i].Value.String() {
+			case "<", ">", ">>", ">>>":
+				starts[tokens[i].Range.Start.Offset] = joined
+				if tokens[i].Value.String() == "<" && i+1 < len(tokens) {
+					starts[tokens[i+1].Range.Start.Offset] = joined
+				}
+			case "(":
+				if i == end {
+					starts[tokens[i].Range.Start.Offset] = joined
+				}
+			}
+		}
+	}
+	if end+1 < len(tokens) && tokens[end+1].Value.String() == "(" {
+		starts[tokens[end+1].Range.Start.Offset] = joined
+	}
 }
 
 func arrayElementIsHole(element syntax.Node) bool {

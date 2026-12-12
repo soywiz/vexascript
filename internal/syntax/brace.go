@@ -74,13 +74,25 @@ func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, impl
 	return &Arrow{Base: p.location(ArrowFunctionExpression, start), Parameters: parameters, Body: body, ImplicitParameter: implicit}
 }
 
+func (p *parser) startsTrailingLambda() bool {
+	return p.is("{") || !p.typeScript && (p.is("async") || p.is("sync")) && p.tokenAfterIs("{")
+}
+
 func (p *parser) trailingLambda() *Arrow {
 	start := p.position()
+	async := p.take("async")
+	sync := !async && p.take("sync")
+	braceStart := p.position()
 	p.expect("{")
+	var lambda *Arrow
 	if parameters, explicit := p.braceParameters(); explicit {
-		return p.braceLambda(start, parameters, false)
+		lambda = p.braceLambda(braceStart, parameters, false)
+	} else {
+		lambda = p.implicitBraceLambda(braceStart)
 	}
-	return p.implicitBraceLambda(start)
+	lambda.Async, lambda.Sync = async, sync
+	lambda.Base.Range.Start = start
+	return lambda
 }
 
 func (p *parser) implicitBraceLambda(start lexer.Position) *Arrow {

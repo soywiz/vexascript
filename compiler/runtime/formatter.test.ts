@@ -32,11 +32,6 @@ describe("formatSource", () => {
     );
   });
 
-  it("formats function and method shorthand bodies with =>", () => {
-    expect(formatSource("class Point{operator*(other:Point):Point=>Point(x*other.x,y*other.y)}"))
-      .toBe("class Point {\n  operator*(other: Point): Point => Point(x * other.x, y * other.y)\n}");
-  });
-
   it("formats compound accessor blocks with nested accessor indentation", () => {
     expect(formatSource("class Demo{\nvar _x=0.0\nvar x{get{return _x}set{console.log(_x, \"->\", newValue)\n_x=newValue}}}"))
       .toBe(dedent`
@@ -70,11 +65,6 @@ describe("formatSource", () => {
     );
   });
 
-  it("formats program statements with canonical spacing", () => {
-    expect(formatSource("let a=1\na+=2\nwhile(a<10)a+=1"))
-      .toBe("let a = 1\na += 2\nwhile (a < 10)a += 1");
-  });
-
   it("formats primary-constructor base arguments", () => {
     expect(formatSource("class Test(a:int,val b:string):Demo(a){}"))
       .toBe("class Test(const a: int, val b: string) extends Demo(a) {\n}");
@@ -100,11 +90,6 @@ describe("formatSource", () => {
     expect(formatSource("while(ok){ready||continue outer;valid||break}"))
       .toBe("while (ok) {\n  ready || continue outer;\n  valid || break\n}");
   });
-
-  it("formats new expression variants", () => {
-    expect(formatSource("new Stack<number> ()"))
-      .toBe("new Stack<number>()");
-  });
   it("formats object and array destructuring declarations", () => {
     expect(formatSource("let{id,name:display,...rest}=source\nconst[first,,third=3,...tail]=values")).toBe(
       "let { id, name: display, ...rest } = source\nconst [first, , third = 3, ...tail] = values"
@@ -113,76 +98,9 @@ describe("formatSource", () => {
 
 });
 
-
-describe("format enum declarations", () => {
-});
-
 describe("format destructured parameters", () => {
   it("formats object and array parameter patterns", () => {
     expect(formatSource("function unpack({id,nested:{value=1},...meta},[first,,...tail]=values){return value}"))
       .toBe("function unpack({\n  id, nested: {\n    value = 1\n  }, ...meta\n}, [first, , ...tail] = values) {\n  return value\n}");
-  });
-});
-
-describe("format brace lambdas", () => {
-  it("keeps the parameter header on the same line as the opening brace and breaks after '->'", () => {
-    expect(
-      formatSource(dedent`
-        fun delay(time: TimeSpan) => new Promise { resolve, reject ->
-          setTimeout(resolve, time.ms)
-        }
-      `.trimEnd())
-    ).toBe(dedent`
-      fun delay(time: TimeSpan) => new Promise { resolve, reject ->
-        setTimeout(resolve, time.ms)
-      }
-    `.trimEnd());
-  });
-
-  it("treats '->' as a single token and surrounds it with spaces", () => {
-    expect(formatSource("list.map{it->it*2}")).toBe(
-      "list.map { it ->\n  it * 2\n}"
-    );
-  });
-
-  it("keeps a single-parameter lambda header inline", () => {
-    expect(formatSource("foo(a, b) { x, y -> x + y }")).toBe(
-      "foo(a, b) { x, y ->\n  x + y\n}"
-    );
-  });
-
-  it("keeps sync and async modifiers before tail lambdas", () => {
-    expect(formatSource('variable.test("demo")sync{run(it)}')).toBe(
-      'variable.test("demo") sync {\n  run(it)\n}'
-    );
-    expect(formatSource('variable.test("demo")async{await run(it)}')).toBe(
-      'variable.test("demo") async {\n  await run(it)\n}'
-    );
-    expect(formatSource('variable.test("demo",sync{run(it)})')).toBe(
-      'variable.test("demo") sync {\n  run(it)\n}'
-    );
-    expect(formatSource('variable.test("demo",async{await run(it)})')).toBe(
-      'variable.test("demo") async {\n  await run(it)\n}'
-    );
-  });
-});
-
-describe("format embedded XML / JSX", () => {
-  it("preserves a JSX element while normalizing surrounding code", () => {
-    expect(formatSource('val   a=<div class="x" id={y}>hi {name}</div>')).toBe(
-      'val a = <div class="x" id={y}>hi {name}</div>'
-    );
-  });
-
-  it("preserves nested and component elements", () => {
-    expect(formatSource("val b   =   <Foo.Bar a={1}><Baz/></Foo.Bar>")).toBe(
-      "val b = <Foo.Bar a={1}><Baz/></Foo.Bar>"
-    );
-  });
-
-  it("preserves JSX returned from a function body", () => {
-    expect(formatSource("fun render(){\nreturn <ul>{items}</ul>\n}")).toBe(
-      "fun render() {\n  return <ul>{items}</ul>\n}"
-    );
   });
 });

@@ -204,7 +204,12 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
 			operator := p.advance().Value.String()
 			return &Update{p.location(UpdateExpression, start), operator, left, false}
-		case p.suppressTrailingLambda == 0 && p.is("{") && p.position().Line == left.Location().End.Line:
+		case p.suppressTrailingLambda == 0 && p.startsTrailingLambda() && p.position().Line == left.Location().End.Line:
+			if construct, ok := left.(*New); ok && !p.typeScript {
+				construct.Args = append(construct.Args, p.trailingLambda())
+				construct.Base = p.location(NewExpression, start)
+				continue
+			}
 			call, ok := left.(*Call)
 			if !ok {
 				switch left.(type) {
@@ -321,6 +326,8 @@ func (p *parser) primary() Node {
 	switch {
 	case p.is("function") || (p.is("async") || p.is("sync")) && p.tokenAfterIs("function"):
 		return p.functionExpression()
+	case !p.typeScript && (p.is("async") || p.is("sync")) && p.tokenAfterIs("{"):
+		return p.trailingLambda()
 	case (p.is("async") || p.is("sync")) && p.hasAsyncArrow():
 		modifier := p.advance().Value.String()
 		var parameters []*Parameter

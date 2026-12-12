@@ -48,9 +48,9 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
-The shared parser corpus contains 222 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
+The shared parser corpus contains 223 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
-Both formatters run 69 shared cases with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, and numeric literals. The remaining formatter scenarios still run in the TypeScript suite while the Go formatter gains coverage.
+Both formatters run 82 shared cases with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. The remaining formatter scenarios still run in the TypeScript suite while the Go formatter gains coverage.
 
 The [local timing report](compilation-timings.md) compares TypeScript and Go side by side with `--transpile-only` and with VexaScript checks enabled. The checked compiler uses a VexaScript entrypoint importing the TypeScript compiler sources. A diagnostic count marks a timed rejection before emission. CI publishes this table in the job summary and the `self-host-timings` artifact. The Collections and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte across implementations and modes. The self-hosting section reports the fixed-point checks separately.
 
@@ -101,6 +101,8 @@ Generic calls use explicit type arguments, default types, or types inferred from
 Go follows methods inherited from package interfaces. A shared package fixture checks a non-generic factory, a method returning `this`, a generic wrapper around `this`, and a method whose return type comes from an inherited type parameter. Both CLIs verify the emitted bundle and a diagnostic derived from the runtime value's static type.
 
 Go preserves types of inferred object fields across generic calls and evaluates finite `keyof` domains, mapped properties, and conditional key remapping. The native parser reads generic function types in declaration files. The shared Zod console sample runs with semantic checks enabled.
+
+Both parsers handle trailing brace lambdas on constructor calls and call arguments marked `sync` or `async`. The shared fixture compares the AST, emitted bundle and execution results, including the parenthesized form.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 

@@ -34,7 +34,7 @@ func Format(source string) (string, error) {
 	text := utf16.Encode([]rune(source))
 	separators := make(map[int]separator, len(program.Body))
 	markStatements(program.Body, true, separators)
-	skipped := markExpressionSpacing(program, tokens, separators, strings.Contains(source, "`"))
+	layout := markExpressionSpacing(program, tokens, separators, strings.Contains(source, "`"))
 	imports := make(map[int]*syntax.Import)
 	for _, statement := range program.Body {
 		if decl, ok := statement.(*syntax.Import); ok && len(decl.Specifiers) > 0 {
@@ -49,7 +49,7 @@ func Format(source string) (string, error) {
 	afterUnary := false
 	for index := 0; index < len(tokens); index++ {
 		token := tokens[index]
-		if skipped[token.Range.Start.Offset] {
+		if layout.skipped[token.Range.Start.Offset] {
 			continue
 		}
 		for i, comment := range token.LeadingComments {
@@ -64,15 +64,24 @@ func Format(source string) (string, error) {
 			break
 		}
 		span := token.Range
+		raw := false
 		if template := token.Template; template != nil {
 			span = lexer.Range{Start: template.Start, End: template.End}
-			// The lexer expands interpolation into synthetic concatenations.
-			// Copy the entire template from the source and skip those fragments.
+			raw = true
+		} else if element, exists := layout.jsx[span.Start.Offset]; exists {
+			span, raw = element, true
+		}
+		if raw {
+			// Preserve literal text, including JSX text nodes and the parts of a
+			// template that the lexer expands into synthetic concatenations.
 			for index+1 < len(tokens) && tokens[index+1].Range.Start.Offset < span.End.Offset {
 				index++
 			}
 		}
 		value := lexer.Text(text[span.Start.Offset:span.End.Offset]).String()
+		if replacement, exists := layout.replacements[span.Start.Offset]; exists {
+			value = replacement
+		}
 		if token.Kind == lexer.Symbol && value == "}" {
 			depth--
 		}
