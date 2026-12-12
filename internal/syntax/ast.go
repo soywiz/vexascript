@@ -78,6 +78,7 @@ const (
 	EmptyStatement                   Kind = 69
 	BlockStatement                   Kind = 71
 	WhileStatement                   Kind = 72
+	LabeledStatement                 Kind = 74
 	DoWhileStatement                 Kind = 75
 	ForStatement                     Kind = 76
 	IfStatement                      Kind = 77
@@ -194,6 +195,13 @@ type Member struct {
 	Computed        bool `json:"computed"`
 	Optional        bool `json:"optional,omitempty"`
 	NonNullAsserted bool `json:"nonNullAsserted,omitempty"`
+}
+
+func (member *Member) Indices() []Node {
+	if comma, ok := member.Property.(*Comma); ok {
+		return comma.Expressions
+	}
+	return []Node{member.Property}
 }
 
 type PropertyReference struct {

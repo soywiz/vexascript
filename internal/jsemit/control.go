@@ -48,6 +48,13 @@ func (e emitter) forLoop(node *syntax.ForLoop) string {
 		if variable, ok := n.(*syntax.Variable); ok {
 			return strings.TrimSuffix(e.statement(variable), ";")
 		}
+		if sequence, ok := n.(*syntax.Comma); ok {
+			parts := make([]string, len(sequence.Expressions))
+			for index, expression := range sequence.Expressions {
+				parts[index] = e.expression(expression, syntax.Precedence("=")+1)
+			}
+			return strings.Join(parts, ", ")
+		}
 		return e.expression(n, 0)
 	}
 	return "for (" + optional(node.Initializer) + "; " + optional(node.Condition) + "; " +

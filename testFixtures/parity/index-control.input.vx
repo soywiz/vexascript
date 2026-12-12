@@ -1,0 +1,26 @@
+class Grid {
+  var cells: number[] = [0, 0, 0, 0]
+
+  operator[](x: int, y: int): number {
+    return cells[y * 2 + x]
+  }
+
+  operator[]=(value: number, x: int, y: int) {
+    cells[y * 2 + x] = value
+  }
+}
+
+class Path {
+  operator[](...segments: int[]): string => segments.join(":")
+}
+
+const grid = Grid()
+grid[0i, 1i] = 4
+grid[1i, 0i] = 9
+
+var total = 0
+outer: for (let i = 0; i < 5; i++, total += i) {
+  if (i == 1) continue outer
+  if (i == 3) break outer
+}
+console.log(grid[0i, 1i], grid[1i, 0i], Path()[1i, 2i, 3i], total)

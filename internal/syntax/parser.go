@@ -194,13 +194,14 @@ func (p *parser) statement() Node {
 	case !p.typeScript && p.take("defer"):
 		return p.keywordExpression(start, DeferStatement, "defer")
 	case p.take("break"):
-		node := p.location(BreakStatement, start)
-		p.endStatement()
-		return node
+		return p.branchStatement(BreakStatement, start)
 	case p.take("continue"):
-		node := p.location(ContinueStatement, start)
-		p.endStatement()
-		return node
+		return p.branchStatement(ContinueStatement, start)
+	case p.peek().Kind == lexer.Identifier && p.tokenAfterIs(":"):
+		label := p.identifier()
+		p.expect(":")
+		body := p.statement()
+		return &Label{p.location(LabeledStatement, start), label, body}
 	case p.is("{"):
 		return p.block()
 	case p.take(";"):

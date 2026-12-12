@@ -42,7 +42,11 @@ func mangleParameters(parameters []*Parameter) string {
 		if parameter.TypeAnnotation != nil {
 			name = parameter.TypeAnnotation.Name
 		}
-		names = append(names, mangle(name))
+		mangled := mangle(name)
+		if parameter.Rest {
+			mangled = "rest$" + mangled
+		}
+		names = append(names, mangled)
 	}
 	if len(names) == 0 {
 		return "void"

@@ -304,6 +304,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			name + "." + property + "; }, set value(__$propertyValue) { " + name + "." + property +
 			" = __$propertyValue; }}))(" + e.expression(n.Object, 0) + ")"
 	case *syntax.Member:
+		if getter, ok := e.analysis.IndexReads[n]; ok {
+			return e.indexCall(n.Object, n.Indices(), getter)
+		}
 		if getter := e.getters[n]; getter != "" {
 			return getter + "(" + e.expression(n.Object, 0) + ")"
 		}
@@ -404,6 +407,10 @@ func wrap(code string, precedence, parent int) string {
 }
 
 func (e emitter) binary(node *syntax.Binary, parent int) string {
+	if setter, ok := e.analysis.IndexWrites[node]; ok {
+		member := node.Left.(*syntax.Member)
+		return e.indexCall(member.Object, append([]syntax.Node{node.Right}, member.Indices()...), setter)
+	}
 	if resolved, ok := e.operators[node]; ok {
 		return e.operatorCall(node, resolved)
 	}
@@ -460,6 +467,13 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	return wrap(code, precedence, parent)
 }
 
+func (e emitter) indexCall(receiver syntax.Node, arguments []syntax.Node, operator analysis.Extension) string {
+	if operator.Instance {
+		return e.expression(receiver, 15) + "." + operator.RuntimeName + "(" + e.arguments(arguments) + ")"
+	}
+	return operator.RuntimeName + "(" + e.arguments(append([]syntax.Node{receiver}, arguments...)) + ")"
+}
+
 func (e emitter) operatorCall(node *syntax.Binary, operator analysis.OperatorCall) string {
 	left, right := e.expression(node.Left, 0), e.expression(node.Right, 0)
 	call := operator.RuntimeName + "(" + left + ", " + right + ")"
@@ -502,6 +516,17 @@ func (e emitter) statement(node syntax.Node) string {
 		return e.enum(n)
 	case *syntax.Namespace:
 		return e.namespace(n)
+	case *syntax.Label:
+		return n.Label.Name + ": " + e.statement(n.Body)
+	case *syntax.BranchStatement:
+		name := "break"
+		if n.Kind == syntax.ContinueStatement {
+			name = "continue"
+		}
+		if n.Label != nil {
+			name += " " + n.Label.Name
+		}
+		return name + ";"
 	case *syntax.Class:
 		return e.class(n)
 	case *syntax.Import:
@@ -624,10 +649,6 @@ func (e emitter) statement(node syntax.Node) string {
 		switch n.Kind {
 		case syntax.EmptyStatement:
 			return ";"
-		case syntax.BreakStatement:
-			return "break;"
-		case syntax.ContinueStatement:
-			return "continue;"
 		}
 	}
 	panic(fmt.Sprintf("cannot emit statement %T", node))

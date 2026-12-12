@@ -178,7 +178,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			argument := p.primary()
 			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{argument}}
 		case p.take("["):
-			property := p.expression(1)
+			property := p.sequenceExpression()
 			p.expect("]")
 			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Computed: true, Optional: optional}
 		case p.is("!") && p.position().Line == left.Location().End.Line:
@@ -275,6 +275,19 @@ func (p *parser) elements(close string, holes bool) []Node {
 		}
 	}
 	return elements
+}
+
+func (p *parser) sequenceExpression() Node {
+	start := p.position()
+	first := p.expression(1)
+	if !p.take(",") {
+		return first
+	}
+	indices := []Node{first, p.expression(1)}
+	for p.take(",") {
+		indices = append(indices, p.expression(1))
+	}
+	return &Comma{p.location(CommaExpression, start), indices}
 }
 
 func (p *parser) callArguments() []Node {

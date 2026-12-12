@@ -2,6 +2,27 @@ package syntax
 
 import "github.com/soywiz/vexascript/internal/lexer"
 
+type Label struct {
+	Base
+	Label *Identifier `json:"label"`
+	Body  Node        `json:"body"`
+}
+
+type BranchStatement struct {
+	Base
+	Label *Identifier `json:"label,omitempty"`
+}
+
+func (p *parser) branchStatement(kind Kind, start lexer.Position) *BranchStatement {
+	var label *Identifier
+	if p.peek().Kind == lexer.Identifier && p.position().Line == start.Line {
+		label = p.identifier()
+	}
+	node := &BranchStatement{p.location(kind, start), label}
+	p.endStatement()
+	return node
+}
+
 type Switch struct {
 	Base
 	Discriminant Node          `json:"discriminant"`
@@ -75,7 +96,7 @@ func (p *parser) forStatement(start lexer.Position) Node {
 	case p.peek().Kind == lexer.Identifier && (p.tokenAfterIs("of") || p.tokenAfterIs("in")):
 		initializer = p.identifier()
 	case !p.is(";"):
-		initializer = p.expression(1)
+		initializer = p.sequenceExpression()
 	}
 	if p.is("in") || p.is("of") {
 		kind := p.advance().Value.String()
@@ -87,11 +108,11 @@ func (p *parser) forStatement(start lexer.Position) Node {
 	p.expect(";")
 	var condition, update Node
 	if !p.is(";") {
-		condition = p.expression(1)
+		condition = p.sequenceExpression()
 	}
 	p.expect(";")
 	if !p.is(")") {
-		update = p.expression(1)
+		update = p.sequenceExpression()
 	}
 	p.expect(")")
 	body := p.statement()

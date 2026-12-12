@@ -96,6 +96,8 @@
   {"name": "delegation-bundle", "args": ["bundle", "delegation.input.vx", "--platform", "node", "--out", "delegation.mjs"], "setup": ["delegation.input.vx"], "files": {"delegation.mjs": "delegation-bundle.output.expected"}, "execute": {"file": "delegation.mjs", "expected": "delegation-bundle.run.expected"}},
   {"name": "annotations-ast", "args": ["ast", "annotations.input.vx"]},
   {"name": "annotations-bundle", "args": ["bundle", "annotations.input.vx", "--platform", "node", "--out", "annotations.mjs"], "setup": ["annotations.input.vx"], "files": {"annotations.mjs": "annotations-bundle.output.expected"}, "execute": {"file": "annotations.mjs", "expected": "annotations-bundle.run.expected"}},
+  {"name": "index-control-ast", "args": ["ast", "index-control.input.vx"]},
+  {"name": "index-control-bundle", "args": ["bundle", "index-control.input.vx", "--platform", "node", "--out", "index-control.mjs"], "setup": ["index-control.input.vx"], "files": {"index-control.mjs": "index-control-bundle.output.expected"}, "execute": {"file": "index-control.mjs", "expected": "index-control-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

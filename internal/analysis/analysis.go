@@ -51,6 +51,8 @@ type Result struct {
 	EnumMembers          map[string][]string
 	ExtensionReferences  map[*syntax.Identifier]string
 	OperatorCalls        map[*syntax.Binary]OperatorCall
+	IndexReads           map[*syntax.Member]Extension
+	IndexWrites          map[*syntax.Binary]Extension
 	GetterCalls          map[*syntax.Member]string
 	ExtensionCalls       map[*syntax.Call]ExtensionCall
 	ExportedExtensions   map[string][]Extension
@@ -138,6 +140,8 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		EnumMembers:          make(map[string][]string),
 		ExtensionReferences:  make(map[*syntax.Identifier]string),
 		OperatorCalls:        make(map[*syntax.Binary]OperatorCall),
+		IndexReads:           make(map[*syntax.Member]Extension),
+		IndexWrites:          make(map[*syntax.Binary]Extension),
 		GetterCalls:          make(map[*syntax.Member]string),
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
 		ExportedExtensions:   make(map[string][]Extension),
@@ -265,6 +269,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 			r.bind(s, name, node, kind, valueType)
 		}
+	case *syntax.Label:
+		r.statement(node.Body, s)
 	case *syntax.Class:
 		r.analyzeClass(node, s)
 	case *syntax.Namespace:
@@ -553,6 +559,11 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.Binary:
 		left := r.expression(node.Left, s)
 		right := r.expression(node.Right, s)
+		if member, ok := node.Left.(*syntax.Member); ok && member.Computed && !member.Optional && node.Operator == "=" {
+			if setter, found := r.lookupExtension(r.Types[member.Object], "operator[]=", right); found {
+				r.IndexWrites[node] = setter
+			}
+		}
 		if operator, ok := r.operator(node, left, right); ok {
 			r.OperatorCalls[node] = operator
 			valueType = operator.Type
@@ -623,7 +634,10 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 		if node.Computed {
 			r.expression(node.Property, s)
-			if strings.HasSuffix(of, "[]") {
+			if getter, ok := r.lookupExtension(of, "operator[]", r.Types[node.Indices()[0]]); ok && !node.Optional {
+				r.IndexReads[node] = getter
+				valueType = getter.Type
+			} else if strings.HasSuffix(of, "[]") {
 				valueType = strings.TrimSuffix(of, "[]")
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {

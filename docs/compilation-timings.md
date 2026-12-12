@@ -6,9 +6,9 @@ Local checkpoint on 12 December 2026 with Go 1.25.5.
 
 | Workload | TypeScript time | Go time |
 | --- | ---: | ---: |
-| VexaScript compiler (first bundle) | 5.938 s | 2.181 s |
-| Collections example | 1.127 s | 0.008 s |
-| Hello World | 1.115 s | 0.007 s |
+| VexaScript compiler (first bundle) | 5.322 s | 2.066 s |
+| Collections example | 1.039 s | 0.008 s |
+| Hello World | 0.877 s | 0.009 s |
 
 The compiler row measures the first bundle, with semantic checks disabled. The TypeScript CLI starts via tsx in this row.
 The example and Hello World rows are medians of five fresh processes per implementation. The TypeScript CLI runs as bundled JavaScript for these two rows.

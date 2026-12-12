@@ -100,7 +100,11 @@ func firstParameterType(parameters []*syntax.Parameter) string {
 	if len(parameters) == 0 {
 		return "any"
 	}
-	return typeName(parameters[0].TypeAnnotation, "any")
+	name := typeName(parameters[0].TypeAnnotation, "any")
+	if parameters[0].Rest {
+		name = strings.TrimSuffix(name, "[]")
+	}
+	return name
 }
 
 func (r *Result) operator(node *syntax.Binary, left, right string) (OperatorCall, bool) {

@@ -69,3 +69,5 @@ The Go compiler emits delegated variables backed by simple getter functions and 
 The Go compiler resolves named constructors from installed package declarations, including class exports forwarded through declaration barrels. It uses that information on VexaScript builds, bundles and runs. The Box2D console sample and a separate package fixture exercise constructor calls and ordinary function calls together.
 
 Shared fixtures cover annotation declarations, `@JsName` and `@JsInline` for local bindings, class init blocks, function expressions, named arguments for local callables, and receiver chains. The native compiler produces the same syntax tree and JavaScript for the fixture.
+
+The Go compiler parses labeled statements and jumps, comma-separated loop updates, and computed indexes with multiple arguments. Shared fixtures verify index getter and setter overloads, including rest parameters, and the execution order of labeled loops.
