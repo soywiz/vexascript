@@ -1,0 +1,1 @@
+const values = new Map([[1i, "one"], ["two", 2i]])

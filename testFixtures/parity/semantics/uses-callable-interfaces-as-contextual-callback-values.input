@@ -1,0 +1,5 @@
+type ValueFn<Datum, Result> = (datum: Datum, index: int) => Result
+interface Line<Datum> { (data: Iterable<Datum>): string | null }
+declare function attr<Datum>(value: ValueFn<Datum[], string | null>): void
+declare const line: Line<int>
+attr(line)

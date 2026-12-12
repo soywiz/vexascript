@@ -1,0 +1,12 @@
+class Counter(var stored: int) {
+  get value(): int {
+    return stored
+  }
+  set value(next: int) {
+    stored = next
+  }
+  fun bump(): int {
+    value += 1i
+    return value
+  }
+}

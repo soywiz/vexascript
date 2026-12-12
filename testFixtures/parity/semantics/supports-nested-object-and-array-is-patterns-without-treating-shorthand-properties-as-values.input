@@ -1,0 +1,9 @@
+type Event =
+  | { payload: { kind: "data", values: [int, int] } }
+  | { payload: { kind: "error", message: string } }
+fun inspect(event: Event): number {
+  return match {
+    event is { payload: { kind: "data", values } } -> event.payload.values[0i]
+    else -> event.payload.message.length
+  }
+}

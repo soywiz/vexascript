@@ -1,0 +1,20 @@
+namespace util {
+  export type Mask<Keys extends PropertyKey> = { [K in Keys]?: true }
+  export type Flatten<T> = { [K in keyof T]: T[K] }
+  export type Writeable<T> = { -readonly [P in keyof T]: T[P] }
+}
+type Optional<T> = { value: T }
+type RequiredValue<T> = { required: T }
+interface Box<Shape extends object> {
+  shape: Shape
+  pick<M extends util.Mask<keyof Shape>>(mask: M & Record<Exclude<keyof M, keyof Shape>, never>): Box<util.Flatten<Pick<Shape, Extract<keyof Shape, keyof M>>>>
+  partial(): Box<{ -readonly [K in keyof Shape]: Optional<Shape[K]> }>
+  required<M extends util.Mask<keyof Shape>>(mask: M): Box<{ -readonly [K in keyof Shape]: K extends keyof M ? RequiredValue<Shape[K]> : Shape[K] }>
+}
+declare const source: Box<util.Writeable<{ id: string, name: string }>>
+const picked = source.pick({ id: true })
+const partial = source.partial()
+const patch = partial.required({ id: true })
+const pickedId: string = picked.shape.id
+const partialId: Optional<string> = partial.shape.id
+const patchId: RequiredValue<Optional<string>> = patch.shape.id

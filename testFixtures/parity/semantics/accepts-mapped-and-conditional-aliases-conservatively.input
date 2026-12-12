@@ -1,0 +1,4 @@
+type Optional<T> = { [K in keyof T]?: T[K] }
+type Element<T> = T extends (infer U)[] ? U : T
+let optional: Optional<{ name: string }> = { name: "Ada" }
+let element: Element<string[]> = "Ada"

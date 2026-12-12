@@ -1,0 +1,8 @@
+class View(var x: number)
+val view = View(1)
+val ref = view::x
+val refName: string = ref.name
+val refValue: number = ref.value
+ref.value = 2
+var x by ref
+val result = x

@@ -1,0 +1,8 @@
+sync fun * produce() {
+  yield 42i
+}
+sync fun consume() {
+  for (v in produce()) {
+    val n: int = v
+  }
+}

@@ -1,0 +1,15 @@
+type Packet = ["ok", int] | ["ok", int, int] | ["error", string]
+fun inspect(packet: Packet): string {
+  return match (packet) {
+    ["ok", ...] -> {
+      const tag: "ok" = packet[0]
+      const value: int = packet[1]
+      value.toString()
+    }
+    else -> {
+      const tag: "error" = packet[0]
+      const message: string = packet[1]
+      message
+    }
+  }
+}

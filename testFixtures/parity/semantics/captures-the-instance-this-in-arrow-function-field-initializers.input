@@ -1,0 +1,9 @@
+class Input {
+  private held = new Set<string>()
+  private pressed = new Set<string>()
+
+  private readonly onKeyDown = (code: string): void => {
+    if (!this.held.has(code)) this.pressed.add(code)
+    this.held.add(code)
+  }
+}

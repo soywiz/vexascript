@@ -1,0 +1,5 @@
+fun demo() {
+  val test: int = 10i
+  val result = BigInt(test)
+  return result
+}

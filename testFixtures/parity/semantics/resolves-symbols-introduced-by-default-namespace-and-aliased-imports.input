@@ -1,0 +1,8 @@
+import React from "react"
+import * as fs from "fs"
+import { Point as LocalPoint } from "./a"
+fun demo() {
+  React
+  fs
+  return new LocalPoint()
+}

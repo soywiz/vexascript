@@ -1,0 +1,9 @@
+interface Sheet { source: string }
+interface ResponseLike { ok: boolean }
+declare const sheetPromise: Promise<Sheet>
+declare const responsePromise: Promise<ResponseLike>
+async fun load(): Promise<void> {
+  const [sheet, response] = await Promise.all([sheetPromise, responsePromise])
+  const source: string = sheet.source
+  const ok: boolean = response.ok
+}

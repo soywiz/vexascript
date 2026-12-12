@@ -1,0 +1,6 @@
+class Bag
+fun Bag.operator[](index: int): string => "item"
+fun Bag.operator[]=(value: string, index: int): void { }
+val bag = Bag()
+val item = bag[0i]
+bag[1i] = "next"

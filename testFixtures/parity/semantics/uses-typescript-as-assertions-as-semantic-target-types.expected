@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type assertion from 'boolean' to 'string' may be unsafe because neither type is assignable to the other",
+    "line": 2,
+    "column": 21
+  }
+]

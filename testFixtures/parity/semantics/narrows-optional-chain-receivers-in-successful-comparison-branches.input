@@ -1,0 +1,13 @@
+interface Context {
+  state: string
+  resume(): Promise<void>
+}
+class AudioService {
+  private static context: Context | null = null
+
+  static install(): void {
+    const unlock = (): void => {
+      if (this.context?.state === "suspended") void this.context.resume()
+    }
+  }
+}

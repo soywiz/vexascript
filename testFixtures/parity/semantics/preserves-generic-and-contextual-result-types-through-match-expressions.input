@@ -1,0 +1,14 @@
+interface Choice { value: string }
+fun <T> choose(flag: boolean, left: T, right: T): T {
+  return match {
+    flag -> left
+    else -> right
+  }
+}
+fun makeChoice(flag: boolean): Choice {
+  return match {
+    flag -> ({ value: "left" })
+    else -> ({ value: "right" })
+  }
+}
+const selected: int = choose(true, 1i, 2i)

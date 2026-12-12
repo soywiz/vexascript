@@ -1,0 +1,6 @@
+fun normalize(value: string | undefined): string {
+  return match {
+    value === undefined -> "missing"
+    else -> value.trim()
+  }
+}

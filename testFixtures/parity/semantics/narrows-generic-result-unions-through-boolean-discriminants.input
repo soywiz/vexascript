@@ -1,0 +1,12 @@
+interface Failure<T> { issues: T[] }
+type Result<T> =
+  | { success: true, data: T, error?: never }
+  | { success: false, data?: never, error: Failure<T> }
+declare fun parse<T>(): Result<T>
+fun firstIssue(): string {
+  const result = parse<string>()
+  if (result.success) {
+    return result.data
+  }
+  return result.error.issues[0]
+}

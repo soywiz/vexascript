@@ -1,0 +1,2 @@
+type Json = string | Json[]
+const value: Json = "ok"

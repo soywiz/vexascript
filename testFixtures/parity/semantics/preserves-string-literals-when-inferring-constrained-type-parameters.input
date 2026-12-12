@@ -1,0 +1,7 @@
+interface Events {
+  scoreAdded: { points: number }
+}
+class EventBus {
+  emit<K extends keyof Events>(event: K, payload: Events[K]): void {}
+}
+EventBus().emit("scoreAdded", { points: 200 })

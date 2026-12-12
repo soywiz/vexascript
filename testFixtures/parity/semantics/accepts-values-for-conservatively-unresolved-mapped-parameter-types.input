@@ -1,0 +1,2 @@
+declare fun acceptOptions(options?: string | { [P in keyof unknown]?: unknown }): void
+acceptOptions({ message: "Expected an even number" })

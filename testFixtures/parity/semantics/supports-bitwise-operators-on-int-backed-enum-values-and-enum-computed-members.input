@@ -1,0 +1,11 @@
+enum Demo { HELLO = 1i, WORLD = 2i }
+enum FileAccess {
+  None,
+  Read = 1i << 1i,
+  Write = 1i << 2i,
+  ReadWrite = Read | Write,
+  G = int("123".length),
+}
+let combined = Demo.HELLO | Demo.WORLD
+let reverseLookup = FileAccess[FileAccess.ReadWrite]
+let computedReverseLookup = FileAccess[FileAccess.G]

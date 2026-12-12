@@ -1,0 +1,1 @@
+const values = Promise.all([Promise.resolve(1i), Promise.resolve(2i)])

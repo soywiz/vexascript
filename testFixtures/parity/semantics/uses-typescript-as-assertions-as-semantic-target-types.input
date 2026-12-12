@@ -1,0 +1,3 @@
+let unknownValue: unknown = "Ada"
+let name: string = unknownValue as string
+let unsafe = true as string

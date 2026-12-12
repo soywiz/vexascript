@@ -50,6 +50,8 @@ The shared lexer corpus contains 58 inputs with exact token streams or lexical e
 
 The shared parser corpus contains 225 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
+The standalone semantic corpus contains 212 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
+
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
 The [local timing report](compilation-timings.md) compares TypeScript and Go side by side with `--transpile-only` and with VexaScript checks enabled. The checked compiler uses a VexaScript entrypoint importing the TypeScript compiler sources. A diagnostic count marks a timed rejection before emission. CI publishes this table in the job summary and the `self-host-timings` artifact. The Collections and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte across implementations and modes. The self-hosting section reports the fixed-point checks separately.

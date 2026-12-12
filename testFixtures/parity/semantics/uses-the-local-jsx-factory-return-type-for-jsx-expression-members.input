@@ -1,0 +1,8 @@
+fun h(type: any, props: any, ...children: any[]) {
+  return { type, props, children }
+}
+const view = <section class="card"><span /></section>
+const fragment = <><span /></>
+const className = view.props.class
+const childType = view.children[0].type
+const fragmentType = fragment.type

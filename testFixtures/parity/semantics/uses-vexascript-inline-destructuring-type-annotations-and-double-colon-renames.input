@@ -1,0 +1,4 @@
+function Page({ name : string, title :: displayTitle : string }) {
+  let label = name + displayTitle
+  return label
+}

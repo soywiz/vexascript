@@ -1,0 +1,7 @@
+type Result = { kind: "ok", value: int } | { kind: "error", message: string }
+fun describe(result: Result): string {
+  return match (result) {
+    when { kind: "ok" }: result.value.toString()
+    else -> result.message
+  }
+}

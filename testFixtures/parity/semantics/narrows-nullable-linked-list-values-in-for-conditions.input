@@ -1,0 +1,17 @@
+interface Fixture {
+  GetNext(): Fixture | null
+  GetShape(): string
+}
+interface Body {
+  GetNext(): Body | null
+  GetFixtureList(): Fixture | null
+}
+declare function GetBodyList(): Body | null
+
+fun render(): void {
+  for (let body = GetBodyList(); body; body = body.GetNext()) {
+    for (let fixture = body.GetFixtureList(); fixture; fixture = fixture.GetNext()) {
+      const shape = fixture.GetShape()
+    }
+  }
+}

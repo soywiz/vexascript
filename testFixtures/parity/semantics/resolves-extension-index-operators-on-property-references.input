@@ -1,0 +1,7 @@
+class View(var x: number)
+class TweenTarget(val property: Property<number>, val src: number, val dst: number)
+fun Property<number>.operator[](src: number, dst: number): TweenTarget => TweenTarget(this, src, dst)
+fun tween(target: TweenTarget, time: number): void { }
+val view = View(1)
+val target = view::x[0, 100]
+tween(view::x[0, 100], time: 1)

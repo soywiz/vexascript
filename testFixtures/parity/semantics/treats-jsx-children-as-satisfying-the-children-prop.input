@@ -1,0 +1,5 @@
+fun MyButton({ children: unknown }) {
+  return <button>{children}</button>
+}
+
+const html = <MyButton>hello</MyButton>

@@ -1,0 +1,4 @@
+console.log(match (["test", 2, 3]) {
+  [string, val value: number, 3] -> value
+  else -> 0
+})

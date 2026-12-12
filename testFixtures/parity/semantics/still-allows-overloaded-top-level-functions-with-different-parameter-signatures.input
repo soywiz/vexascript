@@ -1,0 +1,4 @@
+fun describe(value: int): string { return "int" }
+fun describe(value: string): string { return value }
+let a = describe(1i)
+let b = describe("ok")

@@ -1,0 +1,9 @@
+declare function use(value: int): void
+class Box { value(): int { return 1i } }
+sync fun fetchValue(): int { return 1i }
+sync fun fetchBox(): Box { return Box() }
+sync fun main(): void {
+  use(fetchValue())
+  use(fetchValue() + 1i)
+  use(fetchBox().value())
+}

@@ -1,0 +1,12 @@
+class Shape {}
+class PolygonShape extends Shape {
+  vertices: number[] = []
+}
+
+fun render(shape: Shape, tag: string | null): void {
+  while (true) {
+    if (!(shape instanceof PolygonShape) || !tag) continue
+    shape.vertices.push(tag.length)
+    break
+  }
+}

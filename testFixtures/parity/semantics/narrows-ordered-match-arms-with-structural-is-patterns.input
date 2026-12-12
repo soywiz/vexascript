@@ -1,0 +1,11 @@
+type Result =
+  | { kind: "ok", value: int }
+  | { kind: "error", message: string }
+  | { kind: "pending", progress: number }
+fun describe(result: Result): string {
+  return match {
+    result is { kind: "ok" } -> result.value.toString()
+    result is { kind: "error" } -> result.message
+    else -> result.progress.toString()
+  }
+}

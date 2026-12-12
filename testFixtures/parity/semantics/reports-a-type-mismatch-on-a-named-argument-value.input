@@ -1,0 +1,2 @@
+fun connect(host: string, port: number) {}
+connect(host: "localhost", port: "nope")

@@ -1,0 +1,6 @@
+class Counter(var value: int)
+fun <T> T.applyWithValue(block: T.(amount: int) -> void): T {
+  block(this, 10i)
+  return this
+}
+Counter(1i).applyWithValue { value += it * 2i }

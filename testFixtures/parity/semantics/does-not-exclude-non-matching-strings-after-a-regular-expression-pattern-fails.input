@@ -1,0 +1,9 @@
+fun inspect(value: string | int): string {
+  return match (value) {
+    /^ok$/ -> value.toString()
+    else -> {
+      const incorrectlyNarrowed: int = value
+      incorrectlyNarrowed.toString()
+    }
+  }
+}

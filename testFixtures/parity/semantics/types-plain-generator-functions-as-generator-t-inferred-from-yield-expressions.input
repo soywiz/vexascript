@@ -1,0 +1,4 @@
+fun * values() {
+  yield "hello"
+}
+val ok: Generator<string> = values()

@@ -1,0 +1,6 @@
+type Extension = { extension: Extension } | readonly Extension[]
+declare class StateField<T> { readonly extension: Extension }
+interface Config { extensions?: Extension }
+declare function create(config: Config): void
+declare const field: StateField<number>
+create({ extensions: [field] })

@@ -1,0 +1,5 @@
+const xs = [1, 2, 3, 4]
+xs.filter(it => it % 2 == 0)
+xs.find(it => it % 2 == 0)
+xs.every(it => it < 10)
+xs.reduce((acc: number, value: number) => acc + value, 0)

@@ -1,0 +1,2 @@
+import { milliseconds } from "./duration"
+val duration = 10.milliseconds

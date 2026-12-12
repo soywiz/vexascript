@@ -1,3 +1,4 @@
+import { readSemanticFixtureSource } from "../test/semanticFixtures";
 import { InterfaceStatement, NamespaceStatement, NodeKind } from "compiler/ast/ast";
 import { describe, expect, it } from "../test/expect";
 import { Parser, parseFile } from "compiler/parser/parser";
@@ -64,8 +65,8 @@ describe("Analysis", () => {
     expect(unusedPropsReads).toBe(0);
   });
 
-  it("types VexaScript character literals as int", () => {
-    const ast = parseFile(tokenizeReader("val code: int = #'a'"));
+  it("types VexaScript character literals as int", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("types-vexascript-character-literals-as-int")));
     const analysis = new Analysis(ast);
     const initializer = (ast.body[0] as VarStatement).initializer!;
 
@@ -73,8 +74,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("types VexaScript single-quoted literals as string", () => {
-    const ast = parseFile(tokenizeReader("val text: string = 'a'"));
+  it("types VexaScript single-quoted literals as string", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("types-vexascript-single-quoted-literals-as-string")));
     const analysis = new Analysis(ast);
     const initializer = (ast.body[0] as VarStatement).initializer!;
 
@@ -91,8 +92,8 @@ describe("Analysis", () => {
     expect(phases).toEqual(["binding", "type-checking"]);
   });
 
-  it("terminates recursive type-alias expansion", () => {
-    const ast = parseFile(tokenizeReader(`type Json = string | Json[]\nconst value: Json = "ok"`));
+  it("terminates recursive type-alias expansion", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("terminates-recursive-type-alias-expansion")));
     const analysis = new Analysis(ast);
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
@@ -236,12 +237,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Expected at most 1 argument(s), but got 2");
   });
 
-  it("accepts zero-argument annotations without parentheses", () => {
-    const source = dedent`
-      annotation DemoAnnotation
-      @DemoAnnotation
-      fun demo() {}
-    `;
+  it("accepts zero-argument annotations without parentheses", async () => {
+    const source = await readSemanticFixtureSource("accepts-zero-argument-annotations-without-parentheses");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
@@ -269,11 +266,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("does not treat an undefined-valued parameter as optional", () => {
-    const source = dedent`
-      declare function invoke(input: undefined): void
-      invoke()
-    `;
+  it("does not treat an undefined-valued parameter as optional", async () => {
+    const source = await readSemanticFixtureSource("does-not-treat-an-undefined-valued-parameter-as-optional");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
@@ -322,24 +316,16 @@ describe("Analysis", () => {
     expect(usage?.symbol).toBe(declaration?.symbol);
   });
 
-  it("accepts named arguments in annotation applications", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      @Range(min: 0.1, max: 10.0)
-      fun demo() {}
-    `;
+  it("accepts named arguments in annotation applications", async () => {
+    const source = await readSemanticFixtureSource("accepts-named-arguments-in-annotation-applications");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("accepts named arguments out of declaration order", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      @Range(max: 10.0, min: 0.1)
-      fun demo() {}
-    `;
+  it("accepts named arguments out of declaration order", async () => {
+    const source = await readSemanticFixtureSource("accepts-named-arguments-out-of-declaration-order");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
@@ -386,12 +372,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Duplicate named argument 'min'");
   });
 
-  it("accepts mixed positional then named annotation arguments", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      @Range(0.1, max: 10.0)
-      fun demo() {}
-    `;
+  it("accepts mixed positional then named annotation arguments", async () => {
+    const source = await readSemanticFixtureSource("accepts-mixed-positional-then-named-annotation-arguments");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
@@ -514,17 +496,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("prefers an interface's own method over an inherited broader signature", () => {
-    const source = dedent`
-      interface Element {}
-      interface HTMLElement extends Element { dataset: string }
-      interface ParentDocument { getElementById(id: string): Element | null }
-      interface Document extends ParentDocument { getElementById(id: string): HTMLElement | null }
-      declare const document: Document
-
-      const root = document.getElementById("app")
-      root?.dataset
-    `;
+  it("prefers an interface's own method over an inherited broader signature", async () => {
+    const source = await readSemanticFixtureSource("prefers-an-interface-s-own-method-over-an-inherited-broader-signature");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -625,14 +598,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("prefers non-type-predicate array overloads for boolean callbacks", () => {
-    const source = dedent`
-      const xs = [1, 2, 3, 4]
-      xs.filter(it => it % 2 == 0)
-      xs.find(it => it % 2 == 0)
-      xs.every(it => it < 10)
-      xs.reduce((acc: number, value: number) => acc + value, 0)
-    `;
+  it("prefers non-type-predicate array overloads for boolean callbacks", async () => {
+    const source = await readSemanticFixtureSource("prefers-non-type-predicate-array-overloads-for-boolean-callbacks");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
@@ -669,9 +636,8 @@ describe("Analysis", () => {
     expect(visible).toContain("top");
   });
 
-  it("erases TypeScript this parameters from callable signatures", () => {
-    const ast = parseFile(tokenizeReader(`function bind(this: Loader, id: string): string { return id }
-let after = bind`));
+  it("erases TypeScript this parameters from callable signatures", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("erases-typescript-this-parameters-from-callable-signatures")));
     const analysis = new Analysis(ast);
     const symbols = new Map(analysis.getVisibleSymbolsAt(1, 4).map((symbol) => [symbol.name, symbol]));
 
@@ -779,14 +745,8 @@ let after = bind`));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("treats ambient callable interfaces as invocable values", () => {
-    const source = dedent`
-      fun demo() {
-        val test: int = 10i
-        val result = BigInt(test)
-        return result
-      }
-    `;
+  it("treats ambient callable interfaces as invocable values", async () => {
+    const source = await readSemanticFixtureSource("treats-ambient-callable-interfaces-as-invocable-values");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const symbols = new Map(analysis.getVisibleSymbolsAt(3, 15).map((symbol) => [symbol.name, symbol]));
@@ -896,15 +856,8 @@ let after = bind`));
   });
 
   describe("unary operator overloads", () => {
-    it("resolves unary - on a class with a 0-param operator- method", () => {
-      const source = dedent`
-        class Point(val x: number, val y: number) {
-          operator-(): Point => Point(-x, -y)
-        }
-        val p = Point(1, 2)
-        val neg = -p
-
-`;
+    it("resolves unary - on a class with a 0-param operator- method", async () => {
+      const source = await readSemanticFixtureSource("resolves-unary-on-a-class-with-a-0-param-operator-method");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -928,33 +881,24 @@ let after = bind`));
       expect(messages).toContain("Unary operator '-' is not defined for type 'Point'");
     });
 
-    it("resolves unary + on a class with a 0-param operator+ method", () => {
-      const source = dedent`
-        class Vec(val x: number) {
-          operator+(): Vec => this
-        }
-        val v = Vec(3)
-        val pos = +v
-
-`;
+    it("resolves unary + on a class with a 0-param operator+ method", async () => {
+      const source = await readSemanticFixtureSource("resolves-unary-on-a-class-with-a-0-param-operator-method-2");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
       expect(messages.filter((m) => m.includes("Unary operator"))).toEqual([]);
     });
 
-    it("does not report an error for unary - on int", () => {
-      const source = "val n: int = 5\nval neg = -n\n";
+    it("does not report an error for unary - on int", async () => {
+      const source = await readSemanticFixtureSource("does-not-report-an-error-for-unary-on-int");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
       expect(messages.filter((m) => m.includes("Unary operator"))).toEqual([]);
     });
 
-    it("preserves bigint typing through unary minus regardless of literal size", () => {
-      const source = `val negative = -999999999999999999999999999999999999n
-val total = negative + (-4294967297n)
-`;
+    it("preserves bigint typing through unary minus regardless of literal size", async () => {
+      const source = await readSemanticFixtureSource("preserves-bigint-typing-through-unary-minus-regardless-of-literal-size");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -965,18 +909,8 @@ val total = negative + (-4294967297n)
       expect(expressionTypes.get(total)).toEqual(builtinType("bigint"));
     });
 
-    it("a class can have both unary operator- and binary operator- independently", () => {
-      const source = dedent`
-        class Point(val x: number, val y: number) {
-          operator-(): Point => Point(-x, -y)
-          operator-(other: Point): Point => Point(x - other.x, y - other.y)
-        }
-        val p = Point(1, 2)
-        val q = Point(3, 4)
-        val neg = -p
-        val diff = p - q
-
-`;
+    it("a class can have both unary operator- and binary operator- independently", async () => {
+      const source = await readSemanticFixtureSource("a-class-can-have-both-unary-operator-and-binary-operator-independently");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1075,17 +1009,8 @@ val total = negative + (-4294967297n)
   });
 
   describe("index operator overloads", () => {
-    it("resolves class index getter and setter operator overloads", () => {
-      const source = dedent`
-        class Bag {
-          operator[](index: int): string => "item"
-          operator[]=(value: string, index: int): void { }
-        }
-        val bag = Bag()
-        val item = bag[0i]
-        bag[1i] = "next"
-
-`;
+    it("resolves class index getter and setter operator overloads", async () => {
+      const source = await readSemanticFixtureSource("resolves-class-index-getter-and-setter-operator-overloads");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1096,16 +1021,8 @@ val total = negative + (-4294967297n)
       expect(itemType ? typeToString(itemType) : "unknown").toBe("string");
     });
 
-    it("resolves extension index getter and setter operator overloads", () => {
-      const source = dedent`
-        class Bag
-        fun Bag.operator[](index: int): string => "item"
-        fun Bag.operator[]=(value: string, index: int): void { }
-        val bag = Bag()
-        val item = bag[0i]
-        bag[1i] = "next"
-
-`;
+    it("resolves extension index getter and setter operator overloads", async () => {
+      const source = await readSemanticFixtureSource("resolves-extension-index-getter-and-setter-operator-overloads");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1116,17 +1033,8 @@ val total = negative + (-4294967297n)
       expect(itemType ? typeToString(itemType) : "unknown").toBe("string");
     });
 
-    it("resolves fixed-arity multidimensional index operator overloads", () => {
-      const source = dedent`
-        class Grid {
-          operator[](x: int, y: int): string => "cell"
-          operator[]=(value: string, x: int, y: int): void { }
-        }
-        val grid = Grid()
-        val item = grid[1i, 2i]
-        grid[1i, 2i] = "next"
-
-`;
+    it("resolves fixed-arity multidimensional index operator overloads", async () => {
+      const source = await readSemanticFixtureSource("resolves-fixed-arity-multidimensional-index-operator-overloads");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1137,17 +1045,8 @@ val total = negative + (-4294967297n)
       expect(itemType ? typeToString(itemType) : "unknown").toBe("string");
     });
 
-    it("resolves rest-parameter multidimensional index operator overloads", () => {
-      const source = dedent`
-        class MultiArray {
-          operator[](...dimensions: int[]): string => "cell"
-          operator[]=(value: string, ...dimensions: int[]): void { }
-        }
-        val array = MultiArray()
-        val item = array[1i, 2i, 3i]
-        array[1i, 2i, 3i] = "next"
-
-`;
+    it("resolves rest-parameter multidimensional index operator overloads", async () => {
+      const source = await readSemanticFixtureSource("resolves-rest-parameter-multidimensional-index-operator-overloads");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1158,17 +1057,8 @@ val total = negative + (-4294967297n)
       expect(itemType ? typeToString(itemType) : "unknown").toBe("string");
     });
 
-    it("substitutes generic class type arguments in index operator overloads", () => {
-      const source = dedent`
-        class Array2<T>(val fallback: T) {
-          operator[](x: int, y: int): T => fallback
-          operator[]=(value: T, x: int, y: int): void { }
-        }
-        val array = Array2<string>("seed")
-        val item = array[1i, 2i]
-        array[1i, 2i] = "next"
-
-`;
+    it("substitutes generic class type arguments in index operator overloads", async () => {
+      const source = await readSemanticFixtureSource("substitutes-generic-class-type-arguments-in-index-operator-overloads");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1200,18 +1090,8 @@ val total = negative + (-4294967297n)
   });
 
   describe("property reference expressions", () => {
-    it("types property references as Property<T> and accepts them as delegated variables", () => {
-      const source = dedent`
-        class View(var x: number)
-        val view = View(1)
-        val ref = view::x
-        val refName: string = ref.name
-        val refValue: number = ref.value
-        ref.value = 2
-        var x by ref
-        val result = x
-
-`;
+    it("types property references as Property<T> and accepts them as delegated variables", async () => {
+      const source = await readSemanticFixtureSource("types-property-references-as-property-t-and-accepts-them-as-delegated-variables");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1227,17 +1107,8 @@ val total = negative + (-4294967297n)
       expect(symbols.get("result")?.valueType).toBe("number");
     });
 
-    it("resolves extension index operators on property references", () => {
-      const source = dedent`
-        class View(var x: number)
-        class TweenTarget(val property: Property<number>, val src: number, val dst: number)
-        fun Property<number>.operator[](src: number, dst: number): TweenTarget => TweenTarget(this, src, dst)
-        fun tween(target: TweenTarget, time: number): void { }
-        val view = View(1)
-        val target = view::x[0, 100]
-        tween(view::x[0, 100], time: 1)
-
-`;
+    it("resolves extension index operators on property references", async () => {
+      const source = await readSemanticFixtureSource("resolves-extension-index-operators-on-property-references");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1292,16 +1163,8 @@ val total = negative + (-4294967297n)
       expect(messages).toContain("Operator '+' must declare at most one parameter");
     });
 
-    it("allows operator+ and operator- with 0 or 1 parameters", () => {
-      const source = dedent`
-        class Num(val x: number) {
-          operator+(): Num => this
-          operator-(): Num => Num(-x)
-          operator+(other: Num): Num => Num(x + other.x)
-          operator-(other: Num): Num => Num(x - other.x)
-        }
-
-`;
+    it("allows operator+ and operator- with 0 or 1 parameters", async () => {
+      const source = await readSemanticFixtureSource("allows-operator-and-operator-with-0-or-1-parameters");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1515,45 +1378,21 @@ val total = negative + (-4294967297n)
     expect(mismatches[0]).toContain("string");
   });
 
-  it("infers string yields through template interpolation in sync generators", () => {
-    const source = dedent`
-      sync fun * demo() {
-        for (n in 0 ..< 3) {
-          yield \`\${n}\`
-        }
-      }
-      sync fun sample() {
-        val res = demo()
-        res
-      }
-    `;
+  it("infers string yields through template interpolation in sync generators", async () => {
+    const source = await readSemanticFixtureSource("infers-string-yields-through-template-interpolation-in-sync-generators");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(analysis.getVisibleSymbolsAt(7, 8).find((symbol) => symbol.name === "res")?.valueType).toBe("AsyncGenerator<string>");
   });
 
-  it("types plain generator functions as Generator<T> inferred from yield expressions", () => {
-    const source = dedent`
-      fun * values() {
-        yield "hello"
-      }
-      val ok: Generator<string> = values()
-    `;
+  it("types plain generator functions as Generator<T> inferred from yield expressions", async () => {
+    const source = await readSemanticFixtureSource("types-plain-generator-functions-as-generator-t-inferred-from-yield-expressions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves the element type of AsyncGenerator in for-in loops", () => {
-    const source = dedent`
-      sync fun * produce() {
-        yield 42i
-      }
-      sync fun consume() {
-        for (v in produce()) {
-          val n: int = v
-        }
-      }
-    `;
+  it("resolves the element type of AsyncGenerator in for-in loops", async () => {
+    const source = await readSemanticFixtureSource("resolves-the-element-type-of-asyncgenerator-in-for-in-loops");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
@@ -1621,8 +1460,8 @@ val total = negative + (-4294967297n)
     expect(messages.filter((message) => message === goMessage)).toHaveLength(3);
   });
 
-  it("uses the final comma expression operand as the expression type", () => {
-    const ast = parseFile(tokenizeReader("let value: string = (1, \"ok\")"));
+  it("uses the final comma expression operand as the expression type", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("uses-the-final-comma-expression-operand-as-the-expression-type")));
     const analysis = new Analysis(ast);
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
@@ -1669,35 +1508,15 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves chained indexed access types after typeof queries", () => {
-    const validSource = dedent`
-      const directions = [
-        ["ArrowUp", "up"],
-        ["ArrowDown", "down"],
-      ] as const
-      fun label(direction: typeof directions[number][1]): string {
-        return direction
-      }
-      label("up")
-      label("down")
-    `;
+  it("resolves chained indexed access types after typeof queries", async () => {
+    const validSource = await readSemanticFixtureSource("resolves-chained-indexed-access-types-after-typeof-queries");
     const analysis = new Analysis(parseFile(tokenizeReader(validSource)));
     expect(analysis.getIssues()).toEqual([]);
     expect(typeToString(analysis.getTopLevelSymbolType("label")!)).toEqual('(direction: "up" | "down") => string');
   });
 
-  it("captures the instance this in arrow function field initializers", () => {
-    const source = dedent`
-      class Input {
-        private held = new Set<string>()
-        private pressed = new Set<string>()
-
-        private readonly onKeyDown = (code: string): void => {
-          if (!this.held.has(code)) this.pressed.add(code)
-          this.held.add(code)
-        }
-      }
-    `;
+  it("captures the instance this in arrow function field initializers", async () => {
+    const source = await readSemanticFixtureSource("captures-the-instance-this-in-arrow-function-field-initializers");
 
     expect(new Analysis(parseFile(tokenizeReader(source))).getIssues()).toEqual([]);
   });
@@ -1811,49 +1630,16 @@ let bad = "Ada" satisfies number
     expect(messages.filter((message) => message === "Illegal 'break' statement outside of a loop or switch")).toHaveLength(1);
   });
 
-  it("type-checks control-flow expressions with the enclosing function and loop context", () => {
-    const source = dedent`
-      fun ensure(value: string | undefined) {
-        value || throw "Not found"
-      }
-      fun pick(flag: boolean): int {
-        return if (flag) 1i else throw "No value"
-      }
-      fun early(flag: boolean): int {
-        flag || return 0i
-        return 1i
-      }
-      fun scan(values: int[]) {
-        for (val value of values) {
-          value > 0i || continue
-          value < 10i || break
-        }
-      }
-    `;
+  it("type-checks control-flow expressions with the enclosing function and loop context", async () => {
+    const source = await readSemanticFixtureSource("type-checks-control-flow-expressions-with-the-enclosing-function-and-loop-context");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("infers reachable operand values for logical control-flow expressions", () => {
-    const source = dedent`
-      fun lookup<T>(array: (T | undefined)[], index: int): T {
-        val result = array[index] || throw Error("Not found")
-        return result
-      }
-      fun early(value: string | undefined): string {
-        val result = value || return "fallback"
-        return result
-      }
-      fun scan<T>(array: T?[]) {
-        for (item of array) {
-          val continued: T = item ?? continue
-          val broken: T = item ?? break
-          continued
-        }
-      }
-    `;
+  it("infers reachable operand values for logical control-flow expressions", async () => {
+    const source = await readSemanticFixtureSource("infers-reachable-operand-values-for-logical-control-flow-expressions");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -1900,24 +1686,8 @@ let bad = "Ada" satisfies number
     expect(typeOf("undefinedBranch")).toBe("undefined");
   });
 
-  it("propagates logical guard narrowings after normal completion", () => {
-    const source = dedent`
-      fun use(value: string | undefined, nested: { name: string } | undefined, payload: { name: string | undefined }): int {
-        value || throw Error("missing")
-        val length: int = int(value.length)
-        nested ?? return 0i
-        val nestedLength: int = int(nested.name.length)
-        payload.name ?? throw Error("missing name")
-        val memberLength: int = int(payload.name.length)
-        return length + nestedLength + memberLength
-      }
-      fun scan(values: (string | undefined)[]) {
-        for (value of values) {
-          value ?? continue
-          val length: int = int(value.length)
-        }
-      }
-    `;
+  it("propagates logical guard narrowings after normal completion", async () => {
+    const source = await readSemanticFixtureSource("propagates-logical-guard-narrowings-after-normal-completion");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -2062,31 +1832,16 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("allows empty returns in functions whose return type is inferred", () => {
-    const source = dedent`
-      function stopEarly(flag: boolean) {
-        if (flag) return
-        console.log("continue")
-      }
-    `;
+  it("allows empty returns in functions whose return type is inferred", async () => {
+    const source = await readSemanticFixtureSource("allows-empty-returns-in-functions-whose-return-type-is-inferred");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("propagates optional access through the remainder of a member chain", () => {
-    const source = dedent`
-      interface Rect { width: number }
-      interface ElementRef {
-        current: { getBoundingClientRect(): Rect } | null
-      }
-      declare const elementRef: ElementRef
-
-      function measure() {
-        return elementRef.current?.getBoundingClientRect().width ?? 0
-      }
-    `;
+  it("propagates optional access through the remainder of a member chain", async () => {
+    const source = await readSemanticFixtureSource("propagates-optional-access-through-the-remainder-of-a-member-chain");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -2170,14 +1925,8 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("infers Promise return types from async function returns", () => {
-    const source = dedent`
-      async function inferred(flag: boolean) {
-        if (flag) return 10i
-        return 20i
-      }
-      let expectsPromise: (flag: boolean) => Promise<int> = inferred
-    `;
+  it("infers Promise return types from async function returns", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-return-types-from-async-function-returns");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -2231,12 +1980,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("infers Promise executor types for new expressions with trailing lambdas", () => {
-    const source = dedent`
-      let promise = new Promise { resolve, reject ->
-        resolve(123i)
-      }
-    `;
+  it("infers Promise executor types for new expressions with trailing lambdas", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-executor-types-for-new-expressions-with-trailing-lambdas");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2244,44 +1989,30 @@ let bad = "Ada" satisfies number
   });
 
 
-  it("resolves Promise.resolve(value) to Promise<T> matching the argument type", () => {
-    const source = dedent`
-      let p: Promise<int> = Promise.resolve(10i)
-    `;
+  it("resolves Promise.resolve(value) to Promise<T> matching the argument type", async () => {
+    const source = await readSemanticFixtureSource("resolves-promise-resolve-value-to-promise-t-matching-the-argument-type");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("recursively unwraps nested Promise values in Promise.resolve", () => {
-    const source = dedent`
-      const value = Promise.resolve(Promise.resolve(10i))
-    `;
+  it("recursively unwraps nested Promise values in Promise.resolve", async () => {
+    const source = await readSemanticFixtureSource("recursively-unwraps-nested-promise-values-in-promise-resolve");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("value")?.valueType).toBe("Promise<int>");
   });
 
-  it("recursively unwraps awaitable values in sync functions", () => {
-    const source = dedent`
-      declare fun read(): PromiseLike<Promise<string>>
-      sync fun main() {
-        val contents = read()
-      }
-    `;
+  it("recursively unwraps awaitable values in sync functions", async () => {
+    const source = await readSemanticFixtureSource("recursively-unwraps-awaitable-values-in-sync-functions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 2, 10).get("contents")?.valueType).toBe("string");
   });
 
-  it("auto-awaits Promise unions in sync functions", () => {
-    const source = dedent`
-      declare fun pending(): Promise<int> | Promise<string>
-      sync fun main() {
-        val value = pending()
-      }
-    `;
+  it("auto-awaits Promise unions in sync functions", async () => {
+    const source = await readSemanticFixtureSource("auto-awaits-promise-unions-in-sync-functions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2332,56 +2063,22 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("preserves nullish narrowing in match fallback arms", () => {
-    const source = dedent`
-      fun normalize(value: string | undefined): string {
-        return match {
-          value === undefined -> "missing"
-          else -> value.trim()
-        }
-      }
-    `;
+  it("preserves nullish narrowing in match fallback arms", async () => {
+    const source = await readSemanticFixtureSource("preserves-nullish-narrowing-in-match-fallback-arms");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("preserves generic and contextual result types through match expressions", () => {
-    const source = dedent`
-      interface Choice { value: string }
-      fun <T> choose(flag: boolean, left: T, right: T): T {
-        return match {
-          flag -> left
-          else -> right
-        }
-      }
-      fun makeChoice(flag: boolean): Choice {
-        return match {
-          flag -> ({ value: "left" })
-          else -> ({ value: "right" })
-        }
-      }
-      const selected: int = choose(true, 1i, 2i)
-    `;
+  it("preserves generic and contextual result types through match expressions", async () => {
+    const source = await readSemanticFixtureSource("preserves-generic-and-contextual-result-types-through-match-expressions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("infers match result unions and includes undefined without a fallback", () => {
-    const source = dedent`
-      const flag: boolean = true
-      const union = match {
-        flag -> 1i
-        else -> "fallback"
-      }
-      const optional = match {
-        flag -> 1i
-      }
-      const fallbackOnly = match {
-        default -> 2i
-      }
-    `;
+  it("infers match result unions and includes undefined without a fallback", async () => {
+    const source = await readSemanticFixtureSource("infers-match-result-unions-and-includes-undefined-without-a-fallback");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const union = (ast.body[1] as VarStatement).initializer!;
@@ -2394,20 +2091,8 @@ let bad = "Ada" satisfies number
     expect(typeToString(analysis.getExpressionTypes().get(fallbackOnly)!)).toBe("int");
   });
 
-  it("narrows ordered match arms with structural is patterns", () => {
-    const source = dedent`
-      type Result =
-        | { kind: "ok", value: int }
-        | { kind: "error", message: string }
-        | { kind: "pending", progress: number }
-      fun describe(result: Result): string {
-        return match {
-          result is { kind: "ok" } -> result.value.toString()
-          result is { kind: "error" } -> result.message
-          else -> result.progress.toString()
-        }
-      }
-    `;
+  it("narrows ordered match arms with structural is patterns", async () => {
+    const source = await readSemanticFixtureSource("narrows-ordered-match-arms-with-structural-is-patterns");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2429,20 +2114,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getHoverAt(marked.line, marked.character)?.contents).toBe('expression: "ok"');
   });
 
-  it("combines matcher patterns with and and or while preserving narrowing", () => {
-    const source = dedent`
-      type Event =
-        | { kind: "ready", payload: { value: int } }
-        | { kind: "pending", eta: int }
-        | { kind: "error", message: string }
-      fun inspect(event: Event): string {
-        return match {
-          event is ({ kind: "ready" } and { payload }) -> event.payload.value.toString()
-          event is ({ kind: "pending" } or { kind: "error" }) -> event.kind
-          else -> "unreachable"
-        }
-      }
-    `;
+  it("combines matcher patterns with and and or while preserving narrowing", async () => {
+    const source = await readSemanticFixtureSource("combines-matcher-patterns-with-and-and-or-while-preserving-narrowing");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2468,16 +2141,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("preserves discriminated object types inside subject match arms", () => {
-    const source = dedent`
-      type Result = { kind: "ok", value: int } | { kind: "error", message: string }
-      fun describe(result: Result): string {
-        return match (result) {
-          when { kind: "ok" }: result.value.toString()
-          else -> result.message
-        }
-      }
-    `;
+  it("preserves discriminated object types inside subject match arms", async () => {
+    const source = await readSemanticFixtureSource("preserves-discriminated-object-types-inside-subject-match-arms");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2504,24 +2169,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows variable-length tuple unions through array rest wildcards", () => {
-    const source = dedent`
-      type Packet = ["ok", int] | ["ok", int, int] | ["error", string]
-      fun inspect(packet: Packet): string {
-        return match (packet) {
-          ["ok", ...] -> {
-            const tag: "ok" = packet[0]
-            const value: int = packet[1]
-            value.toString()
-          }
-          else -> {
-            const tag: "error" = packet[0]
-            const message: string = packet[1]
-            message
-          }
-        }
-      }
-    `;
+  it("narrows variable-length tuple unions through array rest wildcards", async () => {
+    const source = await readSemanticFixtureSource("narrows-variable-length-tuple-unions-through-array-rest-wildcards");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2547,18 +2196,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("does not exclude non-matching strings after a regular-expression pattern fails", () => {
-    const source = dedent`
-      fun inspect(value: string | int): string {
-        return match (value) {
-          /^ok$/ -> value.toString()
-          else -> {
-            const incorrectlyNarrowed: int = value
-            incorrectlyNarrowed.toString()
-          }
-        }
-      }
-    `;
+  it("does not exclude non-matching strings after a regular-expression pattern fails", async () => {
+    const source = await readSemanticFixtureSource("does-not-exclude-non-matching-strings-after-a-regular-expression-pattern-fails");
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
       .map((issue) => issue.message);
@@ -2566,62 +2205,22 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'string | int' is not assignable to type 'int'");
   });
 
-  it("narrows primitive array patterns and types match bindings inside each arm", () => {
-    const source = dedent`
-      type Packet = [string, int, 3] | [int, string, 3]
-      fun inspect(packet: Packet): string {
-        return match (packet) {
-          [string, val value: number, 3] -> {
-            const tag: string = packet[0i]
-            const bound: number = value
-            bound.toString()
-          }
-          [int, val value: string, 3] -> {
-            const tag: int = packet[0i]
-            const bound: string = value
-            bound
-          }
-          else -> "none"
-        }
-      }
-
-      val captured = match ([1i, 2i, 3i]) {
-        [1i, val value, 3i] -> {
-          const inferred: int = value
-          inferred
-        }
-        else -> 0i
-      }
-    `;
+  it("narrows primitive array patterns and types match bindings inside each arm", async () => {
+    const source = await readSemanticFixtureSource("narrows-primitive-array-patterns-and-types-match-bindings-inside-each-arm");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("contextually types a match expression passed directly to a rest parameter", () => {
-    const source = dedent`
-      console.log(match (["test", 2, 3]) {
-        [string, val value: number, 3] -> value
-        else -> 0
-      })
-    `;
+  it("contextually types a match expression passed directly to a rest parameter", async () => {
+    const source = await readSemanticFixtureSource("contextually-types-a-match-expression-passed-directly-to-a-rest-parameter");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("supports nested object and array is patterns without treating shorthand properties as values", () => {
-    const source = dedent`
-      type Event =
-        | { payload: { kind: "data", values: [int, int] } }
-        | { payload: { kind: "error", message: string } }
-      fun inspect(event: Event): number {
-        return match {
-          event is { payload: { kind: "data", values } } -> event.payload.values[0i]
-          else -> event.payload.message.length
-        }
-      }
-    `;
+  it("supports nested object and array is patterns without treating shorthand properties as values", async () => {
+    const source = await readSemanticFixtureSource("supports-nested-object-and-array-is-patterns-without-treating-shorthand-properties-as-values");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2696,42 +2295,22 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("combines discriminant narrowings across true disjunctions", () => {
-    const source = dedent`
-      type Result = { kind: "a", a: int } | { kind: "b", b: int } | { kind: "c", c: int }
-      fun handle(result: Result) {
-        if (result.kind === "a" || result.kind === "b") {
-          const kind: "a" | "b" = result.kind
-        }
-      }
-    `;
+  it("combines discriminant narrowings across true disjunctions", async () => {
+    const source = await readSemanticFixtureSource("combines-discriminant-narrowings-across-true-disjunctions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("combines discriminant narrowings across false conjunctions", () => {
-    const source = dedent`
-      type Result = { kind: "a", a: int } | { kind: "b", b: int } | { kind: "c", c: int }
-      fun handle(result: Result) {
-        if (result.kind !== "a" && result.kind !== "b") {
-        } else {
-          const kind: "a" | "b" = result.kind
-        }
-      }
-    `;
+  it("combines discriminant narrowings across false conjunctions", async () => {
+    const source = await readSemanticFixtureSource("combines-discriminant-narrowings-across-false-conjunctions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows compound conditions in conditional expressions", () => {
-    const source = dedent`
-      type Result = { kind: "a", a: int } | { kind: "b", b: int } | { kind: "c", c: int }
-      fun handle(result: Result) {
-        const kind: "a" | "b" = (result.kind === "a" || result.kind === "b") ? result.kind : "a"
-      }
-    `;
+  it("narrows compound conditions in conditional expressions", async () => {
+    const source = await readSemanticFixtureSource("narrows-compound-conditions-in-conditional-expressions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2816,60 +2395,40 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("preserves Promise values through finally callbacks that return promises", () => {
-    const source = dedent`
-      const value = Promise.resolve(1i).finally({ Promise.resolve("cleanup") })
-    `;
+  it("preserves Promise values through finally callbacks that return promises", async () => {
+    const source = await readSemanticFixtureSource("preserves-promise-values-through-finally-callbacks-that-return-promises");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("value")?.valueType).toBe("Promise<int>");
   });
 
-  it("infers Promise.all tuple positions from inline promise arrays", () => {
-    const source = dedent`
-      const values = Promise.all([Promise.resolve(1i), Promise.resolve(2i)])
-    `;
+  it("infers Promise.all tuple positions from inline promise arrays", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-all-tuple-positions-from-inline-promise-arrays");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Promise<[int, int]>");
   });
 
-  it("recursively unwraps declared nested Promise values in Promise.all", () => {
-    const source = dedent`
-      declare const nested: Promise<Promise<int>>[]
-      const values = Promise.all(nested)
-    `;
+  it("recursively unwraps declared nested Promise values in Promise.all", async () => {
+    const source = await readSemanticFixtureSource("recursively-unwraps-declared-nested-promise-values-in-promise-all");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 1, 6).get("values")?.valueType).toBe("Promise<int[]>");
   });
 
-  it("preserves typed tuple shapes in Promise.all", () => {
-    const source = dedent`
-      const promises: [Promise<int>, Promise<string>] = [Promise.resolve(1i), Promise.resolve("ok")]
-      const values = Promise.all(promises)
-    `;
+  it("preserves typed tuple shapes in Promise.all", async () => {
+    const source = await readSemanticFixtureSource("preserves-typed-tuple-shapes-in-promise-all");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 1, 6).get("values")?.valueType).toBe("Promise<[int, string]>");
   });
 
-  it("infers tuple positions for inline heterogeneous Promise.all inputs", () => {
-    const source = dedent`
-      interface Sheet { source: string }
-      interface ResponseLike { ok: boolean }
-      declare const sheetPromise: Promise<Sheet>
-      declare const responsePromise: Promise<ResponseLike>
-      async fun load(): Promise<void> {
-        const [sheet, response] = await Promise.all([sheetPromise, responsePromise])
-        const source: string = sheet.source
-        const ok: boolean = response.ok
-      }
-    `;
+  it("infers tuple positions for inline heterogeneous Promise.all inputs", async () => {
+    const source = await readSemanticFixtureSource("infers-tuple-positions-for-inline-heterogeneous-promise-all-inputs");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2885,21 +2444,16 @@ let bad = "Ada" satisfies number
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("flattened")?.valueType).toBe("int[]");
   });
 
-  it("infers Array.from element types from Set instances", () => {
-    const source = dedent`
-      const values = Array.from(new Set([1i]))
-    `;
+  it("infers Array.from element types from Set instances", async () => {
+    const source = await readSemanticFixtureSource("infers-array-from-element-types-from-set-instances");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("int[]");
   });
 
-  it("infers array comprehension element types", () => {
-    const source = dedent`
-      const values = [for (value of [1i, 2i]) value.toString()]
-      const rangeValues = [for (value in 0i ..< 3i) value]
-    `;
+  it("infers array comprehension element types", async () => {
+    const source = await readSemanticFixtureSource("infers-array-comprehension-element-types");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2907,25 +2461,16 @@ let bad = "Ada" satisfies number
     expect(symbolsOfVisibleSymbolsAt(source, 1, 6).get("rangeValues")?.valueType).toBe("int[]");
   });
 
-  it("infers mixed array comprehension element types", () => {
-    const source = dedent`
-      const values = [1i, for (value in 0i ..< 3i) value, ...[4i, 5i], 6i]
-    `;
+  it("infers mixed array comprehension element types", async () => {
+    const source = await readSemanticFixtureSource("infers-mixed-array-comprehension-element-types");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("int[]");
   });
 
-  it("infers array comprehension if-expression result types", () => {
-    const source = dedent`
-      const withElse = [for (n in 0i ..< 3i) if (n % 2i == 0i) n else n * 3i]
-      const withoutElse = [for (n in 0i ..< 3i) if (n % 2i == 0i) n]
-      const combined = [
-        for (n in 0i ..< 3i) if (n % 2i == 0i) n else n * 3i,
-        for (n in 0i ..< 3i) if (n % 2i == 0i) n,
-      ]
-    `;
+  it("infers array comprehension if-expression result types", async () => {
+    const source = await readSemanticFixtureSource("infers-array-comprehension-if-expression-result-types");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2934,100 +2479,80 @@ let bad = "Ada" satisfies number
     expect(symbolsOfVisibleSymbolsAt(source, 2, 6).get("combined")?.valueType).toBe("int[]");
   });
 
-  it("infers Array.from element types from strings", () => {
-    const source = dedent`
-      const values = Array.from("Ada")
-    `;
+  it("infers Array.from element types from strings", async () => {
+    const source = await readSemanticFixtureSource("infers-array-from-element-types-from-strings");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("string[]");
   });
 
-  it("infers Array.from element types from boxed strings", () => {
-    const source = dedent`
-      const values = Array.from(new String("Ada"))
-    `;
+  it("infers Array.from element types from boxed strings", async () => {
+    const source = await readSemanticFixtureSource("infers-array-from-element-types-from-boxed-strings");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("string[]");
   });
 
-  it("infers Promise.all element types from boxed strings", () => {
-    const source = dedent`
-      const values = Promise.all(new String("Ada"))
-    `;
+  it("infers Promise.all element types from boxed strings", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-all-element-types-from-boxed-strings");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Promise<string[]>");
   });
 
-  it("infers Array.from element types from typed arrays", () => {
-    const source = dedent`
-      const values = Array.from(new Uint8Array([1, 2]))
-    `;
+  it("infers Array.from element types from typed arrays", async () => {
+    const source = await readSemanticFixtureSource("infers-array-from-element-types-from-typed-arrays");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("number[]");
   });
 
-  it("infers Array.from mapper callback results", () => {
-    const source = dedent`
-      const values = Array.from([1], (_value, index) => index.toString())
-    `;
+  it("infers Array.from mapper callback results", async () => {
+    const source = await readSemanticFixtureSource("infers-array-from-mapper-callback-results");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("string[]");
   });
 
-  it("preserves Map entry tuple types through Array.from", () => {
-    const source = dedent`
-      const entries = Array.from(new Map([["name", 1i]]))
-    `;
+  it("preserves Map entry tuple types through Array.from", async () => {
+    const source = await readSemanticFixtureSource("preserves-map-entry-tuple-types-through-array-from");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("entries")?.valueType).toBe("[string, int][]");
   });
 
-  it("merges heterogeneous Map constructor entry types", () => {
-    const source = dedent`
-      const values = new Map([[1i, "one"], ["two", 2i]])
-    `;
+  it("merges heterogeneous Map constructor entry types", async () => {
+    const source = await readSemanticFixtureSource("merges-heterogeneous-map-constructor-entry-types");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Map<int | string, string | int>");
   });
 
-  it("preserves heterogeneous array element types through Set construction", () => {
-    const source = dedent`
-      const values = new Set([1i, "two"])
-    `;
+  it("preserves heterogeneous array element types through Set construction", async () => {
+    const source = await readSemanticFixtureSource("preserves-heterogeneous-array-element-types-through-set-construction");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Set<int | string>");
   });
 
-  it("preserves heterogeneous value types through Promise.all", () => {
-    const source = dedent`
-      const values = Promise.all([Promise.resolve(1i), "two"])
-    `;
+  it("preserves heterogeneous value types through Promise.all", async () => {
+    const source = await readSemanticFixtureSource("preserves-heterogeneous-value-types-through-promise-all");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Promise<[int, string]>");
   });
 
-  it("contextually types heterogeneous Array.from mapper values", () => {
-    const validSource = dedent`
-      const values = Array.from([1i, "two"], (value) => value.toString())
-    `;
+  it("contextually types heterogeneous Array.from mapper values", async () => {
+    const validSource = await readSemanticFixtureSource("contextually-types-heterogeneous-array-from-mapper-values");
     const validAnalysis = new Analysis(parseFile(tokenizeReader(validSource)));
 
     expect(validAnalysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -3044,12 +2569,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("preserves empty Promise collection result types", () => {
-    const source = dedent`
-      const all = Promise.all([])
-      const race = Promise.race([])
-      const settled = Promise.allSettled([])
-    `;
+  it("preserves empty Promise collection result types", async () => {
+    const source = await readSemanticFixtureSource("preserves-empty-promise-collection-result-types");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const symbols = symbolsOfVisibleSymbolsAt(source, 0, 6);
 
@@ -3059,84 +2580,64 @@ let bad = "Ada" satisfies number
     expect(symbols.get("settled")?.valueType).toBe("Promise<[]>");
   });
 
-  it("infers constrained WeakMap constructor type parameters", () => {
-    const source = dedent`
-      const key = {}
-      const values = new WeakMap([[key, "value"]])
-      const value = values.get(key)
-    `;
+  it("infers constrained WeakMap constructor type parameters", async () => {
+    const source = await readSemanticFixtureSource("infers-constrained-weakmap-constructor-type-parameters");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 2, 6).get("value")?.valueType).toBe("string?");
   });
 
-  it("contextually types Array.from mapping callbacks for iterable inputs", () => {
-    const source = dedent`
-      const values = Array.from(new Set([1i]), { it + 1i })
-    `;
+  it("contextually types Array.from mapping callbacks for iterable inputs", async () => {
+    const source = await readSemanticFixtureSource("contextually-types-array-from-mapping-callbacks-for-iterable-inputs");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("int[]");
   });
 
-  it("contextually types Array.reduce callbacks with an initial accumulator", () => {
-    const source = dedent`
-      const total = [1i, 2i].reduce({ acc, value -> acc + value }, 0i)
-    `;
+  it("contextually types Array.reduce callbacks with an initial accumulator", async () => {
+    const source = await readSemanticFixtureSource("contextually-types-array-reduce-callbacks-with-an-initial-accumulator");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("total")?.valueType).toBe("int");
   });
 
-  it("infers Promise.all values from Set instances", () => {
-    const source = dedent`
-      const values = Promise.all(new Set([Promise.resolve(1i)]))
-    `;
+  it("infers Promise.all values from Set instances", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-all-values-from-set-instances");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Promise<int[]>");
   });
 
-  it("infers Promise.all values from strings", () => {
-    const source = dedent`
-      const values = Promise.all("Ada")
-    `;
+  it("infers Promise.all values from strings", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-all-values-from-strings");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Promise<string[]>");
   });
 
-  it("infers Promise.race values from Set instances", () => {
-    const source = dedent`
-      const value = Promise.race(new Set([Promise.resolve(1i)]))
-    `;
+  it("infers Promise.race values from Set instances", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-race-values-from-set-instances");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("value")?.valueType).toBe("Promise<int>");
   });
 
-  it("infers Promise.any values from Set instances", () => {
-    const source = dedent`
-      const value = Promise.any(new Set([Promise.resolve(1i)]))
-    `;
+  it("infers Promise.any values from Set instances", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-any-values-from-set-instances");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("value")?.valueType).toBe("Promise<int>");
   });
 
-  it("recursively unwraps declared nested Promise values in Promise.race and Promise.any", () => {
-    const source = dedent`
-      declare const nested: Promise<Promise<int>>
-      const raced = Promise.race([nested])
-      const any = Promise.any([nested])
-    `;
+  it("recursively unwraps declared nested Promise values in Promise.race and Promise.any", async () => {
+    const source = await readSemanticFixtureSource("recursively-unwraps-declared-nested-promise-values-in-promise-race-and-promise-any");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -3145,10 +2646,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("any")?.valueType).toBe("Promise<int>");
   });
 
-  it("infers Promise.allSettled values from Set instances", () => {
-    const source = dedent`
-      const values = Promise.allSettled(new Set([Promise.resolve(1i)]))
-    `;
+  it("infers Promise.allSettled values from Set instances", async () => {
+    const source = await readSemanticFixtureSource("infers-promise-allsettled-values-from-set-instances");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -3157,11 +2656,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("recursively unwraps declared nested Promise values in Promise.allSettled", () => {
-    const source = dedent`
-      declare const nested: Promise<Promise<int>>[]
-      const values = Promise.allSettled(nested)
-    `;
+  it("recursively unwraps declared nested Promise values in Promise.allSettled", async () => {
+    const source = await readSemanticFixtureSource("recursively-unwraps-declared-nested-promise-values-in-promise-allsettled");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -3170,11 +2666,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("preserves typed tuple shapes in Promise.allSettled", () => {
-    const source = dedent`
-      const promises: [Promise<int>, Promise<string>] = [Promise.resolve(1i), Promise.resolve("ok")]
-      const values = Promise.allSettled(promises)
-    `;
+  it("preserves typed tuple shapes in Promise.allSettled", async () => {
+    const source = await readSemanticFixtureSource("preserves-typed-tuple-shapes-in-promise-allsettled");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -3183,22 +2676,16 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("infers array spreads from Set instances", () => {
-    const source = dedent`
-      const values = [...new Set([1i])]
-    `;
+  it("infers array spreads from Set instances", async () => {
+    const source = await readSemanticFixtureSource("infers-array-spreads-from-set-instances");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("int[]");
   });
 
-  it("infers entry tuples from Map iterables", () => {
-    const source = dedent`
-      declare const map: Map<string, int>
-      const values = Array.from(map)
-      const entries = [...map]
-    `;
+  it("infers entry tuples from Map iterables", async () => {
+    const source = await readSemanticFixtureSource("infers-entry-tuples-from-map-iterables");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -3207,44 +2694,24 @@ let bad = "Ada" satisfies number
     expect(symbols.get("entries")?.valueType).toBe("[string, int][]");
   });
 
-  it("infers Set union element types from Set arguments", () => {
-    const source = dedent`
-      const values = new Set([1i]).union(new Set([2i]))
-    `;
+  it("infers Set union element types from Set arguments", async () => {
+    const source = await readSemanticFixtureSource("infers-set-union-element-types-from-set-arguments");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(symbolsOfVisibleSymbolsAt(source, 0, 6).get("values")?.valueType).toBe("Set<int>");
   });
 
-  it("auto-wraps non-Promise annotations on async functions as Promise<T>", () => {
-    const source = dedent`
-      async function inferred(): number {
-        return 10
-      }
-      class Box {
-        async load(): string {
-          return "x"
-        }
-      }
-      let a: () => Promise<number> = inferred
-      let b: () => Promise<string> = () => new Box().load()
-    `;
+  it("auto-wraps non-Promise annotations on async functions as Promise<T>", async () => {
+    const source = await readSemanticFixtureSource("auto-wraps-non-promise-annotations-on-async-functions-as-promise-t");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("allows returning Promise<T> inside sync/async functions with non-Promise return annotation", () => {
-    const source = dedent`
-      sync fun demo(): int {
-        return Promise.resolve(10i)
-      }
-      async function fetchStr(): string {
-        return Promise.resolve("hi")
-      }
-    `;
+  it("allows returning Promise<T> inside sync/async functions with non-Promise return annotation", async () => {
+    const source = await readSemanticFixtureSource("allows-returning-promise-t-inside-sync-async-functions-with-non-promise-return-annotation");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
 
@@ -3259,34 +2726,16 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("treats sync functions as Promise<T> producers without requiring a Promise annotation", () => {
-    const source = dedent`
-      sync function inferred(): number {
-        return 10
-      }
-      class Box {
-        sync load(): string {
-          return "x"
-        }
-      }
-      let a: () => Promise<number> = inferred
-      let b: () => Promise<string> = () => new Box().load()
-    `;
+  it("treats sync functions as Promise<T> producers without requiring a Promise annotation", async () => {
+    const source = await readSemanticFixtureSource("treats-sync-functions-as-promise-t-producers-without-requiring-a-promise-annotation");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("auto-awaits Promise-typed bindings inside sync functions while go preserves the Promise", () => {
-    const source = dedent`
-      sync fun fetchValue(): int { return 1i }
-      sync fun main(): int {
-        let x = fetchValue()
-        let p: Promise<int> = go fetchValue()
-        return x + 10i
-      }
-    `;
+  it("auto-awaits Promise-typed bindings inside sync functions while go preserves the Promise", async () => {
+    const source = await readSemanticFixtureSource("auto-awaits-promise-typed-bindings-inside-sync-functions-while-go-preserves-the-promise");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -3308,33 +2757,16 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("auto-awaits Promise-typed subexpressions in argument and member positions", () => {
-    const source = dedent`
-      declare function use(value: int): void
-      class Box { value(): int { return 1i } }
-      sync fun fetchValue(): int { return 1i }
-      sync fun fetchBox(): Box { return Box() }
-      sync fun main(): void {
-        use(fetchValue())
-        use(fetchValue() + 1i)
-        use(fetchBox().value())
-      }
-    `;
+  it("auto-awaits Promise-typed subexpressions in argument and member positions", async () => {
+    const source = await readSemanticFixtureSource("auto-awaits-promise-typed-subexpressions-in-argument-and-member-positions");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("keeps the Promise type of local variables instead of auto-awaiting references", () => {
-    const source = dedent`
-      async fun demo2(): Promise<int> { return 10i }
-      sync fun demo(): void {
-        let stored = go demo2()
-        let alias: Promise<int> = stored
-        let plain: int = stored
-      }
-    `;
+  it("keeps the Promise type of local variables instead of auto-awaiting references", async () => {
+    const source = await readSemanticFixtureSource("keeps-the-promise-type-of-local-variables-instead-of-auto-awaiting-references");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -3387,38 +2819,15 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("recognizes exhaustive switch and try/catch return paths", () => {
-    const source = dedent`
-      function viaSwitch(value: int): string {
-        switch (value) {
-          case 1i:
-            return "one"
-          default:
-            return "other"
-        }
-      }
-      function viaTry(flag: boolean): int {
-        try {
-          if (flag) return 1i
-          throw "bad"
-        } catch (error) {
-          return 2i
-        }
-      }
-    `;
+  it("recognizes exhaustive switch and try/catch return paths", async () => {
+    const source = await readSemanticFixtureSource("recognizes-exhaustive-switch-and-try-catch-return-paths");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("checks with statement object expressions and bodies", () => {
-    const source = dedent`
-      let scope = { value: 1 }
-      with (scope) {
-        let inner: int = "bad"
-      }
-      
-`;
+  it("checks with statement object expressions and bodies", async () => {
+    const source = await readSemanticFixtureSource("checks-with-statement-object-expressions-and-bodies");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3427,19 +2836,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("binds catch parameter in try/catch scope and validates throw expressions", () => {
-    const source = dedent`
-      fun demo() {
-        try {
-          throw missing
-        } catch (err) {
-          throw err
-        } finally {
-          return 0
-        }
-      }
-      
-`;
+  it("binds catch parameter in try/catch scope and validates throw expressions", async () => {
+    const source = await readSemanticFixtureSource("binds-catch-parameter-in-try-catch-scope-and-validates-throw-expressions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3490,14 +2888,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'zz'"))).toBe(false);
   });
 
-  it("requires local variables to be declared before use inside function scope", () => {
-    const source = dedent`
-      fun demo() {
-        return localValue
-        let localValue = 1
-      }
-      
-`;
+  it("requires local variables to be declared before use inside function scope", async () => {
+    const source = await readSemanticFixtureSource("requires-local-variables-to-be-declared-before-use-inside-function-scope");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3535,7 +2927,7 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("validates increment/decrement operator targets as l-values", () => {
+  it("validates increment/decrement operator targets as l-values", async () => {
     const ERROR_MSG = "The left-hand side of an increment/decrement operator must be a variable or property access";
 
     for (const invalid of ["++10", "--10", "+++10", "++++10", "---10", "----10"]) {
@@ -3544,7 +2936,7 @@ let bad = "Ada" satisfies number
       expect(messages, `expected error for: ${invalid}`).toContain(ERROR_MSG);
     }
 
-    for (const valid of ["let a = 1\n++a", "let a = 1\n--a", "let obj = {x: 1}\n++obj.x"]) {
+    for (const valid of [await readSemanticFixtureSource("validates-increment-decrement-operator-targets-as-l-values"), await readSemanticFixtureSource("validates-increment-decrement-operator-targets-as-l-values-2"), await readSemanticFixtureSource("validates-increment-decrement-operator-targets-as-l-values-3")]) {
       const ast = parseFile(tokenizeReader(valid));
       const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
       expect(messages, `expected no error for: ${valid}`).not.toContain(ERROR_MSG);
@@ -3582,7 +2974,7 @@ let bad = "Ada" satisfies number
     expect(messages.filter((message) => message === "'val' declarations must be initialized")).toHaveLength(1);
   });
 
-  it("reports vars read before definite assignment and accepts var! opt-outs", () => {
+  it("reports vars read before definite assignment and accepts var! opt-outs", async () => {
     const invalid = parseFile(tokenizeReader("var value: int\nconsole.log(value)"));
     expect(new Analysis(invalid).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
@@ -3599,7 +2991,7 @@ let bad = "Ada" satisfies number
     expect(new Analysis(partial).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
 
-    const unchecked = parseFile(tokenizeReader("var! value: int\nconsole.log(value)"));
+    const unchecked = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-vars-read-before-definite-assignment-and-accepts-var-opt-outs")));
     expect(new Analysis(unchecked).getIssues().map((issue) => issue.message))
       .not.toContain("Variable 'value' is used before being initialized");
 
@@ -3618,12 +3010,12 @@ let bad = "Ada" satisfies number
       .toContain("Variable 'value' is used before being initialized");
   });
 
-  it("requires class var fields to be definitely initialized", () => {
+  it("requires class var fields to be definitely initialized", async () => {
     const missing = parseFile(tokenizeReader("class Demo { var value: int }"));
     expect(new Analysis(missing).getIssues().map((issue) => issue.message))
       .toContain("Class field 'value' is not initialized");
 
-    const unchecked = parseFile(tokenizeReader("class Demo { var! value: int }"));
+    const unchecked = parseFile(tokenizeReader(await readSemanticFixtureSource("requires-class-var-fields-to-be-definitely-initialized")));
     expect(new Analysis(unchecked).getIssues().map((issue) => issue.message))
       .not.toContain("Class field 'value' is not initialized");
 
@@ -3654,18 +3046,18 @@ let bad = "Ada" satisfies number
       .toContain("Class field 'value' is not initialized");
   });
 
-  it("requires var declarations to have an explicit type when not initialized", () => {
+  it("requires var declarations to have an explicit type when not initialized", async () => {
     const astBad = parseFile(tokenizeReader("var a"));
     const msgsBad = new Analysis(astBad).getIssues().map((i) => i.message);
     expect(msgsBad).toContain("Variable 'a' implicitly has an 'any' type");
 
     // with type annotation — ok
-    const astType = parseFile(tokenizeReader("var a: int"));
+    const astType = parseFile(tokenizeReader(await readSemanticFixtureSource("requires-var-declarations-to-have-an-explicit-type-when-not-initialized")));
     const msgsType = new Analysis(astType).getIssues().map((i) => i.message);
     expect(msgsType).not.toContain("Variable 'a' implicitly has an 'any' type");
 
     // with initializer — ok
-    const astInit = parseFile(tokenizeReader("var a = 1"));
+    const astInit = parseFile(tokenizeReader(await readSemanticFixtureSource("requires-var-declarations-to-have-an-explicit-type-when-not-initialized-2")));
     const msgsInit = new Analysis(astInit).getIssues().map((i) => i.message);
     expect(msgsInit).not.toContain("Variable 'a' implicitly has an 'any' type");
 
@@ -3709,7 +3101,7 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'int' is not a valid property delegate; expected a function, tuple, or object with a 'value' property");
   });
 
-  it("validates tuple delegate shape: empty, wrong element count, non-function setter, type mismatch", () => {
+  it("validates tuple delegate shape: empty, wrong element count, non-function setter, type mismatch", async () => {
     function issues(src: string) {
       return new Analysis(parseFile(tokenizeReader(src))).getIssues().map((i) => i.message);
     }
@@ -3732,13 +3124,13 @@ let bad = "Ada" satisfies number
     );
 
     // [value, setter] with matching types: valid
-    expect(issues(`fun f() => ["test", (value: string) => {}]\nvar a by f()`)).not.toContain(
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-2"))).not.toContain(
       "Getter type 'string' is not assignable to setter parameter type 'string'"
     );
 
     // [value, setterAlias] where setter is a callable type alias: valid
     expect(issues(
-      "type Dispatch<T> = (value: T) => void\nfun f(): [int, Dispatch<int>] => [1i, (value: int) => {}]\nvar a by f()"
+      await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-3")
     )).not.toContain(
       "Second element of property delegate tuple must be a setter function, got 'Dispatch<int>'"
     );
@@ -3769,7 +3161,7 @@ let bad = "Ada" satisfies number
     );
 
     // [getter fn, setter] with matching types: valid
-    expect(issues(`fun f() => [() => "test", (value: string) => {}]\nvar a by f()`)).not.toContain(
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-4"))).not.toContain(
       "Getter type 'string' is not assignable to setter parameter type 'string'"
     );
 
@@ -3831,11 +3223,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'SetterOnly' is not a valid property delegate; property 'value' has no getter");
   });
 
-  it("accepts named-type delegate with object value property", () => {
-    const source = dedent`
-      fun makeState() => { value: 10 }
-      var x by makeState()
-    `;
+  it("accepts named-type delegate with object value property", async () => {
+    const source = await readSemanticFixtureSource("accepts-named-type-delegate-with-object-value-property");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((i) => i.message);
     expect(messages).not.toContain("Type 'makeState' is not a valid property delegate");
@@ -3867,13 +3256,8 @@ let bad = "Ada" satisfies number
   });
 
 
-  it("uses VexaScript inline destructuring type annotations and double-colon renames", () => {
-    const source = dedent`
-      function Page({ name : string, title :: displayTitle : string }) {
-        let label = name + displayTitle
-        return label
-      }
-    `;
+  it("uses VexaScript inline destructuring type annotations and double-colon renames", async () => {
+    const source = await readSemanticFixtureSource("uses-vexascript-inline-destructuring-type-annotations-and-double-colon-renames");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3885,15 +3269,8 @@ let bad = "Ada" satisfies number
     expect(messages).not.toContain("Undefined variable 'name'");
   });
 
-  it("supports labeled TypeScript tuple element types", () => {
-    const source = dedent`
-      let pair: [name: string, count: int] = ["Ada", 1i]
-      const [name, count] = pair
-      let bad: [name: string, count: int] = [1i, "Ada"]
-      fun demo() {
-        return count
-      }
-    `;
+  it("supports labeled TypeScript tuple element types", async () => {
+    const source = await readSemanticFixtureSource("supports-labeled-typescript-tuple-element-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -4016,32 +3393,16 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'int' is not assignable to type 'string?'");
   });
 
-  it("accepts required object properties where the target property type is optional", () => {
-    const source = dedent`
-      let point: { x: int, label: string? } = { x: 1i, label: "ok" }
-      let clock: { time: number? } = { time: Date.now() }
-    `;
+  it("accepts required object properties where the target property type is optional", async () => {
+    const source = await readSemanticFixtureSource("accepts-required-object-properties-where-the-target-property-type-is-optional");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("accepts assigning defined values to optional class fields through this", () => {
-    const source = dedent`
-      declare class Component {}
-
-      class Clock extends Component {
-        var timer: number? = 10
-
-        constructor() {
-          super()
-          this.timer = 10
-          this.timer = undefined
-          timer = 10
-        }
-      }
-    `;
+  it("accepts assigning defined values to optional class fields through this", async () => {
+    const source = await readSemanticFixtureSource("accepts-assigning-defined-values-to-optional-class-fields-through-this");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -4104,14 +3465,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("Type 'undefined' is not assignable"))).toBe(false);
   });
 
-  it("allows prefix and postfix update expressions on identifiers", () => {
-    const source = dedent`
-      var a: int = 10i
-      ++a
-      --a
-      a++
-      a--
-    `;
+  it("allows prefix and postfix update expressions on identifiers", async () => {
+    const source = await readSemanticFixtureSource("allows-prefix-and-postfix-update-expressions-on-identifiers");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -4243,11 +3598,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("mixedContinues")?.valueType).toBe("any[]");
   });
 
-  it("accepts ordinary arrays as JavaScript ConcatArray arguments", () => {
-    const source = dedent`
-      val values = [1, 2]
-      val combined = values.concat(3, [4, 5], 6)
-    `;
+  it("accepts ordinary arrays as JavaScript ConcatArray arguments", async () => {
+    const source = await readSemanticFixtureSource("accepts-ordinary-arrays-as-javascript-concatarray-arguments");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -4276,23 +3628,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("incompatible")?.valueType).toBe("any[]");
   });
 
-  it("resolves annotated array element access as the element type", () => {
-    const source = dedent`
-      class Box(val values: number[] = [1, 2, 3]) {
-        read(): number {
-          let first = values[0]
-          let second = this.values[1]
-          return first * second
-        }
-      }
-
-      fun demo() {
-        let values: number[] = [1, 2, 3]
-        let third = values[2]
-        return third * 2
-      }
-      
-`;
+  it("resolves annotated array element access as the element type", async () => {
+    const source = await readSemanticFixtureSource("resolves-annotated-array-element-access-as-the-element-type");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -4479,21 +3816,16 @@ let bad = "Ada" satisfies number
 
 
 
-  it("checks local named export specifiers semantically", () => {
-    const okAst = parseFile(tokenizeReader("const value = 1\nexport { value }"));
+  it("checks local named export specifiers semantically", async () => {
+    const okAst = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-local-named-export-specifiers-semantically")));
     expect(new Analysis(okAst).getIssues().map((issue) => issue.message)).toEqual([]);
 
     const missingAst = parseFile(tokenizeReader("export { missing }"));
     expect(new Analysis(missingAst).getIssues().map((issue) => issue.message)).toContain("Undefined variable 'missing'");
   });
 
-  it("binds and checks declarations nested inside export statements", () => {
-    const source = dedent`
-      export class Point
-      export const p: Point = new Point()
-      let again = new Point()
-      
-`;
+  it("binds and checks declarations nested inside export statements", async () => {
+    const source = await readSemanticFixtureSource("binds-and-checks-declarations-nested-inside-export-statements");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -4504,14 +3836,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("again")?.valueType).toBe("Point");
   });
 
-  it("resolves symbols introduced by import statements", () => {
-    const source = dedent`
-      import { Point } from "./a"
-      fun demo() {
-        return new Point()
-      }
-      
-`;
+  it("resolves symbols introduced by import statements", async () => {
+    const source = await readSemanticFixtureSource("resolves-symbols-introduced-by-import-statements");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -4531,18 +3857,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getUnusedImportIdentifiers().map((identifier) => identifier.name)).toEqual([]);
   });
 
-  it("resolves symbols introduced by default, namespace, and aliased imports", () => {
-    const source = dedent`
-      import React from "react"
-      import * as fs from "fs"
-      import { Point as LocalPoint } from "./a"
-      fun demo() {
-        React
-        fs
-        return new LocalPoint()
-      }
-      
-`;
+  it("resolves symbols introduced by default, namespace, and aliased imports", async () => {
+    const source = await readSemanticFixtureSource("resolves-symbols-introduced-by-default-namespace-and-aliased-imports");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -4566,12 +3882,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("point")?.valueType).toBe("MyPoint");
   });
 
-  it("infers class instance types when classes are called without new", () => {
-    const source = dedent`
-      class Point(val x: int)
-      let point = Point(1i)
-      
-`;
+  it("infers class instance types when classes are called without new", async () => {
+    const source = await readSemanticFixtureSource("infers-class-instance-types-when-classes-are-called-without-new");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const symbols = symbolsOfVisibleSymbolsAt(source, 1, 4);
@@ -4580,17 +3892,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("point")?.valueType).toBe("Point");
   });
 
-  it("applies default generic type arguments when classes are called without new", () => {
-    const source = dedent`
-      interface Renderer {
-        resize(width: number, height: number): void
-      }
-
-      class App<R = Renderer>(val renderer: R)
-
-      let app = App({ resize(width: number, height: number) {} })
-      app.renderer.resize(100, 200)
-    `;
+  it("applies default generic type arguments when classes are called without new", async () => {
+    const source = await readSemanticFixtureSource("applies-default-generic-type-arguments-when-classes-are-called-without-new");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -4828,13 +4131,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Property 'id' does not exist on type 'unknown'");
   });
 
-  it("propagates 'any' through member access expressions", () => {
-    const source = dedent`
-      fun demo(props: any) {
-        const direct = props.style
-        const computed = props["style"]
-      }
-    `;
+  it("propagates 'any' through member access expressions", async () => {
+    const source = await readSemanticFixtureSource("propagates-any-through-member-access-expressions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -4852,12 +4150,8 @@ let bad = "Ada" satisfies number
     expect(computedType instanceof BuiltinType && computedType.name).toBe("any");
   });
 
-  it("allows calling members reached through 'any'", () => {
-    const source = dedent`
-      fun demo(props: any) {
-        return props.render()
-      }
-    `;
+  it("allows calling members reached through 'any'", async () => {
+    const source = await readSemanticFixtureSource("allows-calling-members-reached-through-any");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

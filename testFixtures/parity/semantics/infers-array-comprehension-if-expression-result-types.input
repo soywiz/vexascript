@@ -1,0 +1,6 @@
+const withElse = [for (n in 0i ..< 3i) if (n % 2i == 0i) n else n * 3i]
+const withoutElse = [for (n in 0i ..< 3i) if (n % 2i == 0i) n]
+const combined = [
+  for (n in 0i ..< 3i) if (n % 2i == 0i) n else n * 3i,
+  for (n in 0i ..< 3i) if (n % 2i == 0i) n,
+]

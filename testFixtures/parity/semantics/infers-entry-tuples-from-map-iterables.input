@@ -1,0 +1,3 @@
+declare const map: Map<string, int>
+const values = Array.from(map)
+const entries = [...map]

@@ -1,0 +1,6 @@
+class Num(val x: number) {
+  operator+(): Num => this
+  operator-(): Num => Num(-x)
+  operator+(other: Num): Num => Num(x + other.x)
+  operator-(other: Num): Num => Num(x - other.x)
+}

@@ -1,0 +1,16 @@
+function viaSwitch(value: int): string {
+  switch (value) {
+    case 1i:
+      return "one"
+    default:
+      return "other"
+  }
+}
+function viaTry(flag: boolean): int {
+  try {
+    if (flag) return 1i
+    throw "bad"
+  } catch (error) {
+    return 2i
+  }
+}

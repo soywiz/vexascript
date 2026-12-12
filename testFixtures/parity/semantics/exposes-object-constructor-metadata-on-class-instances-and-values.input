@@ -1,0 +1,6 @@
+class Demo {
+  constructor() {}
+  instanceName(): string => this.constructor.name
+}
+const instanceName: string = Demo().constructor.name
+const className: string = Demo.constructor.name

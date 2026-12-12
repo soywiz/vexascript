@@ -1,0 +1,12 @@
+class NumberExpr(val value: number) {
+  readonly kind = "number"
+}
+class UnaryExpr(val operator: string, val operand: any) {
+  readonly kind = "unary"
+}
+function foldConstants(expression: NumberExpr | UnaryExpr): any {
+  if (expression instanceof UnaryExpr) {
+    expression.operator
+    expression.operand
+  }
+}

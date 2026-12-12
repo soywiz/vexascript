@@ -1,0 +1,3 @@
+annotation Range(val min: number, val max: number)
+@Range(max: 10.0, min: 0.1)
+fun demo() {}

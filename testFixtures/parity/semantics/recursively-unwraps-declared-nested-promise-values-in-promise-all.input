@@ -1,0 +1,2 @@
+declare const nested: Promise<Promise<int>>[]
+const values = Promise.all(nested)

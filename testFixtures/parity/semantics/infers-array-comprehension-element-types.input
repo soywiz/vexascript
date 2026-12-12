@@ -1,0 +1,2 @@
+const values = [for (value of [1i, 2i]) value.toString()]
+const rangeValues = [for (value in 0i ..< 3i) value]

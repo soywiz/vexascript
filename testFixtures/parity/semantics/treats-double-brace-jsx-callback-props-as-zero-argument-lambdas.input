@@ -1,0 +1,8 @@
+fun MyButton({ onClick: () => void }) {
+  return <button onClick={onClick}></button>
+}
+
+fun App() {
+  let count = 0
+  return <MyButton onClick={{ count-- }} />
+}

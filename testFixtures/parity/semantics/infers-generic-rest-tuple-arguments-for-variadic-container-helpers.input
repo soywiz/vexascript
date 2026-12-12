@@ -1,0 +1,9 @@
+class Container {}
+class Graphics extends Container {}
+class Stage {
+  addChild<U extends Container[]>(...children: U): void {}
+}
+
+let stage = Stage()
+let badge = Graphics()
+stage.addChild(badge)

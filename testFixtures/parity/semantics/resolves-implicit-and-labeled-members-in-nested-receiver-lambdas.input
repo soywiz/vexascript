@@ -1,0 +1,10 @@
+fun <T> T.apply(block: T.() -> void): T { block(this); return this }
+class Point(var x: number, var y: number)
+fun Point.demo(block: Point.() -> void): Point { block(this); return this }
+Point(10, 20).apply {
+  x = y * 2
+  demo {
+    this@demo.x = 20
+    this@apply.y = 30
+  }
+}

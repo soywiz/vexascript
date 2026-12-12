@@ -1,0 +1,6 @@
+let pair: [name: string, count: int] = ["Ada", 1i]
+const [name, count] = pair
+let bad: [name: string, count: int] = [1i, "Ada"]
+fun demo() {
+  return count
+}

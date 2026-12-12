@@ -1,0 +1,9 @@
+interface Left<T> {
+  right: Right<T>
+}
+interface Right<T> {
+  left: Left<T>
+}
+declare function infer<T>(value: Left<T>): T
+declare const recursive: Left<string>
+const result: string = infer(recursive)

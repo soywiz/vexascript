@@ -1,0 +1,4 @@
+function stopEarly(flag: boolean) {
+  if (flag) return
+  console.log("continue")
+}

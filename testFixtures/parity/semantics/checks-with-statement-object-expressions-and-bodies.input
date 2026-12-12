@@ -1,0 +1,4 @@
+let scope = { value: 1 }
+with (scope) {
+  let inner: int = "bad"
+}

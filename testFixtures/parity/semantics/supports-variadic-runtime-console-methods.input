@@ -1,0 +1,4 @@
+console.log(42, 10, "ok")
+console.error("boom", 1)
+console.warn()
+console.info(true, false)

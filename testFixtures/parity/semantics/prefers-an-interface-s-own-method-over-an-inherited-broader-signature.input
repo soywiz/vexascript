@@ -1,0 +1,8 @@
+interface Element {}
+interface HTMLElement extends Element { dataset: string }
+interface ParentDocument { getElementById(id: string): Element | null }
+interface Document extends ParentDocument { getElementById(id: string): HTMLElement | null }
+declare const document: Document
+
+const root = document.getElementById("app")
+root?.dataset

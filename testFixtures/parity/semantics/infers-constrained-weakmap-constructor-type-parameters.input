@@ -1,0 +1,3 @@
+const key = {}
+const values = new WeakMap([[key, "value"]])
+const value = values.get(key)

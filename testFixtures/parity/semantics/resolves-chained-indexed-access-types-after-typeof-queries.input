@@ -1,0 +1,9 @@
+const directions = [
+  ["ArrowUp", "up"],
+  ["ArrowDown", "down"],
+] as const
+fun label(direction: typeof directions[number][1]): string {
+  return direction
+}
+label("up")
+label("down")

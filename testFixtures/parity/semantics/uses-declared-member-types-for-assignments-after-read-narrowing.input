@@ -1,0 +1,22 @@
+type CrusherState = "idle" | "falling" | "resting"
+class GameObject {}
+class Component {
+  gameObject!: GameObject
+  state: CrusherState = "idle"
+  attach(gameObject: GameObject): void {
+    if (this.gameObject) throw new Error("already attached")
+    this.gameObject = gameObject
+  }
+  update(): void {
+    if (this.state !== "idle") return
+    this.state = "falling"
+  }
+}
+fun install(): void {
+  let resetPending = false
+  const resetViewport = (): void => {
+    if (resetPending) return
+    resetPending = true
+    resetPending = false
+  }
+}

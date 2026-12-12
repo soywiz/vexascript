@@ -1,0 +1,2 @@
+const promises: [Promise<int>, Promise<string>] = [Promise.resolve(1i), Promise.resolve("ok")]
+const values = Promise.all(promises)

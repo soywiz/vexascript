@@ -1,0 +1,6 @@
+class CanvasContext(var fillStyle: string)
+class Canvas {
+  fun getContext(kind: string): CanvasContext? { return CanvasContext("") }
+}
+const canvas = Canvas()
+const c2d = canvas.getContext("2d")!. { fillStyle = "#f4f8fc" }

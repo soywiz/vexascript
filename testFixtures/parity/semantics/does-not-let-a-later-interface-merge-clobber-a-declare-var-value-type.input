@@ -1,0 +1,7 @@
+interface Widget { paint(): void }
+declare var Widget: WidgetConstructor
+interface WidgetConstructor { create(): Widget }
+interface Widget { resize(): void }
+fun demo() {
+  Widget.create()
+}

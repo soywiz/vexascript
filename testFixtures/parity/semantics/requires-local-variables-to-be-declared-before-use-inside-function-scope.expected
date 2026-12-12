@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Undefined variable 'localValue'",
+    "line": 1,
+    "column": 9
+  }
+]

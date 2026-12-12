@@ -1,0 +1,9 @@
+interface Rect { width: number }
+interface ElementRef {
+  current: { getBoundingClientRect(): Rect } | null
+}
+declare const elementRef: ElementRef
+
+function measure() {
+  return elementRef.current?.getBoundingClientRect().width ?? 0
+}

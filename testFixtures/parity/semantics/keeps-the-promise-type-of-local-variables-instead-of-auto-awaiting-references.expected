@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'Promise<int>' is not assignable to type 'int'",
+    "line": 4,
+    "column": 6
+  }
+]

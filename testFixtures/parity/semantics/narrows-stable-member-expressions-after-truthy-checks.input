@@ -1,0 +1,10 @@
+interface Payload {
+  title: string
+}
+interface QueryResult {
+  data: Payload | undefined
+}
+let result: QueryResult
+if (result.data) {
+  let title = result.data.title
+}

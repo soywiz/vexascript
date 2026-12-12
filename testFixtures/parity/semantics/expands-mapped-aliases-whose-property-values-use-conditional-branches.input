@@ -1,0 +1,18 @@
+interface Color {
+  red: number
+}
+type ColorRepresentation = Color | string | number
+type MapColorProperties<T> = {
+  [P in keyof T]: T[P] extends Color ? ColorRepresentation : T[P]
+}
+interface MaterialProperties {
+  color: Color
+  roughness: number
+  metalness: number
+}
+interface MaterialParameters extends Partial<MapColorProperties<MaterialProperties>> {}
+let ok: MaterialParameters = {
+  color: "#44bce9",
+  roughness: 0.28,
+  metalness: 0.12
+}

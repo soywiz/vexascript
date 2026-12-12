@@ -1,0 +1,7 @@
+class Array2<T>(val fallback: T) {
+  operator[](x: int, y: int): T => fallback
+  operator[]=(value: T, x: int, y: int): void { }
+}
+val array = Array2<string>("seed")
+val item = array[1i, 2i]
+array[1i, 2i] = "next"

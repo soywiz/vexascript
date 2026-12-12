@@ -1,0 +1,5 @@
+fun Button({ onAbort: (() => void)? }) {
+  return <button></button>
+}
+
+const html = <Button onAbort={} />

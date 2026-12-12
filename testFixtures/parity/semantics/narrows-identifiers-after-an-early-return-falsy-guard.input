@@ -1,0 +1,9 @@
+interface Payload {
+  title: string
+}
+fun headline(payload: Payload | undefined): string {
+  if (!payload) {
+    return "missing"
+  }
+  return payload.title
+}

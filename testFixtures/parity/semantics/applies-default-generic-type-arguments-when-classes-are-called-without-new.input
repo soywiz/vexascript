@@ -1,0 +1,8 @@
+interface Renderer {
+  resize(width: number, height: number): void
+}
+
+class App<R = Renderer>(val renderer: R)
+
+let app = App({ resize(width: number, height: number) {} })
+app.renderer.resize(100, 200)

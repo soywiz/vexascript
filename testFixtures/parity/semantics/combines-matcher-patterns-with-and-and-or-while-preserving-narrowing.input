@@ -1,0 +1,11 @@
+type Event =
+  | { kind: "ready", payload: { value: int } }
+  | { kind: "pending", eta: int }
+  | { kind: "error", message: string }
+fun inspect(event: Event): string {
+  return match {
+    event is ({ kind: "ready" } and { payload }) -> event.payload.value.toString()
+    event is ({ kind: "pending" } or { kind: "error" }) -> event.kind
+    else -> "unreachable"
+  }
+}

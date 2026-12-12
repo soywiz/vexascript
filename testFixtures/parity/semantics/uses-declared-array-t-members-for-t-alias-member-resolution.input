@@ -1,0 +1,6 @@
+declare class Array<T> {
+  map<R>(mapper: (item: T) => T): Array<R>
+}
+fun demo() {
+  [1,2,3,4].map { it * 2 }
+}

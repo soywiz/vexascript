@@ -1,0 +1,13 @@
+class Box(val values: number[] = [1, 2, 3]) {
+  read(): number {
+    let first = values[0]
+    let second = this.values[1]
+    return first * second
+  }
+}
+
+fun demo() {
+  let values: number[] = [1, 2, 3]
+  let third = values[2]
+  return third * 2
+}

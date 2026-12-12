@@ -1,0 +1,5 @@
+class Vec(val x: number) {
+  operator+(): Vec => this
+}
+val v = Vec(3)
+val pos = +v

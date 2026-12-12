@@ -1,0 +1,8 @@
+interface Router {
+  (path: string, ...handlers: [number]): "one";
+  (path: string, ...handlers: [number, string]): "two";
+  (path: string, ...handlers: [number, ...string[]]): "many";
+}
+declare const route: Router
+const one: "one" = route("/one", 1)
+const two: "two" = route("/two", 1, "second")

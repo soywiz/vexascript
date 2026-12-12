@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Argument of type 'string' is not assignable to parameter 'port' of type 'number'",
+    "line": 1,
+    "column": 33
+  },
+  {
+    "message": "Nested type mismatch: expression 'nope' is 'string' but expected 'number'",
+    "line": 1,
+    "column": 33
+  }
+]

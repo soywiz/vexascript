@@ -1,0 +1,6 @@
+class Queue {
+  private readonly actions: Array<() => void> = []
+  add(action: () => void) {
+    this.actions.push(action)
+  }
+}

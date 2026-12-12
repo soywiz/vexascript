@@ -1,0 +1,15 @@
+interface AxisScale<Domain> {
+  (value: Domain): number | undefined
+  domain(): Domain[]
+  range(): number[]
+  copy(): this
+}
+interface NumericScale {
+  (value: number): number | never
+  domain(): number[]
+  range(): number[]
+  copy(): this
+}
+declare function axis<Domain>(scale: AxisScale<Domain>): void
+declare const scale: NumericScale
+axis(scale)

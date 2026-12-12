@@ -1,0 +1,12 @@
+declare class Component {}
+
+class Clock extends Component {
+  var timer: number? = 10
+
+  constructor() {
+    super()
+    this.timer = 10
+    this.timer = undefined
+    timer = 10
+  }
+}
