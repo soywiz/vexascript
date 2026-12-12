@@ -1,0 +1,11 @@
+{
+  "entrypoint": "src/main.vx",
+  "compilerOptions": { "baseUrl": "fallback" },
+  "importMappings": {
+    "fixture-settings": "./lib/environment",
+    "fixture-banner": "./assets/banner.md"
+  },
+  "imports": {
+    "fixture-settings": "./fallback/fixture-settings"
+  }
+}

@@ -1,0 +1,3 @@
+import { readSettings } from "fixture-settings"
+val name = readSettings().name
+val wrong: number = name

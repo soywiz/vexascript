@@ -116,6 +116,8 @@ The shared call fixtures compare arity and argument type diagnostics for local f
 
 Both CLIs install missing runtime dependencies from the nearest package manifest before bundling, running or serving a project. The shared fixtures verify npm and pnpm selection, package order, skipped installed packages, and installer errors without downloading packages.
 
+The shared import mapping fixtures cover an extensionless source target, an explicit text import, a dependency resolved relative to `baseUrl`, and an imported return type. The language servers check that the alias resolves to its definition without a missing-module diagnostic.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.

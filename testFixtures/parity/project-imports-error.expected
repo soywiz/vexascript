@@ -1,0 +1,4 @@
+@WORK@/project-imports/src/invalid.vx:3:5 - error MYL2002: Type 'string' is not assignable to type 'number'
+3 val wrong: number = name
+      ~~~~~
+Compilation failed for @WORK@/project-imports/src/invalid.vx

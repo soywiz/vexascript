@@ -14,34 +14,65 @@ type Options struct {
 	BaseURL            *string `json:"baseUrl"`
 }
 
-func NearestCompilerOptions(root, filename string) (Options, string) {
+type projectOptions struct {
+	CompilerOptions Options
+	ImportMappings  any
+	Imports         any
+}
+
+func nearestOptions(root, filename string) (projectOptions, string) {
 	for directory := root; ; directory = filepath.Dir(directory) {
 		data, err := os.ReadFile(filepath.Join(directory, filename))
 		if err == nil {
-			var config *struct{ CompilerOptions Options }
+			var config *projectOptions
 			if json.Unmarshal(data, &config) == nil && config != nil {
-				return config.CompilerOptions, directory
+				return *config, directory
 			}
 		}
 		if directory == filepath.Dir(directory) {
-			return Options{}, ""
+			return projectOptions{}, ""
 		}
 	}
 }
 
-func BaseURL(root string) string {
-	for _, file := range []string{"vexascript.json", "tsconfig.json"} {
-		options, directory := NearestCompilerOptions(root, file)
-		if options.BaseURL == nil {
-			continue
-		}
-		if *options.BaseURL == "" {
-			return ""
-		}
-		if filepath.IsAbs(*options.BaseURL) {
-			return filepath.Clean(*options.BaseURL)
-		}
-		return filepath.Join(directory, *options.BaseURL)
+func NearestCompilerOptions(root, filename string) (Options, string) {
+	options, directory := nearestOptions(root, filename)
+	return options.CompilerOptions, directory
+}
+
+type ImportPaths struct {
+	BaseURL  string
+	Mappings map[string]string
+}
+
+func ResolveImportPaths(root string) ImportPaths {
+	vexa, vexaDir := nearestOptions(root, "vexascript.json")
+	rawMappings := vexa.ImportMappings
+	if rawMappings == nil {
+		rawMappings = vexa.Imports
 	}
-	return ""
+	var result ImportPaths
+	if mappings, ok := rawMappings.(map[string]any); ok {
+		result.Mappings = make(map[string]string, len(mappings))
+		for name, entry := range mappings {
+			if target, ok := entry.(string); ok && name != "" {
+				result.Mappings[name] = absolutePath(vexaDir, target)
+			}
+		}
+	}
+	options, directory := vexa.CompilerOptions, vexaDir
+	if options.BaseURL == nil {
+		options, directory = NearestCompilerOptions(root, "tsconfig.json")
+	}
+	if options.BaseURL != nil && *options.BaseURL != "" {
+		result.BaseURL = absolutePath(directory, *options.BaseURL)
+	}
+	return result
+}
+
+func absolutePath(root, path string) string {
+	if filepath.IsAbs(path) {
+		return filepath.Clean(path)
+	}
+	return filepath.Join(root, path)
 }

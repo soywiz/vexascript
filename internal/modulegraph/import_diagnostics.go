@@ -22,16 +22,16 @@ func DiagnoseImports(path string, program *syntax.Program, openProgram func(stri
 	sources := newDeclarationSources()
 	sources.openProgram = openProgram
 	sources.programs[moduleIdentity(path)] = program
-	baseURL := project.BaseURL(filepath.Dir(path))
+	paths := project.ResolveImportPaths(filepath.Dir(path))
 	for _, statement := range program.Body {
 		decl, ok := statement.(*syntax.Import)
-		if !ok || isNodeBuiltin(decl.Path()) {
+		if !ok || isNodeBuiltin(decl.Path()) && paths.Mappings[decl.Path()] == "" {
 			continue
 		}
 		specifier := decl.Path()
-		entry, _ := declarationImportEntry(path, specifier, baseURL)
+		entry, _ := declarationImportEntry(path, specifier, paths)
 		if entry == "" {
-			if runtime, _ := resolve(path, specifier, baseURL, false); runtime == "" {
+			if runtime, _ := resolve(path, specifier, paths, false); runtime == "" {
 				if ambient := ambientModule(program, specifier); ambient != nil {
 					for _, binding := range decl.Specifiers {
 						if !moduleBodyDeclares(ambient, binding.Imported.Name) {

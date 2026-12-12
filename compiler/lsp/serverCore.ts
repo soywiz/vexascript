@@ -523,9 +523,8 @@ export function startLspServer(options: LspServerOptions): void {
       const [moduleNotFoundDiagnostics, crossFileTypeDiagnostics] = await Promise.all([
         logTimedPhase("textDocument/diagnostic", "moduleNotFoundDiagnostics", () =>
           collectModuleNotFoundDiagnostics({
-            uri: doc.uri,
-            session,
-            getSessionForFilePath: environment.getSessionForFilePath
+            ...featureContext(doc.uri),
+            session
           })
         ),
         logTimedPhase("textDocument/diagnostic", "crossFileTypeDiagnostics", () =>

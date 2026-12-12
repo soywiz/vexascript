@@ -56,7 +56,7 @@ type Options struct {
 
 func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
-	baseURL := project.BaseURL(filepath.Dir(entry))
+	paths := project.ResolveImportPaths(filepath.Dir(entry))
 	programs := make(map[string]*syntax.Program)
 	readProgram := func(path string) (*syntax.Program, error) {
 		if program := programs[path]; program != nil {
@@ -68,7 +68,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		}
 		return program, err
 	}
-	staticModules, err := prepareStaticModules(entry, baseURL, readProgram)
+	staticModules, err := prepareStaticModules(entry, paths, readProgram)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		seenSpecifiers := make(map[string]bool)
 		for _, reference := range module.imports() {
 			statement, specifier := reference.statement, reference.specifier
-			dependencyPath, err := resolve(path, specifier, baseURL, options.NodeExternals)
+			dependencyPath, err := resolve(path, specifier, paths, options.NodeExternals)
 			if err != nil {
 				return nil, err
 			}
@@ -164,7 +164,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 
 // Only source files reachable along static imports inline assets before bundling.
 // The module loader needs a separate factory for an asset reached through a lazy import.
-func prepareStaticModules(entry, baseURL string, read ReadModule) (map[string]bool, error) {
+func prepareStaticModules(entry string, paths project.ImportPaths, read ReadModule) (map[string]bool, error) {
 	prepared := make(map[string]bool)
 	var prepare func(string) error
 	prepare = func(path string) error {
@@ -189,15 +189,24 @@ func prepareStaticModules(entry, baseURL string, read ReadModule) (map[string]bo
 			}
 			specifier := statement.Path()
 			source, text := strings.CutSuffix(specifier, "?text")
-			if text || isNodeBuiltin(specifier) {
+			if text {
+				continue
+			}
+			if dependency := mappedModulePath(specifier, paths); dependency != "" {
+				if err := prepare(dependency); err != nil {
+					return err
+				}
+				continue
+			}
+			if isNodeBuiltin(specifier) {
 				continue
 			}
 			target := filepath.FromSlash(source)
 			if !filepath.IsAbs(target) {
 				if strings.HasPrefix(source, "./") || strings.HasPrefix(source, "../") {
 					target = filepath.Join(filepath.Dir(path), target)
-				} else if baseURL != "" {
-					target = filepath.Join(baseURL, target)
+				} else if paths.BaseURL != "" && paths.Mappings[source] == "" {
+					target = filepath.Join(paths.BaseURL, target)
 				} else {
 					continue
 				}
@@ -304,9 +313,9 @@ func (g *Graph) Analyze() {
 		}
 		imports := make(map[string]analysis.ImportedType)
 		types := make(map[string]analysis.TypeImport)
-		var baseURL string
+		var paths project.ImportPaths
 		if strings.EqualFold(filepath.Ext(module.Path), ".vx") {
-			baseURL = project.BaseURL(filepath.Dir(module.Path))
+			paths = project.ResolveImportPaths(filepath.Dir(module.Path))
 		}
 		extensions := make(map[string][]analysis.Extension)
 		var allExtensions []analysis.Extension
@@ -322,7 +331,7 @@ func (g *Graph) Analyze() {
 			} else {
 				available = sources.values[target.Program].local
 			}
-			sources.addImports(module.Path, baseURL, decl, imports, types)
+			sources.addImports(module.Path, paths, decl, imports, types)
 			for _, specifier := range decl.Specifiers {
 				if imported, found := available[specifier.Imported.Name]; found {
 					imports[specifier.BoundName().Name] = imported
@@ -345,18 +354,21 @@ func (g *Graph) Analyze() {
 }
 
 func Resolve(importer, specifier string) (string, error) {
-	return resolve(importer, specifier, project.BaseURL(filepath.Dir(importer)), false)
+	return resolve(importer, specifier, project.ResolveImportPaths(filepath.Dir(importer)), false)
 }
 
-func resolve(importer, specifier, baseURL string, nodeExternals bool) (string, error) {
+func resolve(importer, specifier string, paths project.ImportPaths, nodeExternals bool) (string, error) {
+	if target := mappedModulePath(specifier, paths); target != "" {
+		return target, nil
+	}
 	if isNodeBuiltin(specifier) {
 		return "", nil
 	}
 	asset := strings.HasSuffix(specifier, "?text")
 	relative := filepath.FromSlash(strings.TrimSuffix(specifier, "?text"))
 	if !filepath.IsAbs(relative) && !strings.HasPrefix(specifier, "./") && !strings.HasPrefix(specifier, "../") {
-		if baseURL != "" {
-			if path := asModulePath(filepath.Join(baseURL, relative)); path != "" {
+		if paths.BaseURL != "" && paths.Mappings[filepath.ToSlash(relative)] == "" {
+			if path := asModulePath(filepath.Join(paths.BaseURL, relative)); path != "" {
 				return path, nil
 			}
 		}
@@ -388,6 +400,30 @@ func resolve(importer, specifier, baseURL string, nodeExternals bool) (string, e
 		return "", fmt.Errorf("Unsupported bundled source %q", specifier)
 	}
 	return "", fmt.Errorf("Unable to resolve %q imported by %q", specifier, filepath.ToSlash(importer))
+}
+
+func mappedModulePath(specifier string, paths project.ImportPaths) string {
+	name, text := strings.CutSuffix(specifier, "?text")
+	mapped := paths.Mappings[name]
+	if mapped == "" {
+		return ""
+	}
+	if text {
+		if regularFile(mapped) {
+			return mapped
+		}
+		return ""
+	}
+	target := moduleFile(mapped)
+	switch strings.ToLower(filepath.Ext(target)) {
+	case ".vx", ".ts", ".tsx":
+		return target
+	case ".txt", ".json":
+		if strings.HasPrefix(specifier, ".") {
+			return target
+		}
+	}
+	return ""
 }
 
 func isAsset(specifier, path string) bool {

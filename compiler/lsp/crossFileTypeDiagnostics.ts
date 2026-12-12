@@ -33,6 +33,7 @@ export interface CollectCrossFileTypeDiagnosticsParams {
 export interface CollectModuleNotFoundDiagnosticsParams {
   uri: string;
   session: AnalysisSession;
+  importMappings?: Readonly<Record<string, string>>;
   getSessionForFilePath?: (filePath: string) => ClassResolverSessionLike | null | Promise<ClassResolverSessionLike | null>;
 }
 
@@ -60,9 +61,10 @@ export async function collectModuleNotFoundDiagnostics(
     return [];
   }
   const diagnostics: Diagnostic[] = [];
-  const resolutionOptions = params.getSessionForFilePath
-    ? { getSessionForFilePath: params.getSessionForFilePath }
-    : {};
+  const resolutionOptions = {
+    importMappings: params.importMappings,
+    getSessionForFilePath: params.getSessionForFilePath
+  };
   for (const importStatement of collectImportStatements(session.ast)) {
     const importPath = importStatement.from.value;
     const targetFilePath =

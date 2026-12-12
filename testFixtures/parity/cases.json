@@ -53,6 +53,9 @@
   ]},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-code-actions", "args": ["lsp", "--stdio"], "input": "lsp-code-actions.input", "protocol": "lsp", "setup": [], "capabilities": ["codeActionProvider"]},
+  {"name": "lsp-project-imports", "args": ["lsp", "--stdio"], "input": "lsp-project-imports.input", "protocol": "lsp", "capabilities": ["definitionProvider"], "setup": [
+    {"source": "project-imports", "destination": "."}
+  ]},
   {"name": "lsp-match-actions", "args": ["lsp", "--stdio"], "input": "lsp-match-actions.input", "protocol": "lsp", "setup": [], "capabilities": ["codeActionProvider"]},
   {"name": "lsp-range-formatting", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-range-formatting.input", "setup": []},
   {"name": "lsp-on-type-formatting", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-on-type-formatting.input", "setup": [], "capabilities": ["documentOnTypeFormattingProvider"]},
@@ -88,6 +91,8 @@
   {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
   {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},
   {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},
+  {"name": "project-imports-bundle", "args": ["bundle", "project-imports/src/main.vx", "--platform", "node", "--out", "project.mjs"], "setup": ["project-imports"], "files": {"project.mjs": "project-imports-bundle.output.expected"}, "execute": {"file": "project.mjs", "expected": "project-imports-bundle.run.expected"}},
+  {"name": "project-imports-error", "args": ["bundle", "project-imports/src/invalid.vx", "--platform", "node", "--out", "project.mjs"], "setup": ["project-imports"], "exitCode": 1},
   {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},
   {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]},
   {"name": "install-npm-dependencies", "args": ["run", "project/src/main.vx"], "prependPath": "bin", "setup": [

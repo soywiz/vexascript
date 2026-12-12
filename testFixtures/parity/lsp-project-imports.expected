@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"definitionProvider":true}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":{"uri":"file://@WORK@/lib/environment.vx","range":{"start":{"line":2,"character":11},"end":{"line":2,"character":23}}}}
+{"id":4,"result":null}

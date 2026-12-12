@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/src/reader.vx","languageId":"vexa","version":1,"text":"import { readSettings } from \"fixture-settings\"\nconsole.log(readSettings())\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/src/reader.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/src/reader.vx"},"position":{"line":1,"character":15}}}
+{"jsonrpc":"2.0","method":"shutdown","id":4,"params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

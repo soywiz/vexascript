@@ -49,24 +49,24 @@ func DeclarationImports(path string, program *syntax.Program) (map[string]analys
 func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
 	values := make(map[string]analysis.ImportedType)
 	types := make(map[string]analysis.TypeImport)
-	baseURL := project.BaseURL(filepath.Dir(path))
+	paths := project.ResolveImportPaths(filepath.Dir(path))
 	for _, statement := range program.Body {
 		if decl, ok := statement.(*syntax.Import); ok {
-			sources.addImports(path, baseURL, decl, values, types)
+			sources.addImports(path, paths, decl, values, types)
 		}
 	}
 	return values, types
 }
 
-func (sources *declarationSources) addImports(path, baseURL string, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
+func (sources *declarationSources) addImports(path string, paths project.ImportPaths, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
 	if !strings.EqualFold(filepath.Ext(path), ".vx") || decl.SideEffectOnly {
 		return
 	}
 	specifier := decl.Path()
-	if isNodeBuiltin(specifier) {
+	if isNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
 		return
 	}
-	entry, packageImport := declarationImportEntry(path, specifier, baseURL)
+	entry, packageImport := declarationImportEntry(path, specifier, paths)
 	if entry == "" {
 		return
 	}
@@ -100,8 +100,8 @@ func (sources *declarationSources) addImports(path, baseURL string, decl *syntax
 	}
 }
 
-func declarationImportEntry(path, specifier, baseURL string) (string, bool) {
-	target, err := resolve(path, specifier, baseURL, true)
+func declarationImportEntry(path, specifier string, paths project.ImportPaths) (string, bool) {
+	target, err := resolve(path, specifier, paths, true)
 	if err != nil {
 		return "", false
 	}
