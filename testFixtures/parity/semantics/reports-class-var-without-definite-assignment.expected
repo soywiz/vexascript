@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Class field 'value' is not initialized",
+    "line": 0,
+    "column": 17
+  }
+]

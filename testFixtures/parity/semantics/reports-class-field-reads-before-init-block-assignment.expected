@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Variable 'value' is used before being initialized",
+    "line": 0,
+    "column": 48
+  },
+  {
+    "message": "Class field 'value' is not initialized",
+    "line": 0,
+    "column": 17
+  }
+]

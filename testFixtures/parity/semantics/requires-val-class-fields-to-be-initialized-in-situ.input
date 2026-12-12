@@ -1,0 +1,1 @@
+class Demo { val missing: int; val ready = 1 }

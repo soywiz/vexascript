@@ -72,6 +72,7 @@
   {"name": "lsp-interface-actions", "args": ["lsp", "--stdio"], "input": "lsp-interface-actions.input", "protocol": "lsp", "setup": [
     {"source": "interface-contracts/contracts.vx", "destination": "contracts.vx"}
   ]},
+  {"name": "lsp-initialization-actions", "args": ["lsp", "--stdio"], "input": "lsp-initialization-actions.input", "protocol": "lsp"},
   {"name": "lsp-jsx-opening", "args": ["lsp", "--stdio"], "input": "lsp-jsx-opening.input", "protocol": "lsp", "setup": [
     {"source": "jsx-opening/tsconfig.json", "destination": "tsconfig.json"},
     {"source": "jsx-opening/fixture-jsx", "destination": "node_modules/fixture-jsx"}
@@ -318,6 +319,12 @@
   ], "files": {"checked.mjs": "transpile-only-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "transpile-only-bundle.run.expected"}},
   {"name": "transpile-only-checked-error", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "transpile-only/main.vx", "destination": "main.vx"}
+  ], "exitCode": 1},
+  {"name": "definite-assignments-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "definite-assignments/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "definite-assignments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "definite-assignments-bundle.run.expected"}},
+  {"name": "definite-assignments-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "definite-assignments/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "constructor-arguments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/positive.vx", "destination": "positive.vx"}

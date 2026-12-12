@@ -136,8 +136,9 @@ func (b Base) JavaScriptName() *string {
 
 type Program struct {
 	Base
-	Body   []Node `json:"body"`
-	tokens []lexer.Token
+	Body       []Node `json:"body"`
+	TypeScript bool   `json:"-"`
+	tokens     []lexer.Token
 }
 
 // BoundaryTokens recovers the first and last lexical tokens covered by a source range.

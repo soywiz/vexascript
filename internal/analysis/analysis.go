@@ -192,6 +192,9 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	result.installTypeImports(file, options.Types)
 	result.skipTypeChecks = options.SkipTypeChecks
 	result.statements(program.Body, file)
+	if !options.SkipTypeChecks && !program.TypeScript {
+		result.checkDefiniteAssignments()
+	}
 	return result
 }
 
@@ -360,6 +363,16 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.Delegates[node] = r.delegateKind(node.Delegate)
 			r.bindPattern(node.Name, node, s, "delegate", typeName(node.TypeAnnotation, "any"))
 			return
+		}
+		if !node.Declared && node.Initializer == nil {
+			switch node.DeclarationKind {
+			case "const", "val":
+				r.addIssue(node.Name, "MYL2000", "'%s' declarations must be initialized", node.DeclarationKind)
+			case "var":
+				if identifier, ok := node.Name.(*syntax.Identifier); ok && node.TypeAnnotation == nil {
+					r.addIssue(identifier, "MYL2000", "Variable '%s' implicitly has an 'any' type", identifier.Name)
+				}
+			}
 		}
 		var initializing []*Binding
 		if node.Initializer != nil {
@@ -666,7 +679,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.Identifier:
 		binding := s.lookup(node.Name)
 		depth, initializing := r.initializing[binding]
-		if binding != nil && (!initializing || s.functionDepth > depth) {
+		checkedVar := binding != nil && binding.Kind == "var" && !r.program.TypeScript
+		if binding != nil && (!initializing || s.functionDepth > depth || checkedVar) {
 			r.Bindings[node] = binding
 			if binding.member.scope != nil {
 				r.typeMembers[node] = binding.member

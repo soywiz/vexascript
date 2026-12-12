@@ -2785,11 +2785,11 @@ let bad = "Ada" satisfies number
 
   it("requires const and val declarations to have an initializer", async () => {
     for (const keyword of ["const", "val"]) {
-      const astBad = parseFile(tokenizeReader(`${keyword} a: int`));
+      const astBad = parseFile(tokenizeReader(await readSemanticFixtureSource(`requires-${keyword}-declarations-to-have-an-initializer-negative`)));
       const msgsBad = new Analysis(astBad).getIssues().map((i) => i.message);
       expect(msgsBad, `${keyword} without initializer`).toContain(`'${keyword}' declarations must be initialized`);
 
-      const astGood = parseFile(tokenizeReader(`${keyword} a = 1`));
+      const astGood = parseFile(tokenizeReader(await readSemanticFixtureSource(`requires-${keyword}-declarations-to-have-an-initializer-positive`)));
       const msgsGood = new Analysis(astGood).getIssues().map((i) => i.message);
       expect(msgsGood, `${keyword} with initializer`).not.toContain(`'${keyword}' declarations must be initialized`);
     }
@@ -2803,15 +2803,15 @@ let bad = "Ada" satisfies number
     expect(new Analysis(astDeclareVal).getIssues().map((i) => i.message)).not.toContain("'val' declarations must be initialized");
   });
 
-  it("requires val class fields to be initialized in situ", () => {
-    const ast = parseFile(tokenizeReader("class Demo { val missing: int; val ready = 1 }"));
+  it("requires val class fields to be initialized in situ", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("requires-val-class-fields-to-be-initialized-in-situ")));
     const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
     expect(messages).toContain("'val' declarations must be initialized");
     expect(messages.filter((message) => message === "'val' declarations must be initialized")).toHaveLength(1);
   });
 
   it("reports vars read before definite assignment and accepts var! opt-outs", async () => {
-    const invalid = parseFile(tokenizeReader("var value: int\nconsole.log(value)"));
+    const invalid = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-vars-read-before-definite-assignment-negative")));
     expect(new Analysis(invalid).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
 
@@ -2831,23 +2831,23 @@ let bad = "Ada" satisfies number
     expect(new Analysis(unchecked).getIssues().map((issue) => issue.message))
       .not.toContain("Variable 'value' is used before being initialized");
 
-    const selfReference = parseFile(tokenizeReader("var value = value"));
+    const selfReference = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-definite-assignment-self-reference")));
     expect(new Analysis(selfReference).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
   });
 
-  it("uses init blocks for class-field definite assignment", () => {
+  it("uses init blocks for class-field definite assignment", async () => {
     const valid = parseFile(tokenizeReader("class Demo { var value: int; init { value = 1 }; fun read(): int { return value } }"));
     expect(new Analysis(valid).getIssues().map((issue) => issue.message))
       .not.toContain("Variable 'value' is used before being initialized");
 
-    const invalid = parseFile(tokenizeReader("class Demo { var value: int; init { console.log(value) } }"));
+    const invalid = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-class-field-reads-before-init-block-assignment")));
     expect(new Analysis(invalid).getIssues().map((issue) => issue.message))
       .toContain("Variable 'value' is used before being initialized");
   });
 
   it("requires class var fields to be definitely initialized", async () => {
-    const missing = parseFile(tokenizeReader("class Demo { var value: int }"));
+    const missing = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-class-var-without-definite-assignment")));
     expect(new Analysis(missing).getIssues().map((issue) => issue.message))
       .toContain("Class field 'value' is not initialized");
 
@@ -2883,7 +2883,7 @@ let bad = "Ada" satisfies number
   });
 
   it("requires var declarations to have an explicit type when not initialized", async () => {
-    const astBad = parseFile(tokenizeReader("var a"));
+    const astBad = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-implicit-any-on-uninitialized-var")));
     const msgsBad = new Analysis(astBad).getIssues().map((i) => i.message);
     expect(msgsBad).toContain("Variable 'a' implicitly has an 'any' type");
 

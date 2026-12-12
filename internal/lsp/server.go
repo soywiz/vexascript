@@ -285,7 +285,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	open := s.docs[params.TextDocument.URI]
 	switch request.Method {
 	case "textDocument/codeAction":
-		actions := open.CodeActions(params.Range.Start)
+		actions := open.InitializationActions(params.Context.Diagnostics)
+		actions = append(actions, open.CodeActions(params.Range.Start)...)
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...)

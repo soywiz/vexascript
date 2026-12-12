@@ -1,0 +1,13 @@
+// 🚦
+var observed: number
+var self = self
+console.log(observed, self)
+console.log(observed)
+class Box {
+  var missing: number
+  var fromInit: number
+  init {
+    console.log(fromInit)
+    fromInit = 1
+  }
+}

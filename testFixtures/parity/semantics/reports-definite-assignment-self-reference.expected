@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Variable 'value' is used before being initialized",
+    "line": 0,
+    "column": 12
+  }
+]

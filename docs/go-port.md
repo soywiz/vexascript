@@ -136,6 +136,8 @@ Both compilers emit executable output with missing-`override` warnings. The shar
 
 Shared interface contract fixtures check missing members, method parameter optionality, default `void` return types, and inherited generic member signatures. The LSP transcript compares edits for inserting missing methods and fields and replacing a method signature from an imported interface.
 
+Both compilers check reads of uninitialized `var` bindings and class fields. Shared cases exercise constructor branches, `init` blocks, and unchecked `var!` declarations. The LSP transcript verifies the `var!` quick fix and revised diagnostics, including UTF-16 offsets after a non-ASCII character.
+
 Both LSPs return the same decorations for explicit awaits, implicit awaits in `sync` bodies, and asynchronous iteration. The shared cases cover ranges, chained calls, one decoration per line, and a Promise inferred in an imported function. Both compilers emit and execute the same implicit `for await` loop over an async generator.
 
 Both compilers emit matching JavaScript for the shared control-flow expression cases. These cover short-circuit returns and throws, loop `break` and `continue`, nullable guards, and value-producing `if` branches used in declarations and calls.

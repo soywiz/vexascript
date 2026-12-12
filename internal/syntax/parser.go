@@ -59,7 +59,7 @@ func parse(source string, options lexer.Options, formatTypeAssignment, keepDecla
 			if parseError, ok := failure.(*Error); ok {
 				err = parseError
 				if keepDeclarations {
-					program = &Program{p.location(ProgramKind, start), body, tokens}
+					program = &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, tokens: tokens}
 				}
 			} else {
 				panic(failure)
@@ -69,7 +69,7 @@ func parse(source string, options lexer.Options, formatTypeAssignment, keepDecla
 	for p.peek().Kind != lexer.EndOfFile {
 		body = append(body, p.listStatement())
 	}
-	return &Program{p.location(ProgramKind, start), body, tokens}, nil
+	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, tokens: tokens}, nil
 }
 
 func (p *parser) peek() lexer.Token        { return p.tokens[p.index] }

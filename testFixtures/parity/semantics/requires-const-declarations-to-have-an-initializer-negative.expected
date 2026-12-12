@@ -1,0 +1,7 @@
+[
+  {
+    "message": "'const' declarations must be initialized",
+    "line": 0,
+    "column": 6
+  }
+]

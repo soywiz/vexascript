@@ -1,0 +1,7 @@
+[
+  {
+    "message": "'val' declarations must be initialized",
+    "line": 0,
+    "column": 17
+  }
+]
