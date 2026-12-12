@@ -109,6 +109,8 @@ type scope struct {
 	synchronous       bool
 	returns           returnContract
 	control           controlFlowContext
+	enclosingClass    *syntax.Class
+	enclosingMethod   *syntax.Method
 }
 
 func (s *scope) child() *scope {
@@ -902,6 +904,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				valueType = element
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
+			r.checkClassMemberAccess(node, name, of, s)
 			if propertyType, property := strings.CutPrefix(of, "Property<"); property && name.Name == "value" {
 				valueType = strings.TrimSuffix(propertyType, ">")
 			} else if property && name.Name == "name" {

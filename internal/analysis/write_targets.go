@@ -53,7 +53,7 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 			r.addIssue(target.Property, "MYL2000", "Cannot assign through readonly index access")
 			return true
 		}
-		if name := writePropertyName(target); name != "" && (r.readonlyClassProperty(receiver, name) || readonlyTypeProperty(receiver, name)) {
+		if name := writePropertyName(target); name != "" && (readonlyClassProperty(target, receiver, name, scope) || readonlyTypeProperty(receiver, name)) {
 			r.addIssue(target.Property, "MYL2000", "Cannot assign to readonly member '%s'", name)
 			return true
 		}
@@ -73,14 +73,40 @@ func writePropertyName(target *syntax.Member) string {
 	return ""
 }
 
-func (r *Result) readonlyClassProperty(receiver typeMember, property string) bool {
+func readonlyClassProperty(target *syntax.Member, receiver typeMember, property string, scope *scope) bool {
 	for _, alternative := range receiver.unionAlternatives(make(map[aliasReference]bool)) {
 		base, _ := typeReference(alternative.name)
-		if member := r.member(base, property); member != nil {
-			if declaration, ok := member.Declaration.(*syntax.PrimaryParameter); ok &&
-				(declaration.Readonly || declaration.DeclarationKind == "val" || declaration.DeclarationKind == "const") {
+		class, origin := alternative.scope.classType(base)
+		declaration, owner := declaredClassMember(class, origin, property)
+		var readonly bool
+		switch declaration := declaration.(type) {
+		case *syntax.PrimaryParameter:
+			if declaration.Readonly || declaration.DeclarationKind == "val" || declaration.DeclarationKind == "const" {
 				return true
 			}
+		case *syntax.Field:
+			readonly = declaration.Readonly
+		case *syntax.Parameter:
+			readonly = declaration.Readonly
+		}
+		if readonly && !target.Computed && !initializingReadonlyMember(target.Object, owner, scope) {
+			return true
+		}
+	}
+	return false
+}
+
+func initializingReadonlyMember(receiver syntax.Node, owner *syntax.Class, scope *scope) bool {
+	identifier, ok := receiver.(*syntax.Identifier)
+	if !ok || identifier.Name != "this" {
+		return false
+	}
+	for current := scope; current != nil; current = current.parent {
+		if method := current.enclosingMethod; method != nil {
+			return method.Name.Name == "constructor" && current.parent.enclosingClass == owner
+		}
+		if current.enclosingClass != nil {
+			break
 		}
 	}
 	return false

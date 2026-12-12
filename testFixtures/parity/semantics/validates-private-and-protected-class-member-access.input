@@ -1,0 +1,17 @@
+class Base {
+  private secret: string
+  protected token: string
+  read() {
+    return this.secret
+  }
+}
+class Child extends Base {
+  readToken() {
+    return this.token
+  }
+}
+let base: Base
+let child: Child
+base.secret
+base.token
+child.token

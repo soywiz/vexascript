@@ -1239,19 +1239,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("reports instance members accessed through a class while accepting static members", () => {
-    const source = dedent`
-      declare class Box3 {
-        min: number
-        clone(): Box3
-        static create(): Box3
-      }
-      Box3.create()
-      Box3.min
-      Box3.clone()
-      const box = new Box3()
-      box.clone()
-    `;
+  it("reports instance members accessed through a class while accepting static members", async () => {
+    const source = await readSemanticFixtureSource("reports-instance-members-accessed-through-a-class");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1357,26 +1346,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'string' is not assignable to type 'number'");
   });
 
-  it("validates private and protected class member access", () => {
-    const source = dedent`
-      class Base {
-        private secret: string
-        protected token: string
-        read() {
-          return this.secret
-        }
-      }
-      class Child extends Base {
-        readToken() {
-          return this.token
-        }
-      }
-      let base: Base
-      let child: Child
-      base.secret
-      base.token
-      child.token
-    `;
+  it("validates private and protected class member access", async () => {
+    const source = await readSemanticFixtureSource("validates-private-and-protected-class-member-access");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1387,21 +1358,8 @@ describe("Analysis", () => {
     expect(messages.filter((message) => message.includes("Member 'token' is protected"))).toHaveLength(2);
   });
 
-  it("analyzes constructor parameter properties as typed readonly members", () => {
-    const source = dedent`
-      
-      class User {
-        constructor(public readonly id: string, private age: int) {}
-        birthday() {
-          this.age = this.age + 1
-          this.id = "changed"
-        }
-      }
-      let user = new User("a", 1)
-      let id: string = user.id
-      let hidden = user.age
-      let bad: int = user.id
-    `;
+  it("analyzes constructor parameter properties as typed readonly members", async () => {
+    const source = await readSemanticFixtureSource("checks-access-and-readonly-constructor-parameters");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Cannot assign to readonly member 'id'");
@@ -1409,21 +1367,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("enforces access and readonly modifiers on primary constructor properties", () => {
-    const source = dedent`
-      class Base(private val secret: int, protected var token: int, public readonly var id: int) {
-        changeId() {
-          this.id = 2i
-        }
-      }
-      class Child(const secret: int, const token: int, const id: int) extends Base(secret, token, id) {
-        readToken() => this.token
-      }
-      let base = Base(1i, 2i, 3i)
-      let hidden = base.secret
-      let guarded = base.token
-      base.id = 4i
-    `;
+  it("enforces access and readonly modifiers on primary constructor properties", async () => {
+    const source = await readSemanticFixtureSource("enforces-access-modifiers-on-primary-constructor-properties");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);
 
@@ -1432,22 +1377,8 @@ describe("Analysis", () => {
     expect(messages.filter((message) => message === "Cannot assign to readonly member 'id'")).toHaveLength(2);
   });
 
-  it("validates readonly and abstract class member semantics", () => {
-    const source = dedent`
-      abstract class Base {
-        public readonly id: string
-        abstract run(): void
-        constructor() {
-          this.id = "init"
-        }
-        rename() {
-          this.id = "next"
-        }
-      }
-      class Bad {
-        abstract missing(): void
-      }
-    `;
+  it("validates readonly and abstract class member semantics", async () => {
+    const source = await readSemanticFixtureSource("validates-readonly-and-abstract-class-members");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

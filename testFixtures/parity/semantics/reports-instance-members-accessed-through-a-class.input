@@ -1,0 +1,10 @@
+declare class Box3 {
+  min: number
+  clone(): Box3
+  static create(): Box3
+}
+Box3.create()
+Box3.min
+Box3.clone()
+const box = new Box3()
+box.clone()

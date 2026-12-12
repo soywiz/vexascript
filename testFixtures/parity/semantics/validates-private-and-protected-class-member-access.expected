@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Member 'secret' is private and can only be accessed within class 'Base'",
+    "line": 14,
+    "column": 5
+  },
+  {
+    "message": "Member 'token' is protected and can only be accessed within class 'Base' or its subclasses",
+    "line": 15,
+    "column": 5
+  },
+  {
+    "message": "Member 'token' is protected and can only be accessed within class 'Base' or its subclasses",
+    "line": 16,
+    "column": 6
+  }
+]

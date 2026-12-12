@@ -55,3 +55,85 @@ func (r *Result) checkMissingMember(property *syntax.Identifier, receiver string
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 	}
 }
+
+func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.Identifier, receiver string, scope *scope) {
+	if r.skipTypeChecks || name.Name == "constructor" || !typeIdentifier(receiver) {
+		return
+	}
+	class, origin := scope.classType(receiver)
+	if class == nil {
+		return
+	}
+	declaration, owner := declaredClassMember(class, origin, name.Name)
+	if declaration == nil {
+		return
+	}
+	var access string
+	var static bool
+	switch declaration := declaration.(type) {
+	case *syntax.PrimaryParameter:
+		access = declaration.AccessModifier
+	case *syntax.Parameter:
+		access = declaration.AccessModifier
+	case *syntax.Field:
+		access, static = declaration.AccessModifier, declaration.Static
+	case *syntax.Method:
+		access, static = declaration.AccessModifier, declaration.Static
+	}
+	if id, ok := expression.Object.(*syntax.Identifier); ok {
+		if binding := r.Bindings[id]; binding != nil && binding.Kind == "class" && !static {
+			r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
+			return
+		}
+	}
+	if access != "private" && access != "protected" {
+		return
+	}
+	for current := scope; current != nil; current = current.parent {
+		if active := current.enclosingClass; active != nil {
+			if active == owner || access == "protected" && classExtends(active, current, owner) {
+				return
+			}
+			break
+		}
+	}
+	if access == "private" {
+		r.addIssue(name, "MYL2000", "Member '%s' is private and can only be accessed within class '%s'", name.Name, owner.Name.Name)
+	} else {
+		r.addIssue(name, "MYL2000", "Member '%s' is protected and can only be accessed within class '%s' or its subclasses", name.Name, owner.Name.Name)
+	}
+}
+
+func declaredClassMember(class *syntax.Class, origin *scope, name string) (syntax.Node, *syntax.Class) {
+	seen := make(map[*syntax.Class]bool)
+	for class != nil && !seen[class] {
+		seen[class] = true
+		for _, parameter := range class.PrimaryParameters {
+			if parameter.Name.Name == name {
+				return parameter, class
+			}
+		}
+		for _, member := range class.Members {
+			switch member := member.(type) {
+			case *syntax.Field:
+				if member.Name.Name == name {
+					return member, class
+				}
+			case *syntax.Method:
+				if member.Name.Name == name {
+					return member, class
+				}
+				if member.Name.Name == "constructor" {
+					for _, parameter := range member.Parameters {
+						if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == name &&
+							(parameter.AccessModifier != "" || parameter.Readonly) {
+							return parameter, class
+						}
+					}
+				}
+			}
+		}
+		class, origin = origin.classType(class.BaseName())
+	}
+	return nil, nil
+}

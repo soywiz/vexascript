@@ -168,6 +168,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		r.addIssue(extra, "MYL2000", "A class can only have one 'implements' clause; list multiple interfaces separated by commas")
 	}
 	ctor := s.child()
+	ctor.enclosingClass = class
 	for _, parameter := range class.PrimaryParameters {
 		inferred := r.expression(parameter.DefaultValue, ctor)
 		r.bind(ctor, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, inferred))
@@ -177,6 +178,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 
 	local := s.child()
+	local.enclosingClass = class
 	name := class.Name.Name
 	local.names["this"] = &Binding{Type: name}
 	parent := r.classes[name].Parent
@@ -219,11 +221,15 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
-			if method.MissingBody {
+			if method.Abstract && !class.Abstract && !class.Declared {
+				r.addIssue(method.Name, "MYL2000", "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
+			}
+			if method.MissingBody && !class.Declared && !method.Abstract {
 				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
 			}
 			r.expression(method.ComputedKey, s)
 			methodScope := r.parameterScope(method.Parameters, local)
+			methodScope.enclosingMethod = method
 			methodScope.synchronous = method.Sync
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator,
 				class.Declared || method.Abstract || method.MissingBody)
