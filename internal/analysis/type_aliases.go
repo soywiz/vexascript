@@ -6,7 +6,7 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-// TypeImport describes a source declaration and the declarations visible beside it.
+// TypeImport describes an imported declaration and its original lexical context.
 type TypeImport struct {
 	Declaration syntax.Node
 	Siblings    []syntax.Node
@@ -30,9 +30,9 @@ func (r *Result) installTypeImports(file *scope, imports map[string]TypeImport) 
 	}
 }
 
-func (s *scope) aliasForImport(name string) (typeAlias, bool) {
+func (s *scope) importedType(name string) TypeImport {
 	if len(s.imports) == 0 && s.lookupImport == nil {
-		return typeAlias{}, false
+		return TypeImport{}
 	}
 	parts := strings.Split(name, ".")
 	item, found := s.imports[parts[0]]
@@ -41,23 +41,32 @@ func (s *scope) aliasForImport(name string) (typeAlias, bool) {
 	}
 	for _, part := range parts[1:] {
 		if item.Namespace == nil {
-			return typeAlias{}, false
+			return TypeImport{}
 		}
 		item = item.Namespace(part)
 	}
+	return item
+}
+
+func (s *scope) importScope(item TypeImport) *scope {
+	origin := s.parent.child()
+	origin.lookupImport = item.Lookup
+	for _, sibling := range item.Siblings {
+		switch node := sibling.(type) {
+		case *syntax.TypeAlias:
+			origin.defineAlias(node.Name.Name, node)
+		case *syntax.Interface:
+			origin.defineType(node.Name.Name, "object")
+		}
+	}
+	return origin
+}
+
+func (s *scope) aliasForImport(name string) (typeAlias, bool) {
+	item := s.importedType(name)
 	switch declaration := item.Declaration.(type) {
 	case *syntax.TypeAlias:
-		origin := s.parent.child()
-		origin.lookupImport = item.Lookup
-		for _, sibling := range item.Siblings {
-			switch node := sibling.(type) {
-			case *syntax.TypeAlias:
-				origin.defineAlias(node.Name.Name, node)
-			case *syntax.Interface:
-				origin.defineType(node.Name.Name, "object")
-			}
-		}
-		alias := typeAlias{declaration.TypeParameters, declaration.TargetType.Name, origin, declaration}
+		alias := typeAlias{declaration.TypeParameters, declaration.TargetType.Name, s.importScope(item), declaration}
 		s.setAlias(name, alias)
 		return alias, true
 	case *syntax.Interface:

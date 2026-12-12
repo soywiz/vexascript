@@ -86,6 +86,8 @@ The TypeScript declaration parser accepts ambient variables, generic parameter m
 
 Go evaluates `typeof` queries of named values and their typed properties, indexed access in tuples and structural object types, and conditional aliases that test a structural constraint. The shared type-query cases compare successful emission, execution and diagnostics for the evaluated types.
 
+Generic calls use explicit type arguments, default types, or types inferred from call arguments. Go resolves annotated return types for local functions and functions found through installed package declarations. Shared cases check primitive, array and object inference, including a `typeof` diagnostic that depends on the inferred return type.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.

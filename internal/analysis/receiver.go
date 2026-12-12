@@ -129,8 +129,15 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 	if callee, ok := node.Callee.(*syntax.Identifier); ok {
 		if selected, found := r.resolveOverload(r.Bindings[callee], node.Args); found {
 			r.OverloadedCalls[node] = selected
+			if result, specialized := r.genericCallResult(node, genericSignatureOf(selected.Function), s, s); specialized {
+				return result
+			}
 			return selected.Type
 		}
+	}
+	signature, origin := r.callSignature(node.Callee, s)
+	if result, specialized := r.genericCallResult(node, signature, origin, s); specialized {
+		return result
 	}
 	return valueType
 }

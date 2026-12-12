@@ -137,6 +137,14 @@
   {"name": "imported-types-error", "args": ["bundle", "imported-types/error.input.vx", "--platform", "node", "--out", "imported-types.mjs"], "setup": ["imported-types"], "exitCode": 1},
   {"name": "type-queries-bundle", "args": ["bundle", "type-queries/main.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-queries"], "files": {"queries.mjs": "type-queries-bundle.output.expected"}, "execute": {"file": "queries.mjs", "expected": "type-queries-bundle.run.expected"}},
   {"name": "type-queries-error", "args": ["bundle", "type-queries/invalid.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-queries"], "exitCode": 1},
+  {"name": "generic-inference-bundle", "args": ["bundle", "generic-inference/main.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
+    {"source": "generic-inference/main.vx", "destination": "generic-inference/main.vx"},
+    {"source": "generic-inference/package", "destination": "generic-inference/node_modules/fixture-generics"}
+  ], "files": {"generics.mjs": "generic-inference-bundle.output.expected"}, "execute": {"file": "generics.mjs", "expected": "generic-inference-bundle.run.expected"}},
+  {"name": "generic-inference-error", "args": ["bundle", "generic-inference/invalid.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
+    {"source": "generic-inference/invalid.vx", "destination": "generic-inference/invalid.vx"},
+    {"source": "generic-inference/package", "destination": "generic-inference/node_modules/fixture-generics"}
+  ], "exitCode": 1},
   {"name": "package-types-bundle", "args": ["bundle", "package-types/main.vx", "--platform", "node", "--out", "package-types.mjs"], "setup": [
     {"source": "package-types/main.vx", "destination": "package-types/main.vx"},
     {"source": "package-types/package", "destination": "package-types/node_modules/fixture-type-model"}

@@ -80,7 +80,7 @@ func (sources declarationSources) typeImport(found exportedDeclaration) analysis
 		}}
 	}
 	switch found.node.(type) {
-	case *syntax.TypeAlias, *syntax.Interface:
+	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function:
 		return analysis.TypeImport{
 			Declaration: found.node,
 			Siblings:    sourceTypeDeclarations(found.program),

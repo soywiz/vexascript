@@ -199,6 +199,8 @@ func declarationName(node syntax.Node) string {
 	switch declaration := node.(type) {
 	case *syntax.Class:
 		return declaration.Name.Name
+	case *syntax.Function:
+		return declaration.Name.Name
 	case *syntax.TypeAlias:
 		return declaration.Name.Name
 	case *syntax.Interface:
