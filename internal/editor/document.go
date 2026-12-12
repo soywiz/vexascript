@@ -15,6 +15,7 @@ import (
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/formatting"
 	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -67,7 +68,7 @@ func Open(uri, source string) *Document {
 	doc := &Document{URI: uri, Source: source}
 	doc.Program, doc.ParseError = syntax.Parse(source, lexer.Options{JSX: true})
 	if doc.Program != nil {
-		doc.Analysis = analysis.Analyze(doc.Program)
+		doc.Analysis = analysis.Analyze(doc.Program, analysis.Options{})
 	}
 	return doc
 }
@@ -192,7 +193,38 @@ func (d *Document) Definition(p Position) *Location {
 	if binding == nil {
 		return nil
 	}
+	if decl, ok := binding.Declaration.(*syntax.Import); ok {
+		for _, specifier := range decl.Specifiers {
+			if specifier.BoundName() == binding.Name {
+				if loc := d.importDefinition(decl.Path(), specifier.Imported.Name); loc != nil {
+					return loc
+				}
+				break
+			}
+		}
+	}
 	return &Location{d.URI, LSPRange(binding.Name)}
+}
+
+func (d *Document) importDefinition(specifier, name string) *Location {
+	path, ok := FilePath(d.URI)
+	if !ok {
+		return nil
+	}
+	target, err := modulegraph.Resolve(path, specifier)
+	if err != nil || target == "" {
+		return nil
+	}
+	doc, err := FromDisk(target)
+	if err != nil {
+		return nil
+	}
+	for _, symbol := range doc.Symbols() {
+		if symbol.Name == name {
+			return &Location{doc.URI, symbol.SelectionRange}
+		}
+	}
+	return nil
 }
 
 func (d *Document) References(p Position, includeDeclaration bool) []Location {
@@ -219,6 +251,16 @@ func (d *Document) Rename(p Position, newName string) (*WorkspaceEdit, error) {
 		return nil, fmt.Errorf("Invalid identifier %q", newName)
 	}
 
+	binding, _ := d.bindingAt(p)
+	if binding != nil {
+		if imported, ok := binding.Declaration.(*syntax.Import); ok {
+			for _, specifier := range imported.Specifiers {
+				if specifier.BoundName() == binding.Name && specifier.Local == nil {
+					return nil, fmt.Errorf("Cross-file rename is still being ported to Go")
+				}
+			}
+		}
+	}
 	refs := d.References(p, true)
 	if len(refs) == 0 {
 		return nil, nil

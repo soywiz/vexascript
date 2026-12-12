@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -30,8 +31,33 @@ type Options struct {
 	Entry       string
 	Port        int
 	Mappings    []Mapping
-	Bundle      func() (string, error)
+	Bundle      func() (Bundle, error)
 	OnListening func(int)
+}
+
+type Bundle struct {
+	Code  string
+	Files []string
+}
+
+type version struct {
+	Modified time.Time
+	Size     int64
+}
+
+func fileVersion(path string) version {
+	if stat, err := os.Stat(path); err == nil {
+		return version{stat.ModTime(), stat.Size()}
+	}
+	return version{}
+}
+
+func fileVersions(paths []string) map[string]version {
+	versions := make(map[string]version, len(paths))
+	for _, path := range paths {
+		versions[path] = fileVersion(path)
+	}
+	return versions
 }
 
 type publication struct {
@@ -47,15 +73,12 @@ type session struct {
 }
 
 func Listen(ctx context.Context, options Options) error {
-	info, err := os.Stat(options.Entry)
+	entryVersion := fileVersion(options.Entry)
+	bundle, err := options.Bundle()
 	if err != nil {
 		return err
 	}
-	code, err := options.Bundle()
-	if err != nil {
-		return err
-	}
-	s := session{options: options, current: publication{code: code, version: 1, updated: make(chan struct{})}}
+	s := session{options: options, current: publication{code: bundle.Code, version: 1, updated: make(chan struct{})}}
 	listener, err := availablePort(options.Port)
 	if err != nil {
 		return err
@@ -66,7 +89,9 @@ func Listen(ctx context.Context, options Options) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	go s.watch(ctx, info.ModTime(), info.Size())
+	versions := fileVersions(bundle.Files)
+	versions[options.Entry] = entryVersion
+	go s.watch(ctx, versions)
 	go func() {
 		<-ctx.Done()
 		_ = server.Close()
@@ -94,7 +119,7 @@ func (s *session) snapshot() publication {
 	return s.current
 }
 
-func (s *session) watch(ctx context.Context, previous time.Time, size int64) {
+func (s *session) watch(ctx context.Context, versions map[string]version) {
 	poll := time.NewTicker(40 * time.Millisecond)
 	defer poll.Stop()
 	for {
@@ -102,18 +127,28 @@ func (s *session) watch(ctx context.Context, previous time.Time, size int64) {
 		case <-ctx.Done():
 			return
 		case <-poll.C:
-			info, err := os.Stat(s.options.Entry)
-			if err != nil || info.ModTime() == previous && info.Size() == size {
+			current := make(map[string]version, len(versions))
+			for path := range versions {
+				current[path] = fileVersion(path)
+			}
+			if maps.Equal(versions, current) {
 				continue
 			}
-			previous, size = info.ModTime(), info.Size()
-			code, err := s.options.Bundle()
+			versions = current
+			bundle, err := s.options.Bundle()
 			if err != nil {
 				continue
 			}
+			versions = fileVersions(bundle.Files)
+			for path, previous := range current {
+				if _, exists := versions[path]; exists {
+					versions[path] = previous
+				}
+			}
+
 			s.mu.Lock()
 			close(s.current.updated)
-			s.current = publication{code: code, version: s.current.version + 1, updated: make(chan struct{})}
+			s.current = publication{code: bundle.Code, version: s.current.version + 1, updated: make(chan struct{})}
 			s.mu.Unlock()
 		}
 	}

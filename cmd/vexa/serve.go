@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -63,37 +62,36 @@ func serve(args []string, out, errOut io.Writer) error {
 	fmt.Fprintf(out, "Bundling %s...\n", filepath.ToSlash(input))
 	return devserver.Listen(ctx, devserver.Options{
 		Root: root, Entry: input, Port: port, Mappings: mappings,
-		Bundle: func() (string, error) {
-			file, err := compileFile(input, options["--no-type-check"] != "true", errOut)
+		Bundle: func() (devserver.Bundle, error) {
+			graph, err := compileGraph(input, options["--no-type-check"] != "true", errOut)
 			if err != nil {
-				return "", err
+				return devserver.Bundle{}, err
 			}
-			return jsemit.Bundle(file.program, file.analysis, input, false), nil
+			return devserver.Bundle{Code: jsemit.Bundle(graph, false), Files: graph.Files()}, nil
 		},
 		OnListening: func(port int) {
 			url := fmt.Sprintf("http://localhost:%d", port)
 			fmt.Fprintf(out, "Serving at %s -- %s\n", url, filepath.ToSlash(root))
 			if options["--open"] == "true" {
-				if err := openBrowser(url); err != nil {
-					fmt.Fprintf(errOut, "Unable to open %s in the default browser: %s\n", url, err)
-				}
+				go func() {
+					if err := openBrowser(url); err != nil {
+						fmt.Fprintf(errOut, "Unable to open %s in the default browser: %s\n", url, err)
+					}
+				}()
 			}
 		},
 	})
 }
 
 func serveMappings(root string) ([]devserver.Mapping, error) {
-	data, err := os.ReadFile(filepath.Join(root, "vexascript.json"))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
+	config, err := readProject(root)
 	if err != nil {
 		return nil, err
 	}
-	var config struct{ ServeMappings json.RawMessage }
-	if err := json.Unmarshal(data, &config); err != nil {
-		return nil, err
-	}
+	return parseServeMappings(root, config)
+}
+
+func parseServeMappings(root string, config projectConfig) ([]devserver.Mapping, error) {
 	if len(config.ServeMappings) == 0 || string(config.ServeMappings) == "null" {
 		return nil, nil
 	}

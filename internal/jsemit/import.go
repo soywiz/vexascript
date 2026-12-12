@@ -1,0 +1,89 @@
+package jsemit
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func quoted(value string) string {
+	text, err := Stringify(value)
+	if err != nil {
+		panic(err)
+	}
+	return string(text)
+}
+
+func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string {
+	if !decl.Runtime() {
+		return ""
+	}
+	path := decl.Path()
+	if rewrite && (strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../")) {
+		for _, suffix := range []string{".vx", ".ts", ".tsx", ".mts"} {
+			if before, found := strings.CutSuffix(path, suffix); found {
+				extension := ".js"
+				if suffix == ".mts" {
+					extension = ".mjs"
+				}
+				path = before + extension
+				break
+			}
+		}
+	}
+	source := quoted(path)
+	var names []string
+	for _, binding := range decl.Specifiers {
+		if binding.TypeOnly {
+			continue
+		}
+		name := binding.Imported.Name
+		if binding.Local != nil {
+			if commonJS {
+				name += ": " + binding.Local.Name
+			} else {
+				name += " as " + binding.Local.Name
+			}
+		}
+		names = append(names, name)
+	}
+	if !commonJS {
+		if decl.SideEffectOnly {
+			return "import " + source + ";"
+		}
+		var groups []string
+		if decl.DefaultImport != nil {
+			groups = append(groups, decl.DefaultImport.Name)
+		}
+		if decl.NamespaceImport != nil {
+			groups = append(groups, "* as "+decl.NamespaceImport.Name)
+		}
+		if len(names) > 0 {
+			groups = append(groups, "{ "+strings.Join(names, ", ")+" }")
+		}
+		return "import " + strings.Join(groups, ", ") + " from " + source + ";"
+	}
+
+	require := "require(" + source + ")"
+	if decl.SideEffectOnly {
+		return require + ";"
+	}
+	object := require
+	var lines []string
+	if decl.DefaultImport != nil || decl.NamespaceImport != nil {
+		object = fmt.Sprintf("__vexa_import_%d", *e.generated)
+		*e.generated++
+		lines = append(lines, "const "+object+" = "+require+";")
+	}
+	if decl.DefaultImport != nil {
+		lines = append(lines, "const "+decl.DefaultImport.Name+" = "+object+" && "+object+".__esModule ? "+object+".default : "+object+";")
+	}
+	if decl.NamespaceImport != nil {
+		lines = append(lines, "const "+decl.NamespaceImport.Name+" = "+object+";")
+	}
+	if len(names) > 0 {
+		lines = append(lines, "const { "+strings.Join(names, ", ")+" } = "+object+";")
+	}
+	return strings.Join(lines, "\n")
+}

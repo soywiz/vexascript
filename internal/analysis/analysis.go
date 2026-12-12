@@ -9,6 +9,16 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
+type ImportedType struct {
+	Type     string
+	Function bool
+}
+
+type Options struct {
+	Globals []string
+	Imports map[string]ImportedType
+}
+
 type Binding struct {
 	Name        *syntax.Identifier
 	Declaration syntax.Node
@@ -26,6 +36,7 @@ type Result struct {
 	Types    map[syntax.Node]string
 	Bindings map[*syntax.Identifier]*Binding
 	Issues   []Issue
+	imports  map[string]ImportedType
 	Calls    []*syntax.Call
 }
 
@@ -48,16 +59,17 @@ func (s *scope) lookup(name string) *Binding {
 	return nil
 }
 
-func Analyze(program *syntax.Program, extraGlobals ...string) *Result {
+func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		Types:    make(map[syntax.Node]string),
 		Bindings: make(map[*syntax.Identifier]*Binding),
+		imports:  options.Imports,
 	}
 	globals := &scope{names: make(map[string]*Binding)}
 	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite"} {
 		globals.names[name] = &Binding{Type: "any"}
 	}
-	for _, name := range extraGlobals {
+	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
 	result.statements(program.Body, globals.child())
@@ -85,6 +97,23 @@ func declaration(statement syntax.Node) syntax.Node {
 	return statement
 }
 
+func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
+	result := make(map[string]ImportedType)
+	for _, statement := range program.Body {
+		var name *syntax.Identifier
+		switch node := declaration(statement).(type) {
+		case *syntax.Variable:
+			name = node.Name
+		case *syntax.Function:
+			name = node.Name
+		}
+		if symbol := r.Bindings[name]; symbol != nil {
+			result[name.Name] = ImportedType{symbol.Type, symbol.Kind == "function"}
+		}
+	}
+	return result
+}
+
 func (r *Result) statements(body []syntax.Node, s *scope) {
 	// Function declarations are visible throughout their lexical scope.
 	for _, node := range body {
@@ -99,6 +128,24 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 
 func (r *Result) statement(node syntax.Node, s *scope) {
 	switch node := node.(type) {
+	case *syntax.Import:
+		if node.DefaultImport != nil {
+			r.bind(s, node.DefaultImport, node, "import", "any")
+		}
+		if node.NamespaceImport != nil {
+			r.bind(s, node.NamespaceImport, node, "import", "any")
+		}
+		for _, specifier := range node.Specifiers {
+			name := specifier.BoundName()
+			kind, valueType := "import", "any"
+			if imported, ok := r.imports[name.Name]; ok {
+				valueType = imported.Type
+				if imported.Function {
+					kind = "function"
+				}
+			}
+			r.bind(s, name, node, kind, valueType)
+		}
 	case *syntax.Variable:
 		inferred := r.expression(node.Initializer, s)
 		chosen := typeName(node.TypeAnnotation, inferred)

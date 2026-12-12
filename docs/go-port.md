@@ -6,12 +6,12 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | --- | --- |
 | CLI metadata | Version, top-level help, and editor syntax output |
 | Lexer | VexaScript and TypeScript modes, lexical errors, templates, JSX tokens, and UTF-16 source positions |
-| Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, and basic control flow. Includes source maps, single-module bundles, and Node or Deno execution |
-| LSP and MCP | Stdio, document and workspace symbols, and single-file hover, definition, references, signature help, and rename for supported syntax |
+| Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, and basic control flow. Includes source maps, local-module bundles, JSON and text assets, directory builds, and Node or Deno execution |
+| LSP and MCP | Stdio, document and workspace symbols, single-file hover, references, signature help and rename, and go-to-definition for local named imports |
 | TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
-| Remaining parity | The broader grammar, type system, module graph, project builds, full formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
+| Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
-The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a single-module project with static assets and live reload. The runtime corpus has 33 portable cases. Go runs the cases whose syntax and semantics have been ported.
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Go runs the cases whose syntax and semantics have been ported.
 
 ## Local verification
 

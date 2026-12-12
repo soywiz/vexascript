@@ -136,7 +136,7 @@ async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string):
       }
     }
     await waitFor("event: ready\ndata: 1\n\n");
-    await writeFile(resolve(cwd, "serve-site", "main.vx"), await expectedText("serve-updated.input"));
+    await writeFile(resolve(cwd, "serve-site", "message.vx"), await expectedText("serve-updated.input"));
     await waitFor("event: reload\ndata: 2\n\n");
     assert.equal(events, await expectedText("serve-sse.expected"));
     assert.match(await get("/__vexa_bundle__.js"), /console\.log\("updated"\)/);
@@ -172,7 +172,8 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
       return { code: 0, stdout, stderr };
     } else {
       child.stdout.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
-      child.stdin.end(input);
+      if (input.length > 0) child.stdin.end(input);
+      else child.stdin.end();
     }
     const code = await exit;
     return { code, stdout, stderr };

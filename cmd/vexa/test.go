@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/jsemit"
+	"github.com/soywiz/vexascript/internal/syntax"
 )
 
 var testFlagsWithValues = []string{
@@ -90,13 +91,13 @@ func runTests(args []string, out, errOut io.Writer) error {
 		if err != nil {
 			return err
 		}
-		code := jsemit.Emit(file.program, file.analysis).Code
+		code := jsemit.Emit(file.program, file.analysis, false).Code
 		tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".vexa-test-*.mjs")
 		if err != nil {
 			return err
 		}
 		compiledFiles = append(compiledFiles, tmp.Name())
-		_, writeErr := io.WriteString(tmp, "import test from \"node:test\";\nimport assert from \"node:assert/strict\";\n"+code+"\n//# sourceURL="+filepath.ToSlash(path))
+		_, writeErr := io.WriteString(tmp, testRuntimeImports(file.program)+code+"\n//# sourceURL="+filepath.ToSlash(path))
 		if err := errors.Join(writeErr, tmp.Close()); err != nil {
 			return err
 		}
@@ -135,4 +136,28 @@ func runTests(args []string, out, errOut io.Writer) error {
 		_, err = fmt.Fprintf(out, "%d test files passed\n", len(files))
 	}
 	return err
+}
+
+func testRuntimeImports(program *syntax.Program) string {
+	imported := make(map[string]bool)
+	for _, statement := range program.Body {
+		if declaration, ok := statement.(*syntax.Import); ok {
+			for _, name := range []*syntax.Identifier{declaration.DefaultImport, declaration.NamespaceImport} {
+				if name != nil {
+					imported[name.Name] = true
+				}
+			}
+			for _, binding := range declaration.Specifiers {
+				imported[binding.BoundName().Name] = true
+			}
+		}
+	}
+	var text strings.Builder
+	if !imported["test"] {
+		text.WriteString("import test from \"node:test\";\n")
+	}
+	if !imported["assert"] {
+		text.WriteString("import assert from \"node:assert/strict\";\n")
+	}
+	return text.String()
 }

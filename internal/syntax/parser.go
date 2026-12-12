@@ -119,6 +119,8 @@ func (p *parser) statement() Node {
 
 	start := p.position()
 	switch {
+	case p.is("import"):
+		return p.importStatement()
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
 		kind := p.advance().Value.String()
 		name := p.identifier()

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +15,7 @@ import (
 	"github.com/soywiz/vexascript/internal/jsbundle"
 	"github.com/soywiz/vexascript/internal/jsemit"
 	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -36,7 +36,7 @@ type emittedDiagnostics struct{}
 
 func (emittedDiagnostics) Error() string { return "Compilation failed" }
 
-func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...string) (*compiled, error) {
+func parseFile(path string, stderr io.Writer) (*compiled, error) {
 	file := &compiled{path: path}
 	start := time.Now()
 	source, err := readSource(path)
@@ -63,16 +63,28 @@ func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...stri
 		return nil, emittedDiagnostics{}
 	}
 	file.phases = append(file.phases, phase{"parse", time.Since(start)})
-	start = time.Now()
-	file.analysis = analysis.Analyze(file.program, extraGlobals...)
+	return file, nil
+}
+
+func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...string) (*compiled, error) {
+	file, err := parseFile(path, stderr)
+	if err != nil {
+		return nil, err
+	}
+	start := time.Now()
+	file.analysis = analysis.Analyze(file.program, analysis.Options{Globals: extraGlobals})
 	file.phases = append(file.phases, phase{"analysis", time.Since(start)})
-	if check && len(file.analysis.Issues) > 0 {
-		for _, issue := range file.analysis.Issues {
-			file.printIssue(stderr, issue)
-		}
+	if check && file.printIssues(stderr) {
 		return nil, emittedDiagnostics{}
 	}
 	return file, nil
+}
+
+func (f *compiled) printIssues(stderr io.Writer) bool {
+	for _, issue := range f.analysis.Issues {
+		f.printIssue(stderr, issue)
+	}
+	return len(f.analysis.Issues) > 0
 }
 
 func (f *compiled) printIssue(stderr io.Writer, issue analysis.Issue) {
@@ -88,21 +100,16 @@ func (f *compiled) printIssue(stderr io.Writer, issue analysis.Issue) {
 }
 
 func configuredEntrypoint(directory string) (string, error) {
-	path := filepath.Join(directory, "vexascript.json")
-	config, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	project, err := readProject(directory)
+	if err != nil {
 		return "", err
 	}
-	var project struct {
-		Entrypoint string
-	}
-	if err == nil {
-		if err := json.Unmarshal(config, &project); err != nil {
-			return "", fmt.Errorf("read %s: %w", path, err)
-		}
-	}
+	return projectEntrypoint(directory, project)
+}
+
+func projectEntrypoint(directory string, project projectConfig) (string, error) {
 	if project.Entrypoint == "" {
-		return "", fmt.Errorf("No bundle entrypoint provided. Add \"entrypoint\" to %s", path)
+		return "", fmt.Errorf("No bundle entrypoint provided. Add \"entrypoint\" to %s", filepath.Join(directory, "vexascript.json"))
 	}
 	if filepath.IsAbs(project.Entrypoint) {
 		return project.Entrypoint, nil
@@ -141,7 +148,7 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if info, err := os.Stat(input); err == nil && info.IsDir() {
-		return errors.New("Directory builds are still being ported to Go")
+		return buildDirectory(input, options["--out"], stdout, stderr)
 	}
 	output := options["--out"]
 	if output == "" {
@@ -187,11 +194,11 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 			return err
 		}
 	default:
-		file, err := compileFile(input, check, stderr)
+		graph, err := compileGraph(input, check, stderr)
 		if err != nil {
 			return compilationFailure(input, err)
 		}
-		code := jsemit.Bundle(file.program, file.analysis, input, platform == "node")
+		code := jsemit.Bundle(graph, platform == "node")
 		if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
 			return err
 		}
@@ -200,9 +207,37 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	return err
 }
 
+func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, error) {
+	sources := make(map[string]*compiled)
+	graph, err := modulegraph.Load(input, func(filename string) (*syntax.Program, error) {
+		file, err := parseFile(filename, stderr)
+		if err != nil {
+			return nil, err
+		}
+		sources[filename] = file
+		return file.program, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	graph.Analyze()
+	if check {
+		hasIssues := false
+		for _, module := range graph.Modules {
+			file := sources[module.Path]
+			file.analysis = module.Analysis
+			hasIssues = file.printIssues(stderr) || hasIssues
+		}
+		if hasIssues {
+			return nil, emittedDiagnostics{}
+		}
+	}
+	return graph, nil
+}
+
 func writeCompiledFile(file *compiled, output string, started time.Time, stdout io.Writer) error {
 	start := time.Now()
-	emitted := jsemit.Emit(file.program, file.analysis)
+	emitted := jsemit.Emit(file.program, file.analysis, true)
 	sourceMap, err := emitted.SourceMap(filepath.Base(file.path), filepath.Base(output), file.source)
 	if err != nil {
 		return err
@@ -245,7 +280,7 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	file, err := compileFile(path, true, stderr)
+	graph, err := compileGraph(path, true, stderr)
 	if err != nil {
 		return err
 	}
@@ -255,7 +290,7 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	}
 	defer os.Remove(js.Name())
 	deno := options["--deno"] == "true"
-	code := jsemit.Bundle(file.program, file.analysis, path, !deno)
+	code := jsemit.Bundle(graph, !deno)
 	_, writeErr := io.WriteString(js, code+"\n//# sourceURL="+filepath.ToSlash(path))
 	closeErr := js.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {

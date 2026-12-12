@@ -12,7 +12,9 @@ import (
 )
 
 type emitter struct {
-	types map[syntax.Node]string
+	types          map[syntax.Node]string
+	generated      *int
+	rewriteImports bool
 }
 
 type Output struct {
@@ -20,8 +22,8 @@ type Output struct {
 	SourceLines []int
 }
 
-func Emit(program *syntax.Program, result *analysis.Result) Output {
-	e := emitter{types: result.Types}
+func Emit(program *syntax.Program, result *analysis.Result, rewriteImports bool) Output {
+	e := emitter{types: result.Types, generated: new(int), rewriteImports: rewriteImports}
 	var segments []string
 	var lines []int
 	for _, statement := range program.Body {
@@ -193,6 +195,8 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 
 func (e emitter) statement(node syntax.Node) string {
 	switch n := node.(type) {
+	case *syntax.Import:
+		return e.importCode(n, false, e.rewriteImports)
 	case *syntax.Variable:
 		kind := n.DeclarationKind
 		if kind == "val" {

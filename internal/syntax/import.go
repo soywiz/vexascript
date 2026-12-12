@@ -1,0 +1,112 @@
+package syntax
+
+import "github.com/soywiz/vexascript/internal/lexer"
+
+type ImportBinding struct {
+	Base
+	Imported *Identifier `json:"imported"`
+	Local    *Identifier `json:"local,omitempty"`
+	TypeOnly bool        `json:"typeOnly,omitempty"`
+}
+
+func (b *ImportBinding) BoundName() *Identifier {
+	if b.Local != nil {
+		return b.Local
+	}
+	return b.Imported
+}
+
+type Import struct {
+	Base
+	Specifiers      []*ImportBinding `json:"specifiers"`
+	From            *Literal         `json:"from"`
+	DefaultImport   *Identifier      `json:"defaultImport,omitempty"`
+	NamespaceImport *Identifier      `json:"namespaceImport,omitempty"`
+	TypeOnly        bool             `json:"typeOnly,omitempty"`
+	SideEffectOnly  bool             `json:"sideEffectOnly,omitempty"`
+}
+
+func (i *Import) Path() string {
+	return i.From.Value.(lexer.Text).String()
+}
+
+func (i *Import) Runtime() bool {
+	if i.TypeOnly {
+		return false
+	}
+	if i.SideEffectOnly || i.DefaultImport != nil || i.NamespaceImport != nil {
+		return true
+	}
+	for _, specifier := range i.Specifiers {
+		if !specifier.TypeOnly {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *parser) importStatement() *Import {
+	start := p.position()
+	p.expect("import")
+	node := &Import{Specifiers: make([]*ImportBinding, 0)}
+	if p.peek().Kind == lexer.String {
+		node.SideEffectOnly = true
+	} else {
+		node.TypeOnly = p.is("type") && !p.tokenAfterIs("from")
+		if node.TypeOnly {
+			p.advance()
+		}
+		switch {
+		case p.is("{") || p.is("*"):
+			p.importClause(node)
+		default:
+			node.DefaultImport = p.identifier()
+			if p.take(",") {
+				p.importClause(node)
+			}
+		}
+		p.expect("from")
+	}
+	if p.peek().Kind != lexer.String {
+		p.fail("Expected module specifier")
+	}
+	token := p.advance()
+	node.From = &Literal{Base: Base{Kind: StringLiteral, Range: token.Range}, Value: token.Value}
+	node.Base = p.location(ImportStatement, start)
+	p.endStatement()
+	return node
+}
+
+func (p *parser) tokenAfterIs(value string) bool {
+	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	return next.Kind == lexer.Identifier && next.Value.String() == value
+}
+
+func (p *parser) importClause(node *Import) {
+	if p.take("*") {
+		p.expect("as")
+		node.NamespaceImport = p.identifier()
+		return
+	}
+	p.expect("{")
+	for !p.take("}") {
+		start := p.position()
+		typeOnly := false
+		if p.is("type") {
+			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+			if next.Kind == lexer.Identifier && next.Value.String() != "as" {
+				typeOnly = p.take("type")
+			}
+		}
+		imported := p.identifier()
+		var local *Identifier
+		if p.take("as") || p.take("::") {
+			local = p.identifier()
+		}
+		node.Specifiers = append(node.Specifiers, &ImportBinding{p.location(ImportSpecifier, start), imported, local, typeOnly})
+		if !p.take(",") {
+			p.expect("}")
+			break
+		}
+	}
+}

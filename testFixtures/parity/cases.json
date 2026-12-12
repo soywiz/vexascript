@@ -23,5 +23,10 @@
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},
   {"name": "no-tests", "args": ["test", "."], "setup": [], "exitCode": 1},
-  {"name": "serve", "args": ["serve", "serve-site", "--port", "0"], "setup": ["serve-site"], "protocol": "http"}
+  {"name": "serve", "args": ["serve", "serve-site", "--port", "0"], "setup": ["serve-site"], "protocol": "http"},
+  {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
+  {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},
+  {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},
+  {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},
+  {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]}
 ]

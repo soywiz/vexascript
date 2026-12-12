@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"vexa_definition","arguments":{"file":"modules/main.vx","line":1,"character":13}}}

@@ -32,7 +32,9 @@ const (
 	UnaryExpression         Kind = 34
 	ArrayHole               Kind = 36
 	ArrayLiteral            Kind = 37
+	ImportSpecifier         Kind = 41
 	ExportStatement         Kind = 43
+	ImportStatement         Kind = 44
 	FunctionParameter       Kind = 45
 	VariableStatement       Kind = 50
 	FunctionStatement       Kind = 52
