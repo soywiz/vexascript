@@ -1,0 +1,157 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Element"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "T extends (infer U)[] ? U : T"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "AwaitedValue"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "T extends Promise<infer U> ? U : T"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Result"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "T extends (...args:any) => infer R ? R : never"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Handler"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "(name:string,count:int) => boolean"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "element"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Element<string[]>"
+      },
+      "initializer": {
+        "kind": 12,
+        "value": "Ada"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "awaitedValue"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "AwaitedValue<Promise<int>>"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1,
+        "explicitInt": true
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "result"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Result<Handler>"
+      },
+      "initializer": {
+        "kind": 4,
+        "value": true
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "element"
+          },
+          {
+            "kind": 8,
+            "name": "awaitedValue"
+          },
+          {
+            "kind": 8,
+            "name": "result"
+          }
+        ]
+      }
+    }
+  ]
+}

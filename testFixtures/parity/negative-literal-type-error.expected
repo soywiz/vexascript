@@ -1,0 +1,7 @@
+@WORK@/negative-literal-error.vx:1:5 - error MYL2002: Type 'number' is not assignable to type '-1 | 1'
+1 let facing: -1 | 1 = 0
+      ~~~~~~
+@WORK@/negative-literal-error.vx:1:22 - error MYL2000: Nested type mismatch: expression '0' is 'number' but expected '-1 | 1'
+1 let facing: -1 | 1 = 0
+                       ~
+Compilation failed for @WORK@/negative-literal-error.vx

@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -181,6 +182,10 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 		}
 		return true
 	}
+	if expected, err := strconv.ParseFloat(to, 64); err == nil {
+		actual, isNumber := numberLiteralValue(expression)
+		return isNumber && actual == expected
+	}
 	if literal, ok := expression.(*syntax.Literal); ok && literal.Kind == syntax.StringLiteral {
 		quoted, _ := literal.Value.(lexer.Text).MarshalJSON()
 		return string(quoted) == to
@@ -198,4 +203,19 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 		return true
 	}
 	return false
+}
+
+func numberLiteralValue(expression syntax.Node) (float64, bool) {
+	switch expression := expression.(type) {
+	case *syntax.Literal:
+		if expression.Kind == syntax.IntLiteral || expression.Kind == syntax.FloatLiteral {
+			return expression.Value.(float64), true
+		}
+	case *syntax.Unary:
+		if expression.Operator == "-" {
+			value, number := numberLiteralValue(expression.Argument)
+			return -value, number
+		}
+	}
+	return 0, false
 }

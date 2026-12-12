@@ -678,18 +678,8 @@ describe("Analysis", () => {
     ]);
   });
 
-  it("resolves top-level conditional aliases that use common infer patterns", () => {
-    const source = dedent`
-      type Element<T> = T extends (infer U)[] ? U : T
-      type AwaitedValue<T> = T extends Promise<infer U> ? U : T
-      type Result<T> = T extends (...args: any) => infer R ? R : never
-
-      type Handler = (name: string, count: int) => boolean
-
-      let element: Element<string[]> = "Ada"
-      let awaitedValue: AwaitedValue<Promise<int>> = 1i
-      let result: Result<Handler> = true
-    `;
+  it("resolves top-level conditional aliases that use common infer patterns", async () => {
+    const source = await readSemanticFixtureSource("resolves-top-level-conditional-aliases-that-use-common-infer-patterns");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2318,22 +2308,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("selects a generic method conditional return branch while preserving contextual this", () => {
-    const source = dedent`
-      interface Schema<Output = unknown> {
-        parse(value: unknown): Output
-      }
-      interface NumberSchema extends Schema<number> {
-        refine<Ch extends (arg: number) => unknown>(
-          check: Ch
-        ): Ch extends (arg: any) => arg is infer R
-          ? this & Schema<R>
-          : this
-      }
-      declare const schema: NumberSchema
-      const refined = schema.refine((value) => value > 0)
-      const result = refined.parse(1)
-    `;
+  it("selects a generic method conditional return branch while preserving contextual this", async () => {
+    const source = await readSemanticFixtureSource("selects-a-generic-method-conditional-return-branch-while-preserving-contextual-this");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);

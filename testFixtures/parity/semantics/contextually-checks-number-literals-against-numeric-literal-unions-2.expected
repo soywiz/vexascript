@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type '-1 | 1'",
+    "line": 0,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '0' is 'number' but expected '-1 | 1'",
+    "line": 0,
+    "column": 21
+  }
+]

@@ -381,6 +381,9 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 			return s.resolveAlias(negative, seen), true
 		}
 	}
+	if bindings := conditionalInference(source.resolvedName(seen), constraint); len(bindings) > 0 {
+		return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
+	}
 	constraint = s.resolveAlias(constraint, seen)
 	if matches, known := s.extendsType(source, constraint, seen, make(map[typeComparison]bool)); known {
 		if matches {
@@ -389,6 +392,45 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return s.resolveAlias(negative, seen), true
 	}
 	return s.substituteArguments(name, seen), true
+}
+
+// conditionalInference extracts simple bindings from named wrappers and unconstrained function signatures.
+func conditionalInference(source, constraint string) map[string]string {
+	sourceName, sourceArgs := typeReference(source)
+	constraintName, constraintArgs := typeReference(constraint)
+	if len(constraintArgs) > 0 && sourceName == constraintName && len(sourceArgs) == len(constraintArgs) {
+		bindings := make(map[string]string)
+		for i, expected := range constraintArgs {
+			if name, ok := strings.CutPrefix(expected, "infer "); ok && typeIdentifier(name) {
+				if prior, bound := bindings[name]; bound && prior != sourceArgs[i] {
+					return nil
+				}
+				bindings[name] = sourceArgs[i]
+			} else if expected != sourceArgs[i] {
+				return nil
+			}
+		}
+		return bindings
+	}
+	arrow := topLevelTypeIndex(constraint, " => ")
+	if arrow < 0 {
+		return nil
+	}
+	name, inferred := strings.CutPrefix(constraint[arrow+4:], "infer ")
+	parameters := constraint[:arrow]
+	if !inferred || !typeIdentifier(name) || !strings.HasPrefix(parameters, "(...") {
+		return nil
+	}
+	_, parameterType, annotated := strings.Cut(parameters, ":")
+	parameterType = strings.TrimSpace(strings.TrimSuffix(parameterType, ")"))
+	if !annotated || parameterType != "any" && parameterType != "any[]" {
+		return nil
+	}
+	result := topLevelTypeIndex(source, " => ")
+	if result < 0 {
+		return nil
+	}
+	return map[string]string{name: source[result+4:]}
 }
 
 type typeComparison struct {

@@ -23,10 +23,14 @@ func (p *parser) returnAnnotation() *Identifier {
 }
 
 func (p *parser) returnTypeText() string {
+	return p.returnTypeTextWithNullableSuffix(true)
+}
+
+func (p *parser) returnTypeTextWithNullableSuffix(nullable bool) string {
 	assertion := p.take("asserts")
-	text := p.typeText()
+	text := p.typeTextWithOptions(true, nullable)
 	if p.take("is") {
-		text += " is " + p.typeText()
+		text += " is " + p.typeTextWithOptions(true, nullable)
 	}
 	if assertion {
 		text = "asserts " + text
@@ -45,6 +49,10 @@ func (p *parser) typeText() string {
 }
 
 func (p *parser) typeTextWithConditional(conditional bool) string {
+	return p.typeTextWithOptions(conditional, conditional)
+}
+
+func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 	p.enter()
 	defer func() { p.depth-- }()
 
@@ -53,11 +61,11 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 	var text string
 	switch {
 	case p.take("readonly"):
-		return "readonly " + p.typeTextWithConditional(conditional)
+		return "readonly " + p.typeTextWithOptions(conditional, nullable)
 	case p.take("unique"):
-		return "unique " + p.typeTextWithConditional(conditional)
+		return "unique " + p.typeTextWithOptions(conditional, nullable)
 	case p.take("keyof"):
-		return "keyof " + p.typeTextWithConditional(conditional)
+		return "keyof " + p.typeTextWithOptions(conditional, nullable)
 	case p.is("infer") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
 		p.advance()
 		text = "infer " + p.identifier().Name
@@ -96,6 +104,9 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 		text = "[" + strings.Join(entries, ", ") + "]"
 	case p.peek().Template != nil && len(p.peek().Template.ArgumentOffsets) > 0:
 		text = p.templateType(p.peek().Template)
+	case p.is("-") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Number:
+		p.advance()
+		text = "-" + p.advance().Value.String()
 	case p.peek().Kind == lexer.String || p.peek().Kind == lexer.Number:
 		token := p.advance()
 		text = token.Value.String()
@@ -104,12 +115,12 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 			text = string(escaped)
 		}
 	case p.is("new") && (p.tokenAfterIs("(") || p.tokenAfterIs("<")), p.is("abstract") && p.tokenAfterIs("new"):
-		return p.constructType()
+		return p.constructType(nullable)
 	case p.typeScript && p.take("<"):
 		start := p.index - 1
 		p.typeParameters()
 		typeParameters := compactTypeText(p.tokens[start:p.index])
-		return typeParameters + p.functionTypeParameters() + " => " + p.returnTypeText()
+		return typeParameters + p.functionTypeParameters() + " => " + p.returnTypeTextWithNullableSuffix(nullable)
 	case p.take("("):
 		after := p.afterParentheses(p.index - 1)
 		if after >= 0 {
@@ -117,7 +128,7 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 			if arrow.Kind == lexer.Symbol && (arrow.Value.String() == "=>" || arrow.Value.String() == "->") {
 				parameters := compactTypeText(p.tokens[p.index : after-1])
 				p.index = after + 1
-				return "(" + parameters + ") => " + p.returnTypeText()
+				return "(" + parameters + ") => " + p.returnTypeTextWithNullableSuffix(nullable)
 			}
 		}
 		text = "(" + p.typeText() + ")"
@@ -146,21 +157,21 @@ suffixes:
 			}
 			p.expect("]")
 			text += "[" + index + "]"
-		case conditional && !p.typeScript && p.take("?"):
+		case nullable && !p.typeScript && p.take("?"):
 			text += "?"
 		default:
 			break suffixes
 		}
 	}
 	if p.is("|") || p.is("&") {
-		text += " " + p.advance().Value.String() + " " + p.typeTextWithConditional(conditional)
+		text += " " + p.advance().Value.String() + " " + p.typeTextWithOptions(conditional, nullable)
 	}
 	if conditional && p.take("extends") {
 		constraint := p.typeTextWithConditional(false)
 		p.expect("?")
 		consequent := p.typeText()
 		p.expect(":")
-		return text + " extends " + constraint + " ? " + consequent + " : " + p.typeText()
+		return text + " extends " + constraint + " ? " + consequent + " : " + p.typeTextWithOptions(true, nullable)
 	}
 	return text
 }
@@ -185,7 +196,7 @@ func (p *parser) templateType(template *lexer.Template) string {
 	return text.String()
 }
 
-func (p *parser) constructType() string {
+func (p *parser) constructType(nullable bool) string {
 	prefix := ""
 	if p.take("abstract") {
 		prefix = "abstract "
@@ -197,7 +208,7 @@ func (p *parser) constructType() string {
 		p.typeParameters()
 		prefix += compactTypeText(p.tokens[start:p.index])
 	}
-	return prefix + " " + p.functionTypeParameters() + " => " + p.typeText()
+	return prefix + " " + p.functionTypeParameters() + " => " + p.typeTextWithOptions(true, nullable)
 }
 
 func (p *parser) functionTypeParameters() string {

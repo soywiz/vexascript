@@ -50,7 +50,7 @@ The shared lexer corpus contains 58 inputs with exact token streams or lexical e
 
 The shared parser corpus contains 225 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
-The standalone semantic corpus contains 224 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
+The standalone semantic corpus contains 229 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
@@ -117,6 +117,8 @@ The shared `test` command fixtures cover recursive discovery, ignored directorie
 The shared call fixtures compare arity and argument type diagnostics for local functions and methods, including named and rest arguments and a method on a generic class with an explicit type argument. The `test` command uses the same argument checking for its assertion helper.
 
 Go checks return values and missing return paths in functions and methods with explicit primitive result types. Nested mismatch messages use source token spelling, and CLI diagnostics highlight the first token of the reported expression or statement. The shared fixtures include synchronous and asynchronous return contracts.
+
+The shared literal and conditional type cases cover signed numeric literal unions and inference from arrays, named generic wrappers and function return types. Both CLIs verify the AST, emitted bundle, runtime output and type mismatch diagnostics.
 
 Both CLIs install missing runtime dependencies from the nearest package manifest before bundling, running or serving a project. The shared fixtures verify npm and pnpm selection, package order, skipped installed packages, and installer errors without downloading packages.
 

@@ -1,0 +1,4 @@
+type Direction = -1 | 1
+val before: Direction = -1
+val after: Direction = 1
+console.log(before, after)

@@ -675,15 +675,9 @@ describe("Analysis", () => {
     expect(messages).toContain("Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number?'");
   });
 
-  it("contextually checks number literals against numeric literal unions", () => {
-    const validSource = dedent`
-      let facing: -1 | 1 = 1
-      facing = -1
-      facing = Math.random() < 0.5 ? -1 : 1
-    `;
-    const invalidSource = dedent`
-      let facing: -1 | 1 = 0
-    `;
+  it("contextually checks number literals against numeric literal unions", async () => {
+    const validSource = await readSemanticFixtureSource("contextually-checks-number-literals-against-numeric-literal-unions");
+    const invalidSource = await readSemanticFixtureSource("contextually-checks-number-literals-against-numeric-literal-unions-2");
 
     const validAnalysis = new Analysis(parseFile(tokenizeReader(validSource)));
     expect(validAnalysis.getIssues()).toEqual([]);
@@ -962,11 +956,8 @@ describe("Analysis", () => {
       expect(messages).toEqual([]);
     });
 
-    it("accepts ordering comparisons for numeric literal unions", () => {
-      const messages = comparisonIssues(dedent`
-        let direction: -1 | 1 = 1
-        val positive = direction > 0
-      `);
+    it("accepts ordering comparisons for numeric literal unions", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("accepts-ordering-comparisons-for-numeric-literal-unions"));
       expect(messages).toEqual([]);
     });
 
