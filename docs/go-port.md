@@ -11,7 +11,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
-The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Go runs the 20 cases whose syntax and semantics have been ported, including comprehensions, destructuring, constructors, enums, bigint arithmetic and optional-chain assignments.
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Go runs 32 of the 33 cases, and both CLIs run the repository sample. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads and receiver lambdas.
 
 ## Local verification
 

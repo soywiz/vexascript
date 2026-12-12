@@ -12,24 +12,37 @@ import (
 )
 
 type emitter struct {
-	types          map[syntax.Node]string
-	generated      *int
-	rewriteImports bool
-	constructors   map[*syntax.Call]bool
-	receiverNames  map[*syntax.Identifier]bool
-	conservative   bool
-	enumReferences map[*syntax.Identifier]string
-	enumMembers    map[string][]string
-	bindings       map[*syntax.Identifier]*analysis.Binding
+	types               map[syntax.Node]string
+	generated           *int
+	rewriteImports      bool
+	constructors        map[*syntax.Call]bool
+	receiverNames       map[*syntax.Identifier]bool
+	conservative        bool
+	enumReferences      map[*syntax.Identifier]string
+	enumMembers         map[string][]string
+	bindings            map[*syntax.Identifier]*analysis.Binding
+	extensionReferences map[*syntax.Identifier]string
+	operators           map[*syntax.Binary]analysis.OperatorCall
+	getters             map[*syntax.Member]string
+	extensionCalls      map[*syntax.Call]analysis.ExtensionCall
+	importedExtensions  map[string][]analysis.Extension
+	receiverParameters  map[*syntax.Arrow][]string
+	receiverLabels      map[*syntax.ReceiverLabel]string
 }
 
 func newEmitter(result *analysis.Result) emitter {
 	return emitter{
 		types: result.Types, generated: new(int),
 		constructors: result.ImplicitConstructors, receiverNames: result.ReceiverNames,
-		enumReferences: result.EnumReferences,
-		enumMembers:    result.EnumMembers,
-		bindings:       result.Bindings,
+		enumReferences:      result.EnumReferences,
+		enumMembers:         result.EnumMembers,
+		bindings:            result.Bindings,
+		extensionReferences: result.ExtensionReferences,
+		operators:           result.OperatorCalls,
+		getters:             result.GetterCalls,
+		extensionCalls:      result.ExtensionCalls,
+		receiverParameters:  result.ReceiverParameters,
+		receiverLabels:      result.ReceiverLabels,
 	}
 }
 
@@ -94,12 +107,20 @@ func (e emitter) arguments(args []syntax.Node) string {
 
 func (e emitter) expression(node syntax.Node, parent int) string {
 	switch n := node.(type) {
+	case *syntax.ReceiverLabel:
+		return e.receiverLabels[n]
 	case *syntax.Identifier:
+		if replacement := e.extensionReferences[n]; replacement != "" {
+			return replacement
+		}
 		if enum := e.enumReferences[n]; enum != "" {
 			return enum + "." + n.Name
 		}
 		if e.receiverNames[n] {
 			return "this." + n.Name
+		}
+		if binding := e.bindings[n]; binding != nil && binding.Kind == "delegate" {
+			return "__$delegate_" + n.Name + ".value"
 		}
 		return n.Name
 	case *syntax.Literal:
@@ -163,7 +184,11 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		}
 		return wrap(operator+value, 14, parent)
 	case *syntax.Arrow:
-		text := "(" + e.parameters(n.Parameters) + ") => "
+		parameters := e.parameters(n.Parameters)
+		if receiverNames, exists := e.receiverParameters[n]; exists {
+			parameters = strings.Join(receiverNames, ", ")
+		}
+		text := "(" + parameters + ") => "
 		if block, ok := n.Body.(*syntax.Block); ok {
 			text += e.statement(block)
 		} else {
@@ -179,7 +204,17 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			" e; n++) yield n })(" + e.expression(n.Start, 0) + ", " + e.expression(n.End, 0) + ")"
 	case *syntax.Binary:
 		return e.binary(n, parent)
+	case *syntax.PropertyReference:
+		name := fmt.Sprintf("$$propertyReceiver_%d", *e.generated)
+		*e.generated++
+		property := n.Property.Name
+		return "((" + name + ") => ({name: " + quoted(property) + ", get value() { return " +
+			name + "." + property + "; }, set value(__$propertyValue) { " + name + "." + property +
+			" = __$propertyValue; }}))(" + e.expression(n.Object, 0) + ")"
 	case *syntax.Member:
+		if getter := e.getters[n]; getter != "" {
+			return getter + "(" + e.expression(n.Object, 0) + ")"
+		}
 		of := e.expression(n.Object, 15)
 		if literal, ok := n.Object.(*syntax.Literal); ok && literal.Kind == syntax.IntLiteral {
 			of = "(" + of + ")"
@@ -201,6 +236,22 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 	case *syntax.New:
 		return "new " + e.expression(n.Callee, 15) + "(" + e.arguments(n.Args) + ")"
 	case *syntax.Call:
+		if n.ReceiverBlockShorthand {
+			receiver := e.expression(n.Callee, 0)
+			body := e.expression(n.Args[0], 0)
+			return "(($$receiver_block) => { (" + body + ")($$receiver_block); return $$receiver_block; })(" + receiver + ")"
+		}
+		if extension, ok := e.extensionCalls[n]; ok {
+			receiver := extension.ReceiverText
+			if extension.Receiver != nil {
+				receiver = e.expression(extension.Receiver, 0)
+			}
+			arguments := receiver
+			if len(n.Args) > 0 {
+				arguments += ", " + e.arguments(n.Args)
+			}
+			return extension.Name + "(" + arguments + ")"
+		}
 		if id, ok := n.Callee.(*syntax.Identifier); ok && id.Name == "int" && len(n.Args) == 1 {
 			if binding := e.bindings[id]; binding != nil && binding.Name == nil {
 				return "(" + e.expression(n.Args[0], syntax.Precedence("|")+1) + " | 0)"
@@ -226,6 +277,9 @@ func wrap(code string, precedence, parent int) string {
 }
 
 func (e emitter) binary(node *syntax.Binary, parent int) string {
+	if resolved, ok := e.operators[node]; ok {
+		return e.operatorCall(node, resolved)
+	}
 	operator := node.Operator
 	precedence := syntax.Precedence(operator)
 	leftPrecedence, rightPrecedence := precedence, precedence+1
@@ -250,6 +304,11 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		return "(() => { const " + name + " = " + receiver + "; return " + name +
 			" != null ? " + target + " " + operator + " " + right + " : undefined; })()"
 	}
+	if name, ok := node.Left.(*syntax.Identifier); ok && node.Kind == syntax.AssignmentExpression && operator != "=" {
+		if binding := e.bindings[name]; binding != nil && binding.Kind == "delegate" {
+			return wrap(left+" = "+left+" "+strings.TrimSuffix(operator, "=")+" "+right, precedence, parent)
+		}
+	}
 	intOperands := e.types[node.Left] == "int" && e.types[node.Right] == "int"
 	switch {
 	case operator == "*" && intOperands:
@@ -269,6 +328,21 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		}
 	}
 	return wrap(code, precedence, parent)
+}
+
+func (e emitter) operatorCall(node *syntax.Binary, operator analysis.OperatorCall) string {
+	left, right := e.expression(node.Left, 0), e.expression(node.Right, 0)
+	call := operator.RuntimeName + "(" + left + ", " + right + ")"
+	if operator.Instance {
+		call = e.expression(node.Left, 15) + "." + operator.RuntimeName + "(" + right + ")"
+	}
+	if operator.Negate {
+		return "!(" + call + ")"
+	}
+	if operator.Comparison != "" {
+		return "(" + call + " " + operator.Comparison + " 0)"
+	}
+	return call
 }
 
 func optionalChain(expression syntax.Node) bool {
@@ -298,6 +372,12 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.Import:
 		return e.importCode(n, false, e.rewriteImports)
 	case *syntax.Variable:
+		if n.Delegate != nil {
+			return "const __$delegate_" + e.binding(n.Name) + " = " + e.expression(n.Delegate, 0) + ";"
+		}
+		if n.ReceiverType != nil {
+			return "const " + n.GetterRuntimeName() + " = ($this) => " + e.expression(n.Initializer, 0) + ";"
+		}
 		kind := n.DeclarationKind
 		if kind == "val" {
 			kind = "const"
@@ -312,7 +392,15 @@ func (e emitter) statement(node syntax.Node) string {
 		if n.Async {
 			prefix = "async "
 		}
-		return prefix + "function " + n.Name.Name + "(" + e.parameters(n.Parameters) + ") " + e.statement(n.Body)
+		parameters := e.parameters(n.Parameters)
+		if n.ReceiverType != nil {
+			if parameters == "" {
+				parameters = "$this"
+			} else {
+				parameters = "$this, " + parameters
+			}
+		}
+		return prefix + "function " + n.RuntimeName() + "(" + parameters + ") " + e.statement(n.Body)
 	case *syntax.Export:
 		return "export " + e.statement(n.Declaration)
 	case *syntax.Block:

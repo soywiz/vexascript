@@ -20,6 +20,7 @@ const (
 	NullLiteral                      Kind = 5
 	UndefinedLiteral                 Kind = 6
 	IdentifierKind                   Kind = 8
+	TypeParameterKind                Kind = 11
 	StringLiteral                    Kind = 12
 	CharacterLiteral                 Kind = 13
 	RegExpLiteral                    Kind = 14
@@ -28,6 +29,7 @@ const (
 	RangeExpression                  Kind = 18
 	AssignmentExpression             Kind = 20
 	MemberExpression                 Kind = 25
+	PropertyReferenceExpression      Kind = 26
 	CallExpression                   Kind = 27
 	ArrowFunctionExpression          Kind = 28
 	NewExpression                    Kind = 31
@@ -147,17 +149,25 @@ type Member struct {
 	Optional bool `json:"optional,omitempty"`
 }
 
+type PropertyReference struct {
+	Base
+	Object   Node        `json:"object"`
+	Property *Identifier `json:"property"`
+}
+
 type Call struct {
 	Base
-	Callee   Node   `json:"callee"`
-	Args     []Node `json:"args"`
-	Optional bool   `json:"optional,omitempty"`
+	Callee                 Node   `json:"callee"`
+	Args                   []Node `json:"args"`
+	Optional               bool   `json:"optional,omitempty"`
+	ReceiverBlockShorthand bool   `json:"receiverBlockShorthand,omitempty"`
 }
 
 type Arrow struct {
 	Base
-	Parameters []*Parameter `json:"parameters"`
-	Body       Node         `json:"body"`
+	Parameters        []*Parameter `json:"parameters"`
+	Body              Node         `json:"body"`
+	ImplicitParameter bool         `json:"-"`
 }
 
 type Export struct {
@@ -167,10 +177,14 @@ type Export struct {
 
 type Variable struct {
 	Base
-	DeclarationKind string      `json:"declarationKind"`
-	Name            Node        `json:"name"`
-	TypeAnnotation  *Identifier `json:"typeAnnotation,omitempty"`
-	Initializer     Node        `json:"initializer,omitempty"`
+	DeclarationKind       string           `json:"declarationKind"`
+	Name                  Node             `json:"name"`
+	Delegate              Node             `json:"delegate,omitempty"`
+	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
+	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`
+	TypeParameters        []*TypeParameter `json:"typeParameters,omitempty"`
+	TypeAnnotation        *Identifier      `json:"typeAnnotation,omitempty"`
+	Initializer           Node             `json:"initializer,omitempty"`
 }
 
 type Parameter struct {
@@ -184,13 +198,17 @@ type Parameter struct {
 
 type Function struct {
 	Base
-	DeclarationKind string          `json:"declarationKind"`
-	Name            *Identifier     `json:"name"`
-	Parameters      []*Parameter    `json:"parameters"`
-	Body            *Block          `json:"body"`
-	Async           bool            `json:"async,omitempty"`
-	ReturnType      *Identifier     `json:"returnType,omitempty"`
-	Comments        []lexer.Comment `json:"-"`
+	DeclarationKind       string           `json:"declarationKind"`
+	Name                  *Identifier      `json:"name"`
+	Parameters            []*Parameter     `json:"parameters"`
+	Body                  *Block           `json:"body"`
+	Async                 bool             `json:"async,omitempty"`
+	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
+	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`
+	Operator              string           `json:"operator,omitempty"`
+	TypeParameters        []*TypeParameter `json:"typeParameters,omitempty"`
+	ReturnType            *Identifier      `json:"returnType,omitempty"`
+	Comments              []lexer.Comment  `json:"-"`
 }
 
 type Block struct {

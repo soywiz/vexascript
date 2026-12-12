@@ -98,7 +98,7 @@ func (p *parser) importClause(node *Import) {
 				typeOnly = p.take("type")
 			}
 		}
-		imported := p.identifier()
+		imported, _ := p.overloadedName(p.identifier())
 		var local *Identifier
 		if p.take("as") || p.take("::") {
 			local = p.identifier()

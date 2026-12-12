@@ -16,8 +16,9 @@ type ImportedType struct {
 }
 
 type Options struct {
-	Globals []string
-	Imports map[string]ImportedType
+	Globals    []string
+	Imports    map[string]ImportedType
+	Extensions []Extension
 }
 
 type Binding struct {
@@ -44,6 +45,16 @@ type Result struct {
 	classes              map[string]classMembers
 	EnumReferences       map[*syntax.Identifier]string
 	EnumMembers          map[string][]string
+	ExtensionReferences  map[*syntax.Identifier]string
+	OperatorCalls        map[*syntax.Binary]OperatorCall
+	GetterCalls          map[*syntax.Member]string
+	ExtensionCalls       map[*syntax.Call]ExtensionCall
+	ExportedExtensions   map[string][]Extension
+	extensions           map[string][]Extension
+	ReceiverParameters   map[*syntax.Arrow][]string
+	ReceiverLabels       map[*syntax.ReceiverLabel]string
+	aliases              map[*Binding]string
+	implicitExtensions   map[*Binding]implicitExtension
 }
 
 type scope struct {
@@ -75,6 +86,19 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		classes:              make(map[string]classMembers),
 		EnumReferences:       make(map[*syntax.Identifier]string),
 		EnumMembers:          make(map[string][]string),
+		ExtensionReferences:  make(map[*syntax.Identifier]string),
+		OperatorCalls:        make(map[*syntax.Binary]OperatorCall),
+		GetterCalls:          make(map[*syntax.Member]string),
+		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
+		ExportedExtensions:   make(map[string][]Extension),
+		extensions:           make(map[string][]Extension),
+		ReceiverParameters:   make(map[*syntax.Arrow][]string),
+		ReceiverLabels:       make(map[*syntax.ReceiverLabel]string),
+		aliases:              make(map[*Binding]string),
+		implicitExtensions:   make(map[*Binding]implicitExtension),
+	}
+	for _, extension := range options.Extensions {
+		result.installExtension(extension, false)
 	}
 	globals := &scope{names: make(map[string]*Binding)}
 	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite", "setTimeout", "clearTimeout", "setInterval", "clearInterval"} {
@@ -140,8 +164,13 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 		switch statement := declaration(node).(type) {
 		case *syntax.Class:
 			r.declareClass(statement, s)
+			r.registerClassOperators(statement)
 		case *syntax.Function:
-			r.bind(s, statement.Name, statement, "function", typeName(statement.ReturnType, "any"))
+			if statement.ReceiverType != nil {
+				r.registerFunctionExtension(statement)
+			} else {
+				r.bind(s, statement.Name, statement, "function", typeName(statement.ReturnType, "any"))
+			}
 		}
 	}
 	for _, node := range body {
@@ -187,6 +216,18 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		r.EnumMembers[node.Name.Name] = names
 	case *syntax.Variable:
+		if node.ReceiverType != nil {
+			receiver := node.ReceiverType.Name
+			result := r.expression(node.Initializer, r.extensionScope(receiver, s))
+			r.installExtension(Extension{Name: node.Name.(*syntax.Identifier).Name, Receiver: receiver,
+				RuntimeName: node.GetterRuntimeName(), Argument: "any", Type: typeName(node.TypeAnnotation, result), Getter: true}, true)
+			return
+		}
+		if node.Delegate != nil {
+			r.expression(node.Delegate, s)
+			r.bindPattern(node.Name, node, s, "delegate", typeName(node.TypeAnnotation, "any"))
+			return
+		}
 		inferred := r.expression(node.Initializer, s)
 		chosen := typeName(node.TypeAnnotation, inferred)
 		if node.TypeAnnotation != nil && node.Initializer != nil && !assignable(inferred, chosen) {
@@ -201,6 +242,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 	case *syntax.Function:
+		if node.ReceiverType != nil {
+			s = r.extensionScope(node.ReceiverType.Name, s)
+		}
 		r.statements(node.Body.Body, r.parameterScope(node.Parameters, s))
 	case *syntax.Block:
 		r.statements(node.Body, s.child())
@@ -330,11 +374,25 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		case syntax.UndefinedLiteral:
 			valueType = "undefined"
 		}
+	case *syntax.ReceiverLabel:
+		if binding := s.lookup("this@" + node.Label); binding != nil {
+			valueType = binding.Type
+			r.ReceiverLabels[node] = r.aliases[binding]
+		} else {
+			r.addIssue(node, "MYL2001", "Undefined receiver label '%s'", node.Label)
+		}
 	case *syntax.Identifier:
 		if binding := s.lookup(node.Name); binding != nil {
 			r.Bindings[node] = binding
 			if binding.Kind != "function" {
 				valueType = binding.Type
+			}
+			if alias := r.aliases[binding]; alias != "" {
+				r.ExtensionReferences[node] = alias
+			} else if binding.Kind == "extensionReceiver" {
+				r.ExtensionReferences[node] = "$this"
+			} else if binding.Kind == "extensionMember" {
+				r.ExtensionReferences[node] = "$this." + node.Name
 			}
 			if binding.Kind == "enumMember" {
 				r.EnumReferences[node] = binding.Declaration.(*syntax.Enum).Name.Name
@@ -355,7 +413,15 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 	case *syntax.Binary:
 		left := r.expression(node.Left, s)
 		right := r.expression(node.Right, s)
-		valueType = binaryType(node, left, right)
+		if operator, ok := r.operator(node, left, right); ok {
+			r.OperatorCalls[node] = operator
+			valueType = operator.Type
+			if operator.Negate || operator.Comparison != "" {
+				valueType = "boolean"
+			}
+		} else {
+			valueType = binaryType(node, left, right)
+		}
 	case *syntax.Update:
 		valueType = r.expression(node.Argument, s)
 	case *syntax.Unary:
@@ -371,25 +437,15 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			valueType = "undefined"
 		}
 	case *syntax.Call:
-		r.Calls = append(r.Calls, node)
-		calleeType := r.expression(node.Callee, s)
-		for _, arg := range node.Args {
-			r.expression(arg, s)
-		}
-		switch callee := node.Callee.(type) {
-		case *syntax.Identifier:
-			if binding := r.Bindings[callee]; binding != nil && (binding.Kind == "function" || binding.Kind == "class" || binding.Kind == "method") {
-				valueType = binding.Type
-				r.ImplicitConstructors[node] = binding.Kind == "class"
-			}
-		case *syntax.Member:
-			valueType = calleeType
-		}
+		valueType = r.call(node, s)
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}
+	case *syntax.PropertyReference:
+		r.expression(node.Object, s)
+		valueType = "object"
 	case *syntax.Member:
 		of := r.expression(node.Object, s)
 		if node.Computed {
@@ -401,6 +457,9 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			if member := r.member(of, name.Name); member != nil {
 				r.Bindings[name] = member
 				valueType = member.Type
+			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok && extension.Getter {
+				r.GetterCalls[node] = extension.RuntimeName
+				valueType = extension.Type
 			}
 		}
 	case *syntax.Object:

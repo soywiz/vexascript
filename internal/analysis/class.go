@@ -79,6 +79,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
+			r.expression(method.ComputedKey, s)
 			r.statements(method.Body.Body, r.parameterScope(method.Parameters, local))
 		}
 	}

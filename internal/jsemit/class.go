@@ -81,7 +81,17 @@ func (e emitter) method(node *syntax.Method) string {
 	if node.Async {
 		prefix += "async "
 	}
-	start := prefix + node.Name.Name + "(" + e.parameters(node.Parameters) + ") "
+	if node.Generator {
+		prefix += "*"
+	}
+	name := node.Name.Name
+	if node.Computed {
+		name = "[" + e.expression(node.ComputedKey, 0) + "]"
+	}
+	if node.Operator != "" {
+		name = syntax.OperatorRuntimeName(node.Operator, node.Parameters)
+	}
+	start := prefix + name + "(" + e.parameters(node.Parameters) + ") "
 	if node.Name.Name != "constructor" {
 		return start + e.statement(node.Body)
 	}

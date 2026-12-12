@@ -6,6 +6,7 @@ type Class struct {
 	Base
 	Name              *Identifier         `json:"name"`
 	Members           []Node              `json:"members"`
+	TypeParameters    []*TypeParameter    `json:"typeParameters,omitempty"`
 	ExtendsType       *Identifier         `json:"extendsType,omitempty"`
 	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
 	ExtendsArguments  []Node              `json:"extendsArguments,omitempty"`
@@ -41,14 +42,19 @@ type Method struct {
 	Body            *Block       `json:"body"`
 	DeclarationKind string       `json:"declarationKind,omitempty"`
 	Async           bool         `json:"async,omitempty"`
+	Generator       bool         `json:"generator,omitempty"`
+	Computed        bool         `json:"computed,omitempty"`
+	ComputedKey     Node         `json:"computedKey,omitempty"`
+	Operator        string       `json:"operator,omitempty"`
 	AccessModifier  string       `json:"accessModifier,omitempty"`
 	Static          bool         `json:"isStatic,omitempty"`
 }
 
 type New struct {
 	Base
-	Callee Node   `json:"callee"`
-	Args   []Node `json:"args"`
+	Callee        Node          `json:"callee"`
+	Args          []Node        `json:"args"`
+	TypeArguments []*Identifier `json:"typeArguments,omitempty"`
 }
 
 type modifiers struct {
@@ -83,6 +89,9 @@ func (p *parser) classStatement() *Class {
 	comments := p.peek().LeadingComments
 	p.expect("class")
 	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments}
+	if p.take("<") {
+		class.TypeParameters = p.typeParameters()
+	}
 	if p.take("(") {
 		class.PrimaryParameters = p.primaryParameters()
 	}
@@ -145,21 +154,30 @@ func (p *parser) classMember() Node {
 	if p.is("func") || p.is("fun") || p.is("fn") || p.is("function") {
 		kind = p.advance().Value.String()
 	}
-	name := p.identifier()
+	generator := p.take("*")
+	var name *Identifier
+	var key Node
+	var operator string
+	if p.is("[") {
+		from := p.index
+		keyStart := p.position()
+		p.advance()
+		key = p.expression(1)
+		p.expect("]")
+		label := ""
+		for _, token := range p.tokens[from:p.index] {
+			label += token.Value.String()
+		}
+		name = &Identifier{p.location(IdentifierKind, keyStart), label}
+	} else {
+		name, operator = p.overloadedName(p.identifier())
+	}
 	if p.is("(") {
 		parameters := p.parameters()
 		returnType := p.annotation()
-		var body *Block
-		if p.take("=>") {
-			value := p.expression(1)
-			ret := &Expression{p.location(ReturnStatement, value.Location().Start), value}
-			body = &Block{p.location(BlockStatement, value.Location().Start), []Node{ret}}
-			p.endStatement()
-		} else {
-			body = p.block()
-		}
+		body := p.callableBody()
 		return &Method{p.location(ClassMethodMember, start), name, parameters, returnType, body,
-			kind, modifiers.async, modifiers.access, modifiers.static}
+			kind, modifiers.async, generator, key != nil, key, operator, modifiers.access, modifiers.static}
 	}
 	annotation := p.annotation()
 	var value Node
@@ -177,9 +195,13 @@ func (p *parser) newExpression(start lexer.Position) *New {
 		property := p.identifier()
 		callee = &Member{p.location(MemberExpression, callee.Location().Start), callee, property, false, false}
 	}
+	var typeArguments []*Identifier
+	if p.take("<") {
+		typeArguments = p.typeIdentifiers()
+	}
 	args := []Node{}
 	if p.take("(") {
 		args = p.elements(")", false)
 	}
-	return &New{p.location(NewExpression, start), callee, args}
+	return &New{p.location(NewExpression, start), callee, args, typeArguments}
 }

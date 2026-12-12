@@ -1,3 +1,4 @@
+import operatorNames from "../operator-names.json";
 import type { FunctionParameter, OverloadableOperator } from "compiler/ast/ast";
 
 /**
@@ -24,35 +25,7 @@ export function sanitizeManglePart(text: string): string {
  * Operators not listed fall back to `operator$<sanitized symbol>` (e.g.
  * `in` -> `operator$in`).
  */
-export const OPERATOR_METHOD_NAMES: Partial<Record<OverloadableOperator, string>> = {
-  "+": "operator$plus",
-  "-": "operator$minus",
-  "*": "operator$star",
-  "/": "operator$slash",
-  "\\": "operator$integerDivide",
-  "%": "operator$percent",
-  "**": "operator$power",
-  "<<": "operator$shiftLeft",
-  ">>": "operator$shiftRight",
-  ">>>": "operator$unsignedShiftRight",
-  "<": "operator$less",
-  ">": "operator$greater",
-  "<=": "operator$lessEqual",
-  ">=": "operator$greaterEqual",
-  "<=>": "operator$spaceship",
-  "==": "operator$equals",
-  "!=": "operator$notEquals",
-  "===": "operator$strictEquals",
-  "!==": "operator$strictNotEquals",
-  "&": "operator$bitAnd",
-  "|": "operator$bitOr",
-  "^": "operator$bitXor",
-  "||": "operator$logicalOr",
-  "&&": "operator$logicalAnd",
-  "??": "operator$nullish",
-  "[]": "operator$get",
-  "[]=": "operator$set"
-};
+export const OPERATOR_METHOD_NAMES: Partial<Record<OverloadableOperator, string>> = operatorNames;
 
 /**
  * Base of the mangled runtime name for an overloadable operator, shared by the

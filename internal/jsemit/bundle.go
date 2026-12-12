@@ -109,6 +109,7 @@ func writeExports(out *strings.Builder, names []string) {
 func moduleCode(module *modulegraph.Module, conservative bool) (string, []string) {
 	e := newEmitter(module.Analysis)
 	e.conservative = conservative
+	e.importedExtensions = module.ImportedExtensions
 	var body, exported, implicit []string
 	for _, statement := range module.Program.Body {
 		if dependency, ok := statement.(*syntax.Import); ok {
@@ -152,13 +153,19 @@ func moduleCode(module *modulegraph.Module, conservative bool) (string, []string
 func runtimeExportNames(node syntax.Node) []string {
 	switch n := node.(type) {
 	case *syntax.Variable:
+		if n.Delegate != nil {
+			return nil
+		}
+		if n.ReceiverType != nil {
+			return []string{n.GetterRuntimeName()}
+		}
 		var names []string
 		for _, name := range syntax.BindingIdentifiers(n.Name) {
 			names = append(names, name.Name)
 		}
 		return names
 	case *syntax.Function:
-		return []string{n.Name.Name}
+		return []string{n.RuntimeName()}
 	case *syntax.Class:
 		return []string{n.Name.Name}
 	case *syntax.Enum:

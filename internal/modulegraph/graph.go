@@ -15,12 +15,13 @@ import (
 )
 
 type Module struct {
-	Path         string
-	ID           string
-	Program      *syntax.Program
-	Analysis     *analysis.Result
-	Dependencies []Dependency
-	Assets       map[*syntax.Import]Asset
+	Path               string
+	ID                 string
+	Program            *syntax.Program
+	Analysis           *analysis.Result
+	Dependencies       []Dependency
+	Assets             map[*syntax.Import]Asset
+	ImportedExtensions map[string][]analysis.Extension
 }
 
 type Asset struct {
@@ -120,18 +121,29 @@ func (g *Graph) Analyze() {
 			fromPath[dependency.Specifier] = dependency.Module
 		}
 		imports := make(map[string]analysis.ImportedType)
+		extensions := make(map[string][]analysis.Extension)
+		var allExtensions []analysis.Extension
 		for _, statement := range module.Program.Body {
 			decl, ok := statement.(*syntax.Import)
 			if !ok {
 				continue
 			}
 			for _, specifier := range decl.Specifiers {
-				if imported, found := exports[fromPath[decl.Path()]][specifier.Imported.Name]; found {
+				target := fromPath[decl.Path()]
+				if imported, found := exports[target][specifier.Imported.Name]; found {
 					imports[specifier.BoundName().Name] = imported
+				}
+				if target != nil && target.Analysis != nil {
+					for _, info := range target.Analysis.ExportedExtensions[specifier.Imported.Name] {
+						info.Name = specifier.BoundName().Name
+						extensions[info.Name] = append(extensions[info.Name], info)
+						allExtensions = append(allExtensions, info)
+					}
 				}
 			}
 		}
-		module.Analysis = analysis.Analyze(module.Program, analysis.Options{Imports: imports})
+		module.ImportedExtensions = extensions
+		module.Analysis = analysis.Analyze(module.Program, analysis.Options{Imports: imports, Extensions: allExtensions})
 		exports[module] = module.Analysis.ExportTypes(module.Program)
 	}
 }

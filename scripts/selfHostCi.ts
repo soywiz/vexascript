@@ -101,6 +101,23 @@ function renderBenchmarks(results: Benchmark[]): string {
   ].join("\n") + "\n";
 }
 
+async function renderFixtureInventory(hasGo: boolean): Promise<string> {
+  const fixtures = resolve("testFixtures", "parity");
+  const cli = JSON.parse(await readFile(join(fixtures, "cases.json"), "utf8")) as unknown[];
+  const runtime = JSON.parse(await readFile(join(fixtures, "runtime", "cases.json"), "utf8")) as Array<{ go?: boolean }>;
+  return [
+    "",
+    "## Shared fixture inventory",
+    "",
+    "| Corpus | TypeScript cases | Go cases |",
+    "| --- | ---: | ---: |",
+    "| CLI and protocol | " + cli.length + " | " + (hasGo ? cli.length : 0) + " |",
+    "| Runtime integration | " + runtime.length + " | " + (hasGo ? runtime.filter((fixture) => fixture.go).length : 0) + " |",
+    "",
+    "Counts describe cases selected by the parity suite. The parity job reports their results separately.",
+  ].join("\n") + "\n";
+}
+
 async function verifySample(compiler: string, cwd: string): Promise<void> {
   const output = join(cwd, "sample.mjs");
   const input = resolve("testFixtures", "sample.vx");
@@ -179,7 +196,8 @@ async function main(): Promise<void> {
   } finally {
     const runner = (process.env["RUNNER_OS"] ?? platform()) + " " + arch() + " (" + release() +
       ", " + (cpus()[0]?.model ?? "unknown CPU") + ", Node " + process.version + ")";
-    const summary = renderSelfHostSummary(stages, runner) + "\n" + renderBenchmarks(benchmarks);
+    const summary = renderSelfHostSummary(stages, runner) + "\n" + renderBenchmarks(benchmarks)
+      + await renderFixtureInventory(Boolean(values.go));
     console.log(summary);
     if (values.report) await writeFile(values.report, summary);
     const summaryPath = process.env["GITHUB_STEP_SUMMARY"];

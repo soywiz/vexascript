@@ -33,12 +33,16 @@ func (p *parser) typeText() string {
 			}
 		}
 		text = "(" + strings.Join(parameters, ", ") + ")"
-		if p.take("=>") {
-			text += " => " + p.typeText()
+		if p.is("=>") || p.is("->") {
+			text += " " + p.advance().Value.String() + " " + p.typeText()
 		}
 	default:
 		text = p.identifier().Name
 		for p.take(".") {
+			if p.is("(") {
+				text += "." + p.typeText()
+				break
+			}
 			text += "." + p.identifier().Name
 		}
 		if p.take("<") {
@@ -88,4 +92,48 @@ func (p *parser) objectType() string {
 		return "{}"
 	}
 	return "{ " + strings.Join(entries, "; ") + " }"
+}
+
+type TypeParameter struct {
+	Base
+	Name        *Identifier `json:"name"`
+	Constraint  *Identifier `json:"constraint,omitempty"`
+	DefaultType *Identifier `json:"defaultType,omitempty"`
+}
+
+func (p *parser) typeParameters() []*TypeParameter {
+	var parameters []*TypeParameter
+	for {
+		start := p.position()
+		name := p.identifier()
+		var constraint, defaultType *Identifier
+		if p.take("extends") {
+			typeStart := p.position()
+			typeName := p.typeText()
+			constraint = &Identifier{p.location(IdentifierKind, typeStart), typeName}
+		}
+		if p.take("=") {
+			typeStart := p.position()
+			typeName := p.typeText()
+			defaultType = &Identifier{p.location(IdentifierKind, typeStart), typeName}
+		}
+		parameters = append(parameters, &TypeParameter{p.location(TypeParameterKind, start), name, constraint, defaultType})
+		if !p.take(",") {
+			p.expect(">")
+			return parameters
+		}
+	}
+}
+
+func (p *parser) typeIdentifiers() []*Identifier {
+	var arguments []*Identifier
+	for {
+		start := p.position()
+		text := p.typeText()
+		arguments = append(arguments, &Identifier{p.location(IdentifierKind, start), text})
+		if !p.take(",") {
+			p.expect(">")
+			return arguments
+		}
+	}
 }

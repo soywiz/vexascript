@@ -38,6 +38,12 @@ func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string 
 		if binding.TypeOnly {
 			continue
 		}
+		if extensions := e.importedExtensions[binding.BoundName().Name]; len(extensions) > 0 {
+			for _, extension := range extensions {
+				names = append(names, extension.RuntimeName)
+			}
+			continue
+		}
 		name := binding.Imported.Name
 		if binding.Local != nil {
 			if commonJS {

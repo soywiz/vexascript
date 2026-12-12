@@ -122,13 +122,30 @@ func (p *parser) statement() Node {
 		return p.enumStatement()
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
 		kind := p.advance().Value.String()
-		name := p.binding()
-		annotation := p.annotation()
-		var value Node
-		if p.take("=") {
-			value = p.expression(1)
+		var parameters []*TypeParameter
+		if p.take("<") {
+			parameters = p.typeParameters()
 		}
-		node := &Variable{p.location(VariableStatement, start), kind, name, annotation, value}
+		name := p.binding()
+		var receiver *Identifier
+		var arguments []*Identifier
+		if id, ok := name.(*Identifier); ok {
+			if p.take("<") {
+				arguments = p.typeIdentifiers()
+			}
+			if p.take(".") {
+				receiver = id
+				name = p.identifier()
+			}
+		}
+		annotation := p.annotation()
+		var value, delegate Node
+		if p.take("=") || receiver != nil && p.take("=>") {
+			value = p.expression(1)
+		} else if p.take("by") {
+			delegate = p.expression(1)
+		}
+		node := &Variable{p.location(VariableStatement, start), kind, name, delegate, receiver, arguments, parameters, annotation, value}
 		p.endStatement()
 		return node
 	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("async"):
@@ -231,11 +248,24 @@ func (p *parser) function() *Function {
 		p.fail("Expected function declaration")
 	}
 	declaration := p.advance().Value.String()
+	var typeParameters []*TypeParameter
+	if p.take("<") {
+		typeParameters = p.typeParameters()
+	}
 	name := p.identifier()
+	var receiver *Identifier
+	var arguments []*Identifier
+	if p.take("<") {
+		arguments = p.typeIdentifiers()
+	}
+	if p.take(".") {
+		receiver, name = name, p.identifier()
+	}
+	name, operator := p.overloadedName(name)
 	parameters := p.parameters()
 	returnType := p.annotation()
-	body := p.block()
-	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, returnType, comments}
+	body := p.callableBody()
+	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, receiver, arguments, operator, typeParameters, returnType, comments}
 }
 
 func (p *parser) parameters() []*Parameter {
@@ -305,4 +335,15 @@ func (p *parser) number(token lexer.Token) Node {
 		kind = IntLiteral
 	}
 	return &Literal{Base{Kind: kind, Range: token.Range}, value, explicit}
+}
+
+func (p *parser) callableBody() *Block {
+	if !p.take("=>") {
+		return p.block()
+	}
+	value := p.expression(1)
+	ret := &Expression{p.location(ReturnStatement, value.Location().Start), value}
+	body := &Block{p.location(BlockStatement, value.Location().Start), []Node{ret}}
+	p.endStatement()
+	return body
 }

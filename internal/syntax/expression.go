@@ -54,7 +54,7 @@ func (p *parser) expression(minimum int) Node {
 		operator := p.advance().Value.String()
 		child := p.expression(14)
 		left = &Update{p.location(UpdateExpression, start), operator, child, true}
-	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") {
+	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") || p.is("yield") {
 		operator := p.advance().Value.String()
 		child := p.expression(14)
 		left = &Unary{p.location(UnaryExpression, start), operator, child}
@@ -97,7 +97,15 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			property := p.expression(1)
 			p.expect("]")
 			left = &Member{p.location(MemberExpression, start), left, property, true, optional}
+		case p.take("::"):
+			property := p.identifier()
+			left = &PropertyReference{p.location(PropertyReferenceExpression, start), left, property}
 		case optional || p.take("."):
+			if !optional && p.is("{") {
+				body := p.trailingLambda()
+				left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{body}, ReceiverBlockShorthand: true}
+				continue
+			}
 			property := p.identifier()
 			left = &Member{p.location(MemberExpression, start), left, property, false, optional}
 		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
@@ -106,20 +114,15 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case p.is("{") && p.position().Line == left.Location().End.Line:
 			call, ok := left.(*Call)
 			if !ok {
-				return left
-			}
-			beginning := p.position()
-			body := p.block()
-			var content Node = body
-			if len(body.Body) == 1 {
-				if expression, ok := body.Body[0].(*Expression); ok && expression.Kind == ExpressionStatement {
-					content = expression.Expression
+				switch left.(type) {
+				case *Identifier, *Member:
+					call = &Call{Callee: left}
+					left = call
+				default:
+					return left
 				}
 			}
-			it := &Identifier{Base{Kind: IdentifierKind, Range: lexer.Range{Start: beginning, End: beginning}}, "it"}
-			parameter := &Parameter{Base: it.Base, Name: it}
-			parameter.Kind = FunctionParameter
-			call.Args = append(call.Args, &Arrow{p.location(ArrowFunctionExpression, beginning), []*Parameter{parameter}, content})
+			call.Args = append(call.Args, p.trailingLambda())
 			call.Base = p.location(CallExpression, start)
 		default:
 			return left
@@ -194,6 +197,10 @@ func (p *parser) primary() Node {
 			p.fail("Unsupported syntax '" + token.Value.String() + "'")
 		}
 		id := p.identifier()
+		if id.Name == "this" && p.take("@") {
+			name := p.identifier()
+			return &ReceiverLabel{p.location(IdentifierKind, start), "this", name.Name}
+		}
 		if p.take("=>") {
 			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}})
 		}
@@ -256,5 +263,5 @@ func (p *parser) arrow(start lexer.Position, parameters []*Parameter) *Arrow {
 	} else {
 		body = p.expression(1)
 	}
-	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, body}
+	return &Arrow{p.location(ArrowFunctionExpression, start), parameters, body, false}
 }

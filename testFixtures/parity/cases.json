@@ -32,5 +32,6 @@
   {"name": "class-navigation", "args": ["mcp"], "input": "class-navigation.input", "setup": ["class.input.vx"]},
   {"name": "class-ast", "args": ["ast", "class.input.vx"]},
   {"name": "range-optimized", "args": ["build", "range.input.vx", "--target", "optimized", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-optimized.output.expected"}, "expected": "range-build.expected", "timing": true},
-  {"name": "range-conservative", "args": ["build", "range.input.vx", "--target", "conservative", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-conservative.output.expected"}, "expected": "range-build.expected", "timing": true}
+  {"name": "range-conservative", "args": ["build", "range.input.vx", "--target", "conservative", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-conservative.output.expected"}, "expected": "range-build.expected", "timing": true},
+  {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
 ]

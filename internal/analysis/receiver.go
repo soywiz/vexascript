@@ -1,0 +1,122 @@
+package analysis
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type ExtensionCall struct {
+	Name         string
+	Receiver     syntax.Node
+	ReceiverText string
+}
+
+type implicitExtension struct {
+	Receiver  string
+	Type      string
+	Extension Extension
+}
+
+func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, visible bool, parent *scope) {
+	local := r.extensionScope(receiver, parent)
+	alias := fmt.Sprintf("__vexa_receiver_%d", len(r.ReceiverParameters))
+	local.names["this"].Kind = "receiverAlias"
+	r.aliases[local.names["this"]] = alias
+	if label != "" {
+		local.names["this@"+label] = local.names["this"]
+	}
+	for name, binding := range local.names {
+		if binding.Kind == "extensionMember" {
+			r.aliases[binding] = alias + "." + name
+		}
+	}
+	for _, candidates := range r.extensions {
+		for _, extension := range candidates {
+			if extension.Instance || extension.Getter || strings.HasPrefix(extension.Name, "operator") ||
+				local.names[extension.Name] != nil {
+				continue
+			}
+			if resolved, found := r.lookupExtension(receiver, extension.Name, "any"); found {
+				binding := &Binding{Type: resolved.Type, Kind: "implicitExtension"}
+				local.names[extension.Name] = binding
+				r.implicitExtensions[binding] = implicitExtension{alias, receiver, resolved}
+			}
+		}
+	}
+
+	names := []string{alias}
+	if arrow.ImplicitParameter && !visible {
+		local.names["it"] = local.names["this"]
+	} else {
+		local = r.parameterScope(arrow.Parameters, local)
+		for _, parameter := range arrow.Parameters {
+			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
+				names = append(names, name.Name)
+			}
+		}
+	}
+	r.ReceiverParameters[arrow] = names
+	if block, ok := arrow.Body.(*syntax.Block); ok {
+		r.statements(block.Body, local)
+	} else {
+		r.expression(arrow.Body, local)
+	}
+}
+
+func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
+	if parameter.TypeAnnotation == nil {
+		return false, false
+	}
+	_, inner, receiver := strings.Cut(parameter.TypeAnnotation.Name, ".(")
+	return receiver, !strings.HasPrefix(inner, ")")
+}
+
+func (r *Result) call(node *syntax.Call, s *scope) string {
+	r.Calls = append(r.Calls, node)
+	calleeType := r.expression(node.Callee, s)
+	valueType := "any"
+	receiver, label := "", ""
+	callback, visible := false, false
+	if node.ReceiverBlockShorthand {
+		receiver, label, callback, valueType = calleeType, "apply", true, calleeType
+	} else {
+		switch callee := node.Callee.(type) {
+		case *syntax.Identifier:
+			if binding := r.Bindings[callee]; binding != nil {
+				if binding.Kind == "function" || binding.Kind == "class" || binding.Kind == "method" {
+					valueType = binding.Type
+					r.ImplicitConstructors[node] = binding.Kind == "class"
+				}
+				if implicit, ok := r.implicitExtensions[binding]; ok {
+					receiver, label = implicit.Type, callee.Name
+					valueType = implicit.Extension.Type
+					callback, visible = implicit.Extension.Callback, implicit.Extension.Visible
+					r.ExtensionCalls[node] = ExtensionCall{Name: implicit.Extension.RuntimeName, ReceiverText: implicit.Receiver}
+				}
+			}
+		case *syntax.Member:
+			valueType = calleeType
+			if name, ok := callee.Property.(*syntax.Identifier); ok && !callee.Computed {
+				receiver, label = r.Types[callee.Object], name.Name
+				if binding := r.Bindings[name]; binding != nil {
+					if method, ok := binding.Declaration.(*syntax.Method); ok && len(method.Parameters) > 0 {
+						callback, visible = receiverParameters(method.Parameters[0])
+					}
+				} else if extension, ok := r.lookupExtension(receiver, label, "any"); ok && !extension.Getter {
+					r.ExtensionCalls[node] = ExtensionCall{Name: extension.RuntimeName, Receiver: callee.Object}
+					valueType, callback, visible = extension.Type, extension.Callback, extension.Visible
+				}
+			}
+		}
+	}
+	for index, argument := range node.Args {
+		if lambda, ok := argument.(*syntax.Arrow); ok && index == 0 && callback {
+			r.receiverLambda(lambda, receiver, label, visible, s)
+		} else {
+			r.expression(argument, s)
+		}
+	}
+	return valueType
+}
