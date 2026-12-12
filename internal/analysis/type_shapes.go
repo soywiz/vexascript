@@ -167,7 +167,8 @@ func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected str
 		return
 	}
 	r.Issues = append(r.Issues, Issue{
-		"MYL2000", fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, actual, expected), location,
+		Code: "MYL2000", Range: location,
+		Message: fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, actual, expected),
 	})
 }
 

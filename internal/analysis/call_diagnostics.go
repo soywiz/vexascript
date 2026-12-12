@@ -201,7 +201,8 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	}
 	if position != 0 {
 		r.Issues = append(r.Issues, Issue{
-			"MYL2008", fmt.Sprintf("Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", position, actual, name, expected), location,
+			Code: "MYL2008", Range: location,
+			Message: fmt.Sprintf("Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", position, actual, name, expected),
 		})
 	} else {
 		r.addIssue(argument, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, expected)

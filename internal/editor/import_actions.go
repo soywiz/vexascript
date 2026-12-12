@@ -28,7 +28,7 @@ type importCandidate struct {
 	preferred bool
 }
 
-func (w Workspace) AutoImportActions(doc *Document, diagnostics []string) []CodeAction {
+func (w Workspace) AutoImportActions(doc *Document, diagnostics []ActionDiagnostic) []CodeAction {
 	if doc == nil || doc.Program == nil || len(diagnostics) == 0 {
 		return nil
 	}
@@ -40,8 +40,11 @@ func (w Workspace) AutoImportActions(doc *Document, diagnostics []string) []Code
 	var names []string
 	requested := make(map[string]bool)
 	for _, diagnostic := range diagnostics {
+		if diagnostic.Source != "vexa-sema" {
+			continue
+		}
 		for _, pattern := range importableDiagnostics {
-			if captures := pattern.FindStringSubmatch(diagnostic); len(captures) > 1 {
+			if captures := pattern.FindStringSubmatch(diagnostic.Message); len(captures) > 1 {
 				name := captures[1]
 				if !requested[name] && !imported[name] {
 					requested[name] = true

@@ -1,0 +1,5 @@
+export abstract class Contract<T> {
+  abstract title: string
+  abstract func transform(value: T, prefix?: string): T
+}
+export abstract class Intermediate<T> extends Contract<T> {}

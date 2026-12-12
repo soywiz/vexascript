@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"encoding/json"
 	"strings"
 	"unicode"
 	"unicode/utf16"
@@ -12,6 +13,12 @@ type CodeAction struct {
 	Title string        `json:"title"`
 	Kind  string        `json:"kind"`
 	Edit  WorkspaceEdit `json:"edit"`
+}
+
+type ActionDiagnostic struct {
+	Source, Message string
+	Code            any
+	Data            json.RawMessage
 }
 
 func (d *Document) quickFix(title string, edits ...Edit) CodeAction {

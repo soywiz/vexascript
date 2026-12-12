@@ -251,7 +251,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		NewName      string
 		Context      struct {
 			IncludeDeclaration bool
-			Diagnostics        []struct{ Source, Message string }
+			Diagnostics        []editor.ActionDiagnostic
 			TriggerCharacter   string
 		}
 	}
@@ -286,13 +286,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	switch request.Method {
 	case "textDocument/codeAction":
 		actions := open.CodeActions(params.Range.Start)
-		var diagnostics []string
-		for _, diagnostic := range params.Context.Diagnostics {
-			if diagnostic.Source == "vexa-sema" {
-				diagnostics = append(diagnostics, diagnostic.Message)
-			}
-		}
-		return request.Reply(append(actions, s.workspace().AutoImportActions(open.Document, diagnostics)...))
+		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
+		return request.Reply(append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...))
 	case "textDocument/prepareCallHierarchy":
 		return request.Reply(open.PrepareCallHierarchy(params.Position))
 	case "textDocument/codeLens":

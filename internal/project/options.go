@@ -37,6 +37,7 @@ type projectOptions struct {
 	CompilerOptions Options
 	ImportMappings  any
 	Imports         any
+	CanonicalSyntax any
 }
 
 func nearestOptions(root, filename string) (projectOptions, string) {
@@ -57,6 +58,18 @@ func nearestOptions(root, filename string) (projectOptions, string) {
 func NearestCompilerOptions(root, filename string) (Options, string) {
 	options, directory := nearestOptions(root, filename)
 	return options.CompilerOptions, directory
+}
+
+func FunctionDeclaration(root string) string {
+	options, _ := nearestOptions(root, "vexascript.json")
+	canonical, _ := options.CanonicalSyntax.(map[string]any)
+	name, _ := canonical["functionDeclaration"].(string)
+	switch name {
+	case "fn", "fun", "func", "function":
+		return name
+	default:
+		return "func"
+	}
 }
 
 type ImportPaths struct {

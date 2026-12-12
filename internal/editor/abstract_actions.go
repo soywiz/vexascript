@@ -1,0 +1,95 @@
+package editor
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"unicode/utf16"
+
+	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/project"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+var missingAbstractMember = regexp.MustCompile(`^Non-abstract class '([^']+)' does not implement inherited abstract member '([^']+)' from class '([^']+)'$`)
+
+func abstractMemberDiagnostic(diagnostic ActionDiagnostic) (analysis.AbstractMemberDiagnostic, bool) {
+	var data analysis.AbstractMemberDiagnostic
+	if diagnostic.Source != "vexa-sema" {
+		return data, false
+	}
+	if diagnostic.Code == "MYL2024" && json.Unmarshal(diagnostic.Data, &data) == nil &&
+		data.ClassName != "" && data.BaseClassName != "" && data.MemberName != "" {
+		return data, true
+	}
+	if names := missingAbstractMember.FindStringSubmatch(diagnostic.Message); names != nil {
+		return analysis.AbstractMemberDiagnostic{ClassName: names[1], BaseClassName: names[3], MemberName: names[2]}, true
+	}
+	return data, false
+}
+
+func (d *Document) AbstractMemberActions(diagnostics []ActionDiagnostic) []CodeAction {
+	if d == nil || d.Analysis == nil {
+		return nil
+	}
+	var missing []analysis.AbstractMemberDiagnostic
+	for _, diagnostic := range diagnostics {
+		if member, valid := abstractMemberDiagnostic(diagnostic); valid {
+			missing = append(missing, member)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	classes := make(map[string]*syntax.Class)
+	for _, node := range d.Program.Body {
+		if exported, ok := node.(*syntax.Export); ok {
+			node = exported.Declaration
+		}
+		if class, ok := node.(*syntax.Class); ok {
+			classes[class.Name.Name] = class
+		}
+	}
+	path, _ := FilePath(d.URI)
+	keyword := project.FunctionDeclaration(filepath.Dir(path))
+	source := utf16.Encode([]rune(d.Source))
+	var actions []CodeAction
+	seen := make(map[[2]string]bool)
+	for _, member := range missing {
+		key := [2]string{member.ClassName, member.MemberName}
+		if seen[key] {
+			continue
+		}
+		if class := classes[member.ClassName]; class != nil {
+			if action, ok := d.implementAbstractMember(class, member, source, keyword); ok {
+				actions = append(actions, action)
+				seen[key] = true
+			}
+		}
+	}
+	return actions
+}
+
+func (d *Document) implementAbstractMember(class *syntax.Class, member analysis.AbstractMemberDiagnostic, source []uint16, keyword string) (CodeAction, bool) {
+	signature, ok := d.Analysis.AbstractMember(class, member)
+	if !ok {
+		return CodeAction{}, false
+	}
+	offset := class.Range.End.Offset
+	if offset > 0 && source[offset-1] == '}' {
+		offset--
+	}
+	prefix := ""
+	if len(class.PrimaryParameters) == 0 && len(class.Members) == 0 {
+		prefix = "\n"
+	}
+	text := fmt.Sprintf("%s  override %s: %s\n", prefix, member.MemberName, signature.ValueType)
+	if signature.Method {
+		text = fmt.Sprintf("%s  override %s %s(%s): %s {\n    throw Error(\"Not implemented\")\n  }\n",
+			prefix, keyword, member.MemberName, signature.Parameters, signature.ValueType)
+	}
+	insertion := sourceOffsetRange(source, offset, offset)
+	title := fmt.Sprintf("Implement missing member '%s' in class '%s'", member.MemberName, member.ClassName)
+	return d.quickFix(title, Edit{insertion, text}), true
+}

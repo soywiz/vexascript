@@ -1,6 +1,17 @@
 package analysis
 
-import "github.com/soywiz/vexascript/internal/syntax"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type AbstractMemberDiagnostic struct {
+	ClassName     string `json:"className"`
+	BaseClassName string `json:"baseClassName"`
+	MemberName    string `json:"memberName"`
+}
 
 func (r *Result) checkAbstractConstruction(callee syntax.Node) {
 	name, identifier := callee.(*syntax.Identifier)
@@ -44,10 +55,84 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 	}
 	for _, member := range requirements {
 		if !concrete[member.name] {
-			r.addIssue(class.Name, "MYL2024", "Non-abstract class '%s' does not implement inherited abstract member '%s' from class '%s'",
-				class.Name.Name, member.name, member.owner)
+			r.Issues = append(r.Issues, Issue{
+				Code: "MYL2024", Range: class.Name.Location(),
+				Message: fmt.Sprintf("Non-abstract class '%s' does not implement inherited abstract member '%s' from class '%s'",
+					class.Name.Name, member.name, member.owner),
+				Data: AbstractMemberDiagnostic{class.Name.Name, member.owner, member.name},
+			})
 		}
 	}
+}
+
+type AbstractMemberSignature struct {
+	Method     bool
+	Parameters string
+	ValueType  string
+}
+
+func (r *Result) AbstractMember(class *syntax.Class, diagnostic AbstractMemberDiagnostic) (AbstractMemberSignature, bool) {
+	binding := r.Bindings[class.Name]
+	if binding == nil {
+		return AbstractMemberSignature{}, false
+	}
+	origin := binding.declaredIn
+	visited := map[*syntax.Class]bool{class: true}
+	var substitutions map[string]string
+	for class.ExtendsType != nil {
+		base, arguments := typeReference(substituteTypeNames(class.ExtendsType.Name, substitutions))
+		parent, parentScope := origin.classType(base)
+		if parent == nil || visited[parent] {
+			break
+		}
+		visited[parent] = true
+		substitutions = make(map[string]string, len(parent.TypeParameters))
+		for index, parameter := range parent.TypeParameters {
+			if index < len(arguments) {
+				substitutions[parameter.Name.Name] = arguments[index]
+			} else if parameter.DefaultType != nil {
+				substitutions[parameter.Name.Name] = substituteTypeNames(parameter.DefaultType.Name, substitutions)
+			}
+		}
+		if parent.Name.Name == diagnostic.BaseClassName {
+			for _, member := range parent.Members {
+				if name, abstract := abstractMemberName(member); abstract && name == diagnostic.MemberName {
+					return abstractSignature(member, substitutions), true
+				}
+			}
+		}
+		class, origin = parent, parentScope
+	}
+	return AbstractMemberSignature{}, false
+}
+
+func abstractSignature(member syntax.Node, substitutions map[string]string) AbstractMemberSignature {
+	switch declaration := member.(type) {
+	case *syntax.Field:
+		return AbstractMemberSignature{ValueType: substituteTypeNames(typeName(declaration.TypeAnnotation, "any"), substitutions)}
+	case *syntax.Method:
+		for _, parameter := range declaration.TypeParameters {
+			delete(substitutions, parameter.Name.Name)
+		}
+		result := substituteTypeNames(typeName(declaration.ReturnType, "void"), substitutions)
+		if declaration.Accessor != "" {
+			return AbstractMemberSignature{ValueType: result}
+		}
+		var parameters []string
+		for _, parameter := range declaration.Parameters {
+			name, ok := parameter.Name.(*syntax.Identifier)
+			if !ok {
+				continue
+			}
+			label := name.Name
+			if parameter.Optional || parameter.DefaultValue != nil || parameter.Rest {
+				label += "?"
+			}
+			parameters = append(parameters, label+": "+substituteTypeNames(typeName(parameter.TypeAnnotation, "any"), substitutions))
+		}
+		return AbstractMemberSignature{Method: true, Parameters: strings.Join(parameters, ", "), ValueType: result}
+	}
+	return AbstractMemberSignature{}
 }
 
 func collectConcreteMembers(class *syntax.Class, scope *scope, names map[string]bool) {

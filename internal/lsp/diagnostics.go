@@ -17,6 +17,7 @@ type diagnostic struct {
 	Source   string       `json:"source"`
 	Code     string       `json:"code"`
 	Message  string       `json:"message"`
+	Data     any          `json:"data,omitempty"`
 }
 
 type documentDiagnosticReport struct {
@@ -37,7 +38,10 @@ type workspaceDiagnosticReport struct {
 
 func issueDiagnostics(items []diagnostic, issues []analysis.Issue) []diagnostic {
 	for _, issue := range issues {
-		items = append(items, diagnostic{editor.FromSourceRange(issue.Range), 1, "vexa-sema", issue.Code, issue.Message})
+		items = append(items, diagnostic{
+			Range: editor.FromSourceRange(issue.Range), Severity: 1, Source: "vexa-sema",
+			Code: issue.Code, Message: issue.Message, Data: issue.Data,
+		})
 	}
 	return items
 }
@@ -52,9 +56,11 @@ func diagnostics(doc *editor.Document) []diagnostic {
 			var parseError *syntax.Error
 			switch {
 			case errors.As(doc.ParseError, &lexError):
-				items = append(items, diagnostic{editor.FromSourceRange(lexError.Range), 1, "vexa-ls", "MYL1001", lexError.Message})
+				items = append(items, diagnostic{Range: editor.FromSourceRange(lexError.Range), Severity: 1, Source: "vexa-ls",
+					Code: "MYL1001", Message: lexError.Message})
 			case errors.As(doc.ParseError, &parseError):
-				items = append(items, diagnostic{editor.FromSourceRange(parseError.Token.Range), 1, "vexa-ls", "MYL1000", parseError.Message})
+				items = append(items, diagnostic{Range: editor.FromSourceRange(parseError.Token.Range), Severity: 1, Source: "vexa-ls",
+					Code: "MYL1000", Message: parseError.Message})
 			}
 		}
 	}

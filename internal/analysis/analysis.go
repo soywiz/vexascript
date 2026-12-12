@@ -44,6 +44,7 @@ type Issue struct {
 	Code    string
 	Message string
 	Range   lexer.Range
+	Data    any
 }
 
 type Result struct {
@@ -532,7 +533,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *
 }
 
 func (r *Result) addIssue(node syntax.Node, code, format string, args ...any) {
-	r.Issues = append(r.Issues, Issue{code, fmt.Sprintf(format, args...), node.Location()})
+	r.Issues = append(r.Issues, Issue{Code: code, Message: fmt.Sprintf(format, args...), Range: node.Location()})
 }
 
 func numeric(t string) bool { return t == "int" || t == "number" }
