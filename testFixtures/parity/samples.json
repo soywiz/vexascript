@@ -30,6 +30,7 @@
   "react-router",
   "rxjs",
   "sync-orchestration",
+  "syntax-tour",
   "tanstack-table",
   "trpc",
   "typed-array-constructor",

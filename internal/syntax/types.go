@@ -41,6 +41,10 @@ func (p *parser) typeAnnotation() *Identifier {
 }
 
 func (p *parser) typeText() string {
+	return p.typeTextWithConditional(true)
+}
+
+func (p *parser) typeTextWithConditional(conditional bool) string {
 	p.enter()
 	defer func() { p.depth-- }()
 
@@ -49,9 +53,12 @@ func (p *parser) typeText() string {
 	var text string
 	switch {
 	case p.take("readonly"):
-		return "readonly " + p.typeText()
+		return "readonly " + p.typeTextWithConditional(conditional)
 	case p.take("keyof"):
-		return "keyof " + p.typeText()
+		return "keyof " + p.typeTextWithConditional(conditional)
+	case p.is("infer") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
+		p.advance()
+		text = "infer " + p.identifier().Name
 	case p.take("{"):
 		text = p.objectType()
 	case p.take("typeof"):
@@ -116,11 +123,18 @@ func (p *parser) typeText() string {
 		p.expect("]")
 		text += "[" + index + "]"
 	}
-	if !p.typeScript && p.take("?") {
+	if conditional && !p.typeScript && p.take("?") {
 		text += "?"
 	}
 	if p.is("|") || p.is("&") {
-		text += " " + p.advance().Value.String() + " " + p.typeText()
+		text += " " + p.advance().Value.String() + " " + p.typeTextWithConditional(conditional)
+	}
+	if conditional && p.take("extends") {
+		constraint := p.typeTextWithConditional(false)
+		p.expect("?")
+		consequent := p.typeText()
+		p.expect(":")
+		return text + " extends " + constraint + " ? " + consequent + " : " + p.typeText()
 	}
 	return text
 }

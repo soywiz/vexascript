@@ -1,0 +1,7 @@
+@WORK@/imported-types/error.input.vx:3:7 - error MYL2002: Type 'string' is not assignable to type 'int'
+3 const count: Quantity = "wrong"
+        ~~~~~
+@WORK@/imported-types/error.input.vx:3:25 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'int'
+3 const count: Quantity = "wrong"
+                          ~~~~~~~
+Compilation failed for @WORK@/imported-types/error.input.vx

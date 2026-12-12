@@ -6,10 +6,10 @@ Local checkpoint on 12 December 2026 with Go 1.25.5.
 
 | Workload | TypeScript time | Go time |
 | --- | ---: | ---: |
-| VexaScript compiler (transpile only) | 5.714 s | 2.535 s |
-| VexaScript compiler (with type checks) | 17.592 s | 13.687 s |
-| Collections example | 1.132 s | 0.010 s |
-| Hello World | 0.996 s | 0.009 s |
+| VexaScript compiler (transpile only) | 7.428 s | 2.389 s |
+| VexaScript compiler (with type checks) | 16.466 s | 13.491 s |
+| Collections example | 1.151 s | 0.014 s |
+| Hello World | 1.001 s | 0.014 s |
 
 Both compiler rows measure the first bundle. The TypeScript CLI starts via tsx in these rows.
 With type checks enabled, both CLIs validate the TypeScript project with tsc before writing the bundle.

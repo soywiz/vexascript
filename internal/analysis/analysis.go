@@ -21,6 +21,7 @@ type Options struct {
 	Globals    []string
 	Imports    map[string]ImportedType
 	Extensions []Extension
+	Types      map[string]TypeImport
 }
 
 type Binding struct {
@@ -73,7 +74,7 @@ type Result struct {
 type scope struct {
 	parent        *scope
 	names         map[string]*Binding
-	aliases       map[string]string
+	aliases       map[string]typeAlias
 	functionDepth int
 	synchronous   bool
 }
@@ -90,37 +91,6 @@ func (s *scope) lookup(name string) *Binding {
 		s = s.parent
 	}
 	return nil
-}
-
-func (s *scope) defineType(name, target string) {
-	if s.aliases == nil {
-		s.aliases = make(map[string]string)
-	}
-	s.aliases[name] = target
-}
-
-func (s *scope) resolveType(name string) string {
-	if element, array := strings.CutSuffix(name, "[]"); array {
-		return s.resolveType(element) + "[]"
-	}
-	type typeReference struct {
-		scope *scope
-		name  string
-	}
-	seen := make(map[typeReference]bool)
-	for current := s; current != nil; {
-		if target, exists := current.aliases[name]; exists {
-			reference := typeReference{current, name}
-			if seen[reference] {
-				return "any"
-			}
-			seen[reference] = true
-			name = target
-		} else {
-			current = current.parent
-		}
-	}
-	return name
 }
 
 func (s *scope) annotationType(annotation *syntax.Identifier, fallback string) string {
@@ -169,7 +139,9 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
-	result.statements(program.Body, globals.child())
+	file := globals.child()
+	result.installTypeImports(file, options.Types)
+	result.statements(program.Body, file)
 	return result
 }
 
@@ -234,9 +206,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	for _, statement := range body {
 		switch node := declaration(statement).(type) {
 		case *syntax.TypeAlias:
-			if len(node.TypeParameters) == 0 {
-				s.defineType(node.Name.Name, node.TargetType.Name)
-			}
+			s.defineAlias(node.Name.Name, node)
 		case *syntax.Interface:
 			r.Interfaces[node.Name.Name] = node
 			if len(node.TypeParameters) == 0 {
@@ -339,7 +309,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			delete(r.initializing, binding)
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
-		if node.TypeAnnotation != nil && node.Initializer != nil && !assignable(inferred, chosen) {
+		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
 			r.addIssue(node.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, chosen)
 			if literal, ok := node.Initializer.(*syntax.Literal); ok {
 				value := literal.Value
@@ -741,7 +711,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				}
 			}
 		} else if asserted != "const" {
-			if !assignable(valueType, asserted) && !assignable(asserted, valueType) {
+			if !r.expressionAssignable(node.Expression, valueType, asserted) && !assignable(asserted, valueType) {
 				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
 			}
 			valueType = asserted

@@ -76,7 +76,10 @@ func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...stri
 	file, err := parseFile(path, diagnostics)
 	if err == nil {
 		start := time.Now()
-		file.analysis = analysis.Analyze(file.program, analysis.Options{Globals: extraGlobals, Imports: modulegraph.PackageImports(path, file.program)})
+		file.analysis = analysis.Analyze(file.program, analysis.Options{
+			Globals: extraGlobals, Imports: modulegraph.PackageImports(path, file.program),
+			Types: modulegraph.SourceTypeImports(path, file.program),
+		})
 		file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	}
 	if externalCheck != nil {

@@ -1,0 +1,4 @@
+import type { Quantity } from "./lib/model.vx"
+
+const count: Quantity = "wrong"
+console.log(count)
