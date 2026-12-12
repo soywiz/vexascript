@@ -8,18 +8,18 @@ Status: **passed** on linux x64 (6.18.64, AMD EPYC 9V74 80-Core Processor, Node 
 
 | Stage | Wall time | Status | Result |
 | --- | ---: | --- | --- |
-| TypeScript generation 1 | 3.571 s | passed |  |
-| TypeScript generation 2 | 2.996 s | passed |  |
-| TypeScript generation 3 | 2.840 s | passed |  |
-| TypeScript bootstrap | 9.514 s | passed | fixed point b81fb52a0a1c20837723d81664d9140977b4fc18392c5773521152a38b4e3533 |
-| TypeScript sample | 0.858 s | passed | Compiled and ran sample.vx |
-| Go (esbuild seed) generation 1 | 0.103 s | passed |  |
-| Go (esbuild seed) generation 2 | 3.026 s | passed |  |
-| Go (esbuild seed) generation 3 | 3.126 s | passed |  |
-| Go (esbuild seed) bootstrap | 6.365 s | passed | fixed point b81fb52a0a1c20837723d81664d9140977b4fc18392c5773521152a38b4e3533 |
+| TypeScript generation 1 | 3.628 s | passed |  |
+| TypeScript generation 2 | 3.522 s | passed |  |
+| TypeScript generation 3 | 3.430 s | passed |  |
+| TypeScript bootstrap | 10.695 s | passed | fixed point b81fb52a0a1c20837723d81664d9140977b4fc18392c5773521152a38b4e3533 |
+| TypeScript sample | 0.653 s | passed | Compiled and ran sample.vx |
+| Go (esbuild seed) generation 1 | 0.114 s | passed |  |
+| Go (esbuild seed) generation 2 | 3.121 s | passed |  |
+| Go (esbuild seed) generation 3 | 2.906 s | passed |  |
+| Go (esbuild seed) bootstrap | 6.241 s | passed | fixed point b81fb52a0a1c20837723d81664d9140977b4fc18392c5773521152a38b4e3533 |
 | Cross-backend fixed point | 0.000 s | passed | Both series produce identical VexaScript bundles |
-| Go sample | 0.661 s | passed | Compiled and ran sample.vx |
-| Native fixture comparison | 3.778 s | passed | Five builds per backend with byte-identical artifacts |
+| Go sample | 0.714 s | passed | Compiled and ran sample.vx |
+| Native fixture comparison | 3.653 s | passed | Five builds per backend with byte-identical artifacts |
 
 Each generation is a fresh process. Times include process startup and output writes.
 Both seeds bundle the same TypeScript entrypoint with semantic checks disabled.
@@ -33,14 +33,15 @@ Measurements include startup, parsing, analysis, emission and writes. Both backe
 
 | Backend | Median | Minimum | Maximum |
 | --- | ---: | ---: | ---: |
-| TypeScript | 0.744 s | 0.701 s | 0.815 s |
-| Go | 0.005 s | 0.004 s | 0.006 s |
+| TypeScript | 0.718 s | 0.676 s | 0.777 s |
+| Go | 0.004 s | 0.004 s | 0.006 s |
 
 ## Shared fixture inventory
 
 | Corpus | TypeScript cases | Go cases |
 | --- | ---: | ---: |
 | CLI and protocol | 35 | 35 |
-| Runtime integration | 33 | 32 |
+| Repository console samples | 42 | 7 |
+| Runtime integration | 33 | 33 |
 
-Counts describe cases selected by the parity suite. The parity job reports their results separately.
+The parity job reports CLI and runtime results. The test job reports console sample results.

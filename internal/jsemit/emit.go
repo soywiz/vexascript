@@ -142,6 +142,13 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		}
 		return wrap(text, 1, parent)
 
+	case *syntax.Is:
+		temp := fmt.Sprintf("$$pattern_%d", *e.generated)
+		*e.generated++
+		condition, _ := e.pattern(n.Right, temp)
+		return "((" + temp + ") => " + condition + ")(" + e.expression(n.Left, 0) + ")"
+	case *syntax.Match:
+		return e.match(n)
 	case *syntax.Object:
 		properties := make([]string, len(n.Properties))
 		for i, entry := range n.Properties {

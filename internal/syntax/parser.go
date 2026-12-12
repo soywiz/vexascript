@@ -18,9 +18,10 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 type parser struct {
-	tokens []lexer.Token
-	index  int
-	depth  int
+	tokens   []lexer.Token
+	index    int
+	depth    int
+	armDepth int
 }
 
 func Parse(source string, options lexer.Options) (program *Program, err error) {

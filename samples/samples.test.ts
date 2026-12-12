@@ -6,7 +6,8 @@ import {
     resolveProjectForSource
 } from "../cli/cliShared";
 import { fileExists, isDirectory } from "../compiler/utils/fs";
-import { runCommand } from "../cli/io";
+import { runCommand, runCommandCapture } from "../cli/io";
+import { resolve } from "node:path";
 
 async function hookOutput(callback: () => Promise<void>) {
     const lines = [] as string[]
@@ -24,6 +25,8 @@ async function hookOutput(callback: () => Promise<void>) {
 
 describe("samples test", async () => {
     const rootDir = import.meta.dirname
+    const go = process.env["VEXA_GO"]
+    const sharedSamples = JSON.parse(await readFile(new URL("../testFixtures/parity/samples.json", import.meta.url), "utf8")) as string[]
     for (const file of await readdir(rootDir)) {
         const rfile = `${rootDir}/${file}`
         const rexpected = `${rfile}/expected.txt`
@@ -51,6 +54,16 @@ describe("samples test", async () => {
                 })
 
                 expect(result.trim()).toBe(expected.trim())
+            })
+        }
+
+        if (go && sharedSamples.includes(file)) {
+            it(`Go sample ${file}`, async () => {
+                const expected = await readFile(rexpected, "utf8")
+                const result = await runCommandCapture(resolve(go), ["run", `${rfile}/main.vx`])
+                expect(result.code, result.stderr).toBe(0)
+                expect(result.stderr).toBe("")
+                expect(result.stdout.trim()).toBe(expected.trim())
             })
         }
 

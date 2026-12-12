@@ -62,7 +62,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build Go CLI for integration tests
+        run: go build -o "${RUNNER_TEMP}/vexa-go" ./cmd/vexa
+
       - name: Run test suite with coverage
+        env:
+          VEXA_GO: ${{ runner.temp }}/vexa-go
         run: pnpm coverage
 
       - name: Add coverage job summary

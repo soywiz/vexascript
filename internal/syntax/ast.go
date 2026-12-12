@@ -68,6 +68,7 @@ const (
 	BreakStatement                   Kind = 84
 	ProgramKind                      Kind = 93
 	ArrayComprehension               Kind = 94
+	MatchExpression                  Kind = 95
 )
 
 type Node interface {

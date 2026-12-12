@@ -462,6 +462,23 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 				valueType = extension.Type
 			}
 		}
+	case *syntax.Is:
+		r.expression(node.Left, s)
+		r.bindMatchPattern(node.Right, s.child())
+		valueType = "boolean"
+	case *syntax.Match:
+		r.expression(node.Subject, s)
+		for index, arm := range node.Arms {
+			local := s.child()
+			r.expression(arm.Condition, local)
+			r.bindMatchPattern(arm.Pattern, local)
+			armType := r.expression(arm.Body, local)
+			if index == 0 {
+				valueType = armType
+			} else if valueType != armType {
+				valueType = "any"
+			}
+		}
 	case *syntax.Object:
 		for _, property := range node.Properties {
 			if property.Computed {

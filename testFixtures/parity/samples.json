@@ -1,0 +1,9 @@
+[
+  "json-text-import",
+  "preact",
+  "react",
+  "react-query",
+  "react-router",
+  "virtual-dom",
+  "vite"
+]

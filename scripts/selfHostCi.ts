@@ -1,10 +1,11 @@
-import { appendFile, readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, readdir, readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { arch, cpus, platform, release } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { runCommandCapture } from "../cli/io";
 import { selfHostCompiler } from "../cli/selfHost";
+import { fileExists } from "../compiler/utils/fs";
 
 export interface SelfHostCiStage {
   name: string;
@@ -103,7 +104,12 @@ function renderBenchmarks(results: Benchmark[]): string {
 
 async function renderFixtureInventory(hasGo: boolean): Promise<string> {
   const fixtures = resolve("testFixtures", "parity");
-  const cli = JSON.parse(await readFile(join(fixtures, "cases.json"), "utf8")) as unknown[];
+  const cli = (JSON.parse(await readFile(join(fixtures, "cases.json"), "utf8")) as unknown[]).length;
+  const consoleSamples = (JSON.parse(await readFile(join(fixtures, "samples.json"), "utf8")) as string[]).length;
+  const sampleDirectories = await readdir(resolve("samples"), { withFileTypes: true });
+  const expectedFiles = await Promise.all(sampleDirectories.filter((entry) => entry.isDirectory())
+    .map((entry) => fileExists(resolve("samples", entry.name, "expected.txt"))));
+  const allConsoleSamples = expectedFiles.filter(Boolean).length;
   const runtime = JSON.parse(await readFile(join(fixtures, "runtime", "cases.json"), "utf8")) as Array<{ go?: boolean }>;
   return [
     "",
@@ -111,10 +117,11 @@ async function renderFixtureInventory(hasGo: boolean): Promise<string> {
     "",
     "| Corpus | TypeScript cases | Go cases |",
     "| --- | ---: | ---: |",
-    "| CLI and protocol | " + cli.length + " | " + (hasGo ? cli.length : 0) + " |",
+    "| CLI and protocol | " + cli + " | " + (hasGo ? cli : 0) + " |",
+    "| Repository console samples | " + allConsoleSamples + " | " + (hasGo ? consoleSamples : 0) + " |",
     "| Runtime integration | " + runtime.length + " | " + (hasGo ? runtime.filter((fixture) => fixture.go).length : 0) + " |",
     "",
-    "Counts describe cases selected by the parity suite. The parity job reports their results separately.",
+    "The parity job reports CLI and runtime results. The test job reports console sample results.",
   ].join("\n") + "\n";
 }
 

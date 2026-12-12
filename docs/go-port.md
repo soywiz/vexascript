@@ -11,7 +11,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
-The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Go runs 32 of the 33 cases, and both CLIs run the repository sample. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads and receiver lambdas.
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and seven additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
 ## Local verification
 
@@ -20,10 +20,10 @@ pnpm install --frozen-lockfile
 go test ./...
 go build -o dist/vexa-go ./cmd/vexa
 VEXA_GO=dist/vexa-go pnpm parity
-pnpm test
+VEXA_GO=dist/vexa-go pnpm test
 pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md
 ```
 
-Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
+Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
 
 The [local timing report](compilation-timings.md) records the latest local measurements. CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The native samples are fresh CLI processes and include startup and disk writes. The Go esbuild bootstrap is measured separately from Go VexaScript compilation.

@@ -61,13 +61,18 @@ func (p *parser) expression(minimum int) Node {
 	} else {
 		left = p.postfix(p.primary(), start)
 	}
-	for p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier {
+	for !p.startsMatchArm() && (p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier) {
 		operator := p.value()
 		precedence := Precedence(operator)
 		if precedence < minimum {
 			break
 		}
 		p.advance()
+		if operator == "is" {
+			pattern := p.pattern(1)
+			left = &Is{p.location(BinaryExpression, start), operator, left, pattern}
+			continue
+		}
 		rightMin := precedence + 1
 		if RightAssociative(operator) {
 			rightMin = precedence
@@ -87,7 +92,7 @@ func (p *parser) expression(minimum int) Node {
 }
 
 func (p *parser) postfix(left Node, start lexer.Position) Node {
-	for {
+	for !p.startsMatchArm() {
 		optional := p.take("?.")
 		switch {
 		case p.take("("):
@@ -128,6 +133,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			return left
 		}
 	}
+	return left
 }
 
 func (p *parser) elements(close string, holes bool) []Node {
@@ -175,6 +181,8 @@ func (p *parser) primary() Node {
 		return p.array(start)
 	case p.take("if"):
 		return p.ifExpression(start)
+	case p.take("match"):
+		return p.match(start)
 	}
 	token := p.peek()
 	base := Base{Range: token.Range}
