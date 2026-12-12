@@ -166,9 +166,11 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		}
 	}
 	actual := r.Types[argument]
+	source := r.expressionScope(argument, caller)
 	location := argument.Location()
 	if spread, ok := argument.(*syntax.Spread); ok {
 		actual = r.Types[spread.Argument]
+		source = r.expressionScope(spread.Argument, caller)
 		if element, _, array := arrayType(actual); array {
 			actual = element
 		}
@@ -181,7 +183,7 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		accepted += " | undefined"
 	}
 	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) ||
-		classAssignable(actual, caller, expected, origin) {
+		classAssignable(actual, source, expected, origin) {
 		return
 	}
 	if dependsOnLiteral(expected) {

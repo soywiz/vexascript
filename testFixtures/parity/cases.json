@@ -237,6 +237,16 @@
     {"source": "class-imports/ancestor.ts.input", "destination": "ancestor.ts"},
     {"source": "class-imports/leaf.ts.input", "destination": "leaf.ts"}
   ], "exitCode": 1},
+  {"name": "member-origins-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "member-origins/positive.vx", "destination": "positive.vx"},
+    {"source": "member-origins/positive-check.ts.input", "destination": "positive-check.ts"},
+    {"source": "member-origins/definitions.ts.input", "destination": "definitions.ts"}
+  ], "files": {"checked.mjs": "member-origins-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "member-origins-bundle.run.expected"}},
+  {"name": "member-origins-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "member-origins/negative.vx", "destination": "negative.vx"},
+    {"source": "member-origins/negative-check.ts.input", "destination": "negative-check.ts"},
+    {"source": "member-origins/definitions.ts.input", "destination": "definitions.ts"}
+  ], "exitCode": 1},
   {"name": "flow-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "flow-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flow-guards-bundle.run.expected"}},

@@ -1,0 +1,7 @@
+@WORK@/negative-check.ts:5:6 - error MYL2008: Argument 1 of type 'Other' is not assignable to parameter 'value' of type 'Root'
+5 show(carrier.unrelated);
+       ~~~~~~~
+@WORK@/negative-check.ts:5:6 - error MYL2000: Nested type mismatch: expression 'carrier ... unrelated' is 'Other' but expected 'Root'
+5 show(carrier.unrelated);
+       ~~~~~~~
+Compilation failed for @WORK@/negative.vx

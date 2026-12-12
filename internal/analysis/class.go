@@ -43,12 +43,12 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	s.declareClassType(class)
 	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
-		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field"}
+		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s}
 	}
 	for _, member := range class.Members {
 		switch member := member.(type) {
 		case *syntax.Field:
-			binding := &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field"}
+			binding := &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field", declaredIn: s}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
 				r.staticOwners[binding] = class.Name.Name
@@ -71,7 +71,7 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 				for _, parameter := range member.Parameters {
 					if parameter.AccessModifier != "" || parameter.Readonly {
 						if id, ok := parameter.Name.(*syntax.Identifier); ok {
-							info.Members[id.Name] = &Binding{Name: id, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field"}
+							info.Members[id.Name] = &Binding{Name: id, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s}
 						}
 					}
 				}
@@ -120,8 +120,8 @@ func (s *scope) classType(name string) (*syntax.Class, *scope) {
 	return nil, nil
 }
 
-func (s *scope) relatedClasses(from, to string) bool {
-	return classAssignable(from, s, to, s) || classAssignable(to, s, from, s)
+func relatedClasses(from string, source *scope, to string, target *scope) bool {
+	return classAssignable(from, source, to, target) || classAssignable(to, target, from, source)
 }
 
 func classAssignable(from string, source *scope, to string, target *scope) bool {

@@ -360,7 +360,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
 		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) &&
-			!classAssignable(inferred, s, chosen, s) {
+			!classAssignable(inferred, r.expressionScope(node.Initializer, s), chosen, s) {
 			r.assignmentMismatch(node, inferred, chosen)
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
@@ -797,6 +797,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			} else if member := r.member(of, name.Name); member != nil {
 				r.Bindings[name] = member
 				valueType = member.Type
+				if member.Kind == "field" && member.declaredIn != nil {
+					r.typeMembers[node] = typeMember{name: valueType, scope: member.declaredIn}
+				}
 			} else if member, found := r.expressionMember(node.Object, name.Name, s); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
@@ -876,7 +879,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		} else if asserted != "const" {
 			resolved := s.resolveType(valueType)
 			if !r.expressionAssignable(node.Expression, resolved, asserted) && !r.expressionAssignable(nil, asserted, resolved) &&
-				!s.relatedClasses(resolved, asserted) {
+				!relatedClasses(resolved, r.expressionScope(node.Expression, s), asserted, s) {
 				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
 			}
 			valueType = asserted

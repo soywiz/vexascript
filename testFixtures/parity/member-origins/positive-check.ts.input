@@ -1,0 +1,7 @@
+import { Carrier } from "./definitions";
+import type { Root } from "./definitions";
+function show(value: Root): void { console.log(value.title); }
+const carrier = new Carrier();
+show(carrier.inner);
+const base: Root = carrier.inner;
+show(base);

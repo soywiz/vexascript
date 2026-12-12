@@ -1,0 +1,13 @@
+export class Root {
+  title = "root";
+}
+export class Leaf extends Root {
+  size = 5;
+}
+class Other {
+  flag = true;
+}
+export class Carrier {
+  inner: Leaf = new Leaf();
+  unrelated: Other = new Other();
+}
