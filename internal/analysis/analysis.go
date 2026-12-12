@@ -85,6 +85,7 @@ type Result struct {
 type scope struct {
 	parent            *scope
 	names             map[string]*Binding
+	narrowed          map[*Binding]string
 	classDeclarations map[string]*syntax.Class
 	aliases           map[string]typeAlias
 	arguments         map[string]typeMember
@@ -402,8 +403,12 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 	case *syntax.If:
 		r.expression(node.Condition, s)
-		r.statement(node.ThenBranch, s)
-		r.statement(node.ElseBranch, s)
+		r.statement(node.ThenBranch, r.conditionScope(node.Condition, s, true))
+		r.statement(node.ElseBranch, r.conditionScope(node.Condition, s, false))
+		thenExits, elseExits := statementExits(node.ThenBranch), statementExits(node.ElseBranch)
+		if thenExits != elseExits {
+			r.narrowCondition(node.Condition, s, elseExits)
+		}
 	case *syntax.While:
 		r.expression(node.Condition, s)
 		r.statement(node.Body, s)
@@ -630,7 +635,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				r.typeMembers[node] = binding.member
 			}
 			if binding.Kind != "function" {
-				valueType = binding.Type
+				valueType = s.bindingType(binding)
+				if valueType != binding.Type && binding.member.scope != nil {
+					member := binding.member
+					member.name = valueType
+					r.typeMembers[node] = member
+				}
 			}
 			if alias := r.aliases[binding]; alias != "" {
 				r.ExtensionReferences[node] = alias
@@ -670,7 +680,11 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 	case *syntax.Binary:
 		left := r.expression(node.Left, s)
-		right := r.expression(node.Right, s)
+		rightScope := s
+		if node.Operator == "&&" || node.Operator == "||" {
+			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
+		}
+		right := r.expression(node.Right, rightScope)
 		if member, ok := node.Left.(*syntax.Member); ok && member.Computed && !member.Optional && node.Operator == "=" {
 			if setter, found := r.lookupExtension(r.Types[member.Object], "operator[]=", right); found {
 				r.IndexWrites[node] = setter
@@ -865,8 +879,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = strings.TrimSuffix(r.expression(node.Expression, s), "?")
 	case *syntax.Conditional:
 		r.expression(node.Test, s)
-		thenType := r.expression(node.Consequent, s)
-		if r.expression(node.Alternate, s) == thenType {
+		thenType := r.expression(node.Consequent, r.conditionScope(node.Test, s, true))
+		if r.expression(node.Alternate, r.conditionScope(node.Test, s, false)) == thenType {
 			valueType = thenType
 		}
 	case *syntax.Comma:
@@ -880,8 +894,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.expression(node.Body, local) + "[]"
 	case *syntax.If:
 		r.expression(node.Condition, s)
-		thenType := r.valueBranch(node.ThenBranch, s)
-		elseType := r.valueBranch(node.ElseBranch, s)
+		thenType := r.valueBranch(node.ThenBranch, r.conditionScope(node.Condition, s, true))
+		elseType := r.valueBranch(node.ElseBranch, r.conditionScope(node.Condition, s, false))
 		if thenType == elseType || elseType == "never" {
 			valueType = thenType
 		} else if thenType == "never" {

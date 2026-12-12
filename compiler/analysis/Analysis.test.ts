@@ -3915,18 +3915,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("u")?.valueType).toBe("undefined");
   });
 
-  it("resolves pending TypeScript primitive type annotations with assignability semantics", () => {
-    const source = dedent`
-      declare function makeSymbol(): symbol
-      declare function fail(): never
-      let flexible: any = "Ada"
-      let strict: int = flexible
-      let opaque: unknown = 1
-      let record: object = { a: 1 }
-      let token: symbol = makeSymbol()
-      let recovered: number = fail()
-      
-`;
+  it("resolves pending TypeScript primitive type annotations with assignability semantics", async () => {
+    const source = await readSemanticFixtureSource("resolves-pending-typescript-primitive-type-annotations-with-assignability-semantics");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

@@ -1,0 +1,13 @@
+@WORK@/negative.vx:4:10 - error MYL2008: Argument 1 of type 'string?' is not assignable to parameter 'value' of type 'string'
+4     show(value)
+           ~~~~~
+@WORK@/negative.vx:7:10 - error MYL2008: Argument 1 of type 'string | null' is not assignable to parameter 'value' of type 'string'
+7     show(value)
+           ~~~~~
+@WORK@/negative.vx:10:10 - error MYL2008: Argument 1 of type 'null' is not assignable to parameter 'value' of type 'string'
+10     show(value)
+            ~~~~~
+@WORK@/negative.vx:12:8 - error MYL2008: Argument 1 of type 'string | null | undefined' is not assignable to parameter 'value' of type 'string'
+12   show(value)
+          ~~~~~
+Compilation failed for @WORK@/negative.vx

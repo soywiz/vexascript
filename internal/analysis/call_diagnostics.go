@@ -187,20 +187,13 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	if dependsOnLiteral(expected) {
 		actual = argumentLiteralName(argument, actual)
 	}
+	actual = optionalTypeLabel(actual)
 	if parameter.Optional {
 		alternatives := splitTypeList(expected, '|')
 		if !slices.Contains(alternatives, "undefined") {
 			alternatives = append(alternatives, "undefined")
 		}
-		if len(alternatives) == 2 {
-			for _, alternative := range alternatives {
-				if alternative != "undefined" {
-					expected = alternative + "?"
-				}
-			}
-		} else {
-			expected = strings.Join(alternatives, " | ")
-		}
+		expected = optionalTypeLabel(strings.Join(alternatives, " | "))
 	}
 	if position != 0 {
 		r.Issues = append(r.Issues, Issue{

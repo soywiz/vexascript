@@ -1,0 +1,13 @@
+fun show(value: string): void {}
+fun branches(value: string | null | undefined): void {
+  if (value != null) {
+    show(value)
+  }
+  if (value !== undefined) {
+    show(value)
+  }
+  if (value === null) {
+    show(value)
+  }
+  show(value)
+}

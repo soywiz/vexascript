@@ -172,7 +172,7 @@ func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected str
 }
 
 func (r *Result) expressionAssignable(expression syntax.Node, from, to string) bool {
-	if from == to {
+	if from == to || from == "never" {
 		return true
 	}
 	if strings.ContainsRune(from, '|') {

@@ -235,6 +235,12 @@
     {"source": "class-imports/ancestor.ts.input", "destination": "ancestor.ts"},
     {"source": "class-imports/leaf.ts.input", "destination": "leaf.ts"}
   ], "exitCode": 1},
+  {"name": "flow-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "flow-guards/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "flow-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flow-guards-bundle.run.expected"}},
+  {"name": "flow-guards-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "flow-guards/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},
     {"source": "variable-declarations/values.vx", "destination": "values.vx"}
