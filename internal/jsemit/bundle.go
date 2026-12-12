@@ -145,6 +145,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
 	var assets, body, exported, implicit []string
+	var implicitValues []string
 	for _, statement := range module.Program.Body {
 		if dependency, ok := statement.(*syntax.Import); ok {
 			if asset, exists := module.Assets[dependency]; exists {
@@ -169,12 +170,15 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 			body = append(body, code)
 		}
 		if implicitExports {
-			implicit = append(implicit, runtimeExportNames(statement)...)
+			for _, name := range runtimeExportNames(statement) {
+				implicit = append(implicit, name)
+				implicitValues = append(implicitValues, annotatedName(statement, name))
+			}
 		}
 	}
-	for _, name := range implicit {
+	for index, name := range implicit {
 		exported = append(exported, name)
-		body = append(body, exportAssignment(name))
+		body = append(body, "exports."+name+" = "+implicitValues[index]+";")
 	}
 	return strings.Join(append(assets, body...), "\n"), exported
 }
@@ -223,5 +227,3 @@ func runtimeExportNames(node syntax.Node) []string {
 		return nil
 	}
 }
-
-func exportAssignment(name string) string { return "exports." + name + " = " + name + ";" }

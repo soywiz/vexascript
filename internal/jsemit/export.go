@@ -90,7 +90,7 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 			if len(bindings) == 0 {
 				return lines[0], nil
 			}
-			lines = append(lines, "exports.default = "+bindings[0]+";")
+			lines = append(lines, "exports.default = "+annotatedName(decl.Declaration, bindings[0])+";")
 			names = append(names, bindings...)
 		}
 		names = append(names, "default")
@@ -102,7 +102,7 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 		lines = []string{code}
 		names = runtimeExportNames(decl.Declaration)
 		for _, name := range names {
-			lines = append(lines, exportAssignment(name))
+			lines = append(lines, "exports."+name+" = "+annotatedName(decl.Declaration, name)+";")
 		}
 	}
 	if slices.Contains(names, "default") {

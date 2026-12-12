@@ -1,0 +1,24 @@
+annotation Tag(const label: string)
+@Tag("sample")
+@JsName("runtimeLabel")
+const label = "VEXA"
+
+@JsInline("String(value).toLowerCase()")
+func lowercase(value: string): string
+
+class Counter(var value: number) {
+  text!: string
+  init {
+    text = label
+  }
+  add(first: number = 1, second: number = 2): number {
+    value += first + second
+    return value
+  }
+}
+const counter = Counter(value: 2)
+  ..add(3)
+  ..text = lowercase(label)
+counter.add(second: 4)
+const describe = function(prefix: string): string { return prefix + counter.text }
+console.log(describe("label:"), counter.value)

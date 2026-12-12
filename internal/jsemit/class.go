@@ -10,7 +10,7 @@ func (e emitter) class(node *syntax.Class) string {
 	if node.Declared {
 		return ""
 	}
-	name := "class " + node.Name.Name
+	name := "class " + annotatedName(node, node.Name.Name)
 	if base := e.analysis.RuntimeBaseName(node); base != "" {
 		name += " extends " + base
 	}
@@ -22,8 +22,15 @@ func (e emitter) class(node *syntax.Class) string {
 		}
 	}
 	hasPrimary := !explicitConstructor && (len(node.PrimaryParameters) > 0 || node.ExtendsArguments != nil)
+	init := e.classInitializers(node)
 	if hasPrimary {
-		methods = append(methods, e.primaryConstructor(node))
+		methods = append(methods, e.primaryConstructor(node, init))
+	} else if !explicitConstructor && len(init) > 0 {
+		constructor := "constructor() {"
+		if e.analysis.RuntimeBaseName(node) != "" {
+			constructor = "constructor(...args) {\nsuper(...args);"
+		}
+		methods = append(methods, constructor+"\n"+strings.Join(init, "\n")+"\n}")
 	}
 	for _, member := range node.Members {
 		switch member := member.(type) {
@@ -40,7 +47,7 @@ func (e emitter) class(node *syntax.Class) string {
 			}
 			methods = append(methods, declaration+";")
 		case *syntax.Method:
-			methods = append(methods, e.method(member))
+			methods = append(methods, e.method(member, init))
 		}
 	}
 	methods = append(methods, e.classDelegates(node)...)
@@ -110,7 +117,19 @@ func (e emitter) classDelegateTarget(expression syntax.Node) string {
 	}
 }
 
-func (e emitter) primaryConstructor(node *syntax.Class) string {
+func (e emitter) classInitializers(node *syntax.Class) []string {
+	var lines []string
+	for _, init := range node.InitBlocks {
+		for _, statement := range init.Body.Body {
+			if code := e.statement(statement); code != "" {
+				lines = append(lines, code)
+			}
+		}
+	}
+	return lines
+}
+
+func (e emitter) primaryConstructor(node *syntax.Class, init []string) string {
 	var body []string
 	if e.analysis.RuntimeBaseName(node) != "" {
 		body = append(body, "super("+e.arguments(node.ExtendsArguments)+");")
@@ -131,6 +150,7 @@ func (e emitter) primaryConstructor(node *syntax.Class) string {
 		}
 	}
 
+	body = append(body, init...)
 	start := "constructor(" + strings.Join(parameters, ", ") + ") {"
 	if len(body) == 0 {
 		return start + " }"
@@ -140,7 +160,7 @@ func (e emitter) primaryConstructor(node *syntax.Class) string {
 
 func assignProperty(name, value string) string { return "this." + name + " = " + value + ";" }
 
-func (e emitter) method(node *syntax.Method) string {
+func (e emitter) method(node *syntax.Method, init []string) string {
 	prefix := ""
 	if node.Static {
 		prefix = "static "
@@ -173,10 +193,10 @@ func (e emitter) method(node *syntax.Method) string {
 			}
 		}
 	}
-	assignments := len(lines)
+	lines = append(lines, init...)
 	for i, child := range node.Body.Body {
 		code := e.statement(child)
-		if i == 0 && assignments > 0 && strings.HasPrefix(code, "super(") {
+		if i == 0 && len(lines) > 0 && strings.HasPrefix(code, "super(") {
 			lines = append([]string{code}, lines...)
 		} else {
 			lines = append(lines, code)

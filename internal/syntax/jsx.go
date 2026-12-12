@@ -223,7 +223,7 @@ func (p *parser) jsxIf(start lexer.Position) Node {
 func (p *parser) jsxContainer(start lexer.Position) *JSXContainer {
 	var value Node
 	if p.is("}") {
-		value = Base{UndefinedLiteral, p.peek().Range}
+		value = Base{Kind: UndefinedLiteral, Range: p.peek().Range}
 	} else {
 		value = p.expression(1)
 	}

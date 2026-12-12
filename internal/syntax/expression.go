@@ -84,6 +84,9 @@ func (p *parser) expression(minimum int) Node {
 			left = &Assertion{p.location(kind, start), left, annotation}
 			continue
 		}
+		if minimum == 1 && operator == ".." && !p.typeScript && p.suppressChain == 0 {
+			return p.chain(left)
+		}
 		precedence := Precedence(operator)
 		if precedence < minimum {
 			break
@@ -110,6 +113,31 @@ func (p *parser) expression(minimum int) Node {
 		left = &Binary{p.location(kind, start), operator, left, right}
 	}
 	return left
+}
+
+type Chain struct {
+	Base
+	Receiver   Node   `json:"receiver"`
+	Operations []Node `json:"operations"`
+}
+
+func (p *parser) chain(receiver Node) *Chain {
+	operations := make([]Node, 0)
+	for p.take("..") {
+		start := p.tokens[p.index-1].Range.Start
+		property := p.identifier()
+		member := &Member{Base: p.location(MemberExpression, start), Object: receiver, Property: property}
+		operation := p.postfix(member, start)
+		if operator := p.value(); Precedence(operator) == 1 {
+			p.advance()
+			p.suppressChain++
+			right := p.expression(1)
+			p.suppressChain--
+			operation = &Binary{p.location(AssignmentExpression, start), operator, operation, right}
+		}
+		operations = append(operations, operation)
+	}
+	return &Chain{p.location(ChainExpression, receiver.Location().Start), receiver, operations}
 }
 
 type Assertion struct {
@@ -143,7 +171,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		}
 		switch {
 		case p.take("("):
-			args := p.elements(")", false)
+			args := p.callArguments()
 			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: args, TypeArguments: typeArguments, Optional: optional}
 		case !optional && (p.peek().Kind == lexer.String || p.peek().Kind == lexer.Character) &&
 			p.position().Line == left.Location().End.Line:
@@ -249,9 +277,31 @@ func (p *parser) elements(close string, holes bool) []Node {
 	return elements
 }
 
+func (p *parser) callArguments() []Node {
+	args := make([]Node, 0)
+	for !p.take(")") {
+		if p.peek().Kind == lexer.Identifier && p.tokenAfterIs(":") {
+			start := p.position()
+			name := p.identifier()
+			p.expect(":")
+			value := p.expression(1)
+			args = append(args, &NamedArgument{p.location(NamedArgumentKind, start), name, value})
+		} else {
+			args = append(args, p.listElement())
+		}
+		if !p.take(",") {
+			p.expect(")")
+			break
+		}
+	}
+	return args
+}
+
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
+	case p.is("function") || (p.is("async") || p.is("sync")) && p.tokenAfterIs("function"):
+		return p.functionExpression()
 	case (p.is("async") || p.is("sync")) && p.hasAsyncArrow():
 		modifier := p.advance().Value.String()
 		var parameters []*Parameter

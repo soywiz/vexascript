@@ -23,6 +23,7 @@ type FunctionValue struct {
 	Sync           bool             `json:"sync,omitempty"`
 	ReturnType     *Identifier      `json:"returnType,omitempty"`
 	Body           *Block           `json:"body"`
+	Generator      bool             `json:"generator,omitempty"`
 	Name           *Identifier      `json:"name,omitempty"`
 	TypeParameters []*TypeParameter `json:"typeParameters,omitempty"`
 }
@@ -102,4 +103,23 @@ func (p *parser) objectMethodModifier() string {
 		}
 	}
 	return ""
+}
+
+func (p *parser) functionExpression() *FunctionValue {
+	start := p.position()
+	async := p.take("async")
+	synchronous := p.take("sync")
+	p.expect("function")
+	generator := p.take("*")
+	var name *Identifier
+	if !p.is("(") {
+		name = p.identifier()
+	}
+	parameters := p.parameters()
+	returnType := p.returnAnnotation()
+	body := p.block()
+	return &FunctionValue{
+		Base: p.location(FunctionExpression, start), Name: name, Parameters: parameters, Body: body,
+		ReturnType: returnType, Async: async, Sync: synchronous, Generator: generator,
+	}
 }

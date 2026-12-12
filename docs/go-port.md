@@ -67,3 +67,5 @@ The Go bundler resolves installed packages in the pnpm virtual store, deduplicat
 The Go compiler emits delegated variables backed by simple getter functions and objects with a value property. It forwards locally declared interface properties and methods through class delegates. Shared fixtures compare the parsed structure and the executable JavaScript bundle.
 
 The Go compiler resolves named constructors from installed package declarations, including class exports forwarded through declaration barrels. It uses that information on VexaScript builds, bundles and runs. The Box2D console sample and a separate package fixture exercise constructor calls and ordinary function calls together.
+
+Shared fixtures cover annotation declarations, `@JsName` and `@JsInline` for local bindings, class init blocks, function expressions, named arguments for local callables, and receiver chains. The native compiler produces the same syntax tree and JavaScript for the fixture.

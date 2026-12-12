@@ -93,6 +93,8 @@
   {"name": "bootstrap-assets-bundle", "args": ["bundle", "bootstrap-assets/main.ts", "--transpile-only", "--platform", "node", "--out", "bootstrap-assets.mjs"], "setup": ["bootstrap-assets"], "files": {"bootstrap-assets.mjs": "bootstrap-assets-bundle.output.expected"}, "execute": {"file": "bootstrap-assets.mjs", "expected": "bootstrap-assets-bundle.run.expected"}},
   {"name": "delegation-ast", "args": ["ast", "delegation.input.vx"]},
   {"name": "delegation-bundle", "args": ["bundle", "delegation.input.vx", "--platform", "node", "--out", "delegation.mjs"], "setup": ["delegation.input.vx"], "files": {"delegation.mjs": "delegation-bundle.output.expected"}, "execute": {"file": "delegation.mjs", "expected": "delegation-bundle.run.expected"}},
+  {"name": "annotations-ast", "args": ["ast", "annotations.input.vx"]},
+  {"name": "annotations-bundle", "args": ["bundle", "annotations.input.vx", "--platform", "node", "--out", "annotations.mjs"], "setup": ["annotations.input.vx"], "files": {"annotations.mjs": "annotations-bundle.output.expected"}, "execute": {"file": "annotations.mjs", "expected": "annotations-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

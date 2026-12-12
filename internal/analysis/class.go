@@ -127,6 +127,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			local.names[field.Name.Name].Type = typeName(field.TypeAnnotation, inferred)
 		}
 	}
+	for _, init := range class.InitBlocks {
+		r.statements(init.Body.Body, local.child())
+	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
 			r.expression(method.ComputedKey, s)

@@ -27,6 +27,7 @@ const (
 	CommaExpression                  Kind = 16
 	BinaryExpression                 Kind = 17
 	RangeExpression                  Kind = 18
+	ChainExpression                  Kind = 19
 	AssignmentExpression             Kind = 20
 	ConditionalExpression            Kind = 21
 	AsExpression                     Kind = 22
@@ -39,6 +40,7 @@ const (
 	FunctionExpression               Kind = 29
 	NewExpression                    Kind = 31
 	SpreadExpression                 Kind = 32
+	NamedArgumentKind                Kind = 33
 	UnaryExpression                  Kind = 34
 	UpdateExpression                 Kind = 35
 	ArrayHole                        Kind = 36
@@ -57,8 +59,11 @@ const (
 	ArrayBindingPattern              Kind = 49
 	VariableStatement                Kind = 50
 	FunctionStatement                Kind = 52
+	AnnotationStatementKind          Kind = 53
+	AnnotationApplicationKind        Kind = 54
 	ClassFieldMember                 Kind = 55
 	ClassMethodMember                Kind = 56
+	ClassInitBlockKind               Kind = 57
 	ClassPrimaryConstructorParameter Kind = 58
 	ClassDelegateKind                Kind = 59
 	ClassStatement                   Kind = 60
@@ -101,11 +106,26 @@ type Node interface {
 }
 
 type Base struct {
-	Kind  Kind        `json:"kind"`
+	Kind Kind `json:"kind"`
+	*AnnotationMetadata
 	Range lexer.Range `json:"-"`
 }
 
+type AnnotationMetadata struct {
+	Annotations []*AnnotationApplication `json:"annotations,omitempty"`
+	JSName      *string                  `json:"jsName,omitempty"`
+}
+
 func (b Base) Location() lexer.Range { return b.Range }
+
+func (b *Base) Metadata() *Base { return b }
+
+func (b Base) JavaScriptName() *string {
+	if b.AnnotationMetadata != nil {
+		return b.JSName
+	}
+	return nil
+}
 
 type Program struct {
 	Base
@@ -182,6 +202,12 @@ type PropertyReference struct {
 	Property *Identifier `json:"property"`
 }
 
+type NamedArgument struct {
+	Base
+	Name  *Identifier `json:"name"`
+	Value Node        `json:"value"`
+}
+
 type Call struct {
 	Base
 	Callee                 Node          `json:"callee"`
@@ -247,6 +273,7 @@ type Function struct {
 	Sync                  bool             `json:"sync,omitempty"`
 	Generator             bool             `json:"generator,omitempty"`
 	MissingBody           bool             `json:"missingBody,omitempty"`
+	JSInline              *string          `json:"jsInline,omitempty"`
 	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
 	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`
 	Operator              string           `json:"operator,omitempty"`

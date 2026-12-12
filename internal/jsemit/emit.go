@@ -13,6 +13,8 @@ import (
 
 type emitter struct {
 	analysis                 *analysis.Result
+	chainReceiver            syntax.Node
+	chainReplacement         string
 	bundled                  bool
 	omitAssertionParentheses bool
 	types                    map[syntax.Node]string
@@ -118,6 +120,9 @@ func (e emitter) arguments(args []syntax.Node) string {
 }
 
 func (e emitter) expression(node syntax.Node, parent int) string {
+	if e.chainReceiver != nil && node == e.chainReceiver {
+		return e.chainReplacement
+	}
 	if e.autoAwaited[node] {
 		return wrap("await "+e.expressionValue(node, 14), 14, parent)
 	}
@@ -141,7 +146,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if delegate, ok := e.variableDelegate(n); ok {
 			return delegate.read()
 		}
-		return n.Name
+		return e.bindingName(n)
 	case *syntax.Literal:
 		return emitLiteral(n)
 	case *syntax.Array:
@@ -198,6 +203,18 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			return key + "(" + e.parameters(function.Parameters) + ") " + e.statement(function.Body)
 		}
 		return key + ": " + e.expression(n.Value, 0)
+	case *syntax.FunctionValue:
+		prefix := "function"
+		if n.Generator {
+			prefix += "*"
+		}
+		if n.Async || n.Sync {
+			prefix = "async " + prefix
+		}
+		if n.Name != nil {
+			prefix += " " + n.Name.Name
+		}
+		return prefix + "(" + e.parameters(n.Parameters) + ") " + e.statement(n.Body)
 	case *syntax.ObjectSpread:
 		return "..." + e.expression(n.Argument, 0)
 	case *syntax.Assertion:
@@ -309,7 +326,19 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return of + dot + e.expression(n.Property, 0)
 	case *syntax.New:
-		return "new " + e.expression(n.Callee, 15) + "(" + e.arguments(n.Args) + ")"
+		return "new " + e.expression(n.Callee, 15) + "(" + e.callArguments(n.Callee, n.Args) + ")"
+	case *syntax.Chain:
+		name := fmt.Sprintf("$$chain_%d", *e.generated)
+		*e.generated++
+		receiver := e.expression(n.Receiver, 0)
+		e.chainReceiver, e.chainReplacement = n.Receiver, name
+		operations := make([]string, len(n.Operations))
+		for i, operation := range n.Operations {
+			operations[i] = e.expression(operation, 0) + ";"
+		}
+		return "((" + name + ") => { " + strings.Join(operations, " ") + " return " + name + "; })(" + receiver + ")"
+	case *syntax.NamedArgument:
+		return e.expression(n.Value, parent)
 	case *syntax.Call:
 		if n.TemplateParts != nil {
 			var template strings.Builder
@@ -330,6 +359,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			if _, ok := n.StaticImportPath(); ok {
 				return "__vexaImport(" + e.arguments(n.Args) + ")"
 			}
+		}
+		if code, inlined := e.inlineCall(n); inlined {
+			return code
 		}
 		if n.ReceiverBlockShorthand {
 			receiver := e.expression(n.Callee, 0)
@@ -359,7 +391,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if n.Optional {
 			call += "?."
 		}
-		return call + "(" + e.arguments(n.Args) + ")"
+		return call + "(" + e.callArguments(n.Callee, n.Args) + ")"
 	}
 	panic(fmt.Sprintf("cannot emit expression %T", node))
 }
@@ -464,7 +496,7 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 
 func (e emitter) statement(node syntax.Node) string {
 	switch n := node.(type) {
-	case *syntax.TypeAlias, *syntax.Interface:
+	case *syntax.TypeAlias, *syntax.Interface, *syntax.AnnotationStatement:
 		return ""
 	case *syntax.Enum:
 		return e.enum(n)
@@ -510,7 +542,7 @@ func (e emitter) statement(node syntax.Node) string {
 		if n.Generator {
 			keyword += "*"
 		}
-		return prefix + keyword + " " + n.RuntimeName() + "(" + parameters + ") " + e.statement(n.Body)
+		return prefix + keyword + " " + annotatedName(n, n.RuntimeName()) + "(" + parameters + ") " + e.statement(n.Body)
 	case *syntax.Export:
 		return e.exportCode(n)
 	case *syntax.Block:
@@ -586,6 +618,8 @@ func (e emitter) statement(node syntax.Node) string {
 			iterator = identifier.Name
 		}
 		return prefix + "(" + iterator + " " + kind + " " + e.expression(n.Iterable, 0) + ") " + body
+	case *syntax.Base:
+		return e.statement(*n)
 	case syntax.Base:
 		switch n.Kind {
 		case syntax.EmptyStatement:

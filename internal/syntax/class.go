@@ -17,9 +17,15 @@ type Class struct {
 	ImplementsTypes   []*Identifier       `json:"implementsTypes,omitempty"`
 	Delegates         []*ClassDelegate    `json:"classDelegates,omitempty"`
 	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
+	InitBlocks        []*ClassInitBlock   `json:"initBlocks,omitempty"`
 	ExtendsArguments  []Node              `json:"extendsArguments,omitempty"`
 	Comments          []lexer.Comment     `json:"-"`
 	TypeScript        bool                `json:"-"`
+}
+
+type ClassInitBlock struct {
+	Base
+	Body *Block `json:"body"`
 }
 
 type ClassDelegate struct {
@@ -152,7 +158,7 @@ func (p *parser) classStatement(declared bool) *Class {
 	if p.take(":") {
 		class.ExtendsType = p.typeAnnotation()
 		if p.take("(") {
-			class.ExtendsArguments = p.elements(")", false)
+			class.ExtendsArguments = p.callArguments()
 		}
 		p.classDelegate(class, class.ExtendsType)
 		for p.take(",") {
@@ -163,7 +169,7 @@ func (p *parser) classStatement(declared bool) *Class {
 	} else if p.take("extends") {
 		class.ExtendsType = p.typeAnnotation()
 		if p.take("(") {
-			class.ExtendsArguments = p.elements(")", false)
+			class.ExtendsArguments = p.callArguments()
 		}
 	}
 	if p.take("implements") {
@@ -179,6 +185,13 @@ func (p *parser) classStatement(declared bool) *Class {
 	if p.take("{") {
 		for !p.take("}") {
 			if p.take(";") {
+				continue
+			}
+			if !p.typeScript && p.is("init") && p.tokenAfterIs("{") {
+				start := p.advance().Range.Start
+				body := p.block()
+				class.InitBlocks = append(class.InitBlocks, &ClassInitBlock{p.location(ClassInitBlockKind, start), body})
+				p.endStatement()
 				continue
 			}
 			class.Members = append(class.Members, p.classMember(declared))
@@ -332,7 +345,7 @@ func (p *parser) newExpression(start lexer.Position) *New {
 	}
 	args := []Node{}
 	if p.take("(") {
-		args = p.elements(")", false)
+		args = p.callArguments()
 	}
 	return &New{p.location(NewExpression, start), callee, args, typeArguments}
 }

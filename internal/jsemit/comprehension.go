@@ -58,7 +58,7 @@ func (e emitter) iterator(node syntax.Node) string {
 func (e emitter) binding(node syntax.Node) string {
 	switch n := node.(type) {
 	case *syntax.Identifier:
-		return n.Name
+		return e.bindingName(n)
 	case *syntax.ArrayBinding:
 		parts := make([]string, len(n.Elements))
 		for i, element := range n.Elements {

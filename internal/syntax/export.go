@@ -63,7 +63,7 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 	default:
 		node.Declaration = p.statement()
 		switch node.Declaration.(type) {
-		case *Variable, *Function, *Class, *Namespace, *Enum, *TypeAlias, *Interface:
+		case *Variable, *Function, *Class, *Namespace, *Enum, *TypeAlias, *Interface, *AnnotationStatement:
 		default:
 			p.fail("Unsupported export declaration")
 		}

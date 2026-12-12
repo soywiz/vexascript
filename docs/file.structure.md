@@ -122,6 +122,7 @@ This section is the fast onboarding map for agents and contributors.
 - Native project compiler-option discovery is in `internal/project/options.go`. The CLI uses it for JSX options, and the module graph uses it for project-relative imports.
 - Go variable delegation is classified in `internal/analysis/delegates.go` and emitted from `internal/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
 - Go package constructor metadata is resolved from installed declaration entrypoints and re-exports in `internal/modulegraph/package_types.go`.
+- Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
 - Native module resolution in `internal/modulegraph/` uses `packages.go` for installed packages and the pnpm virtual store, and `node_builtins.go` for Node builtin modules.
 - Go support status and local verification live in `docs/go-port.md`. `scripts/selfHostCi.ts` records the TypeScript and native Go bootstrap attempts, the independent seed built by `cmd/vexa-esbuild-bootstrap/`, and the side-by-side timings for the first compiler bundle, the Collections example and Hello World. `cli/parityFiles.ts` stages the files used by the shared CLI fixtures.

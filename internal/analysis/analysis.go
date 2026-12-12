@@ -536,6 +536,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 	case *syntax.FunctionValue:
 		local := r.parameterScope(node.Parameters, s)
+		if node.Name != nil {
+			r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))
+		}
 		local.names["this"] = &Binding{Type: "any"}
 		local.synchronous = node.Sync
 		r.statements(node.Body.Body, local)
@@ -586,6 +589,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				})
 			}
 		}
+	case *syntax.Chain:
+		valueType = r.expression(node.Receiver, s)
+		for _, operation := range node.Operations {
+			r.expression(operation, s)
+		}
+	case *syntax.NamedArgument:
+		valueType = r.expression(node.Value, s)
 	case *syntax.Call:
 		valueType = r.call(node, s)
 	case *syntax.New:

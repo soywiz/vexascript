@@ -23,6 +23,7 @@ type parser struct {
 	depth                  int
 	armDepth               int
 	suppressTrailingLambda int
+	suppressChain          int
 	jsxEnabled             bool
 	typeScript             bool
 }
@@ -119,6 +120,11 @@ func (p *parser) statement() Node {
 	switch {
 	case p.is("import"):
 		return p.importStatement()
+	case !p.typeScript && p.is("@"):
+		return p.annotatedStatement()
+	case !p.typeScript && p.is("annotation") && next.Kind == lexer.Identifier:
+		p.advance()
+		return p.annotationStatement(start)
 	case p.startsClass(p.index):
 		return p.classStatement(false)
 	case p.is("declare") && p.startsClass(p.index+1):
