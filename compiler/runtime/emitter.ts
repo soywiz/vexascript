@@ -2458,6 +2458,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
 }
 
 function isAsyncFor(statement: ForStatement): boolean {
+  if (statement.isAwait) return true;
   // lowerProgram creates new ForStatement objects but copies firstToken by reference via copyNodeBounds,
   // so we match by firstToken identity rather than node identity.
   if (!statement.firstToken) return false;
@@ -2829,6 +2830,9 @@ export function emitStatement(statement: Statement): string {
       }
       const namedImports: string[] = [];
       for (const specifier of importStatement.specifiers) {
+        if (specifier.typeOnly) {
+          continue;
+        }
         const localName = specifier.local?.name ?? specifier.imported.name;
         const overloadRuntimeNames = importedOverloadRuntimeNames(specifier.imported.name, localName);
         if (overloadRuntimeNames.length > 0) {
@@ -2857,7 +2861,7 @@ export function emitStatement(statement: Statement): string {
           namedImports.push(specifier.local ? `${specifier.imported.name} as ${specifier.local.name}` : specifier.imported.name);
         }
       }
-      const hadOperatorImport = importStatement.specifiers.some((specifier) => isOperatorImportName(specifier.imported.name));
+      const hadOperatorImport = importStatement.specifiers.some((specifier) => !specifier.typeOnly && isOperatorImportName(specifier.imported.name));
       if (importStatement.namespaceImport) {
         clauses.push(`* as ${importStatement.namespaceImport.name}`);
       } else if (namedImports.length > 0) {

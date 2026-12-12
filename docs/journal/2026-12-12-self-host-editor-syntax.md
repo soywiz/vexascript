@@ -12,6 +12,11 @@ nested interpolations. VexaScript continues to use string-argument shorthand.
 The bootstrap checks exercise the generated syntax command and compare its
 Monaco output against the checked-in assets.
 
+The generated TypeScript compiler also needs to preserve explicit asynchronous
+iteration when it emits lazy-loaded modules. The fallback emitter now retains
+`for await` and erases type-only named imports consistently. Both compilers
+produce the same initial compiler bundle and reach the same fixed point.
+
 ## Execution metadata
 
 - Provider: OpenAI

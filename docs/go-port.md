@@ -9,7 +9,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, comprehensions, destructuring, object literals, range loops, classes, namespaces, enums, structural match patterns, JSX and basic control flow. Includes source maps, local-module bundles, JSON and text assets, directory builds, and Node or Deno execution |
 | LSP and MCP | Stdio, document and workspace symbols, single-file hover, references, signature help and rename, constructor signature help, and go-to-definition for local named imports |
 | JavaScript self-hosting | The TypeScript implementation, native Go CLI and independent esbuild seed reach the same byte-stable JavaScript fixed point |
-| Native Go bootstrap of the TypeScript compiler sources | Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax. Byte equality of the first bundle is still pending |
+| Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
 The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and thirty-seven additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
@@ -41,7 +41,7 @@ go build -o dist/vexa-go ./cmd/vexa
 go build -o dist/vexa-esbuild-bootstrap ./cmd/vexa-esbuild-bootstrap
 VEXA_GO=dist/vexa-go pnpm parity
 VEXA_GO=dist/vexa-go pnpm test
-pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --report /tmp/vexa-timings.md
+pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --report /tmp/vexa-timings.md
 ```
 
 Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
@@ -50,7 +50,7 @@ The shared lexer corpus contains 58 inputs with exact token streams or lexical e
 
 The [local timing report](compilation-timings.md) records the latest local measurements. CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The benchmarks use fresh CLI processes and include startup and disk writes. Both implementations build the same typed single-file program and mixed package bundle. The TypeScript measurements use the generated self-hosted JavaScript compiler. The esbuild seed and subsequent JavaScript self-hosting stages are measured separately from native Go VexaScript compilation.
 
-The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. CI requires the Go-generated compiler to rebuild itself and checks the regenerated output against the TypeScript fixed point. Pass `--require-native-bootstrap` to also require byte equality for the first native Go bundle.
+The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. CI requires the Go-generated compiler to rebuild itself, checks the regenerated output against the TypeScript fixed point, and compares the first Go bundle with the TypeScript bundle byte for byte.
 
 The Go bundle graph follows literal dynamic imports and resolves bare local modules relative to the configured `compilerOptions.baseUrl`. The shared TypeScript project fixture covers both import forms, an asynchronous class override, explicit TypeScript exports and execution of the resulting bundle.
 

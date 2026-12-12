@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/jsmodule"
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/project"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -19,6 +21,7 @@ import (
 type Module struct {
 	Path               string
 	ID                 string
+	Static             bool
 	Program            *syntax.Program
 	JavaScript         *jsmodule.Module
 	Analysis           *analysis.Result
@@ -54,6 +57,21 @@ type Options struct {
 func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
 	baseURL := project.BaseURL(filepath.Dir(entry))
+	programs := make(map[string]*syntax.Program)
+	readProgram := func(path string) (*syntax.Program, error) {
+		if program := programs[path]; program != nil {
+			return program, nil
+		}
+		program, err := read(path)
+		if err == nil {
+			programs[path] = program
+		}
+		return program, err
+	}
+	staticModules, err := prepareStaticModules(entry, baseURL, readProgram)
+	if err != nil {
+		return nil, err
+	}
 	modules := make(map[string]*Module)
 	moduleIndex := 0
 	nextModuleID := func() string {
@@ -71,7 +89,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		if id == "" {
 			id = nextModuleID()
 		}
-		module := &Module{Path: path, ID: id}
+		module := &Module{Path: path, ID: id, Static: staticModules[key]}
 		var err error
 		switch strings.ToLower(filepath.Ext(path)) {
 		case ".js", ".cjs", ".mjs":
@@ -86,7 +104,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 				}
 			}
 		default:
-			module.Program, err = read(path)
+			module.Program, err = readProgram(path)
 		}
 		if err != nil {
 			return nil, err
@@ -99,7 +117,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			if err != nil {
 				return nil, err
 			}
-			if dependencyPath != "" && isAsset(specifier, dependencyPath) && statement != nil {
+			if dependencyPath != "" && isAsset(specifier, dependencyPath) && statement != nil && module.Static {
 				if statement.DefaultImport == nil || len(statement.Specifiers) > 0 || statement.NamespaceImport != nil {
 					return nil, fmt.Errorf("Asset module %q requires a default import", specifier)
 				}
@@ -122,7 +140,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 				NodeExternal: options.NodeExternals && dependencyPath == "" && !isNodeBuiltin(specifier),
 			}
 			if dependencyPath != "" {
-				if statement == nil && isAsset(specifier, dependencyPath) {
+				if isAsset(specifier, dependencyPath) {
 					dependency.Module, err = visitAssetGraphModule(graph, modules, dependencyPath, specifier, nextModuleID)
 				} else {
 					dependency.Module, err = visit(dependencyPath, "")
@@ -137,12 +155,62 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		return module, nil
 	}
 
-	var err error
 	graph.Entry, err = visit(entry, "__vexa_entry__")
 	if err != nil {
 		return nil, err
 	}
 	return graph, nil
+}
+
+// Only source files reachable along static imports inline assets before bundling.
+// The module loader needs a separate factory for an asset reached through a lazy import.
+func prepareStaticModules(entry, baseURL string, read ReadModule) (map[string]bool, error) {
+	prepared := make(map[string]bool)
+	var prepare func(string) error
+	prepare = func(path string) error {
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".vx", ".ts", ".tsx":
+		default:
+			return nil
+		}
+		key := moduleIdentity(path)
+		if prepared[key] {
+			return nil
+		}
+		program, err := read(path)
+		if err != nil {
+			return err
+		}
+		prepared[key] = true
+		for _, node := range program.Body {
+			statement, ok := node.(*syntax.Import)
+			if !ok || !statement.Runtime() {
+				continue
+			}
+			specifier := statement.Path()
+			source, text := strings.CutSuffix(specifier, "?text")
+			if text || isNodeBuiltin(specifier) {
+				continue
+			}
+			target := filepath.FromSlash(source)
+			if !filepath.IsAbs(target) {
+				if strings.HasPrefix(source, "./") || strings.HasPrefix(source, "../") {
+					target = filepath.Join(filepath.Dir(path), target)
+				} else if baseURL != "" {
+					target = filepath.Join(baseURL, target)
+				} else {
+					continue
+				}
+			}
+			if dependency := asModulePath(target); dependency != "" {
+				if err := prepare(dependency); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	return prepared, prepare(entry)
 }
 
 func moduleIdentity(path string) string {
@@ -196,21 +264,22 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 	if module := modules[key]; module != nil {
 		return module, nil
 	}
-	asset, err := readAsset(path, text)
+	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	code := string(asset.JSON)
-	if asset.Text != nil {
-		contents, err := json.Marshal(*asset.Text)
-		if err != nil {
-			return nil, err
-		}
-		code = string(contents)
+	code := bytes.TrimSpace(content)
+	if text || strings.EqualFold(filepath.Ext(path), ".txt") {
+		code, _ = lexer.Text(utf16.Encode([]rune(string(content)))).MarshalJSON()
+	} else if !json.Valid(code) {
+		return nil, fmt.Errorf("Invalid JSON asset %s", path)
+	}
+	if text {
+		path += "?text"
 	}
 	module := &Module{
 		Path: path, ID: nextID(),
-		JavaScript: &jsmodule.Module{Code: "module.exports = " + code + ";"},
+		JavaScript: &jsmodule.Module{Code: "module.exports = " + string(code) + ";"},
 	}
 	modules[key] = module
 	graph.Modules = append(graph.Modules, module)
@@ -329,7 +398,7 @@ func readAsset(path string, text bool) (Asset, error) {
 func (g *Graph) Files() []string {
 	files := make([]string, 0, len(g.Modules))
 	for _, module := range g.Modules {
-		files = append(files, module.Path)
+		files = append(files, strings.TrimSuffix(module.Path, "?text"))
 		for _, asset := range module.Assets {
 			files = append(files, asset.Path)
 		}

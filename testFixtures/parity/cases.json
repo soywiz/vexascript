@@ -90,6 +90,7 @@
   {"name": "tagged-bundle", "args": ["bundle", "tagged.input.ts", "--transpile-only", "--platform", "node", "--out", "tagged.mjs"], "setup": ["tagged.input.ts"], "files": {"tagged.mjs": "tagged-bundle.output.expected"}, "execute": {"file": "tagged.mjs", "expected": "tagged-bundle.run.expected"}},
   {"name": "tagged-legacy-ast", "args": ["ast", "tagged-legacy.input.vx"]},
   {"name": "tagged-legacy-run", "args": ["run", "tagged-legacy.input.vx"]},
+  {"name": "bootstrap-assets-bundle", "args": ["bundle", "bootstrap-assets/main.ts", "--transpile-only", "--platform", "node", "--out", "bootstrap-assets.mjs"], "setup": ["bootstrap-assets"], "files": {"bootstrap-assets.mjs": "bootstrap-assets-bundle.output.expected"}, "execute": {"file": "bootstrap-assets.mjs", "expected": "bootstrap-assets-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

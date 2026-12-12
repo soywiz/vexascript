@@ -76,9 +76,6 @@ func asModulePath(path string) string {
 	}
 	pkg := readPackageManifest(path)
 	rootExport := exportTarget(pkg.Exports)
-	if fields, ok := pkg.Exports.(map[string]any); ok && rootExport == "" {
-		rootExport = exportTarget(fields["."])
-	}
 	for _, entry := range []string{rootExport, pkg.Module, pkg.Main} {
 		if entry != "" {
 			if candidate := moduleFile(filepath.Join(path, filepath.FromSlash(entry))); candidate != "" {

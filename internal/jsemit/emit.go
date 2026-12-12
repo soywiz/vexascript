@@ -12,23 +12,24 @@ import (
 )
 
 type emitter struct {
-	bundled             bool
-	types               map[syntax.Node]string
-	generated           *int
-	options             Options
-	constructors        map[*syntax.Call]bool
-	autoAwaited         map[syntax.Node]bool
-	receiverNames       map[*syntax.Identifier]string
-	enumReferences      map[*syntax.Identifier]string
-	enumMembers         map[string][]string
-	bindings            map[*syntax.Identifier]*analysis.Binding
-	extensionReferences map[*syntax.Identifier]string
-	operators           map[*syntax.Binary]analysis.OperatorCall
-	getters             map[*syntax.Member]string
-	extensionCalls      map[*syntax.Call]analysis.ExtensionCall
-	importedExtensions  map[string][]analysis.Extension
-	receiverParameters  map[*syntax.Arrow][]string
-	receiverLabels      map[*syntax.ReceiverLabel]string
+	bundled                  bool
+	omitAssertionParentheses bool
+	types                    map[syntax.Node]string
+	generated                *int
+	options                  Options
+	constructors             map[*syntax.Call]bool
+	autoAwaited              map[syntax.Node]bool
+	receiverNames            map[*syntax.Identifier]string
+	enumReferences           map[*syntax.Identifier]string
+	enumMembers              map[string][]string
+	bindings                 map[*syntax.Identifier]*analysis.Binding
+	extensionReferences      map[*syntax.Identifier]string
+	operators                map[*syntax.Binary]analysis.OperatorCall
+	getters                  map[*syntax.Member]string
+	extensionCalls           map[*syntax.Call]analysis.ExtensionCall
+	importedExtensions       map[string][]analysis.Extension
+	receiverParameters       map[*syntax.Arrow][]string
+	receiverLabels           map[*syntax.ReceiverLabel]string
 }
 
 func newEmitter(result *analysis.Result, options Options) emitter {
@@ -144,7 +145,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	case *syntax.Comma:
 		return "(" + e.arguments(n.Expressions) + ")"
 	case *syntax.Spread:
-		return "..." + e.expression(n.Argument, 1)
+		return "..." + e.expression(n.Argument, 14)
 	case *syntax.Comprehension:
 		return e.comprehension(n)
 	case *syntax.If:
@@ -194,11 +195,19 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return key + ": " + e.expression(n.Value, 0)
 	case *syntax.ObjectSpread:
-		return "..." + e.expression(n.Argument, 1)
+		return "..." + e.expression(n.Argument, 0)
 	case *syntax.Assertion:
-		return e.expression(n.Expression, parent)
+		text := e.expression(n.Expression, parent)
+		if e.omitAssertionParentheses {
+			return text
+		}
+		return wrap(text, syntax.Precedence("<"), parent)
 	case *syntax.NonNull:
-		return e.expression(n.Expression, parent)
+		text := e.expression(n.Expression, parent)
+		if e.omitAssertionParentheses {
+			return text
+		}
+		return wrap(text, 14, parent)
 	case *syntax.Conditional:
 		text := e.expression(n.Test, 2) + " ? " + e.expression(n.Consequent, 1) + " : " + e.expression(n.Alternate, 1)
 		return wrap(text, 1, parent)

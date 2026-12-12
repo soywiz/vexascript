@@ -145,7 +145,7 @@ jobs:
 
       - name: Verify the bootstrap chains and measure native compilation
         if: always() && steps.build-go.conclusion == 'success'
-        run: pnpm self-host:ci --go "${RUNNER_TEMP}/vexa-go" --esbuild-bootstrap "${RUNNER_TEMP}/vexa-esbuild-bootstrap" --report self-host-timings.md
+        run: pnpm self-host:ci --go "${RUNNER_TEMP}/vexa-go" --esbuild-bootstrap "${RUNNER_TEMP}/vexa-esbuild-bootstrap" --require-native-bootstrap --report self-host-timings.md
 
       - name: Upload compilation timings
         if: always()

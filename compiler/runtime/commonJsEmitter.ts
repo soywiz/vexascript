@@ -117,6 +117,9 @@ export function emitCommonJsImportStatement(importStatement: ImportStatement, co
   }
   const namedImports: string[] = [];
   for (const specifier of importStatement.specifiers) {
+    if (specifier.typeOnly) {
+      continue;
+    }
     const localName = specifier.local?.name ?? specifier.imported.name;
     const overloadRuntimeNames = context.importedOverloadRuntimeNames(specifier.imported.name, localName);
     if (overloadRuntimeNames.length > 0) {
@@ -145,7 +148,7 @@ export function emitCommonJsImportStatement(importStatement: ImportStatement, co
       namedImports.push(specifier.local ? `${specifier.imported.name} as ${specifier.local.name}` : specifier.imported.name);
     }
   }
-  const hadOperatorImport = importStatement.specifiers.some((specifier) => context.isOperatorImportName(specifier.imported.name));
+  const hadOperatorImport = importStatement.specifiers.some((specifier) => !specifier.typeOnly && context.isOperatorImportName(specifier.imported.name));
   const lines: string[] = [];
   const requiresModuleObject = importStatement.defaultImport !== undefined || importStatement.namespaceImport !== undefined;
   let moduleObject = "";

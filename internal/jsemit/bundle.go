@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -33,8 +35,9 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) string
 		if index > 0 {
 			out.WriteString(",\n")
 		}
-		code, names := moduleCode(module, options)
-		if module == graph.Entry {
+		entry := module == graph.Entry
+		code, names := moduleCode(module, options, entry)
+		if entry {
 			exported = names
 		}
 		writeModule(&out, module, displayFilename(root, module.Path), code)
@@ -127,23 +130,25 @@ func writeExports(out *strings.Builder, names []string) {
 	}
 }
 
-func moduleCode(module *modulegraph.Module, options Options) (string, []string) {
+func moduleCode(module *modulegraph.Module, options Options, entry bool) (string, []string) {
 	if module.JavaScript != nil {
 		return module.JavaScript.Code, module.JavaScript.Exports
 	}
-	e := newEmitter(module.Analysis, options)
+	result := module.Analysis
+	extension := strings.ToLower(filepath.Ext(module.Path))
+	if !module.Static && (extension == ".ts" || extension == ".tsx") {
+		result = &analysis.Result{}
+	}
+	e := newEmitter(result, options)
 	e.bundled = true
+	e.omitAssertionParentheses = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
-	var body, exported, implicit []string
+	var assets, body, exported, implicit []string
 	for _, statement := range module.Program.Body {
 		if dependency, ok := statement.(*syntax.Import); ok {
 			if asset, exists := module.Assets[dependency]; exists {
-				literal := string(asset.JSON)
-				if asset.Text != nil {
-					literal = quoted(*asset.Text)
-				}
-				body = append(body, "const "+dependency.DefaultImport.Name+" = "+literal+";")
+				assets = append(assets, "const "+dependency.DefaultImport.Name+" = "+e.assetLiteral(asset)+";")
 				continue
 			}
 			code := e.importCode(dependency, true, false)
@@ -171,7 +176,19 @@ func moduleCode(module *modulegraph.Module, options Options) (string, []string) 
 		exported = append(exported, name)
 		body = append(body, exportAssignment(name))
 	}
-	return strings.Join(body, "\n"), exported
+	return strings.Join(append(assets, body...), "\n"), exported
+}
+
+func (e emitter) assetLiteral(asset modulegraph.Asset) string {
+	if asset.Text != nil {
+		return quoted(*asset.Text)
+	}
+	program, err := syntax.Parse("const value = "+string(asset.JSON), lexer.Options{TypeScript: true})
+	if err != nil {
+		// JSON was already validated when the graph loaded the asset.
+		return string(asset.JSON)
+	}
+	return e.expression(program.Body[0].(*syntax.Variable).Initializer, 0)
 }
 
 func runtimeExportNames(node syntax.Node) []string {

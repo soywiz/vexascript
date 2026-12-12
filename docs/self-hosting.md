@@ -66,5 +66,5 @@ The CI workflow runs the TypeScript implementation, the native Go CLI and an
 independent esbuild executable as bootstrap seeds. It checks that every chain
 reaches the same byte-stable result and that the generated CLI compiles the
 smoke sample and emits the expected Monaco syntax. The native Go seed also
-executes both checks on its first generated compiler. CI reports byte equality
-between that first compiler and the TypeScript compiler separately.
+executes both checks on its first generated compiler. CI also requires byte
+equality between that first compiler and the TypeScript compiler.
