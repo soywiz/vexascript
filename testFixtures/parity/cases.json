@@ -33,7 +33,21 @@
   {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
   {"name": "mcp", "args": ["mcp", "--root", "."], "input": "mcp.input", "setup": ["program.input.vx"], "files": {"program.input.vx": "renamed.expected"}},
   {"name": "mcp-errors", "args": ["mcp"], "input": "mcp-errors.input"},
+  {"name": "mcp-workspace-references", "args": ["mcp", "--root", "."], "input": "mcp-workspace-references.input", "setup": [
+    {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
+    {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
+    {"source": "workspace-references/second.vx", "destination": "second.vx"}
+  ]},
+  {"name": "mcp-workspace-rename", "args": ["mcp", "--root", "."], "input": "mcp-workspace-rename.input", "setup": [
+    {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
+    {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
+  ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
+  {"name": "lsp-workspace-references", "args": ["lsp", "--stdio"], "input": "lsp-workspace-references.input", "protocol": "lsp", "capabilities": ["referencesProvider"], "setup": [
+    {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
+    {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
+    {"source": "workspace-references/second.vx", "destination": "second.vx"}
+  ]},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-range-formatting", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-range-formatting.input", "setup": []},
   {"name": "lsp-semantic-tokens", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-semantic-tokens.input", "setup": [], "capabilities": ["semanticTokensProvider"]},

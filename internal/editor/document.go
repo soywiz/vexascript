@@ -3,7 +3,6 @@ package editor
 
 import (
 	"cmp"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -56,6 +55,7 @@ type Edit struct {
 
 type WorkspaceEdit struct {
 	Changes map[string][]Edit `json:"changes"`
+	Order   []string          `json:"-"`
 }
 
 type Document struct {
@@ -113,7 +113,34 @@ func FilePath(uri string) (string, bool) {
 func WorkspaceSymbols(root, query string) []WorkspaceSymbol {
 	query = strings.ToLower(query)
 	symbols := make([]WorkspaceSymbol, 0)
-	directories := []string{root}
+	for _, path := range workspaceSources([]string{root}) {
+		doc, err := FromDisk(path)
+		if err != nil {
+			continue
+		}
+		for _, symbol := range doc.Symbols() {
+			if strings.Contains(strings.ToLower(symbol.Name), query) {
+				symbols = append(symbols, WorkspaceSymbol{symbol.Name, symbol.Kind, Location{doc.URI, symbol.SelectionRange}, ""})
+			}
+			if symbol.Children != nil {
+				for _, child := range *symbol.Children {
+					if strings.Contains(strings.ToLower(child.Name), query) {
+						kind := 13
+						if child.Kind == 6 {
+							kind = 12
+						}
+						symbols = append(symbols, WorkspaceSymbol{child.Name, kind, Location{doc.URI, child.SelectionRange}, symbol.Name})
+					}
+				}
+			}
+		}
+	}
+	return symbols
+}
+
+func workspaceSources(roots []string) []string {
+	var files []string
+	directories := slices.Clone(roots)
 	for len(directories) > 0 {
 		dir := directories[len(directories)-1]
 		directories = directories[:len(directories)-1]
@@ -130,32 +157,12 @@ func WorkspaceSymbols(root, query string) []WorkspaceSymbol {
 				directories = append(directories, path)
 				continue
 			}
-			if !entry.Type().IsRegular() || filepath.Ext(path) != ".vx" {
-				continue
-			}
-			doc, err := FromDisk(path)
-			if err != nil {
-				continue
-			}
-			for _, symbol := range doc.Symbols() {
-				if strings.Contains(strings.ToLower(symbol.Name), query) {
-					symbols = append(symbols, WorkspaceSymbol{symbol.Name, symbol.Kind, Location{doc.URI, symbol.SelectionRange}, ""})
-				}
-				if symbol.Children != nil {
-					for _, child := range *symbol.Children {
-						if strings.Contains(strings.ToLower(child.Name), query) {
-							kind := 13
-							if child.Kind == 6 {
-								kind = 12
-							}
-							symbols = append(symbols, WorkspaceSymbol{child.Name, kind, Location{doc.URI, child.SelectionRange}, symbol.Name})
-						}
-					}
-				}
+			if entry.Type().IsRegular() && filepath.Ext(path) == ".vx" {
+				files = append(files, path)
 			}
 		}
 	}
-	return symbols
+	return files
 }
 
 func (d *Document) Symbols() []DocumentSymbol {
@@ -264,8 +271,12 @@ func (d *Document) importDefinition(specifier, name string) *Location {
 }
 
 func (d *Document) References(p Position, includeDeclaration bool) []Location {
-	locations := make([]Location, 0)
 	target, _ := d.bindingAt(p)
+	return d.referencesTo(target, includeDeclaration)
+}
+
+func (d *Document) referencesTo(target *analysis.Binding, includeDeclaration bool) []Location {
+	locations := make([]Location, 0)
 	if target == nil {
 		return locations
 	}
@@ -276,36 +287,6 @@ func (d *Document) References(p Position, includeDeclaration bool) []Location {
 	}
 	slices.SortFunc(locations, func(a, b Location) int { return compare(a.Range.Start, b.Range.Start) })
 	return locations
-}
-
-func (d *Document) Rename(p Position, newName string) (*WorkspaceEdit, error) {
-	tokens, err := lexer.Tokenize(newName, lexer.Options{})
-	if err != nil || len(tokens) != 2 || tokens[0].Kind != lexer.Identifier || tokens[0].Value.String() != newName {
-		return nil, fmt.Errorf("Invalid identifier %q", newName)
-	}
-	if _, err := syntax.Parse("let "+newName+" = 0", lexer.Options{}); err != nil {
-		return nil, fmt.Errorf("Invalid identifier %q", newName)
-	}
-
-	binding, _ := d.bindingAt(p)
-	if binding != nil {
-		if imported, ok := binding.Declaration.(*syntax.Import); ok {
-			for _, specifier := range imported.Specifiers {
-				if specifier.BoundName() == binding.Name && specifier.Local == nil {
-					return nil, fmt.Errorf("Cross-file rename is still being ported to Go")
-				}
-			}
-		}
-	}
-	refs := d.References(p, true)
-	if len(refs) == 0 {
-		return nil, nil
-	}
-	edits := make([]Edit, len(refs))
-	for i, ref := range refs {
-		edits[i] = Edit{ref.Range, newName}
-	}
-	return &WorkspaceEdit{map[string][]Edit{d.URI: edits}}, nil
 }
 
 func (d *Document) Format() ([]Edit, error) {

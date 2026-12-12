@@ -155,26 +155,27 @@ func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
 		return nil, err
 	}
 	p := editor.Position{Line: line, Character: character}
+	workspace := editor.Workspace{Roots: []string{root}}
 	switch name {
 	case "vexa_hover":
 		return doc.Hover(p), nil
 	case "vexa_definition":
 		return doc.Definition(p), nil
 	case "vexa_references":
-		return doc.References(p, option(args, "includeDeclaration", true)), nil
+		return workspace.References(doc, p, option(args, "includeDeclaration", true)), nil
 	case "vexa_signature_help":
 		return doc.SignatureHelp(p), nil
 	default:
-		return rename(path, doc, p, args)
+		return rename(workspace, doc, p, args)
 	}
 }
 
-func rename(path string, doc *editor.Document, p editor.Position, args map[string]json.RawMessage) (any, error) {
+func rename(workspace editor.Workspace, doc *editor.Document, p editor.Position, args map[string]json.RawMessage) (any, error) {
 	newName := option(args, "newName", "")
 	if newName == "" {
 		return nil, fmt.Errorf(`Expected string argument "newName"`)
 	}
-	edit, err := doc.Rename(p, newName)
+	edit, err := workspace.Rename(doc, p, newName)
 	if err != nil {
 		return nil, err
 	}
@@ -183,15 +184,10 @@ func rename(path string, doc *editor.Document, p editor.Position, args map[strin
 		ChangedFiles []string              `json:"changedFiles,omitempty"`
 	}{Edit: edit}
 	if edit != nil && option(args, "apply", false) {
-		updated := doc.Source
-		edits := edit.Changes[doc.URI]
-		for i := len(edits) - 1; i >= 0; i-- {
-			updated = editor.Apply(updated, edits[i])
-		}
-		if err := os.WriteFile(path, []byte(updated), 0o666); err != nil {
+		result.ChangedFiles, err = applyWorkspaceEdit(edit)
+		if err != nil {
 			return nil, err
 		}
-		result.ChangedFiles = []string{filepath.ToSlash(path)}
 	}
 	return result, nil
 }

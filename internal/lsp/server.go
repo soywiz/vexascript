@@ -34,6 +34,12 @@ type textDocument struct {
 	Version int    `json:"version"`
 }
 
+func (s *server) workspace() editor.Workspace {
+	return editor.Workspace{Roots: s.roots, OpenDocument: func(uri string) *editor.Document {
+		return s.docs[uri].Document
+	}}
+}
+
 func Serve(in io.Reader, out io.Writer) error {
 	s := server{out: out, docs: make(map[string]openDocument)}
 	reader := bufio.NewReader(in)
@@ -294,7 +300,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/definition", "textDocument/declaration":
 		return request.Reply(doc.Definition(params.Position))
 	case "textDocument/references":
-		return request.Reply(doc.References(params.Position, params.Context.IncludeDeclaration))
+		return request.Reply(s.workspace().References(doc, params.Position, params.Context.IncludeDeclaration))
 	case "textDocument/signatureHelp":
 		return request.Reply(doc.SignatureHelp(params.Position))
 	case "textDocument/prepareRename":
@@ -307,7 +313,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		}
 		return request.Reply(nil)
 	case "textDocument/rename":
-		edit, err := doc.Rename(params.Position, params.NewName)
+		edit, err := s.workspace().Rename(doc, params.Position, params.NewName)
 		if err != nil {
 			return request.Fail(-32602, err.Error())
 		}

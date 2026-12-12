@@ -1,0 +1,1 @@
+{"id":1,"method":"tools/call","params":{"name":"vexa_rename","arguments":{"file":"reader.vx","line":1,"character":13,"newName":"counter","apply":true}}}

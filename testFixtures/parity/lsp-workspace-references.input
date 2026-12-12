@@ -1,0 +1,12 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/reader.vx","languageId":"vexa","version":1,"text":"import { timer } from \"./definition.vx\"\nconsole.log(timer)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/reader.vx"},"position":{"line":1,"character":13},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/reader.vx"},"position":{"line":1,"character":13},"context":{"includeDeclaration":false}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/definition.vx","languageId":"vexa","version":2,"text":"\nexport const timer = 1\nconsole.log(timer)\nconsole.log(timer)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/definition.vx"},"position":{"line":1,"character":15},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/second.vx","languageId":"vexa","version":1,"text":"import { timer as delay } from \"./definition.vx\"\nconsole.log(delay)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/second.vx"},"position":{"line":1,"character":14},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/rename","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/reader.vx"},"position":{"line":1,"character":14},"newName":"counter"}}
+{"jsonrpc":"2.0","method":"shutdown","id":7}
+{"jsonrpc":"2.0","method":"exit"}

@@ -7,7 +7,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | CLI metadata | Version, help for all CLI commands, and editor syntax output |
 | Lexer | VexaScript and TypeScript modes, lexical errors, templates, JSX tokens, and UTF-16 source positions |
 | Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, comprehensions, destructuring, object literals, range loops, classes, namespaces, enums, structural match patterns, JSX and basic control flow. Includes source maps, local-module bundles, JSON and text assets, directory builds, and Node or Deno execution |
-| LSP and MCP | Stdio, document and workspace symbols, single-file hover, references, signature help and rename, constructor signature help, and go-to-definition for local named imports |
+| LSP and MCP | Stdio, document and workspace symbols, local hover and signature help, and cross-file definition, references and rename for local named imports |
 | JavaScript self-hosting | The TypeScript implementation, native Go CLI and independent esbuild seed reach the same byte-stable JavaScript fixed point |
 | Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
@@ -87,3 +87,5 @@ The TypeScript declaration parser accepts ambient variables, generic parameter m
 Go evaluates `typeof` queries of named values and their typed properties, indexed access in tuples and structural object types, and conditional aliases that test a structural constraint. The shared type-query cases compare successful emission, execution and diagnostics for the evaluated types.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
+
+LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.

@@ -1,0 +1,2 @@
+import { timer as delay } from "./definition.vx"
+console.log(delay)

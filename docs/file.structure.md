@@ -128,6 +128,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
 - Go semantic token classification and delta encoding for full and range LSP requests live in `internal/editor/semantic_tokens.go`.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.
+- Go LSP and MCP share cross-file reference and rename resolution in `internal/editor/workspace_references.go`. MCP writes the requested edits through `internal/mcp/workspace_edit.go`.
 - Go named import formatting uses declaration spans in `internal/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
 - Shared parser inputs and AST snapshots live in `testFixtures/parity/parser/`. The TypeScript and Go parser tests infer the parser mode from each fixture's source extension.
 - Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
