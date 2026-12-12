@@ -72,8 +72,12 @@ const (
 	ForStatement                     Kind = 76
 	IfStatement                      Kind = 77
 	ReturnStatement                  Kind = 80
+	ThrowStatement                   Kind = 81
+	DeferStatement                   Kind = 82
 	ContinueStatement                Kind = 83
 	BreakStatement                   Kind = 84
+	CatchClauseKind                  Kind = 85
+	TryStatement                     Kind = 86
 	JSXElement                       Kind = 87
 	JSXFragment                      Kind = 88
 	JSXAttributeKind                 Kind = 89
@@ -256,7 +260,9 @@ type While struct {
 type ForEach struct {
 	Base
 	Body          Node   `json:"body"`
+	IsAwait       bool   `json:"isAwait,omitempty"`
 	IterationKind string `json:"iterationKind"`
 	Iterator      Node   `json:"iterator"`
 	Iterable      Node   `json:"iterable"`
+	TypeScript    bool   `json:"-"`
 }

@@ -128,31 +128,7 @@ func (p *parser) statement() Node {
 	case p.is("enum"):
 		return p.enumStatement()
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
-		kind := p.advance().Value.String()
-		var parameters []*TypeParameter
-		if p.take("<") {
-			parameters = p.typeParameters()
-		}
-		name := p.binding()
-		var receiver *Identifier
-		var arguments []*Identifier
-		if id, ok := name.(*Identifier); ok {
-			if p.take("<") {
-				arguments = p.typeIdentifiers()
-			}
-			if p.take(".") {
-				receiver = id
-				name = p.identifier()
-			}
-		}
-		annotation := p.annotation()
-		var value, delegate Node
-		if p.take("=") || receiver != nil && p.take("=>") {
-			value = p.expression(1)
-		} else if p.take("by") {
-			delegate = p.expression(1)
-		}
-		node := &Variable{p.location(VariableStatement, start), kind, name, delegate, receiver, arguments, parameters, annotation, value}
+		node := p.variable(start)
 		p.endStatement()
 		return node
 	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("async"):
@@ -190,16 +166,13 @@ func (p *parser) statement() Node {
 		body := p.statement()
 		return &While{p.location(WhileStatement, start), condition, body}
 	case p.take("for"):
-		p.expect("(")
-		iterator := p.iterator()
-		kind := p.value()
-		if !p.take("in") && !p.take("of") {
-			p.fail("Expected 'in' or 'of'")
-		}
-		iterable := p.expression(1)
-		p.expect(")")
-		body := p.statement()
-		return &ForEach{p.location(ForStatement, start), body, kind, iterator, iterable}
+		return p.forStatement(start)
+	case p.take("try"):
+		return p.tryStatement(start)
+	case p.take("throw"):
+		return p.keywordExpression(start, ThrowStatement, "throw")
+	case !p.typeScript && p.take("defer"):
+		return p.keywordExpression(start, DeferStatement, "defer")
 	case p.take("break"):
 		node := p.location(BreakStatement, start)
 		p.endStatement()
@@ -217,6 +190,34 @@ func (p *parser) statement() Node {
 	node := &Expression{p.location(ExpressionStatement, start), expression}
 	p.endStatement()
 	return node
+}
+
+func (p *parser) variable(start lexer.Position) *Variable {
+	kind := p.advance().Value.String()
+	var parameters []*TypeParameter
+	if p.take("<") {
+		parameters = p.typeParameters()
+	}
+	name := p.binding()
+	var receiver *Identifier
+	var arguments []*Identifier
+	if id, ok := name.(*Identifier); ok {
+		if p.take("<") {
+			arguments = p.typeIdentifiers()
+		}
+		if p.take(".") {
+			receiver = id
+			name = p.identifier()
+		}
+	}
+	annotation := p.annotation()
+	var value, delegate Node
+	if p.take("=") || receiver != nil && p.take("=>") {
+		value = p.expression(1)
+	} else if p.take("by") {
+		delegate = p.expression(1)
+	}
+	return &Variable{p.location(VariableStatement, start), kind, name, delegate, receiver, arguments, parameters, annotation, value}
 }
 
 func (p *parser) endStatement() {

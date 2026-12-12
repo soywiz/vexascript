@@ -42,6 +42,8 @@ func (e emitter) comprehension(node *syntax.Comprehension) string {
 
 func (e emitter) iterator(node syntax.Node) string {
 	switch n := node.(type) {
+	case *syntax.Variable:
+		return strings.TrimSuffix(e.statement(n), ";")
 	case *syntax.LoopVariable:
 		kind := n.DeclarationKind
 		if kind == "val" {

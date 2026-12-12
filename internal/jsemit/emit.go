@@ -449,15 +449,18 @@ func (e emitter) statement(node syntax.Node) string {
 		}
 		return "export " + code
 	case *syntax.Block:
-		if len(n.Body) == 0 {
-			return "{}"
-		}
-		var body []string
-		for _, child := range n.Body {
-			body = append(body, e.statement(child))
-		}
-		return "{\n" + strings.Join(body, "\n") + "\n}"
+		return e.block(n.Body)
+	case *syntax.Try:
+		return e.try(n)
+	case *syntax.ForLoop:
+		return e.forLoop(n)
 	case *syntax.Expression:
+		if n.Kind == syntax.ThrowStatement {
+			return "throw " + e.expression(n.Expression, 0) + ";"
+		}
+		if n.Kind == syntax.DeferStatement {
+			return e.block([]syntax.Node{n})
+		}
 		if n.Kind == syntax.ReturnStatement {
 			if n.Expression == nil {
 				return "return;"
@@ -486,7 +489,18 @@ func (e emitter) statement(node syntax.Node) string {
 				iterator + " " + comparison + " " + e.expression(interval.End, syntax.Precedence(comparison)+1) +
 				"; " + iterator + "++) " + body
 		}
-		return "for (" + e.iterator(n.Iterator) + " of " + e.expression(n.Iterable, 0) + ") " + body
+		prefix := "for "
+		if n.IsAwait {
+			prefix += "await "
+		}
+		iterator, kind := e.iterator(n.Iterator), n.IterationKind
+		if kind == "in" && !n.TypeScript {
+			kind = "of"
+		}
+		if kind == "in" && single {
+			iterator = identifier.Name
+		}
+		return prefix + "(" + iterator + " " + kind + " " + e.expression(n.Iterable, 0) + ") " + body
 	case syntax.Base:
 		switch n.Kind {
 		case syntax.EmptyStatement:

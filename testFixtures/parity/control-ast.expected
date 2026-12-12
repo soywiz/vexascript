@@ -1,0 +1,275 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "calculate"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "name": {
+            "kind": 8,
+            "name": "limit"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 50,
+            "declarationKind": "let",
+            "name": {
+              "kind": 8,
+              "name": "total"
+            },
+            "initializer": {
+              "kind": 0,
+              "value": 0,
+              "explicitInt": true
+            }
+          },
+          {
+            "kind": 82,
+            "expression": {
+              "kind": 27,
+              "callee": {
+                "kind": 25,
+                "object": {
+                  "kind": 8,
+                  "name": "console"
+                },
+                "property": {
+                  "kind": 8,
+                  "name": "log"
+                },
+                "computed": false
+              },
+              "args": [
+                {
+                  "kind": 12,
+                  "value": "close"
+                }
+              ]
+            }
+          },
+          {
+            "kind": 86,
+            "tryBlock": {
+              "kind": 71,
+              "body": [
+                {
+                  "kind": 76,
+                  "body": {
+                    "kind": 71,
+                    "body": [
+                      {
+                        "kind": 77,
+                        "condition": {
+                          "kind": 17,
+                          "operator": "==",
+                          "left": {
+                            "kind": 8,
+                            "name": "index"
+                          },
+                          "right": {
+                            "kind": 0,
+                            "value": 2,
+                            "explicitInt": true
+                          }
+                        },
+                        "thenBranch": {
+                          "kind": 81,
+                          "expression": {
+                            "kind": 31,
+                            "callee": {
+                              "kind": 8,
+                              "name": "Error"
+                            },
+                            "args": [
+                              {
+                                "kind": 12,
+                                "value": "stop"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "kind": 68,
+                        "expression": {
+                          "kind": 20,
+                          "operator": "+=",
+                          "left": {
+                            "kind": 8,
+                            "name": "total"
+                          },
+                          "right": {
+                            "kind": 8,
+                            "name": "index"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "initializer": {
+                    "kind": 50,
+                    "declarationKind": "let",
+                    "name": {
+                      "kind": 8,
+                      "name": "index"
+                    },
+                    "initializer": {
+                      "kind": 0,
+                      "value": 0,
+                      "explicitInt": true
+                    }
+                  },
+                  "condition": {
+                    "kind": 17,
+                    "operator": "<",
+                    "left": {
+                      "kind": 8,
+                      "name": "index"
+                    },
+                    "right": {
+                      "kind": 8,
+                      "name": "limit"
+                    }
+                  },
+                  "update": {
+                    "kind": 35,
+                    "operator": "++",
+                    "argument": {
+                      "kind": 8,
+                      "name": "index"
+                    },
+                    "prefix": false
+                  }
+                }
+              ]
+            },
+            "catchClause": {
+              "kind": 85,
+              "body": {
+                "kind": 71,
+                "body": [
+                  {
+                    "kind": 68,
+                    "expression": {
+                      "kind": 27,
+                      "callee": {
+                        "kind": 25,
+                        "object": {
+                          "kind": 8,
+                          "name": "console"
+                        },
+                        "property": {
+                          "kind": 8,
+                          "name": "log"
+                        },
+                        "computed": false
+                      },
+                      "args": [
+                        {
+                          "kind": 12,
+                          "value": "caught"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "parameter": {
+                "kind": 8,
+                "name": "problem"
+              }
+            },
+            "finallyBlock": {
+              "kind": 71,
+              "body": [
+                {
+                  "kind": 68,
+                  "expression": {
+                    "kind": 27,
+                    "callee": {
+                      "kind": 25,
+                      "object": {
+                        "kind": 8,
+                        "name": "console"
+                      },
+                      "property": {
+                        "kind": 8,
+                        "name": "log"
+                      },
+                      "computed": false
+                    },
+                    "args": [
+                      {
+                        "kind": 8,
+                        "name": "total"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 8,
+              "name": "total"
+            }
+          }
+        ]
+      },
+      "returnType": {
+        "kind": 8,
+        "name": "int"
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 8,
+              "name": "calculate"
+            },
+            "args": [
+              {
+                "kind": 0,
+                "value": 5,
+                "explicitInt": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

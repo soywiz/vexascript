@@ -311,6 +311,28 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.ForEach:
 		local := r.iterationScope(node.Iterator, node.Iterable, s)
 		r.statement(node.Body, local)
+	case *syntax.ForLoop:
+		local := s.child()
+		if _, isVariable := node.Initializer.(*syntax.Variable); isVariable {
+			r.statement(node.Initializer, local)
+		} else {
+			r.expression(node.Initializer, local)
+		}
+		r.expression(node.Condition, local)
+		r.expression(node.Update, local)
+		r.statement(node.Body, local)
+	case *syntax.Try:
+		r.statement(node.TryBlock, s)
+		if node.CatchClause != nil {
+			local := s.child()
+			if parameter := node.CatchClause.Parameter; parameter != nil {
+				r.bind(local, parameter, node.CatchClause, "parameter", "any")
+			}
+			r.statement(node.CatchClause.Body, local)
+		}
+		if node.FinallyBlock != nil {
+			r.statement(node.FinallyBlock, s)
+		}
 	}
 }
 
@@ -321,9 +343,12 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope) *
 		valueType = "any"
 	}
 	local := parent.child()
-	if variable, ok := iterator.(*syntax.LoopVariable); ok {
+	switch variable := iterator.(type) {
+	case *syntax.LoopVariable:
 		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, valueType)
-	} else {
+	case *syntax.Variable:
+		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, local.annotationType(variable.TypeAnnotation, valueType))
+	default:
 		r.bindPattern(iterator, iterator, local, "const", valueType)
 	}
 	return local

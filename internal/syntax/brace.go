@@ -6,16 +6,7 @@ func (p *parser) braceExpression(start lexer.Position) Node {
 	if p.is("}") || p.is("...") {
 		return p.object(start)
 	}
-	if p.hasBraceParameters() {
-		parameters := make([]*Parameter, 0)
-		for !p.take("->") {
-			name := p.identifier()
-			parameters = append(parameters, &Parameter{Base: p.location(FunctionParameter, name.Range.Start), Name: name})
-			if !p.take(",") {
-				p.expect("->")
-				break
-			}
-		}
+	if parameters, explicit := p.braceParameters(); explicit {
 		return p.braceLambda(start, parameters, false)
 	}
 
@@ -26,29 +17,36 @@ func (p *parser) braceExpression(start lexer.Position) Node {
 			(next.Value.String() == ":" || next.Value.String() == "," || next.Value.String() == "}") {
 		return p.object(start)
 	}
-	it := &Identifier{Base{Kind: IdentifierKind, Range: lexer.Range{Start: start, End: start}}, "it"}
-	parameter := &Parameter{Base: p.location(FunctionParameter, start), Name: it}
-	return p.braceLambda(start, []*Parameter{parameter}, true)
+	return p.implicitBraceLambda(start)
 }
 
-func (p *parser) hasBraceParameters() bool {
-	if p.is("->") {
-		return true
-	}
-	for i := p.index; i+1 < len(p.tokens); i += 2 {
-		if p.tokens[i].Kind != lexer.Identifier || p.tokens[i+1].Kind != lexer.Symbol {
-			return false
+func (p *parser) braceParameters() (parameters []*Parameter, explicit bool) {
+	probe := *p
+	defer func() {
+		if failure := recover(); failure != nil {
+			if _, parseError := failure.(*Error); !parseError {
+				panic(failure)
+			}
+			parameters, explicit = nil, false
 		}
-		switch p.tokens[i+1].Value.String() {
-		case "->":
-			return true
-		case ",":
-			continue
-		default:
-			return false
+	}()
+	parameters = make([]*Parameter, 0)
+	for !probe.take("->") {
+		if probe.peek().Kind != lexer.Identifier {
+			return nil, false
+		}
+		start := probe.position()
+		name := probe.identifier()
+		annotation := probe.annotation()
+		parameters = append(parameters, &Parameter{
+			Base: probe.location(FunctionParameter, start), Name: name, TypeAnnotation: annotation,
+		})
+		if !probe.take(",") && !probe.is("->") {
+			return nil, false
 		}
 	}
-	return false
+	p.index, p.tokens = probe.index, probe.tokens
+	return parameters, true
 }
 
 func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, implicit bool) *Arrow {
@@ -70,6 +68,13 @@ func (p *parser) braceLambda(start lexer.Position, parameters []*Parameter, impl
 func (p *parser) trailingLambda() *Arrow {
 	start := p.position()
 	p.expect("{")
+	if parameters, explicit := p.braceParameters(); explicit {
+		return p.braceLambda(start, parameters, false)
+	}
+	return p.implicitBraceLambda(start)
+}
+
+func (p *parser) implicitBraceLambda(start lexer.Position) *Arrow {
 	it := &Identifier{Base{Kind: IdentifierKind, Range: lexer.Range{Start: start, End: start}}, "it"}
 	parameter := &Parameter{Base: p.location(FunctionParameter, start), Name: it}
 	return p.braceLambda(start, []*Parameter{parameter}, true)

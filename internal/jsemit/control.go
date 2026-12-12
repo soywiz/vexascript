@@ -1,0 +1,55 @@
+package jsemit
+
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func (e emitter) block(nodes []syntax.Node) string {
+	body := make([]string, 0, len(nodes))
+	for i, child := range nodes {
+		if deferred, ok := child.(*syntax.Expression); ok && deferred.Kind == syntax.DeferStatement {
+			statement := e.expression(deferred.Expression, 0) + ";"
+			after := "try " + e.block(nodes[i+1:]) + " finally {\n" + statement + "\n}"
+			body = append(body, after)
+			break
+		}
+		if code := e.statement(child); code != "" {
+			body = append(body, code)
+		}
+	}
+	if len(body) == 0 {
+		return "{}"
+	}
+	return "{\n" + strings.Join(body, "\n") + "\n}"
+}
+
+func (e emitter) try(node *syntax.Try) string {
+	code := "try " + e.statement(node.TryBlock)
+	if clause := node.CatchClause; clause != nil {
+		code += " catch"
+		if clause.Parameter != nil {
+			code += " (" + clause.Parameter.Name + ")"
+		}
+		code += " " + e.statement(clause.Body)
+	}
+	if node.FinallyBlock != nil {
+		code += " finally " + e.statement(node.FinallyBlock)
+	}
+	return code
+}
+
+func (e emitter) forLoop(node *syntax.ForLoop) string {
+	optional := func(n syntax.Node) string {
+		if n == nil {
+			return ""
+		}
+		if variable, ok := n.(*syntax.Variable); ok {
+			return strings.TrimSuffix(e.statement(variable), ";")
+		}
+		return e.expression(n, 0)
+	}
+	return "for (" + optional(node.Initializer) + "; " + optional(node.Condition) + "; " +
+		optional(node.Update) + ") " + e.statement(node.Body)
+}

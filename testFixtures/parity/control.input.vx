@@ -1,0 +1,16 @@
+fun calculate(limit: int): int {
+  let total = 0i
+  defer console.log("close")
+  try {
+    for (let index = 0i; index < limit; index++) {
+      if (index == 2i) throw new Error("stop")
+      total += index
+    }
+  } catch (problem) {
+    console.log("caught")
+  } finally {
+    console.log(total)
+  }
+  return total
+}
+console.log(calculate(5i))

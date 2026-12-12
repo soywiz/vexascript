@@ -1,6 +1,8 @@
 [
+  "collections",
   "d3",
   "date-fns",
+  "defer",
   "drizzle",
   "effect",
   "hono",

@@ -45,5 +45,8 @@
   {"name": "type-error", "args": ["build", "type-error.input.vx", "--out", "types.js"], "setup": ["type-error.input.vx"], "exitCode": 1},
   {"name": "types-build", "args": ["build", "types.input.vx", "--out", "types.js"], "setup": ["types.input.vx"], "files": {"types.js": "types.js.expected", "types.js.map": "types.map.expected"}, "timing": true},
   {"name": "types-run", "args": ["run", "types.input.vx"]},
+  {"name": "control-ast", "args": ["ast", "control.input.vx"]},
+  {"name": "control-build", "args": ["build", "control.input.vx", "--out", "control.js"], "setup": ["control.input.vx"], "files": {"control.js": "control.js.expected", "control.js.map": "control.map.expected"}, "timing": true},
+  {"name": "control-run", "args": ["run", "control.input.vx"]},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
 ]
