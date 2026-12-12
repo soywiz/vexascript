@@ -1,6 +1,7 @@
 [
   "adler32",
   "binary-buffer-constructors",
+  "box2d",
   "class-delegate",
   "codemirror",
   "collections",

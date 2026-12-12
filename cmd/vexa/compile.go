@@ -71,7 +71,7 @@ func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...stri
 		return nil, err
 	}
 	start := time.Now()
-	file.analysis = analysis.Analyze(file.program, analysis.Options{Globals: extraGlobals})
+	file.analysis = analysis.Analyze(file.program, analysis.Options{Globals: extraGlobals, Imports: modulegraph.PackageImports(path, file.program)})
 	file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	if check && file.printIssues(stderr) {
 		return nil, emittedDiagnostics{}

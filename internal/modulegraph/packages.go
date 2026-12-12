@@ -11,6 +11,8 @@ type packageManifest struct {
 	Exports any
 	Module  string
 	Main    string
+	Types   string
+	Typings string
 }
 
 func readPackageManifest(directory string) packageManifest {
@@ -92,6 +94,10 @@ func asModulePath(path string) string {
 }
 
 func resolvePackage(importer, specifier string) string {
+	return findPackageEntry(importer, specifier, resolvePackageAt)
+}
+
+func findPackageEntry(importer, specifier string, resolve func(root, subpath string) string) string {
 	parts := strings.Split(specifier, "/")
 	nameSize := 1
 	if strings.HasPrefix(specifier, "@") {
@@ -104,7 +110,7 @@ func resolvePackage(importer, specifier string) string {
 	subpath := strings.Join(parts[nameSize:], "/")
 	for directory := filepath.Dir(importer); ; directory = filepath.Dir(directory) {
 		nodeModules := filepath.Join(directory, "node_modules")
-		if resolved := resolvePackageAt(filepath.Join(nodeModules, name), subpath); resolved != "" {
+		if resolved := resolve(filepath.Join(nodeModules, name), subpath); resolved != "" {
 			return resolved
 		}
 		store := filepath.Join(nodeModules, ".pnpm")
@@ -112,7 +118,7 @@ func resolvePackage(importer, specifier string) string {
 			for _, entry := range entries {
 				if entry.IsDir() {
 					root := filepath.Join(store, entry.Name(), "node_modules", name)
-					if resolved := resolvePackageAt(root, subpath); resolved != "" {
+					if resolved := resolve(root, subpath); resolved != "" {
 						return resolved
 					}
 				}

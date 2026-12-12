@@ -288,6 +288,7 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 
 func (g *Graph) Analyze() {
 	exports := make(map[*Module]map[string]analysis.ImportedType, len(g.Modules))
+	packages := make(packageTypes)
 	for _, module := range g.Modules {
 		if module.Program == nil {
 			continue
@@ -308,6 +309,9 @@ func (g *Graph) Analyze() {
 			available := exports[target]
 			if target == nil {
 				available = nodeFunctionTypes(module.Path, decl.Path())
+			}
+			if target == nil || target.Program == nil {
+				packages.addImports(module.Path, decl, imports)
 			}
 			for _, specifier := range decl.Specifiers {
 				if imported, found := available[specifier.Imported.Name]; found {

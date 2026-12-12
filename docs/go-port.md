@@ -12,7 +12,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
-The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and thirty-nine additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and forty additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
@@ -65,3 +65,5 @@ The Go compiler accepts generic functions and methods with constraints, ambient 
 The Go bundler resolves installed packages in the pnpm virtual store, deduplicates modules by physical path, and recognizes bare Node builtins. The shared fixture also covers TypeScript import types, callable interfaces, methods in object types, delegated generator yields and `import.meta`.
 
 The Go compiler emits delegated variables backed by simple getter functions and objects with a value property. It forwards locally declared interface properties and methods through class delegates. Shared fixtures compare the parsed structure and the executable JavaScript bundle.
+
+The Go compiler resolves named constructors from installed package declarations, including class exports forwarded through declaration barrels. It uses that information on VexaScript builds, bundles and runs. The Box2D console sample and a separate package fixture exercise constructor calls and ordinary function calls together.

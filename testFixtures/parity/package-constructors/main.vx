@@ -1,0 +1,2 @@
+import { Item, makeLabel } from "fixture-constructors"
+console.log(Item(makeLabel("ready")).value)

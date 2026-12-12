@@ -1,0 +1,6 @@
+{
+  "name": "fixture-constructors",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts"
+}
