@@ -831,8 +831,7 @@ describe("CLI", () => {
 
     const run = await runCommandCapture(process.execPath, ["dist/vexa.js", "help", "build"], { cwd: process.cwd() });
     expect(run.code).toBe(0);
-    expect(run.stdout).toContain("Usage: vexa build [options] [input]");
-    expect(run.stdout).not.toContain("--emit <language>");
+    expect(run.stdout).toBe(await readFile(join(process.cwd(), "cli", "command-help", "build.txt"), "utf8"));
     expect(run.stderr).toBe("");
   });
 

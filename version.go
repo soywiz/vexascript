@@ -2,7 +2,7 @@
 package vexascript
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 )
 
@@ -35,3 +35,11 @@ var OperatorNames []byte
 
 //go:embed compiler/runtime/es2025.d.ts
 var ECMAScriptDeclarations string
+
+//go:embed cli/command-help/*.txt
+var commandHelp embed.FS
+
+func CommandHelp(name string) ([]byte, bool) {
+	content, err := commandHelp.ReadFile("cli/command-help/" + name + ".txt")
+	return content, err == nil
+}

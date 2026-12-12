@@ -33,6 +33,7 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Apply behavior changes to both implementations when they share the feature. Run the same fixtures through both executables and compare exit codes, diagnostics, output files, stdout, stderr, and protocol responses.
 - Keep portable cases under `testFixtures/parity/`. Use input and expected files for source text, generated artifacts, and protocol transcripts. Keep tests of private implementation details with their implementation.
 - The Go port is in progress. `docs/go-port.md` tracks current support. Keep the tests explicit about which contracts they exercise.
+- When CLI options or help change, update the corresponding command help under `cli/command-help/` and verify the shared CLI fixtures.
 - Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `compiler/syntax.ts`.
 - On each commit, CI runs the shared fixtures and both compiler bootstrap routes and publishes wall times. The initial Go bootstrap compiles the TypeScript sources through the Go esbuild API. Subsequent generations are built by the generated VexaScript compiler and must converge to the same bytes across both routes.
 

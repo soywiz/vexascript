@@ -4,7 +4,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 
 | Area | Go support in this checkpoint |
 | --- | --- |
-| CLI metadata | Version, top-level help, and editor syntax output |
+| CLI metadata | Version, help for all CLI commands, and editor syntax output |
 | Lexer | VexaScript and TypeScript modes, lexical errors, templates, JSX tokens, and UTF-16 source positions |
 | Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, comprehensions, destructuring, object literals, range loops, classes, namespaces, enums, structural match patterns, JSX and basic control flow. Includes source maps, local-module bundles, JSON and text assets, directory builds, and Node or Deno execution |
 | LSP and MCP | Stdio, document and workspace symbols, single-file hover, references, signature help and rename, constructor signature help, and go-to-definition for local named imports |
@@ -26,6 +26,8 @@ The Go CLI handles C-style loops, typed brace lambdas, exceptions, and deferred 
 Both implementations use the ECMAScript declarations in `compiler/runtime/es2025.d.ts`. Go uses these declarations to recognize runtime globals and lower constructor-only calls with `new`.
 
 Class analysis resolves unqualified static references and accepts getters and ambient class declarations. Ambient declarations make external constructors visible to analysis and emit no runtime class. The Go emitter also handles method declarations in object literals.
+
+Command help is recorded in `cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
 
 ## Local verification
 

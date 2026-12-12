@@ -1,0 +1,9 @@
+Usage: vexa test [paths...]
+
+Discover and run .test.vx files with Node's test runner
+
+Arguments:
+  [paths...]
+
+Options:
+  -h, --help  Display help for command

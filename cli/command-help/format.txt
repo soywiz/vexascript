@@ -1,0 +1,11 @@
+Usage: vexa format [options] <input>
+
+Format a VexaScript file
+
+Arguments:
+  <input>
+
+Options:
+  -w, --write  Deprecated: formatting now always overwrites the input file
+  -o, --out <file>  Output file
+  -h, --help  Display help for command

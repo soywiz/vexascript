@@ -43,6 +43,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return lsp.Serve(stdin, stdout)
 	}
 	command, args := args[0], args[1:]
+	if help, ok := commandHelpRequest(command, args); ok {
+		_, err := stdout.Write(help)
+		return err
+	}
 	switch command {
 	case "tokens", "ast":
 		inputs, _, err := parseOptions(args, nil)
@@ -84,6 +88,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		}
 		return fmt.Errorf("Unknown command '%s'", command)
 	}
+}
+
+func commandHelpRequest(command string, args []string) ([]byte, bool) {
+	if command == "help" && len(args) == 1 {
+		return vexascript.CommandHelp(args[0])
+	}
+	for _, argument := range args {
+		if argument == "--" {
+			break
+		}
+		if argument == "--help" || argument == "-h" {
+			return vexascript.CommandHelp(command)
+		}
+	}
+	return nil, false
 }
 
 func inspect(command, input string, stdout io.Writer) error {

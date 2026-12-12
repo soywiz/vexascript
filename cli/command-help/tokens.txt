@@ -1,0 +1,9 @@
+Usage: vexa tokens <input>
+
+Show file tokens
+
+Arguments:
+  <input>
+
+Options:
+  -h, --help  Display help for command

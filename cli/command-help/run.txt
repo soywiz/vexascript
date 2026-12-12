@@ -1,0 +1,11 @@
+Usage: vexa run [options] <input>
+
+Transpile and run a VexaScript file with Node.js or Deno
+
+Arguments:
+  <input>
+
+Options:
+  --target <mode>  Transpile target mode: conservative|optimized
+  -deno, --deno  Run with Deno and grant all permissions (-A)
+  -h, --help  Display help for command
