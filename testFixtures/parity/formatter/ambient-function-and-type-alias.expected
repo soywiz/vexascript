@@ -1,0 +1,2 @@
+export declare function read(id: string): string;
+declare type Id = string;

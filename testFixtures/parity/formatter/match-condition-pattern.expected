@@ -1,0 +1,4 @@
+val label = match {
+  value is ({ kind: "ok" } and { payload }) -> "ok"
+  default -> "other"
+}

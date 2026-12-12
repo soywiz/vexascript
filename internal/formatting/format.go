@@ -34,6 +34,7 @@ func Format(source string) (string, error) {
 	text := utf16.Encode([]rune(source))
 	separators := make(map[int]separator, len(program.Body))
 	markStatements(program.Body, true, separators)
+	skipped := markExpressionSpacing(program, tokens, separators, strings.Contains(source, "`"))
 	imports := make(map[int]*syntax.Import)
 	for _, statement := range program.Body {
 		if decl, ok := statement.(*syntax.Import); ok && len(decl.Specifiers) > 0 {
@@ -48,6 +49,9 @@ func Format(source string) (string, error) {
 	afterUnary := false
 	for index := 0; index < len(tokens); index++ {
 		token := tokens[index]
+		if skipped[token.Range.Start.Offset] {
+			continue
+		}
 		for i, comment := range token.LeadingComments {
 			kind := lineBreak
 			if i == 0 && separators[token.Range.Start.Offset] == blankLine {
@@ -72,10 +76,10 @@ func Format(source string) (string, error) {
 		if token.Kind == lexer.Symbol && value == "}" {
 			depth--
 		}
-		separator := separators[token.Range.Start.Offset]
+		separator, marked := separators[token.Range.Start.Offset]
 		if len(token.LeadingComments) > 0 {
 			separator = lineBreak
-		} else if separator == joined {
+		} else if !marked {
 			separator = spacing(previous, value, beforePrevious, afterUnary)
 		}
 		gap(&output, separator, depth)
@@ -177,6 +181,8 @@ func markBody(node syntax.Node, starts map[int]separator) {
 		markBody(node.Body, starts)
 	case *syntax.ForEach:
 		markBody(node.Body, starts)
+	case *syntax.ForLoop:
+		markBody(node.Body, starts)
 	}
 }
 
@@ -221,15 +227,19 @@ func spacing(previous, current, beforePrevious string, afterUnary bool) separato
 			return spaced
 		}
 		return joined
+	case previous == "," && current == "...":
+		return spaced
 	case previous == "...", current == "...":
 		return joined
 	case current == ":", current == ".", current == "?.", current == ",", current == ")", current == "]":
 		return joined
 	case previous == ".", previous == "?.", previous == "(", previous == "[":
 		return joined
+	case previous == ":":
+		return spaced
 	case current == "(":
 		switch previous {
-		case "if", "while", "for", "return", "typeof", "void", "delete":
+		case "if", "while", "for", "switch", "catch", "return", "typeof", "void", "delete":
 			return spaced
 		}
 		if syntax.Precedence(previous) == 0 {

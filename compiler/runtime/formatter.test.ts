@@ -26,74 +26,10 @@ describe("formatSource", () => {
     );
   });
 
-  it("preserves array comprehension syntax", () => {
-    expect(formatSource("val mixed=[1,for(n in 0...2)n,...items,for(n in 0...2)n*2,0]")).toBe(
-      "val mixed = [1, for (n in 0 ... 2) n, ...items, for (n in 0 ... 2) n * 2, 0]"
-    );
-    expect(formatSource("const mixed=[for(n in 0...9)if(n%2==0)n else n*3]")).toBe(
-      "const mixed = [for (n in 0 ... 9) if (n % 2 == 0) n else n * 3]"
-    );
-    expect(formatSource("const mixed=[for(n in 0...9)if(n%2==0)n]")).toBe(
-      "const mixed = [for (n in 0 ... 9) if (n % 2 == 0) n]"
-    );
-    expect(formatSource("const mixed=[for(n in 0...9)if(n%2==0)n else n*3,for(n in 0...9)if(n%2==0)n,]")).toBe(
-      "const mixed = [for (n in 0 ... 9) if (n % 2 == 0) n else n * 3, for (n in 0 ... 9) if (n % 2 == 0) n]"
-    );
-  });
-
-  it("preserves condition and subject match syntax with matcher patterns", () => {
-    expect(formatSource('val label=match(value){>=10 and <20->"range" else->"other"}')).toBe(dedent`
-      val label = match (value) {
-        >= 10 and < 20 -> "range"
-        else -> "other"
-      }
-    `);
-    expect(formatSource('val label=match(value){when {kind:"ok"}:value.payload default:"other"}')).toBe(dedent`
-      val label = match (value) {
-        when { kind: "ok" }: value.payload
-        default: "other"
-      }
-    `);
-    expect(formatSource('val label=match{value is ({kind:"ok"} and {payload})->"ok" default->"other"}')).toBe(dedent`
-      val label = match {
-        value is ({ kind: "ok" } and { payload }) -> "ok"
-        default -> "other"
-      }
-    `);
-    expect(formatSource('val label=match(value){["ok",...,500]->"hit" else->"other"}')).toBe(dedent`
-      val label = match (value) {
-        ["ok", ..., 500] -> "hit"
-        else -> "other"
-      }
-    `);
-    expect(formatSource('val label=match(value){/^ready-[0-9]+$/i->"hit" else->"other"}')).toBe(dedent`
-      val label = match (value) {
-        /^ready-[0-9]+$/i -> "hit"
-        else -> "other"
-      }
-    `);
-    expect(formatSource('val label=match(value){[string,val b:number,3]->b else->0}')).toBe(dedent`
-      val label = match (value) {
-        [string, val b: number, 3] -> b
-        else -> 0
-      }
-    `);
-  });
-
   it("formats ambient namespace declarations and their parsed members", () => {
     expect(formatSource("declare namespace Tools{export const version:string;}")).toBe(
       "declare namespace Tools {\n  export const version: string;\n}"
     );
-  });
-
-  it("formats additional ambient declaration forms", () => {
-    expect(formatSource("export declare function read(id:string):string;declare type Id=string;"))
-      .toBe("export declare function read(id: string): string;\ndeclare type Id = string;");
-  });
-
-  it("formats function parameters with optional marker and default value", () => {
-    expect(formatSource("fun test(a,v,c?,d:Int=demo){return d}"))
-      .toBe("fun test(a, v, c?, d: Int = demo) {\n  return d\n}");
   });
 
   it("formats function and method shorthand bodies with =>", () => {
@@ -149,77 +85,11 @@ describe("formatSource", () => {
       .toBe("class Demo {\n  var! value: int\n  init {\n    value = 1\n    console.log(value)\n  }\n}");
   });
 
-  it("formats class declarations without braces", () => {
-    expect(formatSource("class Point"))
-      .toBe("class Point");
-  });
-
-  it("formats for statements with declaration initializer", () => {
-    expect(formatSource("for(let i=0;i<3;i+=1){let x=i}"))
-      .toBe("for (let i = 0; i < 3; i += 1) {\n  let x = i\n}");
-  });
-
-  it("formats prefix and postfix increment/decrement", () => {
-    expect(formatSource("++a\na--"))
-      .toBe("++a\na--");
-  });
-
-  it("formats nullish, unary word operators, and ternary", () => {
-    expect(
-      formatSource("a??b\nx??=y\ntypeof a\nvoid a\ndelete a.b\nawait x\na?b:c")
-    ).toBe(
-      "a ?? b\nx ??= y\ntypeof a\nvoid a\ndelete a.b\nawait x\na ? b : c"
-    );
-  });
-
-  it("formats range operator with binary spacing", () => {
-    expect(formatSource("for(a of 0...10)console.log(a)"))
-      .toBe("for (a of 0 ... 10)console.log(a)");
-  });
-
-  it("formats exclusive range operator with binary spacing", () => {
-    expect(formatSource("for(a of 0..<10)console.log(a)"))
-      .toBe("for (a of 0 ..< 10)console.log(a)");
-  });
-
   it("keeps generic angle brackets tight while preserving comparison spacing", () => {
     expect(formatSource("let value:Promise<Response>=load()"))
       .toBe("let value: Promise<Response> = load()");
     expect(formatSource("let nested:Outer<inner.Value<Item>>=source"))
       .toBe("let nested: Outer<inner.Value<Item>> = source");
-    expect(formatSource("if(a<b>c)return value"))
-      .toBe("if (a < b > c)return value");
-  });
-
-  it("formats optional type suffix annotations", () => {
-    expect(formatSource("let value:any?=input\nlet callback:(()=>void)?=handler"))
-      .toBe("let value: any? = input\nlet callback: (() => void)? = handler");
-  });
-
-  it("formats switch with case and default", () => {
-    expect(formatSource("switch(x){case 1:let y=x;break;default:return 0}"))
-      .toBe(dedent`
-        switch (x) {
-          case 1: let y = x;
-          break;
-          default: return 0
-        }
-      `.trimEnd());
-  });
-
-  it("formats throw and try/catch/finally statements", () => {
-    expect(formatSource("try{throw err}catch(e){throw e}finally{return 0}"))
-      .toBe(dedent`
-        try {
-          throw err
-        }
-        catch (e) {
-          throw e
-        }
-        finally {
-          return 0
-        }
-      `.trimEnd());
   });
 
   it("formats control-flow expressions", () => {
@@ -234,28 +104,6 @@ describe("formatSource", () => {
   it("formats new expression variants", () => {
     expect(formatSource("new Stack<number> ()"))
       .toBe("new Stack<number>()");
-  });
-
-  it("keeps regular expression match arms intact when template literals use the legacy formatter", () => {
-    const source = [
-      "fun classify(value:any):string{",
-      "return match(value){",
-      '"ok"->`ok`',
-      '/^user-[0-9]+$/i->"user id"',
-      'else->"unknown"',
-      "}",
-      "}"
-    ].join("\n");
-
-    expect(formatSource(source)).toBe(
-      'fun classify(value: any): string {\n' +
-      '  return match(value) {\n' +
-      '    "ok" -> `ok`\n' +
-      '    /^user-[0-9]+$/i -> "user id"\n' +
-      '    else -> "unknown"\n' +
-      '  }\n' +
-      '}'
-    );
   });
   it("formats object and array destructuring declarations", () => {
     expect(formatSource("let{id,name:display,...rest}=source\nconst[first,,third=3,...tail]=values")).toBe(
