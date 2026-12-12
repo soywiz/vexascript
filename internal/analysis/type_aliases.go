@@ -94,6 +94,9 @@ func (s *scope) resolveType(name string) string {
 }
 
 func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
+	if result, conditional := s.conditionalType(name, seen); conditional {
+		return result
+	}
 	for _, operator := range []rune{'|', '&'} {
 		if parts := splitTypeList(name, operator); len(parts) > 1 {
 			for index, part := range parts {
@@ -104,6 +107,20 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	}
 	if element, array := strings.CutSuffix(name, "[]"); array {
 		return s.resolveAlias(element, seen) + "[]"
+	}
+	if source, indexes := indexedType(name); len(indexes) != 0 {
+		resolved := s.resolveAlias(source, seen)
+		for _, index := range indexes {
+			member, exists := indexedMember(resolved, s.resolveAlias(index, seen))
+			if !exists {
+				return name
+			}
+			resolved = s.resolveAlias(member, seen)
+		}
+		return resolved
+	}
+	if reference, query := strings.CutPrefix(name, "typeof "); query {
+		return s.typeQuery(name, reference, seen)
 	}
 	if elements, tuple := tupleElements(name); tuple {
 		for i, element := range elements {
@@ -141,32 +158,12 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 			}
 			target = substituteTypeNames(target, replacements)
 		}
-		target = reduceArrayConditional(target)
 		seen[reference] = true
 		resolved := alias.scope.resolveAlias(target, seen)
 		delete(seen, reference)
 		return resolved
 	}
 	return name
-}
-
-func reduceArrayConditional(name string) string {
-	lhs, condition, found := strings.Cut(name, " extends (infer ")
-	if !found {
-		return name
-	}
-	variable, clauses, found := strings.Cut(condition, ")[] ? ")
-	if !found {
-		return name
-	}
-	success, fallback, found := strings.Cut(clauses, " : ")
-	if !found || !typeIdentifier(variable) {
-		return name
-	}
-	if element, ok := strings.CutSuffix(lhs, "[]"); ok {
-		return substituteTypeNames(success, map[string]string{variable: element})
-	}
-	return fallback
 }
 
 func typeIdentifier(name string) bool {

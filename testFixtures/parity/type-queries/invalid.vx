@@ -1,0 +1,4 @@
+const schema: { io: { input: string } } = { io: { input: "first" } }
+type Input<T> = T extends { io: { input: any } } ? T["io"]["input"] : boolean
+const input: Input<typeof schema> = 7
+const fallback: Input<number> = "invalid"

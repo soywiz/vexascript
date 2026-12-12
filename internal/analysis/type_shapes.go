@@ -11,7 +11,19 @@ import (
 
 func splitTypeList(text string, separator rune) []string {
 	var parts []string
-	start, depth := 0, 0
+	start := 0
+	walkTopLevelType(text, func(index int, ch rune) bool {
+		if ch == separator {
+			parts = append(parts, strings.TrimSpace(text[start:index]))
+			start = index + 1
+		}
+		return true
+	})
+	return append(parts, strings.TrimSpace(text[start:]))
+}
+
+func walkTopLevelType(text string, visit func(int, rune) bool) {
+	depth := 0
 	var quote rune
 	escaped := false
 	for index, ch := range text {
@@ -25,6 +37,9 @@ func splitTypeList(text string, separator rune) []string {
 			}
 			continue
 		}
+		if depth == 0 && !visit(index, ch) {
+			return
+		}
 		switch ch {
 		case '"', '\'', '`':
 			quote = ch
@@ -34,14 +49,8 @@ func splitTypeList(text string, separator rune) []string {
 			if ch != '>' || index == 0 || text[index-1] != '=' {
 				depth = max(0, depth-1)
 			}
-		default:
-			if ch == separator && depth == 0 {
-				parts = append(parts, strings.TrimSpace(text[start:index]))
-				start = index + 1
-			}
 		}
 	}
-	return append(parts, strings.TrimSpace(text[start:]))
 }
 
 func substituteTypeNames(text string, replacements map[string]string) string {

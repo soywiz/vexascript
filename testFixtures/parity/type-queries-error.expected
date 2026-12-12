@@ -1,0 +1,13 @@
+@WORK@/type-queries/invalid.vx:3:7 - error MYL2002: Type 'number' is not assignable to type 'string'
+3 const input: Input<typeof schema> = 7
+        ~~~~~
+@WORK@/type-queries/invalid.vx:3:37 - error MYL2000: Nested type mismatch: expression '7' is 'number' but expected 'string'
+3 const input: Input<typeof schema> = 7
+                                      ~
+@WORK@/type-queries/invalid.vx:4:7 - error MYL2002: Type 'string' is not assignable to type 'boolean'
+4 const fallback: Input<number> = "invalid"
+        ~~~~~~~~
+@WORK@/type-queries/invalid.vx:4:33 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'boolean'
+4 const fallback: Input<number> = "invalid"
+                                  ~~~~~~~~~
+Compilation failed for @WORK@/type-queries/invalid.vx

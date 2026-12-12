@@ -124,7 +124,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
-- Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and the supported structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`.
+- Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
 - Go semantic token classification and delta encoding for full and range LSP requests live in `internal/editor/semantic_tokens.go`.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.

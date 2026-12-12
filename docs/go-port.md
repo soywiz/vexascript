@@ -84,4 +84,6 @@ Qualified package aliases resolve through namespace exports and retain access to
 
 The TypeScript declaration parser accepts ambient variables, generic parameter modifiers, construct signatures, symbol keys and template literal types. Shared parser fixtures check their ASTs, including indexed interface members and constrained tuple inference. A CLI fixture checks that ambient declarations are erased from the bundle.
 
+Go evaluates `typeof` queries of named values and their typed properties, indexed access in tuples and structural object types, and conditional aliases that test a structural constraint. The shared type-query cases compare successful emission, execution and diagnostics for the evaluated types.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.

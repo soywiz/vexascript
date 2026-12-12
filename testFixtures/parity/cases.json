@@ -121,6 +121,8 @@
   {"name": "imported-types-ast", "args": ["ast", "imported-types/lib/model.vx"]},
   {"name": "imported-types-bundle", "args": ["bundle", "imported-types/main.vx", "--platform", "node", "--out", "imported-types.mjs"], "setup": ["imported-types"], "files": {"imported-types.mjs": "imported-types-bundle.output.expected"}, "execute": {"file": "imported-types.mjs", "expected": "imported-types-bundle.run.expected"}},
   {"name": "imported-types-error", "args": ["bundle", "imported-types/error.input.vx", "--platform", "node", "--out", "imported-types.mjs"], "setup": ["imported-types"], "exitCode": 1},
+  {"name": "type-queries-bundle", "args": ["bundle", "type-queries/main.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-queries"], "files": {"queries.mjs": "type-queries-bundle.output.expected"}, "execute": {"file": "queries.mjs", "expected": "type-queries-bundle.run.expected"}},
+  {"name": "type-queries-error", "args": ["bundle", "type-queries/invalid.vx", "--platform", "node", "--out", "queries.mjs"], "setup": ["type-queries"], "exitCode": 1},
   {"name": "package-types-bundle", "args": ["bundle", "package-types/main.vx", "--platform", "node", "--out", "package-types.mjs"], "setup": [
     {"source": "package-types/main.vx", "destination": "package-types/main.vx"},
     {"source": "package-types/package", "destination": "package-types/node_modules/fixture-type-model"}
