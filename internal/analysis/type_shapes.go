@@ -23,6 +23,15 @@ func splitTypeList(text string, separator rune) []string {
 	return append(parts, strings.TrimSpace(text[start:]))
 }
 
+func arrayType(text string) (element string, readOnly, array bool) {
+	element, array = strings.CutSuffix(text, "[]")
+	if !array {
+		return "", false, false
+	}
+	element, readOnly = strings.CutPrefix(element, "readonly ")
+	return unparenthesizedType(element), readOnly, true
+}
+
 func walkTopLevelType(text string, visit func(int, rune) bool) {
 	depth := 0
 	var quote rune
@@ -222,11 +231,15 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 	}
 	if array, ok := expression.(*syntax.Array); ok {
 		expected, tuple := tupleElements(to)
-		if !tuple || len(array.Elements) != len(expected) {
+		elementType, _, homogeneous := arrayType(to)
+		if !homogeneous && (!tuple || len(array.Elements) != len(expected)) {
 			return false
 		}
 		for i, element := range array.Elements {
-			if !r.expressionAssignable(element, r.Types[element], expected[i]) {
+			if !homogeneous {
+				elementType = expected[i]
+			}
+			if !r.expressionAssignable(element, r.Types[element], elementType) {
 				return false
 			}
 		}

@@ -276,7 +276,7 @@ func (s *scope) indexedTypeMember(name string, seen map[aliasReference]bool) (ty
 }
 
 func indexedMember(source, index string) (string, bool) {
-	if element, array := strings.CutSuffix(source, "[]"); array {
+	if element, _, array := arrayType(source); array {
 		if _, err := strconv.Atoi(index); index == "number" || err == nil {
 			return element, true
 		}
@@ -384,7 +384,7 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 	source := s.scopedArgument(left, seen)
 	if variable, inferred := strings.CutPrefix(constraint, "(infer "); inferred {
 		if variable, array := strings.CutSuffix(variable, ")[]"); array && typeIdentifier(variable) {
-			if element, array := strings.CutSuffix(source.resolvedName(seen), "[]"); array {
+			if element, _, array := arrayType(source.resolvedName(seen)); array {
 				return s.resolveAlias(substituteTypeNames(positive, map[string]string{variable: element}), seen), true
 			}
 			return s.resolveAlias(negative, seen), true

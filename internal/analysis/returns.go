@@ -2,7 +2,6 @@ package analysis
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -21,7 +20,7 @@ type yieldInference struct {
 
 func (inference *yieldInference) observe(value string, delegated bool) {
 	if delegated {
-		if element, array := strings.CutSuffix(value, "[]"); array {
+		if element, _, array := arrayType(value); array {
 			value = element
 		} else if _, arguments := typeReference(value); len(arguments) > 0 {
 			value = arguments[0]

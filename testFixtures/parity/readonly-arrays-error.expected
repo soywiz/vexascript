@@ -1,0 +1,22 @@
+@WORK@/negative.vx:2:5 - error MYL2002: Type 'string[]' is not assignable to type 'readonly ("left" | "right")[]'
+2 val invalid: readonly Choice[] = ["left", "other"]
+      ~~~~~~~
+@WORK@/negative.vx:2:34 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'string[]' but expected 'readonly ("left" | "right")[]'
+2 val invalid: readonly Choice[] = ["left", "other"]
+                                   ~
+@WORK@/negative.vx:4:8 - error MYL2008: Argument 1 of type '"other"' is not assignable to parameter 'kind' of type '"left" | "right"'
+4 accept("other")
+         ~~~~~~~
+@WORK@/negative.vx:4:8 - error MYL2000: Nested type mismatch: expression 'other' is '"other"' but expected '"left" | "right"'
+4 accept("other")
+         ~~~~~~~
+@WORK@/negative.vx:6:5 - error MYL2002: Type 'readonly int[]' is not assignable to type 'int[]'
+6 val mutable: int[] = readOnly
+      ~~~~~~~
+@WORK@/negative.vx:8:7 - error MYL2002: Type 'int' is not assignable to type 'string'
+8   val item: string = values[0i]
+        ~~~~
+@WORK@/negative.vx:8:22 - error MYL2000: Nested type mismatch: expression 'values ... ]' is 'int' but expected 'string'
+8   val item: string = values[0i]
+                       ~~~~~~
+Compilation failed for @WORK@/negative.vx

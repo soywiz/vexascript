@@ -3,8 +3,10 @@ package analysis
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -159,12 +161,17 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	}
 	expected := origin.resolveType(parameter.TypeAnnotation.Name)
 	if restElement {
-		expected = strings.TrimSuffix(expected, "[]")
+		if element, _, array := arrayType(expected); array {
+			expected = element
+		}
 	}
 	actual := r.Types[argument]
 	location := argument.Location()
 	if spread, ok := argument.(*syntax.Spread); ok {
-		actual = strings.TrimSuffix(r.Types[spread.Argument], "[]")
+		actual = r.Types[spread.Argument]
+		if element, _, array := arrayType(actual); array {
+			actual = element
+		}
 		location.End = location.Start
 		location.End.Offset += 3
 		location.End.Column += 3
@@ -175,6 +182,9 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	}
 	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) {
 		return
+	}
+	if dependsOnLiteral(expected) {
+		actual = argumentLiteralName(argument, actual)
 	}
 	if parameter.Optional {
 		alternatives := splitTypeList(expected, '|')
@@ -199,4 +209,32 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		r.addIssue(argument, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, expected)
 	}
 	r.nestedTypeMismatch(argument, actual, expected)
+}
+
+func dependsOnLiteral(name string) bool {
+	for _, operator := range []rune{'|', '&'} {
+		if members := splitTypeList(name, operator); len(members) > 1 {
+			return slices.ContainsFunc(members, dependsOnLiteral)
+		}
+	}
+	_, literal := literalPrimitive(name)
+	return literal
+}
+
+func argumentLiteralName(argument syntax.Node, fallback string) string {
+	if literal, ok := argument.(*syntax.Literal); ok {
+		switch literal.Kind {
+		case syntax.StringLiteral:
+			quoted, _ := literal.Value.(lexer.Text).MarshalJSON()
+			return string(quoted)
+		case syntax.BooleanLiteral:
+			return strconv.FormatBool(literal.Value.(bool))
+		}
+	}
+	if fallback == "number" {
+		if value, numeric := numberLiteralValue(argument); numeric {
+			return strconv.FormatFloat(value, 'f', -1, 64)
+		}
+	}
+	return fallback
 }

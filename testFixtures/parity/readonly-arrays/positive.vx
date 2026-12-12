@@ -1,0 +1,20 @@
+type Choice = "left" | "right"
+val names: readonly Choice[] = ["left", "right"]
+val nested: (Choice | null)[] = ["left", null, "right"]
+fun accept(kind: (Choice)): void { console.log(kind) }
+accept("left")
+fun acceptList(values: readonly Choice[]): void { console.log(values.length) }
+acceptList(["right"])
+fun choices(): readonly Choice[] { return ["left"] }
+console.log(names.length, nested.length, choices().length)
+fun first<T>(values: readonly T[]): T { return values[0i] }
+fun show(...values: int[]): void { console.log(values[0i], values.length) }
+val counts: readonly int[] = [1i, 2i]
+val head: int = first(counts)
+show(...counts)
+for (val name in names) {
+  accept(name)
+}
+console.log(head)
+for (name in names) console.log(name)
+for (val key in names) console.log(key)

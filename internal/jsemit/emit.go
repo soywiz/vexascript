@@ -653,11 +653,12 @@ func (e emitter) statement(node syntax.Node) string {
 			prefix += "await "
 		}
 		iterator, kind := e.iterator(n.Iterator), n.IterationKind
-		if kind == "in" && !n.TypeScript {
-			kind = "of"
-		}
 		if kind == "in" && single {
-			iterator = identifier.Name
+			if n.TypeScript {
+				iterator = identifier.Name
+			} else {
+				kind = "of"
+			}
 		}
 		return prefix + "(" + iterator + " " + kind + " " + e.expression(n.Iterable, 0) + ") " + body
 	case *syntax.Base:

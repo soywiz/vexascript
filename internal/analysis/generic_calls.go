@@ -100,8 +100,8 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		}
 		return
 	}
-	if element, array := strings.CutSuffix(pattern, "[]"); array {
-		if actual, array := strings.CutSuffix(value.name, "[]"); array {
+	if element, _, array := arrayType(pattern); array {
+		if actual, _, array := arrayType(value.name); array {
 			inferCallArgument(element, typeMember{name: actual, scope: value.scope}, arguments)
 		}
 		return

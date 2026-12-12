@@ -165,14 +165,24 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 			return strings.Join(parts, " "+string(operator)+" ")
 		}
 	}
+	if inner := unparenthesizedType(name); inner != name {
+		return s.resolveAlias(inner, seen)
+	}
 	if target, keys := strings.CutPrefix(name, "keyof "); keys {
 		if shape, found := (typeMember{name: target, scope: s}).record(seen); found {
 			return shape.keys()
 		}
 		return name
 	}
-	if element, array := strings.CutSuffix(name, "[]"); array {
-		return s.resolveAlias(element, seen) + "[]"
+	if element, readOnly, array := arrayType(name); array {
+		element = s.resolveAlias(element, seen)
+		if len(splitTypeList(element, '|')) > 1 || len(splitTypeList(element, '&')) > 1 {
+			element = "(" + element + ")"
+		}
+		if readOnly {
+			return "readonly " + element + "[]"
+		}
+		return element + "[]"
 	}
 	if member, exists := s.indexedTypeMember(name, seen); exists {
 		return member.resolvedName(seen)

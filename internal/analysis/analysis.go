@@ -451,8 +451,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 
 func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope) *scope {
 	iterableType := r.expression(iterable, parent)
-	valueType := strings.TrimSuffix(iterableType, "[]")
-	if valueType == iterableType {
+	valueType, _, array := arrayType(iterableType)
+	if !array {
 		var async bool
 		valueType, async = asyncIterableElement(iterableType)
 		if !async {
@@ -524,13 +524,9 @@ func assignable(from, to string) bool {
 	if required, optional := strings.CutSuffix(to, "?"); optional && from != to {
 		return from == "undefined" || from == "null" || assignable(from, required)
 	}
-	if fromElement, fromArray := strings.CutSuffix(from, "[]"); fromArray {
-		if toElement, toArray := strings.CutSuffix(to, "[]"); toArray {
-			if element, readonly := strings.CutPrefix(toElement, "readonly "); readonly {
-				fromElement = strings.TrimPrefix(fromElement, "readonly ")
-				toElement = element
-			}
-			return assignable(fromElement, toElement)
+	if fromElement, fromReadOnly, fromArray := arrayType(from); fromArray {
+		if toElement, toReadOnly, toArray := arrayType(to); toArray {
+			return (!fromReadOnly || toReadOnly) && assignable(fromElement, toElement)
 		}
 	}
 	return from == "any" || to == "any" || to == "unknown" || from == to ||
@@ -774,8 +770,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			if getter, ok := r.lookupExtension(of, "operator[]", r.Types[node.Indices()[0]]); ok && !node.Optional {
 				r.IndexReads[node] = getter
 				valueType = getter.Type
-			} else if strings.HasSuffix(of, "[]") {
-				valueType = strings.TrimSuffix(of, "[]")
+			} else if element, _, array := arrayType(of); array {
+				valueType = element
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
 			if propertyType, property := strings.CutPrefix(of, "Property<"); property && name.Name == "value" {

@@ -217,6 +217,12 @@
   {"name": "forward-bindings-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "forward-bindings/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "readonly-arrays-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "readonly-arrays/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "readonly-arrays-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "readonly-arrays-bundle.run.expected"}},
+  {"name": "readonly-arrays-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "readonly-arrays/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},
     {"source": "variable-declarations/values.vx", "destination": "values.vx"}
