@@ -59,17 +59,12 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("completes intrinsic JSX tags while the opening tag is still parser-incomplete", async () => {
-    const cursor = sourceWithCursor("func View() { return <di^^^");
-    const ambient = parseSource(dedent`
-      namespace JSX {
-        interface IntrinsicElements {
-          div: any
-          h1: any
-        }
-      }
-    `, { language: "typescript" }).ast!.body;
+    const source = await readLspFixtureDocument("lsp-jsx-opening.input", "ambient.vx");
+    const cursor = sourceWithCursor(source + "^^^");
+    const declarations = await readFile(new URL("../../testFixtures/parity/jsx-opening/fixture-jsx/index.d.ts", import.meta.url), "utf8");
+    const ambient = parseSource(declarations, { language: "typescript" }).ast!.body;
 
-    expect(recoverSourceForJsxTagCompletion(cursor.source)).toBe("func View() { return <di />");
+    expect(recoverSourceForJsxTagCompletion(cursor.source)).toBe(source + " />");
     const items = await createCompletionItemsForPosition(
       null,
       cursor.line,
@@ -83,12 +78,12 @@ describe("createCompletionItemsForPosition", () => {
     );
     const byLabel = new Map(items.map((item) => [item.label, item]));
 
-    expect(byLabel.get("div")?.textEdit).toEqual({
+    expect(byLabel.get("meter")?.textEdit).toEqual({
       range: {
-        start: { line: cursor.line, character: cursor.character - 2 },
+        start: { line: cursor.line, character: cursor.character - 3 },
         end: { line: cursor.line, character: cursor.character }
       },
-      newText: "div"
+      newText: "meter"
     });
   });
 

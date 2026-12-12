@@ -72,6 +72,10 @@
   {"name": "lsp-interface-actions", "args": ["lsp", "--stdio"], "input": "lsp-interface-actions.input", "protocol": "lsp", "setup": [
     {"source": "interface-contracts/contracts.vx", "destination": "contracts.vx"}
   ]},
+  {"name": "lsp-jsx-opening", "args": ["lsp", "--stdio"], "input": "lsp-jsx-opening.input", "protocol": "lsp", "setup": [
+    {"source": "jsx-opening/tsconfig.json", "destination": "tsconfig.json"},
+    {"source": "jsx-opening/fixture-jsx", "destination": "node_modules/fixture-jsx"}
+  ]},
   {"name": "lsp-import-actions", "args": ["lsp", "--stdio"], "input": "lsp-import-actions.input", "protocol": "lsp", "setup": [
     {"source": "import-actions/models.vx", "destination": "models.vx"},
     {"source": "import-actions/alternate.vx", "destination": "alternate.vx"}

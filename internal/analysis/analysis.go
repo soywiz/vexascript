@@ -52,6 +52,8 @@ type Issue struct {
 type Result struct {
 	program              *syntax.Program
 	skipTypeChecks       bool
+	jsxIntrinsicElements []typeField
+	JSXElements          []*syntax.JSX
 	scopedBindings       []scopedBindings
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
@@ -338,6 +340,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			local = s.child()
 		}
 		r.statements(node.Body.Body, local)
+		r.collectJSXIntrinsicElements(node, local)
 	case *syntax.Enum:
 		r.analyzeEnum(node, s)
 	case *syntax.Variable:
@@ -923,6 +926,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.narrowCondition(arm.Condition, remaining, false)
 		}
 	case *syntax.JSX:
+		if r.scopedBindings != nil {
+			r.JSXElements = append(r.JSXElements, node)
+		}
 		if node.Reference != nil {
 			r.expression(node.Reference, s)
 		}

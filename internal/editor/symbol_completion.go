@@ -44,29 +44,11 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 		seen[item.Label] = true
 	}
 	if binding, id := d.bindingAt(position); binding == nil || binding.Name != id {
-		lexical := d.Analysis.LexicalBindings(len(utf16.Encode([]rune(d.Source[:offset]))))
 		ranked := make([]rankedCompletion, 0)
-		add := func(symbol symbolCompletion) {
+		for _, symbol := range d.lexicalCompletions(offset) {
 			if !seen[symbol.Label] {
 				seen[symbol.Label] = true
 				ranked = append(ranked, rankedCompletion{symbol, prefixRelevance(symbol.Label, prefix), completionRelevance(symbol.Type, expected), len(ranked)})
-			}
-		}
-		for i, level := range lexical {
-			if i == len(lexical)-1 {
-				locals := make(map[string]analysis.Binding, len(level))
-				for _, binding := range level {
-					locals[binding.Name.Name] = binding
-				}
-				for _, symbol := range standardCompletionSymbols() {
-					if binding, found := locals[symbol.Label]; found {
-						symbol = d.bindingCompletion(binding)
-					}
-					add(symbol)
-				}
-			}
-			for _, binding := range level {
-				add(d.bindingCompletion(binding))
 			}
 		}
 		slices.SortFunc(ranked, func(a, b rankedCompletion) int {
@@ -97,6 +79,29 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 		}
 	}
 	return items
+}
+
+func (d *Document) lexicalCompletions(offset int) []symbolCompletion {
+	lexical := d.Analysis.LexicalBindings(len(utf16.Encode([]rune(d.Source[:offset]))))
+	var symbols []symbolCompletion
+	for i, level := range lexical {
+		if i == len(lexical)-1 {
+			locals := make(map[string]analysis.Binding, len(level))
+			for _, binding := range level {
+				locals[binding.Name.Name] = binding
+			}
+			for _, symbol := range standardCompletionSymbols() {
+				if binding, found := locals[symbol.Label]; found {
+					symbol = d.bindingCompletion(binding)
+				}
+				symbols = append(symbols, symbol)
+			}
+		}
+		for _, binding := range level {
+			symbols = append(symbols, d.bindingCompletion(binding))
+		}
+	}
+	return symbols
 }
 
 func (w Workspace) autoImportCompletions(doc *Document, prefix string, visible map[string]bool) []CompletionItem {

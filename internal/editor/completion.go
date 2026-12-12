@@ -50,6 +50,14 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 		}
 		return items
 	}
+	if trigger != " " {
+		if items := w.jsxOpeningTagCompletions(d, position); items != nil {
+			return items
+		}
+	}
+	if items := d.jsxAttributeCompletions(position); items != nil {
+		return items
+	}
 	if items := d.annotationCompletions(position); items != nil {
 		return items
 	}
