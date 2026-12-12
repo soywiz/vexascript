@@ -206,6 +206,13 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	if assignable(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
 		return true
 	}
+	if to == "object" {
+		base, _ := typeReference(from)
+		class, _ := source.classType(base)
+		if class != nil || r.classes[base].Declaration != nil {
+			return true
+		}
+	}
 	if alternatives := splitTypeList(to, '|'); len(alternatives) > 1 {
 		for _, alternative := range alternatives {
 			if r.expressionAssignableGuarded(expression, from, alternative, source, target, records) {

@@ -384,6 +384,14 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.Function:
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
+			if len(node.ReceiverTypeArguments) != 0 {
+				arguments := make([]string, len(node.ReceiverTypeArguments))
+				for i, argument := range node.ReceiverTypeArguments {
+					arguments[i] = argument.Name
+				}
+				name := node.ReceiverType.Name + "<" + strings.Join(arguments, ", ") + ">"
+				s.names["this"].member = typeMember{name: name, scope: s}
+			}
 		}
 		local := r.parameterScope(node.Parameters, s)
 		local.synchronous = node.Sync
@@ -779,6 +787,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}
+		r.validateClassConstruction(node.Callee, node.Args, s)
 		if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}

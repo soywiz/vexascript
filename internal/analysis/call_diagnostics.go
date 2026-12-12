@@ -37,8 +37,47 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
 			origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
 		}
-		r.validateCallArguments(call, name, signature.parameters, origin, caller)
+		r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
 	}
+}
+
+func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, caller *scope) {
+	name, identifier := callee.(*syntax.Identifier)
+	if !identifier {
+		return
+	}
+	if binding := r.Bindings[name]; binding == nil || binding.Kind != "class" {
+		return
+	}
+	class, origin := caller.classType(name.Name)
+	if class == nil || class.Abstract || len(class.TypeParameters) != 0 {
+		return
+	}
+	var constructor *syntax.Method
+	for _, member := range class.Members {
+		if method, ok := member.(*syntax.Method); ok && method.Name.Name == "constructor" {
+			if constructor != nil {
+				return
+			}
+			constructor = method
+		}
+	}
+	if constructor != nil {
+		if class.PrimaryParameters == nil {
+			r.validateCallArguments(arguments, name, constructor.Parameters, origin, caller)
+		}
+		return
+	}
+	if class.PrimaryParameters == nil {
+		return
+	}
+	parameters := make([]*syntax.Parameter, len(class.PrimaryParameters))
+	for i, parameter := range class.PrimaryParameters {
+		parameters[i] = &syntax.Parameter{
+			Base: parameter.Base, Name: parameter.Name, TypeAnnotation: parameter.TypeAnnotation, DefaultValue: parameter.DefaultValue,
+		}
+	}
+	r.validateCallArguments(arguments, name, parameters, origin, caller)
 }
 
 func (r *Result) rememberClassInstance(node, callee syntax.Node, arguments []*syntax.Identifier, caller *scope) {
@@ -79,12 +118,12 @@ func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin
 	return local
 }
 
-func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
-	if slices.ContainsFunc(call.Args, func(argument syntax.Node) bool {
+func (r *Result) validateCallArguments(arguments []syntax.Node, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
+	if slices.ContainsFunc(arguments, func(argument syntax.Node) bool {
 		_, named := argument.(*syntax.NamedArgument)
 		return named
 	}) {
-		r.validateNamedCallArguments(call, name, parameters, origin, caller)
+		r.validateNamedCallArguments(arguments, name, parameters, origin, caller)
 		return
 	}
 	fixed := len(parameters)
@@ -98,16 +137,16 @@ func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifie
 			required++
 		}
 	}
-	provided := len(call.Args)
+	provided := len(arguments)
 	if provided < required {
 		r.addIssue(name, "MYL2005", "Expected at least %d argument(s), but got %d", required, provided)
 	} else if !rest && provided > fixed {
 		r.addIssue(name, "MYL2006", "Expected at most %d argument(s), but got %d", fixed, provided)
 		for i := fixed; i < provided; i++ {
-			r.addIssue(call.Args[i], "MYL2007", "Unexpected argument %d; function expects at most %d argument(s)", i+1, fixed)
+			r.addIssue(arguments[i], "MYL2007", "Unexpected argument %d; function expects at most %d argument(s)", i+1, fixed)
 		}
 	}
-	for i, argument := range call.Args {
+	for i, argument := range arguments {
 		parameter := callParameter(parameters, argument, i)
 		if parameter != nil {
 			r.validateArgument(argument, parameter, i+1, origin, caller, parameter.Rest)
@@ -115,10 +154,10 @@ func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifie
 	}
 }
 
-func (r *Result) validateNamedCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
+func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
 	provided := make(map[*syntax.Parameter]bool, len(parameters))
 	position := 0
-	for _, argument := range call.Args {
+	for _, argument := range arguments {
 		parameter := callParameter(parameters, argument, position)
 		value := argument
 		location := argument

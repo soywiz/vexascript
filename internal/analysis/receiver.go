@@ -134,6 +134,7 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 	}
 	r.validateLocalCall(node, s)
 	if r.ImplicitConstructors[node] {
+		r.validateClassConstruction(node.Callee, node.Args, s)
 		if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}

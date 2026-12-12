@@ -1,0 +1,8 @@
+class Point(val x: int, val name: string = "point")
+const first = new Point(1i)
+const second = Point(2i, "other")
+class Line {
+  constructor(public count: int) {}
+}
+const line = new Line(first.x + second.x)
+console.log(first.name, second.name, line.count)
