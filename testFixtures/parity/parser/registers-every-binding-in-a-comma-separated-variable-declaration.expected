@@ -1,0 +1,78 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "a"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "*",
+        "left": {
+          "kind": 0,
+          "value": 10
+        },
+        "right": {
+          "kind": 0,
+          "value": 2
+        }
+      },
+      "declarations": [
+        {
+          "kind": 51,
+          "name": {
+            "kind": 8,
+            "name": "a"
+          },
+          "initializer": {
+            "kind": 17,
+            "operator": "*",
+            "left": {
+              "kind": 0,
+              "value": 10
+            },
+            "right": {
+              "kind": 0,
+              "value": 2
+            }
+          }
+        },
+        {
+          "kind": 51,
+          "name": {
+            "kind": 8,
+            "name": "lol"
+          },
+          "initializer": {
+            "kind": 4,
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "demo"
+      },
+      "parameters": [],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 8,
+              "name": "lol"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

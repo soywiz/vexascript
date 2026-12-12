@@ -197,7 +197,7 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 
 func declaresName(node syntax.Node, name string) bool {
 	if variable, ok := node.(*syntax.Variable); ok {
-		for _, binding := range syntax.BindingIdentifiers(variable.Name) {
+		for _, binding := range variable.BindingIdentifiers() {
 			if binding.Name == name {
 				return true
 			}

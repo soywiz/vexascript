@@ -3381,14 +3381,8 @@ let bad = "Ada" satisfies number
     expect(messages).toEqual([]);
   });
 
-  it("supports multiple declarations in a single var statement", () => {
-    const source = dedent`
-      val a = 10 * 2, lol = true
-      fun demo() {
-        return lol
-      }
-      
-`;
+  it("supports multiple declarations in a single var statement", async () => {
+    const source = await readSemanticFixtureSource("registers-every-binding-in-a-comma-separated-variable-declaration");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

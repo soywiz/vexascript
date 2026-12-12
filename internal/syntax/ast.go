@@ -59,6 +59,7 @@ const (
 	ObjectBindingPattern             Kind = 48
 	ArrayBindingPattern              Kind = 49
 	VariableStatement                Kind = 50
+	VariableDeclaratorKind           Kind = 51
 	FunctionStatement                Kind = 52
 	AnnotationStatementKind          Kind = 53
 	AnnotationApplicationKind        Kind = 54
@@ -267,16 +268,17 @@ type Export struct {
 
 type Variable struct {
 	Base
-	DeclarationKind       string           `json:"declarationKind"`
-	Name                  Node             `json:"name"`
-	Declared              bool             `json:"declared,omitempty"`
-	Delegate              Node             `json:"delegate,omitempty"`
-	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
-	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`
-	TypeParameters        []*TypeParameter `json:"typeParameters,omitempty"`
-	TypeAnnotation        *Identifier      `json:"typeAnnotation,omitempty"`
-	Initializer           Node             `json:"initializer,omitempty"`
-	Unchecked             bool             `json:"uncheckedInitialization,omitempty"`
+	DeclarationKind       string              `json:"declarationKind"`
+	Name                  Node                `json:"name"`
+	Declared              bool                `json:"declared,omitempty"`
+	Delegate              Node                `json:"delegate,omitempty"`
+	ReceiverType          *Identifier         `json:"receiverType,omitempty"`
+	ReceiverTypeArguments []*Identifier       `json:"receiverTypeArguments,omitempty"`
+	TypeParameters        []*TypeParameter    `json:"typeParameters,omitempty"`
+	TypeAnnotation        *Identifier         `json:"typeAnnotation,omitempty"`
+	Initializer           Node                `json:"initializer,omitempty"`
+	Declarations          variableDeclarators `json:"declarations,omitempty"`
+	Unchecked             bool                `json:"uncheckedInitialization,omitempty"`
 }
 
 type Parameter struct {

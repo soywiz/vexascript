@@ -64,7 +64,7 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 		case *syntax.Arrow, *syntax.FunctionValue, *syntax.AnnotationStatement:
 			return false
 		case *syntax.Variable:
-			if showTypes && n.TypeAnnotation == nil {
+			if showTypes && len(n.Declarations) == 0 && n.TypeAnnotation == nil {
 				pushType(n.Name.Location().End, d.Analysis.Types[n.Initializer])
 			}
 		case *syntax.Function:

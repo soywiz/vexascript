@@ -1,0 +1,8 @@
+import { base, doubled, ready } from "./values"
+let [first, second] = [1i, 2i], total: int = base + doubled + first + second
+for (let i = 0i, j = 3i; i < j; i++) {
+  total += i
+}
+fun currentValue(): int => total + 2i
+val delegated: int by currentValue, upper: int = delegated + 1i
+console.log(total, ready, delegated, upper)

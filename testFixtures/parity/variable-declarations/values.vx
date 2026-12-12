@@ -1,0 +1,1 @@
+export val base = 4i, doubled: int = base * 2i, ready = true

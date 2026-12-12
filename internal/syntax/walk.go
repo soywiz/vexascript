@@ -34,6 +34,12 @@ func walkValue(value reflect.Value, enter func(Node) bool, leave func(Node)) {
 				defer leave(node)
 			}
 		}
+		if variable, ok := value.Interface().(*Variable); ok && len(variable.Declarations) > 0 {
+			for _, declarator := range variable.Declarations {
+				walkValue(reflect.ValueOf(declarator), enter, leave)
+			}
+			return
+		}
 		element := value.Elem()
 		if element.Kind() == reflect.Slice {
 			walkValue(element, enter, leave)

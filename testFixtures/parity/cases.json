@@ -169,6 +169,13 @@
   {"name": "array-receiver-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "array-receiver-run.input", "destination": "main.vx"}
   ], "files": {"checked.mjs": "array-receiver-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-receiver-bundle.run.expected"}},
+  {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "variable-declarations/main.vx", "destination": "main.vx"},
+    {"source": "variable-declarations/values.vx", "destination": "values.vx"}
+  ], "files": {"checked.mjs": "variable-declarations-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "variable-declarations-bundle.run.expected"}},
+  {"name": "variable-declarations-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "variable-declarations/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "return-diagnostics-error", "args": ["bundle", "return-diagnostics.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "semantics/checks-return-values-against-the-nearest-function-return-type.input", "destination": "return-diagnostics.vx"}
   ], "exitCode": 1},

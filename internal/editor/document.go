@@ -203,8 +203,10 @@ func (d *Document) Symbols() []DocumentSymbol {
 		case *syntax.TypeAlias:
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 11, LSPRange(n), LSPRange(n.Name), nil})
 		case *syntax.Variable:
-			for _, name := range syntax.BindingIdentifiers(n.Name) {
-				symbols = append(symbols, DocumentSymbol{name.Name, 13, LSPRange(n), LSPRange(name), nil})
+			for _, declarator := range n.Declarators() {
+				for _, name := range syntax.BindingIdentifiers(declarator.Name) {
+					symbols = append(symbols, DocumentSymbol{name.Name, 13, LSPRange(declarator), LSPRange(name), nil})
+				}
 			}
 		case *syntax.Function:
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 12, LSPRange(n), LSPRange(n.Name), nil})

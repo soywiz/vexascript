@@ -192,7 +192,7 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 		var names []*syntax.Identifier
 		switch node := declaration(statement).(type) {
 		case *syntax.Variable:
-			names = syntax.BindingIdentifiers(node.Name)
+			names = node.BindingIdentifiers()
 		case *syntax.Function:
 			names = []*syntax.Identifier{node.Name}
 		case *syntax.Class:
@@ -308,6 +308,12 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		r.EnumMembers[node.Name.Name] = names
 	case *syntax.Variable:
+		if len(node.Declarations) > 0 {
+			for _, declarator := range node.Declarations {
+				r.statement(declarator, s)
+			}
+			return
+		}
 		if node.ReceiverType != nil {
 			receiver := node.ReceiverType.Name
 			result := r.expression(node.Initializer, r.extensionScope(receiver, s))

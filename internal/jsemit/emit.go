@@ -557,21 +557,10 @@ func (e emitter) statement(node syntax.Node) string {
 		if n.Declared {
 			return ""
 		}
-		if n.Delegate != nil {
-			return "const __$delegate_" + e.binding(n.Name) + " = " + e.expression(n.Delegate, 0) + ";"
-		}
 		if n.ReceiverType != nil {
 			return "const " + n.GetterRuntimeName() + " = ($this) => " + e.expression(n.Initializer, 0) + ";"
 		}
-		kind := n.DeclarationKind
-		if kind == "val" {
-			kind = "const"
-		}
-		declaration := kind + " " + e.binding(n.Name)
-		if n.Initializer != nil {
-			declaration += " = " + e.expression(n.Initializer, 0)
-		}
-		return declaration + ";"
+		return e.variableStatement(n)
 	case *syntax.Function:
 		if n.Declared || n.MissingBody {
 			return ""

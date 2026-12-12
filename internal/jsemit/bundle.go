@@ -201,15 +201,17 @@ func (e emitter) assetLiteral(asset modulegraph.Asset) string {
 func (e emitter) runtimeExportNames(node syntax.Node) []string {
 	switch n := node.(type) {
 	case *syntax.Variable:
-		if n.Declared || n.Delegate != nil {
+		if n.Declared {
 			return nil
 		}
 		if n.ReceiverType != nil {
 			return []string{n.GetterRuntimeName()}
 		}
 		var names []string
-		for _, name := range syntax.BindingIdentifiers(n.Name) {
-			names = append(names, name.Name)
+		for _, declarator := range n.Declarators() {
+			if name, ok := declarator.Name.(*syntax.Identifier); ok && declarator.Delegate == nil {
+				names = append(names, name.Name)
+			}
 		}
 		return names
 	case *syntax.Function:

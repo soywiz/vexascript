@@ -114,7 +114,7 @@ func (p *parser) forStatement(start lexer.Position) Node {
 	initializerStart := p.position()
 	switch {
 	case p.startsVariable():
-		initializer = p.variable(initializerStart)
+		initializer = p.variable(initializerStart, false)
 	case p.peek().Kind == lexer.Identifier && (p.tokenAfterIs("of") || p.tokenAfterIs("in")):
 		initializer = p.identifier()
 	case !p.is(";"):
