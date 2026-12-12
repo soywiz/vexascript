@@ -55,16 +55,18 @@ type Result struct {
 	ReceiverLabels       map[*syntax.ReceiverLabel]string
 	aliases              map[*Binding]string
 	implicitExtensions   map[*Binding]implicitExtension
+	initializing         map[*Binding]int
 }
 
 type scope struct {
-	parent  *scope
-	names   map[string]*Binding
-	aliases map[string]string
+	parent        *scope
+	names         map[string]*Binding
+	aliases       map[string]string
+	functionDepth int
 }
 
 func (s *scope) child() *scope {
-	return &scope{parent: s, names: make(map[string]*Binding)}
+	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth}
 }
 
 func (s *scope) lookup(name string) *Binding {
@@ -135,15 +137,12 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		ReceiverLabels:       make(map[*syntax.ReceiverLabel]string),
 		aliases:              make(map[*Binding]string),
 		implicitExtensions:   make(map[*Binding]implicitExtension),
+		initializing:         make(map[*Binding]int),
 	}
 	for _, extension := range options.Extensions {
 		result.installExtension(extension, false)
 	}
-	globals := &scope{names: make(map[string]*Binding)}
-	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite", "setTimeout", "clearTimeout", "setInterval", "clearInterval"} {
-		globals.names[name] = &Binding{Type: "any"}
-	}
-	globals.names["int"] = &Binding{Type: "int", Kind: "function"}
+	globals := standardGlobals().child()
 	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
@@ -159,8 +158,12 @@ func typeName(annotation *syntax.Identifier, fallback string) string {
 }
 
 func (r *Result) bind(s *scope, name *syntax.Identifier, declaration syntax.Node, kind, valueType string) *Binding {
-	binding := &Binding{Name: name, Declaration: declaration, Kind: kind, Type: valueType}
-	s.names[name.Name] = binding
+	binding := s.names[name.Name]
+	if binding == nil || binding.Name != name || binding.Declaration != declaration {
+		binding = &Binding{Name: name, Declaration: declaration}
+		s.names[name.Name] = binding
+	}
+	binding.Kind, binding.Type = kind, valueType
 	r.Bindings[name] = binding
 	return binding
 }
@@ -279,7 +282,18 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.bindPattern(node.Name, node, s, "delegate", typeName(node.TypeAnnotation, "any"))
 			return
 		}
+		var initializing []*Binding
+		if node.Initializer != nil {
+			for _, name := range syntax.BindingIdentifiers(node.Name) {
+				binding := r.bind(s, name, node, node.DeclarationKind, s.annotationType(node.TypeAnnotation, "any"))
+				r.initializing[binding] = s.functionDepth
+				initializing = append(initializing, binding)
+			}
+		}
 		inferred := r.expression(node.Initializer, s)
+		for _, binding := range initializing {
+			delete(r.initializing, binding)
+		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
 		if node.TypeAnnotation != nil && node.Initializer != nil && !assignable(inferred, chosen) {
 			r.addIssue(node.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, chosen)
@@ -374,6 +388,7 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 
 func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *scope {
 	local := parent.child()
+	local.functionDepth++
 	for _, parameter := range parameters {
 		valueType := r.expression(parameter.DefaultValue, local)
 		r.bindPattern(parameter.Name, parameter, local, "parameter", local.annotationType(parameter.TypeAnnotation, valueType))
@@ -463,7 +478,9 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			r.addIssue(node, "MYL2001", "Undefined receiver label '%s'", node.Label)
 		}
 	case *syntax.Identifier:
-		if binding := s.lookup(node.Name); binding != nil {
+		binding := s.lookup(node.Name)
+		depth, initializing := r.initializing[binding]
+		if binding != nil && (!initializing || s.functionDepth > depth) {
 			r.Bindings[node] = binding
 			if binding.Kind != "function" {
 				valueType = binding.Type

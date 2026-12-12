@@ -32,3 +32,6 @@ var MCPTools []byte
 
 //go:embed compiler/operator-names.json
 var OperatorNames []byte
+
+//go:embed compiler/runtime/es2025.d.ts
+var ECMAScriptDeclarations string

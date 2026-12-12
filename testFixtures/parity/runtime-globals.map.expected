@@ -1,0 +1,1 @@
+{"version":3,"file":"runtime-globals.js","sources":["runtime-globals.input.vx"],"sourcesContent":["const bytes = Uint8Array(7)\nconst scores = Map<string, number>([[\"Ada\", 3]])\nconst values = Array(1, 2)\nconst key = Symbol(\"key\")\nconsole.log(bytes.length, scores.get(\"Ada\"), values.length, typeof key)\n"],"names":[],"mappings":"AAAA;AACA;AACA;AACA;AACA"}

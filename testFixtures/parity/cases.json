@@ -48,5 +48,7 @@
   {"name": "control-ast", "args": ["ast", "control.input.vx"]},
   {"name": "control-build", "args": ["build", "control.input.vx", "--out", "control.js"], "setup": ["control.input.vx"], "files": {"control.js": "control.js.expected", "control.js.map": "control.map.expected"}, "timing": true},
   {"name": "control-run", "args": ["run", "control.input.vx"]},
+  {"name": "runtime-globals-build", "args": ["build", "runtime-globals.input.vx", "--out", "runtime-globals.js"], "setup": ["runtime-globals.input.vx"], "files": {"runtime-globals.js": "runtime-globals.js.expected", "runtime-globals.js.map": "runtime-globals.map.expected"}, "timing": true},
+  {"name": "initializer-capture", "args": ["run", "initializer-capture.input.vx"]},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
 ]

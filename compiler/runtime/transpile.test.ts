@@ -326,15 +326,6 @@ console.log(...kept)
     expect(result.code).toContain("let point = new Point(1);");
   });
 
-  it("emits constructor-only runtime globals with new when they are called", () => {
-    const source = "const bytes = Uint8Array(7)\nconsole.log(bytes.length)";
-
-    const result = transpile(source);
-
-    expect(result.errors).toEqual([]);
-    expect(result.code).toContain("const bytes = new Uint8Array(7);");
-  });
-
   it("emits constructor-only DOM globals with new when they are called", async () => {
     const dom = await ensureDomProgram();
     const result = transpile('const sound = Audio("sound.mp3")', {

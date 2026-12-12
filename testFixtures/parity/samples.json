@@ -1,5 +1,6 @@
 [
   "collections",
+  "commander",
   "d3",
   "date-fns",
   "defer",
@@ -9,6 +10,7 @@
   "json-text-import",
   "jsx-blocks",
   "kysely",
+  "map-constructor-call",
   "minimist",
   "moment",
   "preact",
@@ -19,6 +21,7 @@
   "rxjs",
   "tanstack-table",
   "trpc",
+  "typed-array-constructor",
   "viem",
   "virtual-dom",
   "vite",
