@@ -41,6 +41,20 @@ func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string 
 		if binding.TypeOnly {
 			continue
 		}
+		if overloads := e.analysis.ImportedOverloads[binding.BoundName()]; len(overloads) > 0 {
+			for _, overload := range overloads {
+				name := overload.Exported
+				if overload.Exported != overload.Local {
+					if commonJS {
+						name += ": " + overload.Local
+					} else {
+						name += " as " + overload.Local
+					}
+				}
+				names = append(names, name)
+			}
+			continue
+		}
 		if extensions := e.importedExtensions[binding.BoundName().Name]; len(extensions) > 0 {
 			for _, extension := range extensions {
 				names = append(names, extension.RuntimeName)

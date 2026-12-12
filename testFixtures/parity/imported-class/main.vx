@@ -1,0 +1,19 @@
+import { Vector, describe, size } from "./lib/vector.vx"
+
+func createState(value: number) {
+  return [() => value, (next: number) => { value = next }]
+}
+
+class Slider(var x: number)
+class Target(const property: Property<number>, const next: number)
+func Property<number>.operator[](next: number): Target => Target(this, next)
+
+const start = Vector(1i, 2i)
+const shifted = start.shift(dy: 4i, dx: 3i)
+const added = start + shifted
+var state by createState(1)
+state += 2
+state++
+const target = Slider(5)::x[9]
+target.property.value = target.next
+console.log(shifted.x, shifted.y, added.size(), Vector.origin.size(), describe(4i), describe("x"), state, target.property.value)

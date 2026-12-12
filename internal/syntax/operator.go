@@ -54,6 +54,10 @@ func mangleParameters(parameters []*Parameter) string {
 	return strings.Join(names, "$$")
 }
 
+func (f *Function) OverloadName(name string) string {
+	return name + "$$" + mangleParameters(f.Parameters)
+}
+
 func (f *Function) RuntimeName() string {
 	if f.ReceiverType == nil {
 		return f.Name.Name

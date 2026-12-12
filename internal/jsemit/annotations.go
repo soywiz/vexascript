@@ -55,3 +55,11 @@ func (e emitter) inlineCall(call *syntax.Call) (string, bool) {
 	}
 	return result, true
 }
+
+func (e emitter) functionName(function *syntax.Function) string {
+	name := e.analysis.OverloadedFunctions[function]
+	if name == "" {
+		name = function.RuntimeName()
+	}
+	return annotatedName(function, name)
+}

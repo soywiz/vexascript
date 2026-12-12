@@ -170,7 +170,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 			body = append(body, code)
 		}
 		if implicitExports {
-			for _, name := range runtimeExportNames(statement) {
+			for _, name := range e.runtimeExportNames(statement) {
 				implicit = append(implicit, name)
 				implicitValues = append(implicitValues, annotatedName(statement, name))
 			}
@@ -195,7 +195,7 @@ func (e emitter) assetLiteral(asset modulegraph.Asset) string {
 	return e.expression(program.Body[0].(*syntax.Variable).Initializer, 0)
 }
 
-func runtimeExportNames(node syntax.Node) []string {
+func (e emitter) runtimeExportNames(node syntax.Node) []string {
 	switch n := node.(type) {
 	case *syntax.Variable:
 		if n.Delegate != nil {
@@ -213,7 +213,7 @@ func runtimeExportNames(node syntax.Node) []string {
 		if n.Declared || n.MissingBody {
 			return nil
 		}
-		return []string{n.RuntimeName()}
+		return []string{e.functionName(n)}
 	case *syntax.Class:
 		if !n.Declared {
 			return []string{n.Name.Name}

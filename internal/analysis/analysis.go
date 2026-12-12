@@ -10,9 +10,11 @@ import (
 )
 
 type ImportedType struct {
-	Type     string
-	Function bool
-	Class    bool
+	Type      string
+	Function  bool
+	Class     bool
+	classInfo *classMembers
+	Overloads []Overload
 }
 
 type Options struct {
@@ -53,6 +55,10 @@ type Result struct {
 	OperatorCalls        map[*syntax.Binary]OperatorCall
 	IndexReads           map[*syntax.Member]Extension
 	IndexWrites          map[*syntax.Binary]Extension
+	OverloadedFunctions  map[*syntax.Function]string
+	OverloadedCalls      map[*syntax.Call]Overload
+	ImportedOverloads    map[*syntax.Identifier][]OverloadImport
+	overloads            map[*Binding][]Overload
 	GetterCalls          map[*syntax.Member]string
 	ExtensionCalls       map[*syntax.Call]ExtensionCall
 	ExportedExtensions   map[string][]Extension
@@ -142,6 +148,10 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		OperatorCalls:        make(map[*syntax.Binary]OperatorCall),
 		IndexReads:           make(map[*syntax.Member]Extension),
 		IndexWrites:          make(map[*syntax.Binary]Extension),
+		OverloadedFunctions:  make(map[*syntax.Function]string),
+		OverloadedCalls:      make(map[*syntax.Call]Overload),
+		ImportedOverloads:    make(map[*syntax.Identifier][]OverloadImport),
+		overloads:            make(map[*Binding][]Overload),
 		GetterCalls:          make(map[*syntax.Member]string),
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
 		ExportedExtensions:   make(map[string][]Extension),
@@ -206,7 +216,14 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 		}
 		for _, name := range names {
 			if symbol := r.Bindings[name]; symbol != nil {
-				result[name.Name] = ImportedType{symbol.Type, symbol.Kind == "function", symbol.Kind == "class"}
+				imported := ImportedType{
+					Type: symbol.Type, Function: symbol.Kind == "function", Class: symbol.Kind == "class",
+					Overloads: r.overloads[symbol],
+				}
+				if info, ok := r.classes[symbol.Type]; imported.Class && ok {
+					imported.classInfo = &info
+				}
+				result[name.Name] = imported
 			}
 		}
 	}
@@ -242,6 +259,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			}
 		}
 	}
+	r.declareOverloads(body, s)
 	for _, node := range body {
 		r.statement(declaration(node), s)
 	}
@@ -259,15 +277,23 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		for _, specifier := range node.Specifiers {
 			name := specifier.BoundName()
 			kind, valueType := "import", "any"
-			if imported, ok := r.imports[name.Name]; ok {
+			imported, found := r.imports[name.Name]
+			if found {
 				valueType = imported.Type
 				if imported.Function {
 					kind = "function"
 				} else if imported.Class {
 					kind = "class"
+					if info := imported.classInfo; info != nil && r.classes[imported.Type].Declaration == nil {
+						r.classes[imported.Type] = *info
+						r.registerClassOperators(info.Declaration)
+					}
 				}
 			}
-			r.bind(s, name, node, kind, valueType)
+			binding := r.bind(s, name, node, kind, valueType)
+			if len(imported.Overloads) > 0 {
+				r.bindOverloadImport(binding, imported.Overloads)
+			}
 		}
 	case *syntax.Label:
 		r.statement(node.Body, s)
@@ -615,8 +641,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.expression(arg, s)
 		}
 	case *syntax.PropertyReference:
-		r.expression(node.Object, s)
-		valueType = "object"
+		owner := r.expression(node.Object, s)
+		target := "any"
+		if member := r.member(owner, node.Property.Name); member != nil {
+			target = member.Type
+		}
+		valueType = "Property<" + target + ">"
 	case *syntax.Member:
 		if object, ok := node.Object.(*syntax.Identifier); ok && object.Name == "import" && !node.Computed {
 			if property, ok := node.Property.(*syntax.Identifier); ok && property.Name == "meta" {
@@ -641,7 +671,11 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				valueType = strings.TrimSuffix(of, "[]")
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
-			if member := r.member(of, name.Name); member != nil {
+			if propertyType, property := strings.CutPrefix(of, "Property<"); property && name.Name == "value" {
+				valueType = strings.TrimSuffix(propertyType, ">")
+			} else if property && name.Name == "name" {
+				valueType = "string"
+			} else if member := r.member(of, name.Name); member != nil {
 				r.Bindings[name] = member
 				valueType = member.Type
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok && extension.Getter {

@@ -29,6 +29,8 @@ func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bo
 	original := receiver
 	if strings.HasSuffix(receiver, "[]") {
 		receiver = "Array"
+	} else if base, _, generic := strings.Cut(receiver, "<"); generic {
+		receiver = base
 	}
 	for checked := 0; checked <= len(r.classes) && receiver != ""; checked++ {
 		for _, extension := range r.extensions[receiver+"."+name] {

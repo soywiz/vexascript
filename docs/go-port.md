@@ -71,3 +71,5 @@ The Go compiler resolves named constructors from installed package declarations,
 Shared fixtures cover annotation declarations, `@JsName` and `@JsInline` for local bindings, class init blocks, function expressions, named arguments for local callables, and receiver chains. The native compiler produces the same syntax tree and JavaScript for the fixture.
 
 The Go compiler parses labeled statements and jumps, comma-separated loop updates, and computed indexes with multiple arguments. Shared fixtures verify index getter and setter overloads, including rest parameters, and the execution order of labeled loops.
+
+The Go compiler preserves local class member types across imports, selects overloads for functions with multiple VexaScript implementations, and emits tuple delegates returned directly by local functions. The shared module fixture exercises overloaded imports, imported class operators and static members, tuple updates, and indexed extension calls on property references.

@@ -13,7 +13,7 @@ func (e emitter) namespace(node *syntax.Namespace) string {
 	for _, child := range node.Body.Body {
 		if export, ok := child.(*syntax.Export); ok {
 			lines = append(lines, e.statement(export.Declaration))
-			for _, exported := range runtimeExportNames(export.Declaration) {
+			for _, exported := range e.runtimeExportNames(export.Declaration) {
 				lines = append(lines, node.Names[len(node.Names)-1].Name+"."+exported+" = "+exported+";")
 			}
 		} else {

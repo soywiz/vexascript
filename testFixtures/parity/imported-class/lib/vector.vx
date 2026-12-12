@@ -1,0 +1,11 @@
+export class Vector {
+  constructor(public readonly x: int, public readonly y: int) {}
+  static origin = Vector(0i, 0i)
+
+  shift(dx: int, dy: int): Vector => Vector(x + dx, y + dy)
+  operator+(other: Vector): Vector => Vector(x + other.x, y + other.y)
+}
+
+export func Vector.size(): int => x + y
+export func describe(value: int): string => `int:${value}`
+export func describe(value: string): string => `string:${value}`

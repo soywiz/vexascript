@@ -24,6 +24,10 @@ func (delegate variableDelegate) read() string {
 	switch delegate.kind {
 	case analysis.FunctionDelegate:
 		return delegate.name + "()"
+	case analysis.ValueTupleDelegate:
+		return delegate.name + "[0]"
+	case analysis.FunctionTupleDelegate:
+		return delegate.name + "[0]()"
 	default:
 		return delegate.name + ".value"
 	}
@@ -33,6 +37,8 @@ func (delegate variableDelegate) write(value string) string {
 	switch delegate.kind {
 	case analysis.FunctionDelegate:
 		return delegate.name + "(" + value + ")"
+	case analysis.ValueTupleDelegate, analysis.FunctionTupleDelegate:
+		return delegate.name + "[1](" + value + ")"
 	default:
 		return delegate.name + ".value = " + value
 	}

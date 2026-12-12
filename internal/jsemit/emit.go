@@ -388,6 +388,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			}
 		}
 		call := e.expression(n.Callee, 15)
+		if overload, ok := e.analysis.OverloadedCalls[n]; ok {
+			call = overload.RuntimeName
+		}
 		if e.constructors[n] {
 			call = "new " + call
 		}
@@ -567,7 +570,7 @@ func (e emitter) statement(node syntax.Node) string {
 		if n.Generator {
 			keyword += "*"
 		}
-		return prefix + keyword + " " + annotatedName(n, n.RuntimeName()) + "(" + parameters + ") " + e.statement(n.Body)
+		return prefix + keyword + " " + e.functionName(n) + "(" + parameters + ") " + e.statement(n.Body)
 	case *syntax.Export:
 		return e.exportCode(n)
 	case *syntax.Block:
