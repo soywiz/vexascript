@@ -1,0 +1,97 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "main.vx";
+  const __dirname = ".";
+  class Vec2 {
+  constructor(x, y) { this.x = x; this.y = y; }
+  }
+  class View {
+  constructor(x, y) { this.x = x; this.y = y; }
+  }
+  const View$$point = ($this) => {
+  return new Vec2($this.x, $this.y);
+  };
+  const View$$point$set = ($this, newValue) => {
+  $this.x = newValue.x;
+  $this.y = newValue.y;
+  };
+  const View$$position = ($this) => {
+  return $this.x;
+  };
+  const View$$position$set = ($this, value) => {
+  $this.x = value;
+  };
+  const view = new View(1, 2);
+  const point = View$$point(view);
+  View$$point$set(view, new Vec2(3, 4));
+  View$$position$set(view, 5);
+  console.log(point.x, View$$point(view).x, View$$point(view).y, View$$position(view));
+  exports.Vec2 = Vec2;
+  exports.View = View;
+  exports.View$$point = View$$point;
+  exports.View$$point$set = View$$point$set;
+  exports.View$$position = View$$position;
+  exports.View$$position$set = View$$position$set;
+  exports.view = view;
+  exports.point = point;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_Vec2 = __vexaEntry["Vec2"];
+const __vexa_export_View = __vexaEntry["View"];
+const __vexa_export_View$$point = __vexaEntry["View$$point"];
+const __vexa_export_View$$point$set = __vexaEntry["View$$point$set"];
+const __vexa_export_View$$position = __vexaEntry["View$$position"];
+const __vexa_export_View$$position$set = __vexaEntry["View$$position$set"];
+const __vexa_export_view = __vexaEntry["view"];
+const __vexa_export_point = __vexaEntry["point"];
+export { __vexa_export_Vec2 as Vec2, __vexa_export_View as View, __vexa_export_View$$point as View$$point, __vexa_export_View$$point$set as View$$point$set, __vexa_export_View$$position as View$$position, __vexa_export_View$$position$set as View$$position$set, __vexa_export_view as view, __vexa_export_point as point };

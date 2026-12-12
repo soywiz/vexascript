@@ -285,6 +285,19 @@
   {"name": "constructor-arguments-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "extension-accessors-ast", "args": ["ast", "main.vx"], "setup": [
+    {"source": "extension-accessors/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "extension-accessors-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "extension-accessors/main.vx", "destination": "main.vx"}
+  ], "files": {"checked.mjs": "extension-accessors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "extension-accessors-bundle.run.expected"}},
+  {"name": "extension-accessors-imported", "args": ["bundle", "imported.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "extension-accessors/main.vx", "destination": "main.vx"},
+    {"source": "extension-accessors/imported.vx", "destination": "imported.vx"}
+  ], "files": {"checked.mjs": "extension-accessors-imported.output.expected"}, "execute": {"file": "checked.mjs", "expected": "extension-accessors-imported.run.expected"}},
+  {"name": "extension-accessors-error", "args": ["bundle", "unknown.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "extension-accessors/unknown.vx", "destination": "unknown.vx"}
+  ], "exitCode": 1},
   {"name": "ordering-diagnostics-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "ordering-diagnostics/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "ordering-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ordering-diagnostics-bundle.run.expected"}},

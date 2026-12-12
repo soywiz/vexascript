@@ -294,6 +294,7 @@ type Variable struct {
 	Initializer           Node                `json:"initializer,omitempty"`
 	Declarations          variableDeclarators `json:"declarations,omitempty"`
 	Unchecked             bool                `json:"uncheckedInitialization,omitempty"`
+	Accessors             []*Method           `json:"accessors,omitempty"`
 }
 
 type Parameter struct {

@@ -1,0 +1,477 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Vec2"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "x"
+          }
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "y"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "View"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "var",
+          "name": {
+            "kind": 8,
+            "name": "x"
+          }
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "var",
+          "name": {
+            "kind": 8,
+            "name": "y"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "point"
+      },
+      "receiverType": {
+        "kind": 8,
+        "name": "View"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Vec2"
+      },
+      "accessors": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "point"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "Vec2"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 27,
+                  "callee": {
+                    "kind": 8,
+                    "name": "Vec2"
+                  },
+                  "args": [
+                    {
+                      "kind": 8,
+                      "name": "x"
+                    },
+                    {
+                      "kind": 8,
+                      "name": "y"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "point"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "Vec2"
+              },
+              "name": {
+                "kind": 8,
+                "name": "newValue"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "x"
+                  },
+                  "right": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "newValue"
+                    },
+                    "property": {
+                      "kind": 8,
+                      "name": "x"
+                    },
+                    "computed": false
+                  }
+                }
+              },
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "y"
+                  },
+                  "right": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "newValue"
+                    },
+                    "property": {
+                      "kind": 8,
+                      "name": "y"
+                    },
+                    "computed": false
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "set"
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "position"
+      },
+      "receiverType": {
+        "kind": 8,
+        "name": "View"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "number"
+      },
+      "accessors": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "position"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "number"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 8,
+                  "name": "x"
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "position"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "number"
+              },
+              "name": {
+                "kind": 8,
+                "name": "value"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "x"
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "value"
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "set"
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "view"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "View"
+        },
+        "args": [
+          {
+            "kind": 0,
+            "value": 1
+          },
+          {
+            "kind": 0,
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "point"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Vec2"
+      },
+      "initializer": {
+        "kind": 25,
+        "object": {
+          "kind": 8,
+          "name": "view"
+        },
+        "property": {
+          "kind": 8,
+          "name": "point"
+        },
+        "computed": false
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "view"
+          },
+          "property": {
+            "kind": 8,
+            "name": "point"
+          },
+          "computed": false
+        },
+        "right": {
+          "kind": 27,
+          "callee": {
+            "kind": 8,
+            "name": "Vec2"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 3
+            },
+            {
+              "kind": 0,
+              "value": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "view"
+          },
+          "property": {
+            "kind": 8,
+            "name": "position"
+          },
+          "computed": false
+        },
+        "right": {
+          "kind": 0,
+          "value": 5
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "point"
+            },
+            "property": {
+              "kind": 8,
+              "name": "x"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "view"
+              },
+              "property": {
+                "kind": 8,
+                "name": "point"
+              },
+              "computed": false
+            },
+            "property": {
+              "kind": 8,
+              "name": "x"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "view"
+              },
+              "property": {
+                "kind": 8,
+                "name": "point"
+              },
+              "computed": false
+            },
+            "property": {
+              "kind": 8,
+              "name": "y"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "view"
+            },
+            "property": {
+              "kind": 8,
+              "name": "position"
+            },
+            "computed": false
+          }
+        ]
+      }
+    }
+  ]
+}

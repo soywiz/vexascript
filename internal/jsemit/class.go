@@ -152,6 +152,12 @@ func (e emitter) primaryConstructor(node *syntax.Class, init []string) string {
 
 	body = append(body, init...)
 	start := "constructor(" + strings.Join(parameters, ", ") + ") {"
+	if e.reemitStaticDependency {
+		if len(body) == 0 {
+			return start + "}"
+		}
+		return start + "\n" + strings.Join(body, "\n") + "\n}"
+	}
 	if len(body) == 0 {
 		return start + " }"
 	}

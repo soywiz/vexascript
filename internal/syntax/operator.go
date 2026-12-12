@@ -73,6 +73,10 @@ func (v *Variable) GetterRuntimeName() string {
 	return mangle(v.ReceiverType.Name) + "$$" + v.Name.(*Identifier).Name
 }
 
+func (v *Variable) SetterRuntimeName() string {
+	return v.GetterRuntimeName() + "$set"
+}
+
 func (p *parser) overloadedName(name *Identifier) (*Identifier, string) {
 	if name.Name != "operator" || p.peek().Kind != lexer.Symbol {
 		return name, ""

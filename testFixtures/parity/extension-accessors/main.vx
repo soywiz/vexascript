@@ -1,0 +1,15 @@
+class Vec2(val x: number, val y: number)
+class View(var x: number, var y: number)
+var View.point: Vec2 {
+  get => Vec2(x, y)
+  set { x = newValue.x; y = newValue.y }
+}
+var View.position: number {
+  get { return x }
+  set(value: number) { x = value }
+}
+val view = View(1, 2)
+val point: Vec2 = view.point
+view.point = Vec2(3, 4)
+view.position = 5
+console.log(point.x, view.point.x, view.point.y, view.position)

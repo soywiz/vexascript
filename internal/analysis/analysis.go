@@ -76,6 +76,7 @@ type Result struct {
 	ImportedOverloads    map[*syntax.Identifier][]OverloadImport
 	overloads            map[*Binding][]Overload
 	GetterCalls          map[*syntax.Member]string
+	PropertyWrites       map[*syntax.Binary]string
 	ExtensionCalls       map[*syntax.Call]ExtensionCall
 	ExportedExtensions   map[string][]Extension
 	extensions           map[string][]Extension
@@ -150,6 +151,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		ImportedOverloads:    make(map[*syntax.Identifier][]OverloadImport),
 		overloads:            make(map[*Binding][]Overload),
 		GetterCalls:          make(map[*syntax.Member]string),
+		PropertyWrites:       make(map[*syntax.Binary]string),
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
 		ExportedExtensions:   make(map[string][]Extension),
 		extensions:           make(map[string][]Extension),
@@ -341,10 +343,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			return
 		}
 		if node.ReceiverType != nil {
-			receiver := node.ReceiverType.Name
-			result := r.expression(node.Initializer, r.extensionScope(receiver, s))
-			r.installExtension(Extension{Name: node.Name.(*syntax.Identifier).Name, Receiver: receiver,
-				RuntimeName: node.GetterRuntimeName(), Argument: "any", Type: typeName(node.TypeAnnotation, result), Getter: true}, true)
+			r.analyzeExtensionProperty(node, s)
 			return
 		}
 		if node.Delegate != nil {
@@ -718,6 +717,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		if member, ok := node.Left.(*syntax.Member); ok && member.Computed && !member.Optional && node.Operator == "=" {
 			if setter, found := r.lookupExtension(r.Types[member.Object], "operator[]=", right); found {
 				r.IndexWrites[node] = setter
+			}
+		}
+		if member, ok := node.Left.(*syntax.Member); ok && !member.Computed && !member.Optional && node.Operator == "=" {
+			if name, ok := member.Property.(*syntax.Identifier); ok {
+				if extension, known := r.lookupExtension(r.Types[member.Object], name.Name, "any"); known && extension.Setter != "" {
+					r.PropertyWrites[node] = extension.Setter
+				}
 			}
 		}
 		if operator, ok := r.operator(node, left, right); ok {

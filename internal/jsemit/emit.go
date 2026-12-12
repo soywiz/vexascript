@@ -12,31 +12,31 @@ import (
 )
 
 type emitter struct {
-	analysis                 *analysis.Result
-	chainReceiver            syntax.Node
-	chainReplacement         string
-	bundled                  bool
-	compactEnumWrapper       bool
-	omitAssertionParentheses bool
-	types                    map[syntax.Node]string
-	generated                *int
-	options                  Options
-	constructors             map[*syntax.Call]bool
-	autoAwaited              map[syntax.Node]bool
-	receiverNames            map[*syntax.Identifier]string
-	enumReferences           map[*syntax.Identifier]string
-	enums                    map[string]*syntax.Enum
-	bindings                 map[*syntax.Identifier]*analysis.Binding
-	delegates                map[*syntax.Variable]analysis.DelegateKind
-	extensionReferences      map[*syntax.Identifier]string
-	operators                map[*syntax.Binary]analysis.OperatorCall
-	getters                  map[*syntax.Member]string
-	extensionCalls           map[*syntax.Call]analysis.ExtensionCall
-	importedExtensions       map[string][]analysis.Extension
-	receiverParameters       map[*syntax.Arrow][]string
-	receiverLabels           map[*syntax.ReceiverLabel]string
-	control                  *controlEmission
-	controlValues            map[syntax.Node]controlValue
+	analysis               *analysis.Result
+	chainReceiver          syntax.Node
+	chainReplacement       string
+	bundled                bool
+	compactEnumWrapper     bool
+	reemitStaticDependency bool
+	types                  map[syntax.Node]string
+	generated              *int
+	options                Options
+	constructors           map[*syntax.Call]bool
+	autoAwaited            map[syntax.Node]bool
+	receiverNames          map[*syntax.Identifier]string
+	enumReferences         map[*syntax.Identifier]string
+	enums                  map[string]*syntax.Enum
+	bindings               map[*syntax.Identifier]*analysis.Binding
+	delegates              map[*syntax.Variable]analysis.DelegateKind
+	extensionReferences    map[*syntax.Identifier]string
+	operators              map[*syntax.Binary]analysis.OperatorCall
+	getters                map[*syntax.Member]string
+	extensionCalls         map[*syntax.Call]analysis.ExtensionCall
+	importedExtensions     map[string][]analysis.Extension
+	receiverParameters     map[*syntax.Arrow][]string
+	receiverLabels         map[*syntax.ReceiverLabel]string
+	control                *controlEmission
+	controlValues          map[syntax.Node]controlValue
 }
 
 func newEmitter(result *analysis.Result, options Options) emitter {
@@ -241,13 +241,13 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		return "..." + e.expression(n.Argument, 0)
 	case *syntax.Assertion:
 		text := e.expression(n.Expression, parent)
-		if e.omitAssertionParentheses {
+		if e.reemitStaticDependency {
 			return text
 		}
 		return wrap(text, syntax.Precedence("<"), parent)
 	case *syntax.NonNull:
 		text := e.expression(n.Expression, parent)
-		if e.omitAssertionParentheses {
+		if e.reemitStaticDependency {
 			return text
 		}
 		return wrap(text, 14, parent)
@@ -437,6 +437,10 @@ func wrap(code string, precedence, parent int) string {
 }
 
 func (e emitter) binary(node *syntax.Binary, parent int) string {
+	if setter := e.analysis.PropertyWrites[node]; setter != "" {
+		member := node.Left.(*syntax.Member)
+		return setter + "(" + e.expression(member.Object, 15) + ", " + e.expression(node.Right, syntax.Precedence("=")) + ")"
+	}
 	if setter, ok := e.analysis.IndexWrites[node]; ok {
 		member := node.Left.(*syntax.Member)
 		return e.indexCall(member.Object, append([]syntax.Node{node.Right}, member.Indices()...), setter)
@@ -569,7 +573,7 @@ func (e emitter) statement(node syntax.Node) string {
 			return ""
 		}
 		if n.ReceiverType != nil {
-			return "const " + n.GetterRuntimeName() + " = ($this) => " + e.expression(n.Initializer, 0) + ";"
+			return e.extensionProperty(n)
 		}
 		return e.variableStatement(n)
 	case *syntax.Function:
@@ -682,4 +686,27 @@ func (e emitter) statement(node syntax.Node) string {
 		}
 	}
 	panic(fmt.Sprintf("cannot emit statement %T", node))
+}
+
+func (e emitter) extensionProperty(property *syntax.Variable) string {
+	if len(property.Accessors) == 0 {
+		return "const " + property.GetterRuntimeName() + " = ($this) => " + e.expression(property.Initializer, 0) + ";"
+	}
+	var getter, setter *syntax.Method
+	for _, accessor := range property.Accessors {
+		if accessor.Accessor == "get" && getter == nil {
+			getter = accessor
+		} else if accessor.Accessor == "set" && setter == nil {
+			setter = accessor
+		}
+	}
+	var statements []string
+	if getter != nil {
+		statements = append(statements, "const "+property.GetterRuntimeName()+" = ($this) => "+e.block(getter.Body.Body)+";")
+	}
+	if setter != nil {
+		statements = append(statements, "const "+property.SetterRuntimeName()+" = ($this, "+e.parameters(setter.Parameters)+") => "+
+			e.block(setter.Body.Body)+";")
+	}
+	return strings.Join(statements, "\n")
 }

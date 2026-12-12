@@ -322,6 +322,9 @@ func (p *parser) variable(start lexer.Position, declared bool) *Variable {
 	statement.ReceiverType = receiver
 	statement.ReceiverTypeArguments = arguments
 	statement.TypeParameters = parameters
+	if receiver != nil && statement.Initializer == nil && statement.Delegate == nil && p.is("{") {
+		statement.Accessors = p.extensionPropertyAccessors(name.(*Identifier), statement.TypeAnnotation)
+	}
 	if receiver == nil && p.is(",") {
 		statement.Declarations = []*Variable{first}
 		for p.take(",") {

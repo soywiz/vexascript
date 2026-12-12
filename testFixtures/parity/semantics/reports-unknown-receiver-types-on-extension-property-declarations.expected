@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Unknown type 'View2'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 1,
+    "column": 4
+  }
+]

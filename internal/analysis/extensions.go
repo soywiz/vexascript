@@ -1,6 +1,8 @@
 package analysis
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -14,6 +16,7 @@ type Extension struct {
 	Type        string
 	Instance    bool
 	Getter      bool
+	Setter      string
 	Callback    bool
 	Visible     bool
 	Generic     bool
@@ -60,6 +63,47 @@ func (r *Result) installExtension(ext Extension, exported bool) {
 	if exported {
 		r.ExportedExtensions[ext.Name] = append(r.ExportedExtensions[ext.Name], ext)
 	}
+}
+
+func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *scope) {
+	receiver := property.ReceiverType.Name
+	if len(property.Accessors) > 0 && !r.knownExtensionReceiver(property, parent) {
+		r.addIssue(property.ReceiverType, "MYL2003",
+			"Unknown type '%s'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter", receiver)
+	}
+	local := r.extensionScope(receiver, parent)
+	extension := Extension{
+		Name: property.Name.(*syntax.Identifier).Name, Receiver: receiver, RuntimeName: property.GetterRuntimeName(),
+		Argument: "any", Type: typeName(property.TypeAnnotation, "any"), Getter: len(property.Accessors) == 0,
+	}
+	if property.Initializer != nil {
+		extension.Type = typeName(property.TypeAnnotation, r.expression(property.Initializer, local))
+	}
+	for _, accessor := range property.Accessors {
+		if accessor.Accessor == "get" {
+			extension.Getter = true
+		} else {
+			extension.Setter = property.SetterRuntimeName()
+		}
+		accessorScope := r.parameterScope(accessor.Parameters, local)
+		r.callableBody(accessor.Body, accessor.Name, accessor.ReturnType, accessorScope, false, false, false)
+	}
+	r.installExtension(extension, true)
+}
+
+func (r *Result) knownExtensionReceiver(property *syntax.Variable, scope *scope) bool {
+	name := property.ReceiverType.Name
+	if !typeIdentifier(name) || primitiveType(name) != "" || scope.lookup(name) != nil || r.Interface(name) != nil {
+		return true
+	}
+	for current := scope; current != nil; current = current.parent {
+		if _, declared := current.aliasAt(name); declared {
+			return true
+		}
+	}
+	return slices.ContainsFunc(property.TypeParameters, func(parameter *syntax.TypeParameter) bool {
+		return parameter.Name.Name == name
+	})
 }
 
 func (r *Result) registerFunctionExtension(node *syntax.Function) {
@@ -133,6 +177,24 @@ func (r *Result) extensionScope(receiver string, parent *scope) *scope {
 	if receiver == "Array" {
 		local.names["length"] = &Binding{Type: "number", Kind: "extensionMember"}
 	}
+	if r.Interface(receiver) != nil {
+		if shape, ok := (typeMember{name: receiver, scope: parent}).record(make(map[aliasReference]bool)); ok {
+			for _, field := range shape.fields {
+				member := field.readType()
+				local.names[field.name] = &Binding{Type: member.resolvedName(make(map[aliasReference]bool)), Kind: "extensionMember", member: member}
+			}
+		}
+		for _, name := range slices.Sorted(maps.Keys(r.classes)) {
+			if r.classImplementsReceiver(name, receiver) {
+				r.bindExtensionClassMembers(local, name)
+			}
+		}
+	}
+	r.bindExtensionClassMembers(local, receiver)
+	return local
+}
+
+func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 	for checked := 0; checked < len(r.classes) && receiver != ""; checked++ {
 		class := r.classes[receiver]
 		for key, binding := range class.Members {
@@ -144,5 +206,41 @@ func (r *Result) extensionScope(receiver string, parent *scope) *scope {
 		}
 		receiver = class.Parent
 	}
-	return local
+}
+
+func (r *Result) classImplementsReceiver(name, receiver string) bool {
+	for checked := 0; checked < len(r.classes) && name != ""; checked++ {
+		class := r.classes[name]
+		if declaration := class.Declaration; declaration != nil {
+			for _, implemented := range declaration.ImplementsTypes {
+				if r.interfaceExtendsReceiver(implemented.Name, receiver, make(map[string]bool)) {
+					return true
+				}
+			}
+		}
+		if r.interfaceExtendsReceiver(class.Parent, receiver, make(map[string]bool)) {
+			return true
+		}
+		name = class.Parent
+	}
+	return false
+}
+
+func (r *Result) interfaceExtendsReceiver(name, receiver string, seen map[string]bool) bool {
+	base, _ := typeReference(name)
+	if base == receiver {
+		return true
+	}
+	if seen[base] {
+		return false
+	}
+	seen[base] = true
+	if declaration := r.Interface(base); declaration != nil {
+		for _, parent := range declaration.ExtendsTypes {
+			if r.interfaceExtendsReceiver(parent.Name, receiver, seen) {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -141,7 +141,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	}
 	e := newEmitter(result, options)
 	e.bundled = true
-	e.omitAssertionParentheses = module.Static && !entry
+	e.reemitStaticDependency = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
 	e.compactEnumWrapper = implicitExports && !entry
@@ -206,7 +206,13 @@ func (e emitter) runtimeExportNames(node syntax.Node) []string {
 			return nil
 		}
 		if n.ReceiverType != nil {
-			return []string{n.GetterRuntimeName()}
+			names := []string{n.GetterRuntimeName()}
+			for _, accessor := range n.Accessors {
+				if accessor.Accessor == "set" {
+					return append(names, n.SetterRuntimeName())
+				}
+			}
+			return names
 		}
 		var names []string
 		for _, declarator := range n.Declarators() {

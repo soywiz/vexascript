@@ -3597,34 +3597,15 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("checks extension properties declared with accessor blocks", () => {
-    const source = dedent`
-      class Vec2(val x: number, val y: number)
-      class View(var x: number, var y: number)
-      var View.point: Vec2 {
-        get => Vec2(x, y)
-        set { x = newValue.x; y = newValue.y }
-      }
-      val view = View(1, 2)
-      val point: Vec2 = view.point
-      view.point = Vec2(3, 4)
-    `;
+  it("checks extension properties declared with accessor blocks", async () => {
+    const source = await readSemanticFixtureSource("checks-extension-properties-declared-with-accessor-blocks");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("allows interface receiver accessors to see members inherited from implementing classes", () => {
-    const source = dedent`
-      class Vec2(val x: number, val y: number)
-      interface View {}
-      class Container(var x: number, var y: number)
-      class Sprite extends Container implements View
-      var View.point: Vec2 {
-        get => Vec2(x, y)
-        set { x = newValue.x; y = newValue.y }
-      }
-    `;
+  it("allows interface receiver accessors to see members inherited from implementing classes", async () => {
+    const source = await readSemanticFixtureSource("allows-interface-receiver-accessors-to-see-members-inherited-from-implementing-classes");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -3633,13 +3614,8 @@ let bad = "Ada" satisfies number
     expect(messages).not.toContain("Undefined variable 'y'");
   });
 
-  it("reports unknown receiver types on extension property declarations", () => {
-    const source = dedent`
-      class Vec2(val x: number, val y: number)
-      var View2.point: Vec2 {
-        get => Vec2(x, y)
-      }
-    `;
+  it("reports unknown receiver types on extension property declarations", async () => {
+    const source = await readSemanticFixtureSource("reports-unknown-receiver-types-on-extension-property-declarations");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toContain(
