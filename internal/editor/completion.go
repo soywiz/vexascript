@@ -11,15 +11,17 @@ import (
 )
 
 type CompletionItem struct {
-	Label            string             `json:"label"`
-	Kind             int                `json:"kind"`
-	Detail           string             `json:"detail"`
-	SortText         string             `json:"sortText,omitempty"`
-	FilterText       string             `json:"filterText,omitempty"`
-	InsertText       string             `json:"insertText,omitempty"`
-	InsertTextFormat int                `json:"insertTextFormat,omitempty"`
-	Command          *CompletionCommand `json:"command,omitempty"`
-	TextEdit         *Edit              `json:"textEdit,omitempty"`
+	Label               string             `json:"label"`
+	Kind                int                `json:"kind"`
+	Detail              string             `json:"detail"`
+	SortText            string             `json:"sortText,omitempty"`
+	FilterText          string             `json:"filterText,omitempty"`
+	InsertText          string             `json:"insertText,omitempty"`
+	InsertTextFormat    int                `json:"insertTextFormat,omitempty"`
+	Command             *CompletionCommand `json:"command,omitempty"`
+	TextEdit            *Edit              `json:"textEdit,omitempty"`
+	Documentation       string             `json:"documentation,omitempty"`
+	AdditionalTextEdits []Edit             `json:"additionalTextEdits,omitempty"`
 }
 
 type CompletionCommand struct {
@@ -38,7 +40,7 @@ var keywordCompletions = sync.OnceValue(func() []CompletionItem {
 	return items
 })
 
-func (d *Document) Completions(position Position, trigger string) []CompletionItem {
+func (w Workspace) Completions(d *Document, position Position, trigger string) []CompletionItem {
 	if d == nil {
 		return keywordCompletions()
 	}
@@ -55,7 +57,12 @@ func (d *Document) Completions(position Position, trigger string) []CompletionIt
 	if len(items) == 0 && d.Program == nil {
 		return keywordCompletions()
 	}
-	return items
+	offset := byteOffset(d.Source, position)
+	start := completionPrefixStart(d.Source, offset)
+	if len(items) > 0 || start > 0 && d.Source[start-1] == '.' || trigger == "," || trigger == " " {
+		return items
+	}
+	return w.visibleCompletions(d, position, symbolPrefix.FindString(d.Source[start:offset]), offset)
 }
 
 func (d *Document) CompleteMembers(position Position) []CompletionItem {
@@ -64,10 +71,7 @@ func (d *Document) CompleteMembers(position Position) []CompletionItem {
 		return results
 	}
 	offset := byteOffset(d.Source, position)
-	start := offset
-	for start > 0 && identifierPart(d.Source[start-1]) {
-		start--
-	}
+	start := completionPrefixStart(d.Source, offset)
 	if start == 0 || d.Source[start-1] != '.' {
 		return results
 	}
@@ -98,6 +102,14 @@ func (d *Document) CompleteMembers(position Position) []CompletionItem {
 		}
 	}
 	return results
+}
+
+func completionPrefixStart(source string, offset int) int {
+	start := offset
+	for start > 0 && identifierPart(source[start-1]) {
+		start--
+	}
+	return start
 }
 
 func identifierPart(character byte) bool {

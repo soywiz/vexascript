@@ -62,6 +62,7 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 	if body == nil {
 		return
 	}
+	r.trackScope(body, local)
 	r.statements(body.Body, local)
 	if local.returns.required() && !statementsExit(body.Body, false) {
 		r.addIssue(name, "MYL2013", "Not all code paths return a value")

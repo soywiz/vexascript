@@ -3,6 +3,7 @@ package editor
 import (
 	"cmp"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -22,6 +23,7 @@ var importableDiagnostics = []*regexp.Regexp{
 type importCandidate struct {
 	name      string
 	path      string
+	kind      int
 	typeOnly  bool
 	preferred bool
 }
@@ -34,16 +36,7 @@ func (w Workspace) AutoImportActions(doc *Document, diagnostics []string) []Code
 	if !ok {
 		return nil
 	}
-	imported := make(map[string]bool)
-	paths := make(map[string]bool)
-	for _, statement := range doc.Program.Body {
-		if declaration, ok := statement.(*syntax.Import); ok {
-			paths[declaration.Path()] = true
-			for _, binding := range declaration.Specifiers {
-				imported[binding.Imported.Name] = true
-			}
-		}
-	}
+	imported, paths := doc.importedNamesAndPaths()
 	var names []string
 	requested := make(map[string]bool)
 	for _, diagnostic := range diagnostics {
@@ -61,7 +54,7 @@ func (w Workspace) AutoImportActions(doc *Document, diagnostics []string) []Code
 	if len(names) == 0 {
 		return nil
 	}
-	candidates := w.importCandidates(path, paths, requested)
+	candidates := w.importCandidates(path, paths, func(name string) bool { return requested[name] })
 	var actions []CodeAction
 	for _, name := range names {
 		for _, candidate := range candidates[name] {
@@ -72,7 +65,21 @@ func (w Workspace) AutoImportActions(doc *Document, diagnostics []string) []Code
 	return actions
 }
 
-func (w Workspace) importCandidates(path string, imported, requested map[string]bool) map[string][]importCandidate {
+func (d *Document) importedNamesAndPaths() (map[string]bool, map[string]bool) {
+	imported := make(map[string]bool)
+	paths := make(map[string]bool)
+	for _, statement := range d.Program.Body {
+		if declaration, ok := statement.(*syntax.Import); ok {
+			paths[declaration.Path()] = true
+			for _, binding := range declaration.Specifiers {
+				imported[binding.Imported.Name] = true
+			}
+		}
+	}
+	return imported, paths
+}
+
+func (w Workspace) importCandidates(path string, imported map[string]bool, matches func(string) bool) map[string][]importCandidate {
 	root := filepath.Dir(path)
 	roots := w.Roots
 	if len(roots) == 0 && root != filepath.Dir(root) {
@@ -95,7 +102,7 @@ func (w Workspace) importCandidates(path string, imported, requested map[string]
 			continue
 		}
 		seen[target] = true
-		module := w.document(target)
+		module := w.importDocument(target)
 		if module == nil || module.Program == nil {
 			continue
 		}
@@ -111,11 +118,11 @@ func (w Workspace) importCandidates(path string, imported, requested map[string]
 			}
 		}
 		for _, symbol := range module.Symbols() {
-			if requested[symbol.Name] && !slices.ContainsFunc(candidates[symbol.Name], func(candidate importCandidate) bool {
+			if matches(symbol.Name) && !slices.ContainsFunc(candidates[symbol.Name], func(candidate importCandidate) bool {
 				return candidate.path == importPath
 			}) {
 				candidates[symbol.Name] = append(candidates[symbol.Name], importCandidate{
-					name: symbol.Name, path: importPath, typeOnly: symbol.Kind == 11, preferred: imported[importPath],
+					name: symbol.Name, path: importPath, kind: symbol.Kind, typeOnly: symbol.Kind == 11, preferred: imported[importPath],
 				})
 			}
 		}
@@ -132,6 +139,22 @@ func (w Workspace) importCandidates(path string, imported, requested map[string]
 		})
 	}
 	return candidates
+}
+
+func (w Workspace) importDocument(path string) *Document {
+	uri := URI(path)
+	if w.OpenDocument != nil {
+		if document := w.OpenDocument(uri); document != nil {
+			return document
+		}
+	}
+	source, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	doc := &Document{URI: uri, Source: string(source)}
+	doc.Program, doc.ParseError = syntax.Parse(doc.Source, doc.lexerOptions())
+	return doc
 }
 
 func (d *Document) importEdit(candidate importCandidate) Edit {

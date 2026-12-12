@@ -90,6 +90,12 @@
   {"name": "lsp-completion-keywords", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-keywords.input", "setup": []},
   {"name": "lsp-completion-annotations", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-annotations.input", "setup": []},
   {"name": "lsp-jsx-completion", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-jsx-completion.input", "setup": []},
+  {"name": "lsp-visible-completion", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-visible-completion.input", "setup": []},
+  {"name": "lsp-auto-import-completion", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-auto-import-completion.input", "setup": [
+    {"source": "auto-import-completion/first.vx", "destination": "first.vx"},
+    {"source": "auto-import-completion/second.vx", "destination": "second.vx"},
+    {"source": "auto-import-completion/types.vx", "destination": "types.vx"}
+  ]},
   {"name": "lsp-instance-guards", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-instance-guards.input", "setup": []},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},

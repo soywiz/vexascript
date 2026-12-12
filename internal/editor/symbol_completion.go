@@ -1,0 +1,231 @@
+package editor
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"unicode/utf16"
+
+	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type symbolCompletion struct {
+	CompletionItem
+	Type string `json:"type"`
+}
+
+var symbolPrefix = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*$`)
+
+var standardCompletionSymbols = sync.OnceValue(func() []symbolCompletion {
+	var symbols []symbolCompletion
+	if err := json.Unmarshal(vexascript.StandardCompletionSymbols, &symbols); err != nil {
+		panic(err)
+	}
+	return symbols
+})
+
+type rankedCompletion struct {
+	symbolCompletion
+	prefix    int
+	relevance int
+	distance  int
+}
+
+func (w Workspace) visibleCompletions(d *Document, position Position, prefix string, offset int) []CompletionItem {
+	items, expected := d.argumentCompletions(position)
+	seen := make(map[string]bool)
+	for _, item := range items {
+		seen[item.Label] = true
+	}
+	if binding, id := d.bindingAt(position); binding == nil || binding.Name != id {
+		lexical := d.Analysis.LexicalBindings(len(utf16.Encode([]rune(d.Source[:offset]))))
+		ranked := make([]rankedCompletion, 0)
+		add := func(symbol symbolCompletion) {
+			if !seen[symbol.Label] {
+				seen[symbol.Label] = true
+				ranked = append(ranked, rankedCompletion{symbol, prefixRelevance(symbol.Label, prefix), completionRelevance(symbol.Type, expected), len(ranked)})
+			}
+		}
+		for i, level := range lexical {
+			if i == len(lexical)-1 {
+				locals := make(map[string]analysis.Binding, len(level))
+				for _, binding := range level {
+					locals[binding.Name.Name] = binding
+				}
+				for _, symbol := range standardCompletionSymbols() {
+					if binding, found := locals[symbol.Label]; found {
+						symbol = d.bindingCompletion(binding)
+					}
+					add(symbol)
+				}
+			}
+			for _, binding := range level {
+				add(d.bindingCompletion(binding))
+			}
+		}
+		slices.SortFunc(ranked, func(a, b rankedCompletion) int {
+			if a.prefix != b.prefix {
+				return cmp.Compare(a.prefix, b.prefix)
+			}
+			if a.relevance != b.relevance {
+				return cmp.Compare(b.relevance, a.relevance)
+			}
+			return cmp.Compare(a.distance, b.distance)
+		})
+		for i, symbol := range ranked {
+			item := symbol.CompletionItem
+			item.SortText = fmt.Sprintf("1-%d-%d-%04d-%04d-%s", symbol.prefix, symbol.relevance, symbol.distance, i, item.Label)
+			if item.Kind == 3 && item.Label != "" && symbolPrefix.FindString(item.Label) == item.Label {
+				item.InsertText = item.Label + "($1)"
+				item.InsertTextFormat = 2
+				item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
+			}
+			items = append(items, item)
+		}
+		items = append(items, w.autoImportCompletions(d, prefix, seen)...)
+	}
+	for i, keyword := range keywordCompletions() {
+		if !seen[keyword.Label] {
+			keyword.SortText = fmt.Sprintf("9-%04d-%s", i, keyword.Label)
+			items = append(items, keyword)
+		}
+	}
+	return items
+}
+
+func (w Workspace) autoImportCompletions(doc *Document, prefix string, visible map[string]bool) []CompletionItem {
+	path, ok := FilePath(doc.URI)
+	if !ok || prefix == "" {
+		return nil
+	}
+	imported, paths := doc.importedNamesAndPaths()
+	candidates := w.importCandidates(path, paths, func(name string) bool {
+		return strings.HasPrefix(name, prefix) && !visible[name] && !imported[name]
+	})
+	names := make([]string, 0, len(candidates))
+	for name := range candidates {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	var items []CompletionItem
+	for _, name := range names {
+		for _, candidate := range candidates[name] {
+			item := CompletionItem{
+				Label: name, Kind: 6, Detail: "Auto import from " + candidate.path,
+				SortText: "8-" + name, AdditionalTextEdits: []Edit{doc.importEdit(candidate)},
+			}
+			switch candidate.kind {
+			case 5:
+				item.Kind = 7
+			case 11:
+				item.Kind = 8
+			case 12:
+				item.Kind = 3
+				item.InsertText = name + "($1)"
+				item.InsertTextFormat = 2
+				item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
+			}
+			items = append(items, item)
+		}
+	}
+	return items
+}
+
+func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion {
+	name, kind, valueType := binding.Name.Name, binding.Kind, binding.Type
+	itemKind := 6
+	var documentation string
+	switch declaration := binding.Declaration.(type) {
+	case *syntax.Function:
+		if declaration.ReturnType == nil && valueType == "any" {
+			valueType = "void"
+		}
+		valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + valueType
+		itemKind = 3
+		documentation = readDocumentation(declaration.Comments)
+	case *syntax.Class:
+		itemKind = 7
+		documentation = readDocumentation(declaration.Comments)
+	case *syntax.TypeAlias, *syntax.Interface:
+		itemKind = 7
+	case *syntax.Variable:
+		kind = "variable"
+		if declaration.TypeAnnotation != nil && valueType == declaration.TypeAnnotation.Name &&
+			symbolPrefix.FindString(valueType) == valueType && !binding.HasTypeName(valueType) &&
+			!slices.ContainsFunc(standardCompletionSymbols(), func(symbol symbolCompletion) bool { return symbol.Label == valueType }) {
+			valueType = "unknown"
+		}
+	default:
+		if kind != "parameter" && kind != "method" {
+			kind = "variable"
+		}
+	}
+	return symbolCompletion{
+		CompletionItem: CompletionItem{Label: name, Kind: itemKind, Detail: "In-scope " + kind + ": " + valueType, Documentation: documentation},
+		Type:           valueType,
+	}
+}
+
+func prefixRelevance(label, prefix string) int {
+	switch {
+	case strings.HasPrefix(label, prefix):
+		return 0
+	case strings.HasPrefix(strings.ToLower(label), strings.ToLower(prefix)):
+		return 1
+	default:
+		return 2
+	}
+}
+
+func completionRelevance(actual, expected string) int {
+	if expected == "" || expected == "unknown" {
+		return 0
+	}
+	if actual == expected {
+		return 2
+	}
+	if actual == "int" && expected == "number" || actual == "long" && expected == "bigint" ||
+		expected == "numeric" && slices.Contains([]string{"int", "number", "long", "bigint"}, actual) {
+		return 1
+	}
+	return 0
+}
+
+func (d *Document) argumentCompletions(position Position) ([]CompletionItem, string) {
+	items := make([]CompletionItem, 0)
+	call, binding := d.callAt(position)
+	if binding == nil {
+		return items, ""
+	}
+	var parameters []*syntax.Parameter
+	switch declaration := binding.Declaration.(type) {
+	case *syntax.Function:
+		parameters = declaration.Parameters
+	case *syntax.Method:
+		parameters = declaration.Parameters
+	}
+	active := d.activeArgument(call.Args, position)
+	var expected string
+	for i, parameter := range parameters {
+		name, named := parameter.Name.(*syntax.Identifier)
+		if !named || parameter.Rest {
+			continue
+		}
+		valueType := "unknown"
+		if parameter.TypeAnnotation != nil {
+			valueType = parameter.TypeAnnotation.Name
+		}
+		if i == active && i < len(call.Args) && LSPRange(call.Args[i]).contains(position) {
+			expected = valueType
+		}
+		items = append(items, CompletionItem{Label: name.Name + ":", Kind: 5,
+			FilterText: name.Name, Detail: "Named argument: " + valueType, InsertText: name.Name + ": ", SortText: "0-" + name.Name})
+	}
+	return items, expected
+}

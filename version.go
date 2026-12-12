@@ -36,6 +36,9 @@ var KeywordCompletions []byte
 //go:embed compiler/lsp/jsx-block-completions.json
 var JSXBlockCompletions []byte
 
+//go:embed compiler/lsp/standard-symbols.json
+var StandardCompletionSymbols []byte
+
 //go:embed compiler/runtime/vexascript.d.vx
 var RuntimeDeclarations string
 

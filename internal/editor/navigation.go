@@ -1,10 +1,11 @@
 package editor
 
 import (
-	"github.com/soywiz/vexascript/internal/lexer"
 	"slices"
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -108,27 +109,7 @@ func readDocumentation(comments []lexer.Comment) string {
 }
 
 func (d *Document) SignatureHelp(p Position) *SignatureHelp {
-	if d.Analysis == nil {
-		return nil
-	}
-	var selected *syntax.Call
-	for _, call := range d.Analysis.Calls {
-		if LSPRange(call).contains(p) && compare(p, LSPRange(call.Callee).End) > 0 &&
-			(selected == nil || call.Range.Start.Offset >= selected.Range.Start.Offset) {
-			selected = call
-		}
-	}
-	if selected == nil {
-		return nil
-	}
-	var id *syntax.Identifier
-	switch callee := selected.Callee.(type) {
-	case *syntax.Identifier:
-		id = callee
-	case *syntax.Member:
-		id, _ = callee.Property.(*syntax.Identifier)
-	}
-	binding := d.Analysis.Bindings[id]
+	selected, binding := d.callAt(p)
 	if binding == nil {
 		return nil
 	}
@@ -168,6 +149,30 @@ func (d *Document) SignatureHelp(p Position) *SignatureHelp {
 	}
 	label := name + "(" + strings.Join(labels, ", ") + ")" + result
 	return &SignatureHelp{[]Signature{{label, parameters, documentation}}, 0, min(active, max(0, len(labels)-1))}
+}
+
+func (d *Document) callAt(p Position) (*syntax.Call, *analysis.Binding) {
+	if d.Analysis == nil {
+		return nil, nil
+	}
+	var selected *syntax.Call
+	for _, call := range d.Analysis.Calls {
+		if LSPRange(call).contains(p) && compare(p, LSPRange(call.Callee).End) > 0 &&
+			(selected == nil || call.Range.Start.Offset >= selected.Range.Start.Offset) {
+			selected = call
+		}
+	}
+	if selected == nil {
+		return nil, nil
+	}
+	var id *syntax.Identifier
+	switch callee := selected.Callee.(type) {
+	case *syntax.Identifier:
+		id = callee
+	case *syntax.Member:
+		id, _ = callee.Property.(*syntax.Identifier)
+	}
+	return selected, d.Analysis.Bindings[id]
 }
 
 func (d *Document) activeArgument(arguments []syntax.Node, p Position) int {

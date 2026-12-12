@@ -1,0 +1,14 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/sample2.vx","languageId":"vexa","version":1,"text":"val outer = 1i\nfun render(name: string) {\n  val local = 2i\n  console.log(lo)\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/sample2.vx"},"position":{"line":3,"character":16}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/sample3.vx","languageId":"vexa","version":1,"text":"val outer = 1i\nfun render(name: string) {\n  val local = 2i\n  l\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/sample3.vx"},"position":{"line":3,"character":3}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/sample4.vx","languageId":"vexa","version":1,"text":"/// Formats the input.\nfun render(aa: string, bb: int) {}\nval text = \"hi\"\nval count = 2i\nrender(te, count)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/sample4.vx"},"position":{"line":4,"character":9}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/sample5.vx","languageId":"vexa","version":1,"text":"val old = 1i\nval newName = 2i\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/sample5.vx"},"position":{"line":1,"character":6}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/nested.vx","languageId":"vexa","version":1,"text":"val outer = 1i\nfun render(name: string) {\n  {\n    val name = 2i\n    var next = 3i\n    na\n  }\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/nested.vx"},"position":{"line":5,"character":6}},"id":6}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":7}
+{"jsonrpc":"2.0","method":"exit","params":null}

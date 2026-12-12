@@ -24,6 +24,7 @@ type Options struct {
 	Extensions          []Extension
 	Types               map[string]TypeImport
 	AmbientDeclarations []syntax.Node
+	TrackScopes         bool
 }
 
 type Binding struct {
@@ -47,6 +48,7 @@ type Issue struct {
 
 type Result struct {
 	program              *syntax.Program
+	scopedBindings       []scopedBindings
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
 	Bindings             map[*syntax.Identifier]*Binding
@@ -174,6 +176,9 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	}
 	file := globals.child()
 	file.global = true
+	if options.TrackScopes {
+		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
+	}
 	result.installTypeImports(file, options.Types)
 	result.statements(program.Body, file)
 	return result
@@ -395,7 +400,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			binding.Type = callableResult(inference.element, node.Async || node.Sync, true)
 		}
 	case *syntax.Block:
-		r.statements(node.Body, s.child())
+		local := s.child()
+		r.trackScope(node, local)
+		r.statements(node.Body, local)
 	case *syntax.Expression:
 		returned := node.Kind == syntax.ReturnStatement
 		actual := r.expressionWithAwait(node.Expression, s, returned)
@@ -670,10 +677,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 		local.names["this"] = &Binding{Type: "any"}
 		local.synchronous = node.Sync
+		r.trackScope(node.Body, local)
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
 		local := r.parameterScope(node.Parameters, s)
 		local.synchronous = node.Sync
+		r.trackScope(node.Body, local)
 		if body, ok := node.Body.(*syntax.Block); ok {
 			r.statements(body.Body, local)
 		} else {

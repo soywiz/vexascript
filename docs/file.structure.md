@@ -132,6 +132,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
 - Import quick fixes use `compiler/lsp/importFixes.ts` and `internal/editor/import_actions.go`. They rank workspace declarations and generate the import edit.
 - The LSP servers share `compiler/lsp/jsx-block-completions.json` for JSX block snippets. Go handles the snippets and closing-tag suggestions in `internal/editor/jsx_completion.go`.
+- Go lists lexical symbols, named arguments and workspace imports in `internal/editor/symbol_completion.go`. It reads scope bindings from `internal/analysis/scope_bindings.go` and standard symbols from `compiler/lsp/standard-symbols.json`. After changing the default libraries, regenerate the standard symbols by running `scripts/generateLspStandardSymbols.ts` with tsx and `scripts/registerTextModuleLoader.cjs`.
 - The LSP conversions between `if` chains and `match` live in `compiler/lsp/matchConditionalFixes.ts` and `internal/editor/match_actions.go`. Both read the cases under `testFixtures/parity/match-actions/`.
 - Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
