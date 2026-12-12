@@ -368,6 +368,15 @@ func (p *parser) primary() Node {
 		return p.array(start)
 	case p.take("if"):
 		return p.ifExpression(start)
+	case !p.typeScript && p.take("return"):
+		return p.returnExpression(start)
+	case !p.typeScript && p.take("throw"):
+		value := p.expression(1)
+		return &Expression{p.location(ThrowStatement, start), value}
+	case !p.typeScript && p.take("break"):
+		return p.branchExpression(BreakStatement, start)
+	case !p.typeScript && p.take("continue"):
+		return p.branchExpression(ContinueStatement, start)
 	case p.jsxEnabled && p.take("<"):
 		return p.jsx(start)
 	case !p.typeScript && p.take("match"):

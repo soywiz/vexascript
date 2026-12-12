@@ -448,6 +448,9 @@ func (r *Result) addIssue(node syntax.Node, code, format string, args ...any) {
 func numeric(t string) bool { return t == "int" || t == "number" }
 
 func assignable(from, to string) bool {
+	if required, optional := strings.CutSuffix(to, "?"); optional && from != to {
+		return from == "undefined" || from == "null" || assignable(from, required)
+	}
 	if fromElement, fromArray := strings.CutSuffix(from, "[]"); fromArray {
 		if toElement, toArray := strings.CutSuffix(to, "[]"); toArray {
 			return assignable(fromElement, toElement)
@@ -490,6 +493,13 @@ func binaryType(node *syntax.Binary, left, right string) string {
 	case "+":
 		if left == "string" || right == "string" {
 			return "string"
+		}
+	case "||", "&&", "??":
+		if right == "never" {
+			if node.Operator == "??" {
+				return strings.TrimSuffix(left, "?")
+			}
+			return left
 		}
 	}
 	if left == right {
@@ -763,10 +773,20 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.expression(node.Body, local) + "[]"
 	case *syntax.If:
 		r.expression(node.Condition, s)
-		thenType := r.expression(node.ThenBranch.(*syntax.Expression).Expression, s)
-		if branch, ok := node.ElseBranch.(*syntax.Expression); ok && r.expression(branch.Expression, s) == thenType {
+		thenType := r.valueBranch(node.ThenBranch, s)
+		elseType := r.valueBranch(node.ElseBranch, s)
+		if thenType == elseType || elseType == "never" {
 			valueType = thenType
+		} else if thenType == "never" {
+			valueType = elseType
 		}
+	case *syntax.Expression:
+		valueType = r.expression(node.Expression, s)
+		if node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement {
+			valueType = "never"
+		}
+	case *syntax.BranchStatement:
+		valueType = "never"
 	case *syntax.Array:
 		var elementType string
 		for i, child := range node.Elements {
@@ -801,4 +821,29 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	}
 	r.Types[node] = valueType
 	return valueType
+}
+
+func (r *Result) valueBranch(node syntax.Node, s *scope) string {
+	switch branch := node.(type) {
+	case *syntax.Block:
+		if len(branch.Body) == 0 {
+			return "undefined"
+		}
+		local := s.child()
+		r.statements(branch.Body, local)
+		switch last := branch.Body[len(branch.Body)-1].(type) {
+		case *syntax.Expression:
+			if last.Kind == syntax.ReturnStatement || last.Kind == syntax.ThrowStatement {
+				return "never"
+			}
+			return r.Types[last.Expression]
+		case *syntax.BranchStatement:
+			return "never"
+		}
+		return "undefined"
+	case nil:
+		return "undefined"
+	default:
+		return r.expression(branch, s)
+	}
 }

@@ -173,6 +173,15 @@
   {"name": "mapped-types-bundle", "args": ["bundle", "mapped-types/input.vx", "--platform", "node", "--out", "mapped.mjs"], "setup": ["mapped-types"], "files": {"mapped.mjs": "mapped-types-bundle.output.expected"}, "execute": {"file": "mapped.mjs", "expected": "mapped-types-bundle.run.expected"}},
   {"name": "mapped-types-error", "args": ["bundle", "mapped-types/invalid.vx", "--platform", "node", "--out", "mapped.mjs"], "setup": ["mapped-types"], "exitCode": 1},
   {"name": "tail-lambdas-bundle", "args": ["bundle", "tail-lambdas.input.vx", "--platform", "node", "--out", "tail.mjs"], "setup": ["tail-lambdas.input.vx"], "files": {"tail.mjs": "tail-lambdas-bundle.output.expected"}, "execute": {"file": "tail.mjs", "expected": "tail-lambdas-bundle.run.expected"}},
+  {"name": "short-circuit-bundle", "args": ["bundle", "short-circuit.vx", "--platform", "node", "--out", "short-circuit.mjs"], "setup": [
+    {"source": "control-expressions/short-circuit.vx", "destination": "short-circuit.vx"}
+  ], "files": {"short-circuit.mjs": "short-circuit-bundle.output.expected"}, "execute": {"file": "short-circuit.mjs", "expected": "short-circuit-bundle.run.expected"}},
+  {"name": "branch-loops-bundle", "args": ["bundle", "branch-loops.vx", "--platform", "node", "--out", "branch-loops.mjs"], "setup": [
+    {"source": "control-expressions/branch-loops.vx", "destination": "branch-loops.vx"}
+  ], "files": {"branch-loops.mjs": "branch-loops-bundle.output.expected"}, "execute": {"file": "branch-loops.mjs", "expected": "branch-loops-bundle.run.expected"}},
+  {"name": "nullish-guards-bundle", "args": ["bundle", "nullish-guards.vx", "--platform", "node", "--out", "nullish-guards.mjs"], "setup": [
+    {"source": "control-expressions/nullish-guards.vx", "destination": "nullish-guards.vx"}
+  ], "files": {"nullish-guards.mjs": "nullish-guards-bundle.output.expected"}, "execute": {"file": "nullish-guards.mjs", "expected": "nullish-guards-bundle.run.expected"}},
   {"name": "generic-inference-bundle", "args": ["bundle", "generic-inference/main.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
     {"source": "generic-inference/main.vx", "destination": "generic-inference/main.vx"},
     {"source": "generic-inference/package", "destination": "generic-inference/node_modules/fixture-generics"}

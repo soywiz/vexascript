@@ -20,13 +20,29 @@ type BranchStatement struct {
 }
 
 func (p *parser) branchStatement(kind Kind, start lexer.Position) *BranchStatement {
-	var label *Identifier
-	if p.peek().Kind == lexer.Identifier && p.position().Line == start.Line {
-		label = p.identifier()
-	}
-	node := &BranchStatement{p.location(kind, start), label}
+	node := p.branchExpression(kind, start)
 	p.endStatement()
 	return node
+}
+
+func (p *parser) branchExpression(kind Kind, start lexer.Position) *BranchStatement {
+	var label *Identifier
+	if p.peek().Kind == lexer.Identifier && p.position().Line == start.Line && !p.is("else") {
+		label = p.identifier()
+	}
+	return &BranchStatement{p.location(kind, start), label}
+}
+
+func (p *parser) returnExpression(start lexer.Position) *Expression {
+	var result Node
+	if p.position().Line == start.Line && p.peek().Kind != lexer.EndOfFile {
+		switch {
+		case p.is("}") || p.is(")") || p.is("]") || p.is(";") || p.is(",") || p.is(":") || p.is("else"):
+		default:
+			result = p.expression(1)
+		}
+	}
+	return &Expression{p.location(ReturnStatement, start), result}
 }
 
 type Switch struct {

@@ -195,14 +195,23 @@ func (p *parser) ifExpression(start lexer.Position) *If {
 	p.expect("(")
 	condition := p.expression(1)
 	p.expect(")")
-	thenStart := p.position()
-	then := p.expression(1)
-	thenBranch := &Expression{p.location(ExpressionStatement, thenStart), then}
+	thenBranch := p.ifValueBranch()
 	var elseBranch Node
 	if p.take("else") {
-		elseStart := p.position()
-		branch := p.expression(1)
-		elseBranch = &Expression{p.location(ExpressionStatement, elseStart), branch}
+		elseBranch = p.ifValueBranch()
 	}
 	return &If{p.location(IfStatement, start), condition, thenBranch, elseBranch}
+}
+
+func (p *parser) ifValueBranch() Node {
+	start := p.position()
+	if p.is("{") {
+		return p.block()
+	}
+	value := p.expression(1)
+	switch value.(type) {
+	case *Expression, *BranchStatement, *If:
+		return value
+	}
+	return &Expression{p.location(ExpressionStatement, start), value}
 }

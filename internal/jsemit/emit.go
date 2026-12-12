@@ -34,6 +34,8 @@ type emitter struct {
 	importedExtensions       map[string][]analysis.Extension
 	receiverParameters       map[*syntax.Arrow][]string
 	receiverLabels           map[*syntax.ReceiverLabel]string
+	control                  *controlEmission
+	controlValues            map[syntax.Node]controlValue
 }
 
 func newEmitter(result *analysis.Result, options Options) emitter {
@@ -74,6 +76,7 @@ type Options struct {
 
 func Emit(program *syntax.Program, result *analysis.Result, options Options) Output {
 	e := newEmitter(result, options)
+	e.prepareControlFlow(program)
 	var segments []string
 	var lines []int
 	for _, statement := range program.Body {
@@ -120,6 +123,9 @@ func (e emitter) arguments(args []syntax.Node) string {
 }
 
 func (e emitter) expression(node syntax.Node, parent int) string {
+	if value, exists := e.controlValues[node]; exists {
+		return wrap(value.code, value.precedence, parent)
+	}
 	if e.chainReceiver != nil && node == e.chainReceiver {
 		return e.chainReplacement
 	}
@@ -277,6 +283,11 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		text := "(" + parameters + ") => "
 		if n.Async || n.Sync {
 			text = "async " + text
+		}
+		if e.control != nil {
+			if body, lowered := e.control.arrowBodies[n]; lowered {
+				return wrap(text+body, 1, parent)
+			}
 		}
 		switch body := n.Body.(type) {
 		case *syntax.Block:
@@ -512,6 +523,9 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 }
 
 func (e emitter) statement(node syntax.Node) string {
+	if code, lowered := e.controlStatement(node); lowered {
+		return code
+	}
 	switch n := node.(type) {
 	case *syntax.TypeAlias, *syntax.Interface, *syntax.AnnotationStatement:
 		return ""
@@ -629,7 +643,7 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.ForEach:
 		body := e.statement(n.Body)
 		identifier, single := n.Iterator.(*syntax.Identifier)
-		if interval, ok := n.Iterable.(*syntax.Range); ok && single && n.IterationKind == "of" && !e.options.Conservative {
+		if interval, ok := n.Iterable.(*syntax.Range); ok && single && n.IterationKind == "of" && !e.options.Conservative && e.controlValues[n.Iterable].code == "" {
 			iterator := identifier.Name
 			comparison := "<="
 			if interval.Exclusive {

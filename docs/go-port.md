@@ -48,7 +48,7 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
-The shared parser corpus contains 224 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
+The shared parser corpus contains 225 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
@@ -105,6 +105,8 @@ Go preserves types of inferred object fields across generic calls and evaluates 
 Both parsers handle trailing brace lambdas on constructor calls and call arguments marked `sync` or `async`. The shared fixture compares the AST, emitted bundle and execution results, including the parenthesized form.
 
 Both LSPs return edits for removing an empty class body, using function body shorthand, moving a brace lambda outside call parentheses, and adding or removing an unambiguous `this.` qualifier. The shared protocol fixture checks edits and member shadowing.
+
+Both compilers emit matching JavaScript for the shared control-flow expression cases. These cover short-circuit returns and throws, loop `break` and `continue`, nullable guards, and value-producing `if` branches used in declarations and calls.
 
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 

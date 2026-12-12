@@ -144,6 +144,9 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	e.omitAssertionParentheses = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
+	if implicitExports {
+		e.prepareControlFlow(module.Program)
+	}
 	var assets, body, exported, implicit []string
 	var implicitValues []string
 	for _, statement := range module.Program.Body {

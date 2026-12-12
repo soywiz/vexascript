@@ -183,11 +183,7 @@ func (p *parser) statement() Node {
 		p.advance()
 		return p.function(start, true)
 	case p.take("return"):
-		var result Node
-		if p.peek().Range.Start.Line == start.Line && !p.is("}") && !p.is(";") && p.peek().Kind != lexer.EndOfFile {
-			result = p.expression(1)
-		}
-		node := &Expression{p.location(ReturnStatement, start), result}
+		node := p.returnExpression(start)
 		p.endStatement()
 		return node
 	case p.typeScript && p.ambientDepth > 0 && p.is("export") && p.tokenAfterIs("="):

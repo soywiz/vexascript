@@ -135,17 +135,22 @@ func (p *parser) typeTextWithConditional(conditional bool) string {
 			text += "<" + strings.Join(p.typeArguments(), ", ") + ">"
 		}
 	}
-	for p.is("[") && p.position().Line == p.tokens[p.index-1].Range.End.Line {
-		p.advance()
-		index := ""
-		if !p.is("]") {
-			index = p.typeText()
+suffixes:
+	for {
+		switch {
+		case p.is("[") && p.position().Line == p.tokens[p.index-1].Range.End.Line:
+			p.advance()
+			index := ""
+			if !p.is("]") {
+				index = p.typeText()
+			}
+			p.expect("]")
+			text += "[" + index + "]"
+		case conditional && !p.typeScript && p.take("?"):
+			text += "?"
+		default:
+			break suffixes
 		}
-		p.expect("]")
-		text += "[" + index + "]"
-	}
-	if conditional && !p.typeScript && p.take("?") {
-		text += "?"
 	}
 	if p.is("|") || p.is("&") {
 		text += " " + p.advance().Value.String() + " " + p.typeTextWithConditional(conditional)

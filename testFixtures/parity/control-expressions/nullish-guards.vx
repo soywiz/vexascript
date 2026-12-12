@@ -1,0 +1,8 @@
+
+val kept: string[] = []
+val values: string?[] = [undefined, "first", undefined, "second"]
+for (item of values) {
+  val it: string = item ?? continue
+  kept.push(it)
+}
+console.log(...kept)

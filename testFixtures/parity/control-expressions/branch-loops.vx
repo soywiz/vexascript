@@ -1,0 +1,8 @@
+
+val kept: number[] = []
+for (val value of [0, 1, 2, 10, 3]) {
+  value > 0 || continue
+  value < 10 || break
+  kept.push(value)
+}
+console.log(...kept)
