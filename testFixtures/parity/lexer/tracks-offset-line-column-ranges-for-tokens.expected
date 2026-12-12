@@ -1,0 +1,6 @@
+[
+  {"type":0,"value":"a","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":1,"line":0,"column":1}}},
+  {"type":5,"value":"+","index":1,"range":{"start":{"offset":2,"line":1,"column":0},"end":{"offset":3,"line":1,"column":1}}},
+  {"type":1,"value":"2","index":2,"range":{"start":{"offset":4,"line":1,"column":2},"end":{"offset":5,"line":1,"column":3}}},
+  {"type":7,"value":"<eof>","index":3,"range":{"start":{"offset":5,"line":1,"column":3},"end":{"offset":5,"line":1,"column":3}}}
+]

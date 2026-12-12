@@ -105,6 +105,7 @@ function renderBenchmarks(results: Benchmark[]): string {
 async function renderFixtureInventory(hasGo: boolean): Promise<string> {
   const fixtures = resolve("testFixtures", "parity");
   const cli = (JSON.parse(await readFile(join(fixtures, "cases.json"), "utf8")) as unknown[]).length;
+  const lexer = (JSON.parse(await readFile(join(fixtures, "lexer", "cases.json"), "utf8")) as unknown[]).length;
   const consoleSamples = (JSON.parse(await readFile(join(fixtures, "samples.json"), "utf8")) as string[]).length;
   const sampleDirectories = await readdir(resolve("samples"), { withFileTypes: true });
   const expectedFiles = await Promise.all(sampleDirectories.filter((entry) => entry.isDirectory())
@@ -118,10 +119,11 @@ async function renderFixtureInventory(hasGo: boolean): Promise<string> {
     "| Corpus | TypeScript cases | Go cases |",
     "| --- | ---: | ---: |",
     "| CLI and protocol | " + cli + " | " + (hasGo ? cli : 0) + " |",
+    "| Lexer | " + lexer + " | " + (hasGo ? lexer : 0) + " |",
     "| Repository console samples | " + allConsoleSamples + " | " + (hasGo ? consoleSamples : 0) + " |",
     "| Runtime integration | " + runtime.length + " | " + (hasGo ? runtime.filter((fixture) => fixture.go).length : 0) + " |",
     "",
-    "The parity job reports CLI and runtime results. The test job reports console sample results.",
+    "The parity job reports CLI, lexer and runtime results. The test job reports console sample results.",
   ].join("\n") + "\n";
 }
 

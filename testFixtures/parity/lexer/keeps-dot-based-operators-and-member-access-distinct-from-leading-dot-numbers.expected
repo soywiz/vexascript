@@ -1,0 +1,19 @@
+[
+  {"type":0,"value":"value","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":5,"line":0,"column":5}}},
+  {"type":5,"value":".","index":1,"range":{"start":{"offset":5,"line":0,"column":5},"end":{"offset":6,"line":0,"column":6}}},
+  {"type":0,"value":"method","index":2,"range":{"start":{"offset":6,"line":0,"column":6},"end":{"offset":12,"line":0,"column":12}}},
+  {"type":5,"value":"(","index":3,"range":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":13,"line":0,"column":13}}},
+  {"type":5,"value":")","index":4,"range":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":14,"line":0,"column":14}}},
+  {"type":1,"value":"0","index":5,"range":{"start":{"offset":15,"line":0,"column":15},"end":{"offset":16,"line":0,"column":16}}},
+  {"type":5,"value":"...","index":6,"range":{"start":{"offset":16,"line":0,"column":16},"end":{"offset":19,"line":0,"column":19}}},
+  {"type":1,"value":"10","index":7,"range":{"start":{"offset":19,"line":0,"column":19},"end":{"offset":21,"line":0,"column":21}}},
+  {"type":1,"value":"0","index":8,"range":{"start":{"offset":22,"line":0,"column":22},"end":{"offset":23,"line":0,"column":23}}},
+  {"type":5,"value":"..<","index":9,"range":{"start":{"offset":23,"line":0,"column":23},"end":{"offset":26,"line":0,"column":26}}},
+  {"type":1,"value":"10","index":10,"range":{"start":{"offset":26,"line":0,"column":26},"end":{"offset":28,"line":0,"column":28}}},
+  {"type":0,"value":"value","index":11,"range":{"start":{"offset":29,"line":0,"column":29},"end":{"offset":34,"line":0,"column":34}}},
+  {"type":5,"value":"..","index":12,"range":{"start":{"offset":34,"line":0,"column":34},"end":{"offset":36,"line":0,"column":36}}},
+  {"type":0,"value":"chain","index":13,"range":{"start":{"offset":36,"line":0,"column":36},"end":{"offset":41,"line":0,"column":41}}},
+  {"type":5,"value":"(","index":14,"range":{"start":{"offset":41,"line":0,"column":41},"end":{"offset":42,"line":0,"column":42}}},
+  {"type":5,"value":")","index":15,"range":{"start":{"offset":42,"line":0,"column":42},"end":{"offset":43,"line":0,"column":43}}},
+  {"type":7,"value":"<eof>","index":16,"range":{"start":{"offset":43,"line":0,"column":43},"end":{"offset":43,"line":0,"column":43}}}
+]

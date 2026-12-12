@@ -1,0 +1,4 @@
+[
+  {"type":2,"value":"A\b\f\u000b\u0000/$*w","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":22,"line":0,"column":22}},"stringQuote":"double"},
+  {"type":7,"value":"<eof>","index":1,"range":{"start":{"offset":22,"line":0,"column":22},"end":{"offset":22,"line":0,"column":22}}}
+]

@@ -32,4 +32,6 @@ pnpm self-host:ci --go dist/vexa-go --report /tmp/vexa-timings.md
 
 Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
 
+The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
+
 The [local timing report](compilation-timings.md) records the latest local measurements. CI publishes the bootstrap generation times and the native fixture compilation times in the job summary and the `self-host-timings` artifact. The native samples are fresh CLI processes and include startup and disk writes. The Go esbuild bootstrap is measured separately from Go VexaScript compilation.

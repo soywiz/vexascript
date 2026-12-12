@@ -1,0 +1,5 @@
+[
+  {"type":5,"value":"#","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":1,"line":0,"column":1}}},
+  {"type":2,"value":"A","index":1,"range":{"start":{"offset":1,"line":0,"column":1},"end":{"offset":4,"line":0,"column":4}},"stringQuote":"single"},
+  {"type":7,"value":"<eof>","index":2,"range":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":4,"line":0,"column":4}}}
+]
