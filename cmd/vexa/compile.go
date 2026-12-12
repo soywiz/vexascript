@@ -36,14 +36,14 @@ type emittedDiagnostics struct{}
 
 func (emittedDiagnostics) Error() string { return "Compilation failed" }
 
-func parseFile(path string, stderr io.Writer) (*compiled, error) {
+func parseFile(path string, stderr io.Writer, sourcePrefix string) (*compiled, error) {
 	file := &compiled{path: path}
 	start := time.Now()
 	source, err := readSource(path)
 	if err != nil {
 		return nil, err
 	}
-	file.source = string(source)
+	file.source = sourcePrefix + string(source)
 	file.phases = append(file.phases, phase{"source-load", time.Since(start)})
 	start = time.Now()
 	extension := strings.ToLower(filepath.Ext(path))
@@ -66,19 +66,19 @@ func parseFile(path string, stderr io.Writer) (*compiled, error) {
 	return file, nil
 }
 
-func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...string) (*compiled, error) {
+func compileFile(path string, check bool, stderr io.Writer, sourcePrefix string) (*compiled, error) {
 	externalCheck := startTypeScriptCheck(path, check)
 	var parseDiagnostics bytes.Buffer
 	diagnostics := stderr
 	if externalCheck != nil {
 		diagnostics = &parseDiagnostics
 	}
-	file, err := parseFile(path, diagnostics)
+	file, err := parseFile(path, diagnostics, sourcePrefix)
 	if err == nil {
 		start := time.Now()
 		imports, types := modulegraph.DeclarationImports(path, file.program)
 		file.analysis = analysis.Analyze(file.program, analysis.Options{
-			Globals: extraGlobals, Imports: imports, Types: types,
+			Imports: imports, Types: types,
 		})
 		file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	}
@@ -187,7 +187,7 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 	if isBundle {
 		return buildBundle(input, output, options, check, stdout, stderr)
 	}
-	file, err := compileFile(input, check, stderr)
+	file, err := compileFile(input, check, stderr, "")
 	if err != nil {
 		return compilationFailure(input, err)
 	}
@@ -232,7 +232,7 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	}
 	sources := make(map[string]*compiled)
 	graph, err := modulegraph.Load(input, options, func(filename string) (*syntax.Program, error) {
-		file, err := parseFile(filename, diagnostics)
+		file, err := parseFile(filename, diagnostics, "")
 		if err != nil {
 			return nil, err
 		}

@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/jsemit"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -22,11 +22,12 @@ var testFlagsWithValues = []string{
 }
 
 func splitTestArguments(args []string) (roots, flags []string) {
+	separator := slices.Index(args, "--")
+	if separator >= 0 {
+		args = slices.Delete(slices.Clone(args), separator, separator+1)
+	}
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
-		if arg == "--" {
-			continue
-		}
 		if !strings.HasPrefix(arg, "-") {
 			roots = append(roots, arg)
 			continue
@@ -46,29 +47,51 @@ func discoverTests(roots []string) ([]string, error) {
 	}
 	var files []string
 	for _, root := range roots {
-		dir, err := filepath.Abs(root)
+		path, err := filepath.Abs(root)
 		if err != nil {
 			return nil, err
 		}
-		err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				if path != dir && slices.Contains([]string{".git", "dist", "node_modules"}, entry.Name()) {
-					return filepath.SkipDir
-				}
-			} else if entry.Type().IsRegular() && strings.HasSuffix(path, ".test.vx") {
-				files = append(files, path)
-			}
-			return nil
-		})
+		entry, err := os.Stat(path)
 		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Errorf("ENOENT: no such file or directory, stat '%s'", filepath.ToSlash(path))
+			}
 			return nil, err
+		}
+		if entry.IsDir() {
+			discovered, err := discoverDirectoryTests(path)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, discovered...)
+		} else if entry.Mode().IsRegular() && strings.HasSuffix(path, ".test.vx") {
+			files = append(files, path)
 		}
 	}
 	slices.Sort(files)
 	return slices.Compact(files), nil
+}
+
+func discoverDirectoryTests(directory string) ([]string, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, entry := range entries {
+		name := entry.Name()
+		path := filepath.Join(directory, name)
+		if entry.IsDir() && !slices.Contains([]string{".git", "dist", "node_modules"}, name) {
+			nested, err := discoverDirectoryTests(path)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, nested...)
+		} else if entry.Type().IsRegular() && strings.HasSuffix(name, ".test.vx") {
+			files = append(files, path)
+		}
+	}
+	return files, nil
 }
 
 func runTests(args []string, out, errOut io.Writer) error {
@@ -86,21 +109,20 @@ func runTests(args []string, out, errOut io.Writer) error {
 			_ = os.Remove(filename)
 		}
 	}()
-	for _, path := range files {
-		file, err := compileFile(path, true, errOut, "test", "assert")
+	prefix := strings.TrimRight(vexascript.TestDeclarations, "\r\n") + "\n"
+	for index, path := range files {
+		file, err := compileFile(path, true, errOut, prefix)
 		if err != nil {
 			return err
 		}
 		options := compilerOptions(path, nil)
 		options.Conservative = true
+		options.PreserveSourceLineOffsets = true
 		code := jsemit.Emit(file.program, file.analysis, options).Code
-		tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".vexa-test-*.mjs")
-		if err != nil {
-			return err
-		}
-		compiledFiles = append(compiledFiles, tmp.Name())
-		_, writeErr := io.WriteString(tmp, testRuntimeImports(file.program)+code+"\n//# sourceURL="+filepath.ToSlash(path))
-		if err := errors.Join(writeErr, tmp.Close()); err != nil {
+		filename := fmt.Sprintf("%s.vexa-test-%d-%d.mjs", path, os.Getpid(), index)
+		compiledFiles = append(compiledFiles, filename)
+		code = testRuntimeImports(file.program) + code + "\n//# sourceURL=" + filepath.ToSlash(path)
+		if err := os.WriteFile(filename, []byte(code), 0o666); err != nil {
 			return err
 		}
 	}
@@ -114,21 +136,26 @@ func runTests(args []string, out, errOut io.Writer) error {
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
 	err = command.Run()
-	output := strings.TrimSpace(stdout.String())
-	diagnostics := strings.TrimSpace(stderr.String())
-	if output != "" {
-		fmt.Fprintln(out, output)
+	output := stdout.String()
+	diagnostics := stderr.String()
+	if strings.TrimSpace(output) != "" {
+		fmt.Fprintln(out, strings.TrimRight(output, " \t\r\n"))
 	}
-	if diagnostics != "" {
-		fmt.Fprintln(errOut, diagnostics)
+	if strings.TrimSpace(diagnostics) != "" {
+		fmt.Fprintln(errOut, strings.TrimRight(diagnostics, " \t\r\n"))
 	}
 	if err != nil {
+		output, diagnostics := strings.TrimSpace(output), strings.TrimSpace(diagnostics)
 		switch {
 		case diagnostics != "":
 			return errors.New(diagnostics)
 		case output != "":
 			return errors.New(output)
 		default:
+			var status *exec.ExitError
+			if errors.As(err, &status) {
+				return fmt.Errorf("Node test runner exited with code %d", status.ExitCode())
+			}
 			return err
 		}
 	}

@@ -68,10 +68,11 @@ type Output struct {
 }
 
 type Options struct {
-	RewriteImports     bool
-	Conservative       bool
-	JSXFactory         string
-	JSXFragmentFactory string
+	RewriteImports            bool
+	Conservative              bool
+	PreserveSourceLineOffsets bool
+	JSXFactory                string
+	JSXFragmentFactory        string
 }
 
 func Emit(program *syntax.Program, result *analysis.Result, options Options) Output {
@@ -84,8 +85,12 @@ func Emit(program *syntax.Program, result *analysis.Result, options Options) Out
 		if code == "" {
 			continue
 		}
-		segments = append(segments, code)
 		source := statement.Location()
+		for options.PreserveSourceLineOffsets && len(lines) < source.Start.Line {
+			segments = append(segments, "")
+			lines = append(lines, len(lines))
+		}
+		segments = append(segments, code)
 		for line := range 1 + strings.Count(code, "\n") {
 			lines = append(lines, min(source.Start.Line+line, source.End.Line))
 		}

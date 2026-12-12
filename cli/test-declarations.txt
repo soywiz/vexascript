@@ -1,0 +1,7 @@
+interface VexaTestContext {
+  name: string
+  test(name: string, callback: (context: VexaTestContext) => any): Promise<void>
+}
+declare fun test(name: string, callback: (context: VexaTestContext) => any): Promise<void>
+declare fun test(callback: () => any): Promise<void>
+declare fun assert(condition: boolean, message?: string): void

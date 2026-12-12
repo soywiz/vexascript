@@ -64,6 +64,23 @@
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},
   {"name": "no-tests", "args": ["test", "."], "setup": [], "exitCode": 1},
+  {"name": "test-missing-path", "args": ["test", "missing"], "setup": [], "exitCode": 1},
+  {"name": "test-discovery", "args": ["test", "tests", "tests/nested/context.test.vx", "--test-reporter", "dot", "--test-name-pattern", "uses a context"], "setup": [
+    {"source": "test-runner/context.test.vx", "destination": "tests/nested/context.test.vx"},
+    {"source": "test-runner/ignored.test.vx", "destination": "tests/node_modules/ignored.test.vx"},
+    {"source": "test-runner/ignored.test.vx", "destination": "tests/dist/ignored.test.vx"}
+  ]},
+  {"name": "test-explicit-import", "args": ["test", "node-import.test.vx", "--test-reporter=dot"], "setup": [
+    {"source": "test-runner/node-import.test.vx", "destination": "node-import.test.vx"},
+    {"source": "test-runner/node-types", "destination": "node_modules/@types/node"}
+  ]},
+  {"name": "test-type-error", "args": ["test", "assignment.test.vx"], "setup": [
+    {"source": "test-runner/assignment.test.vx", "destination": "assignment.test.vx"}
+  ], "exitCode": 1},
+  {"name": "test-runtime-failure", "args": ["test", "failure.test.vx", "--test-reporter", "./failure-reporter.mjs"], "setup": [
+    {"source": "test-runner/failure.test.vx", "destination": "failure.test.vx"},
+    {"source": "test-runner/failure-reporter.mjs", "destination": "failure-reporter.mjs"}
+  ], "exitCode": 1, "stdoutExpected": "test-runtime-failure.expected"},
   {"name": "serve", "args": ["serve", "serve-site", "--port", "0"], "setup": ["serve-site"], "protocol": "http"},
   {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
   {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},

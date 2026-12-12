@@ -30,6 +30,9 @@ var BundleRuntime string
 //go:embed cli/mcp-tools.json
 var MCPTools []byte
 
+//go:embed cli/test-declarations.txt
+var TestDeclarations string
+
 //go:embed compiler/operator-names.json
 var OperatorNames []byte
 

@@ -1,22 +1,15 @@
 import { readdir, stat } from "node:fs/promises";
+import TEST_TYPE_SOURCE from "./test-declarations.txt?text";
 import { ImportStatement } from "../compiler/ast/ast";
 import { LANGUAGE_FILE_EXTENSION } from "../compiler/language";
 import { parseSource } from "../compiler/pipeline/parse";
 import { resolve } from "../compiler/utils/path";
 
-const TEST_TYPE_SOURCE = `interface VexaTestContext {
-  name: string
-  test(name: string, callback: (context: VexaTestContext) => any): Promise<void>
-}
-declare fun test(name: string, callback: (context: VexaTestContext) => any): Promise<void>
-declare fun test(callback: () => any): Promise<void>
-declare fun assert(condition: boolean, message?: string): void`;
-
 const IGNORED_TEST_DIRECTORIES = new Set([".git", "dist", "node_modules"]);
 const TEST_FILE_SUFFIX = `.test${LANGUAGE_FILE_EXTENSION}`;
 
 export function prependTestTypeDeclarations(source: string): string {
-  return `${TEST_TYPE_SOURCE}\n${source}`;
+  return TEST_TYPE_SOURCE.trimEnd() + "\n" + source;
 }
 
 export function testRuntimeImports(source: string): string {

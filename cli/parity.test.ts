@@ -14,6 +14,7 @@ interface Fixture {
   args: string[];
   input?: string;
   expected?: string;
+  stdoutExpected?: string;
   exitCode?: number;
   timing?: boolean;
   setup?: ParitySetupFile[];
@@ -223,7 +224,8 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
         expected.trim().split("\n").map((line) => JSON.parse(line)));
     } else {
       const stableOutput = fixture.timing ? stdout.replace(/\b\d+(?:\.\d+)?ms\b/g, "@TIME@ms") : stdout;
-      assert.equal(stableOutput, exitCode === 0 ? expected : "");
+      const expectedOutput = fixture.stdoutExpected ? await expectedText(fixture.stdoutExpected) : exitCode === 0 ? expected : "";
+      assert.equal(stableOutput, expectedOutput);
     }
     assert.equal(result.stderr.split(cwd).join("@WORK@"), exitCode === 0 ? "" : expected);
     for (const [file, expectedFile] of Object.entries(fixture.files ?? {})) {
