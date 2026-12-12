@@ -1,0 +1,199 @@
+package analysis
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
+	var name *syntax.Identifier
+	switch callee := call.Callee.(type) {
+	case *syntax.Identifier:
+		name = callee
+	case *syntax.Member:
+		if !callee.Computed {
+			name, _ = callee.Property.(*syntax.Identifier)
+		}
+	}
+	binding := r.Bindings[name]
+	if binding == nil || binding.overloaded || call.ReceiverBlockShorthand {
+		return
+	}
+	signature := genericSignatureOf(binding.Declaration)
+	if len(signature.typeParameters) != 0 {
+		return
+	}
+	switch binding.Declaration.(type) {
+	case *syntax.Function, *syntax.Method:
+		origin := binding.declaredIn
+		if origin == nil {
+			origin = caller
+		}
+		if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
+			origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
+		}
+		r.validateCallArguments(call, name, signature.parameters, origin)
+	}
+}
+
+func (r *Result) rememberClassInstance(node, callee syntax.Node, arguments []*syntax.Identifier, caller *scope) {
+	name, identifier := callee.(*syntax.Identifier)
+	if !identifier || len(arguments) == 0 || r.Bindings[name] == nil || r.Bindings[name].Kind != "class" {
+		return
+	}
+	types := make([]string, len(arguments))
+	for i, argument := range arguments {
+		types[i] = argument.Name
+	}
+	r.typeMembers[node] = typeMember{name: name.Name + "<" + strings.Join(types, ", ") + ">", scope: caller}
+}
+
+func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin, caller *scope) *scope {
+	local := origin.child()
+	local.arguments = make(map[string]typeMember, len(class.TypeParameters))
+	var arguments []string
+	receiverScope := caller
+	if member, ok := callee.(*syntax.Member); ok {
+		receiver := r.expressionType(member.Object, caller)
+		base, inner, generic := strings.Cut(receiver.name, "<")
+		if generic && base == class.Name.Name {
+			arguments = splitTypeList(strings.TrimSuffix(inner, ">"), ',')
+			receiverScope = receiver.scope
+		}
+	}
+	for i, parameter := range class.TypeParameters {
+		value := typeMember{name: "unknown", scope: origin}
+		if i < len(arguments) {
+			value = receiverScope.scopedArgument(arguments[i], make(map[aliasReference]bool))
+		} else if parameter.DefaultType != nil {
+			value = origin.scopedArgument(parameter.DefaultType.Name, make(map[aliasReference]bool))
+		}
+		local.arguments[parameter.Name.Name] = value
+	}
+	return local
+}
+
+func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin *scope) {
+	if slices.ContainsFunc(call.Args, func(argument syntax.Node) bool {
+		_, named := argument.(*syntax.NamedArgument)
+		return named
+	}) {
+		r.validateNamedCallArguments(call, name, parameters, origin)
+		return
+	}
+	fixed := len(parameters)
+	rest := fixed > 0 && parameters[fixed-1].Rest
+	if rest {
+		fixed--
+	}
+	required := 0
+	for _, parameter := range parameters[:fixed] {
+		if !parameter.Optional && parameter.DefaultValue == nil {
+			required++
+		}
+	}
+	provided := len(call.Args)
+	if provided < required {
+		r.addIssue(name, "MYL2005", "Expected at least %d argument(s), but got %d", required, provided)
+	} else if !rest && provided > fixed {
+		r.addIssue(name, "MYL2006", "Expected at most %d argument(s), but got %d", fixed, provided)
+		for i := fixed; i < provided; i++ {
+			r.addIssue(call.Args[i], "MYL2007", "Unexpected argument %d; function expects at most %d argument(s)", i+1, fixed)
+		}
+	}
+	for i, argument := range call.Args {
+		parameter := callParameter(parameters, argument, i)
+		if parameter != nil {
+			r.validateArgument(argument, parameter, i+1, origin, parameter.Rest)
+		}
+	}
+}
+
+func (r *Result) validateNamedCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin *scope) {
+	provided := make(map[*syntax.Parameter]bool, len(parameters))
+	position := 0
+	for _, argument := range call.Args {
+		parameter := callParameter(parameters, argument, position)
+		value := argument
+		location := argument
+		if named, ok := argument.(*syntax.NamedArgument); ok {
+			if parameter == nil {
+				r.addIssue(named.Name, "MYL2000", "No parameter named '%s'", named.Name.Name)
+				continue
+			}
+			value, location = named.Value, named.Name
+		} else {
+			position++
+		}
+		if parameter == nil {
+			continue
+		}
+		if !parameter.Rest && provided[parameter] {
+			r.addIssue(location, "MYL2000", "Parameter '%s' specified more than once", parameterDisplayName(parameter))
+		}
+		provided[parameter] = true
+		r.validateArgument(value, parameter, 0, origin, false)
+	}
+	for _, parameter := range parameters {
+		if !parameter.Optional && parameter.DefaultValue == nil && !parameter.Rest && !provided[parameter] {
+			r.addIssue(name, "MYL2000", "Missing required argument for parameter '%s'", parameterDisplayName(parameter))
+		}
+	}
+}
+
+func parameterDisplayName(parameter *syntax.Parameter) string {
+	if name, ok := parameter.Name.(*syntax.Identifier); ok {
+		return name.Name
+	}
+	return ""
+}
+
+func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parameter, position int, origin *scope, restElement bool) {
+	name := parameterDisplayName(parameter)
+	if parameter.TypeAnnotation == nil || name == "" {
+		return
+	}
+	expected := origin.resolveType(parameter.TypeAnnotation.Name)
+	if restElement {
+		expected = strings.TrimSuffix(expected, "[]")
+	}
+	actual := r.Types[argument]
+	location := argument.Location()
+	if spread, ok := argument.(*syntax.Spread); ok {
+		actual = strings.TrimSuffix(r.Types[spread.Argument], "[]")
+		location.End = location.Start
+		location.End.Offset += 3
+		location.End.Column += 3
+	}
+	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, expected) {
+		return
+	}
+	if parameter.Optional && actual == "undefined" {
+		return
+	}
+	if position != 0 {
+		r.Issues = append(r.Issues, Issue{
+			"MYL2008", fmt.Sprintf("Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", position, actual, name, expected), location,
+		})
+	} else {
+		r.addIssue(argument, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, expected)
+	}
+	if label := argumentDiagnosticLabel(argument); label != nil {
+		r.nestedTypeMismatch(label, actual, expected, location)
+	}
+}
+
+func argumentDiagnosticLabel(argument syntax.Node) any {
+	switch expression := argument.(type) {
+	case *syntax.Literal:
+		return expression.Value
+	case *syntax.Spread:
+		if _, ok := expression.Argument.(*syntax.Array); ok {
+			return "... ... ]"
+		}
+	}
+	return nil
+}

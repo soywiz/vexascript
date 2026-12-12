@@ -1,0 +1,6 @@
+@WORK@/assertion-type.test.vx:8:34 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'condition' of type 'boolean'
+8 test("typed assertion") { assert("no") }
+                                   ~~~~
+@WORK@/assertion-type.test.vx:8:34 - error MYL2000: Nested type mismatch: expression 'no' is 'string' but expected 'boolean'
+8 test("typed assertion") { assert("no") }
+                                   ~~~~

@@ -31,6 +31,9 @@ type Binding struct {
 	Type        string
 	Kind        string
 	member      typeMember
+	declaredIn  *scope
+	overloaded  bool
+	methodOwner *syntax.Class
 }
 
 type Issue struct {
@@ -163,7 +166,7 @@ func typeName(annotation *syntax.Identifier, fallback string) string {
 func (r *Result) bind(s *scope, name *syntax.Identifier, declaration syntax.Node, kind, valueType string) *Binding {
 	binding := s.names[name.Name]
 	if binding == nil || binding.Name != name || binding.Declaration != declaration {
-		binding = &Binding{Name: name, Declaration: declaration}
+		binding = &Binding{Name: name, Declaration: declaration, declaredIn: s}
 		s.names[name.Name] = binding
 	}
 	binding.Kind, binding.Type = kind, valueType
@@ -233,7 +236,9 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 				r.registerFunctionExtension(statement)
 			} else {
 				result := s.annotationType(statement.ReturnType, "any")
-				r.bind(s, statement.Name, statement, "function", callableResult(result, statement.Async || statement.Sync))
+				prior := s.names[statement.Name.Name]
+				binding := r.bind(s, statement.Name, statement, "function", callableResult(result, statement.Async || statement.Sync))
+				binding.overloaded = prior != nil && prior.Kind == "function"
 			}
 		}
 	}
@@ -645,6 +650,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}
+		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)
 	case *syntax.PropertyReference:
 		owner := r.expression(node.Object, s)
 		target := "any"

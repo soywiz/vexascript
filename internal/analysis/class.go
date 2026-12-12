@@ -45,7 +45,10 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 				kind = "field"
 			}
 			result := typeName(member.ReturnType, "any")
-			binding := &Binding{Name: member.Name, Declaration: member, Type: callableResult(result, member.Async || member.Sync), Kind: kind}
+			binding := &Binding{
+				Name: member.Name, Declaration: member, Type: callableResult(result, member.Async || member.Sync), Kind: kind,
+				declaredIn: s, overloaded: info.Members[member.Name.Name] != nil, methodOwner: class,
+			}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
 				r.staticOwners[binding] = class.Name.Name

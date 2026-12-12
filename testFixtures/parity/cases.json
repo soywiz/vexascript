@@ -77,9 +77,12 @@
   {"name": "test-type-error", "args": ["test", "assignment.test.vx"], "setup": [
     {"source": "test-runner/assignment.test.vx", "destination": "assignment.test.vx"}
   ], "exitCode": 1},
+  {"name": "test-argument-type-error", "args": ["test", "assertion-type.test.vx"], "setup": [
+    {"source": "test-runner/assertion-type.test.vx", "destination": "assertion-type.test.vx"}
+  ], "exitCode": 1},
   {"name": "test-runtime-failure", "args": ["test", "failure.test.vx", "--test-reporter", "./failure-reporter.mjs"], "setup": [
     {"source": "test-runner/failure.test.vx", "destination": "failure.test.vx"},
-    {"source": "test-runner/failure-reporter.mjs", "destination": "failure-reporter.mjs"}
+    {"source": "test-runner/failure-reporter.input", "destination": "failure-reporter.mjs"}
   ], "exitCode": 1, "stdoutExpected": "test-runtime-failure.expected"},
   {"name": "serve", "args": ["serve", "serve-site", "--port", "0"], "setup": ["serve-site"], "protocol": "http"},
   {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
@@ -100,6 +103,7 @@
   ]},
   {"name": "type-ast", "args": ["ast", "type-ast.input.vx"]},
   {"name": "type-error", "args": ["build", "type-error.input.vx", "--out", "types.js"], "setup": ["type-error.input.vx"], "exitCode": 1},
+  {"name": "call-arguments-error", "args": ["bundle", "call-diagnostics/invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["call-diagnostics"], "exitCode": 1},
   {"name": "types-build", "args": ["build", "types.input.vx", "--out", "types.js"], "setup": ["types.input.vx"], "files": {"types.js": "types.js.expected", "types.js.map": "types.map.expected"}, "timing": true},
   {"name": "types-run", "args": ["run", "types.input.vx"]},
   {"name": "control-ast", "args": ["ast", "control.input.vx"]},

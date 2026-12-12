@@ -128,6 +128,7 @@ This section is the fast onboarding map for agents and contributors.
 - The LSP conversions between `if` chains and `match` live in `compiler/lsp/matchConditionalFixes.ts` and `internal/editor/match_actions.go`. Both read the cases under `testFixtures/parity/match-actions/`.
 - Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
+- Go checks local function and method arguments in `internal/analysis/call_diagnostics.go`, including named argument binding and generic class receiver context.
 - Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.
 - Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
 - Go evaluates finite `keyof` queries and mapped types in `internal/analysis/mapped_types.go`. Inferred and mapped object fields retain the scope needed to resolve their declarations.

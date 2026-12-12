@@ -130,9 +130,6 @@ func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expe
 	case *syntax.Literal:
 		label = expression.Value
 		showNested = true
-		if text, ok := label.(lexer.Text); ok {
-			label = text.String()
-		}
 	case *syntax.Array:
 		if _, tuple := tupleElements(expected); tuple {
 			elements := make([]string, len(expression.Elements))
@@ -149,9 +146,17 @@ func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expe
 	}
 	r.addIssue(declaration.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, expected)
 	if showNested {
-		message := fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, inferred, expected)
-		r.Issues = append(r.Issues, Issue{"MYL2000", message, span})
+		r.nestedTypeMismatch(label, inferred, expected, span)
 	}
+}
+
+func (r *Result) nestedTypeMismatch(label any, actual, expected string, location lexer.Range) {
+	if text, ok := label.(lexer.Text); ok {
+		label = text.String()
+	}
+	r.Issues = append(r.Issues, Issue{
+		"MYL2000", fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, actual, expected), location,
+	})
 }
 
 func (r *Result) expressionAssignable(expression syntax.Node, from, to string) bool {
