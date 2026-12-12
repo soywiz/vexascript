@@ -1,7 +1,6 @@
 package jsemit
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -9,26 +8,70 @@ import (
 )
 
 func (e emitter) match(node *syntax.Match) string {
-	name := ""
-	var body []string
+	parameter, argument := "", ""
 	if node.Subject != nil {
-		name = fmt.Sprintf("$$match_%d", *e.generated)
-		*e.generated++
-		body = append(body, "const "+name+" = "+e.expression(node.Subject, 0)+";")
+		parameter, argument = "__vexa_match_subject", e.expression(node.Subject, 0)
 	}
+	body := e.matchChain(node, parameter, func(branch syntax.Node) string {
+		return controlBody(e.matchValueBranch(branch, returning))
+	})
+	return "((" + parameter + ") => " + controlBlock([]string{body}) + ")(" + argument + ")"
+}
+
+func matchSubjectInline(match *syntax.Match) bool {
+	_, identifier := match.Subject.(*syntax.Identifier)
+	return match.Subject == nil || identifier
+}
+
+func (e emitter) inlineMatchSubject(match *syntax.Match) string {
+	if match.Subject == nil {
+		return ""
+	}
+	return e.expression(match.Subject, 0)
+}
+
+func (e emitter) matchStatement(body syntax.Node) string {
+	switch body.(type) {
+	case *syntax.Block, *syntax.If, *syntax.Expression, *syntax.BranchStatement:
+		return e.statement(body)
+	default:
+		return e.expression(body, 0) + ";"
+	}
+}
+
+func (e emitter) matchValueBranch(body syntax.Node, continuation continueExpression) []string {
+	if _, block := body.(*syntax.Block); block {
+		return e.controlBranch(body, continuation)
+	}
+	return e.controlValue(body, continuation)
+}
+
+func (e emitter) matchChain(node *syntax.Match, subject string, emitBranch func(syntax.Node) string) string {
+	var branches []string
 	for _, arm := range node.Arms {
-		result := "return " + e.expression(arm.Body, 0) + ";"
-		switch {
-		case arm.Pattern != nil:
-			condition, bindings := e.pattern(arm.Pattern, name)
-			body = append(body, "if ("+condition+") { "+strings.Join(append(bindings, result), " ")+" }")
-		case arm.Condition != nil:
-			body = append(body, "if ("+e.expression(arm.Condition, 0)+") { "+result+" }")
-		default:
-			body = append(body, result)
+		body := emitBranch(arm.Body)
+		condition := ""
+		if arm.Pattern != nil {
+			var bindings []string
+			condition, bindings = e.pattern(arm.Pattern, subject)
+			if _, regex := arm.Pattern.Operand.(*syntax.RegExp); arm.Pattern.Kind == syntax.PatternLiteral && !regex {
+				condition = "Object.is(" + subject + ", " + e.expression(arm.Pattern.Operand, 0) + ")"
+			}
+			if len(bindings) > 0 {
+				if contents, block := strings.CutPrefix(body, "{\n"); block {
+					body = strings.TrimSuffix(contents, "\n}")
+				}
+				body = controlBlock(append(bindings, body))
+			}
+		} else if arm.Condition != nil {
+			condition = e.expression(arm.Condition, 0)
 		}
+		if condition != "" {
+			body = "if (" + condition + ") " + body
+		}
+		branches = append(branches, body)
 	}
-	return "(() => { " + strings.Join(body, " ") + " })()"
+	return strings.Join(branches, " else ")
 }
 
 func (e emitter) pattern(p *syntax.Pattern, value string) (string, []string) {

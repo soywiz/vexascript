@@ -124,6 +124,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go import diagnostics use the module graph's declaration resolver in `internal/modulegraph/import_diagnostics.go`. `internal/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
+- The LSP conversions between `if` chains and `match` live in `compiler/lsp/matchConditionalFixes.ts` and `internal/editor/match_actions.go`. Both read the cases under `testFixtures/parity/match-actions/`.
 - Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
 - Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.

@@ -702,9 +702,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.expression(arm.Condition, local)
 			r.bindMatchPattern(arm.Pattern, local)
 			armType := r.expression(arm.Body, local)
-			if index == 0 {
+			if block, ok := arm.Body.(*syntax.Block); ok {
+				armType = r.valueBranch(block, local)
+			}
+			if index == 0 || valueType == "never" {
 				valueType = armType
-			} else if valueType != armType {
+			} else if armType != "never" && valueType != armType {
 				valueType = "any"
 			}
 		}

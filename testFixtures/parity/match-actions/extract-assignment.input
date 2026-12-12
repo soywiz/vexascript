@@ -1,0 +1,5 @@
+match {
+  ready -> this.st^^^ate = "ready"
+  failed -> this.state = "failed"
+  else -> this.state = "idle"
+}

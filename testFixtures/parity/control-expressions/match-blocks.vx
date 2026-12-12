@@ -1,0 +1,11 @@
+fun label(num: number): string {
+  match (num) {
+    1 -> { return "one" }
+    else -> { return "other" }
+  }
+}
+const result = match (2) {
+  1 -> { val value = "one"; value }
+  else -> { val value = "other"; value }
+}
+console.log(label(1), result)

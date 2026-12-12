@@ -1,0 +1,9 @@
+class Renderer {
+  private color(kind: FixtureKind): number {
+    ma^^^tch {
+      kind === 'player' -> return 0xffffff
+      kind === 'enemy' -> return 0xff6b6b
+      else -> return 0x445566
+    }
+  }
+}

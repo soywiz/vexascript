@@ -1,0 +1,8 @@
+class Renderer {
+  private color(kind: FixtureKind): number {
+    if (kind === 'player') return 0xffffff
+    if (kind === 'enemy') return 0xff6b6b
+    if (kind === 'water') return 0x2f9df4
+    return 0x44^^^556f
+  }
+}

@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert condition match to if chain",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 0
+              },
+              "end": {
+                "line": 4,
+                "character": 1
+              }
+            },
+            "newText": "if (ready) start() else if (retryCount > 0) retry() else stop()"
+          }
+        ]
+      }
+    }
+  }
+]

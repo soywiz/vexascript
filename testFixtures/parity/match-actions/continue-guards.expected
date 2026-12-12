@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert if chain to condition match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 1,
+                "character": 2
+              },
+              "end": {
+                "line": 5,
+                "character": 29
+              }
+            },
+            "newText": "match {\n    item.hidden -> {\n      log(item)\n      continue\n    }\n    item.disabled -> continue\n  }"
+          }
+        ]
+      }
+    }
+  }
+]

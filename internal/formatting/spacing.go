@@ -167,6 +167,9 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				markToken(previous, "finally", lineBreak)
 			}
 		case *syntax.Match:
+			for _, arm := range node.Arms {
+				markBody(arm.Body, starts)
+			}
 			if token := firstToken(node.Range.Start.Offset); !legacyTemplates && token < len(tokens) {
 				markToken(tokens[token].Range.End.Offset, "(", spaced)
 			}

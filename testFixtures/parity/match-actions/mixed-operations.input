@@ -1,0 +1,4 @@
+match {
+  rea^^^dy -> return "ready"
+  else -> state = "idle"
+}

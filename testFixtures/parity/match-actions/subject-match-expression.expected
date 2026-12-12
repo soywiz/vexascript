@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert subject match to if chain",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 15
+              },
+              "end": {
+                "line": 4,
+                "character": 1
+              }
+            },
+            "newText": "if (score is >= 10) \"high\" else if (score == 5) \"five\" else \"low\""
+          }
+        ]
+      }
+    }
+  }
+]

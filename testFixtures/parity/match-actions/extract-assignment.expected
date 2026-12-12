@@ -1,0 +1,48 @@
+[
+  {
+    "title": "Move assignment outside match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 0
+              },
+              "end": {
+                "line": 4,
+                "character": 1
+              }
+            },
+            "newText": "this.state = match {\n  ready -> \"ready\"\n  failed -> \"failed\"\n  else -> \"idle\"\n}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "title": "Convert condition match to if chain",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 0
+              },
+              "end": {
+                "line": 4,
+                "character": 1
+              }
+            },
+            "newText": "if (ready) this.state = \"ready\" else if (failed) this.state = \"failed\" else this.state = \"idle\""
+          }
+        ]
+      }
+    }
+  }
+]

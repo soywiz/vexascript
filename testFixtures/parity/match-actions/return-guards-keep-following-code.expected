@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert if chain to condition match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 1,
+                "character": 2
+              },
+              "end": {
+                "line": 2,
+                "character": 20
+              }
+            },
+            "newText": "match {\n    ready -> return\n    failed -> return\n  }"
+          }
+        ]
+      }
+    }
+  }
+]

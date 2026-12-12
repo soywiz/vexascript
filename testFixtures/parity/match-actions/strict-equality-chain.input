@@ -1,0 +1,3 @@
+if (kind === 'player') return 0xffffff
+else if (kind === 'enemy^^^') return 0xff6b6b
+else return 0x44556f

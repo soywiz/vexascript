@@ -1,0 +1,48 @@
+[
+  {
+    "title": "Move return outside match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 1,
+                "character": 2
+              },
+              "end": {
+                "line": 4,
+                "character": 3
+              }
+            },
+            "newText": "return match (value) {\n    1 -> \"one\"\n    else -> \"other\"\n  }"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "title": "Convert subject match to if chain",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 1,
+                "character": 2
+              },
+              "end": {
+                "line": 4,
+                "character": 3
+              }
+            },
+            "newText": "if (value == 1) { return \"one\" } else { return \"other\" }"
+          }
+        ]
+      }
+    }
+  }
+]

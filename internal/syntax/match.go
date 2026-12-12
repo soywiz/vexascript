@@ -38,9 +38,10 @@ type Match struct {
 }
 
 type MatchArm struct {
-	Condition Node     `json:"condition,omitempty"`
-	Pattern   *Pattern `json:"pattern,omitempty"`
-	Body      Node     `json:"body"`
+	Condition      Node        `json:"condition,omitempty"`
+	Pattern        *Pattern    `json:"pattern,omitempty"`
+	Body           Node        `json:"body"`
+	ConditionRange lexer.Range `json:"-"`
 }
 
 type Is struct {
@@ -63,17 +64,23 @@ func (p *parser) match(start lexer.Position) *Match {
 		fallback := p.take("else") || p.take("default")
 		if !fallback {
 			p.take("when")
+			arm.ConditionRange.Start = p.position()
 			if subject == nil {
 				arm.Condition = p.expression(1)
 			} else {
 				arm.Pattern = p.pattern(1)
 			}
+			arm.ConditionRange.End = p.tokens[p.index-1].Range.End
 		}
 		if !p.take("->") {
 			p.expect(":")
 		}
 		p.armDepth++
-		arm.Body = p.expression(1)
+		if p.is("{") {
+			arm.Body = p.block()
+		} else {
+			arm.Body = p.expression(1)
+		}
 		p.armDepth--
 		arms = append(arms, arm)
 		if !p.take(",") {

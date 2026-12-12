@@ -70,7 +70,10 @@ func containsControlValue(root syntax.Node) bool {
 			return false
 		}
 		switch node := node.(type) {
-		case *syntax.Function, *syntax.FunctionValue, *syntax.Arrow, *syntax.Class, *syntax.Block, *syntax.Match:
+		case *syntax.Function, *syntax.FunctionValue, *syntax.Arrow, *syntax.Class, *syntax.Block:
+			return false
+		case *syntax.Match:
+			found = matchSubjectInline(node)
 			return false
 		case *syntax.If, *syntax.BranchStatement:
 			found = true
@@ -127,6 +130,9 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 			return "let " + binding + ";\n" + strings.Join(lines, "\n"), true
 		}
 	case *syntax.Expression:
+		if match, ok := node.Expression.(*syntax.Match); ok && node.Kind == syntax.ExpressionStatement && matchSubjectInline(match) {
+			return e.matchChain(match, e.inlineMatchSubject(match), e.matchStatement), true
+		}
 		if node.Expression != nil && containsControlValue(node.Expression) {
 			var continuation continueExpression
 			switch node.Kind {
@@ -186,6 +192,19 @@ func (e emitter) controlValue(expression syntax.Node, continuation continueExpre
 			whenFalse := controlBody(e.controlBranch(node.ElseBranch, continuation))
 			return []string{"if (" + condition.code + ") " + whenTrue + " else " + whenFalse}
 		})
+	case *syntax.Match:
+		if matchSubjectInline(node) {
+			chain := e.matchChain(node, e.inlineMatchSubject(node), func(body syntax.Node) string {
+				return controlBody(e.matchValueBranch(body, continuation))
+			})
+			if len(node.Arms) != 0 {
+				last := node.Arms[len(node.Arms)-1]
+				if last.Condition != nil || last.Pattern != nil {
+					chain += " else " + controlBody(continuation(controlAtomic("undefined")))
+				}
+			}
+			return []string{chain}
+		}
 	}
 	if !containsControlValue(expression) {
 		return continuation(e.emittedControlValue(expression))

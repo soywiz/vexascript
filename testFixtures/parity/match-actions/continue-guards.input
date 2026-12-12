@@ -1,0 +1,8 @@
+for (const item of items) {
+  if (item.hidden) {
+    log(item)
+    continue
+  }
+  if (item.disabled^^^) continue
+  render(item)
+}

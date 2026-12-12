@@ -71,10 +71,14 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 			}
 		}
 	})
-	for _, action := range []*CodeAction{shorthand, trailing, empty, removeThis} {
+	for _, action := range []*CodeAction{shorthand, trailing, empty} {
 		if action != nil {
 			actions = append(actions, *action)
 		}
+	}
+	actions = append(actions, d.matchCodeActions(source, position)...)
+	if removeThis != nil {
+		actions = append(actions, *removeThis)
 	}
 	if _, identifier := d.bindingAt(position); identifier != nil && d.Analysis.ReceiverNames[identifier] == "this" {
 		start := LSPRange(identifier).Start

@@ -108,6 +108,8 @@ Both LSPs return edits for removing an empty class body, using function body sho
 
 Both compilers emit matching JavaScript for the shared control-flow expression cases. These cover short-circuit returns and throws, loop `break` and `continue`, nullable guards, and value-producing `if` branches used in declarations and calls.
 
+Both language servers use the 22 existing `if` and `match` conversion cases as shared fixtures. These cover edits in statement and expression positions, guard sequences, and cases where the action is unavailable. The shared LSP transcript checks both directions, and executable bundle fixtures check the resulting expressions alongside match arms with block bodies.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.
