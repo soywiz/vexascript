@@ -205,6 +205,18 @@
     {"source": "ambient-types/vexascript.json", "destination": "vexascript.json"},
     {"source": "ambient-types/declarations", "destination": "node_modules/@types/fixture-env"}
   ], "exitCode": 1},
+  {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},
+  {"name": "generic-constructors-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "generic-constructors/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "forward-bindings-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "forward-bindings/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "forward-bindings-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "forward-bindings-bundle.run.expected"}},
+  {"name": "forward-bindings-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "forward-bindings/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},
     {"source": "variable-declarations/values.vx", "destination": "values.vx"}

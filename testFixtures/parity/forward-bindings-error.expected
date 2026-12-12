@@ -1,0 +1,4 @@
+@WORK@/negative.vx:4:25 - error MYL2001: Undefined variable 'laterLocal'
+4   val readLocal = () => laterLocal
+                          ~~~~~~~~~~
+Compilation failed for @WORK@/negative.vx

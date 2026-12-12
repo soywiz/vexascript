@@ -2760,17 +2760,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'makePoint'"))).toBe(false);
   });
 
-  it("allows forward references only from global scope declarations", () => {
-    const source = dedent`
-      fun demo() {
-        while (zz) {
-          break
-        }
-        return zz
-      }
-      var zz = true
-      
-`;
+  it("allows forward references only from global scope declarations", async () => {
+    const source = await readSemanticFixtureSource("allows-forward-references-only-from-global-scope-declarations");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

@@ -35,6 +35,7 @@ type Binding struct {
 	declaredIn  *scope
 	overloaded  bool
 	methodOwner *syntax.Class
+	constructor *syntax.InterfaceMethod
 }
 
 type Issue struct {
@@ -91,6 +92,7 @@ type scope struct {
 	lookupValue     func(string) ImportedType
 	namedInterfaces bool
 	functionDepth   int
+	global          bool
 	synchronous     bool
 	returns         returnContract
 }
@@ -168,6 +170,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		result.Calls = nil
 	}
 	file := globals.child()
+	file.global = true
 	result.installTypeImports(file, options.Types)
 	result.statements(program.Body, file)
 	return result
@@ -248,6 +251,16 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 		case *syntax.Class:
 			r.declareClass(statement, s)
 			r.registerClassOperators(statement)
+		case *syntax.Variable:
+			if s.global && statement.ReceiverType == nil {
+				for _, declarator := range statement.Declarators() {
+					for _, name := range syntax.BindingIdentifiers(declarator.Name) {
+						if s.names[name.Name] == nil {
+							r.bind(s, name, declarator, declarator.DeclarationKind, s.annotationType(declarator.TypeAnnotation, "any"))
+						}
+					}
+				}
+			}
 		case *syntax.Function:
 			if statement.ReceiverType != nil {
 				r.registerFunctionExtension(statement)
@@ -720,6 +733,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.call(node, s)
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
+		if callee, ok := node.Callee.(*syntax.Identifier); ok {
+			valueType = runtimeConstructorType(r.Bindings[callee], node.TypeArguments, len(node.Args), valueType, s)
+		}
 		if valueType == "Promise" {
 			resolved := "any"
 			if len(node.TypeArguments) > 0 {

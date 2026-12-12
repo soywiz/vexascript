@@ -1,16 +1,20 @@
 package analysis
 
 import (
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/syntax"
 )
 
 type callSignatures struct {
-	construct bool
-	call      bool
-	instance  bool
+	construct        bool
+	call             bool
+	instance         bool
+	emptyConstructor *syntax.InterfaceMethod
 }
 
 var standardGlobals = sync.OnceValue(func() *scope {
@@ -33,9 +37,13 @@ var standardGlobals = sync.OnceValue(func() *scope {
 				if strings.HasPrefix(member, "new ") || strings.HasPrefix(member, "new(") {
 					signature.construct = true
 					if split := strings.LastIndex(member, "):"); split >= 0 {
-						result := declarationWord(strings.TrimSpace(member[split+2:]))
+						returnType := strings.TrimSpace(member[split+2:])
+						result := declarationWord(returnType)
 						className := strings.TrimSuffix(currentInterface, "Constructor")
 						signature.instance = signature.instance || result == className
+						if signature.emptyConstructor == nil && strings.HasPrefix(returnType, className+"<") {
+							signature.emptyConstructor = emptyRuntimeConstructor(member)
+						}
 					}
 				}
 				if strings.HasPrefix(member, "(") || strings.HasPrefix(member, "<") {
@@ -64,6 +72,7 @@ var standardGlobals = sync.OnceValue(func() *scope {
 		if signature.construct && !signature.call {
 			if signature.instance {
 				binding.Type = name
+				binding.constructor = signature.emptyConstructor
 			}
 			binding.Kind = "class"
 		}
@@ -75,6 +84,50 @@ var standardGlobals = sync.OnceValue(func() *scope {
 	globals.names["int"] = &Binding{Type: "int", Kind: "function"}
 	return globals
 })
+
+func emptyRuntimeConstructor(declaration string) *syntax.InterfaceMethod {
+	program, err := syntax.Parse("interface Constructor { "+declaration+"\n}", lexer.Options{TypeScript: true})
+	if err != nil {
+		return nil
+	}
+	members := program.Body[0].(*syntax.Interface).Members
+	if len(members) == 0 {
+		return nil
+	}
+	constructor, ok := members[0].(*syntax.InterfaceMethod)
+	if !ok || constructor.ReturnType == nil || slices.ContainsFunc(constructor.Parameters, func(parameter *syntax.Parameter) bool {
+		return !parameter.Optional && !parameter.Rest && parameter.DefaultValue == nil
+	}) {
+		return nil
+	}
+	return constructor
+}
+
+func runtimeConstructorType(binding *Binding, typeArguments []*syntax.Identifier, provided int, fallback string, s *scope) string {
+	if binding == nil || binding.constructor == nil {
+		return fallback
+	}
+	if provided == 0 {
+		constructor := binding.constructor
+		arguments := make(map[string]string, len(constructor.TypeParameters))
+		for i, parameter := range constructor.TypeParameters {
+			argument := typeName(parameter.DefaultType, "any")
+			if i < len(typeArguments) {
+				argument = s.annotationType(typeArguments[i], "any")
+			}
+			arguments[parameter.Name.Name] = argument
+		}
+		return substituteTypeNames(constructor.ReturnType.Name, arguments)
+	}
+	if len(typeArguments) == 0 {
+		return fallback
+	}
+	arguments := make([]string, len(typeArguments))
+	for index, argument := range typeArguments {
+		arguments[index] = s.annotationType(argument, "any")
+	}
+	return binding.Type + "<" + strings.Join(arguments, ", ") + ">"
+}
 
 func declarationWord(text string) string {
 	end := strings.IndexFunc(text, func(r rune) bool {

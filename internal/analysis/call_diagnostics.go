@@ -41,7 +41,8 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 
 func (r *Result) rememberClassInstance(node, callee syntax.Node, arguments []*syntax.Identifier, caller *scope) {
 	name, identifier := callee.(*syntax.Identifier)
-	if !identifier || len(arguments) == 0 || r.Bindings[name] == nil || r.Bindings[name].Kind != "class" {
+	binding := r.Bindings[name]
+	if !identifier || len(arguments) == 0 || binding == nil || binding.Kind != "class" || binding.constructor != nil {
 		return
 	}
 	types := make([]string, len(arguments))

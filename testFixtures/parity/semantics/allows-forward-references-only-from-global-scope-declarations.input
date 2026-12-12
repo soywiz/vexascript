@@ -1,0 +1,7 @@
+fun demo() {
+  while (zz) {
+    break
+  }
+  return zz
+}
+var zz = true

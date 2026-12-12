@@ -195,6 +195,20 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 		}
 		return true
 	}
+	if strings.ContainsRune(from, '<') && strings.ContainsRune(to, '<') {
+		base, arguments := typeReference(from)
+		target, expected := typeReference(to)
+		if base == target && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
+			if binding := standardGlobals().names[base]; binding != nil && binding.constructor != nil {
+				for index, argument := range arguments {
+					if !r.expressionAssignable(nil, argument, expected[index]) {
+						return false
+					}
+				}
+				return true
+			}
+		}
+	}
 	if expected, err := strconv.ParseFloat(to, 64); err == nil {
 		actual, isNumber := numberLiteralValue(expression)
 		return isNumber && actual == expected

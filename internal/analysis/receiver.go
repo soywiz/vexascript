@@ -96,6 +96,12 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 				if binding.Kind == "function" || binding.Kind == "class" || binding.Kind == "method" {
 					valueType = binding.Type
 					r.ImplicitConstructors[node] = binding.Kind == "class"
+					if binding.Kind == "class" {
+						if constructor := binding.constructor; constructor != nil && len(node.Args) == 0 && len(node.TypeArguments) > len(constructor.TypeParameters) {
+							r.addIssue(callee, "MYL2000", "Expected at most %d type argument(s), but got %d", len(constructor.TypeParameters), len(node.TypeArguments))
+						}
+						valueType = runtimeConstructorType(binding, node.TypeArguments, len(node.Args), valueType, s)
+					}
 				}
 				if implicit, ok := r.implicitExtensions[binding]; ok {
 					receiver, label = implicit.Type, callee.Name
