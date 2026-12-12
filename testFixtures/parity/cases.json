@@ -118,6 +118,14 @@
   {"name": "imported-types-ast", "args": ["ast", "imported-types/lib/model.vx"]},
   {"name": "imported-types-bundle", "args": ["bundle", "imported-types/main.vx", "--platform", "node", "--out", "imported-types.mjs"], "setup": ["imported-types"], "files": {"imported-types.mjs": "imported-types-bundle.output.expected"}, "execute": {"file": "imported-types.mjs", "expected": "imported-types-bundle.run.expected"}},
   {"name": "imported-types-error", "args": ["bundle", "imported-types/error.input.vx", "--platform", "node", "--out", "imported-types.mjs"], "setup": ["imported-types"], "exitCode": 1},
+  {"name": "package-types-bundle", "args": ["bundle", "package-types/main.vx", "--platform", "node", "--out", "package-types.mjs"], "setup": [
+    {"source": "package-types/main.vx", "destination": "package-types/main.vx"},
+    {"source": "package-types/package", "destination": "package-types/node_modules/fixture-type-model"}
+  ], "files": {"package-types.mjs": "package-types-bundle.output.expected"}, "execute": {"file": "package-types.mjs", "expected": "package-types-bundle.run.expected"}},
+  {"name": "package-types-error", "args": ["bundle", "package-types/invalid.vx", "--platform", "node", "--out", "package-types.mjs"], "setup": [
+    {"source": "package-types/invalid.vx", "destination": "package-types/invalid.vx"},
+    {"source": "package-types/package", "destination": "package-types/node_modules/fixture-type-model"}
+  ], "exitCode": 1},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

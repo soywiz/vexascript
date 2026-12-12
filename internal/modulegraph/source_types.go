@@ -11,49 +11,71 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-type sourceTypes map[string]*syntax.Program
+type declarationSources map[string]*syntax.Program
 
-// SourceTypeImports loads type declarations for a single-file build.
-func SourceTypeImports(path string, program *syntax.Program) map[string]analysis.TypeImport {
-	return make(sourceTypes).imports(path, program)
-}
-
-func (sources sourceTypes) imports(path string, program *syntax.Program) map[string]analysis.TypeImport {
-	result := make(map[string]analysis.TypeImport)
+// DeclarationImports loads imported declarations for a single-file build.
+func DeclarationImports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
 	if !strings.EqualFold(filepath.Ext(path), ".vx") {
-		return result
+		return nil, nil
 	}
+	sources := make(declarationSources)
+	values := make(map[string]analysis.ImportedType)
+	types := make(map[string]analysis.TypeImport)
 	baseURL := project.BaseURL(filepath.Dir(path))
 	for _, statement := range program.Body {
-		decl, ok := statement.(*syntax.Import)
-		if !ok || len(decl.Specifiers) == 0 {
-			continue
+		if decl, ok := statement.(*syntax.Import); ok {
+			sources.addImports(path, baseURL, decl, values, types)
 		}
-		specifier := decl.Path()
-		if !strings.HasPrefix(specifier, "./") && !strings.HasPrefix(specifier, "../") {
-			continue
-		}
-		target, err := resolve(path, specifier, baseURL, true)
-		if err != nil {
-			continue
-		}
-		definitions := sources.program(target)
-		if definitions == nil {
-			continue
-		}
+	}
+	return values, types
+}
+
+func (sources declarationSources) addImports(path, baseURL string, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
+	if !strings.EqualFold(filepath.Ext(path), ".vx") || len(decl.Specifiers) == 0 {
+		return
+	}
+	specifier := decl.Path()
+	if isNodeBuiltin(specifier) {
+		return
+	}
+	target, err := resolve(path, specifier, baseURL, true)
+	if err != nil {
+		return
+	}
+	if definitions := sources.program(target); definitions != nil {
 		locals, exports := sourceTypeDeclarations(definitions, strings.EqualFold(filepath.Ext(target), ".vx"))
 		for _, name := range decl.Specifiers {
 			if found := exports[name.Imported.Name]; found != nil {
-				result[name.BoundName().Name] = analysis.TypeImport{Declaration: found, Siblings: locals}
+				types[name.BoundName().Name] = analysis.TypeImport{Declaration: found, Siblings: locals}
+			}
+		}
+		return
+	}
+	if target != "" || strings.HasPrefix(specifier, ".") || filepath.IsAbs(specifier) {
+		return
+	}
+	entry := findPackageEntry(path, specifier, resolvePackageDeclaration)
+	if entry == "" {
+		return
+	}
+	for _, name := range decl.Specifiers {
+		found := sources.exportedDeclaration(entry, name.Imported.Name, make(map[declarationKey]bool))
+		switch node := found.node.(type) {
+		case *syntax.TypeAlias, *syntax.Interface:
+			locals, _ := sourceTypeDeclarations(found.program, false)
+			types[name.BoundName().Name] = analysis.TypeImport{Declaration: node, Siblings: locals}
+		case *syntax.Class:
+			if !decl.TypeOnly && !name.TypeOnly && !found.typeOnly && isPublicClass(node) &&
+				node.Name.Name == name.Imported.Name && node.Name.Name == name.BoundName().Name {
+				values[node.Name.Name] = analysis.ImportedType{Class: true, Type: node.Name.Name}
 			}
 		}
 	}
-	return result
 }
 
-func (sources sourceTypes) program(path string) *syntax.Program {
+func (sources declarationSources) program(path string) *syntax.Program {
 	ext := strings.ToLower(filepath.Ext(path))
-	if ext != ".vx" && ext != ".ts" && ext != ".tsx" {
+	if ext != ".vx" && ext != ".ts" && ext != ".tsx" && ext != ".mts" && ext != ".cts" {
 		return nil
 	}
 	key := moduleIdentity(path)
@@ -62,7 +84,7 @@ func (sources sourceTypes) program(path string) *syntax.Program {
 	}
 	var program *syntax.Program
 	if source, err := os.ReadFile(path); err == nil {
-		program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext != ".ts"})
+		program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext == ".vx" || ext == ".tsx"})
 	}
 	sources[key] = program
 	return program

@@ -1,0 +1,3 @@
+import type { Packet as Envelope, Status } from "fixture-type-model/api"
+val packet: Envelope<string> = ["hello", "wrong"]
+val status: Status = "invalid"

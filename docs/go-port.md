@@ -76,4 +76,6 @@ The Go compiler preserves local class member types across imports, selects overl
 
 The Go compiler resolves type aliases and interfaces imported from local source files without adding type-only modules to the JavaScript bundle. Shared fixtures cover literal unions, generic tuple aliases, array element inference in conditional aliases, and a type mismatch reported through an imported alias. The Syntax Tour sample runs with semantic checks enabled.
 
+Named package type imports follow declaration entrypoints and re-exports, including local bindings imported by a declaration barrel. The package fixture verifies generic tuple aliases, aliases referenced by the tuple elements, and literal unions. Both CLIs produce the same bundle for accepted values and matching diagnostics for rejected values.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.

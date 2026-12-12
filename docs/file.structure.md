@@ -121,7 +121,7 @@ This section is the fast onboarding map for agents and contributors.
 - Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `compiler/syntax-assets/`.
 - Native project compiler-option discovery is in `internal/project/options.go`. The CLI uses it for JSX options, and the module graph uses it for project-relative imports.
 - Go variable delegation is classified in `internal/analysis/delegates.go` and emitted from `internal/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
-- Go package constructor metadata is resolved from installed declaration entrypoints and re-exports in `internal/modulegraph/package_types.go`.
+- Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
 - Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and the supported structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`.

@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 
@@ -85,6 +86,55 @@ func substituteTypeNames(text string, replacements map[string]string) string {
 	return result.String()
 }
 
+func tupleElements(name string) ([]string, bool) {
+	if !strings.HasPrefix(name, "[") || !strings.HasSuffix(name, "]") {
+		return nil, false
+	}
+	inner := name[1 : len(name)-1]
+	if inner == "" {
+		return nil, true
+	}
+	elements := splitTypeList(inner, ',')
+	for i, element := range elements {
+		if label, typeName, named := strings.Cut(element, ":"); named && typeIdentifier(strings.TrimSpace(label)) {
+			elements[i] = strings.TrimSpace(typeName)
+		}
+	}
+	return elements, true
+}
+
+func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expected string) {
+	span := declaration.Initializer.Location()
+	var label any
+	showNested := false
+	switch expression := declaration.Initializer.(type) {
+	case *syntax.Literal:
+		label = expression.Value
+		showNested = true
+		if text, ok := label.(lexer.Text); ok {
+			label = text.String()
+		}
+	case *syntax.Array:
+		if _, tuple := tupleElements(expected); tuple {
+			elements := make([]string, len(expression.Elements))
+			for i, element := range expression.Elements {
+				elements[i] = r.Types[element]
+			}
+			inferred = "[" + strings.Join(elements, ", ") + "]"
+			label = "[ ... ]"
+			showNested = true
+			span.End = span.Start
+			span.End.Column++
+			span.End.Offset++
+		}
+	}
+	r.addIssue(declaration.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, expected)
+	if showNested {
+		message := fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, inferred, expected)
+		r.Issues = append(r.Issues, Issue{"MYL2000", message, span})
+	}
+}
+
 func (r *Result) expressionAssignable(expression syntax.Node, from, to string) bool {
 	if assignable(from, to) {
 		return true
@@ -109,20 +159,13 @@ func (r *Result) expressionAssignable(expression syntax.Node, from, to string) b
 		quoted, _ := literal.Value.(lexer.Text).MarshalJSON()
 		return string(quoted) == to
 	}
-	if array, ok := expression.(*syntax.Array); ok && strings.HasPrefix(to, "[") && strings.HasSuffix(to, "]") {
-		var expected []string
-		if inner := to[1 : len(to)-1]; inner != "" {
-			expected = splitTypeList(inner, ',')
-		}
-		if len(array.Elements) != len(expected) {
+	if array, ok := expression.(*syntax.Array); ok {
+		expected, tuple := tupleElements(to)
+		if !tuple || len(array.Elements) != len(expected) {
 			return false
 		}
 		for i, element := range array.Elements {
-			target := expected[i]
-			if label, typeName, named := strings.Cut(target, ":"); named && typeIdentifier(strings.TrimSpace(label)) {
-				target = strings.TrimSpace(typeName)
-			}
-			if !r.expressionAssignable(element, r.Types[element], target) {
+			if !r.expressionAssignable(element, r.Types[element], expected[i]) {
 				return false
 			}
 		}

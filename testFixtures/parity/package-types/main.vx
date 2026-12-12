@@ -1,0 +1,4 @@
+import type { Packet as Envelope, Status } from "fixture-type-model/api"
+val packet: Envelope<string> = ["hello", 7]
+val status: Status = "ready"
+console.log(packet[0], packet[1], status)

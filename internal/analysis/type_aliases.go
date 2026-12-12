@@ -75,6 +75,12 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	if element, array := strings.CutSuffix(name, "[]"); array {
 		return s.resolveAlias(element, seen) + "[]"
 	}
+	if elements, tuple := tupleElements(name); tuple {
+		for i, element := range elements {
+			elements[i] = s.resolveAlias(element, seen)
+		}
+		return "[" + strings.Join(elements, ", ") + "]"
+	}
 	base, arguments, generic := strings.Cut(name, "<")
 	var args []string
 	if generic && strings.HasSuffix(arguments, ">") {

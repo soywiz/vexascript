@@ -288,8 +288,7 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 
 func (g *Graph) Analyze() {
 	exports := make(map[*Module]map[string]analysis.ImportedType, len(g.Modules))
-	packages := make(packageTypes)
-	sources := make(sourceTypes)
+	sources := make(declarationSources)
 	for _, module := range g.Modules {
 		if module.Program != nil {
 			sources[moduleIdentity(module.Path)] = module.Program
@@ -304,6 +303,11 @@ func (g *Graph) Analyze() {
 			fromPath[dependency.Specifier] = dependency.Module
 		}
 		imports := make(map[string]analysis.ImportedType)
+		types := make(map[string]analysis.TypeImport)
+		var baseURL string
+		if strings.EqualFold(filepath.Ext(module.Path), ".vx") {
+			baseURL = project.BaseURL(filepath.Dir(module.Path))
+		}
 		extensions := make(map[string][]analysis.Extension)
 		var allExtensions []analysis.Extension
 		for _, statement := range module.Program.Body {
@@ -316,9 +320,7 @@ func (g *Graph) Analyze() {
 			if target == nil {
 				available = nodeFunctionTypes(module.Path, decl.Path())
 			}
-			if target == nil || target.Program == nil {
-				packages.addImports(module.Path, decl, imports)
-			}
+			sources.addImports(module.Path, baseURL, decl, imports, types)
 			for _, specifier := range decl.Specifiers {
 				if imported, found := available[specifier.Imported.Name]; found {
 					imports[specifier.BoundName().Name] = imported
@@ -334,7 +336,7 @@ func (g *Graph) Analyze() {
 		}
 		module.ImportedExtensions = extensions
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
-			Imports: imports, Extensions: allExtensions, Types: sources.imports(module.Path, module.Program),
+			Imports: imports, Extensions: allExtensions, Types: types,
 		})
 		exports[module] = module.Analysis.ExportTypes(module.Program)
 	}

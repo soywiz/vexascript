@@ -310,14 +310,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
 		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
-			r.addIssue(node.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, chosen)
-			if literal, ok := node.Initializer.(*syntax.Literal); ok {
-				value := literal.Value
-				if text, ok := value.(lexer.Text); ok {
-					value = text.String()
-				}
-				r.addIssue(literal, "MYL2000", "Nested type mismatch: expression '%v' is '%s' but expected '%s'", value, inferred, chosen)
-			}
+			r.assignmentMismatch(node, inferred, chosen)
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 	case *syntax.Function:

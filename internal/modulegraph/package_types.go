@@ -1,54 +1,11 @@
 package modulegraph
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/soywiz/vexascript/internal/analysis"
-	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
-
-type packageTypes map[string]*syntax.Program
-
-// PackageImports loads package type information for a single-file build.
-func PackageImports(importer string, program *syntax.Program) map[string]analysis.ImportedType {
-	types := make(packageTypes)
-	result := make(map[string]analysis.ImportedType)
-	for _, statement := range program.Body {
-		if decl, ok := statement.(*syntax.Import); ok {
-			types.addImports(importer, decl, result)
-		}
-	}
-	return result
-}
-
-// addImports resolves package constructors for calls written in VexaScript.
-func (types packageTypes) addImports(importer string, decl *syntax.Import, result map[string]analysis.ImportedType) {
-	extension := strings.ToLower(filepath.Ext(importer))
-	if extension == ".ts" || extension == ".tsx" || decl.TypeOnly ||
-		len(decl.Specifiers) == 0 {
-		return
-	}
-	specifier := decl.Path()
-	if isNodeBuiltin(specifier) || strings.HasPrefix(specifier, ".") || filepath.IsAbs(specifier) {
-		return
-	}
-	entry := findPackageEntry(importer, specifier, resolvePackageDeclaration)
-	if entry == "" {
-		return
-	}
-	for _, name := range decl.Specifiers {
-		if name.TypeOnly || name.BoundName().Name != name.Imported.Name {
-			continue
-		}
-		class := types.exportedClass(entry, name.Imported.Name, make(map[declarationKey]bool))
-		if class != nil && class.Name.Name == name.Imported.Name {
-			result[name.Imported.Name] = analysis.ImportedType{Class: true, Type: class.Name.Name}
-		}
-	}
-}
 
 func resolvePackageDeclaration(root, subpath string) string {
 	pkg := readPackageManifest(root)
@@ -109,76 +66,72 @@ func declarationFile(path string) string {
 	return ""
 }
 
-func (types packageTypes) program(path string) *syntax.Program {
-	if program, cached := types[path]; cached {
-		return program
-	}
-	var program *syntax.Program
-	if source, err := os.ReadFile(path); err == nil {
-		program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: true})
-	}
-	types[path] = program
-	return program
-}
-
 type declarationKey struct {
 	path string
 	name string
 }
 
-func (types packageTypes) exportedClass(path, name string, visiting map[declarationKey]bool) *syntax.Class {
+type exportedDeclaration struct {
+	node     syntax.Node
+	program  *syntax.Program
+	typeOnly bool
+}
+
+func (sources declarationSources) exportedDeclaration(path, name string, visiting map[declarationKey]bool) exportedDeclaration {
 	if path == "" {
-		return nil
+		return exportedDeclaration{}
 	}
-	key := declarationKey{path, name}
+	key := declarationKey{moduleIdentity(path), name}
 	if visiting[key] {
-		return nil
+		return exportedDeclaration{}
 	}
-	program := types.program(path)
+	program := sources.program(path)
 	if program == nil {
-		return nil
+		return exportedDeclaration{}
 	}
 	visiting[key] = true
 	defer delete(visiting, key)
 
-	var reexports []string
+	var reexports []*syntax.Export
 	for _, statement := range program.Body {
 		decl, ok := statement.(*syntax.Export)
-		if !ok || decl.TypeOnly || decl.NamespaceExport != nil {
+		if !ok || decl.NamespaceExport != nil {
 			continue
 		}
-		if class, ok := decl.Declaration.(*syntax.Class); ok {
-			if decl.Default && name == "default" || !decl.Default && name == class.Name.Name {
-				return publicClass(class)
-			}
+		if declared := declarationName(decl.Declaration); declared != "" &&
+			(decl.Default && name == "default" || !decl.Default && name == declared) {
+			return exportedDeclaration{decl.Declaration, program, decl.TypeOnly}
 		}
 		source := decl.Path()
 		if decl.ExportAll && name != "default" {
-			reexports = append(reexports, source)
+			reexports = append(reexports, decl)
 		}
 		if decl.Specifiers == nil {
 			continue
 		}
 		for _, binding := range *decl.Specifiers {
-			if binding.TypeOnly || binding.Exported.Name != name {
+			if binding.Exported.Name != name {
 				continue
 			}
+			var found exportedDeclaration
 			if source != "" {
-				return types.exportedClass(relativeDeclaration(path, source), binding.LocalName(), visiting)
+				found = sources.exportedDeclaration(declarationEntry(path, source), binding.LocalName(), visiting)
+			} else {
+				found = sources.localDeclaration(path, program, binding.LocalName(), visiting)
 			}
-			for _, statement := range program.Body {
-				if class, ok := statement.(*syntax.Class); ok && class.Name.Name == binding.LocalName() {
-					return publicClass(class)
-				}
-			}
-			return nil
+			found.typeOnly = found.typeOnly || decl.TypeOnly || binding.TypeOnly
+			return found
 		}
 	}
-	var exported *syntax.Class
-	for _, source := range reexports {
-		if other := types.exportedClass(relativeDeclaration(path, source), name, visiting); other != nil {
-			if exported != nil && other != exported {
-				return nil
+	var exported exportedDeclaration
+	for _, decl := range reexports {
+		if other := sources.exportedDeclaration(declarationEntry(path, decl.Path()), name, visiting); other.node != nil {
+			other.typeOnly = other.typeOnly || decl.TypeOnly
+			if exported.node != nil {
+				if other.node != exported.node {
+					return exportedDeclaration{}
+				}
+				other.typeOnly = other.typeOnly && exported.typeOnly
 			}
 			exported = other
 		}
@@ -186,22 +139,55 @@ func (types packageTypes) exportedClass(path, name string, visiting map[declarat
 	return exported
 }
 
-func relativeDeclaration(importer, specifier string) string {
-	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
-		return declarationFile(filepath.Join(filepath.Dir(importer), filepath.FromSlash(specifier)))
+func (sources declarationSources) localDeclaration(path string, program *syntax.Program, name string, visiting map[declarationKey]bool) exportedDeclaration {
+	for _, statement := range program.Body {
+		if declared, ok := statement.(*syntax.Export); ok {
+			statement = declared.Declaration
+		}
+		if declarationName(statement) == name {
+			return exportedDeclaration{node: statement, program: program}
+		}
+		if imported, ok := statement.(*syntax.Import); ok {
+			for _, specifier := range imported.Specifiers {
+				if specifier.BoundName().Name == name {
+					found := sources.exportedDeclaration(declarationEntry(path, imported.Path()), specifier.Imported.Name, visiting)
+					found.typeOnly = found.typeOnly || imported.TypeOnly || specifier.TypeOnly
+					return found
+				}
+			}
+		}
+	}
+	return exportedDeclaration{}
+}
+
+func declarationName(node syntax.Node) string {
+	switch declaration := node.(type) {
+	case *syntax.Class:
+		return declaration.Name.Name
+	case *syntax.TypeAlias:
+		return declaration.Name.Name
+	case *syntax.Interface:
+		return declaration.Name.Name
 	}
 	return ""
 }
 
-func publicClass(class *syntax.Class) *syntax.Class {
+func declarationEntry(importer, specifier string) string {
+	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
+		return declarationFile(filepath.Join(filepath.Dir(importer), filepath.FromSlash(specifier)))
+	}
+	return findPackageEntry(importer, specifier, resolvePackageDeclaration)
+}
+
+func isPublicClass(class *syntax.Class) bool {
 	if class.Abstract {
-		return nil
+		return false
 	}
 	for _, member := range class.Members {
 		if method, ok := member.(*syntax.Method); ok && method.Name.Name == "constructor" &&
 			(method.AccessModifier == "private" || method.AccessModifier == "protected") {
-			return nil
+			return false
 		}
 	}
-	return class
+	return true
 }
