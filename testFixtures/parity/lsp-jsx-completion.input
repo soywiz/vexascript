@@ -1,0 +1,20 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view2.vx","languageId":"vexa","version":1,"text":"func View({ items: number[] }) {\n  return <ul>\n    {#\n  </ul>\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view2.vx"},"position":{"line":2,"character":6}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view3.vx","languageId":"vexa","version":1,"text":"func View({ items: number[] }) {\n  return <ul>\n    {#for}\n  </ul>\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view3.vx"},"position":{"line":2,"character":9}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view4.vx","languageId":"vexa","version":1,"text":"func View() {\n  return <div>\n    {/\n  </div>\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view4.vx"},"position":{"line":2,"character":6}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view5.vx","languageId":"vexa","version":1,"text":"func View() {\n  return <div>\n    {:   else   i}\n  </div>\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view5.vx"},"position":{"line":2,"character":17}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view6.vx","languageId":"vexa","version":1,"text":"func View() { return <button><div></"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view6.vx"},"position":{"line":0,"character":36}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view7.vx","languageId":"vexa","version":1,"text":"fun view() { return <Panel attr={\"<\"}><Section/><Inner>done</Inner><Item></I"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view7.vx"},"position":{"line":0,"character":76}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view8.vx","languageId":"vexa","version":1,"text":"val x = <div>😀 {#i}</div>\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view8.vx"},"position":{"line":0,"character":19}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/space.vx","languageId":"vexa","version":1,"text":"val panel = <main>\n   {: }\n</main>\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/space.vx"},"position":{"line":1,"character":6},"context":{"triggerKind":2,"triggerCharacter":" "}},"id":9}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":10}
+{"jsonrpc":"2.0","method":"exit","params":null}

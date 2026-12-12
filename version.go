@@ -33,6 +33,9 @@ var MCPTools []byte
 //go:embed compiler/lsp/keyword-completions.json
 var KeywordCompletions []byte
 
+//go:embed compiler/lsp/jsx-block-completions.json
+var JSXBlockCompletions []byte
+
 //go:embed compiler/runtime/vexascript.d.vx
 var RuntimeDeclarations string
 

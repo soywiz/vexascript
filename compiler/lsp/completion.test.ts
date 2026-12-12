@@ -37,7 +37,8 @@ function recoverSessionFrom(source: string, session: ReturnType<typeof createAna
 
 describe("createCompletionItemsForPosition", () => {
   it("completes the nearest pending JSX closing tag", async () => {
-    const cursor = sourceWithCursor("func View() { return <button><div></^^^");
+    const source = await readLspFixtureDocument("lsp-jsx-completion.input", "view6.vx");
+    const cursor = sourceWithCursor(source.replace("</", "</^^^"));
     const items = await createCompletionItemsForPosition(
       null,
       cursor.line,
@@ -114,13 +115,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers snippets that open and close JSX for and if blocks", async () => {
-    const forCursor = sourceWithCursor(dedent`
-      func View({ items: number[] }) {
-        return <ul>
-          {#^^^
-        </ul>
-      }
-    `);
+    const forSource = await readLspFixtureDocument("lsp-jsx-completion.input", "view2.vx");
+    const forCursor = sourceWithCursor(forSource.replace("{#", "{#^^^"));
     const forSession = createAnalysisSession(forCursor.source);
     const forItems = await createCompletionItemsForPosition(
       forSession.ast!,
@@ -140,13 +136,8 @@ describe("createCompletionItemsForPosition", () => {
     );
     expect(forByLabel.get("for block")?.insertTextFormat).toBe(2);
 
-    const closeCursor = sourceWithCursor(dedent`
-      func View() {
-        return <div>
-          {/^^^
-        </div>
-      }
-    `);
+    const closeSource = await readLspFixtureDocument("lsp-jsx-completion.input", "view4.vx");
+    const closeCursor = sourceWithCursor(closeSource.replace("{/", "{/^^^"));
     const closeSession = createAnalysisSession(closeCursor.source);
     const closeItems = await createCompletionItemsForPosition(
       closeSession.ast!,
@@ -163,13 +154,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("consumes the auto-inserted closing brace when completing a JSX block", async () => {
-    const cursor = sourceWithCursor(dedent`
-      func View({ items: number[] }) {
-        return <ul>
-          {#for^^^}
-        </ul>
-      }
-    `);
+    const source = await readLspFixtureDocument("lsp-jsx-completion.input", "view3.vx");
+    const cursor = sourceWithCursor(source.replace("{#for}", "{#for^^^}"));
     const session = createAnalysisSession(cursor.source);
     const items = await createCompletionItemsForPosition(
       session.ast!,

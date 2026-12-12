@@ -9,6 +9,7 @@ import {
   getVexaScriptRuntimeProgram
 } from "compiler/runtime/ecmascriptDeclarations";
 import type { CompletionItem } from "vscode-languageserver/node.js";
+import jsxBlockCompletions from "./jsx-block-completions.json";
 import {
   CompletionCommand,
   CompletionItemInsertTextFormat,
@@ -115,50 +116,7 @@ export function jsxBlockCompletionItemsAtPosition(
     return null;
   }
 
-  const candidates = context.kind === "open"
-    ? [
-        {
-          label: "for block",
-          filterText: "for",
-          detail: "JSX for block",
-          insertText: "for ${1:item} of ${2:items}}\n  $0\n{/for}"
-        },
-        {
-          label: "if block",
-          filterText: "if",
-          detail: "JSX if block",
-          insertText: "if ${1:condition}}\n  $0\n{/if}"
-        }
-      ]
-    : context.kind === "branch"
-      ? [
-          {
-            label: "else branch",
-            filterText: "else",
-            detail: "JSX else branch",
-            insertText: "else}\n  $0"
-          },
-          {
-            label: "else if branch",
-            filterText: "else if",
-            detail: "JSX else-if branch",
-            insertText: "else if ${1:condition}}\n  $0"
-          }
-        ]
-      : [
-          {
-            label: "close for block",
-            filterText: "for",
-            detail: "Close JSX for block",
-            insertText: "for}"
-          },
-          {
-            label: "close if block",
-            filterText: "if",
-            detail: "Close JSX if block",
-            insertText: "if}"
-          }
-        ];
+  const candidates = jsxBlockCompletions[context.kind];
   const normalizedPrefix = context.prefix.trim().replace(/\s+/gu, " ").toLocaleLowerCase();
   const lineText = text?.split("\n")[line] ?? "";
   const completionEndCharacter = lineText[character] === "}" ? character + 1 : character;

@@ -252,6 +252,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		Context      struct {
 			IncludeDeclaration bool
 			Diagnostics        []struct{ Source, Message string }
+			TriggerCharacter   string
 		}
 	}
 	if err := json.Unmarshal(request.Params, &params); err != nil && len(request.Params) != 0 {
@@ -330,7 +331,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/documentHighlight":
 		return request.Reply(documentHighlights(open.Document, params.Position))
 	case "textDocument/completion":
-		return request.Reply(open.Completions(params.Position))
+		return request.Reply(open.Completions(params.Position, params.Context.TriggerCharacter))
 	case "textDocument/foldingRange":
 		return request.Reply(open.FoldingRanges())
 	case "textDocument/selectionRange":

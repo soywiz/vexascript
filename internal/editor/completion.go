@@ -15,9 +15,11 @@ type CompletionItem struct {
 	Kind             int                `json:"kind"`
 	Detail           string             `json:"detail"`
 	SortText         string             `json:"sortText,omitempty"`
+	FilterText       string             `json:"filterText,omitempty"`
 	InsertText       string             `json:"insertText,omitempty"`
 	InsertTextFormat int                `json:"insertTextFormat,omitempty"`
 	Command          *CompletionCommand `json:"command,omitempty"`
+	TextEdit         *Edit              `json:"textEdit,omitempty"`
 }
 
 type CompletionCommand struct {
@@ -36,9 +38,15 @@ var keywordCompletions = sync.OnceValue(func() []CompletionItem {
 	return items
 })
 
-func (d *Document) Completions(position Position) []CompletionItem {
+func (d *Document) Completions(position Position, trigger string) []CompletionItem {
 	if d == nil {
 		return keywordCompletions()
+	}
+	if items := d.jsxCompletions(position); items != nil {
+		if trigger == " " {
+			return []CompletionItem{}
+		}
+		return items
 	}
 	if items := d.annotationCompletions(position); items != nil {
 		return items
