@@ -921,28 +921,18 @@ describe("Analysis", () => {
         .filter((message) => message.includes("is not defined"));
     }
 
-    it("reports '<' between two class instances without an overload", () => {
-      const messages = comparisonIssues(dedent`
-        class Test
-        val r = Test() < Test()
-      `);
+    it("reports '<' between two class instances without an overload", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("reports-less-than-between-class-instances-without-an-overload"));
       expect(messages).toContain("Operator '<' is not defined for types 'Test' and 'Test'");
     });
 
-    it("reports '<=>' between two class instances without an overload", () => {
-      const messages = comparisonIssues(dedent`
-        class Test
-        val r = Test() <=> Test()
-      `);
+    it("reports '<=>' between two class instances without an overload", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("reports-three-way-comparison-between-class-instances-without-an-overload"));
       expect(messages).toContain("Operator '<=>' is not defined for types 'Test' and 'Test'");
     });
 
-    it("reports a comparison between a string and a number", () => {
-      const messages = comparisonIssues(dedent`
-        val a: string = "test"
-        val b: int = 10
-        val r = a < b
-      `);
+    it("reports a comparison between a string and a number", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("reports-a-comparison-between-a-string-and-a-number"));
       expect(messages.some((message) => message.startsWith("Operator '<' is not defined"))).toBe(true);
     });
 

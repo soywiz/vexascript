@@ -1,0 +1,11 @@
+abstract class Plant {
+  abstract label: string
+  abstract fun count(): int
+}
+abstract class Flower extends Plant {}
+class Daisy extends Flower {
+  override label: string = "daisy"
+  override fun count(): int { return 1i }
+}
+val daisy = Daisy()
+console.log(daisy.label, daisy.count())

@@ -1,0 +1,102 @@
+package analysis
+
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type orderingCategory uint8
+
+const (
+	uncheckedOrdering orderingCategory = iota
+	unordered
+	numericOrdering
+	stringOrdering
+	dateOrdering
+)
+
+func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right string, scope *scope) {
+	switch binary.Operator {
+	case "<", ">", "<=", ">=", "<=>":
+	default:
+		return
+	}
+	leftScope, rightScope := r.expressionScope(binary.Left, scope), r.expressionScope(binary.Right, scope)
+	left, right = leftScope.resolveType(left), rightScope.resolveType(right)
+	a, b := r.orderingCategory(left, leftScope), r.orderingCategory(right, rightScope)
+	if a == uncheckedOrdering || b == uncheckedOrdering || a != unordered && a == b {
+		return
+	}
+	var diagnostic syntax.Node = binary
+	span := lexer.Range{Start: binary.Left.Location().End, End: binary.Right.Location().Start}
+	for span.Start.Offset < span.End.Offset {
+		token, _, found := r.program.BoundaryTokens(span)
+		if !found || token.Range.Start.Offset >= span.End.Offset {
+			break
+		}
+		if token.Value.String() == binary.Operator {
+			diagnostic = syntax.Base{Range: token.Range}
+			break
+		}
+		span.Start = token.Range.End
+	}
+	r.addIssue(diagnostic, "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'",
+		binary.Operator, optionalTypeLabel(left), optionalTypeLabel(right))
+}
+
+func (r *Result) orderingCategory(name string, scope *scope) orderingCategory {
+	if members := splitTypeList(name, '|'); len(members) > 1 {
+		category := uncheckedOrdering
+		for _, member := range members {
+			if member == "never" {
+				continue
+			}
+			current := r.orderingCategory(member, scope)
+			if current == uncheckedOrdering {
+				return uncheckedOrdering
+			}
+			if category != uncheckedOrdering && current != category {
+				return unordered
+			}
+			category = current
+		}
+		return category
+	}
+	switch name {
+	case "numeric":
+		return numericOrdering
+	case "Date":
+		return dateOrdering
+	case "any", "unknown", "":
+		return uncheckedOrdering
+	case "object", "symbol":
+		return unordered
+	}
+	switch primitiveType(name) {
+	case "int", "number", "long", "bigint":
+		return numericOrdering
+	case "string":
+		return stringOrdering
+	case "boolean", "void", "null", "undefined", "never":
+		return unordered
+	}
+	if enumeration := r.Enums[name]; enumeration != nil {
+		for index, member := range enumeration.Members {
+			if !numeric(r.Types[member.Initializer]) && !r.enumConstant(enumeration, index).constant {
+				return unordered
+			}
+		}
+		return numericOrdering
+	}
+	base, _ := typeReference(name)
+	if r.classes[base].Declaration != nil || r.Interfaces[base] != nil ||
+		strings.HasPrefix(name, "{") || strings.HasPrefix(name, "enum:") || strings.HasSuffix(name, "[]") {
+		return unordered
+	}
+	if class, _ := scope.classType(base); class != nil {
+		return unordered
+	}
+	return uncheckedOrdering
+}

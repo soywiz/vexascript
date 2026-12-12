@@ -269,6 +269,18 @@
     {"source": "imported-unions/negative-check.ts.input", "destination": "negative-check.ts"},
     {"source": "imported-unions/definitions.ts.input", "destination": "definitions.ts"}
   ], "exitCode": 1},
+  {"name": "abstract-classes-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "abstract-classes/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "abstract-classes-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "abstract-classes-bundle.run.expected"}},
+  {"name": "abstract-classes-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "abstract-classes/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "ordering-diagnostics-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ordering-diagnostics/positive.vx", "destination": "positive.vx"}
+  ], "files": {"checked.mjs": "ordering-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ordering-diagnostics-bundle.run.expected"}},
+  {"name": "ordering-diagnostics-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ordering-diagnostics/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
   {"name": "flow-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "flow-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flow-guards-bundle.run.expected"}},

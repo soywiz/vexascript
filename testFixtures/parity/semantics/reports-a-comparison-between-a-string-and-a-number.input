@@ -1,0 +1,3 @@
+val a: string = "test"
+val b: int = 10
+val r = a < b

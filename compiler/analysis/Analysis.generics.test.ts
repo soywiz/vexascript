@@ -1587,12 +1587,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Expected at least 1 argument(s), but got 0");
   });
 
-  it("rejects direct construction of abstract classes", () => {
-    const source = dedent`
-      abstract class Demo(val value: int)
-      Demo(1i)
-      new Demo(2i)
-    `;
+  it("rejects direct construction of abstract classes", async () => {
+    const source = await readSemanticFixtureSource("rejects-direct-construction-of-abstract-classes");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -1608,14 +1604,9 @@ describe("Analysis", () => {
       return new Analysis(ast).getIssues();
     }
 
-    it("reports a concrete class that leaves an inherited abstract method unimplemented", () => {
-      const issues = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo()
-        }
-        class Demo extends Test {
-        }
-      `);
+    it("reports a concrete class that leaves an inherited abstract method unimplemented", async () => {
+      const source = await readSemanticFixtureSource("reports-a-concrete-class-that-leaves-an-inherited-abstract-method-unimplemented");
+      const issues = issuesFor(source);
       const missing = issues.find((issue) => issue.code === "ABSTRACT_MEMBER_NOT_IMPLEMENTED");
       expect(missing?.message).toBe(
         "Non-abstract class 'Demo' does not implement inherited abstract member 'demo' from class 'Test'"
@@ -1641,16 +1632,9 @@ describe("Analysis", () => {
       expect(messages.filter((message) => message.includes("does not implement inherited abstract"))).toEqual([]);
     });
 
-    it("reports an abstract method left unimplemented across multiple levels", () => {
-      const messages = issuesFor(dedent`
-        abstract class Test {
-          abstract fun demo()
-        }
-        abstract class Middle extends Test {
-        }
-        class Leaf extends Middle {
-        }
-      `).map((issue) => issue.message);
+    it("reports an abstract method left unimplemented across multiple levels", async () => {
+      const source = await readSemanticFixtureSource("reports-an-abstract-method-left-unimplemented-across-multiple-levels");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages).toContain(
         "Non-abstract class 'Leaf' does not implement inherited abstract member 'demo' from class 'Test'"
       );
@@ -1671,15 +1655,9 @@ describe("Analysis", () => {
       expect(messages.filter((message) => message.includes("does not implement inherited abstract"))).toEqual([]);
     });
 
-    it("reports each unimplemented abstract member separately", () => {
-      const messages = issuesFor(dedent`
-        abstract class Shape {
-          abstract fun area(): number
-          abstract fun perimeter(): number
-        }
-        class Square extends Shape {
-        }
-      `).map((issue) => issue.message);
+    it("reports each unimplemented abstract member separately", async () => {
+      const source = await readSemanticFixtureSource("reports-each-unimplemented-abstract-member-separately");
+      const messages = issuesFor(source).map((issue) => issue.message);
       expect(messages).toContain(
         "Non-abstract class 'Square' does not implement inherited abstract member 'area' from class 'Shape'"
       );

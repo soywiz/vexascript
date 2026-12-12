@@ -97,6 +97,7 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 					valueType = binding.Type
 					r.ImplicitConstructors[node] = binding.Kind == "class"
 					if binding.Kind == "class" {
+						r.checkAbstractConstruction(callee)
 						if constructor := binding.constructor; constructor != nil && len(node.Args) == 0 && len(node.TypeArguments) > len(constructor.TypeParameters) {
 							r.addIssue(callee, "MYL2000", "Expected at most %d type argument(s), but got %d", len(constructor.TypeParameters), len(node.TypeArguments))
 						}

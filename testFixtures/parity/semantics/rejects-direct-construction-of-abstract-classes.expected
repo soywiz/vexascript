@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Cannot instantiate abstract class 'Demo'",
+    "line": 1,
+    "column": 0
+  },
+  {
+    "message": "Cannot instantiate abstract class 'Demo'",
+    "line": 2,
+    "column": 4
+  }
+]

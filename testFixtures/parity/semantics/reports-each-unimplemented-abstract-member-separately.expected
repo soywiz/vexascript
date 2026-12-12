@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Non-abstract class 'Square' does not implement inherited abstract member 'area' from class 'Shape'",
+    "line": 4,
+    "column": 6
+  },
+  {
+    "message": "Non-abstract class 'Square' does not implement inherited abstract member 'perimeter' from class 'Shape'",
+    "line": 4,
+    "column": 6
+  }
+]

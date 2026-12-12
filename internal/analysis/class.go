@@ -109,11 +109,11 @@ func (s *scope) classType(name string) (*syntax.Class, *scope) {
 		return nil, nil
 	}
 	for owner := s; owner != nil; owner = owner.parent {
-		if class := owner.classDeclarations[name]; class != nil && len(class.TypeParameters) == 0 {
+		if class := owner.classDeclarations[name]; class != nil {
 			return class, owner
 		}
 		item := owner.importedType(name)
-		if class, ok := item.Declaration.(*syntax.Class); ok && class.Name.Name == name && len(class.TypeParameters) == 0 {
+		if class, ok := item.Declaration.(*syntax.Class); ok && class.Name.Name == name {
 			return class, owner.importScope(item)
 		}
 	}
@@ -126,11 +126,11 @@ func relatedClasses(from string, source *scope, to string, target *scope) bool {
 
 func classAssignable(from string, source *scope, to string, target *scope) bool {
 	left, origin := source.classType(from)
-	if left == nil {
+	if left == nil || len(left.TypeParameters) != 0 {
 		return false
 	}
 	right, _ := target.classType(to)
-	return right != nil && classExtends(left, origin, right)
+	return right != nil && len(right.TypeParameters) == 0 && classExtends(left, origin, right)
 }
 
 func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool {
@@ -217,4 +217,5 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				class.Declared || method.Abstract || method.MissingBody)
 		}
 	}
+	r.checkAbstractMembers(class, s)
 }

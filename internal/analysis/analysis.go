@@ -710,6 +710,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 		} else {
 			valueType = binaryType(node, left, right)
+			r.checkOrderingComparison(node, left, right, s)
 		}
 	case *syntax.Update:
 		valueType = r.expression(node.Argument, s)
@@ -757,6 +758,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.call(node, s)
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
+		r.checkAbstractConstruction(node.Callee)
 		if valueType == "Promise" {
 			resolved := "any"
 			if len(node.TypeArguments) > 0 {
