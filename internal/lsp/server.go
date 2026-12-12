@@ -14,12 +14,13 @@ import (
 )
 
 type server struct {
-	out             io.Writer
-	docs            map[string]openDocument
-	roots           []string
-	shutdown        bool
-	inlayParameters bool
-	inlayTypes      bool
+	out               io.Writer
+	docs              map[string]openDocument
+	roots             []string
+	shutdown          bool
+	referenceCodeLens bool
+	inlayParameters   bool
+	inlayTypes        bool
 }
 
 type openDocument struct {
@@ -121,6 +122,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		RootPath              string
 		WorkspaceFolders      []textDocument
 		InitializationOptions struct {
+			EnableReferenceCodeLens    bool
 			EnableInlayHintsParameters *bool
 			EnableInlayHintsTypes      *bool
 		}
@@ -141,37 +143,43 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		}
 	}
 
+	s.referenceCodeLens = params.InitializationOptions.EnableReferenceCodeLens
 	s.inlayParameters = params.InitializationOptions.EnableInlayHintsParameters == nil ||
 		*params.InitializationOptions.EnableInlayHintsParameters
 	s.inlayTypes = params.InitializationOptions.EnableInlayHintsTypes == nil ||
 		*params.InitializationOptions.EnableInlayHintsTypes
 
-	return request.Reply(map[string]any{
-		"serverInfo": map[string]string{"name": "VexaScript", "version": vexascript.Version},
-		"capabilities": map[string]any{
-			"textDocumentSync":           2,
-			"definitionProvider":         true,
-			"declarationProvider":        true,
-			"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
-			"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
-			"documentHighlightProvider":  true,
-			"linkedEditingRangeProvider": true,
-			"foldingRangeProvider":       true,
-			"selectionRangeProvider":     true,
-			"semanticTokensProvider": map[string]any{
-				"legend": editor.SemanticTokenLegend(), "full": true, "range": true,
-			},
-			"inlayHintProvider":               true,
-			"documentSymbolProvider":          true,
-			"documentFormattingProvider":      true,
-			"documentRangeFormattingProvider": true,
-			"typeDefinitionProvider":          true,
-			"hoverProvider":                   true,
-			"referencesProvider":              true,
-			"renameProvider":                  map[string]bool{"prepareProvider": true},
-			"signatureHelpProvider":           map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
-			"workspaceSymbolProvider":         true,
+	capabilities := map[string]any{
+		"textDocumentSync":           2,
+		"definitionProvider":         true,
+		"declarationProvider":        true,
+		"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
+		"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
+		"documentHighlightProvider":  true,
+		"linkedEditingRangeProvider": true,
+		"foldingRangeProvider":       true,
+		"selectionRangeProvider":     true,
+		"semanticTokensProvider": map[string]any{
+			"legend": editor.SemanticTokenLegend(), "full": true, "range": true,
 		},
+		"callHierarchyProvider":           true,
+		"inlayHintProvider":               true,
+		"documentSymbolProvider":          true,
+		"documentFormattingProvider":      true,
+		"documentRangeFormattingProvider": true,
+		"typeDefinitionProvider":          true,
+		"hoverProvider":                   true,
+		"referencesProvider":              true,
+		"renameProvider":                  map[string]bool{"prepareProvider": true},
+		"signatureHelpProvider":           map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
+		"workspaceSymbolProvider":         true,
+	}
+	if s.referenceCodeLens {
+		capabilities["codeLensProvider"] = map[string]bool{"resolveProvider": false}
+	}
+	return request.Reply(map[string]any{
+		"serverInfo":   map[string]string{"name": "VexaScript", "version": vexascript.Version},
+		"capabilities": capabilities,
 	})
 }
 
@@ -190,6 +198,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		TextDocument textDocument
 		Position     editor.Position
 		Range        editor.Range
+		Item         editor.CallHierarchyItem
 		Positions    []editor.Position
 		Query        string
 		NewName      string
@@ -207,11 +216,24 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		}
 		return request.Reply(symbols)
 	}
+	switch request.Method {
+	case "callHierarchy/incomingCalls":
+		return request.Reply(s.docs[params.Item.URI].IncomingCalls(params.Item))
+	case "callHierarchy/outgoingCalls":
+		return request.Reply(s.docs[params.Item.URI].OutgoingCalls(params.Item))
+	}
 	if !strings.HasPrefix(request.Method, "textDocument/") {
 		return request.Fail(-32601, "Method not found")
 	}
 	open := s.docs[params.TextDocument.URI]
 	switch request.Method {
+	case "textDocument/prepareCallHierarchy":
+		return request.Reply(open.PrepareCallHierarchy(params.Position))
+	case "textDocument/codeLens":
+		if !s.referenceCodeLens {
+			return request.Reply([]editor.CodeLens{})
+		}
+		return request.Reply(open.ReferenceCodeLenses())
 	case "textDocument/semanticTokens/full":
 		return request.Reply(open.SemanticTokens(nil))
 	case "textDocument/semanticTokens/range":
