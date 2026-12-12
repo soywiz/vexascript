@@ -135,6 +135,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go LSP and MCP share cross-file reference and rename resolution in `internal/editor/workspace_references.go`. MCP writes the requested edits through `internal/mcp/workspace_edit.go`.
 - Go named import formatting uses declaration spans in `internal/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
 - Go uses parsed expression spans to choose spacing in `internal/formatting/spacing.go`, including ranges, comprehensions and match arms.
+- The Go formatter uses token-based layout for source that the parser cannot complete. Its parser entrypoint also recovers a generic type closer joined to an assignment operator.
 - Shared parser inputs and AST snapshots live in `testFixtures/parity/parser/`. The TypeScript and Go parser tests infer the parser mode from each fixture's source extension.
 - Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
 - Native module resolution in `internal/modulegraph/` uses `packages.go` for installed packages and the pnpm virtual store, and `node_builtins.go` for Node builtin modules.

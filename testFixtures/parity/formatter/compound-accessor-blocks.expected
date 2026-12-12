@@ -1,0 +1,12 @@
+class Demo {
+  var _x = 0.0
+  var x {
+    get {
+      return _x
+    }
+    set {
+      console.log(_x, "->", newValue)
+      _x = newValue
+    }
+  }
+}

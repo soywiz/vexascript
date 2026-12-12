@@ -23,6 +23,7 @@ type parser struct {
 	depth                  int
 	doBodyDepth            int
 	ambientDepth           int
+	formatTypeAssignment   bool
 	armDepth               int
 	suppressTrailingLambda int
 	suppressChain          int
@@ -30,7 +31,16 @@ type parser struct {
 	typeScript             bool
 }
 
-func Parse(source string, options lexer.Options) (program *Program, err error) {
+func Parse(source string, options lexer.Options) (*Program, error) {
+	return parse(source, options, false)
+}
+
+// ParseForFormatting can recover a missing space between a type argument list and an assignment.
+func ParseForFormatting(source string, options lexer.Options) (*Program, error) {
+	return parse(source, options, true)
+}
+
+func parse(source string, options lexer.Options, formatTypeAssignment bool) (program *Program, err error) {
 	tokens, err := lexer.Tokenize(source, options)
 	if err != nil {
 		return nil, err
@@ -44,7 +54,7 @@ func Parse(source string, options lexer.Options) (program *Program, err error) {
 			}
 		}
 	}()
-	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript}
+	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript, formatTypeAssignment: formatTypeAssignment}
 	start := p.position()
 	body := make([]Node, 0)
 	for p.peek().Kind != lexer.EndOfFile {
@@ -281,6 +291,7 @@ func (p *parser) startsClass(index int) bool {
 
 func (p *parser) variable(start lexer.Position) *Variable {
 	kind := p.advance().Value.String()
+	unchecked := kind == "var" && p.take("!")
 	var parameters []*TypeParameter
 	if p.take("<") {
 		parameters = p.typeParameters()
@@ -307,7 +318,7 @@ func (p *parser) variable(start lexer.Position) *Variable {
 	return &Variable{
 		Base: p.location(VariableStatement, start), DeclarationKind: kind, Name: name, Delegate: delegate,
 		ReceiverType: receiver, ReceiverTypeArguments: arguments, TypeParameters: parameters,
-		TypeAnnotation: annotation, Initializer: value,
+		TypeAnnotation: annotation, Initializer: value, Unchecked: unchecked,
 	}
 }
 

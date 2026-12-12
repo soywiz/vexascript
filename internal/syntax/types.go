@@ -260,9 +260,9 @@ func (p *parser) typeArguments() []string {
 	}
 }
 
-// Type arguments can close with a token lexed as a shift operator in expression contexts.
+// Type arguments can end inside a token that represents a compound operator in an expression.
 func (p *parser) expectTypeClose() {
-	if p.is(">>") || p.is(">>>") {
+	if p.is(">>") || p.is(">>>") || p.formatTypeAssignment && (p.is(">=") || p.is(">>=") || p.is(">>>=")) {
 		current := p.peek()
 		first, remainder := current, current
 		first.Value = current.Value[:1]
@@ -271,6 +271,7 @@ func (p *parser) expectTypeClose() {
 		first.Range.End.Column++
 		remainder.Value = current.Value[1:]
 		remainder.Range.Start = first.Range.End
+		remainder.LeadingComments = nil
 		// A lookahead parser shares the original token slice.
 		tokens := make([]lexer.Token, 0, len(p.tokens)+1)
 		tokens = append(tokens, p.tokens[:p.index]...)

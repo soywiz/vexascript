@@ -59,6 +59,7 @@ type Field struct {
 	Override           bool        `json:"override,omitempty"`
 	Optional           bool        `json:"optional,omitempty"`
 	DefiniteAssignment bool        `json:"definiteAssignment,omitempty"`
+	Unchecked          bool        `json:"uncheckedInitialization,omitempty"`
 	TypeAnnotation     *Identifier `json:"typeAnnotation,omitempty"`
 	Initializer        Node        `json:"initializer,omitempty"`
 	AccessModifier     string      `json:"accessModifier,omitempty"`
@@ -253,9 +254,13 @@ func (p *parser) primaryParameters() []*PrimaryParameter {
 }
 
 func (p *parser) classMember(declared bool) Node {
+	if p.is("@") {
+		return p.annotated(func() Node { return p.classMember(declared) })
+	}
 	start := p.position()
 	modifiers := p.modifiers()
 	kind := p.declarationKind()
+	unchecked := !p.typeScript && kind == "var" && p.take("!")
 	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
 		(p.is("func") || p.is("fun") || p.is("fn") || p.is("function")) {
 		kind = p.advance().Value.String()
@@ -325,7 +330,7 @@ func (p *parser) classMember(declared bool) Node {
 	}
 	field := &Field{
 		Base: p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind,
-		Override: modifiers.override, Optional: optional, DefiniteAssignment: definite,
+		Override: modifiers.override, Optional: optional, DefiniteAssignment: definite, Unchecked: unchecked,
 		TypeAnnotation: annotation, Initializer: value, AccessModifier: modifiers.access,
 		Readonly: modifiers.readonly || kind == "val", Static: modifiers.static,
 		Abstract: modifiers.abstract, Declared: modifiers.declared,

@@ -1,0 +1,10 @@
+class Point(x:number, y:number)
+class Demo { var! value:int
+init { value=1 } }
+var! later: int
+class Decorated {
+  @Range(0.1, 10.0)
+  var scale: number
+  @Deprecated
+  fun init() {}
+}

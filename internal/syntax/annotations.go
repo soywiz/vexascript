@@ -37,6 +37,10 @@ func (p *parser) annotationStatement(start lexer.Position) *AnnotationStatement 
 }
 
 func (p *parser) annotatedStatement() Node {
+	return p.annotated(p.statement)
+}
+
+func (p *parser) annotated(parse func() Node) Node {
 	start := p.position()
 	var annotations []*AnnotationApplication
 	for p.take("@") {
@@ -48,7 +52,7 @@ func (p *parser) annotatedStatement() Node {
 		}
 		annotations = append(annotations, &AnnotationApplication{Base: p.location(AnnotationApplicationKind, at), Name: name, Args: args})
 	}
-	node := p.statement()
+	node := parse()
 	if plain, ok := node.(Base); ok {
 		node = &plain
 	}

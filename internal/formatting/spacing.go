@@ -14,6 +14,24 @@ type tokenLayout struct {
 	jsx          map[int]lexer.Range
 }
 
+func markIncompleteSource(tokens []lexer.Token, starts map[int]separator) {
+	for i := 1; i < len(tokens); i++ {
+		previous, current := tokens[i-1], tokens[i]
+		if lines := current.Range.Start.Line - previous.Range.End.Line; lines > 0 {
+			gap := lineBreak
+			if lines > 1 {
+				gap = blankLine
+			}
+			starts[current.Range.Start.Offset] = gap
+			continue
+		}
+		if previous.Kind == lexer.Symbol && previous.Value.String() == "}" && current.Kind == lexer.Identifier &&
+			(current.Value.String() == "get" || current.Value.String() == "set") {
+			starts[current.Range.Start.Offset] = lineBreak
+		}
+	}
+}
+
 func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts map[int]separator, legacyTemplates bool) tokenLayout {
 	layout := tokenLayout{make(map[int]bool), make(map[int]string), make(map[int]lexer.Range)}
 	firstToken := func(offset int) int {
@@ -29,7 +47,21 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			starts[body.Location().Start.Offset] = joined
 		}
 	}
+	markUnchecked := func(name syntax.Node) {
+		if index := firstToken(name.Location().Start.Offset); index > 0 && tokens[index-1].Value.String() == "!" {
+			starts[tokens[index-1].Range.Start.Offset] = joined
+			starts[name.Location().Start.Offset] = spaced
+		}
+	}
 	syntax.Walk(program, func(node syntax.Node) {
+		if annotated, ok := node.(interface{ Metadata() *syntax.Base }); ok && annotated.Metadata().AnnotationMetadata != nil {
+			for _, application := range annotated.Metadata().Annotations {
+				starts[application.Name.Range.Start.Offset] = joined
+				if next := firstToken(application.Range.End.Offset); next < len(tokens) {
+					starts[tokens[next].Range.Start.Offset] = lineBreak
+				}
+			}
+		}
 		switch node := node.(type) {
 		case *syntax.Range:
 			markToken(node.Start.Location().End.Offset, "...", spaced)
@@ -42,6 +74,23 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				tokens[close-1].Value.String() == "," && len(tokens[close-1].LeadingComments) == 0 {
 				layout.skipped[tokens[close-1].Range.Start.Offset] = true
 			}
+		case *syntax.ObjectBinding:
+			if len(node.Elements) > 0 {
+				starts[node.Elements[0].Location().Start.Offset] = spaced
+				markToken(node.Range.End.Offset-1, "}", spaced)
+			}
+		case *syntax.ArrayBinding:
+			if index := firstToken(node.Range.Start.Offset); index > 0 {
+				switch tokens[index-1].Value.String() {
+				case "const", "let", "var", "val":
+					starts[node.Range.Start.Offset] = spaced
+				}
+			}
+			for _, element := range node.Elements {
+				if base, ok := element.(syntax.Base); ok && base.Kind == syntax.BindingHole {
+					starts[base.Range.Start.Offset] = spaced
+				}
+			}
 		case *syntax.Update:
 			if node.Prefix {
 				starts[node.Argument.Location().Start.Offset] = joined
@@ -51,6 +100,37 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 		case *syntax.Parameter:
 			if node.Optional {
 				markToken(node.Name.Location().End.Offset, "?", joined)
+			}
+			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
+		case *syntax.Variable:
+			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
+			if node.Unchecked {
+				markUnchecked(node.Name)
+			}
+		case *syntax.Function:
+			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
+		case *syntax.TypeAlias:
+			markTypeAnnotation(node.TargetType, tokens, firstToken, starts, layout)
+		case *syntax.Class:
+			if node.ExtendsType != nil && len(node.ImplementsTypes) == 0 && len(node.Delegates) == 0 {
+				if index := firstToken(node.ExtendsType.Range.Start.Offset); index > 0 && tokens[index-1].Value.String() == ":" {
+					offset := tokens[index-1].Range.Start.Offset
+					layout.replacements[offset] = "extends"
+					starts[offset] = spaced
+				}
+			}
+		case *syntax.PrimaryParameter:
+			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
+			if node.DeclarationKind == "const" {
+				index := firstToken(node.Name.Range.Start.Offset)
+				if index > 0 && tokens[index-1].Value.String() != "const" {
+					layout.replacements[node.Name.Range.Start.Offset] = "const " + tokens[index].Value.String()
+				}
+			}
+		case *syntax.Field:
+			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
+			if node.Unchecked {
+				markUnchecked(node.Name)
 			}
 		case *syntax.Identifier:
 			if strings.HasSuffix(node.Name, "?") {
@@ -92,6 +172,7 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			}
 			markMatch(node, tokens, firstToken, starts)
 		case *syntax.Method:
+			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
 			if node.Operator != "" {
 				end := node.Name.Range.End.Offset
 				for index := firstToken(node.Name.Range.Start.Offset) + 1; index < len(tokens) && tokens[index].Range.Start.Offset < end; index++ {
@@ -123,6 +204,35 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 		}
 	})
 	return layout
+}
+
+func markTypeAnnotation(annotation *syntax.Identifier, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator, layout tokenLayout) {
+	if annotation == nil || !strings.Contains(annotation.Name, "<") {
+		return
+	}
+	start := firstToken(annotation.Range.Start.Offset)
+	end := firstToken(annotation.Range.End.Offset)
+	for i := start; i < end; i++ {
+		token := tokens[i]
+		if token.Kind != lexer.Symbol {
+			continue
+		}
+		switch value := token.Value.String(); value {
+		case "<":
+			if i != start {
+				starts[token.Range.Start.Offset] = joined
+			}
+			starts[tokens[i+1].Range.Start.Offset] = joined
+		case ">", ">>", ">>>":
+			starts[token.Range.Start.Offset] = joined
+		case ">=", ">>=", ">>>=":
+			if token.Range.End.Offset == annotation.Range.End.Offset+1 {
+				starts[token.Range.Start.Offset] = joined
+				layout.replacements[token.Range.Start.Offset] = strings.TrimSuffix(value, "=") + " ="
+				starts[tokens[i+1].Range.Start.Offset] = spaced
+			}
+		}
+	}
 }
 
 func markTrailingLambda(call *syntax.Call, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator, layout tokenLayout) {

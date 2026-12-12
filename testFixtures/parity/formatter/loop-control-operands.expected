@@ -1,0 +1,4 @@
+while (ok) {
+  ready || continue outer;
+  valid || break
+}

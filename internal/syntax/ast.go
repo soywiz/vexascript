@@ -260,6 +260,7 @@ type Variable struct {
 	TypeParameters        []*TypeParameter `json:"typeParameters,omitempty"`
 	TypeAnnotation        *Identifier      `json:"typeAnnotation,omitempty"`
 	Initializer           Node             `json:"initializer,omitempty"`
+	Unchecked             bool             `json:"uncheckedInitialization,omitempty"`
 }
 
 type Parameter struct {

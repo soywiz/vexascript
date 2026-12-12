@@ -23,23 +23,25 @@ const (
 
 func Format(source string) (string, error) {
 	options := lexer.Options{JSX: true}
-	program, err := syntax.Parse(source, options)
-	if err != nil {
-		return "", err
-	}
+	program, _ := syntax.ParseForFormatting(source, options)
 	tokens, err := lexer.Tokenize(source, options)
 	if err != nil {
 		return "", err
 	}
 	text := utf16.Encode([]rune(source))
-	separators := make(map[int]separator, len(program.Body))
-	markStatements(program.Body, true, separators)
-	layout := markExpressionSpacing(program, tokens, separators, strings.Contains(source, "`"))
+	separators := make(map[int]separator)
+	var layout tokenLayout
 	imports := make(map[int]*syntax.Import)
-	for _, statement := range program.Body {
-		if decl, ok := statement.(*syntax.Import); ok && len(decl.Specifiers) > 0 {
-			imports[decl.Location().Start.Offset] = decl
+	if program != nil {
+		markStatements(program.Body, true, separators)
+		layout = markExpressionSpacing(program, tokens, separators, strings.Contains(source, "`"))
+		for _, statement := range program.Body {
+			if decl, ok := statement.(*syntax.Import); ok && len(decl.Specifiers) > 0 {
+				imports[decl.Location().Start.Offset] = decl
+			}
 		}
+	} else {
+		markIncompleteSource(tokens, separators)
 	}
 
 	var output strings.Builder
@@ -109,6 +111,9 @@ func Format(source string) (string, error) {
 		beforePrevious, previous = previous, value
 	}
 	formatted := strings.TrimRight(output.String(), "\n\r \t")
+	if program == nil {
+		return formatted, nil
+	}
 	return verifyFormat(program, formatted, options)
 }
 
@@ -181,6 +186,19 @@ func markBody(node syntax.Node, starts map[int]separator) {
 		markBody(node.Declaration, starts)
 	case *syntax.Function:
 		markBody(node.Body, starts)
+	case *syntax.Namespace:
+		markBody(node.Body, starts)
+	case *syntax.Class:
+		for _, member := range node.Members {
+			starts[member.Location().Start.Offset] = lineBreak
+			markBody(member, starts)
+		}
+		for _, init := range node.InitBlocks {
+			starts[init.Location().Start.Offset] = lineBreak
+			markBody(init.Body, starts)
+		}
+	case *syntax.Method:
+		markBody(node.Body, starts)
 	case *syntax.If:
 		markBody(node.ThenBranch, starts)
 		markBody(node.ElseBranch, starts)
@@ -231,6 +249,8 @@ func spacing(previous, current, beforePrevious string, afterUnary bool) separato
 		return joined
 	case previous == ";":
 		return lineBreak
+	case previous == "," && current == ",":
+		return spaced
 	case afterUnary:
 		if current == previous && (current == "+" || current == "-") {
 			return spaced
