@@ -122,6 +122,9 @@ func writeExports(out *strings.Builder, names []string) {
 }
 
 func moduleCode(module *modulegraph.Module, options Options) (string, []string) {
+	if module.JavaScript != nil {
+		return module.JavaScript.Code, module.JavaScript.Exports
+	}
 	e := newEmitter(module.Analysis, options)
 	e.importedExtensions = module.ImportedExtensions
 	var body, exported, implicit []string

@@ -1,0 +1,3 @@
+import { suffix } from "./message.js"
+import { count } from "./count.ts"
+console.log(`result:$count:$suffix`)

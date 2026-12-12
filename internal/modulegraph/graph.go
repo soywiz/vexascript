@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/jsmodule"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -18,6 +19,7 @@ type Module struct {
 	Path               string
 	ID                 string
 	Program            *syntax.Program
+	JavaScript         *jsmodule.Module
 	Analysis           *analysis.Result
 	Dependencies       []Dependency
 	Assets             map[*syntax.Import]Asset
@@ -52,6 +54,11 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
 	modules := make(map[string]*Module)
 	moduleIndex := 0
+	nextModuleID := func() string {
+		id := fmt.Sprintf("__vexa_module_%d", moduleIndex)
+		moduleIndex++
+		return id
+	}
 
 	var visit func(path, id string) (*Module, error)
 	visit = func(path, id string) (*Module, error) {
@@ -59,27 +66,37 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			return module, nil
 		}
 		if id == "" {
-			id = fmt.Sprintf("__vexa_module_%d", moduleIndex)
-			moduleIndex++
+			id = nextModuleID()
 		}
-		program, err := read(path)
+		module := &Module{Path: path, ID: id}
+		var err error
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".js", ".cjs", ".mjs":
+			var source []byte
+			source, err = os.ReadFile(path)
+			if err == nil {
+				javascript, rewriteError := jsmodule.Rewrite(string(source))
+				if rewriteError != nil {
+					err = fmt.Errorf("Unable to parse bundled module '%s': %w", filepath.ToSlash(path), rewriteError)
+				} else {
+					module.JavaScript = &javascript
+				}
+			}
+		default:
+			module.Program, err = read(path)
+		}
 		if err != nil {
 			return nil, err
 		}
-		module := &Module{Path: path, ID: id, Program: program}
 		modules[path] = module
 		seenSpecifiers := make(map[string]bool)
-		for _, node := range program.Body {
-			statement, ok := node.(*syntax.Import)
-			if !ok || !statement.Runtime() {
-				continue
-			}
-			specifier := statement.Path()
+		for _, reference := range module.imports() {
+			statement, specifier := reference.statement, reference.specifier
 			dependencyPath, err := resolve(path, specifier, options.NodeExternals)
 			if err != nil {
 				return nil, err
 			}
-			if dependencyPath != "" && isAsset(specifier, dependencyPath) {
+			if dependencyPath != "" && isAsset(specifier, dependencyPath) && statement != nil {
 				if statement.DefaultImport == nil || len(statement.Specifiers) > 0 || statement.NamespaceImport != nil {
 					return nil, fmt.Errorf("Asset module %q requires a default import", specifier)
 				}
@@ -102,7 +119,11 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 				NodeExternal: options.NodeExternals && dependencyPath == "" && !strings.HasPrefix(specifier, "node:"),
 			}
 			if dependencyPath != "" {
-				dependency.Module, err = visit(dependencyPath, "")
+				if statement == nil && isAsset(specifier, dependencyPath) {
+					dependency.Module, err = visitAssetGraphModule(graph, modules, dependencyPath, specifier, nextModuleID)
+				} else {
+					dependency.Module, err = visit(dependencyPath, "")
+				}
 				if err != nil {
 					return nil, err
 				}
@@ -121,9 +142,63 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	return graph, nil
 }
 
+type moduleImport struct {
+	statement *syntax.Import
+	specifier string
+}
+
+func (m *Module) imports() []moduleImport {
+	var imports []moduleImport
+	if m.JavaScript != nil {
+		for _, specifier := range m.JavaScript.Dependencies {
+			imports = append(imports, moduleImport{specifier: specifier})
+		}
+	} else {
+		for _, node := range m.Program.Body {
+			if statement, ok := node.(*syntax.Import); ok && statement.Runtime() {
+				imports = append(imports, moduleImport{statement, statement.Path()})
+			}
+		}
+	}
+	return imports
+}
+
+func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, specifier string, nextID func() string) (*Module, error) {
+	text := strings.HasSuffix(specifier, "?text")
+	key := path
+	if text {
+		key += "?text"
+	}
+	if module := modules[key]; module != nil {
+		return module, nil
+	}
+	asset, err := readAsset(path, text)
+	if err != nil {
+		return nil, err
+	}
+	code := string(asset.JSON)
+	if asset.Text != nil {
+		contents, err := json.Marshal(*asset.Text)
+		if err != nil {
+			return nil, err
+		}
+		code = string(contents)
+	}
+	module := &Module{
+		Path: path, ID: nextID(),
+		JavaScript: &jsmodule.Module{Code: "module.exports = " + code + ";"},
+	}
+	modules[key] = module
+	graph.Modules = append(graph.Modules, module)
+	return module, nil
+}
+
 func (g *Graph) Analyze() {
 	exports := make(map[*Module]map[string]analysis.ImportedType, len(g.Modules))
 	for _, module := range g.Modules {
+		if module.Program == nil {
+			continue
+		}
 		fromPath := make(map[string]*Module, len(module.Dependencies))
 		for _, dependency := range module.Dependencies {
 			fromPath[dependency.Specifier] = dependency.Module
@@ -170,33 +245,29 @@ func resolve(importer, specifier string, nodeExternals bool) (string, error) {
 		if nodeExternals && !asset {
 			return "", nil
 		}
-		return "", fmt.Errorf("Package imports are still being ported to Go: %q", specifier)
+		if path := resolvePackage(importer, strings.TrimSuffix(specifier, "?text")); path != "" {
+			return path, nil
+		}
+		return "", fmt.Errorf("Unable to resolve %q imported by %q", specifier, filepath.ToSlash(importer))
 	}
 	path := relative
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(filepath.Dir(importer), relative)
 	}
-	candidates := []string{path, path + ".vx", path + ".ts", path + ".tsx",
-		filepath.Join(path, "index.vx"), filepath.Join(path, "index.ts")}
-	if nodeExternals && !asset {
-		candidates = append(candidates, path+".js", filepath.Join(path, "index.js"))
-	}
-	for _, candidate := range candidates {
-		stat, err := os.Stat(candidate)
-		if err == nil && stat.Mode().IsRegular() {
-			if asset {
-				return filepath.Clean(candidate), nil
-			}
-			switch strings.ToLower(filepath.Ext(candidate)) {
-			case ".vx", ".ts", ".tsx", ".json", ".txt":
-				return filepath.Clean(candidate), nil
-			case ".js", ".cjs", ".mjs":
-				if nodeExternals {
-					return "", nil
-				}
-			}
-			return "", fmt.Errorf("Unsupported bundled source %q", specifier)
+	if target := asModulePath(path); target != "" {
+		if asset {
+			return target, nil
 		}
+		switch strings.ToLower(filepath.Ext(target)) {
+		case ".vx", ".ts", ".tsx", ".json", ".txt":
+			return target, nil
+		case ".js", ".cjs", ".mjs":
+			if nodeExternals {
+				return "", nil
+			}
+			return target, nil
+		}
+		return "", fmt.Errorf("Unsupported bundled source %q", specifier)
 	}
 	return "", fmt.Errorf("Unable to resolve %q imported by %q", specifier, filepath.ToSlash(importer))
 }

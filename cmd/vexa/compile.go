@@ -230,6 +230,9 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		hasIssues := false
 		for _, module := range graph.Modules {
 			file := sources[module.Path]
+			if file == nil {
+				continue
+			}
 			file.analysis = module.Analysis
 			hasIssues = file.printIssues(stderr) || hasIssues
 		}

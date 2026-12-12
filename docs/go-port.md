@@ -17,7 +17,7 @@ JSX emission supports component references, fragments, attribute spreads and JSX
 
 The Go LSP provides pull diagnostics with document versions, reference highlights, linked editing, folding ranges and selection ranges. Its pull reports cover local analysis. The shared LSP fixtures verify editing and diagnostic responses before and after incremental changes. Class member completion uses resolved local declarations, supports inheritance and recovers after an unfinished member access.
 
-When running a VexaScript program with Node, the compiler resolves installed packages and local JavaScript modules using Node's resolver from the importing file. Package-aware type analysis and package bundling remain in progress.
+When running a VexaScript program with Node, the compiler resolves installed packages and local JavaScript modules using Node's resolver from the importing file. The Go bundler also includes local TypeScript, JavaScript and installed packages. Shared fixtures compare the resulting bundles byte for byte and run them in Node. Package-aware type analysis and broader resolution rules remain in progress.
 
 The Go parser accepts type aliases, interfaces, generic calls and asynchronous arrow functions. Compilation erases type declarations and call type arguments, resolves simple aliases for local type checking, and includes type declarations in document symbols.
 

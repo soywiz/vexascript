@@ -17,6 +17,7 @@ interface Fixture {
   timing?: boolean;
   setup?: Array<string | { source: string; destination: string }>;
   files?: Record<string, string>;
+  execute?: { file: string; expected: string };
   protocol?: "lsp" | "http";
 }
 
@@ -214,6 +215,12 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
     assert.equal(result.stderr.split(cwd).join("@WORK@"), exitCode === 0 ? "" : expected);
     for (const [file, expectedFile] of Object.entries(fixture.files ?? {})) {
       assert.equal(await readFile(resolve(cwd, file), "utf8"), await expectedText(expectedFile));
+    }
+    if (fixture.execute) {
+      const executed = await runCommandCapture(process.execPath, [resolve(cwd, fixture.execute.file)], { cwd });
+      assert.equal(executed.code, 0, executed.stderr);
+      assert.equal(executed.stdout, await expectedText(fixture.execute.expected));
+      assert.equal(executed.stderr, "");
     }
   } finally {
     if (fixture.setup) await rm(cwd, { force: true, recursive: true });
