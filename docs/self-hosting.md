@@ -69,6 +69,7 @@ smoke sample and emits the expected Monaco syntax. The native Go seed also
 executes both checks on its first generated compiler. CI also requires byte
 equality between that first compiler and the TypeScript compiler.
 
-The workflow publishes a side-by-side compilation table for the first compiler
-bundle, the Collections example and Hello World. It reports subsequent
+The workflow publishes a side-by-side table for the first compiler bundle with
+and without semantic checks, the Collections example and Hello World. For
+checked TypeScript builds, both CLIs run the same project-local `tsc` command. It reports subsequent
 JavaScript generations under the fixed-point checks.

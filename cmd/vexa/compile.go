@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -66,13 +67,34 @@ func parseFile(path string, stderr io.Writer) (*compiled, error) {
 }
 
 func compileFile(path string, check bool, stderr io.Writer, extraGlobals ...string) (*compiled, error) {
-	file, err := parseFile(path, stderr)
+	externalCheck := startTypeScriptCheck(path, check)
+	var parseDiagnostics bytes.Buffer
+	diagnostics := stderr
+	if externalCheck != nil {
+		diagnostics = &parseDiagnostics
+	}
+	file, err := parseFile(path, diagnostics)
+	if err == nil {
+		start := time.Now()
+		file.analysis = analysis.Analyze(file.program, analysis.Options{Globals: extraGlobals, Imports: modulegraph.PackageImports(path, file.program)})
+		file.phases = append(file.phases, phase{"analysis", time.Since(start)})
+	}
+	if externalCheck != nil {
+		result := <-externalCheck
+		if result.err != nil {
+			return nil, result.err
+		}
+		check = false
+		if file != nil {
+			file.phases = append(file.phases, phase{"type-check", result.elapsed})
+		}
+		if _, writeError := parseDiagnostics.WriteTo(stderr); writeError != nil {
+			return nil, writeError
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	start := time.Now()
-	file.analysis = analysis.Analyze(file.program, analysis.Options{Globals: extraGlobals, Imports: modulegraph.PackageImports(path, file.program)})
-	file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	if check && file.printIssues(stderr) {
 		return nil, emittedDiagnostics{}
 	}
@@ -199,19 +221,36 @@ func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Grap
 }
 
 func compileGraphWithOptions(input string, check bool, options modulegraph.Options, stderr io.Writer) (*modulegraph.Graph, error) {
+	externalCheck := startTypeScriptCheck(input, check)
+	var parseDiagnostics bytes.Buffer
+	diagnostics := stderr
+	if externalCheck != nil {
+		diagnostics = &parseDiagnostics
+	}
 	sources := make(map[string]*compiled)
 	graph, err := modulegraph.Load(input, options, func(filename string) (*syntax.Program, error) {
-		file, err := parseFile(filename, stderr)
+		file, err := parseFile(filename, diagnostics)
 		if err != nil {
 			return nil, err
 		}
 		sources[filename] = file
 		return file.program, nil
 	})
+	if err == nil {
+		graph.Analyze()
+	}
+	if externalCheck != nil {
+		if result := <-externalCheck; result.err != nil {
+			return nil, result.err
+		}
+		check = false
+		if _, writeError := parseDiagnostics.WriteTo(stderr); writeError != nil {
+			return nil, writeError
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	graph.Analyze()
 	if check {
 		hasIssues := false
 		for _, module := range graph.Modules {

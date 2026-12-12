@@ -41,9 +41,10 @@ export function renderSelfHostSummary(
       "| " + workload + " | " + elapsedTime(typescript) + " | " + elapsedTime(go) + " |"
     ),
     "",
-    "The compiler row measures the first bundle, with semantic checks disabled. The TypeScript CLI starts via tsx in this row.",
+    "Both compiler rows measure the first bundle. The TypeScript CLI starts via tsx in these rows.",
+    "With type checks enabled, both CLIs validate the TypeScript project with tsc before writing the bundle.",
     "The example and Hello World rows are medians of five fresh processes per implementation. The TypeScript CLI runs as bundled JavaScript for these two rows.",
-    "All timings include process startup and output writes. Example and Hello World bundles are compared byte for byte.",
+    "All timings include process startup and output writes. Checked compiler, example and Hello World bundles are compared byte for byte.",
     "",
     "## Self-hosting verification",
     "",
@@ -56,6 +57,23 @@ export function renderSelfHostSummary(
   ].join("\n");
 }
 
+async function measureBundle(
+  seed: CompilerSeed,
+  input: string,
+  output: string,
+  cwd: string,
+): Promise<{ elapsed: number; bytes: Buffer }> {
+  const started = performance.now();
+  const command = await runCommandCapture(seed.command, [
+    ...(seed.args ?? []), "bundle", input, "--platform", "node", "--out", output,
+  ], { cwd });
+  const elapsed = performance.now() - started;
+  if (command.code !== 0) {
+    throw new Error(command.stderr || command.stdout || "Failed to compile " + input);
+  }
+  return { elapsed, bytes: await readFile(output) };
+}
+
 async function benchmarkBundle(
   input: string,
   cwd: string,
@@ -63,7 +81,6 @@ async function benchmarkBundle(
 ): Promise<Partial<Record<CompilerBackend, number>>> {
   await mkdir(cwd, { recursive: true });
   const output = join(cwd, "benchmark.mjs");
-  const args = ["bundle", input, "--platform", "node", "--out", output];
   const times = compilers.map(() => [] as number[]);
   let expected: Buffer | undefined;
   for (let iteration = 0; iteration < 5; iteration += 1) {
@@ -71,13 +88,7 @@ async function benchmarkBundle(
       const index = (iteration + offset) % compilers.length;
       const { backend, seed } = compilers[index]!;
       await rm(output, { force: true });
-      const started = performance.now();
-      const command = await runCommandCapture(seed.command, [...(seed.args ?? []), ...args], { cwd });
-      const elapsed = performance.now() - started;
-      if (command.code !== 0) {
-        throw new Error(backend + " failed to compile " + input + "\n" + command.stderr);
-      }
-      const bytes = await readFile(output);
+      const { elapsed, bytes } = await measureBundle(seed, input, output, cwd);
       expected ??= bytes;
       if (!bytes.equals(expected)) {
         throw new Error(backend + " emitted a different benchmark bundle for " + input);
@@ -128,7 +139,8 @@ async function main(): Promise<void> {
   const temporary = await mkdtemp(join(resolve("node_modules"), ".vexa-self-host-ci-"));
   const stages: SelfHostCiStage[] = [];
   const failures: Error[] = [];
-  const compilerTiming: CompilationTiming = { workload: "VexaScript compiler (first bundle)" };
+  const compilerTiming: CompilationTiming = { workload: "VexaScript compiler (transpile only)" };
+  const checkedCompilerTiming: CompilationTiming = { workload: "VexaScript compiler (with type checks)" };
   const workloads: Array<CompilationTiming & { path: string }> = [
     { workload: "Collections example", path: resolve("samples", "collections", "main.vx") },
     { workload: "Hello World", path: resolve("testFixtures", "hello-world.vx") },
@@ -225,6 +237,23 @@ async function main(): Promise<void> {
       }
     }
     if (typeScriptCompiler) {
+      const canonical = await readFile(typeScriptCompiler);
+      const compilerEntry = resolve("cli", "cli-bin.ts");
+      const checkedSeeds: Array<{ backend: CompilerBackend; seed: CompilerSeed }> = [{
+        backend: "typescript", seed: typeScriptSeed,
+      }];
+      if (nativeGo) checkedSeeds.push({ backend: "go", seed: { command: resolve(nativeGo) } });
+      for (const { backend, seed } of checkedSeeds) {
+        const elapsed = await record(backend + " compiler bundle with type checks", async () => {
+          const output = join(temporary, "checked-" + backend + ".js");
+          const measured = await measureBundle(seed, compilerEntry, output, process.cwd());
+          if (!measured.bytes.equals(canonical)) {
+            throw new Error(backend + " produced a different compiler bundle with type checks enabled");
+          }
+          return measured.elapsed;
+        }, () => "Passed tsc and produced the fixed-point bundle.");
+        if (elapsed !== undefined) checkedCompilerTiming[backend] = elapsed;
+      }
       const compilers: Array<{ backend: CompilerBackend; seed: CompilerSeed }> = [{
         backend: "typescript",
         seed: { command: process.execPath, args: [typeScriptCompiler] },
@@ -240,7 +269,7 @@ async function main(): Promise<void> {
   } finally {
     const runner = (process.env["RUNNER_OS"] ?? platform()) + " " + arch() + " (" + release() +
       ", " + (cpus()[0]?.model ?? "unknown CPU") + ", Node " + process.version + ")";
-    const summary = renderSelfHostSummary(stages, runner, [compilerTiming, ...workloads]);
+    const summary = renderSelfHostSummary(stages, runner, [compilerTiming, checkedCompilerTiming, ...workloads]);
     console.log(summary);
     if (values.report) await writeFile(values.report, summary);
     const summaryPath = process.env["GITHUB_STEP_SUMMARY"];

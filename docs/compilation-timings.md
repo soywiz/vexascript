@@ -6,13 +6,15 @@ Local checkpoint on 12 December 2026 with Go 1.25.5.
 
 | Workload | TypeScript time | Go time |
 | --- | ---: | ---: |
-| VexaScript compiler (first bundle) | 5.731 s | 2.219 s |
-| Collections example | 1.127 s | 0.006 s |
-| Hello World | 0.987 s | 0.009 s |
+| VexaScript compiler (transpile only) | 5.714 s | 2.535 s |
+| VexaScript compiler (with type checks) | 17.592 s | 13.687 s |
+| Collections example | 1.132 s | 0.010 s |
+| Hello World | 0.996 s | 0.009 s |
 
-The compiler row measures the first bundle, with semantic checks disabled. The TypeScript CLI starts via tsx in this row.
+Both compiler rows measure the first bundle. The TypeScript CLI starts via tsx in these rows.
+With type checks enabled, both CLIs validate the TypeScript project with tsc before writing the bundle.
 The example and Hello World rows are medians of five fresh processes per implementation. The TypeScript CLI runs as bundled JavaScript for these two rows.
-All timings include process startup and output writes. Example and Hello World bundles are compared byte for byte.
+All timings include process startup and output writes. Checked compiler, example and Hello World bundles are compared byte for byte.
 
 ## Self-hosting verification
 
@@ -23,5 +25,7 @@ Status: **passed** on linux x64 (6.18.64, AMD EPYC 9V74 80-Core Processor, Node 
 - **Native Go bootstrap** — passed. Fixed point `eedd54e787bdbde945f55fde014d5a84712fbb88b3f8e898a8dd048314ffe0ec`. Ran sample.vx and verified Monaco syntax.
 - **First Go compiler** — passed. Ran sample.vx and verified Monaco syntax.
 - **First compiler bundle comparison** — passed. Go and TypeScript produced byte-identical bundles.
+- **typescript compiler bundle with type checks** — passed. Passed tsc and produced the fixed-point bundle.
+- **go compiler bundle with type checks** — passed. Passed tsc and produced the fixed-point bundle.
 
 Generations 2 and 3 run the generated JavaScript compiler. Verification compares their output byte for byte.
