@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { copyFile, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assert, describe, it } from "../compiler/test/expect";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
@@ -15,6 +15,8 @@ interface Fixture {
   input?: string;
   expected?: string;
   stdoutExpected?: string;
+  stderrExpected?: string;
+  prependPath?: string;
   exitCode?: number;
   timing?: boolean;
   setup?: ParitySetupFile[];
@@ -166,9 +168,13 @@ async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string):
 }
 
 async function execute(command: Command, fixture: Fixture, cwd: string, input: string): Promise<Output> {
+  const env: NodeJS.ProcessEnv = { ...process.env, TSX_TSCONFIG_PATH: resolve(root, "tsconfig.json") };
+  if (fixture.prependPath) {
+    env["PATH"] = [resolve(cwd, fixture.prependPath), env["PATH"]].filter(Boolean).join(delimiter);
+  }
   const child = spawn(command.executable, [...command.args, ...fixture.args], {
     cwd,
-    env: { ...process.env, TSX_TSCONFIG_PATH: resolve(root, "tsconfig.json") },
+    env,
     signal: AbortSignal.timeout(30_000),
   });
   let stdout = "";
@@ -227,7 +233,8 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
       const expectedOutput = fixture.stdoutExpected ? await expectedText(fixture.stdoutExpected) : exitCode === 0 ? expected : "";
       assert.equal(stableOutput, expectedOutput);
     }
-    assert.equal(result.stderr.split(cwd).join("@WORK@"), exitCode === 0 ? "" : expected);
+    const expectedError = fixture.stderrExpected ? await expectedText(fixture.stderrExpected) : exitCode === 0 ? "" : expected;
+    assert.equal(result.stderr.split(cwd).join("@WORK@"), expectedError);
     for (const [file, expectedFile] of Object.entries(fixture.files ?? {})) {
       assert.equal(await readFile(resolve(cwd, file), "utf8"), await expectedText(expectedFile));
     }

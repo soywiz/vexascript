@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "fixture-zed": "^2.0.0",
+    "already-present": "3.0.0",
+    "fixture-alpha": "*"
+  },
+  "optionalDependencies": {
+    "fixture-zed": "^3.0.0"
+  },
+  "peerDependencies": {
+    "fixture-peer": "1.0.0"
+  },
+  "devDependencies": {
+    "fixture-dev": "1.0.0"
+  }
+}

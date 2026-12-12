@@ -69,6 +69,9 @@ func buildDirectory(root, output string, flags map[string]string, stdout, stderr
 	if err != nil {
 		return err
 	}
+	if err := ensureRuntimeDependencies(input, stdout, stderr); err != nil {
+		return err
+	}
 	if output == "" {
 		output = project.OutDir
 		if output == "" {

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+test -f package.json
+printf '%s\n' "$(basename "$0")" "$@" > install.log
+if [ -f fail-install ]; then exit 7; fi
+mkdir -p node_modules/fixture-zed
+printf '%s\n' '{"name":"fixture-zed","main":"index.js"}' > node_modules/fixture-zed/package.json
+printf '%s\n' 'exports.message = "dependency ready";' > node_modules/fixture-zed/index.js

@@ -114,6 +114,8 @@ The shared `test` command fixtures cover recursive discovery, ignored directorie
 
 The shared call fixtures compare arity and argument type diagnostics for local functions and methods, including named and rest arguments and a method on a generic class with an explicit type argument. The `test` command uses the same argument checking for its assertion helper.
 
+Both CLIs install missing runtime dependencies from the nearest package manifest before bundling, running or serving a project. The shared fixtures verify npm and pnpm selection, package order, skipped installed packages, and installer errors without downloading packages.
+
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.

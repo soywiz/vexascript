@@ -90,6 +90,23 @@
   {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},
   {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},
   {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]},
+  {"name": "install-npm-dependencies", "args": ["run", "project/src/main.vx"], "prependPath": "bin", "setup": [
+    {"source": "dependency-install/project", "destination": "project"},
+    {"source": "dependency-install/already-present", "destination": "project/node_modules/already-present"},
+    {"source": "dependency-install/package-manager.input", "destination": "bin/npm"}
+  ], "expected": "dependency-install/run.expected", "stderrExpected": "dependency-install/install.stderr.expected", "files": {"project/install.log": "dependency-install/npm-call.expected"}},
+  {"name": "install-pnpm-dependencies", "args": ["run", "project/src/main.vx"], "prependPath": "bin", "setup": [
+    {"source": "dependency-install/project", "destination": "project"},
+    {"source": "dependency-install/already-present", "destination": "project/node_modules/already-present"},
+    {"source": "dependency-install/package-manager.input", "destination": "bin/pnpm"},
+    {"source": "dependency-install/empty.input", "destination": "project/pnpm-lock.yaml"}
+  ], "expected": "dependency-install/run.expected", "stderrExpected": "dependency-install/install.stderr.expected", "files": {"project/install.log": "dependency-install/pnpm-call.expected"}},
+  {"name": "install-dependency-error", "args": ["bundle", "project/src/main.vx", "--platform", "node", "--out", "bundle.mjs"], "prependPath": "bin", "setup": [
+    {"source": "dependency-install/project", "destination": "project"},
+    {"source": "dependency-install/already-present", "destination": "project/node_modules/already-present"},
+    {"source": "dependency-install/package-manager.input", "destination": "bin/npm"},
+    {"source": "dependency-install/empty.input", "destination": "project/fail-install"}
+  ], "expected": "dependency-install/failure.expected", "exitCode": 1, "files": {"project/install.log": "dependency-install/npm-call.expected"}},
   {"name": "class-navigation", "args": ["mcp"], "input": "class-navigation.input", "setup": ["class.input.vx"]},
   {"name": "class-ast", "args": ["ast", "class.input.vx"]},
   {"name": "range-optimized", "args": ["build", "range.input.vx", "--target", "optimized", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-optimized.output.expected"}, "expected": "range-build.expected", "timing": true},

@@ -206,6 +206,9 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	if platform != "browser" && platform != "node" {
 		return fmt.Errorf("Unsupported bundle platform %q. Supported platforms: browser, node", platform)
 	}
+	if err := ensureRuntimeDependencies(input, stdout, stderr); err != nil {
+		return err
+	}
 	graph, err := compileGraph(input, check, stderr)
 	if err != nil {
 		return compilationFailure(input, err)
@@ -318,6 +321,9 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 		return err
 	}
 	deno := options["--deno"] == "true"
+	if err := ensureRuntimeDependencies(path, stdout, stderr); err != nil {
+		return err
+	}
 	graph, err := compileGraphWithOptions(path, true, modulegraph.Options{NodeExternals: !deno}, stderr)
 	if err != nil {
 		return err

@@ -56,6 +56,9 @@ func serve(args []string, out, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if err := ensureRuntimeDependencies(input, out, errOut); err != nil {
+		return err
+	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()

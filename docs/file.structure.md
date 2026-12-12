@@ -121,6 +121,7 @@ This section is the fast onboarding map for agents and contributors.
 - Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `compiler/syntax-assets/`.
 - The TypeScript and Go test commands share the declarations in `cli/test-declarations.txt` and use Node's test runner. Their discovery and compilation paths live in `cli/testRunner.ts`, `cli/io.ts` and `cmd/vexa/test.go`.
 - Native project compiler-option discovery is in `internal/project/options.go`. The CLI uses it for JSX options, and the module graph uses it for project-relative imports.
+- Native runtime dependency discovery is in `internal/project/dependencies.go`. The CLI uses `cmd/vexa/dependencies.go` to install missing packages before bundling, running or serving a project.
 - Go variable delegation is classified in `internal/analysis/delegates.go` and emitted from `internal/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
 - Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go import diagnostics use the module graph's declaration resolver in `internal/modulegraph/import_diagnostics.go`. `internal/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
