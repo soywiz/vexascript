@@ -223,6 +223,18 @@
   {"name": "readonly-arrays-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "readonly-arrays/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "class-imports-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "class-imports/positive.vx", "destination": "positive.vx"},
+    {"source": "class-imports/positive-check.ts.input", "destination": "positive-check.ts"},
+    {"source": "class-imports/ancestor.ts.input", "destination": "ancestor.ts"},
+    {"source": "class-imports/leaf.ts.input", "destination": "leaf.ts"}
+  ], "files": {"checked.mjs": "class-imports-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-imports-bundle.run.expected"}},
+  {"name": "class-imports-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "class-imports/negative.vx", "destination": "negative.vx"},
+    {"source": "class-imports/negative-check.ts.input", "destination": "negative-check.ts"},
+    {"source": "class-imports/ancestor.ts.input", "destination": "ancestor.ts"},
+    {"source": "class-imports/leaf.ts.input", "destination": "leaf.ts"}
+  ], "exitCode": 1},
   {"name": "variable-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "variable-declarations/main.vx", "destination": "main.vx"},
     {"source": "variable-declarations/values.vx", "destination": "values.vx"}

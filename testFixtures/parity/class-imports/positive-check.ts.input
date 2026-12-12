@@ -1,0 +1,7 @@
+import type { Root } from "./ancestor";
+import { Leaf } from "./leaf";
+
+function narrow(value: Root): number {
+  return (value as Leaf).size;
+}
+console.log(narrow(new Leaf()));

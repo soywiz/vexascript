@@ -1,0 +1,7 @@
+export class Root {
+  title = "root";
+}
+export class Middle extends Root {}
+export class Unrelated {
+  flag = true;
+}

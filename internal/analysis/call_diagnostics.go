@@ -37,7 +37,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
 			origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
 		}
-		r.validateCallArguments(call, name, signature.parameters, origin)
+		r.validateCallArguments(call, name, signature.parameters, origin, caller)
 	}
 }
 
@@ -79,12 +79,12 @@ func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin
 	return local
 }
 
-func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin *scope) {
+func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
 	if slices.ContainsFunc(call.Args, func(argument syntax.Node) bool {
 		_, named := argument.(*syntax.NamedArgument)
 		return named
 	}) {
-		r.validateNamedCallArguments(call, name, parameters, origin)
+		r.validateNamedCallArguments(call, name, parameters, origin, caller)
 		return
 	}
 	fixed := len(parameters)
@@ -110,12 +110,12 @@ func (r *Result) validateCallArguments(call *syntax.Call, name *syntax.Identifie
 	for i, argument := range call.Args {
 		parameter := callParameter(parameters, argument, i)
 		if parameter != nil {
-			r.validateArgument(argument, parameter, i+1, origin, parameter.Rest)
+			r.validateArgument(argument, parameter, i+1, origin, caller, parameter.Rest)
 		}
 	}
 }
 
-func (r *Result) validateNamedCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin *scope) {
+func (r *Result) validateNamedCallArguments(call *syntax.Call, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
 	provided := make(map[*syntax.Parameter]bool, len(parameters))
 	position := 0
 	for _, argument := range call.Args {
@@ -138,7 +138,7 @@ func (r *Result) validateNamedCallArguments(call *syntax.Call, name *syntax.Iden
 			r.addIssue(location, "MYL2000", "Parameter '%s' specified more than once", parameterDisplayName(parameter))
 		}
 		provided[parameter] = true
-		r.validateArgument(value, parameter, 0, origin, false)
+		r.validateArgument(value, parameter, 0, origin, caller, false)
 	}
 	for _, parameter := range parameters {
 		if !parameter.Optional && parameter.DefaultValue == nil && !parameter.Rest && !provided[parameter] {
@@ -154,7 +154,7 @@ func parameterDisplayName(parameter *syntax.Parameter) string {
 	return ""
 }
 
-func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parameter, position int, origin *scope, restElement bool) {
+func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parameter, position int, origin, caller *scope, restElement bool) {
 	name := parameterDisplayName(parameter)
 	if parameter.TypeAnnotation == nil || name == "" {
 		return
@@ -180,7 +180,8 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	if parameter.Optional {
 		accepted += " | undefined"
 	}
-	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) {
+	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) ||
+		classAssignable(actual, caller, expected, origin) {
 		return
 	}
 	if dependsOnLiteral(expected) {

@@ -60,9 +60,10 @@ func (sources *declarationSources) imports(path string, program *syntax.Program)
 }
 
 func (sources *declarationSources) addImports(path string, paths project.ImportPaths, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
-	if !strings.EqualFold(filepath.Ext(path), ".vx") || decl.SideEffectOnly {
+	if decl.SideEffectOnly {
 		return
 	}
+	vexa := strings.EqualFold(filepath.Ext(path), ".vx")
 	specifier := decl.Path()
 	if isNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
 		return
@@ -76,14 +77,13 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 	if decl.DefaultImport != nil {
 		found := sources.exportedDeclaration(entry, "default", make(map[declarationKey]bool))
-		if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
-			types[decl.DefaultImport.Name] = declared
-		}
+		sources.installTypeImport(types, decl.DefaultImport.Name, found, vexa)
 	}
 	for _, name := range decl.Specifiers {
 		found := sources.exportedDeclaration(entry, name.Imported.Name, make(map[declarationKey]bool))
-		if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
-			types[name.BoundName().Name] = declared
+		sources.installTypeImport(types, name.BoundName().Name, found, vexa)
+		if !vexa {
+			continue
 		}
 		if !packageImport && strings.EqualFold(filepath.Ext(entry), ".vx") && !decl.TypeOnly && !name.TypeOnly {
 			if program := sources.program(entry); program != nil {
@@ -98,6 +98,17 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 				values[node.Name.Name] = analysis.ImportedType{Class: true, Type: node.Name.Name}
 			}
 		}
+	}
+}
+
+func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration, vexa bool) {
+	if !vexa {
+		if _, class := found.node.(*syntax.Class); !class {
+			return
+		}
+	}
+	if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
+		types[name] = declared
 	}
 }
 
@@ -120,7 +131,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 		}}
 	}
 	switch found.node.(type) {
-	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum:
+	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class:
 		return analysis.TypeImport{
 			Declaration: found.node,
 			Siblings:    sourceTypeDeclarations(found.program),
@@ -178,7 +189,7 @@ func sourceTypeDeclarations(program *syntax.Program) []syntax.Node {
 			statement = decl.Declaration
 		}
 		switch statement.(type) {
-		case *syntax.TypeAlias, *syntax.Interface:
+		case *syntax.TypeAlias, *syntax.Interface, *syntax.Class:
 			locals = append(locals, statement)
 		}
 	}

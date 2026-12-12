@@ -60,6 +60,8 @@ func (s *scope) importScope(item TypeImport) *scope {
 	origin.lookupValue = item.LookupValueType
 	for _, sibling := range item.Siblings {
 		switch node := sibling.(type) {
+		case *syntax.Class:
+			origin.declareClassType(node)
 		case *syntax.TypeAlias:
 			origin.defineAlias(node.Name.Name, node)
 		case *syntax.Interface:

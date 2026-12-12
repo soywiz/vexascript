@@ -40,6 +40,7 @@ func (r *Result) inheritsClass(from, to string) bool {
 
 func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	r.bind(s, class.Name, class, "class", class.Name.Name)
+	s.declareClassType(class)
 	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
 		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field"}
@@ -94,6 +95,58 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 		}
 	}
 	r.classes[class.Name.Name] = info
+}
+
+func (s *scope) declareClassType(class *syntax.Class) {
+	if s.classDeclarations == nil {
+		s.classDeclarations = make(map[string]*syntax.Class)
+	}
+	s.classDeclarations[class.Name.Name] = class
+}
+
+func (s *scope) classType(name string) (*syntax.Class, *scope) {
+	if !typeIdentifier(name) || primitiveType(name) != "" {
+		return nil, nil
+	}
+	for owner := s; owner != nil; owner = owner.parent {
+		if class := owner.classDeclarations[name]; class != nil && len(class.TypeParameters) == 0 {
+			return class, owner
+		}
+		item := owner.importedType(name)
+		if class, ok := item.Declaration.(*syntax.Class); ok && class.Name.Name == name && len(class.TypeParameters) == 0 {
+			return class, owner.importScope(item)
+		}
+	}
+	return nil, nil
+}
+
+func (s *scope) relatedClasses(from, to string) bool {
+	return classAssignable(from, s, to, s) || classAssignable(to, s, from, s)
+}
+
+func classAssignable(from string, source *scope, to string, target *scope) bool {
+	left, origin := source.classType(from)
+	if left == nil {
+		return false
+	}
+	right, _ := target.classType(to)
+	return right != nil && classExtends(left, origin, right)
+}
+
+func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool {
+	seen := make(map[*syntax.Class]bool)
+	for class != nil && !seen[class] {
+		if class == target {
+			return true
+		}
+		seen[class] = true
+		base := class.BaseName()
+		if base == "" {
+			return false
+		}
+		class, origin = origin.classType(base)
+	}
+	return false
 }
 
 func (r *Result) member(class, name string) *Binding {

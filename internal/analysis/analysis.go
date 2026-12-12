@@ -83,18 +83,19 @@ type Result struct {
 }
 
 type scope struct {
-	parent          *scope
-	names           map[string]*Binding
-	aliases         map[string]typeAlias
-	arguments       map[string]typeMember
-	imports         map[string]TypeImport
-	lookupImport    func(string) TypeImport
-	lookupValue     func(string) ImportedType
-	namedInterfaces bool
-	functionDepth   int
-	global          bool
-	synchronous     bool
-	returns         returnContract
+	parent            *scope
+	names             map[string]*Binding
+	classDeclarations map[string]*syntax.Class
+	aliases           map[string]typeAlias
+	arguments         map[string]typeMember
+	imports           map[string]TypeImport
+	lookupImport      func(string) TypeImport
+	lookupValue       func(string) ImportedType
+	namedInterfaces   bool
+	functionDepth     int
+	global            bool
+	synchronous       bool
+	returns           returnContract
 }
 
 func (s *scope) child() *scope {
@@ -357,7 +358,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			delete(r.initializing, binding)
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
-		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
+		if node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) &&
+			!classAssignable(inferred, s, chosen, s) {
 			r.assignmentMismatch(node, inferred, chosen)
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
@@ -853,7 +855,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 		} else if asserted != "const" {
 			resolved := s.resolveType(valueType)
-			if !r.expressionAssignable(node.Expression, resolved, asserted) && !r.expressionAssignable(nil, asserted, resolved) {
+			if !r.expressionAssignable(node.Expression, resolved, asserted) && !r.expressionAssignable(nil, asserted, resolved) &&
+				!s.relatedClasses(resolved, asserted) {
 				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
 			}
 			valueType = asserted

@@ -313,10 +313,7 @@ func (g *Graph) Analyze() {
 		}
 		imports := make(map[string]analysis.ImportedType)
 		types := make(map[string]analysis.TypeImport)
-		var paths project.ImportPaths
-		if strings.EqualFold(filepath.Ext(module.Path), ".vx") {
-			paths = project.ResolveImportPaths(filepath.Dir(module.Path))
-		}
+		paths := project.ResolveImportPaths(filepath.Dir(module.Path))
 		extensions := make(map[string][]analysis.Extension)
 		var allExtensions []analysis.Extension
 		for _, statement := range module.Program.Body {
