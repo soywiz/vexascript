@@ -2,7 +2,7 @@ import { describe, expect, it } from "../test/expect";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import { buildAnalysisForSource } from "./analysisSession";
-import { createDocumentHighlights, createFoldingRanges, createOnTypeFormattingEdits, createReferenceCodeLenses, createSelectionRanges, prepareCallHierarchy, createIncomingCalls, createOutgoingCalls } from "./documentFeatures";
+import { createDocumentHighlights, createFoldingRanges, createReferenceCodeLenses, createSelectionRanges, prepareCallHierarchy, createIncomingCalls, createOutgoingCalls } from "./documentFeatures";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 
 const parse = (source: string) => parseFile(tokenizeReader(source, { jsx: true }));
@@ -89,65 +89,5 @@ describe("LSP document features", () => {
     const caller = prepareCallHierarchy(ast, "file:///test.vx", { line: 1, character: 5 })![0]!;
     expect(createOutgoingCalls(ast, "file:///test.vx", caller)[0]?.to.name).toBe("target");
     expect(createIncomingCalls(ast, "file:///test.vx", target)[0]?.from.name).toBe("caller");
-  });
-
-  it("indents after an opening brace during on-type formatting", () => {
-    expect(createOnTypeFormattingEdits("fun test() {\n", { line: 1, character: 0 }, "\n")[0]?.newText).toBe("  ");
-  });
-
-  it("closes JSX opening tags after typing the angle bracket", () => {
-    const source = "return <SignalCounter>";
-    const edits = createOnTypeFormattingEdits(source, { line: 0, character: source.length }, ">");
-
-    expect(edits).toEqual([{
-      range: {
-        start: { line: 0, character: source.length },
-        end: { line: 0, character: source.length }
-      },
-      newText: "</SignalCounter>"
-    }]);
-
-    const intrinsic = "return <div>";
-    expect(createOnTypeFormattingEdits(intrinsic, { line: 0, character: intrinsic.length }, ">")[0]?.newText).toBe("</div>");
-  });
-
-  it("does not confuse a later unrelated JSX closing tag with the tag being typed", () => {
-    const source = [
-      "return (",
-      "  <button>",
-      "    <div>",
-      "  </button>",
-      ")",
-      "func Other() {",
-      "  return <div>other</div>",
-      "}"
-    ].join("\n");
-
-    expect(createOnTypeFormattingEdits(source, { line: 2, character: 9 }, ">")[0]?.newText).toBe("</div>");
-  });
-
-  it("does not close self-closing, closing, or already-closed JSX tags", () => {
-    const selfClosing = "return <SignalCounter />";
-    const closing = "return </SignalCounter>";
-    const alreadyClosed = "return <SignalCounter>child</SignalCounter>";
-    const nestedAlreadyClosed = "return <div><span>child</span></div>";
-    expect(createOnTypeFormattingEdits(selfClosing, { line: 0, character: selfClosing.length }, ">")).toEqual([]);
-    expect(createOnTypeFormattingEdits(closing, { line: 0, character: closing.length }, ">")).toEqual([]);
-    expect(createOnTypeFormattingEdits(alreadyClosed, { line: 0, character: "return <SignalCounter>".length }, ">")).toEqual([]);
-    expect(createOnTypeFormattingEdits(nestedAlreadyClosed, { line: 0, character: "return <div>".length }, ">")).toEqual([]);
-  });
-
-  it("does not treat comparisons, strings, or comments as JSX tags", () => {
-    const comparison = "value < other >";
-    expect(createOnTypeFormattingEdits(comparison, { line: 0, character: comparison.length }, ">")).toEqual([]);
-    const compactComparison = "value <other>";
-    expect(createOnTypeFormattingEdits(compactComparison, { line: 0, character: compactComparison.length }, ">")).toEqual([]);
-    expect(createOnTypeFormattingEdits('const text = "<other>"', { line: 0, character: 22 }, ">")).toEqual([]);
-    expect(createOnTypeFormattingEdits("// <other>", { line: 0, character: 10 }, ">")).toEqual([]);
-  });
-
-  it("keeps closing nested JSX tags after apostrophes in JSX text", () => {
-    const source = "return <div>it's <span>";
-    expect(createOnTypeFormattingEdits(source, { line: 0, character: source.length }, ">")[0]?.newText).toBe("</span>");
   });
 });

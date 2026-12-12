@@ -173,12 +173,15 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		"documentSymbolProvider":          true,
 		"documentFormattingProvider":      true,
 		"documentRangeFormattingProvider": true,
-		"typeDefinitionProvider":          true,
-		"hoverProvider":                   true,
-		"referencesProvider":              true,
-		"renameProvider":                  map[string]bool{"prepareProvider": true},
-		"signatureHelpProvider":           map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
-		"workspaceSymbolProvider":         true,
+		"documentOnTypeFormattingProvider": map[string]any{
+			"firstTriggerCharacter": "\n", "moreTriggerCharacter": []string{"}", ">"},
+		},
+		"typeDefinitionProvider":  true,
+		"hoverProvider":           true,
+		"referencesProvider":      true,
+		"renameProvider":          map[string]bool{"prepareProvider": true},
+		"signatureHelpProvider":   map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
+		"workspaceSymbolProvider": true,
 	}
 	if s.referenceCodeLens {
 		capabilities["codeLensProvider"] = map[string]bool{"resolveProvider": false}
@@ -205,6 +208,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		Position     editor.Position
 		Range        editor.Range
 		Item         editor.CallHierarchyItem
+		Ch           string
+		Text         *string
 		Positions    []editor.Position
 		Query        string
 		NewName      string
@@ -227,6 +232,14 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Reply(s.docs[params.Item.URI].IncomingCalls(params.Item))
 	case "callHierarchy/outgoingCalls":
 		return request.Reply(s.docs[params.Item.URI].OutgoingCalls(params.Item))
+	case "vexa/onTypeFormatting", "textDocument/onTypeFormatting":
+		if request.Method == "vexa/onTypeFormatting" && params.Text != nil {
+			return request.Reply(editor.OnTypeFormatting(*params.Text, params.Position, params.Ch))
+		}
+		if open := s.docs[params.TextDocument.URI]; open.Document != nil {
+			return request.Reply(editor.OnTypeFormatting(open.Source, params.Position, params.Ch))
+		}
+		return request.Reply([]editor.Edit{})
 	}
 	if !strings.HasPrefix(request.Method, "textDocument/") {
 		return request.Fail(-32601, "Method not found")

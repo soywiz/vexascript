@@ -95,3 +95,5 @@ Generic calls use explicit type arguments, default types, or types inferred from
 The shared MCP error transcript verifies request handling for invalid argument containers, integral JSON coordinates, and missing coordinates.
 
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.
+
+On-type formatting handles indentation after a newline or closing brace and inserts a closing JSX tag when appropriate. The shared LSP transcript exercises both the standard request for an open document and the custom request with supplied text.
