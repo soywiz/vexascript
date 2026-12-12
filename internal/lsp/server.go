@@ -141,6 +141,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 			"textDocumentSync":           2,
 			"definitionProvider":         true,
 			"declarationProvider":        true,
+			"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{"."}},
 			"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
 			"documentHighlightProvider":  true,
 			"linkedEditingRangeProvider": true,
@@ -201,6 +202,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Reply(report)
 	case "textDocument/documentHighlight":
 		return request.Reply(documentHighlights(open.Document, params.Position))
+	case "textDocument/completion":
+		return request.Reply(open.CompleteMembers(params.Position))
 	case "textDocument/foldingRange":
 		return request.Reply(open.FoldingRanges())
 	case "textDocument/selectionRange":

@@ -1,0 +1,8 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-completion.vx","languageId":"vexa","version":1,"text":"class Parent(val title: string) {}\nclass Counter(val amount: int) extends Parent(\"counter\") {\n  private val secret = 0i\n  fun increment(step: int): int => amount + step\n}\nval counter = Counter(1i)\ncounter.\n"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-completion.vx"},"position":{"line":6,"character":8},"context":{"triggerKind":2,"triggerCharacter":"."}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-completion.vx","version":2},"contentChanges":[{"text":"class Parent(val title: string) {}\nclass Counter(val amount: int) extends Parent(\"counter\") {\n  private val secret = 0i\n  fun increment(step: int): int => amount + step\n}\nval counter = Counter(1i)\ncounter.in\n"}]}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-completion.vx"},"position":{"line":6,"character":10},"context":{"triggerKind":1}}}
+{"jsonrpc":"2.0","id":4,"method":"shutdown"}
+{"jsonrpc":"2.0","method":"exit"}

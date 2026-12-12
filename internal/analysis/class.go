@@ -3,13 +3,14 @@ package analysis
 import "github.com/soywiz/vexascript/internal/syntax"
 
 type classMembers struct {
-	Parent  string
-	Members map[string]*Binding
+	Declaration *syntax.Class
+	Parent      string
+	Members     map[string]*Binding
 }
 
 func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	r.bind(s, class.Name, class, "class", class.Name.Name)
-	info := classMembers{Parent: typeName(class.ExtendsType, ""), Members: make(map[string]*Binding)}
+	info := classMembers{Declaration: class, Parent: typeName(class.ExtendsType, ""), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
 		info.Members[parameter.Name.Name] = &Binding{parameter.Name, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
 	}

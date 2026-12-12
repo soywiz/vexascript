@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"detail":"Class property: int","kind":5,"label":"amount","sortText":"0-amount"},{"detail":"Class property: Function","kind":5,"label":"constructor","sortText":"2-constructor"},{"detail":"Class property: int","kind":5,"label":"secret","sortText":"1-secret"},{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: (step: int) => int","insertText":"increment($1)","insertTextFormat":2,"kind":2,"label":"increment","sortText":"2-increment"},{"detail":"Class property: string","kind":5,"label":"title","sortText":"2-title"}]}
+{"id":3,"result":[{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: (step: int) => int","insertText":"increment($1)","insertTextFormat":2,"kind":2,"label":"increment","sortText":"2-increment"}]}
+{"id":4,"result":null}
