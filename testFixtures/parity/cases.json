@@ -69,6 +69,9 @@
   {"name": "lsp-override-actions", "args": ["lsp", "--stdio"], "input": "lsp-override-actions.input", "protocol": "lsp", "setup": [
     {"source": "override-modifiers/contracts.vx", "destination": "contracts.vx"}
   ]},
+  {"name": "lsp-interface-actions", "args": ["lsp", "--stdio"], "input": "lsp-interface-actions.input", "protocol": "lsp", "setup": [
+    {"source": "interface-contracts/contracts.vx", "destination": "contracts.vx"}
+  ]},
   {"name": "lsp-import-actions", "args": ["lsp", "--stdio"], "input": "lsp-import-actions.input", "protocol": "lsp", "setup": [
     {"source": "import-actions/models.vx", "destination": "models.vx"},
     {"source": "import-actions/alternate.vx", "destination": "alternate.vx"}
@@ -290,6 +293,12 @@
   ], "files": {"checked.mjs": "write-targets-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "write-targets-bundle.run.expected"}},
   {"name": "write-targets-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "write-targets/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "interface-contracts-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "interface-contracts/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "interface-contracts-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "interface-contracts-bundle.run.expected"}},
+  {"name": "interface-contracts-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "interface-contracts/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "constructor-arguments-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/positive.vx", "destination": "positive.vx"}

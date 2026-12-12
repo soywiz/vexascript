@@ -1054,14 +1054,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("does not satisfy constraint"))).toBe(false);
   });
 
-  it("reports missing properties when class does not satisfy implemented interface", () => {
-    const source = dedent`
-      interface Readable {
-        value: string
-      }
-      class Reader implements Readable {
-      }
-    `;
+  it("reports missing properties when class does not satisfy implemented interface", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-properties-when-class-does-not-satisfy-implemented-interface");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1072,16 +1066,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("reports incompatible property types in implemented interface contracts", () => {
-    const source = dedent`
-      interface Store {
-        save(value: string): string
-      }
-      class NumberStore implements Store {
-        save(value: int): int {
-        }
-      }
-    `;
+  it("reports incompatible property types in implemented interface contracts", async () => {
+    const source = await readSemanticFixtureSource("reports-incompatible-property-types-in-implemented-interface-contracts");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1092,16 +1078,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("reports optionality mismatch in implemented interface method parameters", () => {
-    const source = dedent`
-      interface Runner {
-        run(step: int): int
-      }
-      class BadRunner implements Runner {
-        run(step?: int): int {
-        }
-      }
-    `;
+  it("reports optionality mismatch in implemented interface method parameters", async () => {
+    const source = await readSemanticFixtureSource("reports-optionality-mismatch-in-implemented-interface-method-parameters");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1112,16 +1090,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("assumes void return type for interface methods without explicit return annotation", () => {
-    const source = dedent`
-      interface Runner {
-        run(step: int)
-      }
-      class BadRunner implements Runner {
-        run(step: int): int {
-        }
-      }
-    `;
+  it("assumes void return type for interface methods without explicit return annotation", async () => {
+    const source = await readSemanticFixtureSource("assumes-void-return-type-for-interface-methods-without-explicit-return-annotation");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

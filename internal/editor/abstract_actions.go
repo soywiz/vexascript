@@ -42,15 +42,7 @@ func (d *Document) AbstractMemberActions(diagnostics []ActionDiagnostic) []CodeA
 	if len(missing) == 0 {
 		return nil
 	}
-	classes := make(map[string]*syntax.Class)
-	for _, node := range d.Program.Body {
-		if exported, ok := node.(*syntax.Export); ok {
-			node = exported.Declaration
-		}
-		if class, ok := node.(*syntax.Class); ok {
-			classes[class.Name.Name] = class
-		}
-	}
+	classes := d.classDeclarations()
 	path, _ := FilePath(d.URI)
 	keyword := project.FunctionDeclaration(filepath.Dir(path))
 	source := utf16.Encode([]rune(d.Source))
@@ -76,6 +68,23 @@ func (d *Document) implementAbstractMember(class *syntax.Class, member analysis.
 	if !ok {
 		return CodeAction{}, false
 	}
+	return d.implementMissingMember(class, member.MemberName, signature, source, keyword), true
+}
+
+func (d *Document) classDeclarations() map[string]*syntax.Class {
+	classes := make(map[string]*syntax.Class)
+	for _, node := range d.Program.Body {
+		if exported, ok := node.(*syntax.Export); ok {
+			node = exported.Declaration
+		}
+		if class, ok := node.(*syntax.Class); ok {
+			classes[class.Name.Name] = class
+		}
+	}
+	return classes
+}
+
+func (d *Document) implementMissingMember(class *syntax.Class, member string, signature analysis.MemberSignature, source []uint16, keyword string) CodeAction {
 	offset := class.Range.End.Offset
 	if offset > 0 && source[offset-1] == '}' {
 		offset--
@@ -84,12 +93,12 @@ func (d *Document) implementAbstractMember(class *syntax.Class, member analysis.
 	if len(class.PrimaryParameters) == 0 && len(class.Members) == 0 {
 		prefix = "\n"
 	}
-	text := fmt.Sprintf("%s  override %s: %s\n", prefix, member.MemberName, signature.ValueType)
+	text := fmt.Sprintf("%s  override %s: %s\n", prefix, member, signature.ValueType)
 	if signature.Method {
 		text = fmt.Sprintf("%s  override %s %s(%s): %s {\n    throw Error(\"Not implemented\")\n  }\n",
-			prefix, keyword, member.MemberName, signature.Parameters, signature.ValueType)
+			prefix, keyword, member, signature.Parameters, signature.ValueType)
 	}
 	insertion := sourceOffsetRange(source, offset, offset)
-	title := fmt.Sprintf("Implement missing member '%s' in class '%s'", member.MemberName, member.ClassName)
-	return d.quickFix(title, Edit{insertion, text}), true
+	title := fmt.Sprintf("Implement missing member '%s' in class '%s'", member, class.Name.Name)
+	return d.quickFix(title, Edit{insertion, text})
 }

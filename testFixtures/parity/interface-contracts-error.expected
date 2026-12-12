@@ -1,0 +1,10 @@
+@WORK@/invalid.vx:8:7 - error MYL2010: Class 'Missing' incorrectly implements interface 'Readable'. Property 'label' is missing
+8 class Missing implements Readable {
+        ~~~~~~~
+@WORK@/invalid.vx:14:16 - error MYL2011: Class 'Invalid' incorrectly implements interface 'Readable'. Property 'title' is of type 'number' but expected 'string'
+14   override val title: number = 1
+                  ~~~~~
+@WORK@/invalid.vx:15:16 - error MYL2011: Class 'Invalid' incorrectly implements interface 'Readable'. Property 'update' is of type '(value: number) => number' but expected '(value: string) => string'
+15   override fun update(value: number): number => value
+                  ~~~~~~
+Compilation failed for @WORK@/invalid.vx

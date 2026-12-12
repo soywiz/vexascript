@@ -1,0 +1,12 @@
+interface Contract<T> {
+  val label: string
+  fun update(value: T): T
+}
+class TextBase {
+  val label: string = "test"
+}
+class Valid extends TextBase implements Contract<string> {
+  override fun update(value: string): string => value.toUpperCase()
+}
+val input = Valid()
+console.log(input.label, input.update("ok"))

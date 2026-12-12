@@ -217,6 +217,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				class.Declared || method.Abstract || method.MissingBody)
 		}
 	}
-	r.checkAbstractMembers(class, s)
 	r.checkMissingOverrides(class, s)
+	r.checkInterfaceContracts(class, s)
+	r.checkAbstractMembers(class, s)
 }

@@ -1,0 +1,16 @@
+interface Contract<T> {
+  val title: string
+  fun update(value: T): T
+}
+interface Readable extends Contract<string> {
+  val label: string
+}
+class Missing implements Readable {
+  override val title: string = "missing"
+  override fun update(value: string): string => value
+}
+class Invalid implements Readable {
+  override val label: string = "invalid"
+  override val title: number = 1
+  override fun update(value: number): number => value
+}

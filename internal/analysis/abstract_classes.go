@@ -65,16 +65,16 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 	}
 }
 
-type AbstractMemberSignature struct {
+type MemberSignature struct {
 	Method     bool
 	Parameters string
 	ValueType  string
 }
 
-func (r *Result) AbstractMember(class *syntax.Class, diagnostic AbstractMemberDiagnostic) (AbstractMemberSignature, bool) {
+func (r *Result) AbstractMember(class *syntax.Class, diagnostic AbstractMemberDiagnostic) (MemberSignature, bool) {
 	binding := r.Bindings[class.Name]
 	if binding == nil {
-		return AbstractMemberSignature{}, false
+		return MemberSignature{}, false
 	}
 	origin := binding.declaredIn
 	visited := map[*syntax.Class]bool{class: true}
@@ -103,20 +103,20 @@ func (r *Result) AbstractMember(class *syntax.Class, diagnostic AbstractMemberDi
 		}
 		class, origin = parent, parentScope
 	}
-	return AbstractMemberSignature{}, false
+	return MemberSignature{}, false
 }
 
-func abstractSignature(member syntax.Node, substitutions map[string]string) AbstractMemberSignature {
+func abstractSignature(member syntax.Node, substitutions map[string]string) MemberSignature {
 	switch declaration := member.(type) {
 	case *syntax.Field:
-		return AbstractMemberSignature{ValueType: substituteTypeNames(typeName(declaration.TypeAnnotation, "any"), substitutions)}
+		return MemberSignature{ValueType: substituteTypeNames(typeName(declaration.TypeAnnotation, "any"), substitutions)}
 	case *syntax.Method:
 		for _, parameter := range declaration.TypeParameters {
 			delete(substitutions, parameter.Name.Name)
 		}
 		result := substituteTypeNames(typeName(declaration.ReturnType, "void"), substitutions)
 		if declaration.Accessor != "" {
-			return AbstractMemberSignature{ValueType: result}
+			return MemberSignature{ValueType: result}
 		}
 		var parameters []string
 		for _, parameter := range declaration.Parameters {
@@ -130,9 +130,9 @@ func abstractSignature(member syntax.Node, substitutions map[string]string) Abst
 			}
 			parameters = append(parameters, label+": "+substituteTypeNames(typeName(parameter.TypeAnnotation, "any"), substitutions))
 		}
-		return AbstractMemberSignature{Method: true, Parameters: strings.Join(parameters, ", "), ValueType: result}
+		return MemberSignature{Method: true, Parameters: strings.Join(parameters, ", "), ValueType: result}
 	}
-	return AbstractMemberSignature{}
+	return MemberSignature{}
 }
 
 func collectConcreteMembers(class *syntax.Class, scope *scope, names map[string]bool) {

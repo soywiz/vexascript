@@ -1,0 +1,7 @@
+interface Store {
+  save(value: string): string
+}
+class NumberStore implements Store {
+  save(value: int): int {
+  }
+}
