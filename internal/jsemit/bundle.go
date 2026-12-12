@@ -111,6 +111,9 @@ func writeExports(out *strings.Builder, names []string) {
 			continue
 		}
 		seen[name] = true
+		if name == "default" {
+			continue
+		}
 		fmt.Fprintf(out, "const __vexa_export_%s = __vexaEntry[%q];\n", name, name)
 		clause = append(clause, "__vexa_export_"+name+" as "+name)
 	}
@@ -118,6 +121,9 @@ func writeExports(out *strings.Builder, names []string) {
 		out.WriteString("export {};")
 	} else {
 		fmt.Fprintf(out, "export { %s };", strings.Join(clause, ", "))
+	}
+	if seen["default"] {
+		out.WriteString("\nexport default __vexaEntry.default;")
 	}
 }
 
@@ -146,22 +152,19 @@ func moduleCode(module *modulegraph.Module, options Options) (string, []string) 
 			}
 			continue
 		}
-		declaration := statement
-		explicit := false
 		if export, ok := statement.(*syntax.Export); ok {
-			declaration = export.Declaration
-			explicit = true
+			code, names := e.commonJSExport(export)
+			if code != "" {
+				body = append(body, code)
+			}
+			exported = append(exported, names...)
+			continue
 		}
-		if code := e.statement(declaration); code != "" {
+		if code := e.statement(statement); code != "" {
 			body = append(body, code)
 		}
-		for _, name := range runtimeExportNames(declaration) {
-			if explicit {
-				exported = append(exported, name)
-				body = append(body, exportAssignment(name))
-			} else if implicitExports {
-				implicit = append(implicit, name)
-			}
+		if implicitExports {
+			implicit = append(implicit, runtimeExportNames(statement)...)
 		}
 	}
 	for _, name := range implicit {

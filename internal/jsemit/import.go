@@ -15,11 +15,7 @@ func quoted(value string) string {
 	return string(text)
 }
 
-func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string {
-	if !decl.Runtime() {
-		return ""
-	}
-	path := decl.Path()
+func rewriteImportPath(path string, rewrite bool) string {
 	if rewrite && (strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../")) {
 		for _, suffix := range []string{".vx", ".ts", ".tsx", ".mts"} {
 			if before, found := strings.CutSuffix(path, suffix); found {
@@ -32,7 +28,14 @@ func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string 
 			}
 		}
 	}
-	source := quoted(path)
+	return path
+}
+
+func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string {
+	if !decl.Runtime() {
+		return ""
+	}
+	source := quoted(rewriteImportPath(decl.Path(), rewrite))
 	var names []string
 	for _, binding := range decl.Specifiers {
 		if binding.TypeOnly {

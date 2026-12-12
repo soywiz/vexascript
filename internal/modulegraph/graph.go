@@ -157,8 +157,15 @@ func (m *Module) imports() []moduleImport {
 		}
 	} else {
 		for _, node := range m.Program.Body {
-			if statement, ok := node.(*syntax.Import); ok && statement.Runtime() {
-				imports = append(imports, moduleImport{statement, statement.Path()})
+			switch statement := node.(type) {
+			case *syntax.Import:
+				if statement.Runtime() {
+					imports = append(imports, moduleImport{statement, statement.Path()})
+				}
+			case *syntax.Export:
+				if statement.From != nil && !statement.TypeOnly {
+					imports = append(imports, moduleImport{specifier: statement.Path()})
+				}
 			}
 		}
 		syntax.Walk(m.Program, func(node syntax.Node) {

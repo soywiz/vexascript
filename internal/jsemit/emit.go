@@ -464,11 +464,7 @@ func (e emitter) statement(node syntax.Node) string {
 		}
 		return prefix + "function " + n.RuntimeName() + "(" + parameters + ") " + e.statement(n.Body)
 	case *syntax.Export:
-		code := e.statement(n.Declaration)
-		if code == "" {
-			return ""
-		}
-		return "export " + code
+		return e.exportCode(n)
 	case *syntax.Block:
 		return e.block(n.Body)
 	case *syntax.Try:

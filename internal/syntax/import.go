@@ -83,14 +83,18 @@ func (p *parser) importStatement() *Import {
 		}
 		p.expect("from")
 	}
+	node.From = p.moduleSpecifier()
+	node.Base = p.location(ImportStatement, start)
+	p.endStatement()
+	return node
+}
+
+func (p *parser) moduleSpecifier() *Literal {
 	if p.peek().Kind != lexer.String {
 		p.fail("Expected module specifier")
 	}
 	token := p.advance()
-	node.From = &Literal{Base: Base{Kind: StringLiteral, Range: token.Range}, Value: token.Value}
-	node.Base = p.location(ImportStatement, start)
-	p.endStatement()
-	return node
+	return &Literal{Base: Base{Kind: StringLiteral, Range: token.Range}, Value: token.Value}
 }
 
 func (p *parser) tokenAfterIs(value string) bool {

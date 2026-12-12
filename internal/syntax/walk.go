@@ -19,7 +19,12 @@ func walkValue(value reflect.Value, visit func(Node)) {
 			if node, ok := value.Interface().(Node); ok {
 				visit(node)
 			}
-			walkChildren(value.Elem(), visit)
+			element := value.Elem()
+			if element.Kind() == reflect.Slice {
+				walkValue(element, visit)
+			} else {
+				walkChildren(element, visit)
+			}
 		}
 	case reflect.Struct:
 		if node, ok := value.Interface().(Node); ok {

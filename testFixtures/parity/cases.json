@@ -73,6 +73,9 @@
   {"name": "typescript-bootstrap-bundle", "args": ["bundle", "typescript-bootstrap/src/main.ts", "--transpile-only", "--platform", "node", "--out", "compiler.mjs"], "setup": ["typescript-bootstrap"], "files": {"compiler.mjs": "typescript-bootstrap-bundle.output.expected"}, "execute": {"file": "compiler.mjs", "expected": "typescript-bootstrap-bundle.run.expected"}},
   {"name": "type-flow-ast", "args": ["ast", "type-flow.input.ts"]},
   {"name": "type-flow-bundle", "args": ["bundle", "type-flow.input.ts", "--transpile-only", "--platform", "node", "--out", "type-flow.mjs"], "setup": ["type-flow.input.ts"], "files": {"type-flow.mjs": "type-flow-bundle.output.expected"}, "execute": {"file": "type-flow.mjs", "expected": "type-flow-bundle.run.expected"}},
+  {"name": "reexports-ast", "args": ["ast", "reexports/lib/index.ts"]},
+  {"name": "reexports-enum-ast", "args": ["ast", "reexports/lib/other.ts"]},
+  {"name": "reexports-bundle", "args": ["bundle", "reexports/main.ts", "--transpile-only", "--platform", "node", "--out", "reexports.mjs"], "setup": ["reexports"], "files": {"reexports.mjs": "reexports-bundle.output.expected"}, "execute": {"file": "reexports.mjs", "expected": "reexports-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

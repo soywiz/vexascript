@@ -46,6 +46,7 @@ const (
 	ObjectSpreadProperty             Kind = 39
 	ObjectLiteral                    Kind = 40
 	ImportSpecifier                  Kind = 41
+	ExportSpecifier                  Kind = 42
 	ExportStatement                  Kind = 43
 	ImportStatement                  Kind = 44
 	FunctionParameter                Kind = 45
@@ -197,7 +198,13 @@ type Arrow struct {
 
 type Export struct {
 	Base
-	Declaration Node `json:"declaration"`
+	Declaration     Node              `json:"declaration,omitempty"`
+	NamespaceExport *Identifier       `json:"namespaceExport,omitempty"`
+	Specifiers      *[]*ExportBinding `json:"specifiers,omitempty"`
+	From            *Literal          `json:"from,omitempty"`
+	ExportAll       bool              `json:"exportAll,omitempty"`
+	Default         bool              `json:"isDefault,omitempty"`
+	TypeOnly        bool              `json:"typeOnly,omitempty"`
 }
 
 type Variable struct {

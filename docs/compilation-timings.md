@@ -8,20 +8,20 @@ Status: **checks passed, bootstrap incomplete** on linux x64 (6.18.64, AMD EPYC 
 
 | Stage | Wall time | Status | Result |
 | --- | ---: | --- | --- |
-| VexaScript (TypeScript implementation) generation 1 | 6.088 s | passed |  |
-| VexaScript (TypeScript implementation) generation 2 | 5.045 s | passed |  |
-| VexaScript (TypeScript implementation) generation 3 | 5.461 s | passed |  |
-| VexaScript (TypeScript implementation) bootstrap | 16.745 s | passed | fixed point 17a0f49b8b6e8528a13407f9a2ab4d115b99b5bd788886c5e69165e323750852 |
-| VexaScript (TypeScript implementation) generated compiler sample | 1.122 s | passed | Compiled and ran sample.vx |
-| esbuild (Go API) generation 1 | 0.200 s | passed |  |
-| esbuild (Go API) generation 2 | 4.471 s | passed |  |
-| esbuild (Go API) generation 3 | 6.448 s | passed |  |
-| esbuild (Go API) bootstrap | 11.355 s | passed | fixed point 17a0f49b8b6e8528a13407f9a2ab4d115b99b5bd788886c5e69165e323750852 |
-| esbuild (Go API) fixed point compared with TypeScript | 0.000 s | passed | Both series produce identical VexaScript bundles |
-| esbuild (Go API) generated compiler sample | 1.390 s | passed | Compiled and ran sample.vx |
-| VexaScript (native Go implementation) bootstrap | 0.074 s | pending | Self-hosted compiler failed: /tmp/vexa-native /workspace/vexascript/compiler/analysis/Analysis.ts:24:28 - error MYL1000: Unexpected token ',' after statement 24 export type { AnalysisIssue, AnalysisSymbol, AnalysisSymbolKind, AnalysisValueType } from "./model";                               ~ Compilation failed for /workspace/vexascript/cli/cli-bin.ts |
-| Typed single file benchmark | 7.148 s | passed | Five builds per backend with byte-identical artifacts |
-| Mixed Node package bundle benchmark | 5.891 s | passed | Five builds per backend with byte-identical artifacts |
+| VexaScript (TypeScript implementation) generation 1 | 6.227 s | passed |  |
+| VexaScript (TypeScript implementation) generation 2 | 5.688 s | passed |  |
+| VexaScript (TypeScript implementation) generation 3 | 4.413 s | passed |  |
+| VexaScript (TypeScript implementation) bootstrap | 16.586 s | passed | fixed point 17a0f49b8b6e8528a13407f9a2ab4d115b99b5bd788886c5e69165e323750852 |
+| VexaScript (TypeScript implementation) generated compiler sample | 1.242 s | passed | Compiled and ran sample.vx |
+| esbuild (Go API) generation 1 | 0.389 s | passed |  |
+| esbuild (Go API) generation 2 | 5.490 s | passed |  |
+| esbuild (Go API) generation 3 | 6.374 s | passed |  |
+| esbuild (Go API) bootstrap | 12.425 s | passed | fixed point 17a0f49b8b6e8528a13407f9a2ab4d115b99b5bd788886c5e69165e323750852 |
+| esbuild (Go API) fixed point compared with TypeScript | 0.005 s | passed | Both series produce identical VexaScript bundles |
+| esbuild (Go API) generated compiler sample | 1.656 s | passed | Compiled and ran sample.vx |
+| VexaScript (native Go implementation) bootstrap | 0.091 s | pending | Self-hosted compiler failed: /tmp/vexa-native-reexports /workspace/vexascript/compiler/ast/ast.ts:198:12 - error MYL1000: Unexpected token 'satisfies' after statement 198 ] as const satisfies { readonly [Kind in NodeKind]: string }                ~~~~~~~~~ Compilation failed for /workspace/vexascript/cli/cli-bin.ts |
+| Typed single file benchmark | 5.153 s | passed | Five builds per backend with byte-identical artifacts |
+| Mixed Node package bundle benchmark | 5.559 s | passed | Five builds per backend with byte-identical artifacts |
 
 Each generation is a fresh process. Times include process startup and output writes.
 The first generation bundles the VexaScript compiler's TypeScript sources with semantic checks disabled.
@@ -38,16 +38,16 @@ Measurements include process startup, compilation and writes. The resulting arti
 
 | Workload | Backend | Median | Minimum | Maximum |
 | --- | --- | ---: | ---: | ---: |
-| Typed single file | TypeScript implementation (bundled JavaScript) | 1.415 s | 1.190 s | 1.706 s |
-| Typed single file | Go implementation (native) | 0.009 s | 0.009 s | 0.021 s |
-| Mixed Node package bundle | TypeScript implementation (bundled JavaScript) | 1.068 s | 0.930 s | 1.452 s |
-| Mixed Node package bundle | Go implementation (native) | 0.008 s | 0.006 s | 0.021 s |
+| Typed single file | TypeScript implementation (bundled JavaScript) | 1.015 s | 0.867 s | 1.162 s |
+| Typed single file | Go implementation (native) | 0.009 s | 0.006 s | 0.012 s |
+| Mixed Node package bundle | TypeScript implementation (bundled JavaScript) | 1.114 s | 0.858 s | 1.293 s |
+| Mixed Node package bundle | Go implementation (native) | 0.008 s | 0.005 s | 0.024 s |
 
 ## Shared fixture inventory
 
 | Corpus | TypeScript cases | Go cases |
 | --- | ---: | ---: |
-| CLI and protocol | 75 | 75 |
+| CLI and protocol | 78 | 78 |
 | Lexer | 58 | 58 |
 | Repository console samples | 42 | 36 |
 | Runtime integration | 33 | 33 |

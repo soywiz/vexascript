@@ -11,6 +11,7 @@ type Enum struct {
 	Base
 	Name    *Identifier   `json:"name"`
 	Members []*Enumerator `json:"members"`
+	Const   bool          `json:"isConst,omitempty"`
 }
 
 type Enumerator struct {
@@ -32,6 +33,7 @@ func (p *parser) namespaceStatement() *Namespace {
 
 func (p *parser) enumStatement() *Enum {
 	start := p.position()
+	constant := p.take("const")
 	p.expect("enum")
 	name := p.identifier()
 	p.expect("{")
@@ -49,5 +51,5 @@ func (p *parser) enumStatement() *Enum {
 			break
 		}
 	}
-	return &Enum{p.location(EnumStatement, start), name, members}
+	return &Enum{p.location(EnumStatement, start), name, members, constant}
 }

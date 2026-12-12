@@ -1,0 +1,118 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_module_1": {},
+"__vexa_module_2": {},
+"__vexa_module_0": {"./source.ts":"__vexa_module_1","./other.ts":"__vexa_module_2"},
+"__vexa_entry__": {"./lib/index.ts":"__vexa_module_0"}
+};
+const __vexaModules = {
+"__vexa_module_1": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_1", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_1", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./lib/source.ts";
+  const __dirname = "lib";
+  const numerator = 42;
+  exports.numerator = numerator;
+  exports.default = "sample";
+  exports.__esModule = true;
+},
+"__vexa_module_2": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_2", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_2", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./lib/other.ts";
+  const __dirname = "lib";
+  const star = "star";
+  exports.star = star;
+  var Message;
+  (function (Message) {
+    Message[Message["Basic"] = 1] = "Basic";
+    Message[Message["Detailed"] = 2] = "Detailed";
+  })(Message || (Message = {}));
+  exports.Message = Message;
+},
+"__vexa_module_0": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_0", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_0", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./lib/index.ts";
+  const __dirname = "lib";
+  const __vexa_export_0 = require("./source.ts");
+  exports.answer = __vexa_export_0.numerator;
+  const __vexa_export_1 = require("./source.ts");
+  exports.tools = __vexa_export_1;
+  const __vexa_export_all_2 = require("./other.ts");
+  for (const __vexa_export_key in __vexa_export_all_2) {
+  if (__vexa_export_key !== "default" && __vexa_export_key !== "__esModule") {
+  exports[__vexa_export_key] = __vexa_export_all_2[__vexa_export_key];
+  }
+  }
+  const __vexa_export_3 = require("./source.ts");
+  exports.default = __vexa_export_3.default;
+  exports.__esModule = true;
+},
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./main.ts";
+  const __dirname = ".";
+  const __vexa_import_0 = require("./lib/index.ts");
+  const text = __vexa_import_0 && __vexa_import_0.__esModule ? __vexa_import_0.default : __vexa_import_0;
+  const { answer, star, tools, Message } = __vexa_import_0;
+  console.log(text, answer, star, tools.numerator, Message.Detailed);
+  const __vexa_export_1 = require("./lib/index.ts");
+  exports.answer = __vexa_export_1.answer;
+  exports.label = __vexa_export_1.default;
+  exports.default = text;
+  exports.__esModule = true;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_answer = __vexaEntry["answer"];
+const __vexa_export_label = __vexaEntry["label"];
+export { __vexa_export_answer as answer, __vexa_export_label as label };
+export default __vexaEntry.default;

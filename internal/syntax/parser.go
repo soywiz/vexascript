@@ -129,7 +129,7 @@ func (p *parser) statement() Node {
 		return p.interfaceStatement(start)
 	case p.is("namespace"):
 		return p.namespaceStatement()
-	case p.is("enum"):
+	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement()
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
 		node := p.variable(start)
@@ -146,13 +146,7 @@ func (p *parser) statement() Node {
 		p.endStatement()
 		return node
 	case p.take("export"):
-		declaration := p.statement()
-		switch declaration.(type) {
-		case *Variable, *Function, *Class, *Namespace, *Enum, *TypeAlias, *Interface:
-			return &Export{p.location(ExportStatement, start), declaration}
-		default:
-			p.fail("Unsupported export declaration")
-		}
+		return p.exportStatement(start)
 	case p.take("if"):
 		p.expect("(")
 		condition := p.expression(1)
