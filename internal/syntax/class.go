@@ -6,6 +6,7 @@ type Class struct {
 	Base
 	Name              *Identifier         `json:"name"`
 	Members           []Node              `json:"members"`
+	Declared          bool                `json:"declared,omitempty"`
 	TypeParameters    []*TypeParameter    `json:"typeParameters,omitempty"`
 	ExtendsType       *Identifier         `json:"extendsType,omitempty"`
 	PrimaryParameters []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
@@ -41,6 +42,7 @@ type Method struct {
 	ReturnType      *Identifier  `json:"returnType,omitempty"`
 	Body            *Block       `json:"body"`
 	DeclarationKind string       `json:"declarationKind,omitempty"`
+	Accessor        string       `json:"accessorKind,omitempty"`
 	Async           bool         `json:"async,omitempty"`
 	Generator       bool         `json:"generator,omitempty"`
 	Computed        bool         `json:"computed,omitempty"`
@@ -84,11 +86,11 @@ func (p *parser) modifiers() modifiers {
 	return result
 }
 
-func (p *parser) classStatement() *Class {
+func (p *parser) classStatement(declared bool) *Class {
 	start := p.position()
 	comments := p.peek().LeadingComments
 	p.expect("class")
-	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments}
+	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared}
 	if p.take("<") {
 		class.TypeParameters = p.typeParameters()
 	}
@@ -106,7 +108,7 @@ func (p *parser) classStatement() *Class {
 			if p.take(";") {
 				continue
 			}
-			class.Members = append(class.Members, p.classMember())
+			class.Members = append(class.Members, p.classMember(declared))
 		}
 	} else if class.PrimaryParameters == nil {
 		p.fail("Expected class body")
@@ -147,7 +149,7 @@ func (p *parser) primaryParameters() []*PrimaryParameter {
 	return parameters
 }
 
-func (p *parser) classMember() Node {
+func (p *parser) classMember(declared bool) Node {
 	start := p.position()
 	modifiers := p.modifiers()
 	kind := p.declarationKind()
@@ -155,6 +157,11 @@ func (p *parser) classMember() Node {
 		kind = p.advance().Value.String()
 	}
 	generator := p.take("*")
+	accessor := ""
+	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; (p.is("get") || p.is("set")) &&
+		(next.Kind == lexer.Identifier || next.Kind == lexer.Symbol && next.Value.String() == "[") {
+		accessor = p.advance().Value.String()
+	}
 	var name *Identifier
 	var key Node
 	var operator string
@@ -172,19 +179,33 @@ func (p *parser) classMember() Node {
 	} else {
 		name, operator = p.overloadedName(p.identifier())
 	}
-	if p.is("(") {
+	if p.is("(") || accessor != "" {
 		parameters := p.parameters()
 		returnType := p.annotation()
-		body := p.callableBody()
-		return &Method{p.location(ClassMethodMember, start), name, parameters, returnType, body,
-			kind, modifiers.async, generator, key != nil, key, operator, modifiers.access, modifiers.static}
+		var body *Block
+		if declared && !p.is("{") {
+			body = &Block{p.location(BlockStatement, p.position()), []Node{}}
+		} else {
+			body = p.callableBody()
+		}
+		method := &Method{p.location(ClassMethodMember, start), name, parameters, returnType, body,
+			kind, accessor, modifiers.async, generator, key != nil, key, operator, modifiers.access, modifiers.static}
+		if declared {
+			p.endStatement()
+		}
+		return method
 	}
 	annotation := p.annotation()
+	if p.is("=>") {
+		body := p.callableBody()
+		return &Method{p.location(ClassMethodMember, start), name, []*Parameter{}, annotation, body,
+			"", "get", false, false, false, nil, "", modifiers.access, modifiers.static}
+	}
 	var value Node
 	if p.take("=") {
 		value = p.expression(1)
 	}
-	field := &Field{p.location(ClassFieldMember, start), name, kind, annotation, value, modifiers.access, modifiers.readonly, modifiers.static}
+	field := &Field{p.location(ClassFieldMember, start), name, kind, annotation, value, modifiers.access, modifiers.readonly || kind == "val", modifiers.static}
 	p.endStatement()
 	return field
 }

@@ -1,0 +1,15 @@
+declare class TextEncoder {
+  encode(value: string): Uint8Array
+}
+class View {
+  static val base = 2i
+  private var offset = 1i
+  get count(): int => base + offset
+  var label => "name"
+}
+const output = {
+  length(value: string): number {
+    return TextEncoder().encode(value).length
+  }
+}
+console.log(View().count, output.length("abc"))

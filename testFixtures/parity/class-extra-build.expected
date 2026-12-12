@@ -1,0 +1,1 @@
+Compiled: @WORK@/class-extra.input.vx -> @WORK@/class-extra.js (source-load @TIME@ms, project-load @TIME@ms, declarations @TIME@ms, type-check @TIME@ms, parse @TIME@ms, analysis @TIME@ms, emit @TIME@ms, write @TIME@ms, total @TIME@ms)

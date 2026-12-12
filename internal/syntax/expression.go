@@ -318,8 +318,13 @@ func (p *parser) primary() Node {
 }
 
 func (p *parser) hasArrowParameters() bool {
+	next := p.afterParentheses(p.index)
+	return next != nil && next.Kind == lexer.Symbol && next.Value.String() == "=>"
+}
+
+func (p *parser) afterParentheses(start int) *lexer.Token {
 	depth := 0
-	for i := p.index; i < len(p.tokens)-1; i++ {
+	for i := start; i < len(p.tokens)-1; i++ {
 		token := p.tokens[i]
 		if token.Kind != lexer.Symbol {
 			continue
@@ -330,11 +335,11 @@ func (p *parser) hasArrowParameters() bool {
 		case ")":
 			depth--
 			if depth == 0 {
-				return p.tokens[i+1].Kind == lexer.Symbol && p.tokens[i+1].Value.String() == "=>"
+				return &p.tokens[i+1]
 			}
 		}
 	}
-	return false
+	return nil
 }
 
 func (p *parser) hasAsyncArrow() bool {

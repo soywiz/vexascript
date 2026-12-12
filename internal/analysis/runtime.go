@@ -10,6 +10,7 @@ import (
 type callSignatures struct {
 	construct bool
 	call      bool
+	instance  bool
 }
 
 var standardGlobals = sync.OnceValue(func() *scope {
@@ -31,6 +32,11 @@ var standardGlobals = sync.OnceValue(func() *scope {
 				signature := constructors[currentInterface]
 				if strings.HasPrefix(member, "new ") || strings.HasPrefix(member, "new(") {
 					signature.construct = true
+					if split := strings.LastIndex(member, "):"); split >= 0 {
+						result := declarationWord(strings.TrimSpace(member[split+2:]))
+						className := strings.TrimSuffix(currentInterface, "Constructor")
+						signature.instance = signature.instance || result == className
+					}
 				}
 				if strings.HasPrefix(member, "(") || strings.HasPrefix(member, "<") {
 					signature.call = true
@@ -56,7 +62,9 @@ var standardGlobals = sync.OnceValue(func() *scope {
 		binding := &Binding{Type: "any"}
 		signature := constructors[declared]
 		if signature.construct && !signature.call {
-			binding.Type = name
+			if signature.instance {
+				binding.Type = name
+			}
 			binding.Kind = "class"
 		}
 		globals.names[name] = binding

@@ -13,6 +13,15 @@ type ObjectEntry struct {
 	Value     Node `json:"value"`
 	Shorthand bool `json:"shorthand,omitempty"`
 	Computed  bool `json:"computed,omitempty"`
+	Method    bool `json:"method,omitempty"`
+}
+
+type FunctionValue struct {
+	Base
+	Parameters []*Parameter `json:"parameters"`
+	ReturnType *Identifier  `json:"returnType,omitempty"`
+	Body       *Block       `json:"body"`
+	Name       Node         `json:"name,omitempty"`
 }
 
 type ObjectSpread struct {
@@ -48,6 +57,13 @@ func (p *parser) objectProperty() Node {
 	} else {
 		key = p.identifier()
 	}
+	if p.is("(") {
+		parameters := p.parameters()
+		returnType := p.annotation()
+		body := p.block()
+		function := &FunctionValue{p.location(FunctionExpression, propertyStart), parameters, returnType, body, key}
+		return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, function, false, computed, true}
+	}
 	value := key
 	shorthand := false
 	if p.take(":") {
@@ -57,5 +73,5 @@ func (p *parser) objectProperty() Node {
 	} else {
 		p.fail("Expected ':'")
 	}
-	return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, value, shorthand, computed}
+	return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, value, shorthand, computed, false}
 }

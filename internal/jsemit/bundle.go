@@ -183,7 +183,10 @@ func runtimeExportNames(node syntax.Node) []string {
 	case *syntax.Function:
 		return []string{n.RuntimeName()}
 	case *syntax.Class:
-		return []string{n.Name.Name}
+		if !n.Declared {
+			return []string{n.Name.Name}
+		}
+		return nil
 	case *syntax.Enum:
 		return []string{n.Name.Name}
 	case *syntax.Namespace:

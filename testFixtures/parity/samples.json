@@ -1,6 +1,9 @@
 [
+  "adler32",
+  "binary-buffer-constructors",
   "collections",
   "commander",
+  "crc32",
   "d3",
   "date-fns",
   "defer",
@@ -14,6 +17,7 @@
   "minimist",
   "moment",
   "preact",
+  "proxy-theme-hooks",
   "react",
   "react-hook-form",
   "react-query",

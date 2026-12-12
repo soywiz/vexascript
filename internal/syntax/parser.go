@@ -118,7 +118,10 @@ func (p *parser) statement() Node {
 	case p.is("import"):
 		return p.importStatement()
 	case p.is("class"):
-		return p.classStatement()
+		return p.classStatement(false)
+	case p.is("declare") && p.tokenAfterIs("class"):
+		p.advance()
+		return p.classStatement(true)
 	case p.take("type"):
 		return p.typeAlias(start)
 	case p.take("interface"):

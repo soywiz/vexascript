@@ -16,7 +16,7 @@ type emitter struct {
 	generated           *int
 	options             Options
 	constructors        map[*syntax.Call]bool
-	receiverNames       map[*syntax.Identifier]bool
+	receiverNames       map[*syntax.Identifier]string
 	enumReferences      map[*syntax.Identifier]string
 	enumMembers         map[string][]string
 	bindings            map[*syntax.Identifier]*analysis.Binding
@@ -121,8 +121,8 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		if enum := e.enumReferences[n]; enum != "" {
 			return enum + "." + n.Name
 		}
-		if e.receiverNames[n] {
-			return "this." + n.Name
+		if receiver := e.receiverNames[n]; receiver != "" {
+			return receiver + "." + n.Name
 		}
 		if binding := e.bindings[n]; binding != nil && binding.Kind == "delegate" {
 			return "__$delegate_" + n.Name + ".value"
@@ -175,6 +175,10 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		key := e.expression(n.Key, 0)
 		if n.Computed {
 			key = "[" + key + "]"
+		}
+		if n.Method {
+			function := n.Value.(*syntax.FunctionValue)
+			return key + "(" + e.parameters(function.Parameters) + ") " + e.statement(function.Body)
 		}
 		return key + ": " + e.expression(n.Value, 0)
 	case *syntax.ObjectSpread:

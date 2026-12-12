@@ -11,7 +11,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | TypeScript bootstrap | Go esbuild compiles the TypeScript compiler. The resulting executable self-hosts and reaches the TypeScript compiler's byte-stable fixed point |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
 
-The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and twenty-eight additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
+The Go CLI can format programs supported by its parser, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and thirty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
@@ -24,6 +24,8 @@ The Go parser accepts type aliases, interfaces, generic calls and asynchronous a
 The Go CLI handles C-style loops, typed brace lambdas, exceptions, and deferred expressions. Shared fixtures compare the syntax tree, generated JavaScript, source map and execution order.
 
 Both implementations use the ECMAScript declarations in `compiler/runtime/es2025.d.ts`. Go uses these declarations to recognize runtime globals and lower constructor-only calls with `new`.
+
+Class analysis resolves unqualified static references and accepts getters and ambient class declarations. Ambient declarations make external constructors visible to analysis and emit no runtime class. The Go emitter also handles method declarations in object literals.
 
 ## Local verification
 

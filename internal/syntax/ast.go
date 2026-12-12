@@ -35,6 +35,7 @@ const (
 	PropertyReferenceExpression      Kind = 26
 	CallExpression                   Kind = 27
 	ArrowFunctionExpression          Kind = 28
+	FunctionExpression               Kind = 29
 	NewExpression                    Kind = 31
 	SpreadExpression                 Kind = 32
 	UnaryExpression                  Kind = 34

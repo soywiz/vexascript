@@ -75,7 +75,7 @@ func classCompletionItem(member analysis.ClassMember) CompletionItem {
 		item.Detail = "Class property: Function"
 		return item
 	}
-	if method, ok := member.Binding.Declaration.(*syntax.Method); ok {
+	if method, ok := member.Binding.Declaration.(*syntax.Method); ok && method.Accessor == "" {
 		parameters := make([]string, 0, len(method.Parameters))
 		for _, parameter := range method.Parameters {
 			for _, name := range syntax.BindingIdentifiers(parameter.Name) {

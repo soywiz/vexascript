@@ -12,6 +12,12 @@ func (p *parser) braceExpression(start lexer.Position) Node {
 
 	current := p.peek()
 	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	if current.Kind == lexer.Identifier && next.Kind == lexer.Symbol && next.Value.String() == "(" {
+		after := p.afterParentheses(p.index + 1)
+		if after != nil && after.Kind == lexer.Symbol && (after.Value.String() == "{" || after.Value.String() == ":") {
+			return p.object(start)
+		}
+	}
 	if current.Kind == lexer.String || current.Kind == lexer.Number || p.is("[") ||
 		current.Kind == lexer.Identifier && next.Kind == lexer.Symbol &&
 			(next.Value.String() == ":" || next.Value.String() == "," || next.Value.String() == "}") {

@@ -17,9 +17,21 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	for _, member := range class.Members {
 		switch member := member.(type) {
 		case *syntax.Field:
-			info.Members[member.Name.Name] = &Binding{member.Name, member, typeName(member.TypeAnnotation, "any"), "field"}
+			binding := &Binding{member.Name, member, typeName(member.TypeAnnotation, "any"), "field"}
+			info.Members[member.Name.Name] = binding
+			if member.Static {
+				r.staticOwners[binding] = class.Name.Name
+			}
 		case *syntax.Method:
-			info.Members[member.Name.Name] = &Binding{member.Name, member, typeName(member.ReturnType, "any"), "method"}
+			kind := "method"
+			if member.Accessor != "" {
+				kind = "field"
+			}
+			binding := &Binding{member.Name, member, typeName(member.ReturnType, "any"), kind}
+			info.Members[member.Name.Name] = binding
+			if member.Static {
+				r.staticOwners[binding] = class.Name.Name
+			}
 			if member.Name.Name == "constructor" {
 				for _, parameter := range member.Parameters {
 					if parameter.AccessModifier != "" || parameter.Readonly {

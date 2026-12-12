@@ -1,0 +1,278 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "TextEncoder"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "encode"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "string"
+              },
+              "name": {
+                "kind": 8,
+                "name": "value"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "Uint8Array"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          }
+        }
+      ],
+      "declared": true
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "View"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "base"
+          },
+          "declarationKind": "val",
+          "initializer": {
+            "kind": 0,
+            "value": 2,
+            "explicitInt": true
+          },
+          "isReadonly": true,
+          "isStatic": true
+        },
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "offset"
+          },
+          "declarationKind": "var",
+          "initializer": {
+            "kind": 0,
+            "value": 1,
+            "explicitInt": true
+          },
+          "accessModifier": "private"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "count"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "int"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 17,
+                  "operator": "+",
+                  "left": {
+                    "kind": 8,
+                    "name": "base"
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "offset"
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "label"
+          },
+          "parameters": [],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 12,
+                  "value": "name"
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "output"
+      },
+      "initializer": {
+        "kind": 40,
+        "properties": [
+          {
+            "kind": 38,
+            "key": {
+              "kind": 8,
+              "name": "length"
+            },
+            "value": {
+              "kind": 29,
+              "parameters": [
+                {
+                  "kind": 45,
+                  "typeAnnotation": {
+                    "kind": 8,
+                    "name": "string"
+                  },
+                  "name": {
+                    "kind": 8,
+                    "name": "value"
+                  }
+                }
+              ],
+              "returnType": {
+                "kind": 8,
+                "name": "number"
+              },
+              "body": {
+                "kind": 71,
+                "body": [
+                  {
+                    "kind": 80,
+                    "expression": {
+                      "kind": 25,
+                      "object": {
+                        "kind": 27,
+                        "callee": {
+                          "kind": 25,
+                          "object": {
+                            "kind": 27,
+                            "callee": {
+                              "kind": 8,
+                              "name": "TextEncoder"
+                            },
+                            "args": []
+                          },
+                          "property": {
+                            "kind": 8,
+                            "name": "encode"
+                          },
+                          "computed": false
+                        },
+                        "args": [
+                          {
+                            "kind": 8,
+                            "name": "value"
+                          }
+                        ]
+                      },
+                      "property": {
+                        "kind": 8,
+                        "name": "length"
+                      },
+                      "computed": false
+                    }
+                  }
+                ]
+              },
+              "name": {
+                "kind": 8,
+                "name": "length"
+              }
+            },
+            "method": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "View"
+              },
+              "args": []
+            },
+            "property": {
+              "kind": 8,
+              "name": "count"
+            },
+            "computed": false
+          },
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "output"
+              },
+              "property": {
+                "kind": 8,
+                "name": "length"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 12,
+                "value": "abc"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

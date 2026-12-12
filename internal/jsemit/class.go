@@ -7,6 +7,9 @@ import (
 )
 
 func (e emitter) class(node *syntax.Class) string {
+	if node.Declared {
+		return ""
+	}
 	name := "class " + node.Name.Name
 	if node.ExtendsType != nil {
 		name += " extends " + node.ExtendsType.Name
@@ -83,6 +86,9 @@ func (e emitter) method(node *syntax.Method) string {
 	}
 	if node.Generator {
 		prefix += "*"
+	}
+	if node.Accessor != "" {
+		prefix += node.Accessor + " "
 	}
 	name := node.Name.Name
 	if node.Computed {

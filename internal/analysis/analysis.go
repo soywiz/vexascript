@@ -41,7 +41,8 @@ type Result struct {
 	imports              map[string]ImportedType
 	Calls                []*syntax.Call
 	ImplicitConstructors map[*syntax.Call]bool
-	ReceiverNames        map[*syntax.Identifier]bool
+	ReceiverNames        map[*syntax.Identifier]string
+	staticOwners         map[*Binding]string
 	classes              map[string]classMembers
 	EnumReferences       map[*syntax.Identifier]string
 	EnumMembers          map[string][]string
@@ -123,7 +124,8 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		Bindings:             make(map[*syntax.Identifier]*Binding),
 		imports:              options.Imports,
 		ImplicitConstructors: make(map[*syntax.Call]bool),
-		ReceiverNames:        make(map[*syntax.Identifier]bool),
+		ReceiverNames:        make(map[*syntax.Identifier]string),
+		staticOwners:         make(map[*Binding]string),
 		classes:              make(map[string]classMembers),
 		EnumReferences:       make(map[*syntax.Identifier]string),
 		EnumMembers:          make(map[string][]string),
@@ -496,11 +498,19 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 				r.EnumReferences[node] = binding.Declaration.(*syntax.Enum).Name.Name
 			}
 			if binding.Kind == "field" || binding.Kind == "method" {
-				r.ReceiverNames[node] = true
+				receiver := r.staticOwners[binding]
+				if receiver == "" {
+					receiver = "this"
+				}
+				r.ReceiverNames[node] = receiver
 			}
 		} else {
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
+	case *syntax.FunctionValue:
+		local := r.parameterScope(node.Parameters, s)
+		local.names["this"] = &Binding{Type: "any"}
+		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
 		local := r.parameterScope(node.Parameters, s)
 		if body, ok := node.Body.(*syntax.Block); ok {
