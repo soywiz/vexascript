@@ -50,7 +50,11 @@ func (p *parser) expression(minimum int) Node {
 
 	start := p.position()
 	var left Node
-	if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") {
+	if p.is("++") || p.is("--") {
+		operator := p.advance().Value.String()
+		child := p.expression(14)
+		left = &Update{p.location(UpdateExpression, start), operator, child, true}
+	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") {
 		operator := p.advance().Value.String()
 		child := p.expression(14)
 		left = &Unary{p.location(UnaryExpression, start), operator, child}
@@ -96,6 +100,9 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case optional || p.take("."):
 			property := p.identifier()
 			left = &Member{p.location(MemberExpression, start), left, property, false, optional}
+		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
+			operator := p.advance().Value.String()
+			return &Update{p.location(UpdateExpression, start), operator, left, false}
 		case p.is("{") && p.position().Line == left.Location().End.Line:
 			call, ok := left.(*Call)
 			if !ok {
@@ -126,7 +133,7 @@ func (p *parser) elements(close string, holes bool) []Node {
 		if holes && p.is(",") {
 			elements = append(elements, p.location(ArrayHole, p.position()))
 		} else {
-			elements = append(elements, p.expression(1))
+			elements = append(elements, p.listElement())
 		}
 		if !p.take(",") {
 			p.expect(close)
@@ -145,15 +152,26 @@ func (p *parser) primary() Node {
 		return p.arrow(start, parameters)
 	case p.take("("):
 		value := p.expression(1)
+		if p.take(",") {
+			expressions := []Node{value}
+			for {
+				expressions = append(expressions, p.expression(1))
+				if !p.take(",") {
+					break
+				}
+			}
+			value = &Comma{p.location(CommaExpression, start), expressions}
+		}
 		p.expect(")")
 		return value
 	case p.take("{"):
-		return p.object(start)
+		return p.braceExpression(start)
 	case p.take("new"):
 		return p.newExpression(start)
 	case p.take("["):
-		elements := p.elements("]", true)
-		return &Array{p.location(ArrayLiteral, start), elements}
+		return p.array(start)
+	case p.take("if"):
+		return p.ifExpression(start)
 	}
 	token := p.peek()
 	base := Base{Range: token.Range}

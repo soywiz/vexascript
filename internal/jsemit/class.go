@@ -88,7 +88,9 @@ func (e emitter) method(node *syntax.Method) string {
 	lines := make([]string, 0, len(node.Parameters)+len(node.Body.Body))
 	for _, param := range node.Parameters {
 		if param.AccessModifier != "" || param.Readonly {
-			lines = append(lines, assignProperty(param.Name.Name, param.Name.Name))
+			if id, ok := param.Name.(*syntax.Identifier); ok {
+				lines = append(lines, assignProperty(id.Name, id.Name))
+			}
 		}
 	}
 	assignments := len(lines)

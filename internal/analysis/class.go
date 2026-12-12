@@ -22,7 +22,9 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 			if member.Name.Name == "constructor" {
 				for _, parameter := range member.Parameters {
 					if parameter.AccessModifier != "" || parameter.Readonly {
-						info.Members[parameter.Name.Name] = &Binding{parameter.Name, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
+						if id, ok := parameter.Name.(*syntax.Identifier); ok {
+							info.Members[id.Name] = &Binding{id, parameter, typeName(parameter.TypeAnnotation, "any"), "field"}
+						}
 					}
 				}
 			}

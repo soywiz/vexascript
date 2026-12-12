@@ -64,7 +64,13 @@ func (d *Document) Hover(p Position) *Hover {
 func (d *Document) parameterLabels(parameters []*syntax.Parameter) []string {
 	labels := make([]string, len(parameters))
 	for i, parameter := range parameters {
-		labels[i] = parameter.Name.Name + ": " + d.Analysis.Bindings[parameter.Name].Type
+		if name, ok := parameter.Name.(*syntax.Identifier); ok {
+			labels[i] = name.Name + ": " + d.Analysis.Bindings[name].Type
+		} else {
+			span := LSPRange(parameter.Name)
+			label := d.Source[byteOffset(d.Source, span.Start):byteOffset(d.Source, span.End)]
+			labels[i] = label + ": any"
+		}
 	}
 	return labels
 }

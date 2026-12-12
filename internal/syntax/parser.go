@@ -106,13 +106,6 @@ func (p *parser) identifier() *Identifier {
 	return &Identifier{Base{Kind: IdentifierKind, Range: token.Range}, token.Value.String()}
 }
 
-func (p *parser) annotation() *Identifier {
-	if !p.take(":") {
-		return nil
-	}
-	return p.identifier()
-}
-
 func (p *parser) statement() Node {
 	p.enter()
 	defer func() { p.depth-- }()
@@ -123,9 +116,13 @@ func (p *parser) statement() Node {
 		return p.importStatement()
 	case p.is("class"):
 		return p.classStatement()
+	case p.is("namespace"):
+		return p.namespaceStatement()
+	case p.is("enum"):
+		return p.enumStatement()
 	case p.is("let") || p.is("val") || p.is("var") || p.is("const"):
 		kind := p.advance().Value.String()
-		name := p.identifier()
+		name := p.binding()
 		annotation := p.annotation()
 		var value Node
 		if p.take("=") {
@@ -147,7 +144,7 @@ func (p *parser) statement() Node {
 	case p.take("export"):
 		declaration := p.statement()
 		switch declaration.(type) {
-		case *Variable, *Function, *Class:
+		case *Variable, *Function, *Class, *Namespace, *Enum:
 			return &Export{p.location(ExportStatement, start), declaration}
 		default:
 			p.fail("Unsupported export declaration")
@@ -170,7 +167,7 @@ func (p *parser) statement() Node {
 		return &While{p.location(WhileStatement, start), condition, body}
 	case p.take("for"):
 		p.expect("(")
-		iterator := p.identifier()
+		iterator := p.iterator()
 		kind := p.value()
 		if !p.take("in") && !p.take("of") {
 			p.fail("Expected 'in' or 'of'")
@@ -210,6 +207,10 @@ func (p *parser) endStatement() {
 func (p *parser) block() *Block {
 	start := p.position()
 	p.expect("{")
+	return p.blockContents(start)
+}
+
+func (p *parser) blockContents(start lexer.Position) *Block {
 	body := make([]Node, 0)
 	for !p.take("}") {
 		if p.peek().Kind == lexer.EndOfFile {
@@ -243,7 +244,7 @@ func (p *parser) parameters() []*Parameter {
 	for !p.take(")") {
 		parameterStart := p.position()
 		modifiers := p.modifiers()
-		parameterName := p.identifier()
+		parameterName := p.binding()
 		declaredType := p.annotation()
 		var defaultValue Node
 		if p.take("=") {

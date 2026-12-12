@@ -42,6 +42,8 @@ type Result struct {
 	ImplicitConstructors map[*syntax.Call]bool
 	ReceiverNames        map[*syntax.Identifier]bool
 	classes              map[string]classMembers
+	EnumReferences       map[*syntax.Identifier]string
+	EnumMembers          map[string][]string
 }
 
 type scope struct {
@@ -71,11 +73,14 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		ImplicitConstructors: make(map[*syntax.Call]bool),
 		ReceiverNames:        make(map[*syntax.Identifier]bool),
 		classes:              make(map[string]classMembers),
+		EnumReferences:       make(map[*syntax.Identifier]string),
+		EnumMembers:          make(map[string][]string),
 	}
 	globals := &scope{names: make(map[string]*Binding)}
-	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite"} {
+	for _, name := range []string{"console", "globalThis", "Math", "JSON", "Object", "Array", "Number", "String", "Boolean", "Date", "Promise", "Error", "RegExp", "Reflect", "Symbol", "Infinity", "NaN", "parseInt", "parseFloat", "isNaN", "isFinite", "setTimeout", "clearTimeout", "setInterval", "clearInterval"} {
 		globals.names[name] = &Binding{Type: "any"}
 	}
+	globals.names["int"] = &Binding{Type: "int", Kind: "function"}
 	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
@@ -107,17 +112,23 @@ func declaration(statement syntax.Node) syntax.Node {
 func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 	result := make(map[string]ImportedType)
 	for _, statement := range program.Body {
-		var name *syntax.Identifier
+		var names []*syntax.Identifier
 		switch node := declaration(statement).(type) {
 		case *syntax.Variable:
-			name = node.Name
+			names = syntax.BindingIdentifiers(node.Name)
 		case *syntax.Function:
-			name = node.Name
+			names = []*syntax.Identifier{node.Name}
 		case *syntax.Class:
-			name = node.Name
+			names = []*syntax.Identifier{node.Name}
+		case *syntax.Enum:
+			names = []*syntax.Identifier{node.Name}
+		case *syntax.Namespace:
+			names = node.Names[:1]
 		}
-		if symbol := r.Bindings[name]; symbol != nil {
-			result[name.Name] = ImportedType{symbol.Type, symbol.Kind == "function", symbol.Kind == "class"}
+		for _, name := range names {
+			if symbol := r.Bindings[name]; symbol != nil {
+				result[name.Name] = ImportedType{symbol.Type, symbol.Kind == "function", symbol.Kind == "class"}
+			}
 		}
 	}
 	return result
@@ -162,6 +173,19 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 	case *syntax.Class:
 		r.analyzeClass(node, s)
+	case *syntax.Namespace:
+		r.bind(s, node.Names[0], node, "namespace", "object")
+		r.statements(node.Body.Body, s.child())
+	case *syntax.Enum:
+		r.bind(s, node.Name, node, "enum", "enum:"+node.Name.Name)
+		members := s.child()
+		names := make([]string, 0, len(node.Members))
+		for _, member := range node.Members {
+			r.expression(member.Initializer, members)
+			r.bind(members, member.Name, node, "enumMember", "number")
+			names = append(names, member.Name.Name)
+		}
+		r.EnumMembers[node.Name.Name] = names
 	case *syntax.Variable:
 		inferred := r.expression(node.Initializer, s)
 		chosen := typeName(node.TypeAnnotation, inferred)
@@ -175,7 +199,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				r.addIssue(literal, "MYL2000", "Nested type mismatch: expression '%v' is '%s' but expected '%s'", value, inferred, chosen)
 			}
 		}
-		r.bind(s, node.Name, node, node.DeclarationKind, chosen)
+		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 	case *syntax.Function:
 		r.statements(node.Body.Body, r.parameterScope(node.Parameters, s))
 	case *syntax.Block:
@@ -190,14 +214,41 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.expression(node.Condition, s)
 		r.statement(node.Body, s)
 	case *syntax.ForEach:
-		iterable := r.expression(node.Iterable, s)
-		local := s.child()
-		valueType := strings.TrimSuffix(iterable, "[]")
-		if valueType == iterable {
-			valueType = "any"
-		}
-		r.bind(local, node.Iterator, node, "const", valueType)
+		local := r.iterationScope(node.Iterator, node.Iterable, s)
 		r.statement(node.Body, local)
+	}
+}
+
+func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope) *scope {
+	iterableType := r.expression(iterable, parent)
+	valueType := strings.TrimSuffix(iterableType, "[]")
+	if valueType == iterableType {
+		valueType = "any"
+	}
+	local := parent.child()
+	if variable, ok := iterator.(*syntax.LoopVariable); ok {
+		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, valueType)
+	} else {
+		r.bindPattern(iterator, iterator, local, "const", valueType)
+	}
+	return local
+}
+
+func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valueType string) {
+	switch n := node.(type) {
+	case *syntax.Identifier:
+		r.bind(s, n, declaration, kind, valueType)
+	case *syntax.ArrayBinding:
+		for _, element := range n.Elements {
+			r.bindPattern(element, declaration, s, kind, "any")
+		}
+	case *syntax.ObjectBinding:
+		for _, element := range n.Elements {
+			r.bindPattern(element, declaration, s, kind, "any")
+		}
+	case *syntax.BindingItem:
+		r.expression(n.Initializer, s)
+		r.bindPattern(n.Name, declaration, s, kind, valueType)
 	}
 }
 
@@ -205,7 +256,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope) *
 	local := parent.child()
 	for _, parameter := range parameters {
 		valueType := r.expression(parameter.DefaultValue, local)
-		r.bind(local, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, valueType))
+		r.bindPattern(parameter.Name, parameter, local, "parameter", typeName(parameter.TypeAnnotation, valueType))
 	}
 	return local
 }
@@ -217,7 +268,8 @@ func (r *Result) addIssue(node syntax.Node, code, format string, args ...any) {
 func numeric(t string) bool { return t == "int" || t == "number" }
 
 func assignable(from, to string) bool {
-	return from == "any" || to == "any" || to == "unknown" || from == to || from == "int" && to == "number"
+	return from == "any" || to == "any" || to == "unknown" || from == to ||
+		from == "int" && to == "number" || from == "object" && strings.HasPrefix(to, "{")
 }
 
 func literalType(node *syntax.Literal) string {
@@ -284,6 +336,9 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			if binding.Kind != "function" {
 				valueType = binding.Type
 			}
+			if binding.Kind == "enumMember" {
+				r.EnumReferences[node] = binding.Declaration.(*syntax.Enum).Name.Name
+			}
 			if binding.Kind == "field" || binding.Kind == "method" {
 				r.ReceiverNames[node] = true
 			}
@@ -301,6 +356,8 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 		left := r.expression(node.Left, s)
 		right := r.expression(node.Right, s)
 		valueType = binaryType(node, left, right)
+	case *syntax.Update:
+		valueType = r.expression(node.Argument, s)
 	case *syntax.Unary:
 		valueType = r.expression(node.Argument, s)
 		switch node.Operator {
@@ -354,6 +411,21 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 			r.expression(property.Value, s)
 		}
 		valueType = "object"
+	case *syntax.Comma:
+		for _, child := range node.Expressions {
+			valueType = r.expression(child, s)
+		}
+	case *syntax.Spread:
+		valueType = r.expression(node.Argument, s)
+	case *syntax.Comprehension:
+		local := r.iterationScope(node.Iterator, node.Iterable, s)
+		valueType = r.expression(node.Body, local) + "[]"
+	case *syntax.If:
+		r.expression(node.Condition, s)
+		thenType := r.expression(node.ThenBranch.(*syntax.Expression).Expression, s)
+		if branch, ok := node.ElseBranch.(*syntax.Expression); ok && r.expression(branch.Expression, s) == thenType {
+			valueType = thenType
+		}
 	case *syntax.Array:
 		var elementType string
 		for i, child := range node.Elements {

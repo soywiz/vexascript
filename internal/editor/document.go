@@ -174,7 +174,9 @@ func (d *Document) Symbols() []DocumentSymbol {
 			}
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 5, LSPRange(n), LSPRange(n.Name), &children})
 		case *syntax.Variable:
-			symbols = append(symbols, DocumentSymbol{n.Name.Name, 13, LSPRange(n), LSPRange(n.Name), nil})
+			for _, name := range syntax.BindingIdentifiers(n.Name) {
+				symbols = append(symbols, DocumentSymbol{name.Name, 13, LSPRange(n), LSPRange(name), nil})
+			}
 		case *syntax.Function:
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 12, LSPRange(n), LSPRange(n.Name), nil})
 		}

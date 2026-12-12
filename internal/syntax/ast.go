@@ -23,6 +23,7 @@ const (
 	StringLiteral                    Kind = 12
 	CharacterLiteral                 Kind = 13
 	RegExpLiteral                    Kind = 14
+	CommaExpression                  Kind = 16
 	BinaryExpression                 Kind = 17
 	RangeExpression                  Kind = 18
 	AssignmentExpression             Kind = 20
@@ -30,7 +31,9 @@ const (
 	CallExpression                   Kind = 27
 	ArrowFunctionExpression          Kind = 28
 	NewExpression                    Kind = 31
+	SpreadExpression                 Kind = 32
 	UnaryExpression                  Kind = 34
+	UpdateExpression                 Kind = 35
 	ArrayHole                        Kind = 36
 	ArrayLiteral                     Kind = 37
 	ObjectProperty                   Kind = 38
@@ -39,12 +42,19 @@ const (
 	ExportStatement                  Kind = 43
 	ImportStatement                  Kind = 44
 	FunctionParameter                Kind = 45
+	BindingElement                   Kind = 46
+	BindingHole                      Kind = 47
+	ObjectBindingPattern             Kind = 48
+	ArrayBindingPattern              Kind = 49
 	VariableStatement                Kind = 50
 	FunctionStatement                Kind = 52
 	ClassFieldMember                 Kind = 55
 	ClassMethodMember                Kind = 56
 	ClassPrimaryConstructorParameter Kind = 58
 	ClassStatement                   Kind = 60
+	NamespaceStatement               Kind = 64
+	EnumMember                       Kind = 65
+	EnumStatement                    Kind = 66
 	ExpressionStatement              Kind = 68
 	EmptyStatement                   Kind = 69
 	BlockStatement                   Kind = 71
@@ -55,6 +65,7 @@ const (
 	ContinueStatement                Kind = 83
 	BreakStatement                   Kind = 84
 	ProgramKind                      Kind = 93
+	ArrayComprehension               Kind = 94
 )
 
 type Node interface {
@@ -107,6 +118,13 @@ type Unary struct {
 	Argument Node   `json:"argument"`
 }
 
+type Update struct {
+	Base
+	Operator string `json:"operator"`
+	Argument Node   `json:"argument"`
+	Prefix   bool   `json:"prefix"`
+}
+
 type Binary struct {
 	Base
 	Operator string `json:"operator"`
@@ -150,7 +168,7 @@ type Export struct {
 type Variable struct {
 	Base
 	DeclarationKind string      `json:"declarationKind"`
-	Name            *Identifier `json:"name"`
+	Name            Node        `json:"name"`
 	TypeAnnotation  *Identifier `json:"typeAnnotation,omitempty"`
 	Initializer     Node        `json:"initializer,omitempty"`
 }
@@ -159,7 +177,7 @@ type Parameter struct {
 	Base
 	TypeAnnotation *Identifier `json:"typeAnnotation,omitempty"`
 	DefaultValue   Node        `json:"defaultValue,omitempty"`
-	Name           *Identifier `json:"name"`
+	Name           Node        `json:"name"`
 	AccessModifier string      `json:"accessModifier,omitempty"`
 	Readonly       bool        `json:"isReadonly,omitempty"`
 }
@@ -200,8 +218,8 @@ type While struct {
 
 type ForEach struct {
 	Base
-	Body          Node        `json:"body"`
-	IterationKind string      `json:"iterationKind"`
-	Iterator      *Identifier `json:"iterator"`
-	Iterable      Node        `json:"iterable"`
+	Body          Node   `json:"body"`
+	IterationKind string `json:"iterationKind"`
+	Iterator      Node   `json:"iterator"`
+	Iterable      Node   `json:"iterable"`
 }

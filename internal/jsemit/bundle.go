@@ -133,15 +133,13 @@ func moduleCode(module *modulegraph.Module, conservative bool) (string, []string
 			explicit = true
 		}
 		body = append(body, e.statement(declaration))
-		name := runtimeExportName(declaration)
-		if name == "" {
-			continue
-		}
-		if explicit {
-			exported = append(exported, name)
-			body = append(body, exportAssignment(name))
-		} else {
-			implicit = append(implicit, name)
+		for _, name := range runtimeExportNames(declaration) {
+			if explicit {
+				exported = append(exported, name)
+				body = append(body, exportAssignment(name))
+			} else {
+				implicit = append(implicit, name)
+			}
 		}
 	}
 	for _, name := range implicit {
@@ -151,16 +149,24 @@ func moduleCode(module *modulegraph.Module, conservative bool) (string, []string
 	return strings.Join(body, "\n"), exported
 }
 
-func runtimeExportName(node syntax.Node) string {
+func runtimeExportNames(node syntax.Node) []string {
 	switch n := node.(type) {
 	case *syntax.Variable:
-		return n.Name.Name
+		var names []string
+		for _, name := range syntax.BindingIdentifiers(n.Name) {
+			names = append(names, name.Name)
+		}
+		return names
 	case *syntax.Function:
-		return n.Name.Name
+		return []string{n.Name.Name}
 	case *syntax.Class:
-		return n.Name.Name
+		return []string{n.Name.Name}
+	case *syntax.Enum:
+		return []string{n.Name.Name}
+	case *syntax.Namespace:
+		return []string{n.Names[0].Name}
 	default:
-		return ""
+		return nil
 	}
 }
 

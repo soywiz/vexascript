@@ -8,18 +8,18 @@ Status: **passed** on linux x64 (6.18.64, AMD EPYC 9V74 80-Core Processor, Node 
 
 | Stage | Wall time | Status | Result |
 | --- | ---: | --- | --- |
-| TypeScript generation 1 | 3.221 s | passed |  |
-| TypeScript generation 2 | 2.949 s | passed |  |
-| TypeScript generation 3 | 2.847 s | passed |  |
-| TypeScript bootstrap | 9.122 s | passed | fixed point ab31aee08de7f7c64f13122b0105fdeaf76b5c8a1a64b9222e8bc8769570202e |
-| TypeScript sample | 0.675 s | passed | Compiled and ran sample.vx |
-| Go (esbuild seed) generation 1 | 0.102 s | passed |  |
-| Go (esbuild seed) generation 2 | 2.969 s | passed |  |
-| Go (esbuild seed) generation 3 | 2.863 s | passed |  |
-| Go (esbuild seed) bootstrap | 6.042 s | passed | fixed point ab31aee08de7f7c64f13122b0105fdeaf76b5c8a1a64b9222e8bc8769570202e |
+| TypeScript generation 1 | 3.365 s | passed |  |
+| TypeScript generation 2 | 3.108 s | passed |  |
+| TypeScript generation 3 | 3.001 s | passed |  |
+| TypeScript bootstrap | 9.582 s | passed | fixed point ab31aee08de7f7c64f13122b0105fdeaf76b5c8a1a64b9222e8bc8769570202e |
+| TypeScript sample | 0.671 s | passed | Compiled and ran sample.vx |
+| Go (esbuild seed) generation 1 | 0.109 s | passed |  |
+| Go (esbuild seed) generation 2 | 3.083 s | passed |  |
+| Go (esbuild seed) generation 3 | 3.318 s | passed |  |
+| Go (esbuild seed) bootstrap | 6.720 s | passed | fixed point ab31aee08de7f7c64f13122b0105fdeaf76b5c8a1a64b9222e8bc8769570202e |
 | Cross-backend fixed point | 0.000 s | passed | Both series produce identical VexaScript bundles |
-| Go sample | 0.705 s | passed | Compiled and ran sample.vx |
-| Native fixture comparison | 3.685 s | passed | Five builds per backend with byte-identical artifacts |
+| Go sample | 0.713 s | passed | Compiled and ran sample.vx |
+| Native fixture comparison | 3.940 s | passed | Five builds per backend with byte-identical artifacts |
 
 Each generation is a fresh process. Times include process startup and output writes.
 Both seeds bundle the same TypeScript entrypoint with semantic checks disabled.
@@ -33,5 +33,5 @@ Measurements include startup, parsing, analysis, emission and writes. Both backe
 
 | Backend | Median | Minimum | Maximum |
 | --- | ---: | ---: | ---: |
-| TypeScript | 0.717 s | 0.666 s | 0.847 s |
-| Go | 0.005 s | 0.004 s | 0.008 s |
+| TypeScript | 0.781 s | 0.676 s | 0.862 s |
+| Go | 0.005 s | 0.004 s | 0.005 s |

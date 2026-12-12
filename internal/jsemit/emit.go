@@ -18,12 +18,18 @@ type emitter struct {
 	constructors   map[*syntax.Call]bool
 	receiverNames  map[*syntax.Identifier]bool
 	conservative   bool
+	enumReferences map[*syntax.Identifier]string
+	enumMembers    map[string][]string
+	bindings       map[*syntax.Identifier]*analysis.Binding
 }
 
 func newEmitter(result *analysis.Result) emitter {
 	return emitter{
 		types: result.Types, generated: new(int),
 		constructors: result.ImplicitConstructors, receiverNames: result.ReceiverNames,
+		enumReferences: result.EnumReferences,
+		enumMembers:    result.EnumMembers,
+		bindings:       result.Bindings,
 	}
 }
 
@@ -89,6 +95,9 @@ func (e emitter) arguments(args []syntax.Node) string {
 func (e emitter) expression(node syntax.Node, parent int) string {
 	switch n := node.(type) {
 	case *syntax.Identifier:
+		if enum := e.enumReferences[n]; enum != "" {
+			return enum + "." + n.Name
+		}
 		if e.receiverNames[n] {
 			return "this." + n.Name
 		}
@@ -96,13 +105,22 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 	case *syntax.Literal:
 		return emitLiteral(n)
 	case *syntax.Array:
-		emitted := e.arguments(n.Elements)
-		if len(n.Elements) > 0 {
-			if last, ok := n.Elements[len(n.Elements)-1].(syntax.Base); ok && last.Kind == syntax.ArrayHole {
-				emitted += ","
-			}
+		return e.array(n)
+	case *syntax.Comma:
+		return "(" + e.arguments(n.Expressions) + ")"
+	case *syntax.Spread:
+		return "..." + e.expression(n.Argument, 1)
+	case *syntax.Comprehension:
+		return e.comprehension(n)
+	case *syntax.If:
+		text := e.expression(n.Condition, 1) + " ? " + e.expression(n.ThenBranch.(*syntax.Expression).Expression, 1) + " : "
+		if branch, ok := n.ElseBranch.(*syntax.Expression); ok {
+			text += e.expression(branch.Expression, 1)
+		} else {
+			text += "undefined"
 		}
-		return "[" + emitted + "]"
+		return wrap(text, 1, parent)
+
 	case *syntax.Object:
 		properties := make([]string, len(n.Properties))
 		for i, entry := range n.Properties {
@@ -128,6 +146,12 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 		case syntax.ArrayHole:
 			return ""
 		}
+	case *syntax.Update:
+		argument := e.expression(n.Argument, 15)
+		if n.Prefix {
+			return wrap(n.Operator+argument, 14, parent)
+		}
+		return wrap(argument+n.Operator, 14, parent)
 	case *syntax.Unary:
 		operator := n.Operator
 		if len(operator) > 1 {
@@ -165,6 +189,9 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 			dot = "?."
 		}
 		if n.Computed {
+			if name, ok := strings.CutPrefix(e.types[n.Object], "enum:"); ok && e.enumMembers[name] != nil {
+				return e.enumLookup(e.enumMembers[name], of, e.expression(n.Property, 0))
+			}
 			if !n.Optional {
 				dot = ""
 			}
@@ -174,6 +201,11 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 	case *syntax.New:
 		return "new " + e.expression(n.Callee, 15) + "(" + e.arguments(n.Args) + ")"
 	case *syntax.Call:
+		if id, ok := n.Callee.(*syntax.Identifier); ok && id.Name == "int" && len(n.Args) == 1 {
+			if binding := e.bindings[id]; binding != nil && binding.Name == nil {
+				return "(" + e.expression(n.Args[0], syntax.Precedence("|")+1) + " | 0)"
+			}
+		}
 		call := e.expression(n.Callee, 15)
 		if e.constructors[n] {
 			call = "new " + call
@@ -207,6 +239,17 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	}
 	left := e.expression(node.Left, leftPrecedence)
 	right := e.expression(node.Right, rightPrecedence)
+	if member, ok := node.Left.(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression && optionalChain(member) {
+		name := fmt.Sprintf("$$temp_%d", *e.generated)
+		*e.generated++
+		target := name + "." + e.expression(member.Property, 0)
+		if member.Computed {
+			target = name + "[" + e.expression(member.Property, 0) + "]"
+		}
+		receiver := e.expression(member.Object, 0)
+		return "(() => { const " + name + " = " + receiver + "; return " + name +
+			" != null ? " + target + " " + operator + " " + right + " : undefined; })()"
+	}
 	intOperands := e.types[node.Left] == "int" && e.types[node.Right] == "int"
 	switch {
 	case operator == "*" && intOperands:
@@ -218,13 +261,25 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	case operator == "is":
 		operator = "instanceof"
 	}
-	return wrap(left+" "+operator+" "+right, precedence, parent)
+	code := left + " " + operator + " " + right
+	if e.types[node] == "long" {
+		switch operator {
+		case "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>":
+			return "BigInt.asIntN(64, " + code + ")"
+		}
+	}
+	return wrap(code, precedence, parent)
+}
+
+func optionalChain(expression syntax.Node) bool {
+	member, ok := expression.(*syntax.Member)
+	return ok && (member.Optional || optionalChain(member.Object))
 }
 
 func (e emitter) parameters(parameters []*syntax.Parameter) string {
 	names := make([]string, len(parameters))
 	for i, param := range parameters {
-		names[i] = param.Name.Name
+		names[i] = e.binding(param.Name)
 		if param.DefaultValue != nil {
 			names[i] += " = " + e.expression(param.DefaultValue, 0)
 		}
@@ -234,6 +289,10 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 
 func (e emitter) statement(node syntax.Node) string {
 	switch n := node.(type) {
+	case *syntax.Enum:
+		return e.enum(n)
+	case *syntax.Namespace:
+		return e.namespace(n)
 	case *syntax.Class:
 		return e.class(n)
 	case *syntax.Import:
@@ -243,7 +302,7 @@ func (e emitter) statement(node syntax.Node) string {
 		if kind == "val" {
 			kind = "const"
 		}
-		declaration := kind + " " + n.Name.Name
+		declaration := kind + " " + e.binding(n.Name)
 		if n.Initializer != nil {
 			declaration += " = " + e.expression(n.Initializer, 0)
 		}
@@ -282,9 +341,10 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.While:
 		return "while (" + e.expression(n.Condition, 0) + ") " + e.statement(n.Body)
 	case *syntax.ForEach:
-		iterator := n.Iterator.Name
 		body := e.statement(n.Body)
-		if interval, ok := n.Iterable.(*syntax.Range); ok && n.IterationKind == "of" && !e.conservative {
+		identifier, single := n.Iterator.(*syntax.Identifier)
+		if interval, ok := n.Iterable.(*syntax.Range); ok && single && n.IterationKind == "of" && !e.conservative {
+			iterator := identifier.Name
 			comparison := "<="
 			if interval.Exclusive {
 				comparison = "<"
@@ -293,7 +353,7 @@ func (e emitter) statement(node syntax.Node) string {
 				iterator + " " + comparison + " " + e.expression(interval.End, syntax.Precedence(comparison)+1) +
 				"; " + iterator + "++) " + body
 		}
-		return "for (const " + iterator + " of " + e.expression(n.Iterable, 0) + ") " + body
+		return "for (" + e.iterator(n.Iterator) + " of " + e.expression(n.Iterable, 0) + ") " + body
 	case syntax.Base:
 		switch n.Kind {
 		case syntax.EmptyStatement:
