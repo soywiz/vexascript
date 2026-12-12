@@ -1,0 +1,1 @@
+import { aVeryLongName, anotherVeryLongName, yetAnotherLongName, oneMoreLongName } from "./some/very/long/module/path"

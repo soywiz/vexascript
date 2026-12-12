@@ -1,0 +1,1 @@
+class Demo(private val secret:int,protected var token:int,public readonly const id:int)

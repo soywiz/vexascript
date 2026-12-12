@@ -1,0 +1,3 @@
+val newline = #'\n'
+val letter = #"A"
+val text = 'A'

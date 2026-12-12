@@ -34,6 +34,12 @@ func Format(source string) (string, error) {
 	text := utf16.Encode([]rune(source))
 	separators := make(map[int]separator, len(program.Body))
 	markStatements(program.Body, true, separators)
+	imports := make(map[int]*syntax.Import)
+	for _, statement := range program.Body {
+		if decl, ok := statement.(*syntax.Import); ok && len(decl.Specifiers) > 0 {
+			imports[decl.Location().Start.Offset] = decl
+		}
+	}
 
 	var output strings.Builder
 	var previous string
@@ -73,6 +79,15 @@ func Format(source string) (string, error) {
 			separator = spacing(previous, value, beforePrevious, afterUnary)
 		}
 		gap(&output, separator, depth)
+		if decl := imports[span.Start.Offset]; decl != nil {
+			if rendered, last, ok := namedImport(decl, text, tokens, index); ok {
+				output.WriteString(rendered)
+				index = last
+				beforePrevious, previous = "from", tokens[last].Value.String()
+				afterUnary = false
+				continue
+			}
+		}
 		output.WriteString(value)
 		if token.Kind == lexer.Symbol && value == "{" {
 			depth++
@@ -89,11 +104,11 @@ func verifyFormat(before *syntax.Program, formatted string, options lexer.Option
 	if err != nil {
 		return "", err
 	}
-	originalAST, err := json.Marshal(before)
+	originalAST, err := comparisonAST(before)
 	if err != nil {
 		return "", err
 	}
-	formattedAST, err := json.Marshal(after)
+	formattedAST, err := comparisonAST(after)
 	if err != nil {
 		return "", err
 	}
@@ -103,15 +118,31 @@ func verifyFormat(before *syntax.Program, formatted string, options lexer.Option
 	return formatted, nil
 }
 
+func comparisonAST(program *syntax.Program) ([]byte, error) {
+	// The public AST JSON rejects bigint values. Compare their decimal spelling
+	// inside the formatter while retaining the literal kind in the AST.
+	syntax.Walk(program, func(node syntax.Node) {
+		if literal, ok := node.(*syntax.Literal); ok {
+			if value, ok := literal.Value.(syntax.BigInt); ok {
+				literal.Value = value.String()
+			}
+		}
+	})
+	return json.Marshal(program)
+}
+
 func markStatements(nodes []syntax.Node, topLevel bool, starts map[int]separator) {
 	var previous syntax.Node
 	for _, statement := range nodes {
 		if previous != nil {
 			location := statement.Location()
 			gap := lineBreak
-			_, previousFunction := previous.(*syntax.Function)
-			_, function := statement.(*syntax.Function)
-			if location.Start.Line > previous.Location().End.Line+1 || topLevel && (previousFunction || function) {
+			_, previousImport := previous.(*syntax.Import)
+			_, currentImport := statement.(*syntax.Import)
+			switch {
+			case topLevel && currentImport:
+			case topLevel && (previousImport || separatesTopLevel(previous) || separatesTopLevel(statement)),
+				location.Start.Line > previous.Location().End.Line+1:
 				gap = blankLine
 			}
 			starts[location.Start.Offset] = gap
@@ -119,6 +150,14 @@ func markStatements(nodes []syntax.Node, topLevel bool, starts map[int]separator
 		markBody(statement, starts)
 		previous = statement
 	}
+}
+
+func separatesTopLevel(node syntax.Node) bool {
+	switch node.(type) {
+	case *syntax.Function, *syntax.Class, *syntax.Interface, *syntax.Enum:
+		return true
+	}
+	return false
 }
 
 func markBody(node syntax.Node, starts map[int]separator) {

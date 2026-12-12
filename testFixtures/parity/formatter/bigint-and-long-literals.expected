@@ -1,0 +1,2 @@
+let a = 10n + 20n
+let b = 10L + 20L

@@ -1,0 +1,4 @@
+/// Hello
+fun sample(): int {
+  return 0
+}
