@@ -190,7 +190,11 @@ func (d *Document) Symbols() []DocumentSymbol {
 				case *syntax.Field:
 					children = append(children, DocumentSymbol{m.Name.Name, 8, LSPRange(m), LSPRange(m.Name), nil})
 				case *syntax.Method:
-					children = append(children, DocumentSymbol{m.Name.Name, 6, LSPRange(m), LSPRange(m.Name), nil})
+					kind := 6
+					if m.Accessor != "" {
+						kind = 7
+					}
+					children = append(children, DocumentSymbol{m.Name.Name, kind, LSPRange(m), LSPRange(m.Name), nil})
 				}
 			}
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 5, LSPRange(n), LSPRange(n.Name), &children})

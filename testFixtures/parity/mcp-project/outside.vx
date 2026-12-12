@@ -1,0 +1,2 @@
+import { timer } from "./project/definition.vx"
+console.log(timer)

@@ -122,10 +122,10 @@ func location(root, path string) string {
 }
 
 func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
+	workspaceRoot := location(root, option(args, "root", ""))
 	switch name {
 	case "vexa_workspace_symbols":
-		dir := location(root, option(args, "root", ""))
-		return editor.WorkspaceSymbols(dir, option(args, "query", "")), nil
+		return editor.WorkspaceSymbols(workspaceRoot, option(args, "query", "")), nil
 	case "vexa_document_symbols", "vexa_hover", "vexa_definition", "vexa_references", "vexa_signature_help", "vexa_rename":
 	default:
 		return nil, fmt.Errorf(`Unknown MCP tool "%s"`, name)
@@ -155,7 +155,7 @@ func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
 		return nil, err
 	}
 	p := editor.Position{Line: line, Character: character}
-	workspace := editor.Workspace{Roots: []string{root}}
+	workspace := editor.Workspace{Roots: []string{workspaceRoot}}
 	switch name {
 	case "vexa_hover":
 		return doc.Hover(p), nil

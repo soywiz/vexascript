@@ -2,7 +2,8 @@ import { describe, expect, it, join, mkdtemp, readFile, tmpdir, writeFile } from
 import { sourceWithCursor } from "./test/sourceWithCursor";
 import { VexaMcpCodebaseServer } from "../cli/mcpServer";
 import { COMPILER_VERSION } from "./compilerVersion";
-import dedent from "compiler/utils/dedent";
+
+const mcpFixtures = new URL("../testFixtures/parity/", import.meta.url);
 
 function textPayload(result: { content: Array<{ type: "text"; text: string }> }): unknown {
   return JSON.parse(result.content[0]!.text) as unknown;
@@ -14,21 +15,8 @@ describe("MCP codebase navigation server", () => {
 
     const response = await server.handleRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" });
 
-    expect(response).toMatchObject({
-      jsonrpc: "2.0",
-      id: 1,
-      result: {
-        tools: [
-          { name: "vexa_workspace_symbols" },
-          { name: "vexa_document_symbols" },
-          { name: "vexa_hover" },
-          { name: "vexa_definition" },
-          { name: "vexa_references" },
-          { name: "vexa_signature_help" },
-          { name: "vexa_rename" }
-        ]
-      }
-    });
+    const transcript = await readFile(new URL("mcp-project.expected", mcpFixtures), "utf8");
+    expect(response).toEqual(JSON.parse(transcript.split("\n", 1)[0]!));
   });
 
   it("reports the compiler version from the root package.json during initialize", async () => {
@@ -51,14 +39,8 @@ describe("MCP codebase navigation server", () => {
   it("explores symbols and signatures in a workspace", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vexa-mcp-"));
     const main = join(dir, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun add(left: int, right: int): int {
-        return left + right
-      }
-      fun demo() {
-        return add(1, ^^^2)
-      }
-    `);
+    const fixture = await readFile(new URL("mcp-project/signature.vx", mcpFixtures), "utf8");
+    const { source, line, character } = sourceWithCursor(fixture.replace("add(1, 2)", "add(1, ^^^2)"));
     await writeFile(main, source, "utf8");
     const server = new VexaMcpCodebaseServer(dir);
 
@@ -78,12 +60,8 @@ describe("MCP codebase navigation server", () => {
   it("returns and applies rename edits", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vexa-mcp-rename-"));
     const main = join(dir, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun greet(name: string): string {
-        return name
-      }
-      let message = gr^^^eet("Ada")
-    `);
+    const fixture = await readFile(new URL("mcp-project/rename.vx", mcpFixtures), "utf8");
+    const { source, line, character } = sourceWithCursor(fixture.replace('greet("Ada")', 'gr^^^eet("Ada")'));
     await writeFile(main, source, "utf8");
     const server = new VexaMcpCodebaseServer(dir);
 

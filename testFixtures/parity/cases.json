@@ -33,6 +33,15 @@
   {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
   {"name": "mcp", "args": ["mcp", "--root", "."], "input": "mcp.input", "setup": ["program.input.vx"], "files": {"program.input.vx": "renamed.expected"}},
   {"name": "mcp-errors", "args": ["mcp"], "input": "mcp-errors.input"},
+  {"name": "mcp-project", "args": ["mcp", "--root", "."], "input": "mcp-project.input", "setup": [
+    {"source": "workspace-references/definition.vx", "destination": "project/definition.vx"},
+    {"source": "workspace-references/reader.vx", "destination": "project/reader.vx"},
+    {"source": "mcp-project/symbols.vx", "destination": "project/symbols.vx"},
+    {"source": "mcp-project/signature.vx", "destination": "project/signature.vx"},
+    {"source": "mcp-project/rename.vx", "destination": "project/rename.vx"},
+    {"source": "mcp-project/outside.vx", "destination": "outside.vx"}
+  ], "files": {"project/definition.vx": "mcp-project/renamed-definition.expected", "project/reader.vx": "mcp-project/renamed-reader.expected",
+    "project/rename.vx": "mcp-project/renamed-greet.expected", "outside.vx": "mcp-project/outside.vx"}},
   {"name": "mcp-workspace-references", "args": ["mcp", "--root", "."], "input": "mcp-workspace-references.input", "setup": [
     {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
