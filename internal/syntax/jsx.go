@@ -89,7 +89,7 @@ func (p *parser) jsxName() (string, Node) {
 	for p.take(".") {
 		property := p.identifier()
 		tag += "." + property.Name
-		reference = &Member{p.location(MemberExpression, first.Range.Start), reference, property, false, false}
+		reference = &Member{Base: p.location(MemberExpression, first.Range.Start), Object: reference, Property: property}
 	}
 	return tag, reference
 }

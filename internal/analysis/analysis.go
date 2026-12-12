@@ -595,6 +595,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			keepReceiver = name.Name == "then" || name.Name == "catch" || name.Name == "finally"
 		}
 		of := r.expressionWithAwait(node.Object, s, keepReceiver)
+		if node.NonNullAsserted {
+			of = strings.TrimSuffix(of, "?")
+		}
 		if node.Computed {
 			r.expression(node.Property, s)
 			if strings.HasSuffix(of, "[]") {

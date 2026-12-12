@@ -56,24 +56,25 @@ type Field struct {
 
 type Method struct {
 	Base
-	Name            *Identifier  `json:"name"`
-	Parameters      []*Parameter `json:"parameters"`
-	ReturnType      *Identifier  `json:"returnType,omitempty"`
-	Optional        bool         `json:"optional,omitempty"`
-	Body            *Block       `json:"body"`
-	DeclarationKind string       `json:"declarationKind,omitempty"`
-	Accessor        string       `json:"accessorKind,omitempty"`
-	Async           bool         `json:"async,omitempty"`
-	Sync            bool         `json:"sync,omitempty"`
-	Generator       bool         `json:"generator,omitempty"`
-	Computed        bool         `json:"computed,omitempty"`
-	ComputedKey     Node         `json:"computedKey,omitempty"`
-	Operator        string       `json:"operator,omitempty"`
-	Override        bool         `json:"override,omitempty"`
-	AccessModifier  string       `json:"accessModifier,omitempty"`
-	Readonly        bool         `json:"isReadonly,omitempty"`
-	Static          bool         `json:"isStatic,omitempty"`
-	Abstract        bool         `json:"abstract,omitempty"`
+	Name            *Identifier      `json:"name"`
+	Parameters      []*Parameter     `json:"parameters"`
+	ReturnType      *Identifier      `json:"returnType,omitempty"`
+	TypeParameters  []*TypeParameter `json:"typeParameters,omitempty"`
+	Optional        bool             `json:"optional,omitempty"`
+	Body            *Block           `json:"body"`
+	DeclarationKind string           `json:"declarationKind,omitempty"`
+	Accessor        string           `json:"accessorKind,omitempty"`
+	Async           bool             `json:"async,omitempty"`
+	Sync            bool             `json:"sync,omitempty"`
+	Generator       bool             `json:"generator,omitempty"`
+	Computed        bool             `json:"computed,omitempty"`
+	ComputedKey     Node             `json:"computedKey,omitempty"`
+	Operator        string           `json:"operator,omitempty"`
+	Override        bool             `json:"override,omitempty"`
+	AccessModifier  string           `json:"accessModifier,omitempty"`
+	Readonly        bool             `json:"isReadonly,omitempty"`
+	Static          bool             `json:"isStatic,omitempty"`
+	Abstract        bool             `json:"abstract,omitempty"`
 }
 
 type New struct {
@@ -231,6 +232,10 @@ func (p *parser) classMember(declared bool) Node {
 		name, operator = p.overloadedName(p.identifier())
 	}
 	optional := p.take("?")
+	var typeParameters []*TypeParameter
+	if p.take("<") {
+		typeParameters = p.typeParameters()
+	}
 	if p.is("(") || accessor != "" {
 		parameters := p.parameters()
 		returnType := p.returnAnnotation()
@@ -242,7 +247,7 @@ func (p *parser) classMember(declared bool) Node {
 		}
 		method := &Method{
 			Base: p.location(ClassMethodMember, start), Name: name, Parameters: parameters, ReturnType: returnType,
-			Optional: optional, Body: body, DeclarationKind: kind, Accessor: accessor, Async: modifiers.async,
+			TypeParameters: typeParameters, Optional: optional, Body: body, DeclarationKind: kind, Accessor: accessor, Async: modifiers.async,
 			Sync: modifiers.sync, Generator: generator, Computed: key != nil, ComputedKey: key, Operator: operator,
 			Override: modifiers.override, AccessModifier: modifiers.access, Readonly: modifiers.readonly,
 			Static: modifiers.static, Abstract: modifiers.abstract,
@@ -281,7 +286,7 @@ func (p *parser) newExpression(start lexer.Position) *New {
 	var callee Node = p.identifier()
 	for p.take(".") {
 		property := p.identifier()
-		callee = &Member{p.location(MemberExpression, callee.Location().Start), callee, property, false, false}
+		callee = &Member{Base: p.location(MemberExpression, callee.Location().Start), Object: callee, Property: property}
 	}
 	var typeArguments []*Identifier
 	if p.take("<") {

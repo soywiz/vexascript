@@ -18,6 +18,11 @@ func (p *parser) returnAnnotation() *Identifier {
 		return nil
 	}
 	start := p.position()
+	text := p.returnTypeText()
+	return &Identifier{p.location(IdentifierKind, start), text}
+}
+
+func (p *parser) returnTypeText() string {
 	assertion := p.take("asserts")
 	text := p.typeText()
 	if p.take("is") {
@@ -26,7 +31,7 @@ func (p *parser) returnAnnotation() *Identifier {
 	if assertion {
 		text = "asserts " + text
 	}
-	return &Identifier{p.location(IdentifierKind, start), text}
+	return text
 }
 
 func (p *parser) typeAnnotation() *Identifier {
@@ -39,6 +44,8 @@ func (p *parser) typeText() string {
 	p.enter()
 	defer func() { p.depth-- }()
 
+	for p.take("|") {
+	}
 	var text string
 	switch {
 	case p.take("readonly"):
@@ -74,22 +81,17 @@ func (p *parser) typeText() string {
 			text = string(escaped)
 		}
 	case p.take("("):
-		var parameters []string
-		for !p.take(")") {
-			parameter := p.typeText()
-			if p.take(":") {
-				parameter += ": " + p.typeText()
-			}
-			parameters = append(parameters, parameter)
-			if !p.take(",") {
-				p.expect(")")
-				break
+		after := p.afterParentheses(p.index - 1)
+		if after >= 0 {
+			arrow := p.tokens[after]
+			if arrow.Kind == lexer.Symbol && (arrow.Value.String() == "=>" || arrow.Value.String() == "->") {
+				parameters := compactTypeText(p.tokens[p.index : after-1])
+				p.index = after + 1
+				return "(" + parameters + ") => " + p.returnTypeText()
 			}
 		}
-		text = "(" + strings.Join(parameters, ", ") + ")"
-		if p.is("=>") || p.is("->") {
-			text += " " + p.advance().Value.String() + " " + p.typeText()
-		}
+		text = "(" + p.typeText() + ")"
+		p.expect(")")
 	default:
 		text = p.identifier().Name
 		for p.take(".") {
@@ -119,6 +121,29 @@ func (p *parser) typeText() string {
 		text += " " + p.advance().Value.String() + " " + p.typeText()
 	}
 	return text
+}
+
+func compactTypeText(tokens []lexer.Token) string {
+	const identifier = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$"
+	const preceding = identifier + "0123456789>])"
+	var text strings.Builder
+	var last byte
+	for _, token := range tokens {
+		value := token.Value.String()
+		if token.Kind == lexer.String {
+			quoted, _ := token.Value.MarshalJSON()
+			value = string(quoted)
+		}
+		if value == "" {
+			continue
+		}
+		if strings.ContainsRune(preceding, rune(last)) && strings.ContainsRune(identifier, rune(value[0])) {
+			text.WriteByte(' ')
+		}
+		text.WriteString(value)
+		last = value[len(value)-1]
+	}
+	return text.String()
 }
 
 func (p *parser) typeArguments() []string {

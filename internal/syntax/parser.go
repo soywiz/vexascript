@@ -117,9 +117,9 @@ func (p *parser) statement() Node {
 	switch {
 	case p.is("import"):
 		return p.importStatement()
-	case p.is("class") || p.is("abstract") && p.tokenAfterIs("class"):
+	case p.startsClass(p.index):
 		return p.classStatement(false)
-	case p.is("declare") && p.tokenAfterIs("class"):
+	case p.is("declare") && p.startsClass(p.index+1):
 		p.advance()
 		return p.classStatement(true)
 	case p.is("type") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
@@ -135,8 +135,12 @@ func (p *parser) statement() Node {
 		node := p.variable(start)
 		p.endStatement()
 		return node
-	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("async") || p.is("sync") && p.isSyncFunction():
-		return p.function()
+	case p.is("fun") || p.is("fn") || p.is("func") || p.is("function") ||
+		(p.is("async") || p.is("sync")) && p.followedByFunctionKeyword():
+		return p.function(start, false)
+	case p.is("declare") && p.tokenAfterIs("function"):
+		p.advance()
+		return p.function(start, true)
 	case p.take("return"):
 		var result Node
 		if p.peek().Range.Start.Line == start.Line && !p.is("}") && !p.is(";") && p.peek().Kind != lexer.EndOfFile {
@@ -200,6 +204,14 @@ func (p *parser) statement() Node {
 	return node
 }
 
+func (p *parser) startsClass(index int) bool {
+	token := p.tokens[min(index, len(p.tokens)-1)]
+	if token.Kind == lexer.Identifier && token.Value.String() == "abstract" {
+		token = p.tokens[min(index+1, len(p.tokens)-1)]
+	}
+	return token.Kind == lexer.Identifier && token.Value.String() == "class"
+}
+
 func (p *parser) variable(start lexer.Position) *Variable {
 	kind := p.advance().Value.String()
 	var parameters []*TypeParameter
@@ -254,12 +266,11 @@ func (p *parser) blockContents(start lexer.Position) *Block {
 	return &Block{p.location(BlockStatement, start), body}
 }
 
-func (p *parser) isSyncFunction() bool {
+func (p *parser) followedByFunctionKeyword() bool {
 	return p.tokenAfterIs("fun") || p.tokenAfterIs("fn") || p.tokenAfterIs("func") || p.tokenAfterIs("function")
 }
 
-func (p *parser) function() *Function {
-	start := p.position()
+func (p *parser) function(start lexer.Position, declared bool) *Function {
 	comments := p.peek().LeadingComments
 	async := p.take("async")
 	synchronous := !async && p.take("sync")
@@ -269,6 +280,7 @@ func (p *parser) function() *Function {
 		p.fail("Expected function declaration")
 	}
 	declaration := p.advance().Value.String()
+	generator := p.take("*")
 	var typeParameters []*TypeParameter
 	if p.take("<") {
 		typeParameters = p.typeParameters()
@@ -276,17 +288,32 @@ func (p *parser) function() *Function {
 	name := p.identifier()
 	var receiver *Identifier
 	var arguments []*Identifier
-	if p.take("<") {
-		arguments = p.typeIdentifiers()
+	if p.is("<") {
+		arguments = p.typeArgumentsFollowedBy(".")
 	}
 	if p.take(".") {
 		receiver, name = name, p.identifier()
 	}
 	name, operator := p.overloadedName(name)
+	if p.take("<") {
+		typeParameters = append(typeParameters, p.typeParameters()...)
+	}
 	parameters := p.parameters()
 	returnType := p.returnAnnotation()
-	body := p.callableBody()
-	return &Function{p.location(FunctionStatement, start), declaration, name, parameters, body, async, synchronous, receiver, arguments, operator, typeParameters, returnType, comments}
+	var body *Block
+	missingBody := !p.is("{") && !p.is("=>")
+	if missingBody {
+		body = &Block{Base: p.location(BlockStatement, p.position()), Body: []Node{}}
+		p.take(";")
+	} else {
+		body = p.callableBody()
+	}
+	return &Function{
+		Base: p.location(FunctionStatement, start), DeclarationKind: declaration, Name: name, Parameters: parameters,
+		Body: body, Declared: declared, Async: async, Sync: synchronous, Generator: generator, MissingBody: missingBody,
+		ReceiverType: receiver, ReceiverTypeArguments: arguments, Operator: operator, TypeParameters: typeParameters,
+		ReturnType: returnType, Comments: comments,
+	}
 }
 
 func (p *parser) parameters() []*Parameter {

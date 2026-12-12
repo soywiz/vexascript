@@ -189,6 +189,9 @@ func runtimeExportNames(node syntax.Node) []string {
 		}
 		return names
 	case *syntax.Function:
+		if n.Declared || n.MissingBody {
+			return nil
+		}
 		return []string{n.RuntimeName()}
 	case *syntax.Class:
 		if !n.Declared {

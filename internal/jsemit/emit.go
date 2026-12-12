@@ -450,6 +450,9 @@ func (e emitter) statement(node syntax.Node) string {
 		}
 		return declaration + ";"
 	case *syntax.Function:
+		if n.Declared || n.MissingBody {
+			return ""
+		}
 		prefix := ""
 		if n.Async || n.Sync {
 			prefix = "async "
@@ -462,7 +465,11 @@ func (e emitter) statement(node syntax.Node) string {
 				parameters = "$this, " + parameters
 			}
 		}
-		return prefix + "function " + n.RuntimeName() + "(" + parameters + ") " + e.statement(n.Body)
+		keyword := "function"
+		if n.Generator {
+			keyword += "*"
+		}
+		return prefix + keyword + " " + n.RuntimeName() + "(" + parameters + ") " + e.statement(n.Body)
 	case *syntax.Export:
 		return e.exportCode(n)
 	case *syntax.Block:

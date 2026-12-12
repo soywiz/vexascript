@@ -168,10 +168,11 @@ type Range struct {
 
 type Member struct {
 	Base
-	Object   Node `json:"object"`
-	Property Node `json:"property"`
-	Computed bool `json:"computed"`
-	Optional bool `json:"optional,omitempty"`
+	Object          Node `json:"object"`
+	Property        Node `json:"property"`
+	Computed        bool `json:"computed"`
+	Optional        bool `json:"optional,omitempty"`
+	NonNullAsserted bool `json:"nonNullAsserted,omitempty"`
 }
 
 type PropertyReference struct {
@@ -239,8 +240,11 @@ type Function struct {
 	Name                  *Identifier      `json:"name"`
 	Parameters            []*Parameter     `json:"parameters"`
 	Body                  *Block           `json:"body"`
+	Declared              bool             `json:"declared,omitempty"`
 	Async                 bool             `json:"async,omitempty"`
 	Sync                  bool             `json:"sync,omitempty"`
+	Generator             bool             `json:"generator,omitempty"`
+	MissingBody           bool             `json:"missingBody,omitempty"`
 	ReceiverType          *Identifier      `json:"receiverType,omitempty"`
 	ReceiverTypeArguments []*Identifier    `json:"receiverTypeArguments,omitempty"`
 	Operator              string           `json:"operator,omitempty"`

@@ -79,6 +79,9 @@
   {"name": "mapped-classes-ast", "args": ["ast", "mapped-classes.input.ts"]},
   {"name": "mapped-classes-bundle", "args": ["bundle", "mapped-classes.input.ts", "--transpile-only", "--platform", "node", "--out", "mapped-classes.mjs"], "setup": ["mapped-classes.input.ts"], "files": {"mapped-classes.mjs": "mapped-classes-bundle.output.expected"}, "execute": {"file": "mapped-classes.mjs", "expected": "mapped-classes-bundle.run.expected"}},
   {"name": "satisfies-error", "args": ["build", "satisfies-error.input.vx", "--out", "error.js"], "setup": ["satisfies-error.input.vx"], "exitCode": 1},
+  {"name": "generic-callables-ast", "args": ["ast", "generic-callables.input.ts"]},
+  {"name": "generic-callables-bundle", "args": ["bundle", "generic-callables.input.ts", "--transpile-only", "--platform", "node", "--out", "generic-callables.mjs"], "setup": ["generic-callables.input.ts"], "files": {"generic-callables.mjs": "generic-callables-bundle.output.expected"}, "execute": {"file": "generic-callables.mjs", "expected": "generic-callables-bundle.run.expected"}},
+  {"name": "contextual-bundle", "args": ["bundle", "contextual.input.ts", "--transpile-only", "--platform", "node", "--out", "contextual.mjs"], "setup": ["contextual.input.ts"], "files": {"contextual.mjs": "contextual-bundle.output.expected"}, "execute": {"file": "contextual.mjs", "expected": "contextual-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

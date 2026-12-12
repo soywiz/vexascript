@@ -1,0 +1,491 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "function",
+      "name": {
+        "kind": 8,
+        "name": "ambientValue"
+      },
+      "parameters": [],
+      "body": {
+        "kind": 71,
+        "body": []
+      },
+      "declared": true,
+      "missingBody": true,
+      "returnType": {
+        "kind": 8,
+        "name": "boolean"
+      }
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Contract"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "name"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "string"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "abstract": true
+        }
+      ],
+      "declared": true,
+      "abstract": true
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Named"
+      },
+      "members": [
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "name"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Phase"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "\"first\" | \"last\""
+      }
+    },
+    {
+      "kind": 52,
+      "declarationKind": "function",
+      "name": {
+        "kind": 8,
+        "name": "pick"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "T[]"
+          },
+          "name": {
+            "kind": 8,
+            "name": "items"
+          }
+        },
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "(item:T) => item is T"
+          },
+          "name": {
+            "kind": 8,
+            "name": "accepted"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 77,
+            "condition": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "accepted"
+              },
+              "args": [
+                {
+                  "kind": 24,
+                  "expression": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "items"
+                    },
+                    "property": {
+                      "kind": 0,
+                      "value": 0
+                    },
+                    "computed": true
+                  }
+                }
+              ]
+            },
+            "thenBranch": {
+              "kind": 71,
+              "body": [
+                {
+                  "kind": 80,
+                  "expression": {
+                    "kind": 24,
+                    "expression": {
+                      "kind": 25,
+                      "object": {
+                        "kind": 8,
+                        "name": "items"
+                      },
+                      "property": {
+                        "kind": 0,
+                        "value": 0
+                      },
+                      "computed": true
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 24,
+              "expression": {
+                "kind": 25,
+                "object": {
+                  "kind": 8,
+                  "name": "items"
+                },
+                "property": {
+                  "kind": 0,
+                  "value": 1
+                },
+                "computed": true
+              }
+            }
+          }
+        ]
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          },
+          "constraint": {
+            "kind": 8,
+            "name": "Named"
+          }
+        }
+      ],
+      "returnType": {
+        "kind": 8,
+        "name": "T"
+      }
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Catalog"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "first"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "T[]"
+              },
+              "name": {
+                "kind": 8,
+                "name": "items"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "T"
+          },
+          "typeParameters": [
+            {
+              "kind": 11,
+              "name": {
+                "kind": 8,
+                "name": "T"
+              },
+              "constraint": {
+                "kind": 8,
+                "name": "Named"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 24,
+                  "expression": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "items"
+                    },
+                    "property": {
+                      "kind": 0,
+                      "value": 0
+                    },
+                    "computed": true
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": 52,
+      "declarationKind": "function",
+      "name": {
+        "kind": 8,
+        "name": "steps"
+      },
+      "parameters": [],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 68,
+            "expression": {
+              "kind": 34,
+              "operator": "yield",
+              "argument": {
+                "kind": 12,
+                "value": "ready"
+              }
+            }
+          }
+        ]
+      },
+      "generator": true
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "result"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 31,
+            "callee": {
+              "kind": 8,
+              "name": "Catalog"
+            },
+            "args": []
+          },
+          "property": {
+            "kind": 8,
+            "name": "first"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 40,
+                "properties": [
+                  {
+                    "kind": 38,
+                    "key": {
+                      "kind": 8,
+                      "name": "name"
+                    },
+                    "value": {
+                      "kind": 12,
+                      "value": "result"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "result"
+            },
+            "property": {
+              "kind": 8,
+              "name": "name"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 25,
+              "object": {
+                "kind": 37,
+                "elements": [
+                  {
+                    "kind": 8,
+                    "name": "result"
+                  }
+                ]
+              },
+              "property": {
+                "kind": 0,
+                "value": 0
+              },
+              "computed": true
+            },
+            "property": {
+              "kind": 8,
+              "name": "name"
+            },
+            "computed": false,
+            "nonNullAsserted": true
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "pick"
+              },
+              "args": [
+                {
+                  "kind": 37,
+                  "elements": [
+                    {
+                      "kind": 8,
+                      "name": "result"
+                    }
+                  ]
+                },
+                {
+                  "kind": 28,
+                  "parameters": [
+                    {
+                      "kind": 45,
+                      "name": {
+                        "kind": 8,
+                        "name": "value"
+                      }
+                    }
+                  ],
+                  "returnType": {
+                    "kind": 8,
+                    "name": "value is Named"
+                  },
+                  "body": {
+                    "kind": 27,
+                    "callee": {
+                      "kind": 8,
+                      "name": "Boolean"
+                    },
+                    "args": [
+                      {
+                        "kind": 8,
+                        "name": "value"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "property": {
+              "kind": 8,
+              "name": "name"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 27,
+              "callee": {
+                "kind": 25,
+                "object": {
+                  "kind": 27,
+                  "callee": {
+                    "kind": 8,
+                    "name": "steps"
+                  },
+                  "args": []
+                },
+                "property": {
+                  "kind": 8,
+                  "name": "next"
+                },
+                "computed": false
+              },
+              "args": []
+            },
+            "property": {
+              "kind": 8,
+              "name": "value"
+            },
+            "computed": false
+          }
+        ]
+      }
+    }
+  ]
+}

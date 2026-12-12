@@ -132,7 +132,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		optional := p.take("?.")
 		var typeArguments []*Identifier
 		if p.is("<") {
-			typeArguments = p.callTypeArguments()
+			typeArguments = p.typeArgumentsFollowedBy("(")
 		}
 		switch {
 		case p.take("("):
@@ -141,21 +141,25 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case p.take("["):
 			property := p.expression(1)
 			p.expect("]")
-			left = &Member{p.location(MemberExpression, start), left, property, true, optional}
+			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Computed: true, Optional: optional}
 		case p.is("!") && p.position().Line == left.Location().End.Line:
 			p.advance()
 			left = &NonNull{p.location(NonNullExpression, start), left}
 		case p.take("::"):
 			property := p.identifier()
 			left = &PropertyReference{p.location(PropertyReferenceExpression, start), left, property}
-		case optional || p.take("."):
+		case optional || p.take(".") || p.is("!."):
+			nonNull := p.take("!.")
 			if !optional && p.is("{") {
+				if nonNull {
+					left = &NonNull{p.location(NonNullExpression, start), left}
+				}
 				body := p.trailingLambda()
 				left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{body}, ReceiverBlockShorthand: true}
 				continue
 			}
 			property := p.identifier()
-			left = &Member{p.location(MemberExpression, start), left, property, false, optional}
+			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Optional: optional, NonNullAsserted: nonNull}
 		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
 			operator := p.advance().Value.String()
 			return &Update{p.location(UpdateExpression, start), operator, left, false}
@@ -179,7 +183,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 	return left
 }
 
-func (p *parser) callTypeArguments() (arguments []*Identifier) {
+func (p *parser) typeArgumentsFollowedBy(next string) (arguments []*Identifier) {
 	probe := *p
 	probe.advance()
 	defer func() {
@@ -191,7 +195,7 @@ func (p *parser) callTypeArguments() (arguments []*Identifier) {
 		}
 	}()
 	arguments = probe.typeIdentifiers()
-	if !probe.is("(") {
+	if !probe.is(next) {
 		return nil
 	}
 	p.index, p.tokens = probe.index, probe.tokens
@@ -259,7 +263,7 @@ func (p *parser) primary() Node {
 		return p.ifExpression(start)
 	case p.jsxEnabled && p.take("<"):
 		return p.jsx(start)
-	case p.take("match"):
+	case !p.typeScript && p.take("match"):
 		return p.match(start)
 	case p.is("import") && p.tokenAfterIs("("):
 		return p.identifier()
@@ -281,7 +285,7 @@ func (p *parser) primary() Node {
 			p.advance()
 			base.Kind = UndefinedLiteral
 			return base
-		case "class", "interface", "import", "enum", "namespace", "switch", "match", "new", "yield", "await":
+		case "class", "interface", "import", "enum", "namespace", "switch", "new", "yield", "await":
 			p.fail("Unsupported syntax '" + token.Value.String() + "'")
 		}
 		id := p.identifier()
