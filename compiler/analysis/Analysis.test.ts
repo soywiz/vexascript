@@ -2298,10 +2298,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("accepts zero-parameter Promise.catch callbacks", () => {
-    const source = dedent`
-      const recovered = Promise.resolve("value").catch({ "fallback" })
-    `;
+  it("accepts zero-parameter Promise.catch callbacks", async () => {
+    const source = await readSemanticFixtureSource("accepts-zero-parameter-promise-catch-callbacks");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2362,10 +2360,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("contextually types flatMap brace callbacks with generic return unions", () => {
-    const source = dedent`
-      const flattened = [1i].flatMap({ [it, it + 1i] })
-    `;
+  it("contextually types flatMap brace callbacks with generic return unions", async () => {
+    const source = await readSemanticFixtureSource("contextually-types-flatmap-brace-callbacks-with-generic-return-unions");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);

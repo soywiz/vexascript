@@ -3,30 +3,48 @@ package syntax
 import "github.com/soywiz/vexascript/internal/lexer"
 
 func (p *parser) braceExpression(start lexer.Position) Node {
-	if p.is("}") || p.is("...") || p.objectMethodModifier() != "" {
-		return p.object(start)
-	}
 	if parameters, explicit := p.braceParameters(); explicit {
 		return p.braceLambda(start, parameters, false)
 	}
-
-	current := p.peek()
-	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
-	if current.Kind == lexer.Identifier && next.Kind == lexer.Symbol && next.Value.String() == "(" {
-		after := p.afterParentheses(p.index + 1)
-		if after >= 0 {
-			token := p.tokens[after]
-			if token.Kind == lexer.Symbol && (token.Value.String() == "{" || token.Value.String() == ":") {
-				return p.object(start)
-			}
+	if p.startsBraceObject() {
+		if object := p.tryBraceObject(start); object != nil {
+			return object
 		}
 	}
-	if current.Kind == lexer.String || current.Kind == lexer.Number || p.is("[") ||
-		current.Kind == lexer.Identifier && next.Kind == lexer.Symbol &&
-			(next.Value.String() == ":" || next.Value.String() == "," || next.Value.String() == "}") {
-		return p.object(start)
-	}
 	return p.implicitBraceLambda(start)
+}
+
+func (p *parser) startsBraceObject() bool {
+	if p.is("}") || p.is("...") || p.is("[") || p.objectMethodModifier() != "" {
+		return true
+	}
+	kind := p.peek().Kind
+	if kind != lexer.Identifier && kind != lexer.String && kind != lexer.Number {
+		return false
+	}
+	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	if next.Kind == lexer.Symbol {
+		switch next.Value.String() {
+		case ":", ",", "(", "<", "}":
+			return true
+		}
+	}
+	return false
+}
+
+func (p *parser) tryBraceObject(start lexer.Position) (object *Object) {
+	probe := *p
+	defer func() {
+		if failure := recover(); failure != nil {
+			if _, parseError := failure.(*Error); !parseError {
+				panic(failure)
+			}
+			object = nil
+		}
+	}()
+	object = probe.object(start)
+	p.index, p.tokens = probe.index, probe.tokens
+	return object
 }
 
 func (p *parser) braceParameters() (parameters []*Parameter, explicit bool) {
@@ -41,14 +59,15 @@ func (p *parser) braceParameters() (parameters []*Parameter, explicit bool) {
 	}()
 	parameters = make([]*Parameter, 0)
 	for !probe.take("->") {
-		if probe.peek().Kind != lexer.Identifier {
+		if probe.peek().Kind != lexer.Identifier && !probe.is("{") && !probe.is("[") {
 			return nil, false
 		}
 		start := probe.position()
-		name := probe.identifier()
+		name := probe.binding()
+		optional := probe.take("?")
 		annotation := probe.annotation()
 		parameters = append(parameters, &Parameter{
-			Base: probe.location(FunctionParameter, start), Name: name, TypeAnnotation: annotation,
+			Base: probe.location(FunctionParameter, start), Name: name, TypeAnnotation: annotation, Optional: optional,
 		})
 		if !probe.take(",") && !probe.is("->") {
 			return nil, false

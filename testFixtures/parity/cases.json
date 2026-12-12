@@ -234,6 +234,8 @@
   {"name": "mapped-types-bundle", "args": ["bundle", "mapped-types/input.vx", "--platform", "node", "--out", "mapped.mjs"], "setup": ["mapped-types"], "files": {"mapped.mjs": "mapped-types-bundle.output.expected"}, "execute": {"file": "mapped.mjs", "expected": "mapped-types-bundle.run.expected"}},
   {"name": "mapped-types-error", "args": ["bundle", "mapped-types/invalid.vx", "--platform", "node", "--out", "mapped.mjs"], "setup": ["mapped-types"], "exitCode": 1},
   {"name": "tail-lambdas-bundle", "args": ["bundle", "tail-lambdas.input.vx", "--platform", "node", "--out", "tail.mjs"], "setup": ["tail-lambdas.input.vx"], "files": {"tail.mjs": "tail-lambdas-bundle.output.expected"}, "execute": {"file": "tail.mjs", "expected": "tail-lambdas-bundle.run.expected"}},
+  {"name": "parenthesized-brace-lambdas-ast", "args": ["ast", "parenthesized-brace-lambdas.input.vx"]},
+  {"name": "parenthesized-brace-lambdas-bundle", "args": ["bundle", "parenthesized-brace-lambdas.input.vx", "--platform", "node", "--out", "lambdas.mjs"], "setup": ["parenthesized-brace-lambdas.input.vx"], "files": {"lambdas.mjs": "parenthesized-brace-lambdas-bundle.output.expected"}, "execute": {"file": "lambdas.mjs", "expected": "parenthesized-brace-lambdas-bundle.run.expected"}},
   {"name": "short-circuit-bundle", "args": ["bundle", "short-circuit.vx", "--platform", "node", "--out", "short-circuit.mjs"], "setup": [
     {"source": "control-expressions/short-circuit.vx", "destination": "short-circuit.vx"}
   ], "files": {"short-circuit.mjs": "short-circuit-bundle.output.expected"}, "execute": {"file": "short-circuit.mjs", "expected": "short-circuit-bundle.run.expected"}},

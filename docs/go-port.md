@@ -50,7 +50,7 @@ The shared lexer corpus contains 58 inputs with exact token streams or lexical e
 
 The shared parser corpus contains 225 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
 
-The standalone semantic corpus contains 229 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
+The standalone semantic corpus contains 231 cases from the existing analysis tests. Both analyzers check the same source and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
@@ -105,6 +105,8 @@ Go follows methods inherited from package interfaces. A shared package fixture c
 Go preserves types of inferred object fields across generic calls and evaluates finite `keyof` domains, mapped properties, and conditional key remapping. The native parser reads generic function types in declaration files. The shared Zod console sample runs with semantic checks enabled.
 
 Both parsers handle trailing brace lambdas on constructor calls and call arguments marked `sync` or `async`. The shared fixture compares the AST, emitted bundle and execution results, including the parenthesized form.
+
+Parenthesized brace lambdas can return strings or arrays and declare object or array binding parameters. Their shared fixture checks the AST and executes the same JavaScript from both compilers.
 
 Both LSPs return edits for removing an empty class body, using function body shorthand, moving a brace lambda outside call parentheses, and adding or removing an unambiguous `this.` qualifier. The shared protocol fixture checks edits and member shadowing.
 
