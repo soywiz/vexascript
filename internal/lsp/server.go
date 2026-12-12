@@ -5,37 +5,34 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/editor"
 	"github.com/soywiz/vexascript/internal/jsonrpc"
-	"github.com/soywiz/vexascript/internal/lexer"
-	"github.com/soywiz/vexascript/internal/syntax"
 )
 
 type server struct {
 	out      io.Writer
-	docs     map[string]*editor.Document
+	docs     map[string]openDocument
 	roots    []string
 	shutdown bool
 }
 
-type textDocument struct {
-	URI  string `json:"uri"`
-	Text string `json:"text"`
+type openDocument struct {
+	*editor.Document
+	version int
 }
 
-type diagnostic struct {
-	Range    editor.Range `json:"range"`
-	Severity int          `json:"severity"`
-	Source   string       `json:"source"`
-	Code     string       `json:"code"`
-	Message  string       `json:"message"`
+type textDocument struct {
+	URI     string `json:"uri"`
+	Text    string `json:"text"`
+	Version int    `json:"version"`
 }
 
 func Serve(in io.Reader, out io.Writer) error {
-	s := server{out: out, docs: make(map[string]*editor.Document)}
+	s := server{out: out, docs: make(map[string]openDocument)}
 	reader := bufio.NewReader(in)
 	for {
 		message, err := readMessage(reader)
@@ -71,27 +68,6 @@ func (s *server) send(method string, params any) error {
 	return writeMessage(s.out, map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
 }
 
-func (s *server) publish(uri string, doc *editor.Document) error {
-	items := make([]diagnostic, 0)
-	if doc != nil {
-		if doc.Analysis != nil {
-			for _, issue := range doc.Analysis.Issues {
-				items = append(items, diagnostic{editor.FromSourceRange(issue.Range), 1, "vexa-sema", issue.Code, issue.Message})
-			}
-		} else {
-			var lexError *lexer.Error
-			var parseError *syntax.Error
-			switch {
-			case errors.As(doc.ParseError, &lexError):
-				items = append(items, diagnostic{editor.FromSourceRange(lexError.Range), 1, "vexa-ls", "MYL1001", lexError.Message})
-			case errors.As(doc.ParseError, &parseError):
-				items = append(items, diagnostic{editor.FromSourceRange(parseError.Token.Range), 1, "vexa-ls", "MYL1000", parseError.Message})
-			}
-		}
-	}
-	return s.send("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": items})
-}
-
 func (s *server) notify(request jsonrpc.Request) error {
 	if s.shutdown {
 		return nil
@@ -114,10 +90,10 @@ func (s *server) notify(request jsonrpc.Request) error {
 	switch request.Method {
 	case "textDocument/didOpen":
 		doc := editor.Open(uri, params.TextDocument.Text)
-		s.docs[uri] = doc
+		s.docs[uri] = openDocument{doc, params.TextDocument.Version}
 		return s.publish(uri, doc)
 	case "textDocument/didChange":
-		if doc := s.docs[uri]; doc != nil {
+		if doc, found := s.docs[uri]; found {
 			source := doc.Source
 			for _, change := range params.ContentChanges {
 				if change.Range == nil {
@@ -127,7 +103,7 @@ func (s *server) notify(request jsonrpc.Request) error {
 				}
 			}
 			updated := editor.Open(uri, source)
-			s.docs[uri] = updated
+			s.docs[uri] = openDocument{updated, params.TextDocument.Version}
 			return s.publish(uri, updated)
 		}
 	case "textDocument/didClose":
@@ -165,6 +141,11 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 			"textDocumentSync":           2,
 			"definitionProvider":         true,
 			"declarationProvider":        true,
+			"diagnosticProvider":         map[string]bool{"interFileDependencies": false, "workspaceDiagnostics": false},
+			"documentHighlightProvider":  true,
+			"linkedEditingRangeProvider": true,
+			"foldingRangeProvider":       true,
+			"selectionRangeProvider":     true,
 			"documentSymbolProvider":     true,
 			"documentFormattingProvider": true,
 			"hoverProvider":              true,
@@ -190,6 +171,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	var params struct {
 		TextDocument textDocument
 		Position     editor.Position
+		Positions    []editor.Position
 		Query        string
 		NewName      string
 		Context      struct {
@@ -209,7 +191,24 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	if !strings.HasPrefix(request.Method, "textDocument/") {
 		return request.Fail(-32601, "Method not found")
 	}
-	doc := s.docs[params.TextDocument.URI]
+	open := s.docs[params.TextDocument.URI]
+	switch request.Method {
+	case "textDocument/diagnostic":
+		report := documentDiagnosticReport{Kind: "full", Items: diagnostics(open.Document)}
+		if open.Document != nil {
+			report.ResultID = strconv.Itoa(open.version)
+		}
+		return request.Reply(report)
+	case "textDocument/documentHighlight":
+		return request.Reply(documentHighlights(open.Document, params.Position))
+	case "textDocument/foldingRange":
+		return request.Reply(open.FoldingRanges())
+	case "textDocument/selectionRange":
+		return request.Reply(open.SelectionRanges(params.Positions))
+	case "textDocument/linkedEditingRange":
+		return request.Reply(linkedEditingRanges(open.Document, params.Position))
+	}
+	doc := open.Document
 	if doc == nil {
 		if path, ok := editor.FilePath(params.TextDocument.URI); ok {
 			doc, _ = editor.FromDisk(path)

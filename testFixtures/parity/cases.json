@@ -20,6 +20,7 @@
   {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
   {"name": "mcp", "args": ["mcp", "--root", "."], "input": "mcp.input", "setup": ["program.input.vx"], "files": {"program.input.vx": "renamed.expected"}},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
+  {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},
   {"name": "no-tests", "args": ["test", "."], "setup": [], "exitCode": 1},

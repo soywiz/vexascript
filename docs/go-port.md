@@ -15,6 +15,8 @@ The Go CLI can format programs supported by its parser, run simple VexaScript te
 
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
+The Go LSP provides pull diagnostics with document versions, reference highlights, linked editing, folding ranges and selection ranges. Its pull reports cover local analysis. The shared LSP fixtures verify editing and diagnostic responses before and after incremental changes.
+
 ## Local verification
 
 ```sh

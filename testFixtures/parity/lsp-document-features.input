@@ -1,0 +1,15 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx","languageId":"vexa","version":1,"text":"/* multi-line\n   comment */\nlet count: int = 1i\ncount += 2i\nconsole.log(count)\nfun list() {\n  return [\n    count,\n  ]\n}\n"}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/documentHighlight","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"},"position":{"line":3,"character":2}}}
+{"jsonrpc":"2.0","id":5,"method":"textDocument/linkedEditingRange","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"},"position":{"line":3,"character":2}}}
+{"jsonrpc":"2.0","id":6,"method":"textDocument/foldingRange","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"}}}
+{"jsonrpc":"2.0","id":7,"method":"textDocument/selectionRange","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"},"positions":[{"line":7,"character":6},{"line":11,"character":0}]}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx","version":2},"contentChanges":[{"text":"let count: int = \"wrong\"\n"}]}}
+{"jsonrpc":"2.0","id":8,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"},"previousResultId":"1"}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"}}}
+{"jsonrpc":"2.0","id":9,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-features.vx"}}}
+{"jsonrpc":"2.0","id":10,"method":"shutdown"}
+{"jsonrpc":"2.0","method":"exit"}
