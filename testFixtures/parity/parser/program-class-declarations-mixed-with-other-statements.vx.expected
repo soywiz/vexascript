@@ -1,0 +1,61 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Demo"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "a"
+          },
+          "initializer": {
+            "kind": 0,
+            "value": 10
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "constructor"
+          },
+          "parameters": [],
+          "body": {
+            "kind": 71,
+            "body": []
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "demo"
+          },
+          "parameters": [],
+          "body": {
+            "kind": 71,
+            "body": []
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "after"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    }
+  ]
+}

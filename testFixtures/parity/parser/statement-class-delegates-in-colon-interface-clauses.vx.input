@@ -1,0 +1,1 @@
+class MyDemo(val shape: Shape) : Shape by { shape } {}

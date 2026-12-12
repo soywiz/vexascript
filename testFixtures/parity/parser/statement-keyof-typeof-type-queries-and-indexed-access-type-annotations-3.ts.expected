@@ -1,0 +1,17 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "formatter"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "typeof import(\"node:util\").format"
+      }
+    }
+  ]
+}

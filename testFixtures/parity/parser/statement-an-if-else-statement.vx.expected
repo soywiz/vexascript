@@ -1,0 +1,26 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 77,
+      "condition": {
+        "kind": 8,
+        "name": "a"
+      },
+      "thenBranch": {
+        "kind": 80,
+        "expression": {
+          "kind": 8,
+          "name": "b"
+        }
+      },
+      "elseBranch": {
+        "kind": 80,
+        "expression": {
+          "kind": 8,
+          "name": "c"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 52,
+        "declarationKind": "fun",
+        "name": {
+          "kind": 8,
+          "name": "loadSync"
+        },
+        "parameters": [],
+        "body": {
+          "kind": 71,
+          "body": [
+            {
+              "kind": 80,
+              "expression": {
+                "kind": 0,
+                "value": 1
+              }
+            }
+          ]
+        },
+        "sync": true,
+        "returnType": {
+          "kind": 8,
+          "name": "int"
+        }
+      }
+    }
+  ]
+}

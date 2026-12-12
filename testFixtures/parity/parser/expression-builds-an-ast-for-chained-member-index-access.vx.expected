@@ -1,0 +1,41 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 25,
+        "object": {
+          "kind": 25,
+          "object": {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "a"
+            },
+            "property": {
+              "kind": 8,
+              "name": "b"
+            },
+            "computed": false
+          },
+          "property": {
+            "kind": 0,
+            "value": 1
+          },
+          "computed": true
+        },
+        "property": {
+          "kind": 8,
+          "name": "c"
+        },
+        "computed": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Repo"
+      },
+      "members": [
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "size"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "val"
+        },
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "get"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "string"
+              },
+              "name": {
+                "kind": 8,
+                "name": "id"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "string"
+          },
+          "declarationKind": "fun"
+        }
+      ]
+    }
+  ]
+}

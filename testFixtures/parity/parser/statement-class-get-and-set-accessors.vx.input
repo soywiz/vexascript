@@ -1,0 +1,4 @@
+class Box {
+get value(): string { return this.raw }
+set value(next: string) { this.raw = next }
+}

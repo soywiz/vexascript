@@ -1,0 +1,17 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "x"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    }
+  ]
+}

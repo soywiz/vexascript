@@ -1,0 +1,42 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 79,
+      "discriminant": {
+        "kind": 8,
+        "name": "value"
+      },
+      "cases": [
+        {
+          "kind": 78,
+          "consequent": [
+            {
+              "kind": 80,
+              "expression": {
+                "kind": 0,
+                "value": 1
+              }
+            }
+          ],
+          "test": {
+            "kind": 0,
+            "value": 1
+          }
+        },
+        {
+          "kind": 78,
+          "consequent": [
+            {
+              "kind": 80,
+              "expression": {
+                "kind": 0,
+                "value": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

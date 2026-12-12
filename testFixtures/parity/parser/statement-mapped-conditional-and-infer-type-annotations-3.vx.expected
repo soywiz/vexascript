@@ -1,0 +1,25 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Element"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "T extends (infer U)[] ? U : T"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    }
+  ]
+}

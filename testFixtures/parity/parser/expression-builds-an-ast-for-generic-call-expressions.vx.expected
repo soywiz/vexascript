@@ -1,0 +1,36 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "factory"
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "arg1"
+          }
+        ],
+        "typeArguments": [
+          {
+            "kind": 8,
+            "name": "string"
+          },
+          {
+            "kind": 8,
+            "name": "number"
+          }
+        ]
+      }
+    }
+  ]
+}

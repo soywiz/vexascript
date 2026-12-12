@@ -1,0 +1,93 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 0,
+                "value": 1
+              },
+              {
+                "kind": 0,
+                "value": 2
+              },
+              {
+                "kind": 0,
+                "value": 3
+              },
+              {
+                "kind": 0,
+                "value": 4
+              }
+            ]
+          },
+          "property": {
+            "kind": 8,
+            "name": "map"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 28,
+            "parameters": [
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "a"
+                }
+              },
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "b"
+                }
+              },
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "c"
+                }
+              }
+            ],
+            "body": {
+              "kind": 17,
+              "operator": "+",
+              "left": {
+                "kind": 17,
+                "operator": "+",
+                "left": {
+                  "kind": 8,
+                  "name": "a"
+                },
+                "right": {
+                  "kind": 8,
+                  "name": "b"
+                }
+              },
+              "right": {
+                "kind": 8,
+                "name": "c"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

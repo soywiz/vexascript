@@ -1,0 +1,1 @@
+type Concrete<T> = { -readonly [K in keyof T as K]-?: T[K] }

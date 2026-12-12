@@ -1,0 +1,39 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 21,
+        "test": {
+          "kind": 8,
+          "name": "a"
+        },
+        "consequent": {
+          "kind": 8,
+          "name": "b"
+        },
+        "alternate": {
+          "kind": 21,
+          "test": {
+            "kind": 8,
+            "name": "c"
+          },
+          "consequent": {
+            "kind": 8,
+            "name": "d"
+          },
+          "alternate": {
+            "kind": 8,
+            "name": "e"
+          }
+        }
+      }
+    }
+  ]
+}

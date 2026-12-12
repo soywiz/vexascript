@@ -1,0 +1,54 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 25,
+            "object": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "hello"
+              },
+              "property": {
+                "kind": 8,
+                "name": "world"
+              },
+              "computed": false
+            },
+            "property": {
+              "kind": 0,
+              "value": 0
+            },
+            "computed": true
+          },
+          "property": {
+            "kind": 8,
+            "name": "test"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "arg1"
+          },
+          {
+            "kind": 8,
+            "name": "arg2"
+          }
+        ]
+      }
+    }
+  ]
+}

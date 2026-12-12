@@ -1,0 +1,13 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "from": {
+        "kind": 12,
+        "value": "./all"
+      },
+      "exportAll": true
+    }
+  ]
+}

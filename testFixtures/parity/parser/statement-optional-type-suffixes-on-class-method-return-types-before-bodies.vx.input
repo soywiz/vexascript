@@ -1,0 +1,3 @@
+class ViewNode {
+fun findNodeByName(name: string): ViewNode? { return undefined }
+}

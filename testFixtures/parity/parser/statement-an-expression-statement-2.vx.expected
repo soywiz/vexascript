@@ -1,0 +1,17 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 35,
+        "operator": "++",
+        "argument": {
+          "kind": 8,
+          "name": "a"
+        },
+        "prefix": false
+      }
+    }
+  ]
+}

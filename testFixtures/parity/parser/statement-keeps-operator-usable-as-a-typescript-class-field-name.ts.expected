@@ -1,0 +1,25 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Operation"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "operator"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        }
+      ]
+    }
+  ]
+}

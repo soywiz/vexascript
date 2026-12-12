@@ -1,0 +1,33 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "instanceof",
+        "left": {
+          "kind": 17,
+          "operator": "in",
+          "left": {
+            "kind": 8,
+            "name": "a"
+          },
+          "right": {
+            "kind": 8,
+            "name": "b"
+          }
+        },
+        "right": {
+          "kind": 8,
+          "name": "c"
+        }
+      }
+    }
+  ]
+}

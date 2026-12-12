@@ -1,0 +1,55 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Demo"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "secret"
+          },
+          "accessModifier": "private"
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "var",
+          "name": {
+            "kind": 8,
+            "name": "token"
+          },
+          "accessModifier": "protected"
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "const",
+          "name": {
+            "kind": 8,
+            "name": "id"
+          },
+          "accessModifier": "public",
+          "isReadonly": true
+        }
+      ]
+    }
+  ]
+}

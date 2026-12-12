@@ -1,0 +1,24 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 82,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "file"
+          },
+          "property": {
+            "kind": 8,
+            "name": "close"
+          },
+          "computed": false
+        },
+        "args": []
+      }
+    }
+  ]
+}

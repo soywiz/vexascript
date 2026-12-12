@@ -1,0 +1,26 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 44,
+      "specifiers": [
+        {
+          "kind": 41,
+          "imported": {
+            "kind": 8,
+            "name": "Point"
+          },
+          "local": {
+            "kind": 8,
+            "name": "LocalPoint"
+          }
+        }
+      ],
+      "from": {
+        "kind": 12,
+        "value": "./a"
+      },
+      "typeOnly": true
+    }
+  ]
+}

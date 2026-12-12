@@ -1,0 +1,1 @@
+fun <T> T.apply(block: T.() -> void): T { block(this); return this }

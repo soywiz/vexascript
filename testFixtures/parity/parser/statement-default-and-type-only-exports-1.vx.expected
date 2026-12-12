@@ -1,0 +1,16 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 68,
+        "expression": {
+          "kind": 8,
+          "name": "value"
+        }
+      },
+      "isDefault": true
+    }
+  ]
+}

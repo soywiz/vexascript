@@ -1,0 +1,17 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 44,
+      "specifiers": [],
+      "from": {
+        "kind": 12,
+        "value": "fs"
+      },
+      "namespaceImport": {
+        "kind": 8,
+        "name": "fs"
+      }
+    }
+  ]
+}

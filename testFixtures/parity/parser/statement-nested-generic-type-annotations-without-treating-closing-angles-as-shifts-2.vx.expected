@@ -1,0 +1,17 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "matrix"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Array<Array<Map<string, Point>>>"
+      }
+    }
+  ]
+}

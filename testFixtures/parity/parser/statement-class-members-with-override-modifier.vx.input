@@ -1,0 +1,4 @@
+class Child extends Base {
+override value: string
+override getValue(a: int): string { }
+}

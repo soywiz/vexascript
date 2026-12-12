@@ -1,0 +1,44 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "doubledLength"
+      },
+      "receiverType": {
+        "kind": 8,
+        "name": "Array"
+      },
+      "receiverTypeArguments": [
+        {
+          "kind": 8,
+          "name": "T"
+        }
+      ],
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ],
+      "initializer": {
+        "kind": 17,
+        "operator": "*",
+        "left": {
+          "kind": 8,
+          "name": "length"
+        },
+        "right": {
+          "kind": 0,
+          "value": 2
+        }
+      }
+    }
+  ]
+}

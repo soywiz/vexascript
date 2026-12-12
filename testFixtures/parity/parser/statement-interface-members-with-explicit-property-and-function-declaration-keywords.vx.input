@@ -1,0 +1,4 @@
+interface Repo {
+val size: int
+fun get(id: string): string
+}

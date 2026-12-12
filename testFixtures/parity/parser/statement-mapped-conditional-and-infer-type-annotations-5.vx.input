@@ -1,0 +1,1 @@
+type Recursive<T> = T extends string ? true : T extends number ? false : never

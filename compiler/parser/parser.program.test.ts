@@ -63,31 +63,6 @@ describe("parseProgram", () => {
         });
     });
 
-    it("parses multiple let statements separated by semicolons", () => {
-        expect(parseProgram(tokenizeReader("let a = 1; let b = a + 2;"))).toEqual({
-            kind: NodeKind.Program,
-            body: [
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "a" },
-                    initializer: { kind: NodeKind.IntLiteral, value: 1 }
-                },
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "b" },
-                    initializer: {
-                        kind: NodeKind.BinaryExpression,
-                        operator: "+",
-                        left: { kind: NodeKind.Identifier, name: "a" },
-                        right: { kind: NodeKind.IntLiteral, value: 2 }
-                    }
-                }
-            ]
-        });
-    });
-
     it("parses block statements at top level", () => {
         expect(parseProgram(tokenizeReader("let a = 1; { let b = 2; let c = b + 1 };"))).toEqual({
             kind: NodeKind.Program,
@@ -159,46 +134,6 @@ describe("parseProgram", () => {
                     declarationKind: "let",
                     name: { kind: NodeKind.Identifier, name: "c" },
                     initializer: { kind: NodeKind.IntLiteral, value: 4 }
-                }
-            ]
-        });
-    });
-
-    it("parses do-while statements with block bodies", () => {
-        expect(parseProgram(tokenizeReader("do { let i = 0; let j = i + 1 } while (j); let done = 1;"))).toEqual({
-            kind: NodeKind.Program,
-            body: [
-                {
-                    kind: NodeKind.DoWhileStatement,
-                    body: {
-                        kind: NodeKind.BlockStatement,
-                        body: [
-                            {
-                                kind: NodeKind.VarStatement,
-                                declarationKind: "let",
-                                name: { kind: NodeKind.Identifier, name: "i" },
-                                initializer: { kind: NodeKind.IntLiteral, value: 0 }
-                            },
-                            {
-                                kind: NodeKind.VarStatement,
-                                declarationKind: "let",
-                                name: { kind: NodeKind.Identifier, name: "j" },
-                                initializer: {
-                                    kind: NodeKind.BinaryExpression,
-                                    operator: "+",
-                                    left: { kind: NodeKind.Identifier, name: "i" },
-                                    right: { kind: NodeKind.IntLiteral, value: 1 }
-                                }
-                            }
-                        ]
-                    },
-                    condition: { kind: NodeKind.Identifier, name: "j" }
-                },
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "done" },
-                    initializer: { kind: NodeKind.IntLiteral, value: 1 }
                 }
             ]
         });
@@ -380,38 +315,6 @@ describe("parseProgram", () => {
         });
     });
 
-    it("parses statements separated by newlines", () => {
-        expect(parseProgram(tokenizeReader("let a = 1\na += 2\na + 3"))).toEqual({
-            kind: NodeKind.Program,
-            body: [
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "a" },
-                    initializer: { kind: NodeKind.IntLiteral, value: 1 }
-                },
-                {
-                    kind: NodeKind.ExprStatement,
-                    expression: {
-                        kind: NodeKind.AssignmentExpression,
-                        operator: "+=",
-                        left: { kind: NodeKind.Identifier, name: "a" },
-                        right: { kind: NodeKind.IntLiteral, value: 2 }
-                    }
-                },
-                {
-                    kind: NodeKind.ExprStatement,
-                    expression: {
-                        kind: NodeKind.BinaryExpression,
-                        operator: "+",
-                        left: { kind: NodeKind.Identifier, name: "a" },
-                        right: { kind: NodeKind.IntLiteral, value: 3 }
-                    }
-                }
-            ]
-        });
-    });
-
     it("treats leading '[' on a new line as a new expression statement", () => {
         expect(
             parseProgram(
@@ -456,88 +359,6 @@ describe("parseProgram", () => {
         });
     });
 
-    it("parses function bodies with return/continue/break statements", () => {
-        expect(
-            parseProgram(
-                tokenizeReader("fun demo(a, b, c: optType): optType {\nreturn\ncontinue\nbreak\n}\n")
-            )
-        ).toEqual({
-            kind: NodeKind.Program,
-            body: [
-                {
-                    kind: NodeKind.FunctionStatement,
-                    declarationKind: "fun",
-                    name: { kind: NodeKind.Identifier, name: "demo" },
-                    parameters: [
-                        {
-                            kind: NodeKind.FunctionParameter,
-                            name: { kind: NodeKind.Identifier, name: "a" }
-                        },
-                        {
-                            kind: NodeKind.FunctionParameter,
-                            name: { kind: NodeKind.Identifier, name: "b" }
-                        },
-                        {
-                            kind: NodeKind.FunctionParameter,
-                            name: { kind: NodeKind.Identifier, name: "c" },
-                            typeAnnotation: { kind: NodeKind.Identifier, name: "optType" }
-                        }
-                    ],
-                    returnType: { kind: NodeKind.Identifier, name: "optType" },
-                    body: {
-                        kind: NodeKind.BlockStatement,
-                        body: [
-                            { kind: NodeKind.ReturnStatement },
-                            { kind: NodeKind.ContinueStatement },
-                            { kind: NodeKind.BreakStatement }
-                        ]
-                    }
-                }
-            ]
-        });
-    });
-
-    it("parses class declarations mixed with other statements", () => {
-        expect(
-            parseProgram(
-                tokenizeReader("class Demo {\na = 10\nconstructor() {}\ndemo() {}\n}\nlet after = 1")
-            )
-        ).toEqual({
-            kind: NodeKind.Program,
-            body: [
-                {
-                    kind: NodeKind.ClassStatement,
-                    name: { kind: NodeKind.Identifier, name: "Demo" },
-                    members: [
-                        {
-                            kind: NodeKind.ClassFieldMember,
-                            name: { kind: NodeKind.Identifier, name: "a" },
-                            initializer: { kind: NodeKind.IntLiteral, value: 10 }
-                        },
-                        {
-                            kind: NodeKind.ClassMethodMember,
-                            name: { kind: NodeKind.Identifier, name: "constructor" },
-                            parameters: [],
-                            body: { kind: NodeKind.BlockStatement, body: [] }
-                        },
-                        {
-                            kind: NodeKind.ClassMethodMember,
-                            name: { kind: NodeKind.Identifier, name: "demo" },
-                            parameters: [],
-                            body: { kind: NodeKind.BlockStatement, body: [] }
-                        }
-                    ]
-                },
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "after" },
-                    initializer: { kind: NodeKind.IntLiteral, value: 1 }
-                }
-            ]
-        });
-    });
-
     it("parses class declarations without braces mixed with other statements", () => {
         expect(parseProgram(tokenizeReader("class Point\nlet after = 1"))).toEqual({
             kind: NodeKind.Program,
@@ -552,31 +373,6 @@ describe("parseProgram", () => {
                     declarationKind: "let",
                     name: { kind: NodeKind.Identifier, name: "after" },
                     initializer: { kind: NodeKind.IntLiteral, value: 1 }
-                }
-            ]
-        });
-    });
-
-    it("parses programs with single-line and block comments", () => {
-        expect(parseProgram(tokenizeReader("let a = 1 // comment\n/* block */\nlet b = a + 2"))).toEqual({
-            kind: NodeKind.Program,
-            body: [
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "a" },
-                    initializer: { kind: NodeKind.IntLiteral, value: 1 }
-                },
-                {
-                    kind: NodeKind.VarStatement,
-                    declarationKind: "let",
-                    name: { kind: NodeKind.Identifier, name: "b" },
-                    initializer: {
-                        kind: NodeKind.BinaryExpression,
-                        operator: "+",
-                        left: { kind: NodeKind.Identifier, name: "a" },
-                        right: { kind: NodeKind.IntLiteral, value: 2 }
-                    }
                 }
             ]
         });

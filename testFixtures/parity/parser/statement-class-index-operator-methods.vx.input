@@ -1,0 +1,4 @@
+class Bag {
+operator[](x: int, y: int): string => "item"
+operator[]=(value: string, x: int, y: int): void { }
+}

@@ -1,0 +1,25 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Constrained"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "T extends infer U extends string ? U : never"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    }
+  ]
+}

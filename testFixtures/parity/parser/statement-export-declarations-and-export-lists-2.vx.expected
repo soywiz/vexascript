@@ -1,0 +1,32 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "specifiers": [
+        {
+          "kind": 42,
+          "exported": {
+            "kind": 8,
+            "name": "renamed"
+          },
+          "local": {
+            "kind": 8,
+            "name": "value"
+          }
+        },
+        {
+          "kind": 42,
+          "exported": {
+            "kind": 8,
+            "name": "other"
+          }
+        }
+      ],
+      "from": {
+        "kind": 12,
+        "value": "./mod"
+      }
+    }
+  ]
+}

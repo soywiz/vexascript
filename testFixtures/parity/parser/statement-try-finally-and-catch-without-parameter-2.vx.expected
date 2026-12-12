@@ -1,0 +1,35 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 86,
+      "tryBlock": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 0,
+              "value": 1
+            }
+          }
+        ]
+      },
+      "catchClause": {
+        "kind": 85,
+        "body": {
+          "kind": 71,
+          "body": [
+            {
+              "kind": 80,
+              "expression": {
+                "kind": 0,
+                "value": 2
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

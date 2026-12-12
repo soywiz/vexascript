@@ -1,0 +1,47 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 76,
+      "body": {
+        "kind": 84
+      },
+      "initializer": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 8,
+          "name": "val"
+        },
+        "right": {
+          "kind": 0,
+          "value": 0
+        }
+      },
+      "condition": {
+        "kind": 17,
+        "operator": "<",
+        "left": {
+          "kind": 8,
+          "name": "val"
+        },
+        "right": {
+          "kind": 0,
+          "value": 1
+        }
+      },
+      "update": {
+        "kind": 20,
+        "operator": "+=",
+        "left": {
+          "kind": 8,
+          "name": "val"
+        },
+        "right": {
+          "kind": 0,
+          "value": 1
+        }
+      }
+    }
+  ]
+}

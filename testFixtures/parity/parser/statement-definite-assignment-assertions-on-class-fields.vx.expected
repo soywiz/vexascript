@@ -1,0 +1,26 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "User"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "id"
+          },
+          "definiteAssignment": true,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        }
+      ]
+    }
+  ]
+}

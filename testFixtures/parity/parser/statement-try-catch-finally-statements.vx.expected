@@ -1,0 +1,51 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 86,
+      "tryBlock": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 8,
+              "name": "a"
+            }
+          }
+        ]
+      },
+      "catchClause": {
+        "kind": 85,
+        "body": {
+          "kind": 71,
+          "body": [
+            {
+              "kind": 81,
+              "expression": {
+                "kind": 8,
+                "name": "e"
+              }
+            }
+          ]
+        },
+        "parameter": {
+          "kind": 8,
+          "name": "e"
+        }
+      },
+      "finallyBlock": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 8,
+              "name": "b"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

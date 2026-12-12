@@ -1,0 +1,57 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "MyDemo"
+      },
+      "members": [],
+      "extendsType": {
+        "kind": 8,
+        "name": "Shape"
+      },
+      "classDelegates": [
+        {
+          "kind": 59,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "Shape"
+          },
+          "expression": {
+            "kind": 40,
+            "properties": [
+              {
+                "kind": 38,
+                "key": {
+                  "kind": 8,
+                  "name": "shape"
+                },
+                "value": {
+                  "kind": 8,
+                  "name": "shape"
+                },
+                "shorthand": true
+              }
+            ]
+          }
+        }
+      ],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "Shape"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "shape"
+          }
+        }
+      ]
+    }
+  ]
+}

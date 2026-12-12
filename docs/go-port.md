@@ -48,6 +48,8 @@ Add a portable test to `testFixtures/parity/cases.json` with source and expected
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 
+The shared parser corpus contains 200 inputs with complete AST snapshots. It covers statements, expressions, full programs and TypeScript declarations. The expression inputs place each expression in a variable initializer so both parsers exercise their regular file entrypoints.
+
 Both formatters run 46 shared cases with exact formatted output. The corpus includes named import grouping and wrapping, declarations, doc comments, operators, raw template literals, and bigint and long literals. The remaining formatter scenarios still run in the TypeScript suite while the Go formatter gains coverage.
 
 The [local timing report](compilation-timings.md) compares TypeScript and Go side by side for the first compiler bundle, the Collections example and Hello World. Each workload uses `--transpile-only` and measures the frontend analysis and JavaScript emission. CI publishes the same table in the job summary and the `self-host-timings` artifact. The example and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte. The self-hosting section reports the fixed-point checks separately.

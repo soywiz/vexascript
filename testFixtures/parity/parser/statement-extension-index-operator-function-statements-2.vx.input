@@ -1,0 +1,1 @@
+fun Bag.operator[]=(value: string, index: int): void { }

@@ -1,0 +1,3 @@
+class Rectangle implements Shape {
+area: number => this.width * this.height
+}

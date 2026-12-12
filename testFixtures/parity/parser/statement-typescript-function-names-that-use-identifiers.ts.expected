@@ -1,0 +1,18 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "function",
+      "name": {
+        "kind": 8,
+        "name": "$"
+      },
+      "parameters": [],
+      "body": {
+        "kind": 71,
+        "body": []
+      }
+    }
+  ]
+}

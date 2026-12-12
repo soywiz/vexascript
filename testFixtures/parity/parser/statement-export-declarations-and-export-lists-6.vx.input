@@ -1,0 +1,1 @@
+export async fun load(): Promise<int> { return Promise.resolve(1) }

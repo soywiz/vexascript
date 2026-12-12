@@ -1,0 +1,9 @@
+class Demo {
+a = 10
+
+constructor() {
+}
+
+demo() {
+}
+}

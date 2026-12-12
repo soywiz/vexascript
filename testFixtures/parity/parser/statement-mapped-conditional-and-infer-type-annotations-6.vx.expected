@@ -1,0 +1,32 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "ArrayOutputType"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "C extends \"one\" ? [T[\"_output\"], ...T[\"_output\"][]] : T[\"_output\"][]"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        },
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "C"
+          }
+        }
+      ]
+    }
+  ]
+}

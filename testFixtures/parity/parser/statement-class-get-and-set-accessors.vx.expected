@@ -1,0 +1,96 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Box"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "value"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "string"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 25,
+                  "object": {
+                    "kind": 8,
+                    "name": "this"
+                  },
+                  "property": {
+                    "kind": 8,
+                    "name": "raw"
+                  },
+                  "computed": false
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "value"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "string"
+              },
+              "name": {
+                "kind": 8,
+                "name": "next"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "this"
+                    },
+                    "property": {
+                      "kind": 8,
+                      "name": "raw"
+                    },
+                    "computed": false
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "next"
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "set"
+        }
+      ]
+    }
+  ]
+}

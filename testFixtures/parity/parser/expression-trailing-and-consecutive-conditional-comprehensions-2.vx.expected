@@ -1,0 +1,141 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 37,
+        "elements": [
+          {
+            "kind": 32,
+            "argument": {
+              "kind": 94,
+              "iterator": {
+                "kind": 8,
+                "name": "n"
+              },
+              "iterable": {
+                "kind": 18,
+                "start": {
+                  "kind": 0,
+                  "value": 0
+                },
+                "end": {
+                  "kind": 0,
+                  "value": 9
+                },
+                "exclusive": false
+              },
+              "body": {
+                "kind": 77,
+                "condition": {
+                  "kind": 17,
+                  "operator": "==",
+                  "left": {
+                    "kind": 17,
+                    "operator": "%",
+                    "left": {
+                      "kind": 8,
+                      "name": "n"
+                    },
+                    "right": {
+                      "kind": 0,
+                      "value": 2
+                    }
+                  },
+                  "right": {
+                    "kind": 0,
+                    "value": 0
+                  }
+                },
+                "thenBranch": {
+                  "kind": 68,
+                  "expression": {
+                    "kind": 8,
+                    "name": "n"
+                  }
+                },
+                "elseBranch": {
+                  "kind": 68,
+                  "expression": {
+                    "kind": 17,
+                    "operator": "*",
+                    "left": {
+                      "kind": 8,
+                      "name": "n"
+                    },
+                    "right": {
+                      "kind": 0,
+                      "value": 3
+                    }
+                  }
+                }
+              },
+              "iterationKind": "in"
+            },
+            "comprehensionElement": true
+          },
+          {
+            "kind": 32,
+            "argument": {
+              "kind": 94,
+              "iterator": {
+                "kind": 8,
+                "name": "n"
+              },
+              "iterable": {
+                "kind": 18,
+                "start": {
+                  "kind": 0,
+                  "value": 0
+                },
+                "end": {
+                  "kind": 0,
+                  "value": 9
+                },
+                "exclusive": false
+              },
+              "body": {
+                "kind": 77,
+                "condition": {
+                  "kind": 17,
+                  "operator": "==",
+                  "left": {
+                    "kind": 17,
+                    "operator": "%",
+                    "left": {
+                      "kind": 8,
+                      "name": "n"
+                    },
+                    "right": {
+                      "kind": 0,
+                      "value": 2
+                    }
+                  },
+                  "right": {
+                    "kind": 0,
+                    "value": 0
+                  }
+                },
+                "thenBranch": {
+                  "kind": 68,
+                  "expression": {
+                    "kind": 8,
+                    "name": "n"
+                  }
+                }
+              },
+              "iterationKind": "in"
+            },
+            "comprehensionElement": true
+          }
+        ]
+      }
+    }
+  ]
+}

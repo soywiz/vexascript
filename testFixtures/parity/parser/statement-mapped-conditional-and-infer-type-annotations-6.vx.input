@@ -1,0 +1,1 @@
+type ArrayOutputType<T, C> = C extends "one" ? [T["_output"], ...T["_output"][]] : T["_output"][]

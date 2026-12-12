@@ -1,0 +1,24 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 50,
+        "declarationKind": "const",
+        "name": {
+          "kind": 8,
+          "name": "value"
+        },
+        "typeAnnotation": {
+          "kind": 8,
+          "name": "number"
+        },
+        "initializer": {
+          "kind": 0,
+          "value": 1
+        }
+      }
+    }
+  ]
+}

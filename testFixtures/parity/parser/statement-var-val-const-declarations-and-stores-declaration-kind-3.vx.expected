@@ -1,0 +1,13 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "z"
+      }
+    }
+  ]
+}

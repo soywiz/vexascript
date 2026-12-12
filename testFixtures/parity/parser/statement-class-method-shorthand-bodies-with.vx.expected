@@ -1,0 +1,96 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Point"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator*"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "Point"
+              },
+              "name": {
+                "kind": 8,
+                "name": "other"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "Point"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 27,
+                  "callee": {
+                    "kind": 8,
+                    "name": "Point"
+                  },
+                  "args": [
+                    {
+                      "kind": 17,
+                      "operator": "*",
+                      "left": {
+                        "kind": 8,
+                        "name": "x"
+                      },
+                      "right": {
+                        "kind": 25,
+                        "object": {
+                          "kind": 8,
+                          "name": "other"
+                        },
+                        "property": {
+                          "kind": 8,
+                          "name": "x"
+                        },
+                        "computed": false
+                      }
+                    },
+                    {
+                      "kind": 17,
+                      "operator": "*",
+                      "left": {
+                        "kind": 8,
+                        "name": "y"
+                      },
+                      "right": {
+                        "kind": 25,
+                        "object": {
+                          "kind": 8,
+                          "name": "other"
+                        },
+                        "property": {
+                          "kind": 8,
+                          "name": "y"
+                        },
+                        "computed": false
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "operator": "*"
+        }
+      ]
+    }
+  ]
+}

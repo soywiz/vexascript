@@ -1,0 +1,33 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "fetch"
+        },
+        "args": [
+          {
+            "kind": 33,
+            "name": {
+              "kind": 8,
+              "name": "url"
+            },
+            "value": {
+              "kind": 12,
+              "value": "https://hello.world"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

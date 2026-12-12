@@ -1,0 +1,1 @@
+val example = [1,2,3,4].map(function(it: number) { return 10 })

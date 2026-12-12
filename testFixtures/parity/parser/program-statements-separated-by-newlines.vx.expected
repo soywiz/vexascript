@@ -1,0 +1,47 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "a"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "+=",
+        "left": {
+          "kind": 8,
+          "name": "a"
+        },
+        "right": {
+          "kind": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 17,
+        "operator": "+",
+        "left": {
+          "kind": 8,
+          "name": "a"
+        },
+        "right": {
+          "kind": 0,
+          "value": 3
+        }
+      }
+    }
+  ]
+}

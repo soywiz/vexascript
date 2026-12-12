@@ -1,0 +1,20 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 76,
+      "body": {
+        "kind": 84
+      },
+      "iterationKind": "in",
+      "iterator": {
+        "kind": 8,
+        "name": "value"
+      },
+      "iterable": {
+        "kind": 8,
+        "name": "iterable"
+      }
+    }
+  ]
+}
