@@ -3927,21 +3927,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("g")?.valueType).toBe("boolean");
   });
 
-  it("reports semantic error for unknown class members", () => {
-    const source = dedent`
-      class MyPoint(val y: int) {
-        sum(): int {
-          return y
-        }
-      }
-      
-      fun demo() {
-        const point = new MyPoint(1)
-        point.y
-        point.sum()
-        point.xx
-      }
-    `;
+  it("reports semantic error for unknown class members", async () => {
+    const source = await readSemanticFixtureSource("reports-semantic-error-for-unknown-class-members");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3952,15 +3939,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'sum' does not exist"))).toBe(false);
   });
 
-  it("reports semantic error for member access on unknown", () => {
-    const source = dedent`
-      fun maybeUnknown()
-
-      fun demo() {
-        const root: unknown = maybeUnknown()
-        root.id
-      }
-    `;
+  it("reports semantic error for member access on unknown", async () => {
+    const source = await readSemanticFixtureSource("reports-semantic-error-for-member-access-on-unknown");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

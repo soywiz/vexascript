@@ -110,7 +110,7 @@ func (f *compiled) printIssues(stderr io.Writer) bool {
 }
 
 func (f *compiled) printIssue(stderr io.Writer, issue analysis.Issue) {
-	if f.program != nil && strings.HasPrefix(issue.Code, "MYL2") {
+	if f.program != nil && strings.HasPrefix(issue.Code, "MYL2") && issue.Code != "MYL2019" {
 		if first, _, found := f.program.BoundaryTokens(issue.Range); found {
 			issue.Range = first.Range
 		}

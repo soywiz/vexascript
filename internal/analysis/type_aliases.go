@@ -175,6 +175,44 @@ func (member typeMember) comparisonType() typeMember {
 	return member
 }
 
+func (member typeMember) unionAlternatives(seen map[aliasReference]bool) []typeMember {
+	if member.shape != nil || member.name == "" || member.name == "any" {
+		return []typeMember{member}
+	}
+	member.name = unparenthesizedType(member.name)
+	if parts := splitTypeList(member.name, '|'); len(parts) > 1 {
+		var alternatives []typeMember
+		for _, part := range parts {
+			branch := typeMember{name: part, scope: member.scope}
+			alternatives = append(alternatives, branch.unionAlternatives(seen)...)
+		}
+		return alternatives
+	}
+	base, arguments := typeReference(member.name)
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		alias, found := owner.aliasAt(base)
+		if !found || alias.object != nil {
+			continue
+		}
+		origin, valid := alias.specialize(member.scope, arguments, seen)
+		if !valid {
+			continue
+		}
+		reference := alias.reference(origin)
+		if reference.active(seen) {
+			break
+		}
+		seen[reference] = true
+		alternatives := (typeMember{name: alias.target, scope: origin}).unionAlternatives(seen)
+		delete(seen, reference)
+		if len(alternatives) > 1 {
+			return alternatives
+		}
+		break
+	}
+	return []typeMember{member}
+}
+
 func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	if argument, ok := s.typeParameter(name); ok {
 		return argument.resolvedName(seen)

@@ -138,7 +138,8 @@ This section is the fast onboarding map for agents and contributors.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
 - Go checks local function and method arguments in `internal/analysis/call_diagnostics.go`, including named argument binding and generic class receiver context.
 - Go validates explicit primitive return types and exit paths in `internal/analysis/returns.go`. Semantic messages use the parsed source tokens for expression excerpts and CLI highlighting.
-- Go tracks narrowed bindings and properties across null checks, short-circuit conditions and early exits in `internal/analysis/flow.go`.
+- Go tracks narrowed bindings and properties across null checks, short-circuit conditions, loop conditions, match arms and early exits in `internal/analysis/flow.go`. Literal discriminants can identify a union branch while retaining its declaration scope.
+- Go checks nullable member access and missing properties on explicitly unknown values and local classes in `internal/analysis/member_diagnostics.go`.
 - Go checks inherited abstract members and abstract class construction in `internal/analysis/abstract_classes.go`. Built-in ordering comparisons are checked in `internal/analysis/ordering.go`.
 - Go generates missing abstract member implementations in `internal/editor/abstract_actions.go` using the inherited signature and the project's canonical function keyword.
 - Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.

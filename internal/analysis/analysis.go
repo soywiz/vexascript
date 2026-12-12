@@ -89,8 +89,7 @@ type Result struct {
 type scope struct {
 	parent            *scope
 	names             map[string]*Binding
-	narrowed          map[*Binding]string
-	narrowedMembers   map[flowReference]string
+	narrowed          map[flowReference]typeMember
 	classDeclarations map[string]*syntax.Class
 	aliases           map[string]typeAlias
 	arguments         map[string]typeMember
@@ -413,18 +412,20 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		actual := r.expressionWithAwait(node.Expression, s, returned)
 		if returned {
 			r.checkReturn(node, actual, s.returns)
+		} else if guard, ok := node.Expression.(*syntax.Binary); ok && r.Types[guard.Right] == "never" {
+			r.narrowAfterLogicalGuard(guard, s)
 		}
 	case *syntax.If:
 		r.expression(node.Condition, s)
 		r.statement(node.ThenBranch, r.conditionScope(node.Condition, s, true))
 		r.statement(node.ElseBranch, r.conditionScope(node.Condition, s, false))
-		thenExits, elseExits := statementExits(node.ThenBranch), statementExits(node.ElseBranch)
+		thenExits, elseExits := flowBranchExits(node.ThenBranch), flowBranchExits(node.ElseBranch)
 		if thenExits != elseExits {
 			r.narrowCondition(node.Condition, s, elseExits)
 		}
 	case *syntax.While:
 		r.expression(node.Condition, s)
-		r.statement(node.Body, s)
+		r.statement(node.Body, r.conditionScope(node.Condition, s, true))
 	case *syntax.With:
 		r.expression(node.Object, s)
 		r.statement(node.Body, s.child())
@@ -452,8 +453,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.expression(node.Initializer, local)
 		}
 		r.expression(node.Condition, local)
-		r.expression(node.Update, local)
-		r.statement(node.Body, local)
+		body := r.conditionScope(node.Condition, local, true)
+		r.expression(node.Update, body)
+		r.statement(node.Body, body)
 	case *syntax.Try:
 		r.statement(node.TryBlock, s)
 		if node.CatchClause != nil {
@@ -649,7 +651,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 			if binding.Kind != "function" {
 				valueType = s.bindingType(binding)
-				if valueType != binding.Type && binding.member.scope != nil {
+				if narrowed := s.narrowedType(flowReference{binding: binding}); narrowed.scope != nil {
+					r.typeMembers[node] = narrowed
+				} else if valueType != binding.Type && binding.member.scope != nil {
 					member := binding.member
 					member.name = valueType
 					r.typeMembers[node] = member
@@ -795,6 +799,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			keepReceiver = name.Name == "then" || name.Name == "catch" || name.Name == "finally"
 		}
 		of := r.expressionWithAwait(node.Object, s, keepReceiver)
+		r.checkNullableMemberAccess(node, of)
 		if node.NonNullAsserted {
 			of = strings.TrimSuffix(of, "?")
 		}
@@ -820,17 +825,23 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			} else if member, found := r.expressionMember(node.Object, name.Name, s); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
-			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok && extension.Getter {
-				r.GetterCalls[node] = extension.RuntimeName
-				valueType = extension.Type
+			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
+				if extension.Getter {
+					r.GetterCalls[node] = extension.RuntimeName
+					valueType = extension.Type
+				}
 			} else if enumType := r.enumMemberType(of, name); enumType != "" {
 				valueType = enumType
+			} else {
+				r.checkMissingMember(name, of)
 			}
 		}
-		if narrowed := s.memberNarrowing(r.flowReference(node)); narrowed != "" {
-			valueType = narrowed
-			if member := r.typeMembers[node]; member.scope != nil {
-				member.name = narrowed
+		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" {
+			valueType = narrowed.name
+			if narrowed.scope != nil {
+				r.typeMembers[node] = narrowed
+			} else if member := r.typeMembers[node]; member.scope != nil {
+				member.name = narrowed.name
 				r.typeMembers[node] = member
 			}
 		}
@@ -846,9 +857,10 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = "boolean"
 	case *syntax.Match:
 		r.expression(node.Subject, s)
+		remaining := s.child()
 		for index, arm := range node.Arms {
-			local := s.child()
-			r.expression(arm.Condition, local)
+			r.expression(arm.Condition, remaining)
+			local := r.conditionScope(arm.Condition, remaining, true)
 			r.bindMatchPattern(arm.Pattern, local)
 			armType := r.expression(arm.Body, local)
 			if block, ok := arm.Body.(*syntax.Block); ok {
@@ -859,6 +871,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			} else if armType != "never" && valueType != armType {
 				valueType = "any"
 			}
+			r.narrowCondition(arm.Condition, remaining, false)
 		}
 	case *syntax.JSX:
 		if node.Reference != nil {

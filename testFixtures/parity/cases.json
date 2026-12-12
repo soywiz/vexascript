@@ -302,6 +302,12 @@
   {"name": "property-guards-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "property-guards/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "member-diagnostics-error", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "member-diagnostics/main.vx", "destination": "main.vx"}
+  ], "exitCode": 1},
+  {"name": "discriminant-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "discriminant-guards/main.vx", "destination": "main.vx"}
+  ], "files": {"checked.mjs": "discriminant-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "discriminant-guards-bundle.run.expected"}},
   {"name": "instance-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "instance-guards/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "instance-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "instance-guards-bundle.run.expected"}},

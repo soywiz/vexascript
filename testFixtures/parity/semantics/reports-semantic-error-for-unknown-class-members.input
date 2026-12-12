@@ -1,0 +1,12 @@
+class MyPoint(val y: int) {
+  sum(): int {
+    return y
+  }
+}
+
+fun demo() {
+  const point = new MyPoint(1i)
+  point.y
+  point.sum()
+  point.xx
+}

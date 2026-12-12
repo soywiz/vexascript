@@ -1,0 +1,10 @@
+@WORK@/main.vx:5:16 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+5 let bad = maybe.run().run()
+                 ~
+@WORK@/main.vx:8:40 - error MYL2004: Property 'missing' does not exist on type 'unknown'
+8 fun read(value: unknown): void { value.missing }
+                                         ~~~~~~~
+@WORK@/main.vx:12:9 - error MYL2004: Property 'unknownMember' does not exist on type 'Point'
+12   point.unknownMember
+           ~~~~~~~~~~~~~
+Compilation failed for @WORK@/main.vx
