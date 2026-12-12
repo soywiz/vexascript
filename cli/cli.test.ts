@@ -748,6 +748,25 @@ describe("CLI", () => {
     expect(run.stderr).toBe("");
   });
 
+  it("writes all compiler diagnostics before exiting with piped stderr", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "vexa-cli-diagnostic-stream-"));
+    const entry = join(directory, "main.vx");
+    const diagnosticCount = 4096;
+    try {
+      await writeFile(entry, Array.from({ length: diagnosticCount }, (_, index) => `missingValue${index}\n`).join(""));
+      const run = await runCommandCapture(process.execPath, [
+        "--import", "tsx", "--import", "./scripts/registerTextModuleLoader.cjs", "./cli/cli.ts",
+        "bundle", entry, "--platform", "node",
+      ]);
+      expect(run.code).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr.match(/ - error MYL2001:/g) ?? []).toHaveLength(diagnosticCount);
+      expect(run.stderr.trimEnd().endsWith(`Compilation failed for ${entry}`)).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("built CLI starts without unsettled top-level await warnings", async () => {
     const distPath = join(process.cwd(), "dist");
     await rm(distPath, { recursive: true, force: true });

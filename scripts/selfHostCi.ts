@@ -3,9 +3,11 @@ import { arch, cpus, platform, release } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { usesExternalTypeScriptCheck } from "../cli/cliShared";
+import "../cli/localVfs";
+import { createBundledModuleArtifacts, usesExternalTypeScriptCheck } from "../cli/cliShared";
 import { runCommandCapture } from "../cli/io";
 import { selfHostCompiler, type CompilerSeed } from "../cli/selfHost";
+import { loadProject } from "../compiler/project";
 
 export interface SelfHostCiStage {
   name: string;
@@ -53,7 +55,8 @@ export function renderSelfHostSummary(
     "",
     "Transpile-only rows use `--transpile-only`. Checked rows omit that option and use each implementation's VexaScript checker.",
     "Measurements include startup, parsing, semantic analysis, and JavaScript output on successful builds.",
-    "The compiler rows time one invocation per implementation. The TypeScript CLI starts via tsx. The checked compiler uses a VexaScript entrypoint that imports the compiler's TypeScript sources.",
+    "The compiler rows time one invocation per implementation. The TypeScript CLI starts via tsx. The transpile-only row uses the normal compiler entrypoint.",
+    "The checked row uses a shared VexaScript entrypoint that statically imports the compiler's bundled TypeScript sources, including modules the normal entrypoint loads dynamically.",
     "A diagnostic count marks a timed rejection before emission.",
     "The Collections and Hello World rows use the median of five fresh processes per mode and implementation. The TypeScript CLI runs as bundled JavaScript for these workloads.",
     "Successful benchmark bundles for the same entrypoint are compared byte for byte across implementations and modes.",
@@ -142,6 +145,27 @@ async function verifySyntax(compiler: string, cwd: string): Promise<void> {
   if (syntax.code !== 0 || syntax.stderr || syntax.stdout !== expected) {
     throw new Error("Generated compiler produced unexpected Monaco syntax\n" + syntax.stderr);
   }
+}
+
+async function writeCheckedCompilerEntry(directory: string): Promise<string> {
+  const compiler = resolve("cli", "cli-bin.ts");
+  const bundle = await createBundledModuleArtifacts(compiler, "optimized", await loadProject(compiler), {}, {
+    typeCheck: false, externalDependencyStrategy: "node-require",
+  });
+  if (bundle.errors.length > 0) {
+    throw new Error(bundle.errors.join("\n"));
+  }
+  const sources = [...new Set(bundle.watchedFiles)].filter((file) => {
+    const repositoryPath = relative(process.cwd(), file).split(sep).join("/");
+    return /^(cli|compiler)\/.+\.tsx?$/.test(repositoryPath);
+  }).sort();
+  if (!sources.includes(compiler)) {
+    throw new Error("The compiler bundle did not report its entrypoint as a source file");
+  }
+  const imports = sources.map((file) => `import ${JSON.stringify(relative(directory, file).split(sep).join("/"))}\n`);
+  const entry = join(directory, "checked-compiler.vx");
+  await writeFile(entry, imports.join(""));
+  return entry;
 }
 
 async function main(): Promise<void> {
@@ -267,9 +291,7 @@ async function main(): Promise<void> {
       const sourceCompilers: BenchmarkCompiler[] = [{ backend: "typescript", seed: typeScriptSeed }];
       if (nativeGo) sourceCompilers.push({ backend: "go", seed: { command: resolve(nativeGo) } });
       const checked = await record(checkedCompiler.workload + " benchmark", async () => {
-        const entry = join(temporary, "checked-compiler.vx");
-        const compilerPath = relative(temporary, resolve("cli", "cli-bin.ts")).split(sep).join("/");
-        await writeFile(entry, `import ${JSON.stringify(compilerPath)}\n`);
+        const entry = await writeCheckedCompilerEntry(temporary);
         return benchmarkBundle(entry, join(temporary, "checked-compiler"), sourceCompilers, {
           transpileOnly: false, cwd: process.cwd(), runs: 1, reportDiagnostics: true,
         });

@@ -21,6 +21,7 @@ describe("self-hosting CI summary", () => {
     expect(timings).not.toContain("tsc");
     expect(timings).toContain("| VexaScript compiler (with VexaScript checks) | 4.800 s (11 diagnostics) | 2.400 s (15 diagnostics) |");
     expect(timings).toContain("A diagnostic count marks a timed rejection before emission.");
+    expect(timings).toContain("including modules the normal entrypoint loads dynamically");
     expect(timings).toContain("| Collections example (transpile only) | 0.900 s | 0.012 s |");
     expect(timings).toContain("| Collections example (with VexaScript checks) | 1.000 s | 0.018 s |");
     expect(timings).toContain("| Hello World (transpile only) | 0.800 s | 0.005 s |");

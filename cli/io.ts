@@ -30,6 +30,15 @@ export function runAsyncMain(task: Promise<void>): void {
   void task;
 }
 
+export async function exitAfterStdio(code: number): Promise<never> {
+  for (const stream of [process.stdout, process.stderr]) {
+    await new Promise<void>((complete) => {
+      stream.write("", () => complete());
+    });
+  }
+  return process.exit(code);
+}
+
 export function isBootstrappedCliExecution(): boolean {
   return (globalThis as { __vexaCliBootstrappedEntry?: boolean }).__vexaCliBootstrappedEntry === true;
 }

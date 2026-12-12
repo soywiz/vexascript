@@ -72,7 +72,7 @@ async function main(argv: string[] = process.argv): Promise<void> {
     if (!(error instanceof DiagnosticError)) {
       console.error(error instanceof Error ? error.message : String(error));
     }
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
@@ -85,9 +85,10 @@ main()
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   })
-  .finally(() => {
-    clearTimeout(bootstrapKeepAlive);
+  .finally(async () => {
     if ((process.exitCode ?? 0) !== 0) {
-      process.exit(process.exitCode ?? 1);
+      const { exitAfterStdio } = await import("./io");
+      await exitAfterStdio(Number(process.exitCode ?? 1));
     }
+    clearTimeout(bootstrapKeepAlive);
   });
