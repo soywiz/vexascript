@@ -40,20 +40,26 @@ func indentLines(body string) string {
 
 func (e emitter) enum(node *syntax.Enum) string {
 	name := node.Name.Name
-	lines := []string{"var " + name + ";", "(function (" + name + ") {"}
+	function, indent := "(function (", "  "
+	if e.compactEnumWrapper {
+		// VexaScript dependencies are emitted as JavaScript before the module
+		// transformer formats their generated function expressions.
+		function, indent = "(function(", ""
+	}
+	lines := []string{"var " + name + ";", function + name + ") {"}
 	next := float64(0)
 	for _, member := range node.Members {
 		key := quoted(member.Name.Name)
 		if member.Initializer == nil {
-			lines = append(lines, fmt.Sprintf("  %s[%s[%s] = %g] = %s;", name, name, key, next, key))
+			lines = append(lines, indent+fmt.Sprintf("%s[%s[%s] = %g] = %s;", name, name, key, next, key))
 			next++
 			continue
 		}
 		initializer := e.expression(member.Initializer, 0)
 		if value, ok := member.Initializer.(*syntax.Literal); ok && value.Kind == syntax.StringLiteral {
-			lines = append(lines, fmt.Sprintf("  %s[%s] = %s;", name, key, initializer))
+			lines = append(lines, indent+fmt.Sprintf("%s[%s] = %s;", name, key, initializer))
 		} else {
-			lines = append(lines, fmt.Sprintf("  %s[%s[%s] = %s] = %s;", name, name, key, initializer, key))
+			lines = append(lines, indent+fmt.Sprintf("%s[%s[%s] = %s] = %s;", name, name, key, initializer, key))
 		}
 		next = 0
 		if literal, ok := member.Initializer.(*syntax.Literal); ok {
@@ -69,7 +75,11 @@ func (e emitter) enum(node *syntax.Enum) string {
 	return strings.Join(lines, "\n")
 }
 
-func (e emitter) enumLookup(keys []string, object, value string) string {
+func (e emitter) enumLookup(declaration *syntax.Enum, object, value string) string {
+	keys := make([]string, len(declaration.Members))
+	for i, member := range declaration.Members {
+		keys[i] = member.Name.Name
+	}
 	names, _ := Stringify(keys)
 	return "(function ($enum, $key) { return " + string(names) +
 		".includes($key) ? $enum[$key] : Object.values($enum).includes($key) ? $key : undefined; })(" +

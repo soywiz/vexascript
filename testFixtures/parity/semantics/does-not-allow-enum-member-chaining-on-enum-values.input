@@ -1,0 +1,3 @@
+enum StrEnum { ADA = "ADA", CPP = "CPP" }
+let value = StrEnum.CPP
+let invalid = value.ADA

@@ -16,6 +16,7 @@ type emitter struct {
 	chainReceiver            syntax.Node
 	chainReplacement         string
 	bundled                  bool
+	compactEnumWrapper       bool
 	omitAssertionParentheses bool
 	types                    map[syntax.Node]string
 	generated                *int
@@ -24,7 +25,7 @@ type emitter struct {
 	autoAwaited              map[syntax.Node]bool
 	receiverNames            map[*syntax.Identifier]string
 	enumReferences           map[*syntax.Identifier]string
-	enumMembers              map[string][]string
+	enums                    map[string]*syntax.Enum
 	bindings                 map[*syntax.Identifier]*analysis.Binding
 	delegates                map[*syntax.Variable]analysis.DelegateKind
 	extensionReferences      map[*syntax.Identifier]string
@@ -50,7 +51,7 @@ func newEmitter(result *analysis.Result, options Options) emitter {
 		types:    result.Types, generated: new(int), options: options,
 		constructors: result.ImplicitConstructors, autoAwaited: result.AutoAwaited, receiverNames: result.ReceiverNames,
 		enumReferences:      result.EnumReferences,
-		enumMembers:         result.EnumMembers,
+		enums:               result.Enums,
 		bindings:            result.Bindings,
 		delegates:           result.Delegates,
 		extensionReferences: result.ExtensionReferences,
@@ -335,8 +336,8 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			dot = "?."
 		}
 		if n.Computed {
-			if name, ok := strings.CutPrefix(e.types[n.Object], "enum:"); ok && e.enumMembers[name] != nil {
-				return e.enumLookup(e.enumMembers[name], of, e.expression(n.Property, 0))
+			if name, ok := strings.CutPrefix(e.types[n.Object], "enum:"); ok && e.enums[name] != nil {
+				return e.enumLookup(e.enums[name], of, e.expression(n.Property, 0))
 			}
 			if !n.Optional {
 				dot = ""

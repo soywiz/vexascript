@@ -1,0 +1,8 @@
+import { Color as Hue } from "./colors"
+enum Flags {
+  None = 0i,
+  Read = 1i << 2i,
+  All = Read | None,
+  Next
+}
+console.log(Hue.Red, Hue[2], Hue["Blue"], Flags.All, Flags.Next)

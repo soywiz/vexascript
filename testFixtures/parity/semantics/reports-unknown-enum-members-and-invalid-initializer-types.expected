@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Enum member 'Up' initializer must be assignable to int or string",
+    "line": 0,
+    "column": 22
+  },
+  {
+    "message": "Property 'Missing' does not exist on type 'Direction'",
+    "line": 1,
+    "column": 22
+  }
+]

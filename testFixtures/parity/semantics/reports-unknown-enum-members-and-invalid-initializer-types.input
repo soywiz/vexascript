@@ -1,0 +1,2 @@
+enum Direction { Up = true }
+let value = Direction.Missing

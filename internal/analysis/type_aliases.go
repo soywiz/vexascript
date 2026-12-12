@@ -26,8 +26,12 @@ type typeAlias struct {
 func (r *Result) installTypeImports(file *scope, imports map[string]TypeImport) {
 	file.imports = imports
 	for name, item := range imports {
-		if declared, ok := item.Declaration.(*syntax.Interface); ok {
+		switch declared := item.Declaration.(type) {
+		case *syntax.Interface:
 			r.Interfaces[name] = declared
+		case *syntax.Enum:
+			r.Enums[name] = declared
+			r.Enums[declared.Name.Name] = declared
 		}
 	}
 }

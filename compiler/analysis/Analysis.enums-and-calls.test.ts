@@ -26,8 +26,9 @@ describe("enum semantic analysis", () => {
     expect(visible.get("Direction")?.valueType).toBe("Direction");
   });
 
-  it("reports unknown enum members and invalid initializer types", () => {
-    const ast = parseFile(tokenizeReader('enum Direction { Up = true }\nlet value = Direction.Missing'));
+  it("reports unknown enum members and invalid initializer types", async () => {
+    const source = await readSemanticFixtureSource("reports-unknown-enum-members-and-invalid-initializer-types");
+    const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
 
@@ -95,12 +96,9 @@ describe("enum semantic analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("does not allow enum-member chaining on enum values", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      enum StrEnum { ADA = "ADA", CPP = "CPP" }
-      let value = StrEnum.CPP
-      let invalid = value.ADA
-    `)));
+  it("does not allow enum-member chaining on enum values", async () => {
+    const source = await readSemanticFixtureSource("does-not-allow-enum-member-chaining-on-enum-values");
+    const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain(
       "Property 'ADA' does not exist on type 'StrEnum'"
@@ -126,13 +124,9 @@ describe("enum semantic analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("requires an initializer after a non-numeric-constant enum member", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      enum Bad {
-        A = "value",
-        B,
-      }
-    `)));
+  it("requires an initializer after a non-numeric-constant enum member", async () => {
+    const source = await readSemanticFixtureSource("requires-an-initializer-after-a-non-numeric-constant-enum-member");
+    const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain(
       "Enum member 'B' must have an initializer because the previous member is not a numeric constant"

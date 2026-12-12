@@ -59,7 +59,8 @@ type Result struct {
 	classes              map[string]classMembers
 	Interfaces           map[string]*syntax.Interface
 	EnumReferences       map[*syntax.Identifier]string
-	EnumMembers          map[string][]string
+	Enums                map[string]*syntax.Enum
+	enumIntegers         map[*syntax.Enumerator]enumInteger
 	ExtensionReferences  map[*syntax.Identifier]string
 	OperatorCalls        map[*syntax.Binary]OperatorCall
 	IndexReads           map[*syntax.Member]Extension
@@ -129,7 +130,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		Interfaces:           make(map[string]*syntax.Interface),
 		classes:              make(map[string]classMembers),
 		EnumReferences:       make(map[*syntax.Identifier]string),
-		EnumMembers:          make(map[string][]string),
+		Enums:                make(map[string]*syntax.Enum),
 		ExtensionReferences:  make(map[*syntax.Identifier]string),
 		OperatorCalls:        make(map[*syntax.Binary]OperatorCall),
 		IndexReads:           make(map[*syntax.Member]Extension),
@@ -298,15 +299,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		r.statements(node.Body.Body, local)
 	case *syntax.Enum:
-		r.bind(s, node.Name, node, "enum", "enum:"+node.Name.Name)
-		members := s.child()
-		names := make([]string, 0, len(node.Members))
-		for _, member := range node.Members {
-			r.expression(member.Initializer, members)
-			r.bind(members, member.Name, node, "enumMember", "number")
-			names = append(names, member.Name.Name)
-		}
-		r.EnumMembers[node.Name.Name] = names
+		r.analyzeEnum(node, s)
 	case *syntax.Variable:
 		if len(node.Declarations) > 0 {
 			for _, declarator := range node.Declarations {
@@ -771,6 +764,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok && extension.Getter {
 				r.GetterCalls[node] = extension.RuntimeName
 				valueType = extension.Type
+			} else if enumType := r.enumMemberType(of, name); enumType != "" {
+				valueType = enumType
 			}
 		}
 	case *syntax.Is:

@@ -144,6 +144,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	e.omitAssertionParentheses = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
+	e.compactEnumWrapper = implicitExports && !entry
 	if implicitExports {
 		e.prepareControlFlow(module.Program)
 	}

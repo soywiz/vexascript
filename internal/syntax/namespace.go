@@ -14,9 +14,10 @@ type Namespace struct {
 
 type Enum struct {
 	Base
-	Name    *Identifier   `json:"name"`
-	Members []*Enumerator `json:"members"`
-	Const   bool          `json:"isConst,omitempty"`
+	Name       *Identifier   `json:"name"`
+	Members    []*Enumerator `json:"members"`
+	Const      bool          `json:"isConst,omitempty"`
+	TypeScript bool          `json:"-"`
 }
 
 type Enumerator struct {
@@ -70,5 +71,5 @@ func (p *parser) enumStatement() *Enum {
 			break
 		}
 	}
-	return &Enum{p.location(EnumStatement, start), name, members, constant}
+	return &Enum{p.location(EnumStatement, start), name, members, constant, p.typeScript}
 }
