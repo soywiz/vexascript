@@ -647,13 +647,30 @@ export class TypeChecker {
     return typeAlias;
   }
 
+  private distinctIssues(): AnalysisIssue[] {
+    const seen = new Map<Node, Set<string>>();
+    return this.issues.filter((issue) => {
+      let issueKeys = seen.get(issue.node);
+      if (!issueKeys) {
+        issueKeys = new Set<string>();
+        seen.set(issue.node, issueKeys);
+      }
+      const key = JSON.stringify([issue.code, issue.severity, issue.message, issue.range]);
+      if (issueKeys.has(key)) {
+        return false;
+      }
+      issueKeys.add(key);
+      return true;
+    });
+  }
+
   check(): CheckedAnalysis {
     this.visitProgram(this.program, this.bound.rootScope, new FlowContext(0, 0, []));
     this.resolveRecursiveGeneratorReturnTypes();
     this.validatePendingYieldTypes();
     this.collectJsxIntrinsicElementSymbols();
     return {
-      issues: [...this.issues],
+      issues: this.distinctIssues(),
       identifierResolutions: [...this.identifierResolutions],
       jsxAttributeResolutions: [...this.jsxAttributeResolutions],
       jsxElementResolutions: [...this.jsxElementResolutions],

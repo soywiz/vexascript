@@ -184,6 +184,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
 - Await decorations use the same Promise and iteration metadata as JavaScript emission. The editor implementations live in `compiler/lsp/autoAwaitDecorations.ts` and `internal/editor/auto_await.go` and share the fixtures in `testFixtures/parity/auto-await/`.
 - Editor keyword completions use `compiler/lsp/keyword-completions.json`. Annotation completion uses the declarations in `compiler/runtime/vexascript.d.vx` and each open document, with the Go implementation in `internal/editor/annotation_completion.go`.
+- Go LSP request timings and versioned diagnostic and semantic token results live in `internal/lsp/timings.go`.
 - Go semantic token classification and delta encoding for full and range LSP requests live in `internal/editor/semantic_tokens.go`.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.
 - Method implementation and override navigation are handled by `compiler/lsp/memberHierarchyNavigation.ts` and `internal/editor/method_navigation.go`. Both are exercised with shared LSP transcripts for local and imported methods.

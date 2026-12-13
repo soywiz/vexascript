@@ -132,6 +132,10 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 	}
 	signature, origin := r.callSignature(node.Callee, s)
+	arrayFrom, standardArrayCall := r.arrayFromSignature(node)
+	if standardArrayCall {
+		signature, origin = arrayFrom, standardGlobals()
+	}
 	contextual := origin
 	var inferred map[string]typeMember
 	if len(signature.typeParameters) > 0 {
@@ -149,24 +153,38 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			}
 		}
 	}
+	name, direct := node.Callee.(*syntax.Identifier)
+	unresolved := direct && r.Bindings[name] == nil
 	for index, argument := range node.Args {
 		if lambda, ok := argument.(*syntax.Arrow); ok && index == 0 && callback {
-			r.receiverLambda(lambda, receiver, label, visible, s, callableContext{})
-		} else if parameter := callParameter(signature.parameters, argument, index); parameter != nil && parameter.TypeAnnotation != nil && inferred != nil {
+			r.receiverLambda(lambda, receiver, label, visible, s, callableContext{unknownParameters: unresolved})
+		} else if parameter := callParameter(signature.parameters, argument, index); parameter != nil && parameter.TypeAnnotation != nil {
 			r.expressionInContext(argument, s, false, typeMember{name: parameter.TypeAnnotation.Name, scope: contextual})
-			inferCallParameter(parameter.TypeAnnotation.Name, r.inferenceType(argument, s), inferred, origin)
-			for name, inferredType := range inferred {
-				if inferredType.scope != nil {
-					contextual.arguments[name] = inferredType
+			if inferred != nil {
+				if standardArrayCall && index == 0 {
+					r.arrayFromArguments(node, signature, s, inferred)
+				}
+				inferCallParameter(parameter.TypeAnnotation.Name, r.inferenceType(argument, s), inferred, origin)
+				for name, inferredType := range inferred {
+					if inferredType.scope != nil {
+						contextual.arguments[name] = inferredType
+					}
 				}
 			}
+		} else if _, lambda := argument.(*syntax.Arrow); unresolved && lambda {
+			r.expressionInContext(argument, s, false, typeMember{name: "unknown", scope: s})
 		} else {
 			r.expression(argument, s)
 		}
 	}
 	r.validateLocalCall(node, s)
 	if inferred != nil && !r.skipTypeChecks {
-		r.checkContextualObjectArguments(node, signature, inferred, origin, s)
+		if standardArrayCall {
+			r.arrayFromArguments(node, signature, s, inferred)
+			r.checkArrayFromCallback(node, signature, inferred, origin, s)
+		} else {
+			r.checkContextualObjectArguments(node, signature, inferred, origin, s)
+		}
 	}
 	if result, known := r.standardPromiseCall(node, s); known {
 		return result

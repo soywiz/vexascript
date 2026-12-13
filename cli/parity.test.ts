@@ -24,7 +24,9 @@ interface Fixture {
   files?: Record<string, string>;
   execute?: { file: string; expected: string };
   protocol?: "lsp" | "http";
-  capabilities?: string[];
+  capabilities?: string[] | "all";
+  observeServerEvents?: string[];
+  observeTimingMessages?: string[];
   updateFilesAfterResponse?: Record<number, ParitySetupFile[]>;
   workspaceConfiguration?: {
     value: Record<string, unknown>;
@@ -81,6 +83,7 @@ async function exchangeLsp(
   const messages = readLspMessages(child);
   const configuration = fixture.workspaceConfiguration;
   const capabilities = fixture.capabilities ?? [];
+  const observedMethods = new Set(fixture.observeServerEvents);
   const responses: string[] = [];
   function send(line: string): void {
     child.stdin.write("Content-Length: " + Buffer.byteLength(line) + "\r\n\r\n" + line);
@@ -94,11 +97,27 @@ async function exchangeLsp(
         : []
     );
     if (request.id === undefined && pending.size === 0) continue;
+    const seenEvents = new Set<string>();
     for (;;) {
       const message = await messages.next();
       assert.ok(!message.done, "LSP exited before responding to " + request.method);
       const response = message.value;
       if (response.method) {
+        if (response.method === "window/logMessage") {
+          const message = (response.params as { message?: string } | undefined)?.message;
+          if (message && fixture.observeTimingMessages?.some((prefix) => message.startsWith("[Timing] " + prefix))) {
+            responses.push(JSON.stringify({ method: response.method, message: message.replace(/\d+(?:\.\d+)?ms/g, "@TIME@ms") }));
+          }
+        }
+        if (observedMethods.has(response.method)) {
+          const event = JSON.stringify({ method: response.method, params: response.params });
+          // Request IDs belong to the sending server. A repeated refresh before
+          // the same response asks the client to perform the same work.
+          if (!seenEvents.has(event)) {
+            responses.push(event);
+            seenEvents.add(event);
+          }
+        }
         if (response.id !== undefined) {
           let reply: { result: unknown } | { error: { code: number; message: string } };
           if (response.method === "workspace/configuration" && configuration) {
@@ -118,17 +137,16 @@ async function exchangeLsp(
       if (response.id !== request.id) continue;
       assert.equal(response.jsonrpc, "2.0");
       if (request.method === "initialize") {
-        // Check the shared server identity without suppressing differences in
-        // the capability sets that each backend currently implements.
         const result = response.result as { serverInfo?: unknown; capabilities?: Record<string, unknown> };
         assert.equal(result.capabilities?.["documentSymbolProvider"], true);
-        const selected = Object.fromEntries(capabilities.map((name) => {
-          assert.ok(result.capabilities && Object.prototype.hasOwnProperty.call(result.capabilities, name), "Missing LSP capability " + name);
-          return [name, result.capabilities[name]];
-        }));
+        const selected = capabilities === "all" ? result.capabilities :
+          capabilities.length === 0 ? undefined : Object.fromEntries(capabilities.map((name) => {
+            assert.ok(result.capabilities && Object.prototype.hasOwnProperty.call(result.capabilities, name), "Missing LSP capability " + name);
+            return [name, result.capabilities[name]];
+          }));
         response.result = {
           serverInfo: result.serverInfo,
-          ...(capabilities.length > 0 ? { capabilities: selected } : {})
+          ...(selected ? { capabilities: selected } : {})
         };
       }
       const { jsonrpc: _version, ...payload } = response;

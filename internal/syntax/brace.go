@@ -8,6 +8,14 @@ func (p *parser) braceExpression(start lexer.Position) Node {
 	}
 	if p.startsBraceObject() {
 		if object := p.tryBraceObject(start); object != nil {
+			if !p.typeScript && !object.TrailingComma && len(object.Properties) == 1 {
+				if entry, ok := object.Properties[0].(*ObjectEntry); ok && entry.Shorthand {
+					return &Arrow{
+						Base: p.location(ArrowFunctionExpression, start), Parameters: []*Parameter{},
+						Body: entry.Value, ContextualObjectLiteral: object,
+					}
+				}
+			}
 			return object
 		}
 	}

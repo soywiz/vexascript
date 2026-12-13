@@ -1,4 +1,4 @@
 class Vec2(val x: number, val y: number)
 var View2.point: Vec2 {
-  get => Vec2(0, 0)
+  get => Vec2(x, y)
 }

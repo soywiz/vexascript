@@ -237,16 +237,8 @@ describe("enum semantic analysis", () => {
   });
 
 
-  it("contextually interprets ambiguous brace arguments as lambdas or object literals", () => {
-    const source = dedent`
-      interface Options { it: int }
-      declare function transform(fn: (value: int) => int): int
-      declare function consume(options: Options): int
-      let it = 4i
-      let doubled = transform({ it })
-      let incremented = transform({ value -> value + 1i })
-      let consumed = consume({ it })
-    `;
+  it("contextually interprets ambiguous brace arguments as lambdas or object literals", async () => {
+    const source = await readSemanticFixtureSource("distinguishes-contextual-brace-lambdas-from-shorthand-objects");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues()).toEqual([]);
   });

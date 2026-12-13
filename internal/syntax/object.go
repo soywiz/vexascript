@@ -4,7 +4,8 @@ import "github.com/soywiz/vexascript/internal/lexer"
 
 type Object struct {
 	Base
-	Properties []Node `json:"properties"`
+	Properties    []Node `json:"properties"`
+	TrailingComma bool   `json:"trailingComma,omitempty"`
 }
 
 type ObjectEntry struct {
@@ -35,14 +36,16 @@ type ObjectSpread struct {
 
 func (p *parser) object(start lexer.Position) *Object {
 	properties := make([]Node, 0)
+	trailingComma := false
 	for !p.take("}") {
 		properties = append(properties, p.objectProperty())
 		if !p.take(",") {
 			p.expect("}")
 			break
 		}
+		trailingComma = p.is("}")
 	}
-	return &Object{p.location(ObjectLiteral, start), properties}
+	return &Object{Base: p.location(ObjectLiteral, start), Properties: properties, TrailingComma: trailingComma}
 }
 
 func (p *parser) objectProperty() Node {

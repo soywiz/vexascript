@@ -708,13 +708,9 @@ describe("Analysis", () => {
     expect(visible).not.toContain("inner");
   });
 
-  describe("cross-file extension methods (externalDeclarations)", () => {
+  describe("cross-file extension methods (externalDeclarations)", async () => {
     const otherFileSource = "class Point(val x: number, val y: number)\n";
-    const mainSource = dedent`
-      fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
-      fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)
-      
-`;
+    const mainSource = await readSemanticFixtureSource("rejects-undeclared-extension-receiver-types");
 
     it("resolves the implicit receiver and members of an imported class", () => {
       const externalDeclarations = parseFile(tokenizeReader(otherFileSource)).body;
@@ -1959,9 +1955,7 @@ let bad = "Ada" satisfies number
     expect(symbolsOfVisibleSymbolsAt(validSource, 0, 45).get("value")?.valueType).toBe("int | string");
     expect(symbolsOfVisibleSymbolsAt(validSource, 0, 6).get("values")?.valueType).toBe("string[]");
 
-    const invalidSource = dedent`
-      const values = Array.from([1i, "two"], (value) => value.toFixed())
-    `;
+    const invalidSource = await readSemanticFixtureSource("rejects-invalid-members-of-array-from-mapper-values");
     const invalidAnalysis = new Analysis(parseFile(tokenizeReader(invalidSource)));
 
     expect(invalidAnalysis.getIssues().map((issue) => issue.message)).toContain(

@@ -297,12 +297,13 @@ type Call struct {
 
 type Arrow struct {
 	Base
-	Parameters        []*Parameter `json:"parameters"`
-	Async             bool         `json:"async,omitempty"`
-	Sync              bool         `json:"sync,omitempty"`
-	ReturnType        *Identifier  `json:"returnType,omitempty"`
-	Body              Node         `json:"body"`
-	ImplicitParameter bool         `json:"-"`
+	Parameters              []*Parameter `json:"parameters"`
+	Async                   bool         `json:"async,omitempty"`
+	Sync                    bool         `json:"sync,omitempty"`
+	ReturnType              *Identifier  `json:"returnType,omitempty"`
+	Body                    Node         `json:"body"`
+	ContextualObjectLiteral *Object      `json:"contextualObjectLiteral,omitempty"`
+	ImplicitParameter       bool         `json:"-"`
 }
 
 type Export struct {

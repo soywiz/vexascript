@@ -1,0 +1,341 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Options"
+      },
+      "members": [
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "it"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "transform"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "(value:int) => int"
+          },
+          "name": {
+            "kind": 8,
+            "name": "fn"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "fn"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 9,
+                  "explicitInt": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "returnType": {
+        "kind": 8,
+        "name": "int"
+      }
+    },
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "consume"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "Options"
+          },
+          "name": {
+            "kind": 8,
+            "name": "options"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "options"
+              },
+              "property": {
+                "kind": 8,
+                "name": "it"
+              },
+              "computed": false
+            }
+          }
+        ]
+      },
+      "returnType": {
+        "kind": 8,
+        "name": "int"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "it"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 4,
+        "explicitInt": true
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "functionArgument"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "transform"
+        },
+        "args": [
+          {
+            "kind": 28,
+            "parameters": [
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "it"
+                }
+              }
+            ],
+            "body": {
+              "kind": 8,
+              "name": "it"
+            },
+            "contextualObjectLiteral": {
+              "kind": 40,
+              "properties": [
+                {
+                  "kind": 38,
+                  "key": {
+                    "kind": 8,
+                    "name": "it"
+                  },
+                  "value": {
+                    "kind": 8,
+                    "name": "it"
+                  },
+                  "shorthand": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "objectArgument"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "consume"
+        },
+        "args": [
+          {
+            "kind": 28,
+            "parameters": [
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "it"
+                }
+              }
+            ],
+            "body": {
+              "kind": 8,
+              "name": "it"
+            },
+            "contextualObjectLiteral": {
+              "kind": 40,
+              "properties": [
+                {
+                  "kind": 38,
+                  "key": {
+                    "kind": 8,
+                    "name": "it"
+                  },
+                  "value": {
+                    "kind": 8,
+                    "name": "it"
+                  },
+                  "shorthand": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "standalone"
+      },
+      "initializer": {
+        "kind": 28,
+        "parameters": [],
+        "body": {
+          "kind": 8,
+          "name": "it"
+        },
+        "contextualObjectLiteral": {
+          "kind": 40,
+          "properties": [
+            {
+              "kind": 38,
+              "key": {
+                "kind": 8,
+                "name": "it"
+              },
+              "value": {
+                "kind": 8,
+                "name": "it"
+              },
+              "shorthand": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "forceObject"
+      },
+      "initializer": {
+        "kind": 40,
+        "properties": [
+          {
+            "kind": 38,
+            "key": {
+              "kind": 8,
+              "name": "it"
+            },
+            "value": {
+              "kind": 8,
+              "name": "it"
+            },
+            "shorthand": true
+          }
+        ],
+        "trailingComma": true
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "functionArgument"
+          },
+          {
+            "kind": 8,
+            "name": "objectArgument"
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "standalone"
+            },
+            "property": {
+              "kind": 8,
+              "name": "it"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "forceObject"
+            },
+            "property": {
+              "kind": 8,
+              "name": "it"
+            },
+            "computed": false
+          }
+        ]
+      }
+    }
+  ]
+}

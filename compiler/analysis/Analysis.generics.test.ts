@@ -648,13 +648,8 @@ describe("Analysis", () => {
     expect(symbolsOfVisibleSymbolsAt(source, 3, 6).get("value")?.valueType).toBe("string");
   });
 
-  it("validates inferred generic class constraints for constructor calls", () => {
-    const source = dedent`
-      class Entity(val id: int)
-      class Box<T extends Entity>(val value: T)
-      val valid = Box(Entity(1))
-      val invalid = Box("nope")
-    `;
+  it("validates inferred generic class constraints for constructor calls", async () => {
+    const source = await readSemanticFixtureSource("validates-inferred-generic-class-constraints-for-constructor-calls");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -798,13 +793,8 @@ describe("Analysis", () => {
     ).toBe(false);
   });
 
-  it("resolves lambda parameters inside lambda scope", () => {
-    const source = dedent`
-      declare function apply(fn): int
-      let x = apply((a, b, c) => a + b + c)
-      let y = apply(function(a: int, b: int, c: int) { return a + b + c })
-      let z = apply(callable { a, b, c -> a + b + c })
-    `;
+  it("resolves lambda parameters inside lambda scope", async () => {
+    const source = await readSemanticFixtureSource("resolves-lambda-parameters-inside-lambda-scope");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

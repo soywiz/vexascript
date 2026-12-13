@@ -36,6 +36,12 @@ func (s *server) handleClientResponse(message []byte) error {
 				Parameters *bool
 				Types      *bool
 			}
+			Lsp struct {
+				Timings struct {
+					Enabled     bool
+					CacheEvents struct{ Enabled bool }
+				}
+			}
 			ReferenceCodeLens struct {
 				Enabled bool
 			}
@@ -49,6 +55,8 @@ func (s *server) handleClientResponse(message []byte) error {
 		return nil
 	}
 	config := response.Result[0]
+	s.timings = config.Lsp.Timings.Enabled
+	s.timingCacheEvents = s.timings && config.Lsp.Timings.CacheEvents.Enabled
 	parameters := config.InlayHints.Parameters == nil || *config.InlayHints.Parameters
 	types := config.InlayHints.Types == nil || *config.InlayHints.Types
 	if parameters != s.inlayParameters || types != s.inlayTypes {
@@ -65,14 +73,13 @@ func (s *server) handleClientResponse(message []byte) error {
 }
 
 func (s *server) refreshDocuments() error {
+	clear(s.artifacts)
 	for _, uri := range s.documentURIs {
 		doc := s.docs[uri]
 		updated := editor.OpenWithImports(uri, doc.Source, s.openProgram)
-		if err := s.updateOpenDocument(uri, openDocument{updated, doc.version}); err != nil {
-			return err
-		}
+		s.docs[uri] = openDocument{updated, doc.version}
 	}
-	return nil
+	return s.sendClientRequest("workspace/diagnostic/refresh", nil)
 }
 
 func resolveCodeAction(params json.RawMessage) json.RawMessage {

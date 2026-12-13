@@ -294,6 +294,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return wrap(operator+value, 14, parent)
 	case *syntax.Arrow:
+		if n.ContextualObjectLiteral != nil && e.types[n] == "object" {
+			return e.expression(n.ContextualObjectLiteral, parent)
+		}
 		parameters := e.parameters(n.Parameters)
 		if receiverNames, exists := e.receiverParameters[n]; exists {
 			parameters = strings.Join(receiverNames, ", ")

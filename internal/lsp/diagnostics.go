@@ -100,7 +100,3 @@ func (s *server) workspaceDiagnostics() workspaceDiagnosticReport {
 	}
 	return report
 }
-
-func (s *server) publish(uri string, doc *editor.Document) error {
-	return s.send("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": s.documentDiagnostics(doc)})
-}

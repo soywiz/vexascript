@@ -30,6 +30,7 @@ type Options struct {
 }
 
 type Binding struct {
+	unresolvedType   bool
 	Name             *syntax.Identifier
 	Declaration      syntax.Node
 	Type             string
@@ -459,7 +460,10 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
 			s.declaredTypeParameters = node.TypeParameters
-			r.reportUnknownTypes(node.ReceiverType, s)
+			if r.reportUnknownTypes(node.ReceiverType, s) {
+				receiver := s.names["this"]
+				receiver.unresolvedType, receiver.Type = true, "unknown"
+			}
 			if len(node.ReceiverTypeArguments) != 0 {
 				arguments := make([]string, len(node.ReceiverTypeArguments))
 				for i, argument := range node.ReceiverTypeArguments {
@@ -614,19 +618,18 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 	local.returns = returnContract{}
 	local.control = controlFlowContext{}
 	local.declaredTypeParameters = types
+	var unresolved map[*syntax.Parameter]bool
 	if !r.skipTypeChecks {
 		r.reportUnknownTypes(result, local)
-		// The TypeScript checker resolves parameter types while building callable
-		// signatures in addition to visiting their declarations.
-		passes := 2
-		if requireAnnotation {
-			passes = 3
-		}
-		for range passes {
-			for _, parameter := range parameters {
-				if identifier, ok := parameter.Name.(*syntax.Identifier); !ok || identifier.Name != "this" {
-					r.reportUnknownTypes(parameter.TypeAnnotation, local)
+		for _, parameter := range parameters {
+			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == "this" {
+				continue
+			}
+			if r.reportUnknownTypes(parameter.TypeAnnotation, local) {
+				if unresolved == nil {
+					unresolved = make(map[*syntax.Parameter]bool)
 				}
+				unresolved[parameter] = true
 			}
 		}
 	}
@@ -644,7 +647,15 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 				r.addIssue(parameter.TypeAnnotation, "MYL2000", "Rest parameter '%s' must have an array type", identifier.Name)
 			}
 		}
+		if unresolved[parameter] {
+			parameterType = "unknown"
+		}
 		r.bindPattern(parameter.Name, parameter, local, "parameter", parameterType)
+		if unresolved[parameter] {
+			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
+				r.Bindings[name].unresolvedType = true
+			}
+		}
 	}
 	return local
 }
@@ -812,7 +823,10 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		r.functionValueBody(node, s, callableContextFor(expected))
 	case *syntax.Arrow:
 		context := callableContextFor(expected)
-		if context.receiver == "" {
+		if node.ContextualObjectLiteral != nil && expected.scope != nil && !context.callable {
+			valueType = r.expressionInContext(node.ContextualObjectLiteral, s, false, expected)
+			r.typeMembers[node] = r.typeMembers[node.ContextualObjectLiteral]
+		} else if context.receiver == "" {
 			r.arrowBody(node, s, context)
 		} else {
 			r.receiverLambda(node, context.receiver, "lambda", len(context.parameters) != 0, s, context)

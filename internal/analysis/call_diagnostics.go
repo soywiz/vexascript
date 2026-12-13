@@ -81,6 +81,40 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 	r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
 }
 
+func (r *Result) checkArrayFromCallback(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {
+	if len(call.Args) < 2 || len(signature.parameters) < 2 {
+		return
+	}
+	argument := call.Args[1]
+	parameter := signature.parameters[1]
+	actual := r.inferenceType(argument, caller)
+	source, callable := callableValueSignature(actual)
+	if !callable {
+		return
+	}
+	local := origin.child()
+	local.arguments = make(map[string]typeMember, len(inferred))
+	for name, value := range inferred {
+		if value.scope != nil {
+			local.arguments[name] = value
+		}
+	}
+	expected := typeMember{name: parameter.TypeAnnotation.Name, scope: local}
+	if compatible, checked := r.callableAssignments(actual, expected); !checked || compatible {
+		return
+	}
+	target, _ := callableValueSignature(expected)
+	for index := range min(len(source.parameters), len(target.parameters)) {
+		source.parameters[index].Name = target.parameters[index].Name
+	}
+	actualLabel := contractMember{method: true, parameters: source.parameters,
+		typeRef: typeMember{name: source.returnType.Name, scope: actual.scope}}.label()
+	expectedLabel := callableAssignmentLabel(expected)
+	r.addIssue(argument, "MYL2008", "Argument 2 of type '%s' is not assignable to parameter '%s' of type '%s'",
+		actualLabel, parameterDisplayName(parameter), expectedLabel)
+	r.nestedTypeMismatch(argument, actualLabel, expectedLabel)
+}
+
 func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {
 	if len(call.TypeArguments) == len(signature.typeParameters) {
 		return

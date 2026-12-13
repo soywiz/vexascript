@@ -164,20 +164,12 @@ func (r *Result) promiseExecutorResolution(executor syntax.Node, explicit []*syn
 
 func (r *Result) validatePromiseResolutions(calls []*syntax.Call, explicit []*syntax.Identifier, scope *scope, inferred string) {
 	parameter := &syntax.Parameter{Name: &syntax.Identifier{Name: "arg1"}}
-	passes := 1
 	if len(explicit) > 0 {
 		parameter.TypeAnnotation = explicit[0]
 	} else if inferred != "" {
-		// Inference checks the callback first, and then checks it again with
-		// the result of the executor's resolve calls as its contextual type.
-		passes = 2
+		parameter.TypeAnnotation = &syntax.Identifier{Name: inferred}
 	}
-	for pass := range passes {
-		if pass == 1 {
-			parameter.TypeAnnotation = &syntax.Identifier{Name: inferred}
-		}
-		for _, call := range calls {
-			r.validateCallArguments(call.Args, call.Callee.(*syntax.Identifier), []*syntax.Parameter{parameter}, scope, scope)
-		}
+	for _, call := range calls {
+		r.validateCallArguments(call.Args, call.Callee.(*syntax.Identifier), []*syntax.Parameter{parameter}, scope, scope)
 	}
 }

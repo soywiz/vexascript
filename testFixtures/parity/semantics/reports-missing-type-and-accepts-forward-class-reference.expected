@@ -8,15 +8,5 @@
     "message": "Unknown type 'MissingType'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
     "line": 5,
     "column": 11
-  },
-  {
-    "message": "Unknown type 'MissingType'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
-    "line": 5,
-    "column": 11
-  },
-  {
-    "message": "Unknown type 'MissingType'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
-    "line": 5,
-    "column": 11
   }
 ]

@@ -311,7 +311,17 @@ func (p *parser) callArguments() []Node {
 			value := p.expression(1)
 			args = append(args, &NamedArgument{p.location(NamedArgumentKind, start), name, value})
 		} else {
-			args = append(args, p.listElement())
+			bareBrace := p.is("{")
+			argument := p.listElement()
+			if lambda, ok := argument.(*Arrow); bareBrace && ok && lambda.ContextualObjectLiteral != nil {
+				start := lambda.Range.Start
+				base := Base{Kind: IdentifierKind, Range: lexer.Range{Start: start, End: start}}
+				lambda.Parameters = []*Parameter{{
+					Base: Base{Kind: FunctionParameter, Range: base.Range}, Name: &Identifier{Base: base, Name: "it"},
+				}}
+				lambda.ImplicitParameter = true
+			}
+			args = append(args, argument)
 		}
 		if !p.take(",") {
 			p.expect(")")

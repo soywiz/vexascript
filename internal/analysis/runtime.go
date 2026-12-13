@@ -127,6 +127,95 @@ func registerStandardNamespaces(globals *scope) {
 	}
 }
 
+var standardArrayFrom = sync.OnceValue(func() [2]*syntax.InterfaceMethod {
+	var methods [2]*syntax.InterfaceMethod
+	for _, fragment := range strings.Split(vexascript.ECMAScriptDeclarations, "\ninterface ArrayConstructor {")[1:] {
+		body, _, found := strings.Cut(fragment, "\n}")
+		if !found {
+			continue
+		}
+		for line := range strings.SplitSeq(body, "\n") {
+			declaration := strings.TrimSpace(line)
+			if !strings.HasPrefix(declaration, "from<") {
+				continue
+			}
+			program, err := syntax.Parse("interface ArrayConstructor { "+declaration+" }", lexer.Options{TypeScript: true})
+			if err != nil || len(program.Body) == 0 {
+				continue
+			}
+			members := program.Body[0].(*syntax.Interface).Members
+			if len(members) == 1 {
+				if method, ok := members[0].(*syntax.InterfaceMethod); ok {
+					if len(method.Parameters) == 1 {
+						methods[0] = method
+					} else {
+						methods[1] = method
+					}
+				}
+			}
+		}
+	}
+	return methods
+})
+
+func (r *Result) arrayFromSignature(call *syntax.Call) (genericSignature, bool) {
+	member, ok := call.Callee.(*syntax.Member)
+	if !ok || member.Computed {
+		return genericSignature{}, false
+	}
+	name, property := member.Property.(*syntax.Identifier)
+	receiver, object := member.Object.(*syntax.Identifier)
+	if !property || !object || name.Name != "from" || r.Bindings[receiver] != standardGlobals().names["Array"] {
+		return genericSignature{}, false
+	}
+	index := 0
+	if len(call.Args) > 1 {
+		index = 1
+	}
+	if method := standardArrayFrom()[index]; method != nil {
+		return genericSignatureOf(method), true
+	}
+	return genericSignature{}, false
+}
+
+func (r *Result) arrayFromArguments(call *syntax.Call, signature genericSignature, origin *scope, arguments map[string]typeMember) {
+	if len(call.Args) == 0 || len(signature.typeParameters) == 0 {
+		return
+	}
+	name := signature.typeParameters[0].Name.Name
+	if arguments[name].scope == nil {
+		if element := r.arrayFromElement(call.Args[0], origin); element != "" {
+			arguments[name] = typeMember{name: element, scope: origin}
+		}
+	}
+	if len(call.Args) > 1 && len(signature.typeParameters) > 1 {
+		mapper := r.inferenceType(call.Args[1], origin)
+		if callback, known := callableValueSignature(mapper); known {
+			result := callback.returnType.Name
+			if result != "unknown" && result != "any" {
+				name := signature.typeParameters[1].Name.Name
+				inferCallArgument(name, typeMember{name: result, scope: mapper.scope}, arguments)
+			}
+		}
+	}
+}
+
+func (r *Result) arrayFromElement(input syntax.Node, origin *scope) string {
+	value := r.inferenceType(input, origin)
+	element, _, _ := arrayType(value.name)
+	if array, literal := input.(*syntax.Array); literal && len(array.Elements) > 0 {
+		names := make([]string, 0, len(array.Elements))
+		for _, child := range array.Elements {
+			if _, spread := child.(*syntax.Spread); spread {
+				return element
+			}
+			names = append(names, r.Types[child])
+		}
+		element = joinedTypeUnion(names)
+	}
+	return element
+}
+
 var standardTypeNames = sync.OnceValue(func() map[string]bool {
 	return declarationTypeNames(vexascript.ECMAScriptDeclarations, vexascript.RuntimeDeclarations)
 })

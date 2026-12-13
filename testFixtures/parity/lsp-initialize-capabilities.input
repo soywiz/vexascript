@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"enableReferenceCodeLens":true}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"shutdown","id":2}
+{"jsonrpc":"2.0","method":"exit"}

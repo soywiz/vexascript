@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'id' of type 'int'",
+    "line": 2,
+    "column": 23
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 2,
+    "column": 23
+  },
+  {
+    "message": "Type argument 'string' does not satisfy constraint 'Entity' for type parameter 'T'",
+    "line": 3,
+    "column": 14
+  }
+]

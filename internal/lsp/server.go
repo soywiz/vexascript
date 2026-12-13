@@ -6,8 +6,8 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
+	"time"
 
 	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/editor"
@@ -26,6 +26,9 @@ type server struct {
 	inlayTypes        bool
 	nextRequest       uint64
 	configurationID   uint64
+	timings           bool
+	timingCacheEvents bool
+	artifacts         map[string]*documentArtifacts
 }
 
 type openDocument struct {
@@ -89,6 +92,9 @@ func (s *server) send(method string, params any) error {
 }
 
 func (s *server) notify(request jsonrpc.Request) error {
+	if s.timings {
+		defer s.logOperationTiming(request.Method, time.Now())
+	}
 	if s.shutdown {
 		return nil
 	}
@@ -98,10 +104,7 @@ func (s *server) notify(request jsonrpc.Request) error {
 	case "workspace/didChangeConfiguration":
 		return s.requestConfiguration()
 	case "workspace/didChangeWatchedFiles":
-		if err := s.refreshDocuments(); err != nil {
-			return err
-		}
-		return s.sendClientRequest("workspace/diagnostic/refresh", nil)
+		return s.refreshDocuments()
 	}
 
 	var params struct {
@@ -137,8 +140,9 @@ func (s *server) notify(request jsonrpc.Request) error {
 		}
 	case "textDocument/didClose":
 		delete(s.docs, uri)
+		clear(s.artifacts)
 		s.documentURIs = slices.DeleteFunc(s.documentURIs, func(openURI string) bool { return openURI == uri })
-		return s.publish(uri, nil)
+		return s.sendClientRequest("workspace/diagnostic/refresh", nil)
 	}
 	return nil
 }
@@ -153,18 +157,22 @@ func (s *server) openProgram(path string) (*syntax.Program, bool) {
 
 func (s *server) updateOpenDocument(uri string, doc openDocument) error {
 	s.docs[uri] = doc
-	if err := s.publish(uri, doc.Document); err != nil {
+	clear(s.artifacts)
+	if err := s.sendClientRequest("workspace/diagnostic/refresh", nil); err != nil {
 		return err
 	}
 	return s.send("vexa/autoAwaitDecorations/refresh", map[string]any{"uri": uri, "version": doc.version})
 }
 
 func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
+	started := time.Now()
 	var params struct {
 		RootURI               string
 		RootPath              string
 		WorkspaceFolders      []textDocument
 		InitializationOptions struct {
+			EnableLspTimings           bool
+			EnableLspTimingCacheEvents bool
 			EnableReferenceCodeLens    bool
 			EnableInlayHintsParameters *bool
 			EnableInlayHintsTypes      *bool
@@ -185,6 +193,10 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 			s.roots = []string{params.RootPath}
 		}
 	}
+
+	s.timings = params.InitializationOptions.EnableLspTimings
+	s.timingCacheEvents = s.timings && params.InitializationOptions.EnableLspTimingCacheEvents
+	defer s.logOperationTiming("initialize", started)
 
 	s.referenceCodeLens = params.InitializationOptions.EnableReferenceCodeLens
 	s.inlayParameters = params.InitializationOptions.EnableInlayHintsParameters == nil ||
@@ -233,6 +245,9 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 }
 
 func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
+	if s.timings {
+		defer s.logOperationTiming(request.Method, time.Now())
+	}
 	if s.shutdown {
 		return request.Fail(-32600, "Server has shut down")
 	}
@@ -322,9 +337,9 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		}
 		return request.Reply(open.ReferenceCodeLenses())
 	case "textDocument/semanticTokens/full":
-		return request.Reply(open.SemanticTokens(nil))
+		return request.Reply(s.semanticTokens(params.TextDocument.URI, open, nil))
 	case "textDocument/semanticTokens/range":
-		return request.Reply(open.SemanticTokens(&params.Range))
+		return request.Reply(s.semanticTokens(params.TextDocument.URI, open, &params.Range))
 	case "textDocument/inlayHint":
 		return request.Reply(open.InlayHints(params.Range, s.inlayTypes, s.inlayParameters))
 	case "textDocument/rangeFormatting":
@@ -344,11 +359,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/implementation":
 		return request.Reply(s.workspace().Implementations(open.Document, params.Position))
 	case "textDocument/diagnostic":
-		report := documentDiagnosticReport{Kind: "full", Items: s.documentDiagnostics(open.Document)}
-		if open.Document != nil {
-			report.ResultID = strconv.Itoa(open.version)
-		}
-		return request.Reply(report)
+		return request.Reply(s.documentReport(params.TextDocument.URI, open))
 	case "textDocument/documentHighlight":
 		return request.Reply(documentHighlights(open.Document, params.Position))
 	case "textDocument/completion":

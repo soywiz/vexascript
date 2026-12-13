@@ -63,6 +63,13 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 	if r.skipTypeChecks {
 		return false
 	}
+	if receiver == "unknown" {
+		if source, ok := expression.Object.(*syntax.Identifier); ok {
+			if binding := r.Bindings[source]; binding != nil && binding.unresolvedType {
+				return true
+			}
+		}
+	}
 	base, _ := typeReference(receiver)
 	class := r.classes[base].Declaration
 	if receiver == "unknown" || property.Name != "constructor" && class != nil && class.ExtendsType == nil &&

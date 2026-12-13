@@ -1,0 +1,32 @@
+[
+  {
+    "message": "Parameter 'fn' must declare an explicit type annotation",
+    "line": 0,
+    "column": 23
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 1,
+    "column": 29
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 1,
+    "column": 33
+  },
+  {
+    "message": "Undefined variable 'callable'",
+    "line": 3,
+    "column": 14
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 3,
+    "column": 38
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 3,
+    "column": 42
+  }
+]

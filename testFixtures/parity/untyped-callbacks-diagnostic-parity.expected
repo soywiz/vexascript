@@ -1,0 +1,19 @@
+@WORK@/arrows.vx:1:24 - error MYL2023: Parameter 'fn' must declare an explicit type annotation
+1 declare function apply(fn): int
+                         ~~
+@WORK@/arrows.vx:2:30 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+2 let x = apply((a, b, c) => a + b + c)
+                               ~
+@WORK@/arrows.vx:2:34 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+2 let x = apply((a, b, c) => a + b + c)
+                                   ~
+@WORK@/arrows.vx:4:15 - error MYL2001: Undefined variable 'callable'
+4 let z = apply(callable { a, b, c -> a + b + c })
+                ~~~~~~~~
+@WORK@/arrows.vx:4:39 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+4 let z = apply(callable { a, b, c -> a + b + c })
+                                        ~
+@WORK@/arrows.vx:4:43 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+4 let z = apply(callable { a, b, c -> a + b + c })
+                                            ~
+Compilation failed for @WORK@/arrows.vx

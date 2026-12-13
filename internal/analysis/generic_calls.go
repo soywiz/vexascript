@@ -48,6 +48,10 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 		arguments[parameter.Name.Name] = argument
 	}
 	indexedReceiver, projected := indexedType(signature.returnType.Name)
+	_, standardArrayCall := r.arrayFromSignature(call)
+	if standardArrayCall {
+		r.arrayFromArguments(call, signature, caller, arguments)
+	}
 	for i, arg := range call.Args {
 		parameter := callParameter(signature.parameters, arg, i)
 		if parameter != nil && parameter.TypeAnnotation != nil {

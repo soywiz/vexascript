@@ -70,6 +70,9 @@
     {"source": "import-navigation", "destination": "."},
     {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}
   ]},
+  {"name": "lsp-timings", "args": ["lsp", "--stdio"], "input": "lsp-timings.input", "protocol": "lsp", "observeTimingMessages": ["initialize self", "textDocument/diagnostic cache", "textDocument/semanticTokens/full cache", "textDocument/hover self"], "setup": []},
+  {"name": "lsp-diagnostic-notifications", "args": ["lsp", "--stdio"], "input": "lsp-diagnostic-notifications.input", "protocol": "lsp", "observeServerEvents": ["window/logMessage", "workspace/diagnostic/refresh", "vexa/autoAwaitDecorations/refresh"], "setup": []},
+  {"name": "lsp-initialize-capabilities", "args": ["lsp", "--stdio"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": []},
   {"name": "lsp-unary-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-unary-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "unary-operators/valid.vx", "destination": "valid.vx"}]},
   {"name": "lsp-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "operator-navigation", "destination": "."}]},
   {"name": "lsp-editor-hover", "args": ["lsp", "--stdio"], "input": "lsp-editor-hover.input", "protocol": "lsp", "setup": [
@@ -248,6 +251,24 @@
   {"name": "class-signature-diagnostic", "args": ["bundle", "signature.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "semantics/reports-class-method-signatures-without-body-as-semantic-errors.input", "destination": "signature.vx"}
   ], "exitCode": 1},
+  {"name": "generic-constructor-diagnostic-parity", "args": ["build", "constructor.vx", "--out", "constructor.js"], "setup": [{"source": "semantics/validates-inferred-generic-class-constraints-for-constructor-calls.input", "destination": "constructor.vx"}], "exitCode": 1},
+  {"name": "untyped-callbacks-diagnostic-parity", "args": ["build", "arrows.vx", "--out", "arrows.js"], "setup": [{"source": "semantics/resolves-lambda-parameters-inside-lambda-scope.input", "destination": "arrows.vx"}], "exitCode": 1},
+  {"name": "extension-receiver-diagnostic-parity", "args": ["build", "accessor.vx", "--out", "accessor.js"], "setup": [{"source": "semantics/reports-unknown-receiver-types-on-extension-property-declarations.input", "destination": "accessor.vx"}], "exitCode": 1},
+  {"name": "array-from-mappers-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "array-from-mappers.input", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "array-from-mappers-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-from-mappers-bundle.run.expected"}},
+  {"name": "array-from-mappers-error", "args": ["build", "invalid-mapper.vx", "--out", "invalid-mapper.js"], "setup": [
+    {"source": "semantics/rejects-invalid-members-of-array-from-mapper-values.input", "destination": "invalid-mapper.vx"}
+  ], "exitCode": 1},
+  {"name": "invalid-extension-receivers-error", "args": ["build", "invalid-extension.vx", "--out", "invalid-extension.js"], "setup": [
+    {"source": "semantics/rejects-undeclared-extension-receiver-types.input", "destination": "invalid-extension.vx"}
+  ], "exitCode": 1},
+  {"name": "contextual-braces-ast", "args": ["ast", "valid.vx"], "setup": [
+    {"source": "contextual-braces.input", "destination": "valid.vx"}
+  ]},
+  {"name": "contextual-braces-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "contextual-braces.input", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "contextual-braces-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-braces-bundle.run.expected"}},
   {"name": "receiver-function-contexts-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "receiver-function-contexts.input", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "receiver-function-contexts-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "receiver-function-contexts-bundle.run.expected"}},

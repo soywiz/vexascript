@@ -1,0 +1,4 @@
+class Entity(val id: int)
+class Box<T extends Entity>(val value: T)
+val valid = Box(Entity(1))
+val invalid = Box("nope")

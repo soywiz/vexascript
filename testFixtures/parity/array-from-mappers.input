@@ -1,0 +1,3 @@
+val values = Array.from([1i, "two"], (value) => value.toString())
+val squares: number[] = Array.from([2i, 3i], (value, index) => value * value + index)
+console.log(values.join(","), squares.join(","))
