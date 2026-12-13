@@ -1,0 +1,2 @@
+export function describe(value: int): string { return `int:${value}` }
+export function describe(value: string): string { return `string:${value}` }

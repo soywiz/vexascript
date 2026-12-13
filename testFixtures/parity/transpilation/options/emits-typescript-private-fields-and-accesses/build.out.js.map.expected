@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.ts"],"sourcesContent":["class Counter {\n  #value = 1\n  read(): number { return this.#value }\n}\nconst counter = Counter()\ncounter.read()"],"names":[],"mappings":"AAAA;AACA;AACA;AACA;AAAA;AAAA;AACA;AACA"}

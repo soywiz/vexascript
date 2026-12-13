@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -144,8 +145,16 @@ func classAssignable(from string, source *scope, to string, target *scope) bool 
 	if left == nil {
 		return false
 	}
-	right, _ := target.classType(to)
-	return right != nil && len(right.TypeParameters) == 0 && classExtends(left, origin, right)
+	targetBase, arguments := typeReference(to)
+	right, _ := target.classType(targetBase)
+	if right == nil {
+		return false
+	}
+	if len(arguments) == 0 {
+		return len(right.TypeParameters) == 0 && classExtends(left, origin, right)
+	}
+	return left == right && len(arguments) == len(right.TypeParameters) &&
+		!slices.ContainsFunc(arguments, func(argument string) bool { return argument != "any" })
 }
 
 func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool {

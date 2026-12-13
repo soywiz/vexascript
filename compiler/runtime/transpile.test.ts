@@ -71,8 +71,8 @@ describe("transpile", () => {
     expect(events.every((event) => event.elapsedMs >= 0)).toBe(true);
   });
 
-  it("can emit valid TypeScript while retaining semantic diagnostics only when type checking is enabled", () => {
-    const source = "const value: MissingType = 1; console.log(value)";
+  it("can emit valid TypeScript while retaining semantic diagnostics only when type checking is enabled", async () => {
+    const source = await readParitySource("transpilation/options/can-emit-valid-typescript-while-retaining-semantic-diagnostics-only-when-type-/input.ts");
 
     const checked = transpile(source, {
       sourceFilePath: "/tmp/demo.ts",
@@ -91,9 +91,9 @@ describe("transpile", () => {
     expect(transpileOnly.code).toContain("console.log(value);");
   });
 
-  it("keeps an asserted object literal parenthesized in a concise arrow body", () => {
+  it("keeps an asserted object literal parenthesized in a concise arrow body", async () => {
     const result = transpile(
-      'const values = [1].map((value) => ({ kind: "item", value } as const))',
+      await readParitySource("transpilation/options/keeps-an-asserted-object-literal-parenthesized-in-a-concise-arrow-body/input.ts"),
       {
         sourceFilePath: "/tmp/demo.ts",
         emitSourceMap: false,
@@ -105,8 +105,8 @@ describe("transpile", () => {
     expect(result.code).toContain('(value) => ({kind: "item", value})');
   });
 
-  it("returns a source map for successful transpilation", () => {
-    const source = "let value = 1\nlet doubled = value * 2";
+  it("returns a source map for successful transpilation", async () => {
+    const source = await readParitySource("transpilation/options/returns-a-source-map-for-successful-transpilation/input.vx");
     const result = transpile(source, {
       sourceFilePath: "/tmp/demo.vx",
       outputFilePath: "/tmp/demo.js"
@@ -166,8 +166,8 @@ describe("transpile", () => {
     expect(result.code).toContain("for (let a = 0; a < 10; a++) console.log(a)");
   });
 
-  it("supports conservative target mode without lowering optimizations", () => {
-    const source = "for (a of 0 ..< 3) console.log(a)";
+  it("supports conservative target mode without lowering optimizations", async () => {
+    const source = await readParitySource("transpilation/options/supports-conservative-target-mode-without-lowering-optimizations/input.vx");
 
     const conservative = transpile(source, { target: "conservative" });
     const optimized = transpile(source, { target: "optimized" });
@@ -231,8 +231,8 @@ describe("transpile", () => {
     expect(result.code).toContain('let msg = "" + x + ", " + y + "";');
   });
 
-  it("requires braces for template interpolation in TypeScript files", () => {
-    const source = "const name = 'world'\nconst shorthand = `hello $name`\nconst standard = `hello ${name}`";
+  it("requires braces for template interpolation in TypeScript files", async () => {
+    const source = await readParitySource("transpilation/options/requires-braces-for-template-interpolation-in-typescript-files/input.ts");
 
     const result = transpile(source, { sourceFilePath: "input.ts" });
 
@@ -241,8 +241,8 @@ describe("transpile", () => {
     expect(result.code).toContain('const standard = "hello " + name + "";');
   });
 
-  it("preserves class-call instantiation when preserving source line offsets", () => {
-    const source = "class Point(val x: number)\n\nlet point = Point(1)";
+  it("preserves class-call instantiation when preserving source line offsets", async () => {
+    const source = await readParitySource("transpilation/options/preserves-class-call-instantiation-when-preserving-source-line-offsets/input.vx");
 
     const result = transpile(source, { preserveSourceLineOffsets: true });
 
@@ -252,7 +252,7 @@ describe("transpile", () => {
 
   it("emits constructor-only DOM globals with new when they are called", async () => {
     const dom = await ensureDomProgram();
-    const result = transpile('const sound = Audio("sound.mp3")', {
+    const result = transpile(await readParitySource("transpilation/options/emits-constructor-only-dom-globals-with-new-when-they-are-called/input.vx"), {
       ambientDeclarations: dom.body
     });
 
@@ -269,15 +269,8 @@ describe("transpile", () => {
     expect(result.code).toContain("const flag = Boolean(0);");
   });
 
-  it("emits TypeScript private fields and accesses", () => {
-    const source = [
-      "class Counter {",
-      "  #value = 1",
-      "  read(): number { return this.#value }",
-      "}",
-      "const counter = Counter()",
-      "counter.read()"
-    ].join("\n");
+  it("emits TypeScript private fields and accesses", async () => {
+    const source = await readParitySource("transpilation/options/emits-typescript-private-fields-and-accesses/input.ts");
 
     const result = transpile(source, { target: "conservative", parserOptions: { language: "typescript" } });
 
@@ -286,8 +279,8 @@ describe("transpile", () => {
     expect(result.code).toContain("return this.#value;");
   });
 
-  it("accepts globalThis assertions with intersection object types", () => {
-    const source = "const host = globalThis as typeof globalThis & { document?: { createElement(tagName: string): string } }";
+  it("accepts globalThis assertions with intersection object types", async () => {
+    const source = await readParitySource("transpilation/options/accepts-globalthis-assertions-with-intersection-object-types/input.ts");
 
     const result = transpile(source, {
       target: "conservative",
@@ -298,24 +291,8 @@ describe("transpile", () => {
     expect(result.code).toContain("const host = globalThis;");
   });
 
-  it("maps emitted lines to original source lines when declarations are omitted", () => {
-    const source = [
-      "declare class Console {",
-      "  log(a: number)",
-      "}",
-      "",
-      "declare var console: Console",
-      "",
-      "console.log(42)",
-      "",
-      "declare class Error",
-      "",
-      "try {",
-      "  throw new Error();",
-      "} catch (e) {",
-      "  console.log(e);",
-      "}"
-    ].join("\n");
+  it("maps emitted lines to original source lines when declarations are omitted", async () => {
+    const source = await readParitySource("transpilation/options/maps-emitted-lines-to-original-source-lines-when-declarations-are-omitted/input.vx");
 
     const result = transpile(source, {
       sourceFilePath: "/tmp/sample.vx",
@@ -335,24 +312,8 @@ describe("transpile", () => {
     expect(mappedSourceLines[throwLine]).toBe(11); // throw new Error() source line (0-based)
   });
 
-  it("can preserve source line offsets in emitted runtime code", () => {
-    const source = [
-      "declare class Console {",
-      "  log(a: number)",
-      "}",
-      "",
-      "declare var console: Console",
-      "",
-      "declare class Error",
-      "",
-      "console.log(42)",
-      "",
-      "try {",
-      "  throw new Error();",
-      "} catch (e) {",
-      "  console.log(e)",
-      "}"
-    ].join("\n");
+  it("can preserve source line offsets in emitted runtime code", async () => {
+    const source = await readParitySource("transpilation/options/can-preserve-source-line-offsets-in-emitted-runtime-code/input.vx");
 
     const result = transpile(source, {
       target: "conservative",
@@ -470,9 +431,7 @@ describe("transpile", () => {
   });
 
   it("does not detach overloaded native-style methods while checking sync auto-await", async () => {
-    const source = `sync fun example() {
-  val app = document.querySelector("#app")!
-}`;
+    const source = await readParitySource("transpilation/options/does-not-detach-overloaded-native-style-methods-while-checking-sync-auto-await/input.vx");
 
     const result = transpile(source, { ambientDeclarations: (await ensureDomProgram()).body });
 
@@ -560,17 +519,11 @@ describe("transpile", () => {
     expect(result.code).toContain("let c = Point$$operator$plus$$Point(a, b);");
   });
 
-  it("resolves cross-file classes and operators from externalDeclarations", () => {
-    const declarationSource = [
-      "class Point(val x: number, val y: number) {}",
-      "fun Point.operator+(other: Point): Point => Point(x + other.x, y + other.y)"
-    ].join("\n");
+  it("resolves cross-file classes and operators from externalDeclarations", async () => {
+    const declarationSource = await readParitySource("transpilation/options/resolves-cross-file-classes-and-operators-from-externaldeclarations/other.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
 
-    const source = [
-      'import { Point, operator+ } from "./other"',
-      "const sum = Point(1, 2) + Point(3, 4)"
-    ].join("\n");
+    const source = await readParitySource("transpilation/options/resolves-cross-file-classes-and-operators-from-externaldeclarations/input.vx");
 
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
@@ -580,17 +533,11 @@ describe("transpile", () => {
     );
   });
 
-  it("rewrites cross-file extension operator imports to emitted runtime names", () => {
-    const declarationSource = [
-      "export class Point(val x: number, val y: number)",
-      "export fun Point.operator+(other: Point): Point => Point(x + other.x, y + other.y)"
-    ].join("\n");
+  it("rewrites cross-file extension operator imports to emitted runtime names", async () => {
+    const declarationSource = await readParitySource("transpilation/options/rewrites-cross-file-extension-operator-imports-to-emitted-runtime-names/other.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
 
-    const source = [
-      'import { Point, operator+ } from "./other"',
-      "const sum = Point(1, 2) + Point(3, 4)"
-    ].join("\n");
+    const source = await readParitySource("transpilation/options/rewrites-cross-file-extension-operator-imports-to-emitted-runtime-names/input.vx");
 
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
@@ -601,17 +548,11 @@ describe("transpile", () => {
     );
   });
 
-  it("rewrites cross-file extension method imports to emitted runtime names", () => {
-    const declarationSource = [
-      "export class Point(val x: number, val y: number)",
-      "export fun Point.distanceTo(other: Point): number => x - other.x + (y - other.y)"
-    ].join("\n");
+  it("rewrites cross-file extension method imports to emitted runtime names", async () => {
+    const declarationSource = await readParitySource("transpilation/options/rewrites-cross-file-extension-method-imports-to-emitted-runtime-names/other.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
 
-    const source = [
-      'import { Point, distanceTo } from "./other"',
-      "const distance = Point(1, 2).distanceTo(Point(3, 4))"
-    ].join("\n");
+    const source = await readParitySource("transpilation/options/rewrites-cross-file-extension-method-imports-to-emitted-runtime-names/input.vx");
 
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
@@ -622,20 +563,11 @@ describe("transpile", () => {
     );
   });
 
-  it("keeps local same-name extension runtime bindings out of imports", () => {
-    const declarationSource = [
-      "export class Element(val tagName: string)",
-      "export fun Element.addTo(other: Element): void {}"
-    ].join("\n");
+  it("keeps local same-name extension runtime bindings out of imports", async () => {
+    const declarationSource = await readParitySource("transpilation/options/keeps-local-same-name-extension-runtime-bindings-out-of-imports/extensions.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
 
-    const source = [
-      'import { Element, addTo } from "./extensions"',
-      "class Object3D(val visible: boolean)",
-      "fun Object3D.addTo(other: Object3D): void {}",
-      'Element("main").addTo(Element("body"))',
-      "Object3D(true).addTo(Object3D(false))"
-    ].join("\n");
+    const source = await readParitySource("transpilation/options/keeps-local-same-name-extension-runtime-bindings-out-of-imports/input.vx");
 
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
@@ -649,17 +581,11 @@ describe("transpile", () => {
     expect(result.code).toContain("Object3D$$addTo$$Object3D(new Object3D(true), new Object3D(false));");
   });
 
-  it("rewrites imported overloaded function calls to their runtime-mangled bindings", () => {
-    const declarationSource = [
-      "export function describe(value: int): string { return `int:${value}` }",
-      "export function describe(value: string): string { return `string:${value}` }"
-    ].join("\n");
+  it("rewrites imported overloaded function calls to their runtime-mangled bindings", async () => {
+    const declarationSource = await readParitySource("transpilation/options/rewrites-imported-overloaded-function-calls-to-their-runtime-mangled-bindings/other.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
 
-    const source = [
-      'import { describe } from "./other"',
-      'const values = `${describe(4)}:${describe("x")}`'
-    ].join("\n");
+    const source = await readParitySource("transpilation/options/rewrites-imported-overloaded-function-calls-to-their-runtime-mangled-bindings/valid.vx");
 
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
@@ -721,18 +647,10 @@ describe("transpile", () => {
     expect(result.code).toContain("const badge = (($$chain_0) => { $$chain_0.point = 7; $$chain_0.beginFill(1); $$chain_0.endFill(); return $$chain_0; })(new Badge());");
   });
 
-  it("lowers imported extension method calls using the imported receiver runtime name", () => {
-    const declarationSource = [
-      "export class View {}",
-      "export class Container {}",
-      "export fun View.addTo(container: Container): void {}"
-    ].join("\n");
+  it("lowers imported extension method calls using the imported receiver runtime name", async () => {
+    const declarationSource = await readParitySource("transpilation/options/lowers-imported-extension-method-calls-using-the-imported-receiver-runtime-nam/view-utils.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
-    const source = `import { View, Container, addTo } from "./view-utils"
-class Graphics extends View {}
-val badge = Graphics()
-val stage = Container()
-badge.addTo(stage)`;
+    const source = await readParitySource("transpilation/options/lowers-imported-extension-method-calls-using-the-imported-receiver-runtime-nam/input.vx");
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
     expect(result.errors).toEqual([]);
@@ -741,18 +659,10 @@ badge.addTo(stage)`;
     expect(result.code).not.toContain("Graphics$$addTo");
   });
 
-  it("lowers chain expressions with imported extension method calls", () => {
-    const declarationSource = [
-      "export class View {}",
-      "export class Container<T> {}",
-      "export fun View.addTo(container: Container<any>): void {}"
-    ].join("\n");
+  it("lowers chain expressions with imported extension method calls", async () => {
+    const declarationSource = await readParitySource("transpilation/options/lowers-chain-expressions-with-imported-extension-method-calls/view-utils.vx");
     const externalDeclarations = compileSource(declarationSource).ast!.body;
-    const source = `import { View, Container, addTo } from "./view-utils"
-class Graphics extends View {}
-val stage = Container()
-val badge = Graphics()
-  ..addTo(stage)`;
+    const source = await readParitySource("transpilation/options/lowers-chain-expressions-with-imported-extension-method-calls/input.vx");
     const result = transpile(source, { target: "conservative", externalDeclarations });
 
     expect(result.errors).toEqual([]);
@@ -895,8 +805,8 @@ val badge = Graphics()
     expect(result.code).toContain('React.createElement("div", null, "hi")');
   });
 
-  it("honors configurable jsxFactory and jsxFragmentFactory options", () => {
-    const result = transpile("const view = <><span/></>\n", {
+  it("honors configurable jsxFactory and jsxFragmentFactory options", async () => {
+    const result = transpile(await readParitySource("transpilation/options/honors-configurable-jsxfactory-and-jsxfragmentfactory-options/input.vx"), {
       jsxFactory: "h",
       jsxFragmentFactory: "Fragment"
     });
@@ -904,8 +814,8 @@ val badge = Graphics()
     expect(result.code).toContain('h(Fragment, null, h("span", null))');
   });
 
-  it("binds automatic JSX runtime factories in standalone ESM transforms", () => {
-    const result = transpile("const view = <><span/></>\n", {
+  it("binds automatic JSX runtime factories in standalone ESM transforms", async () => {
+    const result = transpile(await readParitySource("transpilation/options/binds-automatic-jsx-runtime-factories-in-standalone-esm-transforms/view.vx"), {
       moduleFormat: "esm",
       jsxFactory: "__vexaJsxFactory",
       jsxFragmentFactory: "__vexaJsxFragment",

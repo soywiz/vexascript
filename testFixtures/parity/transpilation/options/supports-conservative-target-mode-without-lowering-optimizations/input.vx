@@ -1,0 +1,1 @@
+for (a of 0 ..< 3) console.log(a)

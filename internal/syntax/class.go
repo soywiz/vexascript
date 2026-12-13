@@ -376,6 +376,8 @@ func (p *parser) classMembers(declared bool) []Node {
 			label += token.Value.String()
 		}
 		name = &Identifier{p.location(IdentifierKind, keyStart), label}
+	} else if p.is("#") {
+		name = p.memberIdentifier()
 	} else {
 		name, operator = p.overloadedName(p.propertyName())
 	}
@@ -450,7 +452,7 @@ func (p *parser) classMembers(declared bool) []Node {
 func (p *parser) newExpression(start lexer.Position) *New {
 	var callee Node = p.identifier()
 	for p.take(".") {
-		property := p.identifier()
+		property := p.memberIdentifier()
 		callee = &Member{Base: p.location(MemberExpression, callee.Location().Start), Object: callee, Property: property}
 	}
 	var typeArguments []*Identifier

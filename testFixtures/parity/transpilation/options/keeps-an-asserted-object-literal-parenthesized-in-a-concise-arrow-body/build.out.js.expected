@@ -1,0 +1,2 @@
+const values = [1].map((value) => ({kind: "item", value}));
+//# sourceMappingURL=out.js.map

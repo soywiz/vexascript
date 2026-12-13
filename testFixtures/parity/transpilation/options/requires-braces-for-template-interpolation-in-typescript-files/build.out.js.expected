@@ -1,0 +1,4 @@
+const name = "world";
+const shorthand = "hello $name";
+const standard = "hello " + name + "";
+//# sourceMappingURL=out.js.map

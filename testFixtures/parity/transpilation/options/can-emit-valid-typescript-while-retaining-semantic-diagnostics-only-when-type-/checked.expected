@@ -1,0 +1,2 @@
+TypeScript semantic analysis failed:
+ERR_PNPM_RECURSIVE_EXEC_NO_PACKAGE  No package found in this workspace

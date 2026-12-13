@@ -1,0 +1,1 @@
+const values = [1].map((value) => ({ kind: "item", value } as const))

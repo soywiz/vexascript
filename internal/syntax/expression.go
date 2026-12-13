@@ -199,7 +199,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 				left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{body}, ReceiverBlockShorthand: true}
 				continue
 			}
-			property := p.identifier()
+			property := p.memberIdentifier()
 			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Optional: optional, NonNullAsserted: nonNull}
 		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
 			operator := p.advance().Value.String()

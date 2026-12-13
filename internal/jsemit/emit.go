@@ -332,7 +332,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			bodyText := bodyEmitter.expression(n.Body, 0)
 			if declaration := bodyEmitter.optionalAssignmentDeclaration(); declaration != "" {
 				bodyText = controlBlock([]string{declaration, "return " + bodyText + ";"})
-			} else if _, object := n.Body.(*syntax.Object); object {
+			} else if conciseArrowBodyStartsWithObject(n.Body) {
 				bodyText = "(" + bodyText + ")"
 			}
 			text += bodyText
@@ -463,6 +463,19 @@ func wrap(code string, precedence, parent int) string {
 		return "(" + code + ")"
 	}
 	return code
+}
+
+func conciseArrowBodyStartsWithObject(body syntax.Node) bool {
+	switch node := body.(type) {
+	case *syntax.Object:
+		return true
+	case *syntax.Assertion:
+		return conciseArrowBodyStartsWithObject(node.Expression)
+	case *syntax.NonNull:
+		return conciseArrowBodyStartsWithObject(node.Expression)
+	default:
+		return false
+	}
 }
 
 func (e emitter) binary(node *syntax.Binary, parent int) string {

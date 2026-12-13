@@ -195,6 +195,11 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	if err := *e.emissionError; err != nil {
 		return "", nil, err
 	}
+	if module.JSXImportSource != "" {
+		binding := fmt.Sprintf("const { h: %s, Fragment: %s } = require(%s);",
+			e.options.JSXFactory, e.options.JSXFragmentFactory, quoted(module.JSXImportSource))
+		assets = append(assets, binding)
+	}
 	return strings.Join(append(assets, body...), "\n"), exported, nil
 }
 

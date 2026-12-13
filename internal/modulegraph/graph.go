@@ -22,6 +22,7 @@ type Module struct {
 	Path               string
 	ID                 string
 	Static             bool
+	JSXImportSource    string
 	Program            *syntax.Program
 	JavaScript         *jsmodule.Module
 	Analysis           *analysis.Result
@@ -56,7 +57,9 @@ type Options struct {
 
 func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
-	paths := project.ResolveImportPaths(filepath.Dir(entry))
+	root := filepath.Dir(entry)
+	paths := project.ResolveImportPaths(root)
+	jsxRuntime := project.ResolveJSXOptions(root).ImportSource
 	programs := make(map[string]*syntax.Program)
 	readProgram := func(path string) (*syntax.Program, error) {
 		if program := programs[path]; program != nil {
@@ -111,7 +114,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		}
 		modules[key] = module
 		seenSpecifiers := make(map[string]bool)
-		for _, reference := range module.imports() {
+		for _, reference := range module.imports(jsxRuntime) {
 			statement, specifier := reference.statement, reference.specifier
 			dependencyPath, err := resolve(path, specifier, paths, options.NodeExternals)
 			if err != nil {
@@ -234,7 +237,7 @@ type moduleImport struct {
 	specifier string
 }
 
-func (m *Module) imports() []moduleImport {
+func (m *Module) imports(jsxRuntime string) []moduleImport {
 	var imports []moduleImport
 	if m.JavaScript != nil {
 		for _, specifier := range m.JavaScript.Dependencies {
@@ -254,12 +257,20 @@ func (m *Module) imports() []moduleImport {
 			}
 		}
 		syntax.Walk(m.Program, func(node syntax.Node) {
-			if call, ok := node.(*syntax.Call); ok {
-				if specifier, ok := call.StaticImportPath(); ok {
+			switch node := node.(type) {
+			case *syntax.Call:
+				if specifier, ok := node.StaticImportPath(); ok {
 					imports = append(imports, moduleImport{specifier: specifier})
+				}
+			case *syntax.JSX, *syntax.Fragment:
+				if m.Static {
+					m.JSXImportSource = jsxRuntime
 				}
 			}
 		})
+		if m.JSXImportSource != "" {
+			imports = append([]moduleImport{{specifier: m.JSXImportSource}}, imports...)
+		}
 	}
 	return imports
 }

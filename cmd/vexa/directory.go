@@ -23,24 +23,17 @@ type projectConfig struct {
 }
 
 func compilerOptions(input string, flags map[string]string) jsemit.Options {
-	root := filepath.Dir(input)
-	vexa, _ := project.NearestCompilerOptions(root, "vexascript.json")
-	ts, _ := project.NearestCompilerOptions(root, "tsconfig.json")
-	jsxOption := func(flag string, values ...*string) string {
+	jsx := project.ResolveJSXOptions(filepath.Dir(input))
+	jsxOption := func(flag, configured string) string {
 		if option := flags[flag]; option != "" {
 			return option
 		}
-		for _, option := range values {
-			if option != nil {
-				return *option
-			}
-		}
-		return ""
+		return configured
 	}
 	return jsemit.Options{
 		Conservative:       flags["--target"] == "conservative",
-		JSXFactory:         jsxOption("--jsx-factory", vexa.JSXFactory, ts.JSXFactory),
-		JSXFragmentFactory: jsxOption("--jsx-fragment-factory", vexa.JSXFragmentFactory, ts.JSXFragmentFactory),
+		JSXFactory:         jsxOption("--jsx-factory", jsx.Factory),
+		JSXFragmentFactory: jsxOption("--jsx-fragment-factory", jsx.Fragment),
 	}
 }
 

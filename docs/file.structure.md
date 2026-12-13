@@ -127,7 +127,7 @@ This section is the fast onboarding map for agents and contributors.
 - The Go module graph reads imported JSON shapes and property locations in `internal/modulegraph/asset_types.go`. The editor uses these locations to navigate from nested member accesses to JSON keys.
 
 - The TypeScript and Go test commands share the declarations in `cli/test-declarations.txt` and use Node's test runner. Their discovery and compilation paths live in `cli/testRunner.ts`, `cli/io.ts` and `cmd/vexa/test.go`.
-- Native project compiler-option discovery is in `internal/project/options.go`. The CLI uses it for JSX options, and the module graph uses it for `baseUrl` and import mappings.
+- Native project compiler-option discovery is in `internal/project/options.go`. The CLI and module graph share its JSX factory selection. The graph resolves automatic JSX runtime imports along with ordinary imports, and also reads `baseUrl` and import mappings.
 - Native runtime dependency discovery is in `internal/project/dependencies.go`. The CLI uses `cmd/vexa/dependencies.go` to install missing packages before bundling, running or serving a project.
 - Go variable delegation is classified in `internal/analysis/delegates.go` and emitted from `internal/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
 - Go variable declaration lists use `internal/syntax/variables.go` for the shared AST shape and `internal/jsemit/variables.go` for JavaScript emission.

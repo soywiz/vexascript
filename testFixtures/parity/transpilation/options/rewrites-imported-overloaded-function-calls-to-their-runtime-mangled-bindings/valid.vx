@@ -1,0 +1,2 @@
+import { describe } from "./other"
+const values = `${describe(4i)}:${describe("x")}`

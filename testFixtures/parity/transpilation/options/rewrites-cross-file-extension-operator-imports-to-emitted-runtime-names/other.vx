@@ -1,0 +1,2 @@
+export class Point(val x: number, val y: number)
+export fun Point.operator+(other: Point): Point => Point(x + other.x, y + other.y)

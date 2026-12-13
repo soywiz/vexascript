@@ -1,0 +1,92 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Counter"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "#value"
+          },
+          "initializer": {
+            "kind": 0,
+            "value": 1
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "read"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "number"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 25,
+                  "object": {
+                    "kind": 8,
+                    "name": "this"
+                  },
+                  "property": {
+                    "kind": 8,
+                    "name": "#value"
+                  },
+                  "computed": false
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "counter"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "Counter"
+        },
+        "args": []
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "counter"
+          },
+          "property": {
+            "kind": 8,
+            "name": "read"
+          },
+          "computed": false
+        },
+        "args": []
+      }
+    }
+  ]
+}

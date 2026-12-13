@@ -95,7 +95,9 @@ The shared parser corpus contains 230 inputs with complete AST snapshots. It cov
 
 The standalone semantic corpus uses cases from the existing analysis tests. Both analyzers check the same source with the JSX options in `testFixtures/parity/semantics/jsx.json` and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
-The shared transpilation cases reuse 58 original emitter tests. They compare checked bundles or diagnostics for control flow, templates, operators, annotations, named arguments, delegated variables and receiver calls.
+The shared emitter and foreign interface fixtures reuse the inputs from 88 of the 90 standalone transpiler tests. They compare the emitted code, source maps, diagnostics, target modes, dependency resolution and configured JSX output. The two remaining tests inspect timing callbacks and internal source-map suppression. TypeScript retains its original assertions for those internal details.
+
+Go now emits constructor-only DOM globals according to the shared ambient declarations, preserves private class member names in the TypeScript AST and JavaScript, and bundles the configured classic Preact factories when the project selects its JSX runtime.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 

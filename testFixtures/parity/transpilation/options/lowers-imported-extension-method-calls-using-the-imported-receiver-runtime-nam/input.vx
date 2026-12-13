@@ -1,0 +1,5 @@
+import { View, Container, addTo } from "./view-utils"
+class Graphics extends View {}
+val badge = Graphics()
+val stage = Container()
+badge.addTo(stage)

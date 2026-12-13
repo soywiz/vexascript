@@ -73,7 +73,7 @@ func (r *Result) resolveOverload(binding *Binding, args []syntax.Node) (Overload
 			return overload, true
 		}
 	}
-	return fallback, fallback.Function != nil
+	return fallback, false
 }
 
 func (r *Result) matchesOverload(parameters []*syntax.Parameter, args []syntax.Node) bool {

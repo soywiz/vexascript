@@ -154,6 +154,16 @@ func (p *parser) identifier() *Identifier {
 	return &Identifier{Base{Kind: IdentifierKind, Range: token.Range}, token.Value.String()}
 }
 
+func (p *parser) memberIdentifier() *Identifier {
+	start := p.position()
+	if p.is("#") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier {
+		p.advance()
+		name := p.identifier()
+		return &Identifier{p.location(IdentifierKind, start), "#" + name.Name}
+	}
+	return p.identifier()
+}
+
 func (p *parser) statement() Node {
 	p.enter()
 	defer func() { p.depth-- }()

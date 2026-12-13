@@ -12,9 +12,37 @@ type Options struct {
 	OutDir             string
 	JSXFactory         *string
 	JSXFragmentFactory *string
+	JSXImportSource    *string
 	BaseURL            *string `json:"baseUrl"`
 	Types              json.RawMessage
 	Lib                json.RawMessage
+}
+
+type JSXOptions struct {
+	Factory      string
+	Fragment     string
+	ImportSource string
+}
+
+func ResolveJSXOptions(root string) JSXOptions {
+	vexa, _ := NearestCompilerOptions(root, "vexascript.json")
+	ts, _ := NearestCompilerOptions(root, "tsconfig.json")
+	option := func(primary, fallback *string) string {
+		if primary != nil {
+			return *primary
+		}
+		if fallback != nil {
+			return *fallback
+		}
+		return ""
+	}
+	factory := option(vexa.JSXFactory, ts.JSXFactory)
+	fragment := option(vexa.JSXFragmentFactory, ts.JSXFragmentFactory)
+	importSource := option(vexa.JSXImportSource, ts.JSXImportSource)
+	if factory == "" && fragment == "" && importSource == "preact" {
+		return JSXOptions{Factory: "__vexaJsxFactory", Fragment: "__vexaJsxFragment", ImportSource: importSource}
+	}
+	return JSXOptions{Factory: factory, Fragment: fragment}
 }
 
 func TypePackages(root string) []string {

@@ -1,0 +1,2 @@
+import { Point, distanceTo } from "./other"
+const distance = Point(1, 2).distanceTo(Point(3, 4))

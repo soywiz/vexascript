@@ -11,7 +11,24 @@ import (
 
 var domBindings = sync.OnceValue(func() map[string]*Binding {
 	bindings := make(map[string]*Binding)
+	name, instance, callable := "", "", false
 	for line := range strings.SplitSeq(vexascript.DOMDeclarations, "\n") {
+		if name != "" {
+			member := strings.TrimSpace(line)
+			if strings.HasPrefix(line, "}") {
+				if instance != "" && !callable {
+					bindings[name] = &Binding{Type: instance, Kind: "class"}
+				}
+				name, instance, callable = "", "", false
+			} else if strings.HasPrefix(member, "(") || strings.HasPrefix(member, "<") {
+				callable = true
+			} else if instance == "" && (strings.HasPrefix(member, "new(") || strings.HasPrefix(member, "new ")) {
+				if _, result, found := strings.Cut(member, "):"); found {
+					instance = declarationWord(strings.TrimSpace(result))
+				}
+			}
+			continue
+		}
 		declaration, variable := strings.CutPrefix(line, "declare var ")
 		if !variable {
 			if strings.HasPrefix(line, "declare function ") {
@@ -24,10 +41,15 @@ var domBindings = sync.OnceValue(func() map[string]*Binding {
 			}
 			continue
 		}
-		name, annotation, typed := strings.Cut(declaration, ":")
+		binding, annotation, typed := strings.Cut(declaration, ":")
 		annotation = strings.TrimSuffix(strings.TrimSpace(annotation), ";")
-		if typed && typeIdentifier(name) && typeIdentifier(annotation) {
-			bindings[name] = &Binding{Type: annotation, runtimeType: annotation, Kind: "var"}
+		if !typed || !typeIdentifier(binding) {
+			continue
+		}
+		if annotation == "{" {
+			name = binding
+		} else if typeIdentifier(annotation) {
+			bindings[binding] = &Binding{Type: annotation, runtimeType: annotation, Kind: "var"}
 		}
 	}
 	return bindings

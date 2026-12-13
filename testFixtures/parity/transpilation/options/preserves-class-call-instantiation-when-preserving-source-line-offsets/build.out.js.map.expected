@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.vx"],"sourcesContent":["class Point(val x: number)\n\nlet point = Point(1)"],"names":[],"mappings":"AAAA;AAAA;AAAA;AAEA"}

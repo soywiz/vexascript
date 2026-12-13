@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.vx"],"sourcesContent":["const sound = Audio(\"sound.mp3\")"],"names":[],"mappings":"AAAA"}

@@ -1,0 +1,7 @@
+console.log(42);
+try {
+throw new Error();
+} catch (e) {
+console.log(e);
+}
+//# sourceMappingURL=out.js.map

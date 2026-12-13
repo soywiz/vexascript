@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.vx"],"sourcesContent":["for (a of 0 ..< 3) console.log(a)"],"names":[],"mappings":"AAAA"}

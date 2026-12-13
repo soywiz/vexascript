@@ -238,7 +238,12 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, expected, valueType)
 	}
 	if callee, ok := node.Callee.(*syntax.Identifier); ok {
-		if selected, found := r.resolveOverload(r.Bindings[callee], node.Args); found {
+		if selected, matched := r.resolveOverload(r.Bindings[callee], node.Args); selected.Function != nil {
+			if !matched && !r.skipTypeChecks && len(selected.Function.TypeParameters) == 0 {
+				if imported, owner := r.importedCalleeType(callee, s); owner != nil && !imported.PackageDependency {
+					r.validateCallArguments(node.Args, node, selected.Function.Parameters, owner.importScope(imported), s)
+				}
+			}
 			r.OverloadedCalls[node] = selected
 			if signature := genericSignatureOf(selected.Function); len(signature.typeParameters) > 0 {
 				if result, specialized := r.typedCallResult(node, signature, s, s, expected); specialized {

@@ -1,0 +1,2 @@
+for (const a of (function*(s, e) { for (let n = s; n < e; n++) yield n })(0, 3)) console.log(a);
+//# sourceMappingURL=out.js.map
