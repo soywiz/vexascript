@@ -384,20 +384,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Expected at most 1 type argument(s), but got 3");
   });
 
-  it("resolves generic type aliases in annotations and member access", () => {
-    const source = dedent`
-      class Box<T> {
-        value: T
-      }
-      type Text = string
-      type TextBox = Box<Text>
-      type Boxed<T> = Box<T>
-      let ok: Text = "hello"
-      let bad: Text = 1i
-      let box: Boxed<Text> = new Box<string>()
-      let value: string = box.value
-      let wrongValue: int = box.value
-    `;
+  it("resolves generic type aliases in annotations and member access", async () => {
+    const source = await readSemanticFixtureSource("resolves-generic-type-aliases-in-annotations-and-member-access");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -592,17 +580,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("does not treat generic type arguments in 'new' expressions as runtime identifiers", () => {
-    const source = dedent`
-      class Map<K, V> {
-        a: K
-        b: V
-      }
-      fun demo() {
-        const map: boolean = new Map<string, string>()
-        map
-      }
-    `;
+  it("does not treat generic type arguments in 'new' expressions as runtime identifiers", async () => {
+    const source = await readSemanticFixtureSource("does-not-treat-generic-type-arguments-in-new-expressions-as-runtime-identifiers");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -612,16 +591,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'Map<string, string>' is not assignable to type 'boolean'");
   });
 
-  it("infers no-argument constructor type parameters from the declared target type", () => {
-    const source = dedent`
-      class Box<T> {
-        value: T
-      }
-      fun demo() {
-        const box: Box<string> = new Box()
-        const value: string = box.value
-      }
-    `;
+  it("infers no-argument constructor type parameters from the declared target type", async () => {
+    const source = await readSemanticFixtureSource("infers-no-argument-constructor-type-parameters-from-the-declared-target-type");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -629,24 +600,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("treats class accessors as typed properties and validates accessor parameters", () => {
-    const source = dedent`
-      class Box {
-        get value(): string {
-          return "ok"
-        }
-        set value(next: string) {
-        }
-        get bad(value: string): string {
-          return value
-        }
-        set missing() {
-        }
-      }
-      let box: Box
-      const ok: string = box.value
-      const fail: int = box.value
-    `;
+  it("treats class accessors as typed properties and validates accessor parameters", async () => {
+    const source = await readSemanticFixtureSource("treats-class-accessors-as-typed-properties-and-validates-accessor-parameters");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -679,18 +634,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Property 'area' does not exist"))).toBe(false);
   });
 
-  it("resolves class member types from generic specifics", () => {
-    const source = dedent`
-      class Map<K, V> {
-        a: K
-        b: V
-      }
-      fun demo() {
-        const map: Map<string, int> = new Map<string, int>()
-        const ok: string = map.a
-        const fail: int = map.a
-      }
-    `;
+  it("resolves class member types from generic specifics", async () => {
+    const source = await readSemanticFixtureSource("resolves-class-member-types-from-generic-specifics");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -700,19 +645,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("resolves generic class method signatures from specifics", () => {
-    const source = dedent`
-      class Map<K, V> {
-        get(key: K): V {
-        }
-      }
-      fun demo() {
-        const map: Map<string, int> = new Map<string, int>()
-        const ok: int = map.get("id")
-        const badArg: int = map.get(1i)
-        const badReturn: string = map.get("id")
-      }
-    `;
+  it("resolves generic class method signatures from specifics", async () => {
+    const source = await readSemanticFixtureSource("resolves-generic-class-method-signatures-from-specifics");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -724,19 +658,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'int' is not assignable to type 'string'");
   });
 
-  it("resolves inherited members from generic extends specifics", () => {
-    const source = dedent`
-      class Base<T> {
-        value: T
-      }
-      class Child extends Base<string> {
-      }
-      fun demo() {
-        const child = new Child()
-        const ok: string = child.value
-        const bad: int = child.value
-      }
-    `;
+  it("resolves inherited members from generic extends specifics", async () => {
+    const source = await readSemanticFixtureSource("resolves-inherited-members-from-generic-extends-specifics");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1125,12 +1048,8 @@ describe("Analysis", () => {
     expect(messages).not.toContain("Class method 'run' must have a body");
   });
 
-  it("validates primary-constructor arguments forwarded to a base class", () => {
-    const source = dedent`
-      class Base(val value: int)
-      class Valid(value: int) : Base(value)
-      class Invalid(value: string) : Base(value)
-    `;
+  it("validates primary-constructor arguments forwarded to a base class", async () => {
+    const source = await readSemanticFixtureSource("validates-primary-constructor-arguments-forwarded-to-a-base-class");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1140,16 +1059,8 @@ describe("Analysis", () => {
     ]);
   });
 
-  it("requires primary constructors to invoke a base constructor with required arguments", () => {
-    const source = dedent`
-      class RequiredBase(val value: int)
-      class MissingEmpty() extends RequiredBase
-      class MissingNamed(value: int) extends RequiredBase
-      class Valid(value: int) extends RequiredBase(value)
-
-      class OptionalBase(val value: int = 1i)
-      class OptionalChild() extends OptionalBase
-    `;
+  it("requires primary constructors to invoke a base constructor with required arguments", async () => {
+    const source = await readSemanticFixtureSource("requires-primary-constructors-to-invoke-a-base-constructor-with-required-arguments");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);

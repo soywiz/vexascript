@@ -370,6 +370,18 @@
   {"name": "callable-members-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "callable-members/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "delegate-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "delegate-types/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "delegate-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "delegate-types-bundle.run.expected"}},
+  {"name": "delegate-types-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "delegate-types/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "class-generics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "class-generics/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "class-generics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-generics-bundle.run.expected"}},
+  {"name": "class-generics-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "class-generics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "template-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "template-types/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "template-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "template-types-bundle.run.expected"}},

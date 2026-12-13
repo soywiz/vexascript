@@ -1,0 +1,9 @@
+class Map<K, V> {
+  a: K
+  b: V
+}
+fun demo() {
+  const map: Map<string, int> = new Map<string, int>()
+  const ok: string = map.a
+  const fail: int = map.a
+}

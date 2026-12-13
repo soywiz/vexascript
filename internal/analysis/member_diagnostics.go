@@ -52,7 +52,8 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 	if r.skipTypeChecks {
 		return
 	}
-	class := r.classes[receiver].Declaration
+	base, _ := typeReference(receiver)
+	class := r.classes[base].Declaration
 	if receiver == "unknown" || property.Name != "constructor" && class != nil && class.ExtendsType == nil &&
 		len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 && !class.Declared {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)

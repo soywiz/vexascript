@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property 'value' on type 'Demo' has no getter",
+    "line": 4,
+    "column": 5
+  }
+]

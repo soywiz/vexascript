@@ -158,6 +158,14 @@ func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, o
 			}
 		}
 	}
+	if member, ok := assignment.Left.(*syntax.Member); ok && !member.Computed {
+		if name, ok := member.Property.(*syntax.Identifier); ok {
+			binding := r.Bindings[name]
+			if binding != nil && binding.setter != nil && len(binding.setter.Parameters) == 1 {
+				expected = typeMember{name: typeName(binding.setter.Parameters[0].TypeAnnotation, "any"), scope: binding.declaredIn}
+			}
+		}
+	}
 	r.checkWriteType(assignment.Right, assignment.Right, actual, expected, origin)
 }
 

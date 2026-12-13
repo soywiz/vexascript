@@ -1,0 +1,10 @@
+class Map<K, V> {
+  get(key: K): V {
+  }
+}
+fun demo() {
+  const map: Map<string, int> = new Map<string, int>()
+  const ok: int = map.get("id")
+  const badArg: int = map.get(1i)
+  const badReturn: string = map.get("id")
+}

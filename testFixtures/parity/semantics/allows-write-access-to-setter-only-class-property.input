@@ -1,0 +1,5 @@
+class Demo {
+  set value(v: int) {}
+}
+var demo = Demo()
+demo.value = 10

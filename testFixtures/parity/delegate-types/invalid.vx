@@ -1,0 +1,12 @@
+class SetterOnly {
+  set value(next: int) {}
+}
+val only = SetterOnly()
+only.value
+only.value = "wrong"
+var invalid by SetterOnly()
+
+fun broken() => [1, (value: string) => {}]
+var invalidTuple by broken()
+fun empty() => []
+var invalidEmpty by empty()

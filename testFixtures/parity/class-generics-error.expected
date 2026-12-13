@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:6:25 - error MYL2005: Expected at least 1 argument(s), but got 0
+6 class Missing() extends Box<string>
+                          ~~~
+@WORK@/invalid.vx:7:47 - error MYL2008: Argument 1 of type 'int' is not assignable to parameter 'value' of type 'string'
+7 class Invalid(value: int) extends Box<string>(value)
+                                                ~~~~~
+@WORK@/invalid.vx:10:5 - error MYL2002: Type 'string' is not assignable to type 'int'
+10 val wrongField: int = instance.value
+       ~~~~~~~~~~
+@WORK@/invalid.vx:10:23 - error MYL2000: Nested type mismatch: expression 'instance ... value' is 'string' but expected 'int'
+10 val wrongField: int = instance.value
+                         ~~~~~~~~
+@WORK@/invalid.vx:11:40 - error MYL2008: Argument 1 of type 'int' is not assignable to parameter 'other' of type 'string'
+11 val wrongArg: string = instance.choose(1i)
+                                          ~~
+@WORK@/invalid.vx:11:40 - error MYL2000: Nested type mismatch: expression '1i' is 'int' but expected 'string'
+11 val wrongArg: string = instance.choose(1i)
+                                          ~~
+Compilation failed for @WORK@/invalid.vx

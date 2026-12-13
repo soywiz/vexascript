@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'SetterOnly' is not a valid property delegate; property 'value' has no getter",
+    "line": 3,
+    "column": 9
+  }
+]

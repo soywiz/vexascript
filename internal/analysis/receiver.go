@@ -145,7 +145,7 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
-		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)
+		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, valueType)
 	}
 	if callee, ok := node.Callee.(*syntax.Identifier); ok {
 		if selected, found := r.resolveOverload(r.Bindings[callee], node.Args); found {

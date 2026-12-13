@@ -1,0 +1,11 @@
+class Box<T>(val value: T) {
+  fun choose(other: T): T {
+    return other
+  }
+}
+class Missing() extends Box<string>
+class Invalid(value: int) extends Box<string>(value)
+type Alias<T> = Box<T>
+val instance: Alias<string> = new Box<string>("okay")
+val wrongField: int = instance.value
+val wrongArg: string = instance.choose(1i)

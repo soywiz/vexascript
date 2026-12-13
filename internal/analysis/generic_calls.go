@@ -195,7 +195,11 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		}
 	}
 	if binding := r.Bindings[name]; binding != nil {
-		if signature := genericSignatureOf(binding.Declaration); len(signature.typeParameters) > 0 {
+		signature := genericSignatureOf(binding.Declaration)
+		if class := binding.methodOwner; class != nil && len(class.TypeParameters) > 0 {
+			return signature, r.methodCallScope(node, class, binding.declaredIn, s)
+		}
+		if len(signature.typeParameters) > 0 {
 			return signature, s
 		}
 	}

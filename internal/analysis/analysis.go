@@ -38,6 +38,7 @@ type Binding struct {
 	declaredIn       *scope
 	overloaded       bool
 	methodOwner      *syntax.Class
+	setter           *syntax.Method
 	constructor      *syntax.InterfaceMethod
 	valueConstructor *syntax.InterfaceMethod
 }
@@ -401,7 +402,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.Delegate != nil {
 			r.expression(node.Delegate, s)
 			r.Delegates[node] = r.delegateKind(node.Delegate)
-			r.bindPattern(node.Name, node, s, "delegate", typeName(node.TypeAnnotation, "any"))
+			valueType := r.delegateValueType(node.Delegate, s)
+			r.bindPattern(node.Name, node, s, "delegate", s.annotationType(node.TypeAnnotation, valueType))
 			return
 		}
 		if !node.Declared && node.Initializer == nil {
@@ -426,7 +428,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		for _, binding := range initializing {
 			delete(r.initializing, binding)
 		}
+		if !r.skipTypeChecks {
+			r.checkPrimitiveDestructuring(node.Name, node.Initializer, inferred)
+		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
+		if contextual := r.contextualClassInstance(node.Initializer, chosen, s); contextual != "" {
+			inferred = contextual
+		}
 		if !r.skipTypeChecks && !unknownType && node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
 			target := (typeMember{name: node.TypeAnnotation.Name, scope: s}).comparisonType()
 			if !r.annotatedAssignable(node.Initializer, inferred, s, target) {
@@ -966,7 +974,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
-		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)
+		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, valueType)
 	case *syntax.PropertyReference:
 		owner := r.expression(node.Object, s)
 		target := "any"
@@ -1012,9 +1020,17 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				valueType = "string"
 			} else if member := r.member(of, name.Name); member != nil {
 				r.Bindings[name] = member
+				if setterOnly(member) && node != r.pureWriteTarget {
+					r.addIssue(name, "MYL2000", "Property '%s' on type '%s' has no getter", name.Name, of)
+				}
 				valueType = member.Type
 				if member.Kind == "field" && member.declaredIn != nil {
-					r.typeMembers[node] = typeMember{name: valueType, scope: member.declaredIn}
+					origin := member.declaredIn
+					if class := member.methodOwner; class != nil && len(class.TypeParameters) > 0 {
+						origin = classInstanceScope(r.expressionType(node.Object, s), class, origin)
+						valueType = origin.resolveType(valueType)
+					}
+					r.typeMembers[node] = typeMember{name: valueType, scope: origin}
 				}
 			} else if member, found := r.expressionMember(node.Object, name.Name, s); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))

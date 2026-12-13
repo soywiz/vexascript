@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'string' is not assignable to type 'int'",
+    "line": 7,
+    "column": 8
+  },
+  {
+    "message": "Nested type mismatch: expression 'map ... a' is 'string' but expected 'int'",
+    "line": 7,
+    "column": 20
+  }
+]

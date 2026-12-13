@@ -2575,17 +2575,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("reports non-array values used with array destructuring and invalid property delegates", () => {
-    const source = dedent`
-      fun useState(value: number) {
-        return 10i
-      }
-
-      fun demo2() {
-        val [value, setValue] = useState(0i)
-        var nvalue by useState(0i)
-      }
-    `;
+  it("reports non-array values used with array destructuring and invalid property delegates", async () => {
+    const source = await readSemanticFixtureSource("reports-non-array-values-used-with-array-destructuring-and-invalid-property-delegates");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2601,19 +2592,19 @@ let bad = "Ada" satisfies number
     }
 
     // [] — empty tuple
-    expect(issues("fun f() => []\nvar a by f()")).toContain("Property delegate tuple must not be empty");
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-5"))).toContain("Property delegate tuple must not be empty");
 
     // [value] — single-element getter: valid, no error
     expect(issues("fun f() => [1]\nvar a by f()")).not.toContain("Property delegate tuple must not be empty");
     expect(issues("fun f() => [1]\nvar a by f()")).not.toContain("Second element of property delegate tuple must be a setter function, got 'number'");
 
     // [a, b] where b is not a function — invalid setter
-    expect(issues("fun f() => [1, 2]\nvar a by f()")).toContain(
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-6"))).toContain(
       "Second element of property delegate tuple must be a setter function, got 'number'"
     );
 
     // [a, b, c] — too many elements
-    expect(issues("fun f() => [1, 2, 3]\nvar a by f()")).toContain(
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-7"))).toContain(
       "Property delegate tuple must have 1 or 2 elements, got 3"
     );
 
@@ -2650,7 +2641,7 @@ let bad = "Ada" satisfies number
     );
 
     // [value, setter] with mismatched types: invalid
-    expect(issues("fun f() => [1, (value: string) => {}]\nvar a by f()")).toContain(
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-8"))).toContain(
       "Getter type 'number' is not assignable to setter parameter type 'string'"
     );
 
@@ -2660,32 +2651,20 @@ let bad = "Ada" satisfies number
     );
 
     // [getter fn, setter] with mismatched types: invalid
-    expect(issues("fun f() => [() => 10, (value: string) => {}]\nvar a by f()")).toContain(
+    expect(issues(await readSemanticFixtureSource("validates-tuple-delegate-shape-empty-wrong-element-count-non-function-setter-type-mismatch-9"))).toContain(
       "Getter type 'number' is not assignable to setter parameter type 'string'"
     );
   });
 
-  it("reports read access to setter-only class property as an error", () => {
-    const source = dedent`
-      class Demo {
-        set value(v: int) {}
-      }
-      var demo = Demo()
-      demo.value
-    `;
+  it("reports read access to setter-only class property as an error", async () => {
+    const source = await readSemanticFixtureSource("reports-read-access-to-setter-only-class-property-as-an-error");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((i) => i.message);
     expect(messages).toContain("Property 'value' on type 'Demo' has no getter");
   });
 
-  it("allows write access to setter-only class property", () => {
-    const source = dedent`
-      class Demo {
-        set value(v: int) {}
-      }
-      var demo = Demo()
-      demo.value = 10
-    `;
+  it("allows write access to setter-only class property", async () => {
+    const source = await readSemanticFixtureSource("allows-write-access-to-setter-only-class-property");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((i) => i.message);
     expect(messages).not.toContain("Property 'value' on type 'Demo' has no getter");
@@ -2698,13 +2677,8 @@ let bad = "Ada" satisfies number
     expect(messages).not.toContain("Property 'value' on type 'Demo' has no getter");
   });
 
-  it("rejects named-type delegate with setter-only value property", () => {
-    const source = dedent`
-      class SetterOnly {
-        set value(v: int) {}
-      }
-      var x by SetterOnly()
-    `;
+  it("rejects named-type delegate with setter-only value property", async () => {
+    const source = await readSemanticFixtureSource("rejects-named-type-delegate-with-setter-only-value-property");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((i) => i.message);
     expect(messages).toContain("Type 'SetterOnly' is not a valid property delegate; property 'value' has no getter");

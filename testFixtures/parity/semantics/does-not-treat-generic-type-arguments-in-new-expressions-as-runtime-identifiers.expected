@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'Map<string, string>' is not assignable to type 'boolean'",
+    "line": 5,
+    "column": 8
+  },
+  {
+    "message": "Nested type mismatch: expression 'new ... )' is 'Map<string, string>' but expected 'boolean'",
+    "line": 5,
+    "column": 23
+  }
+]

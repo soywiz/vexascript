@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Argument 1 of type 'string' is not assignable to parameter 'value' of type 'int'",
+    "line": 2,
+    "column": 36
+  }
+]

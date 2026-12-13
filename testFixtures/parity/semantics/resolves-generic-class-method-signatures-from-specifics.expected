@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Argument 1 of type 'int' is not assignable to parameter 'key' of type 'string'",
+    "line": 7,
+    "column": 30
+  },
+  {
+    "message": "Nested type mismatch: expression '1i' is 'int' but expected 'string'",
+    "line": 7,
+    "column": 30
+  },
+  {
+    "message": "Type 'int' is not assignable to type 'string'",
+    "line": 8,
+    "column": 8
+  },
+  {
+    "message": "Nested type mismatch: expression 'map ... )' is 'int' but expected 'string'",
+    "line": 8,
+    "column": 28
+  }
+]

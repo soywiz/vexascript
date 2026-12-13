@@ -43,12 +43,12 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	s.declareClassType(class)
 	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
-		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s}
+		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
 	}
 	for _, member := range class.Members {
 		switch member := member.(type) {
 		case *syntax.Field:
-			binding := &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field", declaredIn: s}
+			binding := &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
 				r.staticOwners[binding] = class.Name.Name
@@ -58,10 +58,24 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 			if member.Accessor != "" {
 				kind = "field"
 			}
+			previous := info.Members[member.Name.Name]
 			result := typeName(member.ReturnType, "any")
 			binding := &Binding{
 				Name: member.Name, Declaration: member, Type: callableResult(result, member.Async || member.Sync, member.Generator), Kind: kind,
-				declaredIn: s, overloaded: info.Members[member.Name.Name] != nil, methodOwner: class,
+				declaredIn: s, overloaded: previous != nil && member.Accessor == "", methodOwner: class,
+			}
+			if member.Accessor == "set" {
+				if previous != nil {
+					if getter, ok := previous.Declaration.(*syntax.Method); ok && getter.Accessor == "get" {
+						binding = previous
+					}
+				}
+				binding.setter = member
+				if setterOnly(binding) && len(member.Parameters) == 1 {
+					binding.Type = typeName(member.Parameters[0].TypeAnnotation, "any")
+				}
+			} else if member.Accessor == "get" && previous != nil {
+				binding.setter = previous.setter
 			}
 			info.Members[member.Name.Name] = binding
 			if member.Static {
@@ -71,7 +85,7 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 				for _, parameter := range member.Parameters {
 					if parameter.AccessModifier != "" || parameter.Readonly {
 						if id, ok := parameter.Name.(*syntax.Identifier); ok {
-							info.Members[id.Name] = &Binding{Name: id, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s}
+							info.Members[id.Name] = &Binding{Name: id, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
 						}
 					}
 				}
@@ -125,8 +139,9 @@ func relatedClasses(from string, source *scope, to string, target *scope) bool {
 }
 
 func classAssignable(from string, source *scope, to string, target *scope) bool {
-	left, origin := source.classType(from)
-	if left == nil || len(left.TypeParameters) != 0 {
+	base, _ := typeReference(from)
+	left, origin := source.classType(base)
+	if left == nil {
 		return false
 	}
 	right, _ := target.classType(to)
@@ -150,6 +165,7 @@ func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool
 }
 
 func (r *Result) member(class, name string) *Binding {
+	class, _ = typeReference(class)
 	for checked := 0; checked < len(r.classes) && class != ""; checked++ {
 		info := r.classes[class]
 		if member := info.Members[name]; member != nil {
@@ -180,6 +196,15 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, argument := range class.ExtendsArguments {
 		r.expression(argument, ctor)
+	}
+	if !r.skipTypeChecks && class.ExtendsType != nil && (class.PrimaryParameters != nil || len(class.ExtendsArguments) > 0) {
+		base, arguments := typeReference(class.ExtendsType.Name)
+		if parent, origin := ctor.classType(base); parent != nil {
+			if parameters, known := classConstructorParameters(parent); known {
+				origin = specializeClass(parent, origin, arguments, ctor)
+				r.validateCallArguments(class.ExtendsArguments, class.ExtendsType, parameters, origin, ctor)
+			}
+		}
 	}
 
 	local := s.child()
@@ -236,6 +261,12 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			if method.MissingBody && !class.Declared && !method.Abstract {
 				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
 			}
+			if method.Accessor == "get" && len(method.Parameters) != 0 {
+				r.addIssue(method.Name, "MYL2000", "Getter '%s' cannot declare parameters", method.Name.Name)
+			}
+			if method.Accessor == "set" && len(method.Parameters) != 1 {
+				r.addIssue(method.Name, "MYL2000", "Setter '%s' must declare exactly one parameter", method.Name.Name)
+			}
 			if method.Operator != "" && !r.skipTypeChecks {
 				r.checkOperatorArity(method.Name, method.Operator, len(method.Parameters))
 			}
@@ -252,4 +283,8 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		r.checkInterfaceContracts(class, s)
 		r.checkAbstractMembers(class, s)
 	}
+}
+
+func setterOnly(binding *Binding) bool {
+	return binding.setter != nil && binding.Declaration == binding.setter
 }

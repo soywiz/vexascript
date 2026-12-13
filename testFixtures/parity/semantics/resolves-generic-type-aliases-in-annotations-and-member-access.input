@@ -1,0 +1,11 @@
+class Box<T> {
+  value: T
+}
+type Text = string
+type TextBox = Box<Text>
+type Boxed<T> = Box<T>
+let ok: Text = "hello"
+let bad: Text = 1i
+let box: Boxed<Text> = new Box<string>()
+let value: string = box.value
+let wrongValue: int = box.value

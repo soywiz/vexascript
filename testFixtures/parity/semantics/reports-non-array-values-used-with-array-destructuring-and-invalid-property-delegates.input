@@ -1,0 +1,8 @@
+fun useState(value: number) {
+  return 10i
+}
+
+fun demo2() {
+  val [value, setValue] = useState(0i)
+  var nvalue by useState(0i)
+}

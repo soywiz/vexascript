@@ -1,0 +1,89 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "valid.vx";
+  const __dirname = ".";
+  class Box {
+  constructor(value) { this.value = value; }
+  choose(other) {
+  return other;
+  }
+  }
+  class Message extends Box {
+  constructor(text) { super(text); this.text = text; }
+  }
+  const exact = new Box("first");
+  const inferred = new Box(5);
+  const inherited = new Message("second");
+  const first = exact.value;
+  const second = inherited.value;
+  const third = inferred.choose(7);
+  console.log(first, second, third);
+  exports.Box = Box;
+  exports.Message = Message;
+  exports.exact = exact;
+  exports.inferred = inferred;
+  exports.inherited = inherited;
+  exports.first = first;
+  exports.second = second;
+  exports.third = third;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_Box = __vexaEntry["Box"];
+const __vexa_export_Message = __vexaEntry["Message"];
+const __vexa_export_exact = __vexaEntry["exact"];
+const __vexa_export_inferred = __vexaEntry["inferred"];
+const __vexa_export_inherited = __vexaEntry["inherited"];
+const __vexa_export_first = __vexaEntry["first"];
+const __vexa_export_second = __vexaEntry["second"];
+const __vexa_export_third = __vexaEntry["third"];
+export { __vexa_export_Box as Box, __vexa_export_Message as Message, __vexa_export_exact as exact, __vexa_export_inferred as inferred, __vexa_export_inherited as inherited, __vexa_export_first as first, __vexa_export_second as second, __vexa_export_third as third };

@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Getter 'bad' cannot declare parameters",
+    "line": 6,
+    "column": 6
+  },
+  {
+    "message": "Setter 'missing' must declare exactly one parameter",
+    "line": 9,
+    "column": 6
+  },
+  {
+    "message": "Type 'string' is not assignable to type 'int'",
+    "line": 14,
+    "column": 6
+  },
+  {
+    "message": "Nested type mismatch: expression 'box ... value' is 'string' but expected 'int'",
+    "line": 14,
+    "column": 18
+  }
+]

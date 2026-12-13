@@ -1,0 +1,4 @@
+class SetterOnly {
+  set value(v: int) {}
+}
+var x by SetterOnly()

@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:5:6 - error MYL2000: Property 'value' on type 'SetterOnly' has no getter
+5 only.value
+       ~~~~~
+@WORK@/invalid.vx:6:14 - error MYL2002: Type 'string' is not assignable to type 'int'
+6 only.value = "wrong"
+               ~~~~~~~
+@WORK@/invalid.vx:6:14 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'int'
+6 only.value = "wrong"
+               ~~~~~~~
+@WORK@/invalid.vx:7:16 - error MYL2000: Type 'SetterOnly' is not a valid property delegate; property 'value' has no getter
+7 var invalid by SetterOnly()
+                 ~~~~~~~~~~
+@WORK@/invalid.vx:10:21 - error MYL2000: Getter type 'number' is not assignable to setter parameter type 'string'
+10 var invalidTuple by broken()
+                       ~~~~~~
+@WORK@/invalid.vx:12:21 - error MYL2000: Property delegate tuple must not be empty
+12 var invalidEmpty by empty()
+                       ~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,14 @@
+class Box<T>(val value: T) {
+  fun choose(other: T): T {
+    return other
+  }
+}
+class Message(text: string) extends Box<string>(text)
+type Alias<T> = Box<T>
+val exact: Alias<string> = new Box<string>("first")
+val inferred = Box(5i)
+val inherited: Message = new Message("second")
+val first: string = exact.value
+val second: string = inherited.value
+val third: int = inferred.choose(7i)
+console.log(first, second, third)

@@ -1,0 +1,123 @@
+package analysis
+
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax.Node, explicit []*syntax.Identifier, caller *scope, fallback string) string {
+	name, identifier := callee.(*syntax.Identifier)
+	binding := r.Bindings[name]
+	if !identifier || binding == nil || binding.Kind != "class" || binding.constructor != nil {
+		return fallback
+	}
+	class, origin := caller.classType(name.Name)
+	if class == nil || len(class.TypeParameters) == 0 {
+		return fallback
+	}
+	arguments := make(map[string]typeMember, len(class.TypeParameters))
+	seen := make(map[aliasReference]bool)
+	for i, parameter := range class.TypeParameters {
+		var provided typeMember
+		if i < len(explicit) {
+			provided = caller.scopedArgument(explicit[i].Name, seen)
+		}
+		arguments[parameter.Name.Name] = provided
+	}
+	if parameters, known := classConstructorParameters(class); known {
+		for i, value := range values {
+			if parameter := callParameter(parameters, value, i); parameter != nil && parameter.TypeAnnotation != nil {
+				inferCallArgument(parameter.TypeAnnotation.Name, r.inferenceType(value, caller), arguments)
+			}
+		}
+	}
+	types := make([]string, len(class.TypeParameters))
+	for i, parameter := range class.TypeParameters {
+		typeArgument := arguments[parameter.Name.Name]
+		switch {
+		case typeArgument.name != "":
+			types[i] = typeArgument.resolvedName(seen)
+		case parameter.DefaultType != nil:
+			types[i] = origin.resolveAlias(parameter.DefaultType.Name, seen)
+		default:
+			return fallback
+		}
+	}
+	result := name.Name + "<" + strings.Join(types, ", ") + ">"
+	r.typeMembers[node] = typeMember{name: result, scope: caller}
+	return result
+}
+
+// A construction without supplied or inferred arguments can use the instance
+// type declared by its initializer's variable.
+func (r *Result) contextualClassInstance(initializer syntax.Node, declared string, origin *scope) string {
+	base, arguments := typeReference(declared)
+	if len(arguments) == 0 || r.Types[initializer] != base {
+		return ""
+	}
+	var callee syntax.Node
+	switch new := initializer.(type) {
+	case *syntax.New:
+		callee = new.Callee
+	case *syntax.Call:
+		if r.ImplicitConstructors[new] {
+			callee = new.Callee
+		}
+	}
+	name, identifier := callee.(*syntax.Identifier)
+	if !identifier || name.Name != base {
+		return ""
+	}
+	if class, _ := origin.classType(base); class == nil || len(class.TypeParameters) != len(arguments) {
+		return ""
+	}
+	r.Types[initializer] = declared
+	r.typeMembers[initializer] = typeMember{name: declared, scope: origin}
+	return declared
+}
+
+func classInstanceScope(receiver typeMember, owner *syntax.Class, origin *scope) *scope {
+	seen := make(map[*syntax.Class]bool)
+	for receiver.scope != nil && receiver.name != "" {
+		base, arguments := typeReference(receiver.name)
+		class, declarationScope := receiver.scope.classType(base)
+		if class == nil {
+			receiver = receiver.comparisonType()
+			base, arguments = typeReference(receiver.name)
+			class, declarationScope = receiver.scope.classType(base)
+		}
+		if class == nil || seen[class] {
+			break
+		}
+		seen[class] = true
+		specialized := specializeClass(class, declarationScope, arguments, receiver.scope)
+		if class == owner {
+			return specialized
+		}
+		if class.ExtendsType == nil {
+			break
+		}
+		receiver = typeMember{name: specialized.resolveType(class.ExtendsType.Name), scope: specialized}
+	}
+	return specializeClass(owner, origin, nil, origin)
+}
+
+func specializeClass(class *syntax.Class, origin *scope, arguments []string, caller *scope) *scope {
+	if len(class.TypeParameters) == 0 {
+		return origin
+	}
+	local := origin.child()
+	local.arguments = make(map[string]typeMember, len(class.TypeParameters))
+	seen := make(map[aliasReference]bool)
+	for i, parameter := range class.TypeParameters {
+		value := typeMember{name: "unknown", scope: origin}
+		if i < len(arguments) {
+			value = caller.scopedArgument(arguments[i], seen)
+		} else if parameter.DefaultType != nil {
+			value = origin.scopedArgument(parameter.DefaultType.Name, seen)
+		}
+		local.arguments[parameter.Name.Name] = value
+	}
+	return local
+}

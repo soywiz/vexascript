@@ -1,0 +1,7 @@
+class RequiredBase(val value: int)
+class MissingEmpty() extends RequiredBase
+class MissingNamed(value: int) extends RequiredBase
+class Valid(value: int) extends RequiredBase(value)
+
+class OptionalBase(val value: int = 1i)
+class OptionalChild() extends OptionalBase

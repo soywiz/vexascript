@@ -105,71 +105,46 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 	if class == nil || class.Abstract {
 		return
 	}
+	parameters, known := classConstructorParameters(class)
+	if len(class.TypeParameters) != 0 {
+		r.checkCallConstraints(name, arguments, explicit, parameters, class.TypeParameters, origin, caller)
+		return
+	}
+	if known {
+		r.validateCallArguments(arguments, name, parameters, origin, caller)
+	}
+}
+
+func classConstructorParameters(class *syntax.Class) ([]*syntax.Parameter, bool) {
 	var constructor *syntax.Method
 	for _, member := range class.Members {
 		if method, ok := member.(*syntax.Method); ok && method.Name.Name == "constructor" {
 			if constructor != nil {
-				return
+				return nil, false
 			}
 			constructor = method
 		}
 	}
-	var parameters []*syntax.Parameter
-	if constructor != nil && class.PrimaryParameters == nil {
-		parameters = constructor.Parameters
-	} else if class.PrimaryParameters != nil {
-		parameters = make([]*syntax.Parameter, len(class.PrimaryParameters))
+	if class.PrimaryParameters != nil {
+		parameters := make([]*syntax.Parameter, len(class.PrimaryParameters))
 		for i, parameter := range class.PrimaryParameters {
 			parameters[i] = &syntax.Parameter{
 				Base: parameter.Base, Name: parameter.Name, TypeAnnotation: parameter.TypeAnnotation, DefaultValue: parameter.DefaultValue,
 			}
 		}
+		return parameters, true
 	}
-	if len(class.TypeParameters) != 0 {
-		r.checkCallConstraints(name, arguments, explicit, parameters, class.TypeParameters, origin, caller)
-		return
+	if constructor != nil {
+		return constructor.Parameters, true
 	}
-	if parameters != nil || constructor != nil && class.PrimaryParameters == nil {
-		r.validateCallArguments(arguments, name, parameters, origin, caller)
-	}
-}
-
-func (r *Result) rememberClassInstance(node, callee syntax.Node, arguments []*syntax.Identifier, caller *scope) {
-	name, identifier := callee.(*syntax.Identifier)
-	binding := r.Bindings[name]
-	if !identifier || len(arguments) == 0 || binding == nil || binding.Kind != "class" || binding.constructor != nil {
-		return
-	}
-	types := make([]string, len(arguments))
-	for i, argument := range arguments {
-		types[i] = argument.Name
-	}
-	r.typeMembers[node] = typeMember{name: name.Name + "<" + strings.Join(types, ", ") + ">", scope: caller}
+	return nil, false
 }
 
 func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin, caller *scope) *scope {
-	local := origin.child()
-	local.arguments = make(map[string]typeMember, len(class.TypeParameters))
-	var arguments []string
-	receiverScope := caller
 	if member, ok := callee.(*syntax.Member); ok {
-		receiver := r.expressionType(member.Object, caller)
-		base, inner, generic := strings.Cut(receiver.name, "<")
-		if generic && base == class.Name.Name {
-			arguments = splitTypeList(strings.TrimSuffix(inner, ">"), ',')
-			receiverScope = receiver.scope
-		}
+		return classInstanceScope(r.expressionType(member.Object, caller), class, origin)
 	}
-	for i, parameter := range class.TypeParameters {
-		value := typeMember{name: "unknown", scope: origin}
-		if i < len(arguments) {
-			value = receiverScope.scopedArgument(arguments[i], make(map[aliasReference]bool))
-		} else if parameter.DefaultType != nil {
-			value = origin.scopedArgument(parameter.DefaultType.Name, make(map[aliasReference]bool))
-		}
-		local.arguments[parameter.Name.Name] = value
-	}
-	return local
+	return specializeClass(class, origin, nil, caller)
 }
 
 func (r *Result) validateCallArguments(arguments []syntax.Node, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
