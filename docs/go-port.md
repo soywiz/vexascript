@@ -218,3 +218,5 @@ The shared control-flow fixtures compare type narrowing after calls that return 
 Shared compiler and LSP fixtures verify transitive declaration lookup through the project base URL. Both implementations also check forward calls with readonly array parameters, nested array dimensions and parenthesized optional annotations.
 
 Shared checked bundles verify lexical captures of later declarations in imported TypeScript files and array assignment when a package augments the global array interfaces. VexaScript fixtures retain the local declaration order checks.
+
+Shared fixtures check inherited fields through two local type re-exports, package namespace values merged with type aliases, and contextual callback types from generic callable interfaces. Both CLIs compare the emitted JavaScript and the invalid assignments from those declarations.

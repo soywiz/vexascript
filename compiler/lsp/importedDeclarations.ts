@@ -702,8 +702,8 @@ function resolveNodeModuleNamedImportType(
         resolutionCache.namedImportTypes.set(importedName, resolved);
         return resolved;
       }
-      if (declaration instanceof InterfaceStatement) {
-        // The interface describes instances. The merged namespace is the imported value.
+      if (declaration instanceof InterfaceStatement || declaration instanceof TypeAliasStatement) {
+        // The merged namespace provides the value of a type-only declaration.
         const namespace = declarationIndex.declarationsByName.get(candidateName)
           ?.map((statement) => unwrapExportedDeclaration(statement) ?? statement)
           .find((statement): statement is NamespaceStatement => statement instanceof NamespaceStatement);
@@ -712,11 +712,6 @@ function resolveNodeModuleNamedImportType(
         return resolved;
       }
       if (declaration instanceof EnumStatement) {
-        const resolved = namedType(importedName);
-        resolutionCache.namedImportTypes.set(importedName, resolved);
-        return resolved;
-      }
-      if (declaration instanceof TypeAliasStatement) {
         const resolved = namedType(importedName);
         resolutionCache.namedImportTypes.set(importedName, resolved);
         return resolved;

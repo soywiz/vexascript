@@ -1201,6 +1201,32 @@
     {"source":"extension-precedence/imported-method/box.vx","destination":"imported-method/box.vx"},
     {"source":"extension-precedence/imported-method/ext.vx","destination":"imported-method/ext.vx"}
   ]},
+  {"name": "package-contextual-callback-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "package-contextual-callback-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "package-contextual-callback-bundle.run.expected"}, "setup": [
+    {"source": "package-contextual-callback/main.vx", "destination": "main.vx"},
+    {"source": "package-contextual-callback/package", "destination": "node_modules/callable-api"}
+  ]},
+  {"name": "package-contextual-callback-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "package-contextual-callback/invalid.vx", "destination": "invalid.vx"},
+    {"source": "package-contextual-callback/package", "destination": "node_modules/callable-api"}
+  ]},
+  {"name": "package-namespace-alias-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "package-namespace-alias-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "package-namespace-alias-bundle.run.expected"}, "setup": [
+    {"source": "package-namespace-alias/main.vx", "destination": "main.vx"},
+    {"source": "package-namespace-alias/package", "destination": "node_modules/kind-fixture"}
+  ]},
+  {"name": "package-namespace-alias-renamed", "args": ["bundle", "aliased.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "package-namespace-alias-renamed.output.expected"}, "execute": {"file": "checked.mjs", "expected": "package-namespace-alias-bundle.run.expected"}, "setup": [
+    {"source": "package-namespace-alias/aliased.vx", "destination": "aliased.vx"},
+    {"source": "package-namespace-alias/package", "destination": "node_modules/kind-fixture"}
+  ]},
+  {"name": "package-namespace-alias-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "package-namespace-alias/invalid.vx", "destination": "invalid.vx"},
+    {"source": "package-namespace-alias/package", "destination": "node_modules/kind-fixture"}
+  ]},
+  {"name": "reexported-project-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "reexported-project-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "reexported-project-types-bundle.run.expected"}, "setup": [
+    {"source": "reexported-project-types", "destination": "."}
+  ]},
+  {"name": "reexported-project-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "reexported-project-types", "destination": "."}
+  ]},
   {"name": "merged-package-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source":"merged-package-declarations/main.vx","destination":"main.vx"},
     {"source":"merged-package-declarations/package/package.json","destination":"node_modules/doc-kit/package.json"},

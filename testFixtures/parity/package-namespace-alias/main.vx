@@ -1,0 +1,4 @@
+import { Kind } from "kind-fixture"
+val file: Kind = Kind.File
+val moduleKind: Kind = Kind.Module
+console.log(file, moduleKind)

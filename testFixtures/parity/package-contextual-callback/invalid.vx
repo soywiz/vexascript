@@ -1,0 +1,7 @@
+import { create } from "callable-api"
+
+val connection = create()
+connection.onRequest(params => {
+  val flag: boolean = params.line
+  return params.textDocument.uri
+})

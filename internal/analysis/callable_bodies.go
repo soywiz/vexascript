@@ -31,11 +31,17 @@ func callableContextFor(expected typeMember) callableContext {
 	if expected.scope == nil {
 		return callableContext{}
 	}
+	name := expected.name
 	if expected.method != nil {
-		expected.name = fieldContractMember(typeField{member: expected}).label()
+		name = fieldContractMember(typeField{member: expected}).label()
 	}
-	receiver, function := splitReceiverFunctionType(expected.scope.resolveType(assertedNonNullType(expected.name)))
+	receiver, function := splitReceiverFunctionType(expected.scope.resolveType(assertedNonNullType(name)))
 	parameters, result, callable := functionTypeParts(function)
+	if !callable && expected.method == nil {
+		if signature, found := expected.at("call", make(map[aliasReference]bool)); found && signature.method != nil {
+			return callableContextFor(signature)
+		}
+	}
 	if result == "unknown" || result == "any" {
 		result = ""
 	}
@@ -66,6 +72,14 @@ func contextualParameterType(parameter string) string {
 // callableParameters follows aliases and indexed method types without erasing
 // the declaration scopes behind contextual parameter types.
 func (member typeMember) callableParameters(seen map[aliasReference]bool) ([]string, *scope) {
+	if member.method != nil {
+		parameters := genericSignatureOf(member.method).parameters
+		annotations := make([]string, len(parameters))
+		for index, parameter := range parameters {
+			annotations[index] = typeName(parameter.TypeAnnotation, "unknown")
+		}
+		return annotations, member.scope
+	}
 	member.name = assertedNonNullType(member.name)
 	_, function := splitReceiverFunctionType(member.name)
 	if parameters, _, known := functionTypeParts(function); known {

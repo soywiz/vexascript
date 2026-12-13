@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:5:7 - error MYL2002: Type 'number' is not assignable to type 'boolean'
+5   val flag: boolean = params.line
+        ~~~~
+@WORK@/invalid.vx:5:23 - error MYL2000: Nested type mismatch: expression 'params ... line' is 'number' but expected 'boolean'
+5   val flag: boolean = params.line
+                        ~~~~~~
+Compilation failed for @WORK@/invalid.vx

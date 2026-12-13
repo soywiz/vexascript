@@ -1,4 +1,4 @@
-import { CallExpression, Identifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
+import { CallExpression, ExportStatement, Identifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
 import { walkAst } from "compiler/ast/traversal";
 import type { Program } from "compiler/ast/ast";
 
@@ -74,6 +74,22 @@ export async function localImportSpecifiers(
     if (targetPath) imports.push({ statement: importStatement, targetPath });
   }
   return imports;
+}
+
+export async function localReexportSpecifiers(
+  ast: Program,
+  importerFilePath: string,
+  vfs: Vfs,
+  importMappings: Readonly<Record<string, string>>,
+  baseUrl?: string
+): Promise<Array<{ statement: ExportStatement; targetPath: string }>> {
+  const reexports: Array<{ statement: ExportStatement; targetPath: string }> = [];
+  for (const statement of ast.body) {
+    if (!(statement instanceof ExportStatement) || !statement.from) continue;
+    const targetPath = await resolveLocalModulePath(importerFilePath, statement.from.value, vfs, importMappings, baseUrl);
+    if (targetPath) reexports.push({ statement, targetPath });
+  }
+  return reexports;
 }
 
 export async function localDynamicImportTargets(

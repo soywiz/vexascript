@@ -1,4 +1,4 @@
-import { FunctionStatement, Identifier, ImportStatement, NodeKind, VarStatement } from "compiler/ast/ast";
+import { ExportStatement, FunctionStatement, Identifier, ImportStatement, NodeKind, VarStatement } from "compiler/ast/ast";
 import type { Program, Statement } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
@@ -36,6 +36,7 @@ import {
   isBundledLocalModulePath,
   localDynamicImportTargets,
   localImportSpecifiers,
+  localReexportSpecifiers,
   parserOptionsForModulePath
 } from "./localModuleResolution";
 import {
@@ -146,9 +147,12 @@ export function createModuleGraphIncrementalCache(): ModuleGraphIncrementalCache
 }
 
 function moduleTypeContextImportKey(ast: Program): string {
-  return JSON.stringify(ast.body
-    .filter((statement): statement is ImportStatement => statement instanceof ImportStatement)
-    .map((statement) => [
+  const imports = ast.body.filter((statement): statement is ImportStatement => statement instanceof ImportStatement);
+  const reexports = ast.body.filter((statement): statement is ExportStatement =>
+    statement instanceof ExportStatement && statement.from !== undefined
+  );
+  return JSON.stringify([
+    imports.map((statement) => [
       statement.from.value,
       statement.defaultImport?.name ?? "",
       statement.namespaceImport?.name ?? "",
@@ -159,7 +163,15 @@ function moduleTypeContextImportKey(ast: Program): string {
         specifier.local?.name ?? "",
         specifier.typeOnly === true
       ])
-    ]));
+    ]),
+    reexports.map((statement) => [
+      statement.from?.value,
+      statement.exportAll,
+      statement.namespaceExport?.name,
+      statement.typeOnly,
+      statement.specifiers?.map((specifier) => [specifier.exported.name, specifier.local?.name, specifier.typeOnly])
+    ])
+  ]);
 }
 
 function sameStatementArray(left: readonly Statement[], right: readonly Statement[]): boolean {
@@ -971,6 +983,27 @@ export async function bundleModuleGraphAsModules(
       ? new Map(reusableTypeContext.importedSymbols)
       : new Map<string, { type?: AnalysisType; displayType?: string }>();
     let emitRuntimeSeed = reusableTypeContext?.emitRuntimeSeed;
+    const currentTypeContext: ModuleTypeContext = {
+      declarations: externalDeclarations,
+      locations: externalDeclarationLocations,
+      localDeclarations: localExternalDeclarations,
+      localLocations: localExternalDeclarationLocations
+    };
+    const addDependencyTypes = async (targetPath: string, importedNames: Set<string>): Promise<void> => {
+      const dependencyLocalContext = localTypeContextByPath.get(targetPath);
+      if (dependencyLocalContext) {
+        appendModuleTypeContext(currentTypeContext, dependencyLocalContext);
+      } else {
+        const consumers = pendingTypeContextConsumersByPath.get(targetPath) ?? [];
+        consumers.push(currentTypeContext);
+        pendingTypeContextConsumersByPath.set(targetPath, consumers);
+      }
+      const dependencyAst = (await loadParsed(targetPath, parserOptionsForModulePath(targetPath)))?.ast;
+      if (!dependencyAst) return;
+      const declarations = collectImportedDeclarations(dependencyAst, importedNames);
+      appendExternalDeclarations(externalDeclarations, externalDeclarationLocations, declarations, new Map(), targetPath);
+      appendExternalDeclarations(localExternalDeclarations, localExternalDeclarationLocations, declarations, new Map(), targetPath);
+    };
     const bundledAssetSpecifiers = new Set<string>();
     if (ast) {
       if (!reusableTypeContext && options.typeCheck !== false) {
@@ -1015,41 +1048,8 @@ export async function bundleModuleGraphAsModules(
           await visit(targetPath);
         }
         if (!reusableTypeContext) {
-          const currentTypeContext: ModuleTypeContext = {
-            declarations: externalDeclarations,
-            locations: externalDeclarationLocations,
-            localDeclarations: localExternalDeclarations,
-            localLocations: localExternalDeclarationLocations
-          };
-          const dependencyLocalContext = localTypeContextByPath.get(targetPath);
-          if (dependencyLocalContext) {
-            appendModuleTypeContext(currentTypeContext, dependencyLocalContext);
-          } else {
-            const consumers = pendingTypeContextConsumersByPath.get(targetPath) ?? [];
-            consumers.push(currentTypeContext);
-            pendingTypeContextConsumersByPath.set(targetPath, consumers);
-          }
-          const dependencyAst = (await loadParsed(targetPath, parserOptionsForModulePath(targetPath)))?.ast ?? null;
-          if (dependencyAst) {
-            const importedNames = new Set(
-              statement.specifiers.map((specifier) => specifier.imported.name)
-            );
-            const localDeclarations = collectImportedDeclarations(dependencyAst, importedNames);
-            appendExternalDeclarations(
-              externalDeclarations,
-              externalDeclarationLocations,
-              localDeclarations,
-              new Map(),
-              targetPath
-            );
-            appendExternalDeclarations(
-              localExternalDeclarations,
-              localExternalDeclarationLocations,
-              localDeclarations,
-              new Map(),
-              targetPath
-            );
-          }
+          const importedNames = new Set(statement.specifiers.map((specifier) => specifier.imported.name));
+          await addDependencyTypes(targetPath, importedNames);
           const dependencyAnalysis = analysisByPath.get(targetPath);
           if (dependencyAnalysis) {
             for (const specifier of statement.specifiers) {
@@ -1061,6 +1061,15 @@ export async function bundleModuleGraphAsModules(
                 importedSymbols.set(bindingName, existing);
               }
             }
+          }
+        }
+      }
+      if (options.typeCheck !== false) {
+        for (const { statement, targetPath } of await localReexportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
+          if (!globalSourceFileSet.has(targetPath)) await visit(targetPath);
+          if (!reusableTypeContext) {
+            const names = new Set(statement.specifiers?.map((specifier) => (specifier.local ?? specifier.exported).name));
+            await addDependencyTypes(targetPath, names);
           }
         }
       }

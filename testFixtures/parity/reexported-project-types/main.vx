@@ -1,0 +1,11 @@
+import type { ProjectOptions } from "./barrel"
+
+interface AppOptions extends ProjectOptions {
+  readonly label: string
+}
+
+fun show(options: AppOptions): void {
+  console.log(options.count, options.label)
+}
+
+show({ count: 3, label: "project" })

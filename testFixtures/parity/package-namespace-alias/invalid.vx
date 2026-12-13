@@ -1,0 +1,2 @@
+import { Kind } from "kind-fixture"
+val bad: Kind = 99

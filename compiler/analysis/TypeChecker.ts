@@ -248,7 +248,7 @@ export class TypeChecker {
   private readonly extensionReceiverNamesByNamedType: Map<string, string[]> = new Map();
   private readonly importedExtensionPropertyNames: Set<string> = new Set();
   private readonly importedExtensionPropertyTypes: Map<string, AnalysisType> = new Map();
-  private readonly importedBindingNames: Set<string> = new Set();
+  private readonly importedBindingNames = new Map<string, string>();
   private readonly externalNamedTypeNames: Set<string> = new Set();
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
   private readonly externalDeclarationFilePathsByNode = new WeakMap<Node, string>();
@@ -615,7 +615,11 @@ export class TypeChecker {
     name: string,
     node: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
   ): TypeAliasStatement | undefined {
-    const typeAlias = this.typeAliasStatementsByName.get(name);
+    const importedName = this.importedBindingNames.get(name);
+    const typeAlias = this.typeAliasStatementsByName.get(name)
+      ?? (importedName && this.namespaceStatementsByName.has(importedName)
+        ? this.typeAliasStatementsByName.get(importedName)
+        : undefined);
     if (!typeAlias) return undefined;
     const nominalDeclaration = this.classStatementsByName.get(name)
       ?? this.interfaceStatementsByName.get(name)
@@ -7992,7 +7996,11 @@ export class TypeChecker {
         for (const member of expanded.types) collectCallableMembers(member);
         return;
       }
-      if (expanded instanceof FunctionType) callableMembers.push(expanded);
+      if (expanded instanceof FunctionType) {
+        callableMembers.push(expanded);
+      } else if (expanded instanceof NamedType) {
+        callableMembers.push(...this.collectInterfaceCallableOverloads(expanded));
+      }
     };
     collectCallableMembers(expectedType);
     return this.mergeContextuallyCompatibleFunctions(callableMembers);
@@ -11588,6 +11596,7 @@ export class TypeChecker {
         if (typeAlias) {
           const importedAliasType = resolvedTypeArguments.length === 0
             && this.externalDeclarationNodes.has(typeAlias)
+            && !this.namespaceStatementsByName.has(typeAlias.name.name)
             && symbol?.type
             && !isUnknownType(symbol.type)
             && !(symbol.type instanceof NamedType && symbol.type.name === parsed.baseName)
@@ -15166,13 +15175,13 @@ export class TypeChecker {
       if (!(statement instanceof ImportStatement)) continue;
       const importStatement = statement as ImportStatement;
       if (importStatement.defaultImport) {
-        this.importedBindingNames.add(importStatement.defaultImport.name);
+        this.importedBindingNames.set(importStatement.defaultImport.name, importStatement.defaultImport.name);
       }
       if (importStatement.namespaceImport) {
-        this.importedBindingNames.add(importStatement.namespaceImport.name);
+        this.importedBindingNames.set(importStatement.namespaceImport.name, importStatement.namespaceImport.name);
       }
       for (const specifier of importStatement.specifiers) {
-        this.importedBindingNames.add((specifier.local ?? specifier.imported).name);
+        this.importedBindingNames.set((specifier.local ?? specifier.imported).name, specifier.imported.name);
       }
     }
   }
