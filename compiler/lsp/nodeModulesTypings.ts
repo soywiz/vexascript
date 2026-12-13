@@ -832,7 +832,7 @@ export async function getNodeModulePublicExports(
   const typingsStat = await activeVfs.stat(typingsPath);
   if (!typingsStat || typingsStat.isFile === false) return [];
   const cached = publicExportsCache.get(typingsPath);
-  if (cached?.mtimeMs === typingsStat.mtimeMs) return cached.result;
+  if (cached && cached.mtimeMs === typingsStat.mtimeMs) return cached.result;
   const result = await collectNodeModulePublicExports(
     typingsPath,
     { vfs: activeVfs },
@@ -929,7 +929,7 @@ export async function getNodeModuleTypingsForImportNames(
 
   const cachedSuperset = selectiveSupersetCache.get(typingsPath);
   if (
-    cachedSuperset?.mtimeMs === mtimeMs &&
+    cachedSuperset && cachedSuperset.mtimeMs === mtimeMs &&
     [...wantedNames].every((name) => cachedSuperset.wantedNames.has(name))
   ) {
     if (workCounters) {
@@ -945,7 +945,7 @@ export async function getNodeModuleTypingsForImportNames(
     return cachedSuperset.result;
   }
   const accumulatedWantedNames = new Set([
-    ...(cachedSuperset?.mtimeMs === mtimeMs ? cachedSuperset.wantedNames : []),
+    ...(cachedSuperset && cachedSuperset.mtimeMs === mtimeMs ? cachedSuperset.wantedNames : []),
     ...wantedNames
   ]);
   if (workCounters) {

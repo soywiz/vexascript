@@ -356,6 +356,17 @@ func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, ac
 		if element, _, expectedArray := arrayType(option); expectedArray {
 			if literal, ok := expression.(*syntax.Array); ok {
 				for _, child := range literal.Elements {
+					if spread, ok := child.(*syntax.Spread); ok {
+						value := r.inferenceType(spread.Argument, origin)
+						if items, tuple := tupleElements(runtimeTypeArgument(value)); tuple {
+							for _, item := range items {
+								r.inferRuntimeArgument(element, nil, item, arguments, value.scope)
+							}
+						} else {
+							r.inferRuntimeArgument(element, nil, r.arraySpreadElement(spread, origin), arguments, origin)
+						}
+						continue
+					}
 					r.inferRuntimeArgument(element, child, r.Types[child], arguments, origin)
 				}
 			} else if from, _, actualArray := arrayType(actual); actualArray {

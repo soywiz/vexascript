@@ -1,0 +1,2 @@
+fun parse(text: string): string { return text.trim() }
+val parsed: ReturnType<typeof parse> = 1

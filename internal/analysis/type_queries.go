@@ -83,6 +83,11 @@ func (s *scope) queryValueType(name string) typeMember {
 			if binding.member.scope != nil {
 				return binding.member
 			}
+			if function, callable := binding.Declaration.(*syntax.Function); callable {
+				result := typeMember{name: binding.Type, scope: current}
+				contract := contractMember{method: true, parameters: function.Parameters, typeRef: result}
+				return typeMember{name: contract.label(), scope: current, method: function, declaration: function.Name}
+			}
 			if binding.Type == "object" {
 				var annotation *syntax.Identifier
 				switch declaration := binding.Declaration.(type) {

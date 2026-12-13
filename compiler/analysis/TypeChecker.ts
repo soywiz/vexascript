@@ -2703,19 +2703,19 @@ export class TypeChecker {
   }
 
   private hasSingleAssignment(name: string): boolean {
-    if (!this.assignmentCounts) {
-      const counts = new Map<string, number>();
-      walkAst(this.program, (node) => {
-        const target = node instanceof AssignmentExpression ? node.left
-          : node instanceof UpdateExpression ? node.argument
-          : node instanceof ForStatement && node.iterationKind ? node.iterator : undefined;
-        if (target instanceof Identifier) {
-          counts.set(target.name, (counts.get(target.name) ?? 0) + 1);
-        }
-      });
-      this.assignmentCounts = counts;
-    }
-    return this.assignmentCounts.get(name) === 1;
+    const cached = this.assignmentCounts;
+    if (cached) return cached.get(name) === 1;
+    const counts = new Map<string, number>();
+    walkAst(this.program, (node) => {
+      const target = node instanceof AssignmentExpression ? node.left
+        : node instanceof UpdateExpression ? node.argument
+        : node instanceof ForStatement && node.iterationKind ? node.iterator : undefined;
+      if (target instanceof Identifier) {
+        counts.set(target.name, (counts.get(target.name) ?? 0) + 1);
+      }
+    });
+    this.assignmentCounts = counts;
+    return counts.get(name) === 1;
   }
 
   private activeFlowContext(): FlowContext {
@@ -7789,7 +7789,7 @@ export class TypeChecker {
   }
 
   private preserveCallLiteralArgumentTypes(args: readonly Expr[], argumentTypes: AnalysisType[]): AnalysisType[] {
-    let preserved: AnalysisType[] | null = null;
+    let preserved = argumentTypes;
     for (let index = 0; index < args.length; index += 1) {
       if (args[index] instanceof IntLiteral || args[index] instanceof FloatLiteral) {
         continue;
@@ -7798,12 +7798,12 @@ export class TypeChecker {
       if (narrowed === argumentTypes[index]) {
         continue;
       }
-      if (!preserved) {
+      if (preserved === argumentTypes) {
         preserved = [...argumentTypes];
       }
       preserved[index] = narrowed;
     }
-    return preserved ?? argumentTypes;
+    return preserved;
   }
 
   private classConstructorInferenceArgumentTypes(
@@ -7836,7 +7836,7 @@ export class TypeChecker {
     if (args.length === 0) {
       return argumentTypes;
     }
-    let preserved: AnalysisType[] | null = null;
+    let preserved = argumentTypes;
     for (let index = 0; index < args.length && index < calleeType.parameters.length; index += 1) {
       const argument = args[index]!;
       const parameterType = calleeType.parameters[index]?.type;
@@ -7848,14 +7848,14 @@ export class TypeChecker {
       if (argument instanceof ArrayLiteral) {
         const narrowed = this.tupleTypeFromArrayLiteral(argument as ArrayLiteral, referencedConstParameter);
         if (narrowed !== argumentTypes[index]) {
-          preserved ??= [...argumentTypes];
+          if (preserved === argumentTypes) preserved = [...argumentTypes];
           preserved[index] = narrowed;
         }
       }
       if (referencedConstParameter && !(argument instanceof ArrayLiteral)) {
         const narrowed = this.literalArgumentType(argument, argumentTypes[index] ?? UNKNOWN_TYPE);
         if (narrowed !== argumentTypes[index]) {
-          preserved ??= [...argumentTypes];
+          if (preserved === argumentTypes) preserved = [...argumentTypes];
           preserved[index] = narrowed;
         }
       }
@@ -7874,7 +7874,7 @@ export class TypeChecker {
       ) {
         const narrowed = this.literalArgumentType(argument, argumentTypes[index] ?? UNKNOWN_TYPE);
         if (narrowed !== argumentTypes[index]) {
-          preserved ??= [...argumentTypes];
+          if (preserved === argumentTypes) preserved = [...argumentTypes];
           preserved[index] = narrowed;
         }
       }
@@ -7895,12 +7895,12 @@ export class TypeChecker {
       if (narrowed === argumentTypes[index]) {
         continue;
       }
-      if (!preserved) {
+      if (preserved === argumentTypes) {
         preserved = [...argumentTypes];
       }
       preserved[index] = narrowed;
     }
-    return preserved ?? argumentTypes;
+    return preserved;
   }
 
   private literalArgumentType(argument: Expr, fallback: AnalysisType): AnalysisType {

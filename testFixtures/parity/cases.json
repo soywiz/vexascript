@@ -1784,6 +1784,18 @@
   {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
     {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "local-function-queries-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "local-function-queries/bundle.expected", "files": {"checked.mjs": "local-function-queries/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "local-function-queries/run.expected"}, "setup": [
+    {"source": "local-function-queries/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "local-function-queries-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "local-function-queries/invalid.expected", "setup": [
+    {"source": "local-function-queries/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "spread-constructor-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "spread-constructor/bundle.expected", "files": {"checked.mjs": "spread-constructor/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "spread-constructor/run.expected"}, "setup": [
+    {"source": "spread-constructor/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "spread-constructor-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "spread-constructor/invalid.expected", "setup": [
+    {"source": "spread-constructor/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "flat-map-branches-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "flat-map-branches/bundle.expected", "files": {"checked.mjs": "flat-map-branches/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flat-map-branches/run.expected"}, "setup": [
     {"source": "flat-map-branches/main.vx", "destination": "main.vx"}
   ]},
