@@ -1,0 +1,4 @@
+import type { Status } from "./model.d.ts"
+val Outcome = { Waiting: "waiting" } as const
+val value: Status = "ready"
+console.log(value, Outcome.Waiting)

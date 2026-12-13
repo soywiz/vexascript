@@ -446,7 +446,7 @@ export async function resolveExternalDeclarationLocation(
 }
 
 export async function resolveCanonicalSymbol(context: ResolveContext): Promise<CanonicalSymbol | null> {
-  const currentFilePath = uriToFilePath(context.uri);
+  const currentFilePath: string | null = uriToFilePath(context.uri);
   if (!currentFilePath || !context.session.analysis || !context.session.ast) {
     return null;
   }

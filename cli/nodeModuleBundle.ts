@@ -354,12 +354,12 @@ async function resolveDirectoryModule(
   const packageJson = await readPackageJson(directoryPath, vfs, context);
   if (packageJson) {
     const exportsField = packageExportTarget(packageJson["exports"]);
-    const moduleField = typeof packageJson["module"] === "string" ? packageJson["module"] : null;
-    const mainField = typeof packageJson["main"] === "string" ? packageJson["main"] : null;
+    const moduleField = packageJson["module"];
+    const mainField = packageJson["main"];
     const candidates: string[] = [];
     if (exportsField) candidates.push(exportsField);
-    if (moduleField) candidates.push(moduleField);
-    if (mainField) candidates.push(mainField);
+    if (typeof moduleField === "string" && moduleField) candidates.push(moduleField);
+    if (typeof mainField === "string" && mainField) candidates.push(mainField);
     for (const candidate of candidates) {
       const resolvedEntry = await resolveAsModulePath(resolve(directoryPath, candidate), vfs, virtualSources, context);
       if (resolvedEntry) {

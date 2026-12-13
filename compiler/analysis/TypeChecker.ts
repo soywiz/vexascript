@@ -311,6 +311,7 @@ export class TypeChecker {
   private readonly interfaceMemberOwnerTypeParameters = new WeakMap<object, readonly TypeParameter[]>();
   private readonly privateModuleInterfaces = new Map<string, InterfaceStatement>();
   private readonly externalModuleInterfaces = new Map<string, Map<string, InterfaceStatement>>();
+  private readonly externalModuleNamespaces = new Map<string, Map<string, NamespaceStatement>>();
   private nextAnalysisTypeId = 1;
   constructor(
     private readonly program: Program,
@@ -326,6 +327,15 @@ export class TypeChecker {
     this.externalDeclarationNodes = externalDeclarationNodeSet(externalDeclarations);
     for (const [statement, location] of externalDeclarationLocations) {
       walkAst(statement, (node) => this.externalDeclarationFilePathsByNode.set(node, location.filePath));
+      const namespaceName = statement instanceof NamespaceStatement ? statement.names?.[0]?.name : undefined;
+      if (namespaceName && statement instanceof NamespaceStatement) {
+        let namespaces = this.externalModuleNamespaces.get(location.filePath);
+        if (!namespaces) {
+          namespaces = new Map();
+          this.externalModuleNamespaces.set(location.filePath, namespaces);
+        }
+        namespaces.set(namespaceName, statement);
+      }
       if (statement instanceof InterfaceStatement && statement.declared !== true && !/\.d\.[cm]?ts$/i.test(location.filePath)) {
         let interfaces = this.externalModuleInterfaces.get(location.filePath);
         if (!interfaces) {
@@ -5465,11 +5475,15 @@ export class TypeChecker {
             return this.inferObjectLiteralType(arrow.contextualObjectLiteral, scope, expectedType);
           }
           const arrowScope = this.createFunctionLikeExpressionScope(scope, arrow, arrow.parameters, expectedFunctionType);
+          const declaredReturnType = this.resolveTypeAnnotation(arrow.returnType, arrowScope);
+          if (arrowIsAsyncLike && arrow.returnType) {
+            this.validateAsyncReturnTypeAnnotation(declaredReturnType, arrow.returnType);
+          }
           let returnType: AnalysisType;
           if (arrow.body instanceof BlockStatement) {
-            const expectedReturnType = expectedFunctionType?.returnType ?? UNKNOWN_TYPE;
+            const expectedReturnType = declaredReturnType ?? expectedFunctionType?.returnType ?? UNKNOWN_TYPE;
             const arrowFlow = new FlowContext(0, 0, [], expectedReturnType, arrowIsAsyncLike, false);
-            if (expectedReturnType instanceof BuiltinType && expectedReturnType.name === "void") {
+            if (!declaredReturnType && expectedReturnType instanceof BuiltinType && expectedReturnType.name === "void") {
               arrowFlow.contextualVoidReturn = true;
             }
             for (const bodyStatement of (arrow.body as BlockStatement).body) {
@@ -5480,11 +5494,23 @@ export class TypeChecker {
               arrowScope
             );
             returnType = this.finalizeFunctionReturnType(
-              preservesInferredReturnType ? undefined : expectedFunctionType?.returnType,
+              declaredReturnType ?? (preservesInferredReturnType ? undefined : expectedFunctionType?.returnType),
               arrow.body as BlockStatement,
               arrowIsAsyncLike
             );
             this.reportMissingReturnPath(arrow.body as BlockStatement, returnType, arrow, arrowIsAsyncLike);
+          } else if (declaredReturnType) {
+            const body = arrow.body as Expr;
+            const asyncReturnValueType = arrowIsAsyncLike ? this.getAsyncReturnValueType(declaredReturnType) : null;
+            const flow = new FlowContext(0, 0, [], declaredReturnType, arrowIsAsyncLike, false);
+            const actualReturnType = this.withActiveFlowContext(flow, () =>
+              this.visitExpression(body, arrowScope, asyncReturnValueType ?? declaredReturnType, true)
+            );
+            if (!isUnknownType(actualReturnType) && !isUnknownType(declaredReturnType) &&
+              !this.returnExpressionIsAssignable(actualReturnType, declaredReturnType, asyncReturnValueType, arrowIsAsyncLike)) {
+              this.reportReturnTypeMismatch(actualReturnType, declaredReturnType, body);
+            }
+            returnType = declaredReturnType;
           } else {
             const expressionFlow = new FlowContext(
               0,
@@ -12168,8 +12194,10 @@ export class TypeChecker {
       return UNKNOWN_TYPE;
     }
 
-    const symbol = this.resolve(baseName, scope, undefined);
-    if (!symbol) {
+    const declarationPath = this.externalDeclarationFilePathsByNode.get(node);
+    const namespace = declarationPath ? this.externalModuleNamespaces.get(declarationPath)?.get(baseName) : undefined;
+    const symbol = namespace ? undefined : this.resolve(baseName, scope, undefined);
+    if (!symbol && !namespace) {
       this.issues.push({
         message: `Undefined variable '${baseName}'`,
         node
@@ -12177,12 +12205,14 @@ export class TypeChecker {
       return UNKNOWN_TYPE;
     }
 
-    let currentType = symbol.type ?? UNKNOWN_TYPE;
+    const rootType = namespace ? objectTypeWithProperties(this.resolveNamespaceMembers(baseName, namespace))
+      : symbol?.type ?? UNKNOWN_TYPE;
+    let currentType = rootType;
     for (const memberName of path) {
       currentType = this.memberTypeFromObjectType(currentType, memberName) ?? UNKNOWN_TYPE;
       if (isUnknownType(currentType)) {
         this.issues.push({
-          message: `Type '${typeToString(symbol.type ?? UNKNOWN_TYPE)}' has no member '${memberName}'`,
+          message: `Type '${typeToString(rootType)}' has no member '${memberName}'`,
           node
         });
         return UNKNOWN_TYPE;
@@ -13528,7 +13558,8 @@ export class TypeChecker {
         const sourceType = this.expandTypeAliases(
           this.typeFromTypeNameLooseWithSubstitutions(sourceTypeText, substitutions)
         );
-        const sourceEntries = this.objectLikePropertyEntries(sourceType) ?? [];
+        const sourceEntries = this.objectLikePropertyEntries(sourceType);
+        if (!sourceEntries) continue;
         for (const [propertyName] of sourceEntries) {
           propertyNames.add(normalizePropertyName(propertyName));
         }
@@ -15284,6 +15315,10 @@ export class TypeChecker {
         return this.expectedArrayElementType(constraint);
       }
     }
+    if (expectedType instanceof UnionType) {
+      const contextualType = this.contextualArrayLiteralExpectedType(expectedType);
+      return contextualType ? this.expectedArrayElementType(contextualType) : undefined;
+    }
     if (expectedType instanceof ArrayType) {
       return expectedType.elementType;
     }
@@ -16960,6 +16995,11 @@ export class TypeChecker {
       return memberTypes.length === 1 ? memberTypes[0]! : unionType(memberTypes);
     }
 
+    if (this.isBuiltinTypeNamed(normalizedObjectType, "string") ||
+      normalizedObjectType instanceof LiteralType && normalizedObjectType.base === "string") {
+      if (this.isNumberOperatorType(normalizedPropertyType)) return builtinType("string");
+    }
+
     const indexedType = this.indexedAccessType(normalizedObjectType, normalizedPropertyType);
     if (!isUnknownType(indexedType)) {
       return indexedType;
@@ -17756,6 +17796,49 @@ export class TypeChecker {
     }
   }
 
+  private resolveNamespaceMembers(typeName: string, namespaceStatement: NamespaceStatement): Map<string, AnalysisType> {
+    const scope = this.bound.scopeByNode.get(namespaceStatement);
+    const members = new Map<string, AnalysisType>();
+    for (const child of namespaceStatement.body.body) {
+      if (scope && namespaceStatement.declared !== true) {
+        // Local namespace with a bound scope: only exported members are visible.
+        if (!(child instanceof ExportStatement)) continue;
+        const exported = child as ExportStatement;
+        const names: string[] = [];
+        if (exported.declaration instanceof VarStatement) {
+          const variable = exported.declaration as VarStatement;
+          if (variable.declarations?.length) {
+            for (const declaration of variable.declarations) names.push(...bindingIdentifiers(declaration.name).map((identifier) => identifier.name));
+          } else {
+            names.push(...bindingIdentifiers(variable.name).map((identifier) => identifier.name));
+          }
+        } else if (exported.declaration instanceof FunctionStatement || exported.declaration instanceof ClassStatement || exported.declaration instanceof EnumStatement || exported.declaration instanceof NamespaceStatement) {
+          const declaration = exported.declaration as FunctionStatement | ClassStatement | EnumStatement | NamespaceStatement;
+          names.push(declaration instanceof NamespaceStatement ? declaration.names?.[0]?.name ?? "" : declaration.name.name);
+        }
+        for (const specifier of exported.specifiers ?? []) names.push(specifier.exported.name);
+        for (const name of names.filter(Boolean)) members.set(name, scope.symbols.get(name)?.type ?? UNKNOWN_TYPE);
+      } else {
+        // External namespace (e.g. from node_modules .d.ts): no bound scope.
+        // In ambient .d.ts context all direct declarations are implicitly
+        // accessible, so process both ExportStatement children and bare
+        // declarations without requiring an explicit export keyword.
+        const declaration =
+          child instanceof ExportStatement ? (child as ExportStatement).declaration ?? child : child;
+        const memberType = this.memberTypeFromExternalDeclaration(declaration, "", typeName);
+        if (memberType instanceof UnknownType) continue;
+        const name = this.declarationMemberName(declaration);
+        if (name) this.addResolvedMemberType(members, name, memberType);
+        if (child instanceof ExportStatement) {
+          for (const specifier of (child as ExportStatement).specifiers ?? []) {
+            this.addResolvedMemberType(members, specifier.exported.name, UNKNOWN_TYPE);
+          }
+        }
+      }
+    }
+    return members;
+  }
+
   private resolveNamedTypeMembersInternal(
     type: NamedType,
     visited: Set<string>
@@ -17768,46 +17851,7 @@ export class TypeChecker {
 
     const namespaceStatement = this.namespaceStatementsByName.get(type.name);
     if (namespaceStatement && !this.classStatementsByName.has(type.name) && !this.interfaceStatementsByName.has(type.name)) {
-      const scope = this.bound.scopeByNode.get(namespaceStatement);
-      const members = new Map<string, AnalysisType>();
-      for (const child of namespaceStatement.body.body) {
-        if (scope) {
-          // Local namespace with a bound scope: only exported members are visible.
-          if (!(child instanceof ExportStatement)) continue;
-          const exported = child as ExportStatement;
-          const names: string[] = [];
-          if (exported.declaration instanceof VarStatement) {
-            const variable = exported.declaration as VarStatement;
-            if (variable.declarations?.length) {
-              for (const declaration of variable.declarations) names.push(...bindingIdentifiers(declaration.name).map((identifier) => identifier.name));
-            } else {
-              names.push(...bindingIdentifiers(variable.name).map((identifier) => identifier.name));
-            }
-          } else if (exported.declaration instanceof FunctionStatement || exported.declaration instanceof ClassStatement || exported.declaration instanceof EnumStatement || exported.declaration instanceof NamespaceStatement) {
-            const declaration = exported.declaration as FunctionStatement | ClassStatement | EnumStatement | NamespaceStatement;
-            names.push(declaration instanceof NamespaceStatement ? declaration.names?.[0]?.name ?? "" : declaration.name.name);
-          }
-          for (const specifier of exported.specifiers ?? []) names.push(specifier.exported.name);
-          for (const name of names.filter(Boolean)) members.set(name, scope.symbols.get(name)?.type ?? UNKNOWN_TYPE);
-        } else {
-          // External namespace (e.g. from node_modules .d.ts): no bound scope.
-          // In ambient .d.ts context all direct declarations are implicitly
-          // accessible, so process both ExportStatement children and bare
-          // declarations without requiring an explicit export keyword.
-          const declaration =
-            child instanceof ExportStatement ? (child as ExportStatement).declaration ?? child : child;
-          const memberType = this.memberTypeFromExternalDeclaration(declaration, "", type.name);
-          if (memberType instanceof UnknownType) continue;
-          const name = this.declarationMemberName(declaration);
-          if (name) this.addResolvedMemberType(members, name, memberType);
-          if (child instanceof ExportStatement) {
-            for (const specifier of (child as ExportStatement).specifiers ?? []) {
-              this.addResolvedMemberType(members, specifier.exported.name, UNKNOWN_TYPE);
-            }
-          }
-        }
-      }
-      return members;
+      return this.resolveNamespaceMembers(type.name, namespaceStatement);
     }
 
     const enumStatement = this.enumStatementsByName.get(type.name);
@@ -19899,24 +19943,14 @@ export class TypeChecker {
           this.substituteTypeParameters(functionSource, substitutions)
         );
       }
-      const substitutedConstraints: Map<string, AnalysisType> | undefined = functionSource.typeParameterConstraints
-        ? new Map()
-        : undefined;
-      for (const name of functionSource.typeParameterConstraints?.keys() ?? []) {
-        substitutedConstraints!.set(
-          name,
-          this.substituteTypeParameters(functionSource.typeParameterConstraints!.get(name)!, substitutions)
-        );
-      }
-      const substitutedDefaults: Map<string, AnalysisType> | undefined = functionSource.typeParameterDefaults
-        ? new Map()
-        : undefined;
-      for (const name of functionSource.typeParameterDefaults?.keys() ?? []) {
-        substitutedDefaults!.set(
-          name,
-          this.substituteTypeParameters(functionSource.typeParameterDefaults!.get(name)!, substitutions)
-        );
-      }
+      const substitutedConstraints = this.transformTypeMap(
+        functionSource.typeParameterConstraints,
+        (constraint) => this.substituteTypeParameters(constraint, substitutions)
+      );
+      const substitutedDefaults = this.transformTypeMap(
+        functionSource.typeParameterDefaults,
+        (defaultType) => this.substituteTypeParameters(defaultType, substitutions)
+      );
       const parameters: FunctionTypeParameter[] = [];
       for (const parameter of functionSource.parameters) {
         parameters.push(new FunctionTypeParameter(

@@ -1,0 +1,5 @@
+fun items(enabled: boolean): string[] | null {
+  if (!enabled) return null
+  return [1]
+}
+console.log(items(true)?.length, items(false))

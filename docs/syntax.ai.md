@@ -106,6 +106,7 @@ function tsStyle(): void {}                              // supported alias
 - Preserve matching literal arguments during constrained generic inference. Infer unseen constructor type arguments from the actual array elements. An expected instance type supplies the constructor argument types when it refers to the same class.
 - When a class identifier is passed to an `abstract new (...) => T` or
   `new (...) => T` parameter, infer `T` as that class's instance type.
+- A numeric index on `string` uses JavaScript string indexing and has static type `string`.
 - Apply generic alias defaults before indexed access and preserve chained type
   queries such as `typeof DIRECTIONS[number][2]`. Imported getters such as
   `Application<R = Renderer>.canvas: R["canvas"]` keep their concrete type.

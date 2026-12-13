@@ -58,6 +58,7 @@ export function resolveClassOwnMember(
     }
   }
 
+  const expressionTypes = context?.analysis?.getExpressionTypes();
   for (const member of classStatement.members) {
     if (member.name.name !== memberName) {
       continue;
@@ -71,8 +72,8 @@ export function resolveClassOwnMember(
       }
     }
     if (member instanceof ClassFieldMember) {
-      const inferredTypeName = !member.typeAnnotation && member.initializer && context?.analysis
-        ? typeNameFromAnalysisType(context.analysis.getExpressionTypes().get(member.initializer))
+      const inferredTypeName = !member.typeAnnotation && member.initializer && expressionTypes
+        ? typeNameFromAnalysisType(expressionTypes.get(member.initializer))
         : null;
       const documentation = readDocumentationInfoFromNamedNode(member);
       const result: ResolvedClassMember = {
@@ -90,8 +91,8 @@ export function resolveClassOwnMember(
       const getterExpression = getterStatement instanceof ReturnStatement
         ? (getterStatement as ReturnStatement).expression
         : null;
-      const inferredTypeName = !member.returnType && getterExpression && context?.analysis
-        ? typeNameFromAnalysisType(context.analysis.getExpressionTypes().get(getterExpression))
+      const inferredTypeName = !member.returnType && getterExpression && expressionTypes
+        ? typeNameFromAnalysisType(expressionTypes.get(getterExpression))
         : null;
       const documentation = readDocumentationInfoFromNamedNode(member);
       const result: ResolvedClassMember = {

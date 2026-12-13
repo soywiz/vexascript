@@ -548,6 +548,8 @@ class Vector(val x: number, val y: number) {
 val v = Vector(1, 2) + Vector(3, 4)  // calls operator+
 ```
 
+Numeric indexing on strings follows JavaScript and has static type `string`.
+
 Computed index access can also be overloaded. `operator[]` receives the bracket dimensions in order. `operator[]=` receives the assigned value first, followed by the dimensions, which keeps multidimensional setters consistent.
 
 ```vexa

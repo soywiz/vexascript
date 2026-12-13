@@ -3438,9 +3438,8 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
 
   while (queue.length > 0) {
     const next = queue.shift();
-    if (typeof next !== "object" || next === null) {
-      continue;
-    }
+    if (typeof next !== "object") continue;
+    if (next === null) continue;
     if (visited.has(next)) {
       continue;
     }

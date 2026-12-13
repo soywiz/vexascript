@@ -1,5 +1,6 @@
 import { FunctionType, UnionType } from "../analysis/types";
 import { AsExpression, AssignmentExpression, BinaryExpression, CallExpression, ClassFieldMember, ClassMethodMember, ClassStatement, ConditionalExpression, ExportStatement, Expr, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, MemberExpression, NamespaceStatement, NewExpression, NonNullExpression, Program, RangeExpression, SatisfiesExpression, Statement, UnaryExpression, UpdateExpression } from "compiler/ast/ast";
+import type { ClassPrimaryConstructorParameter } from "compiler/ast/ast";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 import type { Analysis } from "compiler/analysis/Analysis";
 import {
@@ -750,7 +751,9 @@ export function constructorParameterProperties(classStatement: ClassStatement): 
     .filter((parameter) => parameter.accessModifier !== undefined || parameter.isReadonly === true);
 }
 
-export function classPropertyParameters(classStatement: ClassStatement) {
+export function classPropertyParameters(
+  classStatement: ClassStatement
+): (ClassPrimaryConstructorParameter | FunctionParameter)[] {
   return [...(classStatement.primaryConstructorParameters ?? []), ...constructorParameterProperties(classStatement)];
 }
 

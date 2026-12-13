@@ -677,6 +677,8 @@ Test() < Test()   // error: Operator '<' is not defined for types 'Test' and 'Te
 Equality (`==`, `!=`, `===`, `!==`) and the logical operators are not restricted
 this way.
 
+A numeric index on a string has type `string`. It uses JavaScript string indexing, so a valid index reads one UTF-16 code unit and an out-of-range index returns `undefined` at runtime.
+
 Classes and extension methods can overload computed indexing with `operator[]` and `operator[]=`. Getter index operators receive the bracket dimensions in order. Setter index operators receive the assigned value first, followed by the bracket dimensions, so multidimensional setters keep a stable leading value parameter:
 
 ```vexa

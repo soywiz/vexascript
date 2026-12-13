@@ -1242,6 +1242,8 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 							valueType = member.resolvedName(make(map[aliasReference]bool))
 						}
 					}
+				} else if primitiveType(of) == "string" && (r.Types[node.Property] == "int" || r.Types[node.Property] == "number") {
+					valueType = "string"
 				} else if name := writePropertyName(node); name != "" {
 					if binding := r.member(of, name); binding != nil {
 						valueType = binding.Type

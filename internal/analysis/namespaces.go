@@ -72,6 +72,21 @@ func (s *scope) registerNamespace(node *syntax.Namespace, ambient bool) *namespa
 			}
 		}
 		switch item := declared.(type) {
+		case *syntax.Variable:
+			if ambient || node.Declared {
+				for _, declarator := range item.Declarators() {
+					if declarator.TypeAnnotation == nil {
+						continue
+					}
+					for _, name := range declarator.BindingIdentifiers() {
+						local.names[name.Name] = &Binding{
+							Name: name, Declaration: declarator, Kind: declarator.DeclarationKind, declaredIn: local,
+							Type:   declarator.TypeAnnotation.Name,
+							member: typeMember{name: declarator.TypeAnnotation.Name, scope: local},
+						}
+					}
+				}
+			}
 		case *syntax.TypeAlias:
 			local.defineAlias(item.Name.Name, item)
 		case *syntax.Interface:

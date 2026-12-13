@@ -1113,7 +1113,7 @@ function emitOptionalAssignmentTarget(assignment: AssignmentExpression): string 
   const receiverText = emitExpression(target.object, PREC_ASSIGNMENT, "left");
   const normalizedTarget: MemberExpression = {
     ...target,
-    object: new Identifier(tempName === null ? nextGeneratedSymbol("$$temp") : tempName),
+    object: new Identifier(typeof tempName === "string" ? tempName : nextGeneratedSymbol("$$temp")),
     optional: false,
     nonNullAsserted: false
   };
@@ -1933,7 +1933,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
     }
   };
 
-  let self = emitSelf();
+  let self: string = emitSelf();
   let effectivePrecedence = currentPrecedence;
 
   if (isAutoAwaited(expression)) {

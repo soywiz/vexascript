@@ -1,0 +1,4 @@
+fun letter(value: string, index: number): string {
+  return value[index].toUpperCase()
+}
+console.log(letter("abc", 1))

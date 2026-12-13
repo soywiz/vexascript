@@ -1261,7 +1261,7 @@ export async function bundleModuleGraphAsModules(
           importKey,
           externalDeclarations,
           externalDeclarationLocations,
-          importedSymbols: new Map(importedSymbols),
+          importedSymbols: new Map<string, ImportedSymbolResolution>(importedSymbols),
           localExternalDeclarations,
           localExternalDeclarationLocations,
           emitRuntimeSeed

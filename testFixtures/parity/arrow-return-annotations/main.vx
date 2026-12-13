@@ -1,0 +1,5 @@
+val letter = (value: string): string => value.toUpperCase()
+val result = async (): Promise<void> => {
+  console.log(letter("ready"))
+}
+await result()

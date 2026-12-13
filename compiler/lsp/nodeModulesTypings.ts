@@ -1754,7 +1754,7 @@ function findMemberInNamespaceBody(
         : child;
 
     const nameNode = declarationNameNode(decl);
-    if (nameNode?.name === memberName) {
+    if (nameNode && nameNode.name === memberName) {
       const range = nodeRange(nameNode);
       if (range) return range;
     }
@@ -1771,7 +1771,7 @@ function findDeclarationLocationInEntries(
       ? entry.statement.declaration ?? entry.statement
       : entry.statement;
     const nameNode = declarationNameNode(declaration);
-    if (nameNode?.name !== declarationName) {
+    if (!nameNode || nameNode.name !== declarationName) {
       continue;
     }
     const range = nodeRange(nameNode);
