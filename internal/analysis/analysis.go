@@ -780,6 +780,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.typeMembers[node] = member
 				}
 			}
+			if binding.Kind == "function" && r.typeMembers[node].scope == nil {
+				if member := functionDeclarationType(binding); member.scope != nil {
+					r.typeMembers[node] = member
+				}
+			}
 			if alias := r.aliases[binding]; alias != "" {
 				r.ExtensionReferences[node] = alias
 			} else if binding.Kind == "extensionReceiver" {
@@ -930,6 +935,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		valueType = r.expression(node.Value, s)
 	case *syntax.Call:
 		valueType = r.call(node, s, expected)
+		if optionalReceiver(node) {
+			valueType = r.optionalExpressionType(node, valueType)
+		}
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
 		r.checkAbstractConstruction(node.Callee)
@@ -1014,12 +1022,8 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				r.checkMissingMember(node, name, of, s)
 			}
 		}
-		if optionalReceiver(node) && nullishUnion(of) && valueType != "any" && valueType != "unknown" {
-			valueType = joinedTypeUnion([]string{valueType, "undefined"})
-			if member := r.typeMembers[node]; member.scope != nil {
-				member.name = joinedTypeUnion([]string{member.name, "undefined"})
-				r.typeMembers[node] = member
-			}
+		if node.Optional || optionalReceiver(node.Object) && nullishUnion(of) {
+			valueType = r.optionalExpressionType(node, valueType)
 		}
 		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" {
 			valueType = narrowed.name

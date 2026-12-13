@@ -171,6 +171,16 @@ func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, o
 
 func (r *Result) checkWriteType(target, expression syntax.Node, actual string, expected typeMember, origin *scope) {
 	resolved := expected.resolvedName(make(map[aliasReference]bool))
+	if source := r.typeMembers[expression]; source.scope != nil {
+		if compatible, checked := r.callableAssignments(source, expected); checked {
+			if !compatible {
+				actual, expected := callableAssignmentLabel(source), callableAssignmentLabel(expected)
+				r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, expected)
+				r.nestedTypeMismatch(expression, actual, expected)
+			}
+			return
+		}
+	}
 	if array, literal := expression.(*syntax.Array); literal && checksTupleElements(resolved) {
 		if !r.arrayLiteralAssignable(array, resolved, origin, expected.scope, nil) {
 			actual := r.tupleLiteralLabel(array)

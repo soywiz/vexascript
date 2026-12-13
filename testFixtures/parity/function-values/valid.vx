@@ -1,0 +1,16 @@
+fun target(value: number): int {
+  return 1i
+}
+fun accepts(value: int, increment?: int): int {
+  return value + (increment ?? 0i)
+}
+interface Runner { run(): int }
+let callback = target
+callback = accepts
+val value: int = callback(4i)
+val explicit: (value: int) => int = accepts
+val maybe: Runner | undefined = undefined
+val optional: int? = maybe?.run()
+val values: int[] = [8i]
+val element: int? = values?.[0i]
+console.log(value, explicit(5i), optional, element)

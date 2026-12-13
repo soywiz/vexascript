@@ -44,6 +44,9 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			}
 		case *syntax.Variable, *syntax.Parameter:
 			r.checkPrimitiveInvocation(call.Callee, binding.Type, "callable")
+			if inferred, known := callableValueSignature(binding.member); known {
+				signature, origin = inferred, binding.member.scope
+			}
 		}
 	} else {
 		member := r.typeMembers[call.Callee]

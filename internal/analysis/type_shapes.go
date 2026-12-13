@@ -136,6 +136,14 @@ func tupleElements(name string) ([]string, bool) {
 func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, expected string, origin *scope) {
 	expression := declaration.Initializer
 	target := typeMember{name: declaration.TypeAnnotation.Name, scope: origin}
+	if source := r.typeMembers[expression]; source.scope != nil {
+		if compatible, checked := r.callableAssignments(source, target); checked {
+			if !compatible {
+				r.assignmentMismatch(declaration, callableAssignmentLabel(source), callableAssignmentLabel(target))
+			}
+			return
+		}
+	}
 	if member := r.typeMembers[expression]; member.shape != nil {
 		if shape, known := closedAssignmentShape(target); known {
 			if !r.assignableObjectFields(member.shape, shape, nil) {
@@ -161,6 +169,7 @@ func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expe
 			inferred = r.tupleLiteralLabel(expression)
 		}
 	}
+	inferred, expected = optionalTypeLabel(inferred), optionalTypeLabel(expected)
 	r.addIssue(declaration.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, expected)
 	r.nestedTypeMismatch(declaration.Initializer, inferred, expected)
 }

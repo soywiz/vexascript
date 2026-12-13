@@ -232,6 +232,11 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			return signature, s
 		}
 	}
+	if member := r.typeMembers[node]; member.scope != nil {
+		if signature, valid := callableValueSignature(member); valid {
+			return signature, member.scope
+		}
+	}
 	root, path := importedCalleeName(node)
 	if binding := r.Bindings[root]; binding != nil {
 		if _, imported := binding.Declaration.(*syntax.Import); imported {

@@ -21,6 +21,17 @@ func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver strin
 	})
 }
 
+func (r *Result) optionalExpressionType(node syntax.Node, valueType string) string {
+	if valueType == "any" || valueType == "unknown" {
+		return valueType
+	}
+	if member := r.typeMembers[node]; member.scope != nil {
+		member.name = joinedTypeUnion([]string{member.name, "undefined"})
+		r.typeMembers[node] = member
+	}
+	return joinedTypeUnion([]string{valueType, "undefined"})
+}
+
 func optionalReceiver(expression syntax.Node) bool {
 	switch node := expression.(type) {
 	case *syntax.Member:

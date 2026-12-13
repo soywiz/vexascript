@@ -80,23 +80,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'int' is not constructable");
   });
 
-  it("supports assignability between compatible function types beyond strict equality", () => {
-    const source = dedent`
-      fun target(a: number): int {
-        return 1
-      }
-      fun compatible(a: int, b?: int): int {
-        return a
-      }
-      fun incompatible(a: string): int {
-        return 1
-      }
-      fun demo() {
-        let callback = target
-        callback = compatible
-        callback = incompatible
-      }
-    `;
+  it("supports assignability between compatible function types beyond strict equality", async () => {
+    const source = await readSemanticFixtureSource("supports-assignability-between-compatible-function-types-beyond-strict-equality");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1287,23 +1272,8 @@ describe("Analysis", () => {
     expect(issue?.node.kind).toBe(NodeKind.Identifier);
     expect((issue?.node as { kind: NodeKind; name?: string }).name).toBe("say");
   });
-  it("checks rest parameters, spread arguments, and optional access types", () => {
-    const source = dedent`
-      fun collect(label: string, ...values: int[]): int {
-        return values[0i]
-      }
-      let numbers: int[] = [1i, 2i, 3i]
-      let moreNumbers = [0i, ...numbers]
-      let ok: int = collect("ok", 1i, 2i, ...numbers)
-      let bad = collect("bad", "wrong")
-      interface MaybeRunner {
-        run(): int
-      }
-      let maybe: MaybeRunner | undefined
-      let optionalCall = maybe?.run()
-      let optionalElement = numbers?.[0i]
-      let badOptional: int = optionalCall
-    `;
+  it("checks rest parameters, spread arguments, and optional access types", async () => {
+    const source = await readSemanticFixtureSource("checks-rest-parameters-spread-arguments-and-optional-access-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

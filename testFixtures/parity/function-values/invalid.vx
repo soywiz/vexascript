@@ -1,0 +1,15 @@
+fun target(value: number): int {
+  return 1i
+}
+fun incompatible(value: string): int {
+  return 2i
+}
+interface Runner { run(): int }
+let callback = target
+callback = incompatible
+val wrong: (value: int) => int = incompatible
+val missing = callback()
+val bad = callback("error")
+let maybe: Runner | undefined
+val optional = maybe?.run()
+val required: int = optional
