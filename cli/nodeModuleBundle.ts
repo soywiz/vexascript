@@ -1281,10 +1281,10 @@ async function createCachedBundledModuleArtifact(
   }
   let transpiled: TranspiledModuleSource;
   try {
-    transpiled = extension === ".json"
-      ? new TranspiledModuleSource(`module.exports = ${source.trim()};`, ["default"])
-      : extension === ".txt" || isTextModulePath(filePath)
-        ? new TranspiledModuleSource(`module.exports = ${JSON.stringify(source)};`, ["default"])
+    transpiled = isTextModulePath(filePath) || extension === ".txt"
+      ? new TranspiledModuleSource(`module.exports = ${JSON.stringify(source)};`, ["default"])
+      : extension === ".json"
+        ? new TranspiledModuleSource(`module.exports = ${source.trim()};`, ["default"])
         : transpileModuleSource(source, filePath);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

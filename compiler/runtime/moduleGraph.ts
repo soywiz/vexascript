@@ -336,7 +336,8 @@ function emitAssetImportBindings(
   source: string
 ): { code: string; importedType: AnalysisType } {
   const extension = extname(assetPath).toLowerCase();
-  if (extension === ".css" && statement.sideEffectOnly === true) {
+  const explicitText = textModuleSourceSpecifier(statement.from.value) !== null;
+  if (!explicitText && extension === ".css" && statement.sideEffectOnly === true) {
     return {
       code: [
         'if (typeof document !== "undefined") {',
@@ -348,9 +349,10 @@ function emitAssetImportBindings(
       importedType: builtinType("string")
     };
   }
-  const value = extension === ".json" ? JSON.parse(source) : source;
+  const jsonModule = !explicitText && extension === ".json";
+  const value = jsonModule ? JSON.parse(source) : source;
   const literal = JSON.stringify(value);
-  const importedType = extension === ".json" ? jsonValueType(value) : builtinType("string");
+  const importedType = jsonModule ? jsonValueType(value) : builtinType("string");
   const lines: string[] = [];
 
   if (statement.defaultImport) {

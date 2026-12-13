@@ -41,7 +41,7 @@ Auto-import fixtures cover configured ambient modules, merging named imports and
 
 Shared CLI cases compare missing entrypoints, help for unknown topics, packed run arguments, and the language server exit status when its standard input closes.
 
-Shared asset navigation cases verify property types and key locations in JSON imports, documented string methods on text imports, and definitions of imported values referenced by `typeof` aliases.
+Shared asset navigation cases verify property types and key locations in JSON imports, documented string methods on text imports, and definitions of imported values referenced by `typeof` aliases. Bundle fixtures also import the same JSON file as a parsed object and as raw text through `?text`, in checked and transpile-only builds with local TypeScript and JavaScript dependencies.
 
 Shared LSP requests compare JSX opening and attribute completions. They cover unfinished tags, local components and intrinsic elements from ambient declarations, prefix filtering, and attribute insertion snippets.
 
