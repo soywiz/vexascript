@@ -627,14 +627,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows identifiers after local assertion-signature calls", () => {
-    const source = dedent`
-      fun assertString(value: unknown): asserts value is string {}
-
-      let maybe: unknown = "Ada"
-      assertString(maybe)
-      let ok: string = maybe
-    `;
+  it("narrows identifiers after local assertion-signature calls", async () => {
+    const source = await readSemanticFixtureSource("narrows-asserted-types-after-calls");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -642,14 +636,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows stable member expressions after local assertion-signature calls", () => {
-    const source = dedent`
-      fun assertPresent(value: string?): asserts value {}
-
-      let box: { item: string? } = { item: "Ada" }
-      assertPresent(box.item)
-      let ok: string = box.item
-    `;
+  it("narrows stable member expressions after local assertion-signature calls", async () => {
+    const source = await readSemanticFixtureSource("narrows-nullable-properties-after-assertion-calls");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -657,14 +645,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows nullable values after local generic bare assertion-signature calls", () => {
-    const source = dedent`
-      fun assertPresent<T>(value: T): asserts value {}
-
-      let maybeHeadline: string? = "Ready"
-      assertPresent(maybeHeadline)
-      let okHeadline: string = maybeHeadline
-    `;
+  it("narrows nullable values after local generic bare assertion-signature calls", async () => {
+    const source = await readSemanticFixtureSource("narrows-nullable-bindings-after-generic-assertion-calls");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

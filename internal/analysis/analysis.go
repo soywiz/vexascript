@@ -495,6 +495,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		actual := r.expressionWithAwait(node.Expression, s, returned)
 		if returned {
 			r.checkReturn(node, actual, s.returns)
+		} else if call, ok := node.Expression.(*syntax.Call); ok && node.Kind == syntax.ExpressionStatement {
+			r.narrowAssertionCall(call, s)
 		} else if guard, ok := node.Expression.(*syntax.Binary); ok && r.Types[guard.Right] == "never" {
 			r.narrowAfterLogicalGuard(guard, s)
 		}
@@ -525,9 +527,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.checkSwitchCases(node)
 		local := s.child()
 		local.control.inSwitch = true
-		for _, clause := range node.Cases {
+		for i, clause := range node.Cases {
 			r.expression(clause.Test, local)
-			r.statements(clause.Consequent, local)
+			body := local
+			if i == 0 || statementsExit(node.Cases[i-1].Consequent, true) {
+				body = r.switchClauseScope(node.Discriminant, clause, node.Cases, local)
+			}
+			r.statements(clause.Consequent, body)
 		}
 	case *syntax.ForEach:
 		local := r.iterationScope(node.Iterator, node.Iterable, s)
@@ -1058,6 +1064,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.expression(arm.Condition, remaining)
 			local := r.conditionScope(arm.Condition, remaining, true)
 			r.bindMatchPattern(arm.Pattern, local)
+			r.narrowMatchPattern(node.Subject, arm.Pattern, local, true)
 			armType := r.expression(arm.Body, local)
 			if block, ok := arm.Body.(*syntax.Block); ok {
 				armType = r.valueBranch(block, local)
@@ -1068,6 +1075,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				valueType = "any"
 			}
 			r.narrowCondition(arm.Condition, remaining, false)
+			r.narrowMatchPattern(node.Subject, arm.Pattern, remaining, false)
 		}
 	case *syntax.JSX:
 		if r.scopedBindings != nil {

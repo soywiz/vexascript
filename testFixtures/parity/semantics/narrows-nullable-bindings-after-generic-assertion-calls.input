@@ -1,0 +1,5 @@
+fun assertPresent<T>(value: T): asserts value {}
+
+let maybeHeadline: string? = "Ready"
+assertPresent(maybeHeadline)
+let okHeadline: string = maybeHeadline

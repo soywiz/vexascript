@@ -1,0 +1,12 @@
+fun classify(value: 5 | 10 | 15 | 20): string {
+  return match (value) {
+    >= 10 and < 20 -> {
+      const inside: 10 | 15 = value
+      "inside"
+    }
+    else -> {
+      const outside: 5 | 20 = value
+      "outside"
+    }
+  }
+}

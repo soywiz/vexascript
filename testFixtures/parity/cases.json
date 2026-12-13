@@ -318,6 +318,9 @@
   {"name": "class-member-access-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-member-access/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "discriminant-flow-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "discriminant-flow/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "discriminant-flow-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "discriminant-flow-bundle.run.expected"}},
   {"name": "structural-assignments-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "structural-assignments/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "structural-assignments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "structural-assignments-bundle.run.expected"}},

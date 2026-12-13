@@ -1,0 +1,12 @@
+type Result = { kind: "ok", value: int } | { kind: "error", message: string }
+fun handle(result: Result) {
+  switch (result.kind) {
+    case "ok": {
+      const value: int = result.value
+      break
+    }
+    default: {
+      const message: string = result.message
+    }
+  }
+}

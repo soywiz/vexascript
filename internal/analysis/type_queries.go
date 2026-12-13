@@ -148,6 +148,20 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if projection, exists := member.scope.indexedTypeMember(member.name, seen); exists {
 		return projection.at(index, seen)
 	}
+	if branches := member.unionAlternatives(seen); len(branches) > 1 {
+		var names []string
+		for _, branch := range branches {
+			result, found := branch.at(index, seen)
+			if !found {
+				return typeMember{}, false
+			}
+			name := result.resolvedName(seen)
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+		return typeMember{name: strings.Join(names, " | "), scope: member.scope}, true
+	}
 	if parts := splitTypeList(unparenthesizedType(member.name), '&'); len(parts) > 1 {
 		for _, part := range parts {
 			if result, exists := (typeMember{name: part, scope: member.scope}).at(index, seen); exists {
@@ -320,7 +334,7 @@ func propertyKey(text string) string {
 }
 
 func objectShape(name string, origin *scope) (*typeShape, bool) {
-	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") {
+	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") || topLevelTypeIndex(name[1:], "}") != len(name)-2 {
 		return nil, false
 	}
 	shape := &typeShape{}

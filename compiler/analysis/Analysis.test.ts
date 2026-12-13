@@ -1876,21 +1876,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows literal unions in relational subject matches", () => {
-    const source = dedent`
-      fun classify(value: 5 | 10 | 15 | 20): string {
-        return match (value) {
-          >= 10 and < 20 -> {
-            const inside: 10 | 15 = value
-            "inside"
-          }
-          else -> {
-            const outside: 5 | 20 = value
-            "outside"
-          }
-        }
-      }
-    `;
+  it("narrows literal unions in relational subject matches", async () => {
+    const source = await readSemanticFixtureSource("narrows-numeric-comparison-match-patterns");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -1917,21 +1904,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows string unions through regular-expression matcher patterns", () => {
-    const source = dedent`
-      fun inspect(value: string | int): string {
-        return match (value) {
-          /^ok$/i -> {
-            const text: string = value
-            text.toUpperCase()
-          }
-          else -> {
-            // A failed regexp still leaves non-matching strings in the union.
-            value.toString()
-          }
-        }
-      }
-    `;
+  it("narrows string unions through regular-expression matcher patterns", async () => {
+    const source = await readSemanticFixtureSource("narrows-regexp-match-patterns");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -1982,44 +1956,22 @@ let bad = "Ada" satisfies number
     ).length).toBe(2);
   });
 
-  it("narrows discriminated object unions for reversed and inequality comparisons", () => {
-    const source = dedent`
-      type Result = { kind: "ok", value: int } | { kind: "error", message: string }
-      fun handle(result: Result) {
-        if ("ok" === result.kind) {
-          const value: int = result.value
-        }
-        if (result.kind !== "ok") {
-          const message: string = result.message
-        }
-      }
-    `;
+  it("narrows discriminated object unions for reversed and inequality comparisons", async () => {
+    const source = await readSemanticFixtureSource("narrows-discriminants-on-either-side-of-comparisons");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows impossible literal-union comparisons to never", () => {
-    const source = dedent`
-      fun handle(kind: "ok" | "error") {
-        if (kind === "pending") {
-          const unreachable: never = kind
-        }
-      }
-    `;
+  it("narrows impossible literal-union comparisons to never", async () => {
+    const source = await readSemanticFixtureSource("narrows-impossible-literal-comparisons-to-never");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows contradictory literal-union conjunctions to never", () => {
-    const source = dedent`
-      fun handle(kind: "ok" | "error") {
-        if (kind === "ok" && kind === "error") {
-          const unreachable: never = kind
-        }
-      }
-    `;
+  it("narrows contradictory literal-union conjunctions to never", async () => {
+    const source = await readSemanticFixtureSource("narrows-contradictory-conjunctions-to-never");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2059,42 +2011,15 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("narrows discriminated object unions in switch cases", () => {
-    const source = dedent`
-      type Result = { kind: "ok", value: int } | { kind: "error", message: string }
-      fun handle(result: Result) {
-        switch (result.kind) {
-          case "ok": {
-            const value: int = result.value
-            break
-          }
-          case "error": {
-            const message: string = result.message
-            break
-          }
-        }
-      }
-    `;
+  it("narrows discriminated object unions in switch cases", async () => {
+    const source = await readSemanticFixtureSource("narrows-discriminated-unions-in-switch-branches");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("narrows discriminated object unions in switch default cases", () => {
-    const source = dedent`
-      type Result = { kind: "ok", value: int } | { kind: "error", message: string }
-      fun handle(result: Result) {
-        switch (result.kind) {
-          case "ok": {
-            const value: int = result.value
-            break
-          }
-          default: {
-            const message: string = result.message
-          }
-        }
-      }
-    `;
+  it("narrows discriminated object unions in switch default cases", async () => {
+    const source = await readSemanticFixtureSource("narrows-discriminated-unions-in-default-switch-branches");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);

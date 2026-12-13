@@ -1,0 +1,5 @@
+fun assertPresent(value: string?): asserts value {}
+
+let box: { item: string? } = { item: "Ada" }
+assertPresent(box.item)
+let ok: string = box.item

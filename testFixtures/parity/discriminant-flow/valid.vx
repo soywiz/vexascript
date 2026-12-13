@@ -1,0 +1,53 @@
+type Result = { kind: "ok", value: int } | { kind: "error", message: string }
+fun describe(result: Result): string {
+  if ("ok" === result.kind) {
+    val value: int = result.value
+    return "ok:" + value
+  }
+  switch (result.kind) {
+    case "ok": {
+      val value: int = result.value
+      return "ok:" + value
+    }
+    default: {
+      val message: string = result.message
+      return message
+    }
+  }
+}
+fun impossible(kind: "ok" | "error"): void {
+  if (kind === "ok" && kind === "error") {
+    val unused: never = kind
+  }
+}
+console.log(describe({ kind: "ok", value: 4i }), describe({ kind: "error", message: "error" }))
+fun region(value: 5 | 10 | 15 | 20): string {
+  return match (value) {
+    >= 10 and < 20 -> {
+      val inside: 10 | 15 = value
+      "inside:" + inside
+    }
+    else -> {
+      val outside: 5 | 20 = value
+      "outside:" + outside
+    }
+  }
+}
+fun inspect(value: string | int): string {
+  return match (value) {
+    /^ok$/i -> {
+      val text: string = value
+      text.toUpperCase()
+    }
+    else -> value.toString()
+  }
+}
+fun assertString(value: unknown): asserts value is string {}
+fun assertPresent<T>(value: T): asserts value {}
+var message: unknown = "value"
+var holder: { item: string? } = { item: "present" }
+assertString(message)
+assertPresent(holder.item)
+val text: string = message
+val present: string = holder.item
+console.log(region(15), region(5), inspect("ok"), inspect(4i), text, present)

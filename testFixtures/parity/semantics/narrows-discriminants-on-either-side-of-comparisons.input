@@ -1,0 +1,9 @@
+type Result = { kind: "ok", value: int } | { kind: "error", message: string }
+fun handle(result: Result) {
+  if ("ok" === result.kind) {
+    const value: int = result.value
+  }
+  if (result.kind !== "ok") {
+    const message: string = result.message
+  }
+}

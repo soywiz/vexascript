@@ -1,0 +1,12 @@
+fun inspect(value: string | int): string {
+  return match (value) {
+    /^ok$/i -> {
+      const text: string = value
+      text.toUpperCase()
+    }
+    else -> {
+      // A failed regexp still leaves non-matching strings in the union.
+      value.toString()
+    }
+  }
+}

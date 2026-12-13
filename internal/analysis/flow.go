@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -87,6 +88,8 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			if truthy == (condition.Operator == "&&") {
 				r.narrowCondition(condition.Left, target, truthy)
 				r.narrowCondition(condition.Right, target, truthy)
+			} else {
+				r.mergeShortCircuitNarrowings(condition, target, truthy)
 			}
 		case "==", "===", "!=", "!==":
 			matches := truthy != (condition.Operator == "!=" || condition.Operator == "!==")
@@ -100,6 +103,7 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 				r.narrowReference(expression, target, func(member string) bool { return (member == checked) == matches })
 			} else if checked != "" {
 				r.narrowDiscriminant(expression, target, checked, matches, false)
+				r.narrowLiteralReference(expression, target, func(literal string) bool { return (literal == checked) == matches })
 			}
 			if checked != "" && matches != (checked == "undefined") {
 				r.narrowOptionalReceivers(expression, target)
@@ -108,7 +112,36 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 	}
 }
 
+func (r *Result) mergeShortCircuitNarrowings(condition *syntax.Binary, target *scope, truthy bool) {
+	left := r.conditionScope(condition.Left, target, truthy)
+	right := r.conditionScope(condition.Left, target, !truthy)
+	r.narrowCondition(condition.Right, right, truthy)
+	for reference, before := range left.narrowed {
+		after, found := right.narrowed[reference]
+		if !found || before.scope != after.scope {
+			continue
+		}
+		var names []string
+		for _, narrowed := range []typeMember{before, after} {
+			for _, member := range splitTypeList(narrowed.name, '|') {
+				if member != "never" && !slices.Contains(names, member) {
+					names = append(names, member)
+				}
+			}
+		}
+		name := strings.Join(names, " | ")
+		if name == "" {
+			name = "never"
+		}
+		target.setNarrowedType(reference, typeMember{name: name, scope: before.scope})
+	}
+}
+
 func (r *Result) narrowDiscriminant(expression syntax.Node, target *scope, checked string, matches, booleanOnly bool) {
+	r.narrowDiscriminantSelection(expression, target, booleanOnly, func(literal string) bool { return (literal == checked) == matches })
+}
+
+func (r *Result) narrowDiscriminantSelection(expression syntax.Node, target *scope, booleanOnly bool, keep func(string) bool) {
 	access, ok := expression.(*syntax.Member)
 	if !ok || access.Optional || access.Computed {
 		return
@@ -137,7 +170,7 @@ func (r *Result) narrowDiscriminant(expression syntax.Node, target *scope, check
 		if !isLiteral || booleanOnly && primitive != "boolean" {
 			return
 		}
-		if (literal == checked) == matches {
+		if keep(literal) {
 			selected = append(selected, branch)
 		}
 	}
@@ -146,12 +179,68 @@ func (r *Result) narrowDiscriminant(expression syntax.Node, target *scope, check
 	}
 }
 
+func (r *Result) narrowLiteralReference(expression syntax.Node, target *scope, keep func(string) bool) {
+	reference := r.flowReference(expression)
+	if reference.binding == nil {
+		return
+	}
+	prior := target.narrowedType(reference).name
+	if prior == "" {
+		prior = r.Types[expression]
+	}
+	var selected []string
+	for _, branch := range splitTypeList(prior, '|') {
+		if _, literal := literalPrimitive(branch); !literal {
+			return
+		}
+		if keep(branch) {
+			selected = append(selected, branch)
+		}
+	}
+	typeName := strings.Join(selected, " | ")
+	if typeName == "" {
+		typeName = "never"
+	}
+	target.setNarrowedType(reference, typeMember{name: typeName})
+}
+
+func (r *Result) switchClauseScope(discriminant syntax.Node, clause *syntax.SwitchCase, all []*syntax.SwitchCase, parent *scope) *scope {
+	scope := parent.child()
+	scope.names = parent.names
+	if clause.Test != nil {
+		literal := r.comparedFlowType(clause.Test)
+		if literal != "" {
+			r.narrowDiscriminant(discriminant, scope, literal, true, false)
+			r.narrowLiteralReference(discriminant, scope, func(member string) bool { return member == literal })
+		}
+		return scope
+	}
+	labels := make(map[string]bool)
+	for _, candidate := range all {
+		if candidate.Test == nil {
+			continue
+		}
+		literal := r.comparedFlowType(candidate.Test)
+		if literal == "" {
+			return scope
+		}
+		labels[literal] = true
+	}
+	keep := func(member string) bool { return !labels[member] }
+	r.narrowDiscriminantSelection(discriminant, scope, false, keep)
+	r.narrowLiteralReference(discriminant, scope, keep)
+	return scope
+}
+
 func keepsNonNullish(member string) bool {
 	return member != "null" && member != "undefined" && member != "void"
 }
 
 func (r *Result) comparedFlowType(expression syntax.Node) string {
 	actual := r.Types[expression]
+	if literal, ok := expression.(*syntax.Literal); ok && actual == "" {
+		actual = literalType(literal)
+	}
 	if actual == "null" || actual == "undefined" {
 		return actual
 	}
