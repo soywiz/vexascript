@@ -1,0 +1,2 @@
+import { readLabel } from "./invalid-reader"
+console.log(readLabel())

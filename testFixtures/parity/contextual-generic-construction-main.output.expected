@@ -1,0 +1,116 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_module_1": {},
+"__vexa_module_2": {},
+"__vexa_module_0": {"./token":"__vexa_module_1","./collection":"__vexa_module_2"},
+"__vexa_entry__": {"./reader":"__vexa_module_0"}
+};
+const __vexaModules = {
+"__vexa_module_1": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_1", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_1", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./token.ts";
+  const __dirname = ".";
+  class Token {
+  constructor(kind, label) {
+  this.kind = kind;
+  this.label = label;
+  }
+  }
+  exports.Token = Token;
+},
+"__vexa_module_2": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_2", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_2", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./collection.ts";
+  const __dirname = ".";
+  class Reader {
+  constructor(items) {
+  this.items = items;
+  }
+  read() {
+  return this.items[0];
+  }
+  }
+  exports.Reader = Reader;
+},
+"__vexa_module_0": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_0", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_0", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./reader.ts";
+  const __dirname = ".";
+  const { Token } = require("./token");
+  const { Reader } = require("./collection");
+  class Parser {
+  constructor(reader) {
+  this.reader = reader;
+  }
+  parse() {
+  const token = this.reader.read();
+  if (!token || token.kind !== 1) return "missing";
+  return token.label;
+  }
+  }
+  function readLabel() {
+  const tokens = new Reader([new Token(1, "ok")]);
+  return new Parser(tokens).parse();
+  }
+  exports.readLabel = readLabel;
+},
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./main.vx";
+  const __dirname = ".";
+  const { readLabel } = require("./reader");
+  console.log(readLabel());
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+export {};

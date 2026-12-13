@@ -6,7 +6,7 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax.Node, explicit []*syntax.Identifier, caller *scope, fallback string) string {
+func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax.Node, explicit []*syntax.Identifier, caller *scope, expected typeMember, fallback string) string {
 	name, identifier := callee.(*syntax.Identifier)
 	binding := r.Bindings[name]
 	if !identifier || binding == nil || binding.Kind != "class" || binding.constructor != nil {
@@ -16,16 +16,22 @@ func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax
 	if class == nil || len(class.TypeParameters) == 0 {
 		return fallback
 	}
+	expected = expected.comparisonType()
+	expectedBase, expectedArguments := typeReference(expected.name)
+	expectedClass, _ := expected.scope.classType(expectedBase)
 	arguments := make(map[string]typeMember, len(class.TypeParameters))
 	seen := make(map[aliasReference]bool)
 	for i, parameter := range class.TypeParameters {
 		var provided typeMember
 		if i < len(explicit) {
 			provided = caller.scopedArgument(explicit[i].Name, seen)
+		} else if class == expectedClass && i < len(expectedArguments) {
+			provided = expected.scope.scopedArgument(expectedArguments[i], seen)
 		}
 		arguments[parameter.Name.Name] = provided
 	}
-	if parameters, known := classConstructorParameters(class); known {
+	parameters, known := classConstructorParameters(class)
+	if known {
 		for i, value := range values {
 			if parameter := callParameter(parameters, value, i); parameter != nil && parameter.TypeAnnotation != nil {
 				inferCallArgument(parameter.TypeAnnotation.Name, r.inferenceType(value, caller), arguments)
@@ -39,10 +45,21 @@ func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax
 		case typeArgument.name != "":
 			types[i] = typeArgument.resolvedName(seen)
 		case parameter.DefaultType != nil:
-			types[i] = origin.resolveAlias(parameter.DefaultType.Name, seen)
+			typeArgument = origin.scopedArgument(parameter.DefaultType.Name, seen)
+			arguments[parameter.Name.Name] = typeArgument
+			types[i] = typeArgument.resolvedName(seen)
 		default:
 			return fallback
 		}
+	}
+	if known && !r.skipTypeChecks {
+		instance := origin.child()
+		instance.arguments = arguments
+		location := callee
+		if _, implicit := node.(*syntax.Call); implicit {
+			location = node
+		}
+		r.validateCallArguments(values, location, parameters, instance, caller)
 	}
 	result := name.Name + "<" + strings.Join(types, ", ") + ">"
 	r.typeMembers[node] = typeMember{name: result, scope: caller}

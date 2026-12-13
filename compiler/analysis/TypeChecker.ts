@@ -14714,6 +14714,8 @@ export class TypeChecker {
 
     let inferredElementType: AnalysisType | undefined;
     const expectedElementType = this.expectedArrayElementType(expectedType);
+    const expectedElementNeedsInference = expectedElementType !== undefined
+      && this.typeContainsActiveTypeParameterReference(expectedElementType);
     const preservesUnresolvedExpectedElement = expectedElementType instanceof NamedType
       && this.typeContainsUnresolvedNamedReference(expectedElementType, scope, new Set<string>());
     const actualElementTypes: AnalysisType[] = [];
@@ -14730,7 +14732,7 @@ export class TypeChecker {
         ? spreadArgumentElementType(visitedType)
         : visitedType;
       actualElementTypes.push(currentType);
-      if (expectedElementType && this.isTypeAssignable(currentType, expectedElementType)) {
+      if (expectedElementType && !expectedElementNeedsInference && this.isTypeAssignable(currentType, expectedElementType)) {
         inferredElementType = expectedElementType;
         continue;
       }

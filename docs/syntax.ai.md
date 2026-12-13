@@ -103,7 +103,7 @@ function tsStyle(): void {}                              // supported alias
 - Memoize local imported-declaration collection per graph traversal. A shared or
   cyclic module is collected once and reused rather than recursively expanded
   from every incoming path.
-- Preserve matching literal arguments during constrained generic inference.
+- Preserve matching literal arguments during constrained generic inference. Infer unseen constructor type arguments from the actual array elements. An expected instance type supplies the constructor argument types when it refers to the same class.
 - When a class identifier is passed to an `abstract new (...) => T` or
   `new (...) => T` parameter, infer `T` as that class's instance type.
 - Apply generic alias defaults before indexed access and preserve chained type

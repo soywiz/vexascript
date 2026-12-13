@@ -684,6 +684,12 @@
   {"name": "inherited-constructors-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source": "inherited-constructors", "destination": "."}
   ]},
+  {"name": "contextual-generic-construction-main", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "contextual-generic-construction-main.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-generic-construction-main.run.expected"}, "setup": [
+    {"source": "contextual-generic-construction", "destination": "."}
+  ]},
+  {"name": "contextual-generic-construction-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "contextual-generic-construction", "destination": "."}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},

@@ -1,0 +1,10 @@
+@WORK@/invalid-reader.ts:14:45 - error MYL2008: Argument 1 of type 'Token[]' is not assignable to parameter 'items' of type 'number[]'
+14   const tokens: Reader<number> = new Reader([new Token(1, "ok")]);
+                                               ~
+@WORK@/invalid-reader.ts:14:45 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'Token[]' but expected 'number[]'
+14   const tokens: Reader<number> = new Reader([new Token(1, "ok")]);
+                                               ~
+@WORK@/invalid-reader.ts:15:21 - error MYL2008: Argument 1 of type 'Reader<number>' is not assignable to parameter 'reader' of type 'Reader<Token>'
+15   return new Parser(tokens).parse();
+                       ~~~~~~
+Compilation failed for @WORK@/invalid.vx

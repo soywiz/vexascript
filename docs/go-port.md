@@ -129,7 +129,7 @@ Shared fixtures cover annotation declarations, `@JsName` and `@JsInline` for loc
 
 The Go compiler parses labeled statements and jumps, comma-separated loop updates, and computed indexes with multiple arguments. Shared fixtures verify index getter and setter overloads, including rest parameters, and the execution order of labeled loops.
 
-Loop iterators retain the declaration scope of element types imported through generic or union types. The shared cases exercise assertions on an imported union, inherited generic fields matched against object types, and nullable contextual callback results.
+Generic constructor fixtures verify inference from actual array elements and contextual checks from the expected instance type. Loop iterators retain the declaration scope of element types imported through generic or union types. The shared cases exercise assertions on an imported union, inherited generic fields matched against object types, and nullable contextual callback results.
 
 The Go compiler preserves local class member types across imports, selects overloads for functions with multiple VexaScript implementations, and emits tuple delegates returned directly by local functions. The shared module fixture exercises overloaded imports, imported class operators and static members, tuple updates, and indexed extension calls on property references.
 

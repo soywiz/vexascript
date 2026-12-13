@@ -99,7 +99,7 @@ initialized when the closure reads it.
 
 ### TypeScript-compatible contextual inference
 
-VexaScript follows TypeScript for several function-call inference details:
+VexaScript follows TypeScript for several call inference details. Class construction infers generic type arguments from argument values and uses a surrounding instance annotation to check the constructor arguments.
 
 - an unannotated parameter with a default infers the default's type and is
   optional, while a parameter with neither a type nor a default is diagnosed;

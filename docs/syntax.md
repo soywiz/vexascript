@@ -1909,6 +1909,8 @@ let point = Point(1, 2)
 let scores = Map<string, number>([["Ada", 3]])
 ```
 
+Generic constructors infer type arguments from supplied values, including the concrete element types of array literal arguments. An explicit surrounding instance annotation can supply the constructor's type arguments and is used when checking the argument expressions.
+
 TypeScript-style `new` expressions are also supported, including constructor arguments, generic type arguments, and member-based constructor targets:
 
 ```vexa
