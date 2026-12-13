@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":[{"kind":2,"label":"a: ","position":{"character":17,"line":1}},{"kind":2,"label":"b: ","position":{"character":20,"line":1}}]}
+{"id":4,"result":null}

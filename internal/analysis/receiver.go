@@ -209,7 +209,16 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			r.checkContextualObjectArguments(node, signature, inferred, origin, s)
 		}
 	}
+	if selected, owner := r.selectedAmbientOverload(node, s); selected != nil {
+		signature, origin = genericSignatureOf(selected), owner
+	}
+	if result := r.domIndexedReturn(node); result != "" {
+		return result
+	}
 	if result, known := r.standardPromiseCall(node, s); known {
+		return result
+	}
+	if result, known := r.promiseMethodResult(node, s); known {
 		return result
 	}
 	if r.ImplicitConstructors[node] {

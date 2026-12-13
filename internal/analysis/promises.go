@@ -3,7 +3,9 @@ package analysis
 import (
 	"slices"
 	"strings"
+	"sync"
 
+	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -93,6 +95,129 @@ func (r *Result) standardPromiseCall(call *syntax.Call, scope *scope) (string, b
 		return "Promise<" + value + ">", true
 	}
 	return "", false
+}
+
+func (r *Result) promiseMethodSignature(member *syntax.Member, caller *scope) (genericSignature, *scope) {
+	property, ok := member.Property.(*syntax.Identifier)
+	if !ok || member.Computed {
+		return genericSignature{}, nil
+	}
+	receiver, params := typeReference(r.receiverTypeWithArguments(member.Object))
+	switch property.Name {
+	case "then", "catch", "finally":
+		if receiver != "Promise" || len(params) != 1 {
+			return genericSignature{}, nil
+		}
+	case "allSettled":
+		id, ok := member.Object.(*syntax.Identifier)
+		if !ok || r.Bindings[id] != standardGlobals().names["Promise"] {
+			return genericSignature{}, nil
+		}
+		receiver = "PromiseConstructor"
+	default:
+		return genericSignature{}, nil
+	}
+	for _, iface := range runtimeInterfaceDeclarations(receiver) {
+		for _, entry := range iface.Members {
+			method, ok := entry.(*syntax.InterfaceMethod)
+			if !ok || method.Name.Name != property.Name || method.ReturnType == nil {
+				continue
+			}
+			origin := caller.child()
+			origin.arguments = make(map[string]typeMember)
+			for index, parameter := range iface.TypeParameters {
+				if index < len(params) {
+					origin.arguments[parameter.Name.Name] = typeMember{name: params[index], scope: caller}
+				}
+			}
+			return genericSignatureOf(method), origin
+		}
+	}
+	return genericSignature{}, nil
+}
+
+func (r *Result) promiseMethodResult(call *syntax.Call, caller *scope) (string, bool) {
+	member, ok := call.Callee.(*syntax.Member)
+	if !ok {
+		return "", false
+	}
+	_, owner := r.promiseMethodSignature(member, caller)
+	if owner == nil {
+		return "", false
+	}
+	name := member.Property.(*syntax.Identifier).Name
+	if name == "allSettled" {
+		if len(call.Args) == 0 {
+			return "", false
+		}
+		if tuple, ok := call.Args[0].(*syntax.Array); ok {
+			entries := make([]string, len(tuple.Elements))
+			for index, value := range tuple.Elements {
+				entries[index] = promiseSettledType(awaitedUtilityType(r.Types[value]))
+			}
+			return "Promise<[" + strings.Join(entries, ", ") + "]>", true
+		}
+		if element, _ := iterableElement(r.Types[call.Args[0]]); element != "" {
+			return "Promise<(" + promiseSettledType(awaitedUtilityType(element)) + ")[]>", true
+		}
+		return "", false
+	}
+	result := awaitedType(r.receiverTypeWithArguments(member.Object))
+	switch name {
+	case "then":
+		if len(call.Args) > 0 {
+			if callback := r.promiseCallbackResult(call.Args[0], caller); callback != "" && callback != "any" && callback != "unknown" {
+				result = callback
+			}
+		}
+		if len(call.Args) > 1 {
+			if rejected := r.promiseCallbackResult(call.Args[1], caller); rejected != "" {
+				result = joinedTypeUnion([]string{result, rejected})
+			}
+		}
+	case "catch":
+		if len(call.Args) > 0 {
+			if rejected := r.promiseCallbackResult(call.Args[0], caller); rejected != "" {
+				result = joinedTypeUnion([]string{result, rejected})
+			}
+		}
+	}
+	return "Promise<" + result + ">", true
+}
+
+func (r *Result) promiseCallbackResult(argument syntax.Node, caller *scope) string {
+	if callback, ok := argument.(*syntax.Arrow); ok {
+		if _, block := callback.Body.(*syntax.Block); !block && callback.ReturnType == nil {
+			return awaitedUtilityType(r.Types[callback.Body])
+		}
+	}
+	value := r.inferenceType(argument, caller)
+	if signature, known := callableValueSignature(value); known {
+		return awaitedUtilityType(typeName(signature.returnType, "unknown"))
+	}
+	return ""
+}
+
+var settledTypeAlias = sync.OnceValue(func() *syntax.TypeAlias {
+	_, tail, known := strings.Cut(vexascript.ECMAScriptDeclarations, "\ntype PromiseSettledResult")
+	if !known {
+		return nil
+	}
+	declaration, _, _ := strings.Cut(tail, "\n")
+	program := syntax.ParseDeclarations("type PromiseSettledResult" + declaration)
+	if program != nil && len(program.Body) == 1 {
+		alias, _ := program.Body[0].(*syntax.TypeAlias)
+		return alias
+	}
+	return nil
+})
+
+func promiseSettledType(value string) string {
+	alias := settledTypeAlias()
+	if alias == nil || len(alias.TypeParameters) != 1 {
+		return "PromiseSettledResult<" + value + ">"
+	}
+	return substituteTypeNames(alias.TargetType.Name, map[string]string{alias.TypeParameters[0].Name.Name: value})
 }
 
 func (r *Result) standardPromiseConstruction(callee syntax.Node, arguments []syntax.Node, explicit []*syntax.Identifier, scope *scope) (string, bool) {

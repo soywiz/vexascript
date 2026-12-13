@@ -65,7 +65,7 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 			return false
 		case *syntax.Variable:
 			if showTypes && len(n.Declarations) == 0 && n.TypeAnnotation == nil {
-				pushType(n.Name.Location().End, d.Analysis.Types[n.Initializer])
+				pushType(n.Name.Location().End, d.Analysis.InlayValueType(n.Initializer))
 			}
 		case *syntax.Function:
 			if showTypes && !n.Declared && !n.MissingBody {
@@ -81,17 +81,18 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 		if !showParameters {
 			return
 		}
-		var callee syntax.Node
 		var arguments []syntax.Node
+		var names []string
 		switch n := node.(type) {
 		case *syntax.Call:
-			callee, arguments = n.Callee, n.Args
+			arguments = n.Args
+			names = d.Analysis.CallHintParameters(n)
 		case *syntax.New:
-			callee, arguments = n.Callee, n.Args
+			arguments = n.Args
+			names = d.Analysis.ConstructorHintParameters(n)
 		default:
 			return
 		}
-		names := d.Analysis.ParameterNames(callee)
 		position := 0
 		for _, argument := range arguments {
 			if _, named := argument.(*syntax.NamedArgument); named {

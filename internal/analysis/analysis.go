@@ -194,7 +194,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	}
 	globals := standardGlobals().child()
 	if options.DOMLibrary {
-		for name, binding := range domVariableBindings() {
+		for name, binding := range domBindings() {
 			globals.names[name] = binding
 		}
 	}
@@ -816,7 +816,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.typeMembers[node] = member
 				}
 			}
-			if binding.Kind == "function" && r.typeMembers[node].scope == nil {
+			if binding.Kind == "function" && binding.declaredIn != nil && r.typeMembers[node].scope == nil {
 				if member := functionDeclarationType(binding); member.scope != nil {
 					r.typeMembers[node] = member
 				}

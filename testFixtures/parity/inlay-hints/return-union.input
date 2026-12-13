@@ -1,0 +1,4 @@
+fun format(ok: boolean) {
+  if (ok) return 1i
+  return "fallback"
+}

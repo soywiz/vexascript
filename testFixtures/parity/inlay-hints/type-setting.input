@@ -1,0 +1,2 @@
+fun compute() { return 42 }
+let x = compute()

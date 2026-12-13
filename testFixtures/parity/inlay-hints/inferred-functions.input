@@ -1,0 +1,8 @@
+class Box {
+  fun size(a: int) {
+    return 1
+  }
+}
+fun sum(a: int, b: int) {
+  return a + b
+}

@@ -1,0 +1,4 @@
+import { readFile } from "node:fs/promises"
+sync fun main() {
+  val bytes = readFile("test")
+}

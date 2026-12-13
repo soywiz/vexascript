@@ -202,7 +202,7 @@ func (r *Result) arrayFromArguments(call *syntax.Call, signature genericSignatur
 
 func (r *Result) arrayFromElement(input syntax.Node, origin *scope) string {
 	value := r.inferenceType(input, origin)
-	element, _, _ := arrayType(value.name)
+	element, _ := iterableElement(value.name)
 	if array, literal := input.(*syntax.Array); literal && len(array.Elements) > 0 {
 		names := make([]string, 0, len(array.Elements))
 		for _, child := range array.Elements {

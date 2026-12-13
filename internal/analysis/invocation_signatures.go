@@ -122,3 +122,80 @@ func runtimeInvocationSignatures(receiver, method string) []InvocationSignature 
 	}
 	return signatures
 }
+
+// CallHintParameters resolves parameter names used in the editor.
+func (r *Result) CallHintParameters(call *syntax.Call) []string {
+	if local := r.ParameterNames(call.Callee); len(local) != 0 {
+		return local
+	}
+	caller := r.lexicalScope(call.Location().Start.Offset)
+	if caller == nil {
+		return nil
+	}
+	if imported, origin := r.importedCalleeType(call.Callee, caller); origin != nil && len(imported.AmbientSignatures) > 1 {
+		return nil
+	}
+	signature, _ := r.callSignature(call.Callee, caller)
+	if from, known := r.arrayFromSignature(call); known {
+		signature = from
+		if len(call.Args) == 1 {
+			for _, declaration := range runtimeInterfaceDeclarations("ArrayConstructor") {
+				for _, entry := range declaration.Members {
+					if method, ok := entry.(*syntax.InterfaceMethod); ok && method.Name.Name == "from" && len(method.Parameters) == 1 {
+						return hintParameterNames(method.Parameters)
+					}
+				}
+			}
+		}
+	}
+	return hintParameterNames(signature.parameters)
+}
+
+func hintParameterNames(parameters []*syntax.Parameter) []string {
+	names := make([]string, len(parameters))
+	for index, parameter := range parameters {
+		names[index] = bindingNameText(parameter.Name)
+	}
+	return names
+}
+
+// ConstructorHintParameters uses the declared iterable overload for standard constructors.
+func (r *Result) ConstructorHintParameters(call *syntax.New) []string {
+	if local := r.ParameterNames(call.Callee); len(local) != 0 {
+		return local
+	}
+	name, ok := call.Callee.(*syntax.Identifier)
+	if !ok || len(call.Args) == 0 {
+		return nil
+	}
+	binding := r.Bindings[name]
+	if binding == nil || binding != standardGlobals().names[name.Name] {
+		return nil
+	}
+	var parameters []*syntax.Parameter
+	for _, declaration := range runtimeInterfaceDeclarations(binding.runtimeType) {
+		for _, entry := range declaration.Members {
+			if method, ok := entry.(*syntax.InterfaceMethod); ok && method.Name.Name == "new" && len(method.Parameters) >= len(call.Args) {
+				parameters = method.Parameters
+			}
+		}
+	}
+	return hintParameterNames(parameters)
+}
+
+// InlayValueType preserves an alias in the type of an automatically awaited call.
+func (r *Result) InlayValueType(node syntax.Node) string {
+	resolved := r.Types[node]
+	if !r.AutoAwaited[node] {
+		return resolved
+	}
+	member := r.typeMembers[node]
+	if typeIdentifier(member.name) {
+		for owner := member.scope; owner != nil; owner = owner.parent {
+			if _, known := owner.aliasAt(member.name); known {
+				return member.name
+			}
+		}
+	}
+	return resolved
+}

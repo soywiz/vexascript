@@ -1,4 +1,4 @@
-import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
+import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { createInlayHints } from "./inlayHints";
@@ -7,19 +7,13 @@ import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { loadAmbientTypesForProject } from "./ambientTypesLoader";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 
+function inlayFixture(path: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/inlay-hints/" + path, import.meta.url), "utf8");
+}
+
 describe("inlay hints", () => {
   it("provides inferred type hints and parameter name hints", async () => {
-    const source =
-dedent`
-      class Box {
-        fun size(a: int) {
-          return 1
-        }
-      }
-      fun sum(a: int, b: int) {
-        return a + b
-      }
-      `;
+    const source = await inlayFixture("inferred-functions.input");
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -49,12 +43,7 @@ dedent`
   });
 
   it("uses unions for inferred function return hints", async () => {
-    const source = dedent`
-      fun format(ok: boolean) {
-        if (ok) return 1i
-        return "fallback"
-      }
-      `;
+    const source = await inlayFixture("return-union.input");
     const session = createAnalysisSession(source);
     const hints = await createInlayHints(
       session.ast!,
@@ -67,13 +56,7 @@ dedent`
   });
 
   it("provides constructor parameter name hints for new expressions", async () => {
-    const source =
-dedent`
-      class Point(val x: int, val y: int)
-      fun demo() {
-        const point = new Point(1, 2)
-      }
-      `;
+    const source = await inlayFixture("new-parameters.input");
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -94,13 +77,7 @@ dedent`
   });
 
   it("does not emit parameter hints for arguments already passed by name", async () => {
-    const source =
-dedent`
-      fun connect(host: string, port: number) {}
-      fun demo() {
-        connect(port: 8080, host: "localhost")
-      }
-      `;
+    const source = await inlayFixture("named-arguments.input");
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -121,13 +98,7 @@ dedent`
   });
 
   it("emits hints only for positional arguments when mixed with named ones", async () => {
-    const source =
-dedent`
-      fun connect(host: string, port: number) {}
-      fun demo() {
-        connect("localhost", port: 8080)
-      }
-      `;
+    const source = await inlayFixture("mixed-arguments.input");
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -148,11 +119,7 @@ dedent`
   });
 
   it("infers generic type arguments for class constructor calls", async () => {
-    const source = dedent`
-      class Box<T>(val value: T)
-      let b = Box(42i)
-      let s = Box("hello")
-      `;
+    const source = await inlayFixture("generic-constructor.input");
     const session = createAnalysisSession(source);
     const hints = await createInlayHints(
       session.ast!,
@@ -165,10 +132,7 @@ dedent`
   });
 
   it("suppresses parameter hints when parameters option is false", async () => {
-    const source = dedent`
-      fun add(a: int, b: int): int { return a + b }
-      let result = add(1, 2)
-      `;
+    const source = await inlayFixture("parameter-setting.input");
     const session = createAnalysisSession(source);
     const range = { start: { line: 0, character: 0 }, end: { line: 10, character: 0 } };
 
@@ -185,10 +149,7 @@ dedent`
   });
 
   it("suppresses type hints when types option is false", async () => {
-    const source = dedent`
-      fun compute() { return 42 }
-      let x = compute()
-      `;
+    const source = await inlayFixture("type-setting.input");
     const session = createAnalysisSession(source);
     const range = { start: { line: 0, character: 0 }, end: { line: 10, character: 0 } };
 
@@ -211,12 +172,7 @@ dedent`
       }
       `;
     const externalSession = createAnalysisSession(externalSource);
-    const source = dedent`
-      import { readFile } from "node:fs/promises"
-      sync fun main() {
-        val bytes = readFile("test")
-      }
-      `;
+    const source = await inlayFixture("awaited-alias.input");
     const session = createAnalysisSession(source, { externalDeclarations: externalSession.ast?.body ?? [], importedSymbols: new Map([
         [
           "readFile",
@@ -241,11 +197,7 @@ dedent`
   });
 
   it("uses resolved DOM element types for createElement variable inlay hints", async () => {
-    const source = dedent`
-      sync fun main() {
-        val canvas = document.createElement("canvas")
-      }
-      `;
+    const source = await inlayFixture("dom-element.input");
     const ambientDeclarations = (await ensureDomProgram()).body;
     const session = createAnalysisSession(source, { ambientDeclarations: ambientDeclarations });
 
@@ -261,9 +213,7 @@ dedent`
   });
 
   it("flattens promise-returning then callbacks in variable inlay hints", async () => {
-    const source = dedent`
-      const result = fetch(input: "").then({ it.text() })
-      `;
+    const source = await inlayFixture("promise-then.input");
     const ambientDeclarations = (await ensureDomProgram()).body;
     const session = createAnalysisSession(source, { ambientDeclarations });
 
@@ -279,12 +229,7 @@ dedent`
   });
 
   it("recursively unwraps auto-awaited Promise values in variable hints", async () => {
-    const source = dedent`
-      declare fun read(): PromiseLike<Promise<string>>
-      sync fun main() {
-        val contents = read()
-      }
-      `;
+    const source = await inlayFixture("awaited-nested-promise.input");
     const session = createAnalysisSession(source);
 
     expect(session.semanticIssues).toEqual([]);
@@ -300,9 +245,7 @@ dedent`
   });
 
   it("keeps zero-parameter catch callbacks valid in variable inlay hints", async () => {
-    const source = dedent`
-      const recovered = Promise.resolve("value").catch({ "fallback" })
-      `;
+    const source = await inlayFixture("promise-catch.input");
     const session = createAnalysisSession(source);
 
     expect(session.semanticIssues).toEqual([]);
@@ -317,9 +260,7 @@ dedent`
   });
 
   it("preserves tuple positions in Promise.allSettled variable hints", async () => {
-    const source = dedent`
-      const settled = Promise.allSettled([Promise.resolve(1i)])
-      `;
+    const source = await inlayFixture("promise-settled-tuple.input");
     const session = createAnalysisSession(source);
 
     expect(session.semanticIssues).toEqual([]);
@@ -334,9 +275,7 @@ dedent`
   });
 
   it("uses inferred Map entry types in Array.from variable hints", async () => {
-    const source = dedent`
-      const entries = Array.from(new Map([["name", 1i]]))
-      `;
+    const source = await inlayFixture("map-entries.input");
     const session = createAnalysisSession(source);
 
     expect(session.semanticIssues).toEqual([]);
@@ -352,11 +291,7 @@ dedent`
   });
 
   it("uses default generic DOM type arguments for querySelector variable inlay hints", async () => {
-    const source = dedent`
-      sync fun main() {
-        val app = document.querySelector("#app")
-      }
-      `;
+    const source = await inlayFixture("query-selector-default.input");
     const ambientDeclarations = (await ensureDomProgram()).body;
     const session = createAnalysisSession(source, { ambientDeclarations: ambientDeclarations });
 
@@ -372,11 +307,7 @@ dedent`
   });
 
   it("preserves explicit generic DOM type arguments for querySelector variable inlay hints", async () => {
-    const source = dedent`
-      sync fun main() {
-        val app = document.querySelector<HTMLDivElement>("#app")
-      }
-      `;
+    const source = await inlayFixture("query-selector-explicit.input");
     const ambientDeclarations = (await ensureDomProgram()).body;
     const session = createAnalysisSession(source, { ambientDeclarations: ambientDeclarations });
 
@@ -394,56 +325,17 @@ dedent`
     const root = await mkdtemp(join(tmpdir(), "vexa-inlay-ambient-"));
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { readFile } from "fs/promises"
-      sync fun main() {
-        val bytes = readFile("hello")
-        val hex = readFile("hello", "hex")
-      }
-      `;
+    const source = await inlayFixture("ambient-overloads.input");
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
       join(nodeTypesDir, "package.json"),
-      JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
+      await inlayFixture("ambient-overloads/packages/@types/node/package.json"),
       "utf8"
     );
     await writeFile(
       join(nodeTypesDir, "index.d.ts"),
-      dedent`
-        declare module "node:events" {
-          export interface Abortable {
-            signal?: AbortSignal;
-          }
-          export interface AbortSignal {
-            parent?: AbortSignal;
-          }
-        }
-
-        declare module "node:fs" {
-          export class Buffer {}
-          export class URL {}
-          export type NonSharedBuffer = Buffer;
-          export type PathLike = string | Buffer | URL;
-          export type OpenMode = string;
-          export type BufferEncoding = "hex" | "utf-8";
-        }
-
-        declare module "fs/promises" {
-          import { Abortable } from "node:events";
-          import { BufferEncoding, NonSharedBuffer, OpenMode, PathLike } from "node:fs";
-
-          export interface FileHandle {}
-          export function readFile(
-            path: PathLike | FileHandle,
-            options?: ({ encoding?: null | undefined, flag?: OpenMode | undefined } & Abortable) | null,
-          ): Promise<NonSharedBuffer>;
-          export function readFile(
-            path: PathLike | FileHandle,
-            options: ({ encoding: BufferEncoding, flag?: OpenMode | undefined } & Abortable) | BufferEncoding,
-          ): Promise<string>;
-        }
-      `,
+      await inlayFixture("ambient-overloads/packages/@types/node/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");

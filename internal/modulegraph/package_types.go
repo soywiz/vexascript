@@ -344,7 +344,13 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 			}
 			for _, specifier := range imported.Specifiers {
 				if specifier.BoundName().Name == name {
-					found := sources.exportedDeclaration(sources.declarationEntry(path, imported.Path()), specifier.Imported.Name, visiting)
+					var found exportedDeclaration
+					if module := sources.projectAmbientTypes(path).module(imported.Path()); module != nil && !sources.navigation &&
+						sources.importPaths(path).Mappings[imported.Path()] == "" {
+						found = nestedDeclaration(exportedDeclaration{path: path, program: module}, specifier.Imported.Name)
+					} else {
+						found = sources.exportedDeclaration(sources.declarationEntry(path, imported.Path()), specifier.Imported.Name, visiting)
+					}
 					found.typeOnly = found.typeOnly || imported.TypeOnly || specifier.TypeOnly
 					return found
 				}

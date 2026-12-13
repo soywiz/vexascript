@@ -1,0 +1,4 @@
+declare fun read(): PromiseLike<Promise<string>>
+sync fun main() {
+  val contents = read()
+}

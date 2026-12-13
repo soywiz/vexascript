@@ -105,3 +105,42 @@ func (r *Result) matchesOverload(parameters []*syntax.Parameter, args []syntax.N
 	}
 	return true
 }
+
+func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syntax.Function, *scope) {
+	imported, owner := r.importedCalleeType(call.Callee, caller)
+	if owner == nil || len(imported.AmbientSignatures) < 2 {
+		return nil, nil
+	}
+	origin := owner.importScope(imported)
+	for _, candidate := range imported.AmbientSignatures {
+		if len(candidate.TypeParameters) == 0 && r.matchesAmbientOverload(candidate.Parameters, call.Args, caller, origin) {
+			return candidate, origin
+		}
+	}
+	return nil, nil
+}
+
+func (r *Result) matchesAmbientOverload(parameters []*syntax.Parameter, args []syntax.Node, caller, origin *scope) bool {
+	for index, parameter := range parameters {
+		if index >= len(args) && !parameter.Rest && !omittableParameter(parameter, origin) {
+			return false
+		}
+	}
+	for index, argument := range args {
+		parameter := callParameter(parameters, argument, index)
+		if parameter == nil {
+			return false
+		}
+		if named, ok := argument.(*syntax.NamedArgument); ok {
+			argument = named.Value
+		}
+		expected := typeName(parameter.TypeAnnotation, "any")
+		if parameter.Rest {
+			expected = strings.TrimSuffix(expected, "[]")
+		}
+		if !r.annotatedAssignable(argument, r.Types[argument], caller, (typeMember{name: expected, scope: origin}).comparisonType()) {
+			return false
+		}
+	}
+	return true
+}

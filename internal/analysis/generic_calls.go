@@ -299,6 +299,9 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 				signature.receiver = r.expressionType(node.Object, s)
 				return signature, member.scope
 			}
+			if signature, origin := r.promiseMethodSignature(node, s); origin != nil {
+				return signature, origin
+			}
 			if signature, origin := r.runtimeArraySignature(node, name, s); origin != nil {
 				return signature, origin
 			}
