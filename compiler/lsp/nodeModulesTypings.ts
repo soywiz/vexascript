@@ -6,7 +6,7 @@ import {
   resolveNodeModulesTypingsPath,
   type ModuleResolutionOptions
 } from "compiler/moduleResolution";
-import { vfs } from "compiler/vfs";
+import { vfs, type Vfs } from "compiler/vfs";
 import { nodeRange, offsetToPosition, positionToOffset } from "./ranges";
 import {
   clearDtsModuleGraphCache,
@@ -1364,7 +1364,7 @@ function findStructuralMemberLocationInDeclarationEntries(
 async function findStructuralTypeAliasMemberLocation(
   declarationEntries: readonly NodeModuleDeclarationEntry[],
   memberName: string,
-  activeVfs: ReturnType<typeof vfs>,
+  activeVfs: Vfs,
   sourceCache = new Map<string, string>(),
   visitedNamespaces = new Set<Statement>()
 ): Promise<NodeModuleMemberLocation | null> {

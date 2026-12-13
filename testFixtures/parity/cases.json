@@ -1784,6 +1784,24 @@
   {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
     {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "flat-map-branches-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "flat-map-branches/bundle.expected", "files": {"checked.mjs": "flat-map-branches/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flat-map-branches/run.expected"}, "setup": [
+    {"source": "flat-map-branches/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "flat-map-branches-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map-branches/invalid.expected", "setup": [
+    {"source": "flat-map-branches/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "optional-chain-flow-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "optional-chain-flow/bundle.expected", "files": {"checked.mjs": "optional-chain-flow/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-chain-flow/run.expected"}, "setup": [
+    {"source": "optional-chain-flow/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "optional-chain-flow-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "optional-chain-flow/invalid.expected", "setup": [
+    {"source": "optional-chain-flow/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "union-object-spread-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "union-object-spread/bundle.expected", "files": {"checked.mjs": "union-object-spread/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "union-object-spread/run.expected"}, "setup": [
+    {"source": "union-object-spread/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "union-object-spread-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "union-object-spread/invalid.expected", "setup": [
+    {"source": "union-object-spread/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "conditional-array-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "conditional-array/bundle.expected", "files": {"checked.mjs": "conditional-array/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "conditional-array/run.expected"}, "setup": [
     {"source": "conditional-array/main.vx", "destination": "main.vx"}
   ]},

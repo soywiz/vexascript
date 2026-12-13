@@ -1,0 +1,8 @@
+class Position(val line: number) {}
+class Token(val position: Position | undefined) {}
+class NodeWithToken(val token: Token | undefined) {}
+fun describe(node: NodeWithToken | undefined): number {
+  if (!node?.token?.position) { return 0 }
+  return node.token.position.line
+}
+console.log(describe(undefined), describe(new NodeWithToken(new Token(new Position(3)))))

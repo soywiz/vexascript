@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:5:17 - error MYL2000: Spread types may only be created from object types; got '{ label: string } | number'
+5   console.log({ ...fields(enabled) })
+                  ~~~
+Compilation failed for @WORK@/invalid.vx

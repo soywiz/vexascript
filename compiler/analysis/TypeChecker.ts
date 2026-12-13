@@ -61,6 +61,8 @@ import {
 } from "./types";
 import {
   type ArraySuffixTypeName,
+  type ConditionalTypeText,
+  type FunctionTypeAnnotationShape,
   type AssertionTypePredicateText,
   type ReadonlyContainerTypeText,
   looksLikeFunctionTypeAnnotation,
@@ -8752,10 +8754,10 @@ export class TypeChecker {
 
     if (parameterType instanceof UnionType) {
       if (argumentType instanceof UnionType) {
-        for (let index = 0; index < parameterType.types.length && index < argumentType.types.length; index += 1) {
+        for (const member of argumentType.types) {
           this.inferTypeParameterSubstitutions(
-            parameterType.types[index]!,
-            argumentType.types[index]!,
+            parameterType,
+            member,
             typeParameters,
             explicitlyProvidedTypeParameters,
             substitutions
@@ -8971,13 +8973,13 @@ export class TypeChecker {
     if (
       parameterType instanceof NamedType &&
       (parameterType.name === "Array" || parameterType.name === "ReadonlyArray") &&
-      argumentType instanceof ArrayType
+      (argumentType instanceof ArrayType || argumentType instanceof TupleType)
     ) {
       const parameterElementType = parameterType.typeArguments?.[0];
       if (parameterElementType) {
         this.inferTypeParameterSubstitutions(
-          parameterElementType,
-          argumentType.elementType,
+          arrayType(parameterElementType),
+          argumentType,
           typeParameters,
           explicitlyProvidedTypeParameters,
           substitutions
@@ -9210,7 +9212,7 @@ export class TypeChecker {
     if (
       expandedParameterType instanceof NamedType &&
       (expandedParameterType.name === "Array" || expandedParameterType.name === "ReadonlyArray") &&
-      expandedArgumentType instanceof ArrayType
+      (expandedArgumentType instanceof ArrayType || expandedArgumentType instanceof TupleType)
     ) {
       return (expandedParameterType.typeArguments?.length ?? 0) === 1;
     }
@@ -13066,7 +13068,7 @@ export class TypeChecker {
   }
 
   private resolveConditionalTypeBranch(
-    conditional: NonNullable<ReturnType<typeof parseConditionalTypeText>>,
+    conditional: ConditionalTypeText,
     checkType: AnalysisType,
     substitutions: Map<string, AnalysisType>,
     scope: Scope
@@ -14117,7 +14119,7 @@ export class TypeChecker {
 
   private inferFunctionConditionalPatternSubstitutions(
     sourceType: FunctionType,
-    pattern: ReturnType<typeof parseFunctionTypeAnnotation>
+    pattern: FunctionTypeAnnotationShape | null
   ): Map<string, AnalysisType> | null {
     if (!pattern) {
       return null;
@@ -14960,26 +14962,12 @@ export class TypeChecker {
     for (const property of objectLiteral.properties) {
       if (property instanceof ObjectSpreadProperty) {
         const spreadType = this.visitExpression((property as ObjectSpreadProperty).argument, scope);
-        if (spreadType instanceof ObjectType) {
-          const spreadObject = spreadType as ObjectType;
-          for (const name of spreadObject.properties.keys()) {
-            properties.set(name, spreadObject.properties.get(name)!);
+        const spreadProperties = this.objectSpreadProperties(spreadType);
+        if (spreadProperties) {
+          for (const [name, type] of spreadProperties) {
+            properties.set(name, type);
           }
-          continue;
-        }
-        if (spreadType instanceof NamedType) {
-          const namedProperties = this.resolveNamedTypeMembers(spreadType);
-          if (namedProperties) {
-            for (const [name, type] of namedProperties) {
-              properties.set(name, type);
-            }
-          }
-          continue;
-        }
-        if (
-          !isUnknownType(spreadType)
-          && !(spreadType instanceof BuiltinType && (spreadType.name === "any" || spreadType.name === "object"))
-        ) {
+        } else {
           this.issues.push({
             message: `Spread types may only be created from object types; got '${typeToString(spreadType)}'`,
             node: property
@@ -15024,6 +15012,32 @@ export class TypeChecker {
       }
     }
     return objectTypeWithProperties(properties);
+  }
+
+  private objectSpreadProperties(source: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
+    const type = this.expandTypeAliases(source);
+    if (type instanceof ObjectType) return type.properties;
+    if (type instanceof NamedType) return this.resolveNamedTypeMembers(type) ?? new Map();
+    if (isUnknownType(type) || (type instanceof BuiltinType && (type.name === "any" || type.name === "object"))) {
+      return new Map();
+    }
+    if (!(type instanceof UnionType)) return undefined;
+
+    const alternatives: ReadonlyMap<string, AnalysisType>[] = [];
+    const names = new Set<string>();
+    for (const member of type.types) {
+      const properties = this.objectSpreadProperties(member);
+      if (!properties) return undefined;
+      alternatives.push(properties);
+      for (const name of properties.keys()) names.add(normalizePropertyName(name));
+    }
+    const result = new Map<string, AnalysisType>();
+    for (const name of names) {
+      result.set(name, combineTypes(alternatives.map((properties) =>
+        propertyTypeFrom(properties, name) ?? builtinType("undefined")
+      )));
+    }
+    return result;
   }
 
   private staticObjectPropertyName(property: ObjectProperty): string | undefined {

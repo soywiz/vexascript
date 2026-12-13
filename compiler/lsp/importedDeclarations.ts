@@ -17,7 +17,7 @@ import {
   renderAmbientInterfaceMemberDisplay,
   renderAmbientTypeAnnotationText
 } from "./ambientDisplay";
-import type { AnalysisType } from "compiler/analysis/types";
+import type { AnalysisType, BuiltinTypeName } from "compiler/analysis/types";
 import {
   ArrayType,
   BUILTIN_TYPE_NAMES,
@@ -43,6 +43,7 @@ import {
   UNKNOWN_TYPE
 } from "compiler/analysis/types";
 import {
+  type ConditionalTypeText,
   findMatchingTypeDelimiter,
   parseAssertionTypePredicateText,
   parseConditionalTypeText,
@@ -540,7 +541,7 @@ function typeFromAnnotationText(
     typeFromAnnotationText(argument, declarations, resolvingImportTypes)
   );
   let resolvedBase: AnalysisType = BUILTIN_TYPE_NAMES.has(parsed.baseName)
-    ? builtinType(parsed.baseName as Parameters<typeof builtinType>[0])
+    ? builtinType(parsed.baseName as BuiltinTypeName)
     : namedType(parsed.baseName, resolvedTypeArguments);
   for (let depth = 0; depth < parsed.arrayDepth; depth += 1) {
     resolvedBase = arrayType(resolvedBase);
@@ -1917,7 +1918,7 @@ function typeFromAmbientAnnotationText(
   let resolvedBase: AnalysisType;
 
   if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
-    resolvedBase = builtinType(parsed.baseName as Parameters<typeof builtinType>[0]);
+    resolvedBase = builtinType(parsed.baseName as BuiltinTypeName);
   } else {
     const utilityType = applyAmbientUtilityType(
       parsed.baseName,
@@ -2147,7 +2148,7 @@ function ambientConditionalTypeFromText(
 }
 
 function ambientResolveConditionalBranch(
-  conditional: NonNullable<ReturnType<typeof parseConditionalTypeText>>,
+  conditional: ConditionalTypeText,
   checkType: AnalysisType,
   substitutions: Map<string, AnalysisType>,
   declarations: readonly Statement[],

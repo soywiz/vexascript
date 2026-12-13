@@ -1394,8 +1394,14 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		valueType = r.expressionInContext(node.Value, s, false, expected)
 	case *syntax.ObjectSpread:
 		valueType = r.expression(node.Argument, s)
-		switch primitiveType(valueType) {
-		case "int", "number", "boolean", "bigint", "long", "string":
+		if slices.ContainsFunc(splitTypeList(valueType, '|'), func(alternative string) bool {
+			switch primitiveType(alternative) {
+			case "int", "number", "boolean", "bigint", "long", "string":
+				return true
+			default:
+				return false
+			}
+		}) {
 			r.addIssue(node, "MYL2000", "Spread types may only be created from object types; got '%s'", valueType)
 		}
 	case *syntax.Assertion:

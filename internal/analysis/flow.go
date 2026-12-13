@@ -76,7 +76,7 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 	case *syntax.Identifier, *syntax.Member:
 		r.narrowDiscriminant(condition, target, "true", truthy, true)
 		if truthy {
-			r.narrowReference(condition, target, keepsNonNullish)
+			r.narrowFlowReference(condition, r.stableFlowReference(condition, true), target, keepsNonNullish)
 			r.narrowOptionalReceivers(condition, target)
 		}
 	case *syntax.Call:
@@ -470,12 +470,12 @@ func (r *Result) narrowOptionalReceivers(expression syntax.Node, target *scope) 
 	switch node := expression.(type) {
 	case *syntax.Member:
 		if node.Optional {
-			r.narrowReference(node.Object, target, keepsNonNullish)
+			r.narrowFlowReference(node.Object, r.stableFlowReference(node.Object, true), target, keepsNonNullish)
 		}
 		r.narrowOptionalReceivers(node.Object, target)
 	case *syntax.Call:
 		if node.Optional {
-			r.narrowReference(node.Callee, target, keepsNonNullish)
+			r.narrowFlowReference(node.Callee, r.stableFlowReference(node.Callee, true), target, keepsNonNullish)
 		}
 		r.narrowOptionalReceivers(node.Callee, target)
 	}
@@ -562,7 +562,10 @@ func (r *Result) narrowAfterLogicalGuard(guard *syntax.Binary, target *scope) {
 }
 
 func (r *Result) narrowReference(expression syntax.Node, target *scope, keep func(string) bool) {
-	reference := r.flowReference(expression)
+	r.narrowFlowReference(expression, r.flowReference(expression), target, keep)
+}
+
+func (r *Result) narrowFlowReference(expression syntax.Node, reference flowReference, target *scope, keep func(string) bool) {
 	if reference.binding == nil {
 		return
 	}

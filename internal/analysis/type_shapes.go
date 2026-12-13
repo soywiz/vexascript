@@ -30,6 +30,9 @@ func arrayType(text string) (element string, readOnly, array bool) {
 		return "", false, false
 	}
 	element, readOnly = strings.CutPrefix(element, "readonly ")
+	if element == "" {
+		return "", false, false
+	}
 	return unparenthesizedType(element), readOnly, true
 }
 

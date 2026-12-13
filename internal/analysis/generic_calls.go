@@ -219,10 +219,11 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		return
 	}
 	base, nested, generic := strings.Cut(pattern, "<")
-	if element, readOnly, array := arrayType(value.name); array && generic &&
-		(base == "ReadonlyArray" || base == "Array" && !readOnly) {
-		inferCallArgument(strings.TrimSuffix(nested, ">"), typeMember{name: element, scope: value.scope}, arguments)
-		return
+	if generic && (base == "ReadonlyArray" || base == "Array") {
+		if element, array := inferenceArrayElement(value.name, base == "ReadonlyArray"); array {
+			inferCallArgument(strings.TrimSuffix(nested, ">"), typeMember{name: element, scope: value.scope}, arguments)
+			return
+		}
 	}
 	actualBase, actual, actualGeneric := strings.Cut(value.name, "<")
 	if generic && actualGeneric && (base == actualBase || readonlyCollectionMatches(base, actualBase, value.scope)) && strings.HasSuffix(nested, ">") && strings.HasSuffix(actual, ">") {
@@ -232,6 +233,24 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 			inferCallArgument(expected[i], typeMember{name: provided[i], scope: value.scope}, arguments)
 		}
 	}
+}
+
+func inferenceArrayElement(name string, acceptsReadOnly bool) (string, bool) {
+	var elements []string
+	for _, part := range splitTypeList(name, '|') {
+		part = unparenthesizedType(part)
+		if element, readOnly, array := arrayType(part); array && (acceptsReadOnly || !readOnly) {
+			elements = append(elements, element)
+		} else if tuple, known := tupleElements(part); known && (acceptsReadOnly || !strings.HasPrefix(part, "readonly ")) {
+			elements = append(elements, tuple...)
+		} else {
+			return "", false
+		}
+	}
+	if len(elements) == 0 {
+		return "never", true
+	}
+	return joinedTypeUnion(elements), true
 }
 
 func readonlyCollectionMatches(expected, actual string, origin *scope) bool {
@@ -308,7 +327,7 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 					return member
 				}
 			}
-			if shape, known := member.record(make(map[aliasReference]bool)); known {
+			if shape := member.spreadShape(); shape != nil {
 				fields = append(fields, shape.fields...)
 				continue
 			}
@@ -335,6 +354,54 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
 	}
 	return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
+}
+
+// A spread member is optional when one of the source alternatives has no such key.
+func (member typeMember) spreadShape() *typeShape {
+	if shape, known := member.record(make(map[aliasReference]bool)); known {
+		return shape
+	}
+	alternatives := splitTypeList(member.resolvedName(make(map[aliasReference]bool)), '|')
+	if len(alternatives) < 2 {
+		return nil
+	}
+	shapes := make([]*typeShape, len(alternatives))
+	keys := make(map[string]bool)
+	var names []string
+	for index, option := range alternatives {
+		shape, _ := (typeMember{name: option, scope: member.scope}).record(make(map[aliasReference]bool))
+		shapes[index] = shape
+		if shape == nil {
+			continue
+		}
+		for _, field := range shape.fields {
+			name := propertyKey(field.name)
+			if !keys[name] {
+				names = append(names, name)
+				keys[name] = true
+			}
+		}
+	}
+	merged := &typeShape{}
+	for _, name := range names {
+		var parts []string
+		optional := false
+		for _, shape := range shapes {
+			if shape == nil {
+				optional = true
+				continue
+			}
+			field, present := shape.field(strconv.Quote(name))
+			optional = optional || !present || field.optional
+			if present {
+				parts = append(parts, field.member.resolvedName(make(map[aliasReference]bool)))
+			}
+		}
+		merged.fields = append(merged.fields, typeField{
+			name: name, optional: optional, member: typeMember{name: joinedTypeUnion(parts), scope: member.scope},
+		})
+	}
+	return merged
 }
 
 func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMember {
