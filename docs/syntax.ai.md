@@ -110,6 +110,8 @@ function tsStyle(): void {}                              // supported alias
   queries such as `typeof DIRECTIONS[number][2]`. Imported getters such as
   `Application<R = Renderer>.canvas: R["canvas"]` keep their concrete type.
 - Arrow function field initializers capture the instance `this` lexically.
+- Declare local VexaScript variables before any closure that captures them.
+  TypeScript source files allow capture of later local declarations.
 - `if`, `while`, and classic `for` share smart-cast logic. A compound guard
   whose branch continues, breaks, returns, or throws narrows the following
   path.

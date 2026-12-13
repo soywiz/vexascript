@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:1:5 - error MYL2002: Type 'boolean[]' is not assignable to type 'Array<string | null>'
+1 val mutable: Array<string | null> = [false]
+      ~~~~~~~
+@WORK@/invalid.vx:1:37 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'boolean[]' but expected 'Array<string | null>'
+1 val mutable: Array<string | null> = [false]
+                                      ~
+Compilation failed for @WORK@/invalid.vx

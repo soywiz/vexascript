@@ -792,6 +792,8 @@ play(0.5)
 
 VexaScript parser supports TypeScript-style function expressions and arrow functions in expression position. An arrow used as a class field initializer captures the instance `this` lexically, matching JavaScript and TypeScript class-field semantics.
 
+TypeScript source files can capture a binding declared later in an enclosing function. Initialize the binding before calling code that reads it. In VexaScript source files, declare local variables before any closure that captures them.
+
 Examples:
 
 ```vexa

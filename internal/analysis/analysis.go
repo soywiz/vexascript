@@ -117,6 +117,7 @@ type Result struct {
 type scope struct {
 	parent                 *scope
 	names                  map[string]*Binding
+	futureBindings         map[string]*Binding
 	narrowed               map[flowReference]typeMember
 	classDeclarations      map[string]*syntax.Class
 	namespaces             map[string]*namespaceMembers
@@ -146,11 +147,15 @@ func (s *scope) child() *scope {
 }
 
 func (s *scope) lookup(name string) *Binding {
-	for s != nil {
-		if binding := s.names[name]; binding != nil {
+	for current := s; current != nil; current = current.parent {
+		if binding := current.names[name]; binding != nil {
 			return binding
 		}
-		s = s.parent
+		if s.functionDepth > current.functionDepth {
+			if binding := current.futureBindings[name]; binding != nil {
+				return binding
+			}
+		}
 	}
 	return nil
 }
@@ -260,10 +265,14 @@ func typeName(annotation *syntax.Identifier, fallback string) string {
 
 func (r *Result) bind(s *scope, name *syntax.Identifier, declaration syntax.Node, kind, valueType string) *Binding {
 	binding := s.names[name.Name]
+	if binding == nil {
+		binding = s.futureBindings[name.Name]
+	}
 	if binding == nil || binding.Name != name || binding.Declaration != declaration {
 		binding = &Binding{Name: name, Declaration: declaration, declaredIn: s}
-		s.names[name.Name] = binding
 	}
+	s.names[name.Name] = binding
+	delete(s.futureBindings, name.Name)
 	binding.Kind, binding.Type = kind, valueType
 	r.Bindings[name] = binding
 	return binding
@@ -335,12 +344,21 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			r.declareClass(statement, s)
 			r.registerClassOperators(statement)
 		case *syntax.Variable:
-			if s.global && statement.ReceiverType == nil {
+			if statement.ReceiverType == nil && (s.global || r.program.TypeScript) {
 				for _, declarator := range statement.Declarators() {
 					for _, name := range syntax.BindingIdentifiers(declarator.Name) {
-						if s.names[name.Name] == nil {
-							r.bind(s, name, declarator, declarator.DeclarationKind, s.annotationType(declarator.TypeAnnotation, "any"))
+						if s.names[name.Name] != nil || s.futureBindings[name.Name] != nil {
+							continue
 						}
+						valueType := s.annotationType(declarator.TypeAnnotation, "any")
+						if s.global {
+							r.bind(s, name, declarator, declarator.DeclarationKind, valueType)
+							continue
+						}
+						if s.futureBindings == nil {
+							s.futureBindings = make(map[string]*Binding)
+						}
+						s.futureBindings[name.Name] = &Binding{Name: name, Declaration: declarator, Kind: declarator.DeclarationKind, Type: valueType, declaredIn: s}
 					}
 				}
 			}

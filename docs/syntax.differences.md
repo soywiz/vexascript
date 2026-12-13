@@ -91,6 +91,12 @@ let { name: displayName, age }: { name: string; age: number } = person
 
 ## Functions
 
+### Lexical capture
+
+Declare local VexaScript variables before the functions or arrows that capture
+them. TypeScript sources allow later declarations as long as the binding is
+initialized when the closure reads it.
+
 ### TypeScript-compatible contextual inference
 
 VexaScript follows TypeScript for several function-call inference details:

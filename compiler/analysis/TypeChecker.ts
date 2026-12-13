@@ -2632,7 +2632,7 @@ export class TypeChecker {
       return null;
     }
     if (scope) {
-      const symbol = resolveScopeSymbol(identifier.name, scope, nodeStartOffset(identifier));
+      const symbol = this.resolve(identifier.name, scope, nodeStartOffset(identifier));
       if (symbol?.node !== candidate.name) {
         return null;
       }
@@ -14202,7 +14202,7 @@ export class TypeChecker {
     scope: Scope,
     usageOffset: number | undefined
   ): AnalysisSymbol | null {
-    return resolveScopeSymbol(name, scope, usageOffset);
+    return resolveScopeSymbol(name, scope, usageOffset, this.sourceLanguage === "typescript");
   }
 
   private resolveIdentifierType(

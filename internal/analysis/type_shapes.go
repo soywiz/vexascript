@@ -394,7 +394,9 @@ func (r *Result) assignmentArrayType(name string, origin *scope, target bool) (s
 		return element, readonly, true
 	}
 	base, arguments := typeReference(name)
-	if len(arguments) != 1 || r.Interface(base) != nil {
+	// A bracket array still implements the standard array types when ambient
+	// declarations augment those interfaces. Named sources keep their identity.
+	if len(arguments) != 1 || (!target && r.Interface(base) != nil) {
 		return "", false, false
 	}
 	if class, _ := origin.classType(base); class != nil {
@@ -405,7 +407,7 @@ func (r *Result) assignmentArrayType(name string, origin *scope, target bool) (s
 		return arguments[0], false, true
 	case "ReadonlyArray":
 		return arguments[0], true, true
-	case "ArrayLike":
+	case "ArrayLike", "ConcatArray":
 		return arguments[0], true, target
 	}
 	return "", false, false
