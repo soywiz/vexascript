@@ -51,12 +51,15 @@ func (s *scope) importedType(name string) TypeImport {
 	if len(s.imports) == 0 && s.lookupImport == nil {
 		return TypeImport{}
 	}
-	parts := strings.Split(name, ".")
-	item, found := s.imports[parts[0]]
+	base, members, qualified := strings.Cut(name, ".")
+	item, found := s.imports[base]
 	if !found && s.lookupImport != nil {
-		item = s.lookupImport(parts[0])
+		item = s.lookupImport(base)
 	}
-	return importedTypeMembers(item, parts[1:])
+	if !qualified {
+		return item
+	}
+	return importedTypeMembers(item, strings.Split(members, "."))
 }
 
 func (s *scope) typeModule(specifier string) TypeImport {
@@ -345,6 +348,9 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return result
 	}
 	for _, operator := range []rune{'|', '&'} {
+		if !strings.ContainsRune(name, operator) {
+			continue
+		}
 		if parts := splitTypeList(name, operator); len(parts) > 1 {
 			for index, part := range parts {
 				parts[index] = s.resolveAlias(part, seen)

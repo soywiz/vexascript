@@ -268,7 +268,7 @@ func (p *parser) typeArgumentsFollowedBy(next string) (arguments []*Identifier) 
 	if !probe.is(next) {
 		return nil
 	}
-	p.index, p.tokens = probe.index, probe.tokens
+	p.index, p.typeClosePrefix = probe.index, probe.typeClosePrefix
 	return arguments
 }
 

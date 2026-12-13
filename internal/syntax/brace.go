@@ -51,7 +51,7 @@ func (p *parser) tryBraceObject(start lexer.Position) (object *Object) {
 		}
 	}()
 	object = probe.object(start)
-	p.index, p.tokens = probe.index, probe.tokens
+	p.index, p.typeClosePrefix = probe.index, probe.typeClosePrefix
 	return object
 }
 
@@ -81,7 +81,7 @@ func (p *parser) braceParameters() (parameters []*Parameter, explicit bool) {
 			return nil, false
 		}
 	}
-	p.index, p.tokens = probe.index, probe.tokens
+	p.index, p.typeClosePrefix = probe.index, probe.typeClosePrefix
 	return parameters, true
 }
 

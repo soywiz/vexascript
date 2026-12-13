@@ -1,0 +1,8 @@
+fun keep<T>(value: T): T {
+  return value
+}
+
+val nested: Array<Array<Array<number>>> = [[[7]]]
+val typed = keep<Array<Array<Array<number>>>>(nested)
+val comparison = 1 < 16 >> 2
+console.log(typed[0]![0]![0], comparison, 32 >> 2, 32 >>> 2)
