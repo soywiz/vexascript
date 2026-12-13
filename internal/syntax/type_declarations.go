@@ -29,6 +29,7 @@ type InterfaceProperty struct {
 
 type InterfaceMethod struct {
 	Base
+	Comments        []lexer.Comment  `json:"-"`
 	Name            *Identifier      `json:"name"`
 	Parameters      []*Parameter     `json:"parameters"`
 	ReturnType      *Identifier      `json:"returnType,omitempty"`
@@ -84,6 +85,7 @@ func (p *parser) interfaceStatement(start lexer.Position) *Interface {
 }
 
 func (p *parser) interfaceMember() Node {
+	comments := p.peek().LeadingComments
 	if p.is("(") || p.is("<") {
 		var typeParameters []*TypeParameter
 		if p.take("<") {
@@ -94,7 +96,7 @@ func (p *parser) interfaceMember() Node {
 		returnType := p.returnAnnotation()
 		name := &Identifier{Base{Kind: IdentifierKind, Range: open.Range}, "call"}
 		return &InterfaceMethod{
-			Base: p.location(InterfaceMethodMember, open.Range.Start), Name: name,
+			Base: p.location(InterfaceMethodMember, open.Range.Start), Name: name, Comments: comments,
 			Parameters: parameters, ReturnType: returnType, TypeParameters: typeParameters,
 		}
 	}
@@ -135,7 +137,7 @@ func (p *parser) interfaceMember() Node {
 		values := p.parameters()
 		returnType := p.returnAnnotation()
 		return &InterfaceMethod{
-			Base: p.location(InterfaceMethodMember, start), Name: name, Parameters: values, ReturnType: returnType,
+			Base: p.location(InterfaceMethodMember, start), Name: name, Parameters: values, ReturnType: returnType, Comments: comments,
 			TypeParameters: parameters, Optional: optional, DeclarationKind: functionKind, Computed: key != nil, ComputedKey: key,
 		}
 	}

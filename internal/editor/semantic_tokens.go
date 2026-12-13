@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -54,16 +55,17 @@ type SemanticTokens struct {
 	Data []int `json:"data"`
 }
 
-func (d *Document) SemanticTokens(selection *Range) SemanticTokens {
+func (d *Document) SemanticTokens(selection *Range, resolved bool) SemanticTokens {
 	result := SemanticTokens{Data: []int{}}
 	if d == nil {
 		return result
 	}
-	tokens, err := lexer.Tokenize(d.Source, d.lexerOptions())
+	options := d.lexerOptions()
+	tokens, err := lexer.Tokenize(d.Source, options)
 	if err != nil {
 		return result
 	}
-	kinds := d.semanticKinds(tokens)
+	kinds, deprecated := d.semanticKinds(tokens, resolved && !options.TypeScript)
 	var previous Position
 	push := func(span lexer.Range, kind semanticKind) {
 		start, end := positions(span)
@@ -75,7 +77,11 @@ func (d *Document) SemanticTokens(selection *Range) SemanticTokens {
 		if line == 0 {
 			column -= previous.Character
 		}
-		result.Data = append(result.Data, line, column, end.Character-start.Character, int(kind), 0)
+		modifiers := 0
+		if deprecated[span] {
+			modifiers = 1
+		}
+		result.Data = append(result.Data, line, column, end.Character-start.Character, int(kind), modifiers)
 		previous = start
 	}
 
@@ -104,13 +110,42 @@ func (d *Document) SemanticTokens(selection *Range) SemanticTokens {
 	return result
 }
 
+// SliceSemanticTokens returns the encoded tokens that intersect a range.
+func SliceSemanticTokens(tokens SemanticTokens, selection Range) SemanticTokens {
+	result := SemanticTokens{Data: []int{}}
+	var start, previous Position
+	for index := 0; index+4 < len(tokens.Data); index += 5 {
+		entry := tokens.Data[index : index+5]
+		if entry[0] == 0 {
+			start.Character += entry[1]
+		} else {
+			start = Position{Line: start.Line + entry[0], Character: entry[1]}
+		}
+		if compare(start, selection.End) >= 0 {
+			break
+		}
+		end := Position{Line: start.Line, Character: start.Character + entry[2]}
+		if compare(end, selection.Start) <= 0 {
+			continue
+		}
+		line, column := start.Line-previous.Line, start.Character
+		if line == 0 {
+			column -= previous.Character
+		}
+		result.Data = append(result.Data, line, column, entry[2], entry[3], entry[4])
+		previous = start
+	}
+	return result
+}
+
 func positions(span lexer.Range) (Position, Position) {
 	return Position{span.Start.Line, span.Start.Column}, Position{span.End.Line, span.End.Column}
 }
 
-func (d *Document) semanticKinds(tokens []lexer.Token) map[lexer.Range]semanticKind {
+func (d *Document) semanticKinds(tokens []lexer.Token, resolved bool) (map[lexer.Range]semanticKind, map[lexer.Range]bool) {
 	kinds := make(map[lexer.Range]semanticKind)
-	if d.Analysis != nil {
+	deprecated := make(map[lexer.Range]bool)
+	if resolved && d.Analysis != nil {
 		for node, binding := range d.Analysis.Bindings {
 			kind := semanticVariable
 			switch binding.Kind {
@@ -128,13 +163,21 @@ func (d *Document) semanticKinds(tokens []lexer.Token) map[lexer.Range]semanticK
 			}
 		}
 	}
-	if d.Program == nil {
-		return kinds
+	program := d.Program
+	if program == nil && strings.Contains(d.Source, "</") {
+		program, _ = syntax.ParseForEditor(d.Source, d.lexerOptions())
+	}
+	if program == nil {
+		return kinds, deprecated
 	}
 
 	tokenAt := make(map[int]lexer.Range, len(tokens))
-	for _, token := range tokens {
+	tokenEndingAt := make(map[int]int, len(tokens))
+	for index, token := range tokens {
 		tokenAt[token.Range.Start.Offset] = token.Range
+		if token.Kind == lexer.Symbol && token.Value.String() == ">" {
+			tokenEndingAt[token.Range.End.Offset] = index
+		}
 	}
 	mark := func(name *syntax.Identifier, kind semanticKind) {
 		if name != nil {
@@ -161,11 +204,17 @@ func (d *Document) semanticKinds(tokens []lexer.Token) map[lexer.Range]semanticK
 		case *syntax.Parameter:
 			markBinding(n.Name, semanticParameter)
 			mark(n.TypeAnnotation, semanticType)
+		case *syntax.BindingItem:
+			if key, ok := n.PropertyName.(*syntax.Identifier); ok && !n.Shorthand {
+				mark(key, semanticProperty)
+			}
 		case *syntax.PrimaryParameter:
 			mark(n.Name, semanticProperty)
 			mark(n.TypeAnnotation, semanticType)
 		case *syntax.Function:
 			mark(n.Name, semanticFunction)
+			mark(n.ReturnType, semanticType)
+		case *syntax.FunctionValue:
 			mark(n.ReturnType, semanticType)
 		case *syntax.Method:
 			mark(n.Name, semanticMethod)
@@ -179,6 +228,14 @@ func (d *Document) semanticKinds(tokens []lexer.Token) map[lexer.Range]semanticK
 			mark(n.Name, semanticClass)
 		case *syntax.Enumerator:
 			mark(n.Name, semanticEnumMember)
+		case *syntax.Interface:
+			if resolved {
+				mark(n.Name, semanticClass)
+				for _, parent := range n.ExtendsTypes {
+					mark(parent, semanticClass)
+				}
+			}
+			return false
 		case *syntax.Namespace:
 			for _, name := range n.Names {
 				mark(name, semanticNamespace)
@@ -229,19 +286,71 @@ func (d *Document) semanticKinds(tokens []lexer.Token) map[lexer.Range]semanticK
 
 	// Mark selectors after visiting a call so the usual property classification
 	// cannot replace the more specific method classification.
-	syntax.WalkNodes(d.Program, forNode, func(node syntax.Node) {
+	syntax.WalkNodes(program, forNode, func(node syntax.Node) {
 		switch n := node.(type) {
+		case *syntax.Method:
+			if n.Name.Name == "constructor" {
+				for _, parameter := range n.Parameters {
+					if parameter.AccessModifier != "" || parameter.Readonly {
+						markBinding(parameter.Name, semanticProperty)
+					}
+				}
+			}
 		case *syntax.Member:
 			if id, ok := n.Property.(*syntax.Identifier); ok && !n.Computed {
 				mark(id, semanticProperty)
+				if resolved && d.Analysis != nil && hasDeprecatedTag(d.Analysis.MemberDeclaration(n)) {
+					deprecated[id.Range] = true
+				}
 			}
 		case *syntax.Call:
 			markSemanticCallee(n.Callee, semanticFunction, mark)
 		case *syntax.New:
 			markSemanticCallee(n.Callee, semanticClass, mark)
+		case *syntax.JSX:
+			if n.Reference != nil {
+				syntax.WalkNodes(n.Reference, func(reference syntax.Node) bool {
+					if name, ok := reference.(*syntax.Identifier); ok {
+						mark(name, semanticFunction)
+					}
+					return true
+				}, nil)
+				if end, closed := tokenEndingAt[n.Range.End.Offset]; closed && !n.SelfClosing {
+					markClosingJSX(n.TagName, tokens[:end], kinds)
+				}
+			}
 		}
 	})
-	return kinds
+	return kinds, deprecated
+}
+
+var deprecatedTag = regexp.MustCompile(`@deprecated\b`)
+
+func hasDeprecatedTag(declaration syntax.Node) bool {
+	var comments []lexer.Comment
+	switch node := declaration.(type) {
+	case *syntax.Method:
+		comments = node.Comments
+	case *syntax.InterfaceMethod:
+		comments = node.Comments
+	}
+	return deprecatedTag.MatchString(readDocumentation(comments))
+}
+
+func markClosingJSX(tag string, preceding []lexer.Token, kinds map[lexer.Range]semanticKind) {
+	parts := strings.Split(tag, ".")
+	start := len(preceding) - 2*len(parts) - 1
+	if start < 0 || preceding[start].Value.String() != "<" || preceding[start+1].Value.String() != "/" {
+		return
+	}
+	for index, part := range parts {
+		if preceding[start+2+2*index].Value.String() != part {
+			return
+		}
+	}
+	for index := range parts {
+		kinds[preceding[start+2+2*index].Range] = semanticFunction
+	}
 }
 
 func pascalIdentifier(id *syntax.Identifier) bool {

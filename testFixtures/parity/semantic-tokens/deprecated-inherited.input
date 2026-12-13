@@ -1,0 +1,10 @@
+declare interface LegacyChart {
+  /** @deprecated Use attr instead */
+  oldAttr(name: string): void
+}
+declare interface Chart extends LegacyChart {
+  attr(name: string): void
+}
+declare function chart(): Chart
+
+chart().oldAttr("role")

@@ -1,0 +1,3 @@
+val code = #'a'
+val invalid = #"aaa"
+val text = 'a'

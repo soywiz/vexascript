@@ -1,0 +1,1 @@
+val labels = [for (value of values) value.toString()]

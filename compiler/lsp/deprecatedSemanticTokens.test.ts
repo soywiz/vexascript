@@ -1,4 +1,4 @@
-import dedent from "compiler/utils/dedent";
+import { readSemanticTokenFixture } from "../test/semanticTokenFixtures";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "compiler/test/expect";
 import { createAnalysisSession } from "./analysisSession";
 import {
@@ -11,17 +11,7 @@ import { DEPRECATED_TOKEN_MODIFIER, semanticTokenRangeKey } from "./semanticToke
 
 describe("deprecated semantic token modifiers", () => {
   it("marks member accesses whose resolved documentation has @deprecated", async () => {
-    const source = dedent`
-      declare class Graphics {
-        /** @deprecated since 8.0.0 Use fill instead */
-        beginFill(color: number): Graphics
-        fill(color: number): Graphics
-      }
-
-      val badge = Graphics()
-      badge.beginFill(0xffb635)
-      badge.fill(0xffb635)
-      `;
+    const source = await readSemanticTokenFixture("deprecated-local.input");
     const session = createAnalysisSession(source);
     const modifiers = await collectDeprecatedSemanticTokenModifiers({
       uri: "file:///sample.vx",
@@ -37,29 +27,17 @@ describe("deprecated semantic token modifiers", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-deprecated-tokens-"));
     const pkgDir = join(root, "node_modules", "pixi.js");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Graphics } from "pixi.js"
-
-      val badge = Graphics()
-      badge.beginFill(0xffb635)
-      badge.fill(0xffb635)
-      `;
+    const source = await readSemanticTokenFixture("deprecated-package.input");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({ name: "pixi.js", types: "index.d.ts" }),
+      await readSemanticTokenFixture("deprecated-package/package.json"),
       "utf8"
     );
     await writeFile(
       join(pkgDir, "index.d.ts"),
-      dedent`
-        export class Graphics {
-          /** @deprecated since 8.0.0 Use fill instead */
-          beginFill(color: number): this;
-          fill(color: number): this;
-        }
-      `,
+      await readSemanticTokenFixture("deprecated-package/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -88,17 +66,7 @@ describe("deprecated semantic token modifiers", () => {
   });
 
   it("marks deprecated chain-expression members", async () => {
-    const source = dedent`
-      declare class Graphics {
-        /** @deprecated since 8.0.0 Use fill instead */
-        beginFill(color: number): Graphics
-        fill(color: number): Graphics
-      }
-
-      val badge = Graphics()
-        ..beginFill(0xffb635)
-        ..fill(0xffb635)
-      `;
+    const source = await readSemanticTokenFixture("deprecated-chain.input");
     const session = createAnalysisSession(source);
     const modifiers = await collectDeprecatedSemanticTokenModifiers({
       uri: "file:///sample.vx",
@@ -116,18 +84,7 @@ describe("deprecated semantic token modifiers", () => {
   });
 
   it("keeps deprecated members inherited from a base interface", async () => {
-    const source = dedent`
-      declare interface LegacyChart {
-        /** @deprecated Use attr instead */
-        oldAttr(name: string): void
-      }
-      declare interface Chart extends LegacyChart {
-        attr(name: string): void
-      }
-      declare function chart(): Chart
-
-      chart().oldAttr("role")
-    `;
+    const source = await readSemanticTokenFixture("deprecated-inherited.input");
     const session = createAnalysisSession(source);
     const modifiers = await collectDeprecatedSemanticTokenModifiers({
       uri: "file:///sample.vx",
@@ -140,19 +97,7 @@ describe("deprecated semantic token modifiers", () => {
   });
 
   it("marks every repeated deprecated member occurrence even when resolution is reused", async () => {
-    const source = dedent`
-      declare class Graphics {
-        /** @deprecated since 8.0.0 Use fill instead */
-        beginFill(color: number): Graphics
-        fill(color: number): Graphics
-      }
-
-      val first = Graphics()
-      first.beginFill(0xffb635)
-
-      val second = Graphics()
-      second.beginFill(0xffb635)
-      `;
+    const source = await readSemanticTokenFixture("deprecated-repeated.input");
     const session = createAnalysisSession(source);
     resetDeprecatedSemanticTokenWorkMetrics();
     const modifiers = await collectDeprecatedSemanticTokenModifiers({
@@ -188,14 +133,7 @@ describe("deprecated semantic token modifiers", () => {
   });
 
   it("skips member resolution when no accessible declaration deprecates the name", async () => {
-    const source = dedent`
-      declare class Chart {
-        attr(name: string, value: string): Chart
-      }
-
-      val chart = Chart()
-      chart.attr("role", "img")
-    `;
+    const source = await readSemanticTokenFixture("deprecated-no-tag.input");
     const session = createAnalysisSession(source);
     let sessionRequests = 0;
 

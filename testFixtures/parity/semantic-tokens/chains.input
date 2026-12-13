@@ -1,0 +1,6 @@
+class View {
+  addTo(stage: any) {}
+}
+val view = View()
+  ..addTo(stage)
+  ..point = 1

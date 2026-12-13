@@ -1,0 +1,1 @@
+function unpack({ source :: target, nested :: { value }, ...rest }, [first, , ...tail]) { return target }

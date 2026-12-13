@@ -30,36 +30,54 @@ type parser struct {
 	jsxEnabled             bool
 	typeScript             bool
 	declarationFile        bool
+	recoverJSX             bool
 }
 
+type parseMode uint8
+
+const (
+	strictSource parseMode = iota
+	formatSource
+	declarationSource
+	editorSource
+)
+
 func Parse(source string, options lexer.Options) (*Program, error) {
-	return parse(source, options, false, false)
+	return parse(source, options, strictSource)
 }
 
 // ParseForFormatting can recover a missing space between a type argument list and an assignment.
 func ParseForFormatting(source string, options lexer.Options) (*Program, error) {
-	return parse(source, options, true, false)
+	return parse(source, options, formatSource)
 }
 
 // ParseDeclarations preserves complete declarations before a syntax error in a declaration file.
 func ParseDeclarations(source string) *Program {
-	program, _ := parse(source, lexer.Options{TypeScript: true}, false, true)
+	program, _ := parse(source, lexer.Options{TypeScript: true}, declarationSource)
 	return program
 }
 
-func parse(source string, options lexer.Options, formatTypeAssignment, keepDeclarations bool) (program *Program, err error) {
+// ParseForEditor recovers JSX elements with a missing closing tag during editing.
+func ParseForEditor(source string, options lexer.Options) (*Program, error) {
+	return parse(source, options, editorSource)
+}
+
+func parse(source string, options lexer.Options, mode parseMode) (program *Program, err error) {
 	tokens, err := lexer.Tokenize(source, options)
 	if err != nil {
 		return nil, err
 	}
-	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript, formatTypeAssignment: formatTypeAssignment, declarationFile: keepDeclarations}
+	p := parser{
+		tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript,
+		formatTypeAssignment: mode == formatSource, declarationFile: mode == declarationSource, recoverJSX: mode == editorSource,
+	}
 	start := p.position()
 	body := make([]Node, 0)
 	defer func() {
 		if failure := recover(); failure != nil {
 			if parseError, ok := failure.(*Error); ok {
 				err = parseError
-				if keepDeclarations {
+				if mode == declarationSource {
 					program = &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, tokens: tokens}
 				}
 			} else {

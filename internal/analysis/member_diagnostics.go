@@ -8,6 +8,17 @@ import (
 
 const NullableAccessMessage = "Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'"
 
+// MemberDeclaration returns the resolved declaration behind a member access.
+func (r *Result) MemberDeclaration(member *syntax.Member) syntax.Node {
+	if name, ok := member.Property.(*syntax.Identifier); ok && !member.Computed {
+		if binding := r.Bindings[name]; binding != nil {
+			return binding.Declaration
+		}
+		return r.typeMembers[member].method
+	}
+	return nil
+}
+
 func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver string) {
 	if r.skipTypeChecks || member.NonNullAsserted || optionalReceiver(member) || !nullishUnion(receiver) {
 		return

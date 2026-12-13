@@ -317,6 +317,14 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		return request.Fail(-32601, "Method not found")
 	}
 	open := s.docs[params.TextDocument.URI]
+	if open.Document != nil {
+		switch request.Method {
+		case "textDocument/diagnostic", "textDocument/hover", "textDocument/completion", "textDocument/signatureHelp",
+			"textDocument/definition", "textDocument/declaration", "textDocument/typeDefinition", "textDocument/implementation",
+			"textDocument/references", "textDocument/prepareRename", "textDocument/rename":
+			s.documentArtifacts(params.TextDocument.URI).analysisResolved = true
+		}
+	}
 	switch request.Method {
 	case "textDocument/codeAction":
 		actions := open.InitializationActions(params.Context.Diagnostics)

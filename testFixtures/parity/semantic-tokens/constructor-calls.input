@@ -1,0 +1,8 @@
+import { Application, Graphics, type Point } from "pixi.js"
+
+val app = Application()
+await app.init({ width: 480 })
+app.renderer.resize(width, height)
+val badge = new Graphics()
+badge.position = app.stage
+stage.addChild(badge)

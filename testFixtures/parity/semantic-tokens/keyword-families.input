@@ -1,0 +1,11 @@
+declare class Console {
+  log(a: number)
+}
+declare var console: Console
+type Element<T> = T extends (infer U)[] ? U : keyof T
+switch (new Console()) {
+  case console:
+    break
+  default:
+    break
+}

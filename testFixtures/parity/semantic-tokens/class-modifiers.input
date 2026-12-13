@@ -1,0 +1,5 @@
+class Demo {
+  static var answer = 42
+  private val id: string
+  init { }
+}

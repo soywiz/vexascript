@@ -1,0 +1,13 @@
+export func SearchBox() {
+  return (
+    <label>
+      <input
+        value="query"
+      />
+    </label>
+  )
+}
+
+export func FilterControls() {
+  return <fieldset />
+}

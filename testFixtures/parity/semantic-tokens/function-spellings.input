@@ -1,0 +1,6 @@
+class Demo {
+  fun update(): void {
+  }
+  fn load(): void {}
+  func save(): void {}
+}

@@ -91,15 +91,22 @@ async function exchangeLsp(
     child.stdin.write("Content-Length: " + Buffer.byteLength(line) + "\r\n\r\n" + line);
   }
   for (const line of input.trim().split("\n")) {
-    const { sourceFixture, useFixtureCursor, ...request } = JSON.parse(line) as LspMessage & {
+    const { sourceFixture, cursorFixture, useFixtureCursor, ...request } = JSON.parse(line) as LspMessage & {
       sourceFixture?: string;
+      cursorFixture?: string;
       useFixtureCursor?: boolean;
     };
-    if (sourceFixture) {
+    const fixtureSource = cursorFixture ?? sourceFixture;
+    if (fixtureSource) {
       const params = request.params as { textDocument: { uri: string; text?: string } };
-      const marked = sourceWithCursor(await readFile(resolve(fixtures, sourceFixture), "utf8"));
-      params.textDocument.text = marked.source;
-      cursors.set(params.textDocument.uri, { line: marked.line, character: marked.character });
+      const source = await readFile(resolve(fixtures, fixtureSource), "utf8");
+      if (cursorFixture) {
+        const marked = sourceWithCursor(source);
+        params.textDocument.text = marked.source;
+        cursors.set(params.textDocument.uri, { line: marked.line, character: marked.character });
+      } else {
+        params.textDocument.text = source;
+      }
     }
     if (useFixtureCursor) {
       const params = request.params as { textDocument: { uri: string }; position?: { line: number; character: number } };

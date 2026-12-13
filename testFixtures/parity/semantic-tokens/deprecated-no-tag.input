@@ -1,0 +1,6 @@
+declare class Chart {
+  attr(name: string, value: string): Chart
+}
+
+val chart = Chart()
+chart.attr("role", "img")

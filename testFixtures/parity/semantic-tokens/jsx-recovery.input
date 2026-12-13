@@ -1,0 +1,12 @@
+export func View() {
+  return (
+    <button>
+      <div>
+    </button>
+  )
+}
+
+export func Later() {
+  const value = compute()
+  return <span>{value}</span>
+}

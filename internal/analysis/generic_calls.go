@@ -308,6 +308,9 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		if len(signature.typeParameters) > 0 {
 			return signature, s
 		}
+		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType != nil && binding.Type == "object" {
+			return signature, binding.declaredIn
+		}
 	}
 	if member := r.typeMembers[node]; member.scope != nil {
 		if signature, valid := callableValueSignature(member); valid {

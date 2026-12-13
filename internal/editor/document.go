@@ -87,7 +87,8 @@ func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Progr
 func (d *Document) lexerOptions() lexer.Options {
 	path, _ := FilePath(d.URI)
 	extension := strings.ToLower(filepath.Ext(path))
-	return lexer.Options{JSX: extension != ".ts", TypeScript: extension == ".ts" || extension == ".tsx"}
+	typeScript := extension == ".ts" || extension == ".tsx" || extension == ".mts" || extension == ".cts"
+	return lexer.Options{JSX: !typeScript || extension == ".tsx", TypeScript: typeScript}
 }
 
 func FromDisk(path string) (*Document, error) {

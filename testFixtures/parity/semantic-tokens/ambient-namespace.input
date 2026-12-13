@@ -1,0 +1,3 @@
+declare namespace Company.Tools {
+export const version: string;
+}

@@ -1,0 +1,11 @@
+declare class Graphics {
+  /** @deprecated since 8.0.0 Use fill instead */
+  beginFill(color: number): Graphics
+  fill(color: number): Graphics
+}
+
+val first = Graphics()
+first.beginFill(0xffb635)
+
+val second = Graphics()
+second.beginFill(0xffb635)

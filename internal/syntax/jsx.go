@@ -95,13 +95,22 @@ func (p *parser) jsxName() (string, Node) {
 }
 
 func (p *parser) jsxClosingTag(tag string) {
+	start := p.index
 	p.expect("<")
 	p.expect("/")
 	if tag != "" {
 		closing, _ := p.jsxName()
 		if closing != tag {
+			if p.recoverJSX {
+				p.index = start
+				return
+			}
 			p.fail("Expected JSX closing tag '" + tag + "'")
 		}
+	}
+	if !p.is(">") && p.recoverJSX && tag == "" {
+		p.index = start
+		return
 	}
 	p.expect(">")
 }

@@ -3,8 +3,10 @@ import type { AnnotationApplication, AnnotationStatement, ArrayLiteral, ArrowFun
 import { bindingElements, bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import type { ArrayComprehension } from "compiler/ast/ast";
 
+import { parseSource } from "compiler/pipeline/parse";
+import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { Analysis } from "compiler/analysis/Analysis";
-import type { SourceRange, Token } from "compiler/parser/tokenizer";
+import type { SourceRange, Token, TokenizeLanguage } from "compiler/parser/tokenizer";
 import { tokenize, TokenType } from "compiler/parser/tokenizer";
 import {
   type SemanticTokens,
@@ -225,6 +227,7 @@ interface SemanticTokenParams {
   ast?: Program | null;
   analysis?: Analysis | null;
   jsx?: boolean;
+  language?: TokenizeLanguage;
   range?: DocumentRange;
   tokenModifiersByRangeKey?: ReadonlyMap<string, number>;
 }
@@ -1085,10 +1088,24 @@ function regularExpressionSemanticParts(value: string): RegExpSemanticPart[] {
   return parts;
 }
 
+export function createDocumentSemanticTokens(
+  document: TextDocument,
+  params: Omit<SemanticTokenParams, "text" | "language" | "jsx"> = {}
+): SemanticTokens {
+  const text = document.getText();
+  if (document.languageId === "typescript" || document.languageId === "typescriptreact") {
+    const jsx = document.languageId === "typescriptreact";
+    const options = { language: "typescript" as const, jsx };
+    return createSemanticTokens({ ...params, ...options, text, ast: parseSource(text, options).ast, analysis: null });
+  }
+  const ast = params.ast === undefined ? parseSource(text).ast : params.ast;
+  return createSemanticTokens({ ...params, text, ast });
+}
+
 export function createSemanticTokens(params: SemanticTokenParams): SemanticTokens {
   let tokens: Token[] = [];
   try {
-    tokens = tokenize(params.text, { jsx: params.jsx ?? true });
+    tokens = tokenize(params.text, { jsx: params.jsx ?? true, ...(params.language ? { language: params.language } : {}) });
   } catch {
     return { data: [] };
   }

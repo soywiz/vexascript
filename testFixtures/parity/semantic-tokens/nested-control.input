@@ -1,0 +1,8 @@
+fun read(value: string | undefined): string {
+  value || throw "missing"
+  return if (value) value else throw "missing"
+}
+while (true) {
+  ready || continue
+  valid || break
+}

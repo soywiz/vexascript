@@ -69,7 +69,7 @@ import { createAutoAwaitDecorations } from "./autoAwaitDecorations";
 import { createDocumentSymbols, createWorkspaceSymbols } from "./symbols";
 export { candidateCharacters } from "./navigation";
 import {
-  createSemanticTokens,
+  createDocumentSemanticTokens,
   sliceSemanticTokensByRange,
   VEXA_SEMANTIC_TOKENS_LEGEND
 } from "./semanticTokens";
@@ -1263,10 +1263,7 @@ export function startLspServer(options: LspServerOptions): void {
       logTimingMessage(
         "textDocument/semanticTokens/full work localSyntaxFastPaths=1 analysisSessionRequests=0"
       );
-      return createSemanticTokens({
-        text: currentDoc.getText(),
-        ast: parseSource(currentDoc.getText()).ast
-      });
+      return createDocumentSemanticTokens(currentDoc);
     }
     const cacheKey = `${currentDoc.uri}|full`;
     const cached = semanticTokensCache.get(cacheKey);
@@ -1283,8 +1280,7 @@ export function startLspServer(options: LspServerOptions): void {
         getDeprecatedSemanticTokenModifiers(currentDoc, session)
       );
       return logTimedPhase("textDocument/semanticTokens/full", "buildTokens", () =>
-        createSemanticTokens({
-          text: currentDoc.getText(),
+        createDocumentSemanticTokens(currentDoc, {
           ast: session.ast,
           analysis: session.analysis,
           tokenModifiersByRangeKey
@@ -1310,11 +1306,7 @@ export function startLspServer(options: LspServerOptions): void {
       logTimingMessage(
         "textDocument/semanticTokens/range work localSyntaxFastPaths=1 analysisSessionRequests=0"
       );
-      return createSemanticTokens({
-        text: currentDoc.getText(),
-        ast: parseSource(currentDoc.getText()).ast,
-        range: params.range
-      });
+      return createDocumentSemanticTokens(currentDoc, { range: params.range });
     }
     const cacheKey = `${currentDoc.uri}|range:${params.range.start.line}:${params.range.start.character}:${params.range.end.line}:${params.range.end.character}`;
     const cached = semanticTokensCache.get(cacheKey);
@@ -1339,8 +1331,7 @@ export function startLspServer(options: LspServerOptions): void {
         getDeprecatedSemanticTokenModifiers(currentDoc, session)
       );
       return logTimedPhase("textDocument/semanticTokens/range", "buildTokens", () =>
-        createSemanticTokens({
-          text: currentDoc.getText(),
+        createDocumentSemanticTokens(currentDoc, {
           ast: session.ast,
           analysis: session.analysis,
           range: params.range,

@@ -1,0 +1,2 @@
+annotation Demo(val value: int)
+enum Axis { x, y }
