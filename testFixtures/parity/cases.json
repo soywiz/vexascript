@@ -216,6 +216,8 @@
   {"name": "class-ast", "args": ["ast", "class.input.vx"]},
   {"name": "range-optimized", "args": ["build", "range.input.vx", "--target", "optimized", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-optimized.output.expected"}, "expected": "range-build.expected", "timing": true},
   {"name": "range-conservative", "args": ["build", "range.input.vx", "--target", "conservative", "--out", "range.js"], "setup": ["range.input.vx"], "files": {"range.js": "range-conservative.output.expected"}, "expected": "range-build.expected", "timing": true},
+  {"name": "jsx-component-arguments-bundle", "args": ["bundle", "jsx-component-arguments/valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["jsx-component-arguments"], "files": {"checked.mjs": "jsx-component-arguments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "jsx-component-arguments-bundle.run.expected"}},
+  {"name": "jsx-component-arguments-error", "args": ["build", "jsx-component-arguments/invalid.vx", "--out", "invalid.js"], "setup": ["jsx-component-arguments"], "exitCode": 1},
   {"name": "jsx-build", "args": ["build", "jsx-project/src/view.vx", "--out", "view.js"], "setup": ["jsx-project"], "files": {"view.js": "jsx.js.expected", "view.js.map": "jsx.map.expected"}, "timing": true},
   {"name": "jsx-factory-override", "args": ["build", "jsx-project/src/view.vx", "--jsx-factory", "makeView", "--jsx-fragment-factory", "FragmentNode", "--out", "view.js"], "setup": ["jsx-project"], "files": {"view.js": "jsx-override.js.expected", "view.js.map": "jsx.map.expected"}, "expected": "jsx-build.expected", "timing": true},
   {"name": "package-run", "args": ["run", "app/main.vx"], "setup": [
@@ -246,6 +248,9 @@
   {"name": "class-signature-diagnostic", "args": ["bundle", "signature.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "semantics/reports-class-method-signatures-without-body-as-semantic-errors.input", "destination": "signature.vx"}
   ], "exitCode": 1},
+  {"name": "receiver-function-contexts-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "receiver-function-contexts.input", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "receiver-function-contexts-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "receiver-function-contexts-bundle.run.expected"}},
   {"name": "array-receiver-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "array-receiver-run.input", "destination": "main.vx"}
   ], "files": {"checked.mjs": "array-receiver-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-receiver-bundle.run.expected"}},
@@ -724,6 +729,12 @@
   ], "files": {"checked.mjs": "function-values-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "function-values-bundle.run.expected"}},
   {"name": "function-values-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "function-values/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "contextual-generic-objects-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "contextual-generic-objects/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "contextual-generic-objects-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-generic-objects-bundle.run.expected"}},
+  {"name": "contextual-generic-objects-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "contextual-generic-objects/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "contextual-generics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "contextual-generics/valid.vx", "destination": "valid.vx"}

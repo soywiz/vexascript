@@ -1,0 +1,7 @@
+interface Mapper<T, U> {
+  map(item: T): U
+}
+fun mapValue<T, U>(value: T, mapper: Mapper<T, U>): U {
+  return mapper.map(value)
+}
+val wrong = mapValue(2i, { map: item => item.missing })

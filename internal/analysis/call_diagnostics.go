@@ -81,6 +81,53 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 	r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
 }
 
+func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {
+	if len(call.TypeArguments) == len(signature.typeParameters) {
+		return
+	}
+	local := origin.child()
+	local.arguments = make(map[string]typeMember, len(inferred))
+	for name, value := range inferred {
+		if value.scope != nil {
+			local.arguments[name] = value
+		}
+	}
+	for index, argument := range call.Args {
+		object, literal := argument.(*syntax.Object)
+		if !literal {
+			continue
+		}
+		parameter := callParameter(signature.parameters, object, index)
+		if parameter == nil || parameter.TypeAnnotation == nil {
+			continue
+		}
+		expected := typeMember{name: parameter.TypeAnnotation.Name, scope: local}
+		fields, known := expected.record(make(map[aliasReference]bool))
+		actual := r.inferenceType(object, caller)
+		if !known || actual.shape == nil {
+			continue
+		}
+		for _, required := range fields.fields {
+			if required.member.method == nil {
+				continue
+			}
+			provided, found := actual.shape.field(required.name)
+			if !found {
+				continue
+			}
+			target := typeMember{name: fieldContractMember(required).label(), scope: required.member.scope}
+			if compatible, checked := r.callableAssignments(provided.member, target); checked && !compatible {
+				actualLabel := structuralAssignmentDiagnostic(actual)
+				expectedLabel := expected.resolvedName(make(map[aliasReference]bool))
+				r.addIssue(object, "MYL2008", "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'",
+					index+1, actualLabel, parameterDisplayName(parameter), expectedLabel)
+				r.nestedTypeMismatch(object, actualLabel, expectedLabel)
+				break
+			}
+		}
+	}
+}
+
 func (r *Result) checkPrimitiveInvocation(callee syntax.Node, valueType, capability string) {
 	switch primitiveType(valueType) {
 	case "int", "number", "bigint", "long", "string", "boolean", "null", "undefined", "void":
@@ -262,6 +309,11 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		}
 	}
 	actual := r.Types[argument]
+	if callable := r.expressionType(argument, caller); strings.Contains(callable.name, ".(") || strings.Contains(target.name, ".(") {
+		if compatible, checked := r.callableAssignments(callable, target); checked && compatible {
+			return
+		}
+	}
 	source := caller
 	location := argument.Location()
 	if spread, ok := argument.(*syntax.Spread); ok {

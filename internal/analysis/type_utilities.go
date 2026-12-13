@@ -99,6 +99,13 @@ func (s *scope) constructSignature(argument string, seen map[aliasReference]bool
 	return argument, parameters, true
 }
 
+func splitReceiverFunctionType(name string) (receiver, function string) {
+	if index := topLevelTypeIndex(name, ".("); index > 0 {
+		return strings.TrimSpace(name[:index]), name[index+1:]
+	}
+	return "", name
+}
+
 func functionTypeParts(name string) (parameters []string, result string, valid bool) {
 	arrow := topLevelTypeIndex(name, " => ")
 	if arrow < 0 || !strings.HasPrefix(name, "(") || name[arrow-1] != ')' {
@@ -114,12 +121,7 @@ func (s *scope) thisParameterUtility(name, argument string, seen map[aliasRefere
 	var results []string
 	for _, member := range splitTypeList(argument, '|') {
 		member = unparenthesizedType(member)
-		functionText := member
-		receiver := ""
-		if index := topLevelTypeIndex(member, ".("); index > 0 {
-			receiver = strings.TrimSpace(member[:index])
-			functionText = member[index+1:]
-		}
+		receiver, functionText := splitReceiverFunctionType(member)
 		parameters, returned, callable := functionTypeParts(functionText)
 		result := "unknown"
 		if name == "ThisParameterType" {

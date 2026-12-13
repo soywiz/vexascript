@@ -5757,7 +5757,9 @@ export class TypeChecker {
         if (!annotatedType) {
           continue;
         }
-        properties.set(propertyName, annotatedType);
+        properties.set(propertyName, element.initializer
+          ? combineTypes([annotatedType, builtinType("undefined")])
+          : annotatedType);
         hasTypedProperty = true;
       }
       return hasTypedProperty ? objectTypeWithProperties(properties) : null;
@@ -6903,7 +6905,9 @@ export class TypeChecker {
         if (!annotatedType) {
           continue;
         }
-        properties.set(propertyName, annotatedType);
+        properties.set(propertyName, element.initializer
+          ? combineTypes([annotatedType, builtinType("undefined")])
+          : annotatedType);
         hasTypedProperty = true;
       }
       return hasTypedProperty ? objectTypeWithProperties(properties) : null;

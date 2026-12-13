@@ -1,0 +1,11 @@
+interface Mapper<T, U> {
+  map(item: T): U
+}
+fun mapValue<T, U>(value: T, mapper: Mapper<T, U>): U {
+  return mapper.map(value)
+}
+val doubled: int = mapValue(2i, { map: item => item + item })
+val upper: string = mapValue("hello", { map: item => item.toUpperCase() })
+val inferred = mapValue(3i, { map: item => item + item })
+val actual: int = inferred
+console.log(doubled, upper, actual)

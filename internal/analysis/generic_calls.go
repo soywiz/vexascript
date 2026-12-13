@@ -64,7 +64,7 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 					}
 				}
 			}
-			inferCallArgument(expected, actual, arguments)
+			inferCallParameter(expected, actual, arguments, origin)
 		}
 	}
 	if len(arguments) > 0 && expected.scope != nil {
@@ -136,6 +136,36 @@ func callParameter(parameters []*syntax.Parameter, argument syntax.Node, index i
 		return parameters[len(parameters)-1]
 	}
 	return nil
+}
+
+func inferCallParameter(pattern string, value typeMember, arguments map[string]typeMember, origin *scope) {
+	inferCallArgument(pattern, value, arguments)
+	if value.shape == nil {
+		return
+	}
+	formal := typeMember{name: pattern, scope: origin}
+	fields, known := formal.record(make(map[aliasReference]bool))
+	if !known {
+		return
+	}
+	for _, field := range fields.fields {
+		if field.member.method == nil {
+			continue
+		}
+		actual, found := value.shape.field(field.name)
+		if !found {
+			continue
+		}
+		supplied, callable := callableValueSignature(actual.member)
+		if !callable || supplied.returnType.Name == "unknown" || supplied.returnType.Name == "any" {
+			continue
+		}
+		required := genericSignatureOf(field.member.method)
+		if required.returnType != nil {
+			expected := field.member.scope.resolveType(required.returnType.Name)
+			inferCallArgument(expected, typeMember{name: supplied.returnType.Name, scope: actual.member.scope}, arguments)
+		}
+	}
 }
 
 func inferCallArgument(pattern string, value typeMember, arguments map[string]typeMember) {

@@ -1,0 +1,16 @@
+@WORK@/jsx-component-arguments/invalid.vx:5:26 - error MYL2000: Argument of type 'number' is not assignable to parameter 'name' of type 'string'
+5 const html = <Page name={1} demo="test" name={"test"} />
+                           ~
+@WORK@/jsx-component-arguments/invalid.vx:5:26 - error MYL2000: Nested type mismatch: expression '1' is 'number' but expected 'string'
+5 const html = <Page name={1} demo="test" name={"test"} />
+                           ~
+@WORK@/jsx-component-arguments/invalid.vx:5:29 - error MYL2000: No parameter named 'demo'
+5 const html = <Page name={1} demo="test" name={"test"} />
+                              ~~~~
+@WORK@/jsx-component-arguments/invalid.vx:5:41 - error MYL2000: Parameter 'name' specified more than once
+5 const html = <Page name={1} demo="test" name={"test"} />
+                                          ~~~~
+@WORK@/jsx-component-arguments/invalid.vx:5:15 - error MYL2000: Missing required argument for parameter 'lol'
+5 const html = <Page name={1} demo="test" name={"test"} />
+                ~~~~
+Compilation failed for @WORK@/jsx-component-arguments/invalid.vx

@@ -9,6 +9,7 @@ import (
 type callableContext struct {
 	parameters []string
 	result     string
+	receiver   string
 }
 
 func (r *Result) variableInitializer(node syntax.Node, annotation *syntax.Identifier, origin *scope) string {
@@ -26,8 +27,12 @@ func callableContextFor(expected typeMember) callableContext {
 	if expected.method != nil {
 		expected.name = fieldContractMember(typeField{member: expected}).label()
 	}
-	parameters, result, _ := functionTypeParts(expected.scope.resolveType(expected.name))
-	return callableContext{parameters, result}
+	receiver, function := splitReceiverFunctionType(expected.scope.resolveType(expected.name))
+	parameters, result, _ := functionTypeParts(function)
+	if result == "unknown" || result == "any" {
+		result = ""
+	}
+	return callableContext{parameters: parameters, result: result, receiver: receiver}
 }
 
 func (context callableContext) bindParameters(r *Result, local *scope, parameters []*syntax.Parameter) {
@@ -38,10 +43,11 @@ func (context callableContext) bindParameters(r *Result, local *scope, parameter
 		if parameter.TypeAnnotation != nil {
 			continue
 		}
-		_, expected, typed := strings.Cut(context.parameters[index], ":")
-		if typed {
-			r.bindPattern(parameter.Name, parameter, local, "parameter", strings.TrimSpace(expected))
+		expected := context.parameters[index]
+		if split := topLevelTypeIndex(expected, ":"); split >= 0 {
+			expected = strings.TrimSpace(expected[split+1:])
 		}
+		r.bindPattern(parameter.Name, parameter, local, "parameter", expected)
 	}
 }
 

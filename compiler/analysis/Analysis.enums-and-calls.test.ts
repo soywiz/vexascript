@@ -164,17 +164,8 @@ describe("enum semantic analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("treats a receiver function as the equivalent first-argument function type", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      class A(var value: number)
-      class B(val delta: number)
-      fun takesReceiver(callback: A.(B) -> void): void {}
-      fun takesPlain(callback: (A, B) -> void): void {}
-      val receiver: A.(B) -> void = { b -> value += b.delta }
-      val plain: (A, B) -> void = { a, b -> a.value += b.delta }
-      takesPlain(receiver)
-      takesReceiver(plain)
-    `.trimEnd())));
+  it("treats a receiver function as the equivalent first-argument function type", async () => {
+    const analysis = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("accepts-receiver-and-plain-functions-as-compatible-callbacks"))));
 
     expect(analysis.getIssues()).toEqual([]);
   });
@@ -410,14 +401,8 @@ describe("named call argument analysis", () => {
       expect(messages).toContain("Undefined variable 'missing'");
     });
 
-    it("reports all component prop diagnostics for destructured parameters", () => {
-      const source = dedent`
-        fun Page({ name: string, lol: number }) {
-          return <h1>{name}</h1>
-        }
-
-        const html = <Page name={1} demo="test" name={"test"} />
-      `;
+    it("reports all component prop diagnostics for destructured parameters", async () => {
+      const source = await readSemanticFixtureSource("reports-all-component-prop-diagnostics-for-destructured-parameters");
       const messages = new Analysis(parseFile(tokenizeReader(source, { jsx: true }))).getIssues().map((i) => i.message);
       expect(messages).toContain("Argument of type 'number' is not assignable to parameter 'name' of type 'string'");
       expect(messages).toContain("No parameter named 'demo'");

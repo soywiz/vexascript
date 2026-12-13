@@ -300,17 +300,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Type 'T' is not assignable"))).toBe(false);
   });
 
-  it("contextually types function arguments before generic call inference", () => {
-    const source = dedent`
-      interface Mapper<T, U> {
-        map(item: T): U
-      }
-      fun mapValue<T, U>(value: T, mapper: Mapper<T, U>): U {
-      }
-      let okNumber: number = mapValue(1i, { map: item => 1i })
-      let okText: string = mapValue("hello", { map: item => "ok" })
-      let wrongArgument = mapValue(1i, { map: item => item.missing })
-    `;
+  it("contextually types function arguments before generic call inference", async () => {
+    const source = await readSemanticFixtureSource("contextually-types-object-methods-in-generic-call-arguments");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

@@ -1,0 +1,9 @@
+fun h(tag: any, attributes: any, ...children: any[]): any {
+  if (typeof tag === "function") return tag(attributes)
+  return children.join("")
+}
+fun Page({ name: string, count: number = 2 }) {
+  return <p>{name}:{count}</p>
+}
+val view = <Page name="Ada" />
+console.log(view)

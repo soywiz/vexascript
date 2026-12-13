@@ -1,0 +1,5 @@
+fun Page({ name: string, lol: number }) {
+  return <h1>{name}</h1>
+}
+
+const html = <Page name={1} demo="test" name={"test"} />

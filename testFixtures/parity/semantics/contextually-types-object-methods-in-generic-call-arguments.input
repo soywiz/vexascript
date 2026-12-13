@@ -1,0 +1,8 @@
+interface Mapper<T, U> {
+  map(item: T): U
+}
+fun mapValue<T, U>(value: T, mapper: Mapper<T, U>): U {
+}
+let okNumber: number = mapValue(1i, { map: item => 1i })
+let okText: string = mapValue("hello", { map: item => "ok" })
+let wrongArgument = mapValue(1i, { map: item => item.missing })

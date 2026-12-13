@@ -1,0 +1,8 @@
+class A(var value: number)
+class B(val delta: number)
+fun takesReceiver(callback: A.(B) -> void): void {}
+fun takesPlain(callback: (A, B) -> void): void {}
+val receiver: A.(B) -> void = { b -> value += b.delta }
+val plain: (A, B) -> void = { a, b -> a.value += b.delta }
+takesPlain(receiver)
+takesReceiver(plain)

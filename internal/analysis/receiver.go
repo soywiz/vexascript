@@ -19,9 +19,12 @@ type implicitExtension struct {
 	Extension Extension
 }
 
-func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, visible bool, parent *scope) {
+func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, visible bool, parent *scope, context callableContext) {
 	local := r.extensionScope(receiver, parent)
 	alias := fmt.Sprintf("__vexa_receiver_%d", len(r.ReceiverParameters))
+	if context.receiver != "" {
+		alias = fmt.Sprintf("__vexa_receiver_lambda_%d", len(r.ReceiverParameters))
+	}
 	local.names["this"].Kind = "receiverAlias"
 	r.aliases[local.names["this"]] = alias
 	if label != "" {
@@ -53,6 +56,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 		local.names["it"] = local.names["this"]
 	} else {
 		local = r.parameterScope(arrow.Parameters, local, false, nil, nil)
+		context.bindParameters(r, local, arrow.Parameters)
 		for _, parameter := range arrow.Parameters {
 			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
 				names = append(names, name.Name)
@@ -127,14 +131,43 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			}
 		}
 	}
+	signature, origin := r.callSignature(node.Callee, s)
+	contextual := origin
+	var inferred map[string]typeMember
+	if len(signature.typeParameters) > 0 {
+		contextual = origin.child()
+		contextual.arguments = make(map[string]typeMember, len(signature.typeParameters))
+		inferred = make(map[string]typeMember, len(signature.typeParameters))
+		for index, parameter := range signature.typeParameters {
+			name := parameter.Name.Name
+			if index < len(node.TypeArguments) {
+				inferred[name] = typeMember{name: node.TypeArguments[index].Name, scope: s}
+				contextual.arguments[name] = inferred[name]
+			} else {
+				inferred[name] = typeMember{}
+				contextual.arguments[name] = typeMember{name: "any", scope: origin}
+			}
+		}
+	}
 	for index, argument := range node.Args {
 		if lambda, ok := argument.(*syntax.Arrow); ok && index == 0 && callback {
-			r.receiverLambda(lambda, receiver, label, visible, s)
+			r.receiverLambda(lambda, receiver, label, visible, s, callableContext{})
+		} else if parameter := callParameter(signature.parameters, argument, index); parameter != nil && parameter.TypeAnnotation != nil && inferred != nil {
+			r.expressionInContext(argument, s, false, typeMember{name: parameter.TypeAnnotation.Name, scope: contextual})
+			inferCallParameter(parameter.TypeAnnotation.Name, r.inferenceType(argument, s), inferred, origin)
+			for name, inferredType := range inferred {
+				if inferredType.scope != nil {
+					contextual.arguments[name] = inferredType
+				}
+			}
 		} else {
 			r.expression(argument, s)
 		}
 	}
 	r.validateLocalCall(node, s)
+	if inferred != nil && !r.skipTypeChecks {
+		r.checkContextualObjectArguments(node, signature, inferred, origin, s)
+	}
 	if result, known := r.standardPromiseCall(node, s); known {
 		return result
 	}
@@ -158,7 +191,6 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			return selected.Type
 		}
 	}
-	signature, origin := r.callSignature(node.Callee, s)
 	if result, specialized := r.typedCallResult(node, signature, origin, s, expected); specialized {
 		return result
 	}

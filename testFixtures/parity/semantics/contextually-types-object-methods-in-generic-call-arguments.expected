@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Property 'missing' does not exist on type 'int'",
+    "line": 7,
+    "column": 53
+  },
+  {
+    "message": "Argument 2 of type '{ map: (item: int) => unknown }' is not assignable to parameter 'mapper' of type 'Mapper<int, U>'",
+    "line": 7,
+    "column": 33
+  },
+  {
+    "message": "Nested type mismatch: expression '{ ... }' is '{ map: (item: int) => unknown }' but expected 'Mapper<int, U>'",
+    "line": 7,
+    "column": 33
+  }
+]

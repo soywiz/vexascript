@@ -811,7 +811,13 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 	case *syntax.FunctionValue:
 		r.functionValueBody(node, s, callableContextFor(expected))
 	case *syntax.Arrow:
-		r.arrowBody(node, s, callableContextFor(expected))
+		context := callableContextFor(expected)
+		if context.receiver == "" {
+			r.arrowBody(node, s, context)
+		} else {
+			r.receiverLambda(node, context.receiver, "lambda", len(context.parameters) != 0, s, context)
+			r.typeMembers[node] = expected
+		}
 	case *syntax.Binary:
 		if r.scopedBindings != nil {
 			switch node.Operator {
@@ -937,7 +943,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			r.expression(operation, s)
 		}
 	case *syntax.NamedArgument:
-		valueType = r.expression(node.Value, s)
+		valueType = r.expressionInContext(node.Value, s, false, expected)
 	case *syntax.Call:
 		valueType = r.call(node, s, expected)
 		if optionalReceiver(node) {
@@ -1091,9 +1097,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		if node.Reference != nil {
 			r.expression(node.Reference, s)
 		}
-		for _, attribute := range node.Attributes {
-			r.expression(attribute, s)
-		}
+		r.checkJSXAttributes(node, s)
 		for _, child := range node.Children {
 			r.expression(child, s)
 		}

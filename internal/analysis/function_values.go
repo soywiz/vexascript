@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -21,20 +22,26 @@ func callableValueSignature(member typeMember) (genericSignature, bool) {
 		return genericSignature{}, false
 	}
 	member = member.comparisonType()
-	parameters, result, callable := functionTypeParts(member.name)
+	receiver, body := splitReceiverFunctionType(member.name)
+	parameters, result, callable := functionTypeParts(body)
 	if !callable {
-		parameters, result, callable = functionTypeParts(unparenthesizedType(assertedNonNullType(member.name)))
+		receiver, body = splitReceiverFunctionType(unparenthesizedType(assertedNonNullType(member.name)))
+		parameters, result, callable = functionTypeParts(body)
 	}
 	if !callable {
 		return genericSignature{}, false
 	}
 	signature := genericSignature{returnType: &syntax.Identifier{Name: result}}
-	for _, parameter := range parameters {
-		label, annotation, annotated := strings.Cut(parameter, ":")
-		if !annotated {
-			return genericSignature{}, false
+	if receiver != "" {
+		signature.parameters = append(signature.parameters, &syntax.Parameter{
+			Name: &syntax.Identifier{Name: "receiver"}, TypeAnnotation: &syntax.Identifier{Name: receiver},
+		})
+	}
+	for index, parameter := range parameters {
+		label, annotation := "arg"+strconv.Itoa(index), parameter
+		if split := topLevelTypeIndex(parameter, ":"); split >= 0 {
+			label, annotation = strings.TrimSpace(parameter[:split]), strings.TrimSpace(parameter[split+1:])
 		}
-		label = strings.TrimSpace(label)
 		if label == "this" {
 			continue
 		}
