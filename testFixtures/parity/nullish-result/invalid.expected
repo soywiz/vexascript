@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:14 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'text' of type 'string'
+3   acceptText(value ?? 5)
+               ~~~~~
+@WORK@/invalid.vx:3:14 - error MYL2000: Nested type mismatch: expression 'value ... 5' is 'number' but expected 'string'
+3   acceptText(value ?? 5)
+               ~~~~~
+Compilation failed for @WORK@/invalid.vx

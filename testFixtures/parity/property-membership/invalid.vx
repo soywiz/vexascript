@@ -1,0 +1,5 @@
+class Program(val body: string[]) {}
+fun check(source: readonly string[] | Program): number {
+  if ("body" in source) return source.missing
+  return 0
+}

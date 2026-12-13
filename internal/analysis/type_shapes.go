@@ -253,6 +253,12 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		return r.expressionAssignableGuarded(conditional.Consequent, r.Types[conditional.Consequent], to, source, target, records) &&
 			r.expressionAssignableGuarded(conditional.Alternate, r.Types[conditional.Alternate], to, source, target, records)
 	}
+	if required, optional := strings.CutSuffix(from, "?"); optional {
+		if _, _, callable := functionTypeParts(from); !callable {
+			return r.expressionAssignableGuarded(nil, required, to, source, target, records) &&
+				r.expressionAssignableGuarded(nil, "undefined", to, source, target, records)
+		}
+	}
 	if strings.ContainsRune(from, '|') {
 		if sources := splitTypeList(from, '|'); len(sources) > 1 {
 			for _, member := range sources {

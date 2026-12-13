@@ -870,6 +870,8 @@ it, including compound guards such as
 
 Like TypeScript, VexaScript uses the left-hand guard when checking the right-hand side of a short-circuit comparison, including enum comparisons.
 
+A string-literal property check such as `"body" in value` also narrows unions as in TypeScript. `in` with a VexaScript range checks numeric membership instead.
+
 Primitive `typeof` comparisons narrow values as in TypeScript. VexaScript
 preserves `int` under the runtime `"number"` tag and `long` under `"bigint"`.
 

@@ -1929,6 +1929,8 @@ member-expression types are narrowed by `is`, `instanceof`, and
 range-membership (`in`) checks. The false branch excludes definitely matched
 members from union types, and negated checks reverse the branch narrowing.
 
+The object property check `"body" in value` narrows a union on both branches. A known shape without `body` is excluded from the true branch, and a shape that guarantees `body` is excluded from the false branch. A shape with optional `body` can remain on both branches.
+
 Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
 `"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
 These comparisons preserve narrower numeric types such as `int` and work

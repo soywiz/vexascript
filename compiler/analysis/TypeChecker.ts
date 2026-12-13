@@ -3015,6 +3015,10 @@ export class TypeChecker {
       const originalType = this.resolve(identifier.name, scope, nodeStartOffset(identifier))?.type ?? UNKNOWN_TYPE;
       return this.singleNarrowing(identifier.name, this.narrowedTypeForPattern(originalType, binary.right, truthy));
     }
+    if (binary.operator === "in" && binary.left instanceof StringLiteral && binary.right instanceof Identifier) {
+      const narrowed = this.narrowedTypeForPropertyMembership(binary, scope, truthy);
+      if (narrowed) return this.singleNarrowing(binary.right.name, narrowed);
+    }
     const narrowing = this.conditionNarrowingInfo(binary, scope);
     if (!(narrowing?.expression instanceof Identifier)) return new Map();
     const identifier = narrowing.expression as Identifier;
@@ -3057,6 +3061,28 @@ export class TypeChecker {
       return null;
     }
     return { expression: binary.right, checkedType: leftType, matchesWhenTruthy };
+  }
+
+  private narrowedTypeForPropertyMembership(
+    condition: BinaryExpression,
+    scope: Scope,
+    truthy: boolean
+  ): AnalysisType | null {
+    if (!(condition.left instanceof StringLiteral)) return null;
+    const original = this.expandTypeAliases(this.expressionTypeForNarrowing(condition.right, scope));
+    if (!(original instanceof UnionType)) return null;
+    const propertyName = condition.left.value;
+    const members = original.types.filter((member) => {
+      const properties = this.membersForType(member);
+      const property = properties?.get(propertyName);
+      if (truthy) {
+        const knownShape = member instanceof ArrayType || this.typeHasCompleteKnownObjectShape(member);
+        return property !== undefined || !knownShape || this.typeAllowsAdditionalObjectProperties(member);
+      }
+      return !property || this.isTypeAssignable(builtinType("undefined"), property);
+    });
+    return members.length === original.types.length ? null
+      : members.length > 0 ? combineTypes(members) : builtinType("never");
   }
 
   private checkedTypeForNarrowing(binary: BinaryExpression, scope: Scope): AnalysisType | null {
@@ -3449,6 +3475,10 @@ export class TypeChecker {
         const originalType = this.expressionTypeForNarrowing(binary.left, scope);
         const narrowedType = this.narrowedTypeForPattern(originalType, binary.right, truthy);
         return this.expressionNarrowingWithOptionalReceivers(binary.left, scope, narrowedType);
+      }
+      if (binary.operator === "in" && binary.left instanceof StringLiteral) {
+        const narrowed = this.narrowedTypeForPropertyMembership(binary, scope, truthy);
+        if (narrowed) return this.expressionNarrowingWithOptionalReceivers(binary.right, scope, narrowed);
       }
       const comparison = binary.operator === "===" || binary.operator === "!==" ||
         binary.operator === "==" || binary.operator === "!=";

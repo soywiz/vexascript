@@ -1,0 +1,4 @@
+import { spawn } from "node:child_process"
+val child = spawn("node", ["-e", ""])
+val pid: number = child.pid
+child.on("exit", (code) => console.log(code!))

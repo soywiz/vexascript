@@ -412,6 +412,8 @@ and short-circuit conditions. Match `int` with `"number"` and `long` with
 `"bigint"`, preserving the original subtype. Apply the left-hand guard to
 right-hand enum comparisons in `&&` and `||`.
 
+For `"key" in value`, narrow a union by the presence of the literal property. Keep optional properties possible in both branches.
+
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;
 for an asynchronous source, emit `for await...of` automatically. If neither

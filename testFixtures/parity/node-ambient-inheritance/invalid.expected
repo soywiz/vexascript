@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:39 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'status' of type 'string'
+4 child.on("exit", (code) => acceptText(code!))
+                                        ~~~~
+@WORK@/invalid.vx:4:39 - error MYL2000: Nested type mismatch: expression 'code ... !' is 'number' but expected 'string'
+4 child.on("exit", (code) => acceptText(code!))
+                                        ~~~~
+Compilation failed for @WORK@/invalid.vx

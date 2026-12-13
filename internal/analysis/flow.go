@@ -90,6 +90,8 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 		case "in":
 			if interval, ok := condition.Right.(*syntax.Range); ok {
 				r.narrowRangeMembership(condition.Left, interval, target, truthy)
+			} else if key, ok := condition.Left.(*syntax.Literal); ok && key.Kind == syntax.StringLiteral {
+				r.narrowPropertyMembership(condition.Right, key.Value.(lexer.Text).String(), target, truthy)
 			}
 		case "&&", "||":
 			if truthy == (condition.Operator == "&&") {
@@ -204,6 +206,74 @@ func (r *Result) narrowRangeMembership(expression syntax.Node, interval *syntax.
 		checked = "never"
 	}
 	target.setNarrowedType(reference, typeMember{name: checked, scope: target})
+}
+
+func (r *Result) narrowPropertyMembership(expression syntax.Node, property string, target *scope, truthy bool) {
+	reference := r.flowReference(expression)
+	if reference.binding == nil {
+		return
+	}
+	receiver := target.narrowedType(reference)
+	if receiver.scope == nil {
+		receiver = r.expressionType(expression, target)
+	}
+	branches := receiver.unionAlternatives(make(map[aliasReference]bool))
+	if len(branches) < 2 {
+		return
+	}
+	var selected []typeMember
+	for _, branch := range branches {
+		field, present := branch.at(strconv.Quote(property), make(map[aliasReference]bool))
+		if _, _, array := arrayType(branch.name); array && property == "length" {
+			field, present = typeMember{name: "number", scope: branch.scope}, true
+		}
+		if record, known := recordTypeOf(branch); known && record.open {
+			selected = append(selected, branch)
+			continue
+		}
+		if truthy && (present || !branch.hasKnownMembershipShape()) ||
+			!truthy && (!present || r.expressionAssignableIn(nil, "undefined", field.resolvedName(make(map[aliasReference]bool)), nil, field.scope)) {
+			selected = append(selected, branch)
+		}
+	}
+	if len(selected) == 0 {
+		target.setNarrowedType(reference, typeMember{name: "never", scope: receiver.scope})
+		return
+	}
+	if len(selected) == len(branches) {
+		return
+	}
+	origin := selected[0].scope
+	names := make([]string, len(selected))
+	for index, member := range selected {
+		if member.scope != origin {
+			return
+		}
+		names[index] = member.name
+	}
+	target.setNarrowedType(reference, typeMember{name: joinedTypeUnion(names), scope: origin})
+}
+
+func (member typeMember) hasKnownMembershipShape() bool {
+	if member.shape != nil {
+		return true
+	}
+	if _, _, array := arrayType(member.name); array {
+		return true
+	}
+	if _, object := objectShape(member.name, member.scope); object {
+		return true
+	}
+	base, _ := typeReference(member.name)
+	if class, _ := member.scope.classType(base); class != nil {
+		return true
+	}
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		if alias, found := owner.aliasAt(base); found {
+			return alias.object != nil
+		}
+	}
+	return false
 }
 
 func (r *Result) mergeShortCircuitNarrowings(condition *syntax.Binary, target *scope, truthy bool) {

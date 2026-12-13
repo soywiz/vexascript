@@ -866,7 +866,26 @@ func binaryType(node *syntax.Binary, left, right string) string {
 		if left == "string" || right == "string" {
 			return "string"
 		}
-	case "||", "&&", "??":
+	case "??":
+		switch left {
+		case "unknown", "null", "undefined", "void":
+			return right
+		}
+		if !nullishUnion(left) {
+			return left
+		}
+		retained := assertedNonNullType(left)
+		if retained == "never" {
+			return right
+		}
+		if right == "never" || assignable(right, retained) {
+			return retained
+		}
+		if assignable(retained, right) {
+			return right
+		}
+		return optionalTypeLabel(joinedTypeUnion([]string{retained, right}))
+	case "||", "&&":
 		if right == "never" {
 			if node.Operator != "&&" {
 				var retained []string
@@ -1002,6 +1021,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		rightScope := s
 		if node.Operator == "&&" || node.Operator == "||" {
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
+		} else if node.Operator == "??" {
+			rightScope = s.child()
+			r.narrowReference(node.Left, rightScope, func(member string) bool { return !keepsNonNullish(member) })
 		}
 		var target typeMember
 		if assignment && node.Operator == "=" {
@@ -1045,6 +1067,17 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			}
 		} else {
 			valueType = binaryType(node, left, right)
+			if node.Operator == "??" {
+				if _, literal := node.Right.(*syntax.Literal); literal && dependsOnLiteral(left) {
+					valueType = binaryType(node, left, argumentLiteralName(node.Right, right))
+				}
+				if member := r.expressionType(node.Left, s); member.scope != nil && valueType == assertedNonNullType(left) {
+					member.name = assertedNonNullType(member.name)
+					r.typeMembers[node] = member
+				} else if member := r.expressionType(node.Right, rightScope); member.scope != nil && valueType == right {
+					r.typeMembers[node] = member
+				}
+			}
 			if assignment && node.Operator == "=" && optionalReceiver(node.Left) && nullishUnion(left) {
 				valueType = optionalTypeLabel(joinedTypeUnion([]string{right, "undefined"}))
 			}

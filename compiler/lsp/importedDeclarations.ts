@@ -1030,6 +1030,12 @@ function objectTypeFromAmbientInterfaceStatement(
         ambientGlobalDeclarations,
         visited
       );
+      if (parentType instanceof NamedType && (
+        hasAmbientNamedTypeDeclaration(declarations, parentType.name) ||
+        hasAmbientNamedTypeDeclaration(ambientGlobalDeclarations, parentType.name)
+      )) {
+        return namedType(interfaceStatement.name.name);
+      }
       const parentProperties = ambientObjectProperties(parentType);
       if (parentProperties) {
         mergeAmbientObjectProperties(properties, parentProperties);
@@ -1651,8 +1657,11 @@ function hasAmbientNamedTypeDeclaration(
 
 function ambientModuleCandidates(
   moduleName: string,
-  ambientModuleDeclarations: ReadonlyMap<string, Statement[]>
+  ambientModuleDeclarations: ReadonlyMap<string, Statement[]> | undefined
 ): readonly Statement[][] {
+  if (!ambientModuleDeclarations) {
+    return [];
+  }
   const candidates: Statement[][] = [];
   const direct = ambientModuleDeclarations.get(moduleName);
   if (direct) {
@@ -3398,17 +3407,6 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
   }
 }
 
-function ambientModuleDeclarationCandidates(
-  importPath: string,
-  ambientModuleDeclarations: ReadonlyMap<string, Statement[]> | undefined
-): Statement[] | null {
-  if (!ambientModuleDeclarations) {
-    return null;
-  }
-  return ambientModuleDeclarations.get(importPath)
-    ?? (importPath.startsWith("node:") ? ambientModuleDeclarations.get(importPath.slice("node:".length)) ?? null : null);
-}
-
 /**
  * Collects imported type declarations and imported symbol details in a single
  * pass over the document's import statements.
@@ -3776,15 +3774,15 @@ async function collectAllImportedDeclarationsUncached(
         // Fall back to ambient module declarations (e.g. `declare module "fs"` loaded
         // from @types/node via tsconfig compilerOptions.types).
         const importPath = importStatement.from.value;
-        const ambientDecls = ambientModuleDeclarationCandidates(importPath, context.ambientModuleDeclarations);
-        if (!ambientDecls && isNodeBuiltin(importPath)) {
+        const ambientModules = ambientModuleCandidates(importPath, context.ambientModuleDeclarations);
+        if (ambientModules.length === 0 && isNodeBuiltin(importPath)) {
           for (const binding of importStatementBindings(importStatement)) {
             setImportedSymbolType(importedSymbols, binding.localName, builtinType("any"));
           }
           continue;
         }
-        if (ambientDecls) {
-          for (const targetStatement of ambientDecls) {
+        for (const declarations of ambientModules) {
+          for (const targetStatement of declarations) {
             if (!seen.has(targetStatement as ImportableDeclaration)) {
               seen.add(targetStatement as ImportableDeclaration);
               addExternalDeclaration(targetStatement);
