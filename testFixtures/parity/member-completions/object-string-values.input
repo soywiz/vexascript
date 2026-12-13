@@ -1,0 +1,10 @@
+interface ApplicationOptions {
+  preference?: "webgl" | "webgpu" | "canvas" | undefined
+  failIfMajorPerformanceCaveat?: boolean
+}
+
+declare function init(options?: Partial<ApplicationOptions>): Promise<void>
+
+init({
+  preference: ^^^
+})

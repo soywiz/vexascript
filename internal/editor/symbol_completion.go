@@ -212,9 +212,10 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 			valueType = "unknown"
 		}
 	case *syntax.Import:
-		if function := binding.ImportedFunction(); function != nil && function.ReturnType != nil {
+		if signature := binding.ImportedFunctionSignature(); signature != nil {
 			kind, itemKind = "function", 3
-			valueType = "(" + strings.Join(d.parameterLabels(function.Parameters), ", ") + ") => " + function.ReturnType.Name
+			valueType = "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
+			documentation = readDocumentation(signature.Comments)
 		} else {
 			kind = "variable"
 		}

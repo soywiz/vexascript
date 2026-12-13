@@ -1,0 +1,11 @@
+enum Renderer {
+  WebGL,
+  WebGPU,
+  Canvas,
+}
+
+declare function useConfig(config: { renderer: Renderer }): void
+
+useConfig({
+  renderer: ^^^
+})

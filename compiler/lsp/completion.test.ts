@@ -536,17 +536,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not resolve workspace auto-imports for contextual object property completion", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface Style {
-        display?: string
-      }
-
-      function renderStyle(style: Style) {}
-
-      function App() {
-        renderStyle({ test^^^: "test" })
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("existing-object-property"));
     const session = createAnalysisSession(source);
     let exportedSymbolRequests = 0;
 
@@ -572,18 +562,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not scan the workspace to prepare every contextual object property", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface Style {
-        display?: string
-        overflow?: string
-      }
-
-      function renderStyle(style: Style) {}
-
-      function App() {
-        renderStyle({ ^^^ })
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-properties"));
     const session = createAnalysisSession(source);
     let directoryReads = 0;
 
@@ -613,17 +592,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not scan the workspace for open primitive object property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface Style {
-        accentColor?: string | number | null
-      }
-
-      function renderStyle(style: Style) {}
-
-      function App() {
-        renderStyle({ accentColor: "^^^" })
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("open-object-value"));
     const session = createAnalysisSession(source);
     let directoryReads = 0;
 
@@ -1966,17 +1935,10 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("returns call snippets for callable named imports", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { readFile } from "node:fs/promises"
-
-      readFi^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("ambient-import-completion"));
     const ambientModuleDeclarations = new Map<string, import("compiler/ast/ast").Statement[]>([
       ["node:fs/promises", parseAmbientModule(
-        `declare module "node:fs/promises" {
-          export type PathLike = string;
-          export function readFile(path: PathLike, encoding?: string): Promise<string>;
-        }`,
+        await readMemberCompletionFile("project/ambient-import-completion/fixture.d.ts"),
         "node:fs/promises"
       )]
     ]);
@@ -2005,19 +1967,10 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes documentation for directly imported ambient module functions", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { readFile } from "node:fs/promises"
-
-      readFi^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("ambient-import-documentation"));
     const ambientModuleDeclarations = new Map<string, import("compiler/ast/ast").Statement[]>([
       ["node:fs/promises", parseAmbientModule(
-        `declare module "node:fs/promises" {
-          /**
-           * Reads the entire contents of a file.
-           */
-          export function readFile(path: string): Promise<string>;
-        }`,
+        await readMemberCompletionFile("project/ambient-import-documentation/fixture.d.ts"),
         "node:fs/promises"
       )]
     ]);
@@ -2042,20 +1995,10 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers contextual interface properties inside object literal arguments", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import util from "node:util"
-
-      util.formatWithOptions({ ^^^}, "%s", "test")
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("ambient-object-properties"));
     const ambientModuleDeclarations = new Map<string, import("compiler/ast/ast").Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          export interface InspectOptions {
-            showHidden?: boolean;
-            depth?: number;
-          }
-          export function formatWithOptions(inspectOptions: InspectOptions, format?: any, ...param: any[]): string;
-        }`,
+        await readMemberCompletionFile("project/ambient-object-properties/fixture.d.ts"),
         "node:util"
       )]
     ]);
@@ -2081,18 +2024,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers string literal union values inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface ApplicationOptions {
-        preference?: "webgl" | "webgpu" | "canvas" | undefined
-        failIfMajorPerformanceCaveat?: boolean
-      }
-
-      declare function init(options?: Partial<ApplicationOptions>): Promise<void>
-
-      init({
-        preference: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-string-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2111,17 +2043,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers string literal union values in member assignments", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      type CrusherState = "idle" | "falling" | "returning"
-
-      class BlockCrusher {
-        private state: CrusherState = "idle"
-
-        update(): void {
-          this.state = "^^^"
-        }
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("member-assignment-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2136,20 +2058,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("only offers the remaining string literal union values inside equality strings", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      type FixtureKind = "player" | "ground" | "solid" | "oneway" | "question" | "enemy" | "coin" | "goal" | "water"
-
-      fun color(kind: FixtureKind): number {
-        if (kind === "player") return 1
-        if (kind === "enemy") return 2
-        if (kind === "oneway") return 3
-        if (kind === "question") return 4
-        if (kind === "coin") return 5
-        if (kind === "goal") return 6
-        if (kind === "^^^") return 1
-        return 0
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("narrowed-equality-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2160,18 +2069,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("resolves object property value suggestions lazily after accepting a property", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface ApplicationOptions {
-        preference?: "webgl" | "webgpu" | "canvas" | undefined
-        failIfMajorPerformanceCaveat?: boolean
-      }
-
-      declare function init(options?: Partial<ApplicationOptions>): Promise<void>
-
-      init({
-        ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-mapped-properties"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2193,13 +2091,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers numeric literal union values inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare function useConfig(config: { retryMs: 100 | 250 | 500 }): void
-
-      useConfig({
-        retryMs: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-number-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2217,19 +2109,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers enum values inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      enum Renderer {
-        WebGL,
-        WebGPU,
-        Canvas,
-      }
-
-      declare function useConfig(config: { renderer: Renderer }): void
-
-      useConfig({
-        renderer: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-enum-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2247,18 +2127,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers mixed literal and enum values across unions inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      enum Renderer {
-        WebGL,
-        WebGPU,
-      }
-
-      declare function useConfig(config: { mode: Renderer | "auto" | 60 }): void
-
-      useConfig({
-        mode: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-mixed-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,

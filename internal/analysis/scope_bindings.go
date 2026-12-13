@@ -92,14 +92,18 @@ func (b Binding) HasTypeName(name string) bool {
 	return false
 }
 
-// ImportedFunction resolves the declaration used to display a named import.
-func (b Binding) ImportedFunction() *syntax.Function {
+// ImportedFunctionSignature returns the declared signature of an imported function.
+func (b Binding) ImportedFunctionSignature() *InvocationSignature {
 	if _, ok := b.Declaration.(*syntax.Import); !ok {
 		return nil
 	}
 	item := b.declaredIn.importedType(b.Name.Name)
-	function, _ := item.Declaration.(*syntax.Function)
-	return function
+	function, ok := item.Declaration.(*syntax.Function)
+	if !ok || function.ReturnType == nil {
+		return nil
+	}
+	signature := invocationSignature(b.Name.Name, genericSignatureOf(function), nil, function.Comments)
+	return &signature
 }
 
 // CompletionParameterType renders unresolved parts of structural annotations.

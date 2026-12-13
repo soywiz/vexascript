@@ -1,0 +1,10 @@
+interface Style {
+  display?: string
+  overflow?: string
+}
+
+function renderStyle(style: Style) {}
+
+function App() {
+  renderStyle({ ^^^ })
+}

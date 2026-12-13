@@ -15,8 +15,7 @@ func (d *Document) literalCompletions(position Position) ([]CompletionItem, bool
 	var assignment, comparison *syntax.Binary
 	for _, binary := range d.Analysis.LiteralContexts {
 		if binary.Operator == "=" {
-			if _, identifier := binary.Left.(*syntax.Identifier); identifier && LSPRange(binary).contains(position) &&
-				(assignment == nil || rangeSize(LSPRange(binary)) <= rangeSize(LSPRange(assignment))) {
+			if LSPRange(binary.Right).contains(position) && (assignment == nil || rangeSize(LSPRange(binary)) <= rangeSize(LSPRange(assignment))) {
 				assignment = binary
 			}
 		} else if target := LSPRange(binary.Right); target.contains(position) &&
@@ -64,7 +63,7 @@ func (d *Document) insideLiteralQuotes(position Position) bool {
 	return match != nil && strings.Contains(after, match[1])
 }
 
-func (w Workspace) objectValueCompletions(d *Document, position Position, offset int) []CompletionItem {
+func (w Workspace) objectCompletions(d *Document, position Position, offset int) []CompletionItem {
 	after := strings.TrimSpace(d.Source[offset:])
 	before := strings.TrimSpace(d.Source[:offset])
 	if d.Program == nil && strings.HasSuffix(before, ":") &&
@@ -74,35 +73,101 @@ func (w Workspace) objectValueCompletions(d *Document, position Position, offset
 	if d.Program == nil || d.Analysis == nil {
 		return nil
 	}
-	var entry *syntax.ObjectEntry
+	var object *syntax.Object
 	syntax.Walk(d.Program, func(node syntax.Node) {
-		if property, ok := node.(*syntax.ObjectEntry); ok && !property.Computed && property.Value != nil &&
-			LSPRange(property.Value).contains(position) && (entry == nil || rangeSize(LSPRange(property)) < rangeSize(LSPRange(entry))) {
-			entry = property
+		if candidate, ok := node.(*syntax.Object); ok && LSPRange(candidate).contains(position) &&
+			(object == nil || rangeSize(LSPRange(candidate)) < rangeSize(LSPRange(object))) {
+			object = candidate
 		}
 	})
-	if entry == nil {
+	if object == nil {
 		return nil
 	}
-	key, ok := entry.Key.(*syntax.Identifier)
-	if !ok {
+	fields, contextual := d.Analysis.ObjectCompletionFields(object)
+	if !contextual {
 		return nil
 	}
-	var items []CompletionItem
-	for _, literal := range d.Analysis.ObjectValueLiteralTypes(entry) {
-		value, err := strconv.Unquote(literal)
-		if err != nil {
+	used := make(map[string]bool)
+	for _, property := range object.Properties {
+		entry, ok := property.(*syntax.ObjectEntry)
+		if !ok || entry.Computed {
 			continue
 		}
-		item := CompletionItem{Label: value, Kind: 12, Detail: "String literal value for " + key.Name,
-			InsertText: strconv.Quote(value), SortText: fmt.Sprintf("0-%04d-%s", len(items), value)}
-		if candidate, ok := entry.Value.(*syntax.Literal); ok && d.insideLiteralQuotes(position) {
-			span := LSPRange(candidate)
+		name := objectCompletionKey(entry.Key)
+		if entry.Value != nil && LSPRange(entry.Value).contains(position) && !LSPRange(entry.Key).contains(position) {
+			return d.objectValueCompletions(entry, name, position)
+		}
+		if !LSPRange(entry.Key).contains(position) {
+			used[name] = true
+		}
+	}
+	items := make([]CompletionItem, 0)
+	for _, field := range fields {
+		if !used[field.Name] {
+			items = append(items, CompletionItem{
+				Label: field.Name, Kind: 5, Detail: "Object property: " + field.Type, InsertText: field.Name + ": ",
+				SortText: fmt.Sprintf("0-%04d-%s", len(items), field.Name),
+				Command:  &CompletionCommand{"Trigger suggest", "editor.action.triggerSuggest"},
+			})
+		}
+	}
+	return items
+}
+
+func (d *Document) objectValueCompletions(entry *syntax.ObjectEntry, name string, position Position) []CompletionItem {
+	choices, known := d.Analysis.ObjectValueChoices(entry)
+	if !known {
+		return []CompletionItem{}
+	}
+	quoted := d.insideLiteralQuotes(position)
+	items := make([]CompletionItem, 0)
+	add := func(label, insert, detail string, kind int) {
+		item := CompletionItem{Label: label, Kind: kind, Detail: detail + " for " + name,
+			InsertText: insert, SortText: fmt.Sprintf("0-%04d-%s", len(items), label)}
+		if quoted {
+			span := LSPRange(entry.Value)
 			span.Start.Character++
 			span.End.Character--
-			item.TextEdit = &Edit{Range: span, NewText: value}
+			item.TextEdit = &Edit{Range: span, NewText: label}
 		}
 		items = append(items, item)
 	}
+	for _, choice := range choices {
+		if value, err := strconv.Unquote(choice.Type); err == nil {
+			add(value, strconv.Quote(value), "String literal value", 12)
+			continue
+		}
+		if quoted {
+			continue
+		}
+		switch {
+		case choice.Enum != nil:
+			for _, member := range choice.Enum.Members {
+				item := choice.Enum.Name.Name + "." + member.Name.Name
+				add(member.Name.Name, item, "Enum value: "+item, 20)
+			}
+		case choice.Type == "true" || choice.Type == "false":
+			add(choice.Type, choice.Type, "Boolean literal value", 12)
+		default:
+			insert := choice.Type
+			if _, err := strconv.ParseInt(insert, 10, 64); err != nil {
+				if value, err := strconv.ParseFloat(insert, 64); err == nil {
+					insert = strconv.FormatFloat(value, 'g', -1, 64)
+				}
+			}
+			add(choice.Type, insert, "Numeric literal value", 12)
+		}
+	}
 	return items
+}
+
+func objectCompletionKey(node syntax.Node) string {
+	switch key := node.(type) {
+	case *syntax.Identifier:
+		return key.Name
+	case *syntax.Literal:
+		return fmt.Sprint(key.Value)
+	default:
+		return ""
+	}
 }

@@ -187,6 +187,17 @@
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
   {"name": "lsp-contextual-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-contextual-completions-corpus.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-object-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-object-completions-corpus.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/ambient-import-completion/fixture.d.ts", "destination": "ambient-import-completion/node_modules/@types/fixture/index.d.ts"},
+    {"source": "member-completions/project/ambient-completions/packages/@types/fixture/package.json", "destination": "ambient-import-completion/node_modules/@types/fixture/package.json"},
+    {"source": "member-completions/project/ambient-completions/tsconfig.json", "destination": "ambient-import-completion/tsconfig.json"},
+    {"source": "member-completions/project/ambient-import-documentation/fixture.d.ts", "destination": "ambient-import-documentation/node_modules/@types/fixture/index.d.ts"},
+    {"source": "member-completions/project/ambient-completions/packages/@types/fixture/package.json", "destination": "ambient-import-documentation/node_modules/@types/fixture/package.json"},
+    {"source": "member-completions/project/ambient-completions/tsconfig.json", "destination": "ambient-import-documentation/tsconfig.json"},
+    {"source": "member-completions/project/ambient-object-properties/fixture.d.ts", "destination": "ambient-object-properties/node_modules/@types/fixture/index.d.ts"},
+    {"source": "member-completions/project/ambient-completions/packages/@types/fixture/package.json", "destination": "ambient-object-properties/node_modules/@types/fixture/package.json"},
+    {"source": "member-completions/project/ambient-completions/tsconfig.json", "destination": "ambient-object-properties/tsconfig.json"}
+  ]},
   {"name": "lsp-package-import-completions", "args": ["lsp", "--stdio"], "input": "lsp-package-import-completions.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/package-type-auto-import/packages/preact/index.d.ts", "destination": "package-type-auto-import/node_modules/preact/index.d.ts"},
     {"source": "member-completions/project/package-type-auto-import/packages/preact/package.json", "destination": "package-type-auto-import/node_modules/preact/package.json"},

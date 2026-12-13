@@ -1,0 +1,10 @@
+enum Renderer {
+  WebGL,
+  WebGPU,
+}
+
+declare function useConfig(config: { mode: Renderer | "auto" | 60 }): void
+
+useConfig({
+  mode: ^^^
+})

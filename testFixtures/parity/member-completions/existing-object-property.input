@@ -1,0 +1,9 @@
+interface Style {
+  display?: string
+}
+
+function renderStyle(style: Style) {}
+
+function App() {
+  renderStyle({ test^^^: "test" })
+}

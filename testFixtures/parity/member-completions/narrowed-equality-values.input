@@ -1,0 +1,12 @@
+type FixtureKind = "player" | "ground" | "solid" | "oneway" | "question" | "enemy" | "coin" | "goal" | "water"
+
+fun color(kind: FixtureKind): number {
+  if (kind === "player") return 1
+  if (kind === "enemy") return 2
+  if (kind === "oneway") return 3
+  if (kind === "question") return 4
+  if (kind === "coin") return 5
+  if (kind === "goal") return 6
+  if (kind === "^^^") return 1
+  return 0
+}

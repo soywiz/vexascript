@@ -64,6 +64,7 @@ type Result struct {
 	scopedBindings       []scopedBindings
 	LiteralContexts      []*syntax.Binary
 	objectValueTypes     map[*syntax.ObjectEntry]typeMember
+	objectTypes          map[*syntax.Object]typeMember
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
 	Bindings             map[*syntax.Identifier]*Binding
@@ -214,6 +215,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	if options.TrackScopes {
 		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
 		result.objectValueTypes = make(map[*syntax.ObjectEntry]typeMember)
+		result.objectTypes = make(map[*syntax.Object]typeMember)
 	}
 	result.installTypeImports(file, options.Types)
 	for _, intrinsic := range options.JSXIntrinsicTypes {
@@ -1152,6 +1154,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 	case *syntax.JSXAttribute:
 		r.expression(node.Value, s)
 	case *syntax.Object:
+		if r.objectTypes != nil && expected.scope != nil {
+			r.objectTypes[node] = expected
+		}
 		for _, property := range node.Properties {
 			var field typeMember
 			if entry, ok := property.(*syntax.ObjectEntry); ok && !entry.Computed && expected.scope != nil {

@@ -74,7 +74,7 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
 	prefix := symbolPrefix.FindString(d.Source[start:offset])
-	if literals := w.objectValueCompletions(d, position, offset); literals != nil {
+	if literals := w.objectCompletions(d, position, offset); literals != nil {
 		return literals
 	}
 	if d.Program == nil {

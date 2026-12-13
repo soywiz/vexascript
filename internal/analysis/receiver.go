@@ -146,6 +146,15 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			}
 		}
 	}
+	if r.objectTypes != nil && len(signature.typeParameters) == 0 {
+		if name, ok := node.Callee.(*syntax.Identifier); ok {
+			if binding := r.Bindings[name]; binding != nil {
+				if function, ok := binding.Declaration.(*syntax.Function); ok && !binding.overloaded {
+					signature.parameters, origin = function.Parameters, binding.declaredIn
+				}
+			}
+		}
+	}
 	arrayFrom, standardArrayCall := r.arrayFromSignature(node)
 	if standardArrayCall {
 		signature, origin = arrayFrom, standardGlobals()
