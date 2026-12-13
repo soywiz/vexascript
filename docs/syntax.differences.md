@@ -864,6 +864,9 @@ ending in `continue`, `break`, `return`, or `throw` narrows the path that follow
 it, including compound guards such as
 `if (!(shape instanceof PolygonShape) || !tag) continue`.
 
+Primitive `typeof` comparisons narrow values as in TypeScript. VexaScript
+preserves `int` under the runtime `"number"` tag and `long` under `"bigint"`.
+
 Arrow functions stored in instance fields capture the class instance as
 lexical `this`, as they do in TypeScript.
 

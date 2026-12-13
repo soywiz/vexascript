@@ -4,6 +4,7 @@ package analysis
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -519,6 +520,12 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			} else {
 				r.Bindings[name].member = r.typeMembers[node.Initializer]
 			}
+		} else if binding, ok := node.Name.(*syntax.ObjectBinding); ok {
+			member := r.inferenceType(node.Initializer, s)
+			if node.TypeAnnotation != nil {
+				member = typeMember{name: node.TypeAnnotation.Name, scope: s}
+			}
+			r.refineObjectBinding(binding, member)
 		}
 	case *syntax.Function:
 		if node.Operator != "" && !r.skipTypeChecks {
@@ -695,6 +702,39 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 	}
 }
 
+func (r *Result) refineObjectBinding(binding *syntax.ObjectBinding, member typeMember) {
+	if member.scope == nil {
+		return
+	}
+	seen := make(map[aliasReference]bool)
+	for _, element := range binding.Elements {
+		item, ok := element.(*syntax.BindingItem)
+		if !ok || item.Rest || item.TypeAnnotation != nil || item.Initializer != nil {
+			continue
+		}
+		key := item.PropertyName
+		if key == nil {
+			key = item.Name
+		}
+		property := objectPropertyName(key)
+		if property == "" {
+			continue
+		}
+		field, found := member.at(strconv.Quote(property), seen)
+		if !found {
+			continue
+		}
+		switch name := item.Name.(type) {
+		case *syntax.Identifier:
+			symbol := r.Bindings[name]
+			symbol.Type = field.resolvedName(seen)
+			symbol.member = field
+		case *syntax.ObjectBinding:
+			r.refineObjectBinding(name, field)
+		}
+	}
+}
+
 func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, requireAnnotation bool, types []*syntax.TypeParameter, result *syntax.Identifier) *scope {
 	local := parent.child()
 	local.functionDepth++
@@ -749,6 +789,8 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
 				r.Bindings[name].unresolvedType = true
 			}
+		} else if binding, ok := parameter.Name.(*syntax.ObjectBinding); ok && parameter.TypeAnnotation != nil {
+			r.refineObjectBinding(binding, typeMember{name: parameter.TypeAnnotation.Name, scope: local})
 		}
 	}
 	return local

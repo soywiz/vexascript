@@ -402,6 +402,10 @@ and for the right operand of `==`, `!=`, `===`, and `!==`. While the cursor is
 inside quotes, return only those contextually valid literals; do not mix in
 ordinary visible symbols. Respect flow narrowing when determining the members.
 
+Narrow stable values in primitive `typeof` comparisons, including negated
+and short-circuit conditions. Match `int` with `"number"` and `long` with
+`"bigint"`, preserving the original subtype.
+
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;
 for an asynchronous source, emit `for await...of` automatically. If neither

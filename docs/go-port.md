@@ -91,7 +91,7 @@ The standalone semantic corpus uses cases from the existing analysis tests. Both
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
-The [local timing report](compilation-timings.md) compares TypeScript and Go side by side with `--transpile-only` and with VexaScript checks enabled. The checked compiler uses a VexaScript entrypoint importing the TypeScript compiler sources. A diagnostic count marks a timed rejection before emission. CI publishes this table in the job summary and the `self-host-timings` artifact. The Collections and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte across implementations and modes. The self-hosting section reports the fixed-point checks separately.
+The [local timing report](compilation-timings.md) compares VexaScript's TypeScript and Go implementations with the official TypeScript 6 and 7 compilers. The VexaScript rows use `--transpile-only` or the VexaScript checker. The checked compiler uses a VexaScript entrypoint importing the TypeScript compiler sources. A diagnostic count marks a timed rejection before emission. CI publishes the table in the job summary and the `self-host-timings` artifact. The Collections and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte across implementations and modes. The self-hosting section records the fixed-point checks.
 
 In `--transpile-only` mode, Go skips semantic validation while collecting the type and binding information that JavaScript emission needs. The shared fixture checks that the default mode rejects a type mismatch and that transpile-only mode still lowers an overloaded operator and runs the emitted bundle.
 
@@ -220,3 +220,5 @@ Shared compiler and LSP fixtures verify transitive declaration lookup through th
 Shared checked bundles verify lexical captures of later declarations in imported TypeScript files and array assignment when a package augments the global array interfaces. VexaScript fixtures retain the local declaration order checks.
 
 Shared fixtures check inherited fields through two local type re-exports, package namespace values merged with type aliases, and contextual callback types from generic callable interfaces. Both CLIs compare the emitted JavaScript and the invalid assignments from those declarations.
+
+Shared checks verify primitive `typeof` guards and preserve declaration types when a variable or parameter destructures an imported package type. The executable fixtures cover compound conditions and callbacks reached through renamed and nested bindings.

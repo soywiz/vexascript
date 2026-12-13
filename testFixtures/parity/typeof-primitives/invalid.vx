@@ -1,0 +1,6 @@
+fun classify(value: string | number): boolean {
+  if (typeof value === "string") {
+    return value
+  }
+  return true
+}

@@ -3388,6 +3388,30 @@ export class TypeChecker {
       const comparison = binary.operator === "===" || binary.operator === "!==" ||
         binary.operator === "==" || binary.operator === "!=";
       const receivers = comparison ? this.optionalComparisonReceiverNarrowings(binary, scope, truthy) : new Map<string, AnalysisType>();
+      if (comparison) {
+        const check = this.primitiveTypeofCheck(binary.left, binary.right)
+          ?? this.primitiveTypeofCheck(binary.right, binary.left);
+        if (check) {
+          const matches = truthy === (binary.operator === "===" || binary.operator === "==");
+          const original = this.expandTypeAliases(this.expressionTypeForNarrowing(check.expression, scope));
+          const members = original instanceof UnionType ? original.types : [original];
+          const checked: AnalysisType = builtinType(check.name);
+          const narrowed: AnalysisType[] = [];
+          for (const member of members) {
+            const unknown = isUnknownType(member) || (member instanceof BuiltinType && member.name === "any");
+            if (!unknown && this.isTypeAssignable(member, checked)) {
+              if (matches) narrowed.push(member);
+            } else if (matches) {
+              if (unknown || this.isTypeAssignable(checked, member)) narrowed.push(checked);
+            } else {
+              narrowed.push(member);
+            }
+          }
+          return this.expressionNarrowingWithOptionalReceivers(
+            check.expression, scope, narrowed.length > 0 ? combineTypes(narrowed) : builtinType("never")
+          );
+        }
+      }
       const narrowing = this.conditionNarrowingInfo(binary, scope);
       if (!narrowing) return receivers;
       const originalType = this.expressionTypeForNarrowing(narrowing.expression, scope);
@@ -3411,6 +3435,23 @@ export class TypeChecker {
       return new Map();
     }
     return this.expressionNarrowingWithOptionalReceivers(condition, scope, narrowedType);
+  }
+
+  private primitiveTypeofCheck(expression: Expr, value: Expr): { expression: Expr; name: BuiltinTypeName } | null {
+    if (!(expression instanceof UnaryExpression) || expression.operator !== "typeof" || !(value instanceof StringLiteral)) {
+      return null;
+    }
+    switch (value.value) {
+      case "string":
+      case "number":
+      case "bigint":
+      case "boolean":
+      case "symbol":
+      case "undefined":
+        return { expression: expression.argument, name: value.value };
+      default:
+        return null;
+    }
   }
 
   private optionalComparisonReceiverNarrowings(

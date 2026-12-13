@@ -1921,6 +1921,11 @@ member-expression types are narrowed by `is`, `instanceof`, and
 range-membership (`in`) checks. The false branch excludes definitely matched
 members from union types, and negated checks reverse the branch narrowing.
 
+Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
+`"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
+These comparisons preserve narrower numeric types such as `int` and work
+inside short-circuit conditions.
+
 The basic nominal form of `is` remains a shorter spelling of `instanceof`:
 `value is Cat` emits a JavaScript `instanceof` check. `is` additionally accepts matcher patterns without
 custom matcher objects:

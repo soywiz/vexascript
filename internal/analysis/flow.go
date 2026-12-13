@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -97,6 +98,10 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			}
 		case "==", "===", "!=", "!==":
 			matches := truthy != (condition.Operator == "!=" || condition.Operator == "!==")
+			if r.narrowPrimitiveTypeof(condition.Left, condition.Right, target, matches) ||
+				r.narrowPrimitiveTypeof(condition.Right, condition.Left, target, matches) {
+				return
+			}
 			expression := condition.Left
 			checked := r.comparedFlowType(condition.Right)
 			if checked == "" {
@@ -114,6 +119,67 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			r.narrowOptionalComparison(condition.Right, condition.Left, target, matches, strict)
 		}
 	}
+}
+
+func (r *Result) narrowPrimitiveTypeof(expression, tag syntax.Node, target *scope, matches bool) bool {
+	unary, ok := expression.(*syntax.Unary)
+	value, literal := tag.(*syntax.Literal)
+	if !ok || unary.Operator != "typeof" || !literal || value.Kind != syntax.StringLiteral {
+		return false
+	}
+	checked := value.Value.(lexer.Text).String()
+	switch checked {
+	case "string", "number", "bigint", "boolean", "symbol", "undefined":
+	default:
+		return false
+	}
+	reference := r.flowReference(unary.Argument)
+	if reference.binding == nil {
+		return true
+	}
+	original := target.narrowedType(reference).name
+	if original == "" {
+		original = r.Types[unary.Argument]
+	}
+	if original == "" {
+		return true
+	}
+	members := splitTypeList(original, '|')
+	if defined, optional := strings.CutSuffix(original, "?"); len(members) == 1 && optional {
+		members = []string{defined, "undefined"}
+	}
+	var narrowed []string
+	for _, member := range members {
+		tag := primitiveType(member)
+		switch member {
+		case "int":
+			tag = "number"
+		case "long":
+			tag = "bigint"
+		case "void":
+			tag = "undefined"
+		case "symbol":
+			tag = "symbol"
+		}
+		if tag == checked {
+			if matches {
+				narrowed = append(narrowed, member)
+			}
+		} else if !matches {
+			narrowed = append(narrowed, member)
+		} else if member == "any" || member == "unknown" || member == "numeric" && (checked == "number" || checked == "bigint") {
+			narrowed = append(narrowed, checked)
+		}
+	}
+	selected := "never"
+	if len(narrowed) > 0 {
+		selected = joinedTypeUnion(narrowed)
+	}
+	target.setNarrowedType(reference, typeMember{name: selected, scope: r.expressionScope(unary.Argument, target)})
+	if matches && checked != "undefined" {
+		r.narrowOptionalReceivers(unary.Argument, target)
+	}
+	return true
 }
 
 func (r *Result) narrowRangeMembership(expression syntax.Node, interval *syntax.Range, target *scope, truthy bool) {
@@ -398,6 +464,9 @@ func flowSelection(prior string, keep func(string) bool) string {
 		members = []string{member, "undefined"}
 	}
 	if len(members) < 2 {
+		if !keepsNonNullish(prior) && !keep(prior) {
+			return "never"
+		}
 		return ""
 	}
 	var retained []string

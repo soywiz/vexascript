@@ -913,6 +913,12 @@
   {"name": "module-loader-types-bad-meta", "args": ["bundle", "bad-meta.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source":"module-loader-types/bad-meta.vx","destination":"bad-meta.vx"}
   ]},
+  {"name": "typeof-primitives-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "typeof-primitives-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "typeof-primitives-bundle.run.expected"}, "setup": [
+    {"source": "typeof-primitives/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "typeof-primitives-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "typeof-primitives/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "never-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source":"never-guards/main.vx","destination":"main.vx"}
   ], "files": {"checked.mjs":"never-guards-bundle.output.expected"}, "execute": {"file":"checked.mjs","expected":"never-guards-bundle.run.expected"}},
@@ -1200,6 +1206,14 @@
     {"source":"extension-precedence/property.vx","destination":"cascade-write/ext.vx"},
     {"source":"extension-precedence/imported-method/box.vx","destination":"imported-method/box.vx"},
     {"source":"extension-precedence/imported-method/ext.vx","destination":"imported-method/ext.vx"}
+  ]},
+  {"name": "package-destructuring-bundle", "args": ["bundle", "destructure.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "package-destructuring-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "package-destructuring-bundle.run.expected"}, "setup": [
+    {"source": "package-contextual-callback/destructure.vx", "destination": "destructure.vx"},
+    {"source": "package-contextual-callback/package", "destination": "node_modules/callable-api"}
+  ]},
+  {"name": "package-destructuring-invalid", "args": ["bundle", "destructure-invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "package-contextual-callback/destructure-invalid.vx", "destination": "destructure-invalid.vx"},
+    {"source": "package-contextual-callback/package", "destination": "node_modules/callable-api"}
   ]},
   {"name": "package-contextual-callback-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "package-contextual-callback-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "package-contextual-callback-bundle.run.expected"}, "setup": [
     {"source": "package-contextual-callback/main.vx", "destination": "main.vx"},

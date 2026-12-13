@@ -1,0 +1,30 @@
+fun length(value: unknown): number {
+  if (typeof value !== "string" || value.length === 0) {
+    return -1
+  }
+  return value.length
+}
+
+fun show(value: int | string): string {
+  if ("number" === typeof value) {
+    val next: int = value + 1i
+    return "number " + next
+  }
+  return value
+}
+
+console.log(length("ready"), length(false))
+console.log(show(2i), show("message"))
+
+fun formatCode(value: string | number | undefined): string {
+  if (typeof value === "string" || typeof value === "number") {
+    return String(value)
+  }
+  if (value) {
+    val errorObject = value as { detail?: string }
+    return errorObject.detail ?? "unknown"
+  }
+  return "missing"
+}
+
+console.log(formatCode(undefined))
