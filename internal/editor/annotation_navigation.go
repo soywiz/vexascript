@@ -3,6 +3,7 @@ package editor
 import (
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -59,6 +60,18 @@ func (d *Document) annotationAt(position Position) (*syntax.AnnotationStatement,
 		return d.annotationDeclaration(application.Name.Name), application.Name
 	}
 	return nil, nil
+}
+
+func (d *Document) annotationDefinition(position Position) *Location {
+	if declaration, _ := d.localAnnotationAt(position); declaration != nil {
+		return &Location{d.URI, LSPRange(declaration.Name)}
+	}
+	if declaration, _ := d.annotationAt(position); declaration != nil {
+		return runtimeLocation(analysis.RuntimeDeclarationLocation{
+			FileName: "vexascript.d.vx", Range: declaration.Name.Range,
+		})
+	}
+	return nil
 }
 
 func (d *Document) localAnnotationAt(position Position) (*syntax.AnnotationStatement, *syntax.Identifier) {

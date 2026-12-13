@@ -75,8 +75,8 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	if _, target := doc.contextualObjectProperty(pos); target != nil {
 		return target
 	}
-	if declaration, _ := doc.annotationAt(pos); declaration != nil {
-		return &Location{doc.URI, LSPRange(declaration.Name)}
+	if target := doc.annotationDefinition(pos); target != nil {
+		return target
 	}
 	path, hasPath := FilePath(doc.URI)
 	binding, _ := doc.bindingAt(pos)
@@ -119,8 +119,8 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		if target, _, _ := w.inlineImportTypeReference(path, doc, pos); target != nil {
 			return target
 		}
-		if target := w.importedTypeQueryDefinition(path, doc, pos); target != nil {
-			return target
+		if navigation := w.typeQueryNavigation(doc, pos); navigation != nil {
+			return &navigation.location
 		}
 	}
 	if binding == nil {
@@ -139,6 +139,9 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 			return target
 		}
 		return w.operatorDefinition(doc, pos)
+	}
+	if _, method := binding.Declaration.(*syntax.Method); method && binding.SourcePath() != "" {
+		return &Location{URI(binding.SourcePath()), LSPRange(binding.Name)}
 	}
 	return &Location{doc.URI, LSPRange(binding.Name)}
 }
@@ -305,46 +308,4 @@ func (w Workspace) inlineImportTypeReference(path string, doc *Document, pos Pos
 		return target == nil
 	}, nil)
 	return target, label, selected
-}
-
-func (w Workspace) importedTypeQueryDefinition(path string, doc *Document, pos Position) *Location {
-	if doc.Program == nil {
-		return nil
-	}
-	var result *Location
-	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
-		if result != nil || !LSPRange(node).contains(pos) {
-			return false
-		}
-		alias, ok := node.(*syntax.TypeAlias)
-		if !ok {
-			return true
-		}
-		annotation := alias.TargetType
-		reference, found := strings.CutPrefix(annotation.Name, "typeof ")
-		if !found {
-			return false
-		}
-		parts := strings.Fields(reference)
-		if len(parts) == 0 {
-			return false
-		}
-		name, _, _ := strings.Cut(parts[0], ".")
-		location, known := doc.Program.IdentifierRange(annotation.Range, name)
-		if !known || !FromSourceRange(location).contains(pos) {
-			return false
-		}
-		for _, statement := range doc.Program.Body {
-			if imported, ok := statement.(*syntax.Import); ok {
-				for _, specifier := range imported.Specifiers {
-					if specifier.BoundName().Name == name {
-						result = w.importedDefinition(path, imported, specifier.Imported.Name)
-						return false
-					}
-				}
-			}
-		}
-		return false
-	}, nil)
-	return result
 }

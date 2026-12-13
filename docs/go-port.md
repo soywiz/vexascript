@@ -53,6 +53,8 @@ Shared inlay hint requests cover constructor and function arguments, options for
 
 Shared LSP transcripts exercise method implementations and go-to-definition for class overrides and interface methods, including named imports. Shared MCP transcripts exercise all seven advertised tools, validate their schemas, and verify that per-request roots scope reference searches and applied renames.
 
+Shared navigation fixtures check named type references and interface renames across files. The Go and TypeScript editors resolve qualified names and default imports inside type annotations, show multiline aliases, and navigate built-in annotations to the shared VexaScript declarations. The member fixtures cover inherited methods, property references, cross-file references, and the specialized types of generic fields.
+
 Both LSP servers suggest the same keywords when a document is unavailable and complete local and built-in annotations after `@`. Shared transcripts verify prefix filtering and whether an annotation completion inserts an argument snippet.
 
 Shared import quick-fix requests cover competing workspace declarations, merging named imports, placing type-only imports alongside namespace imports, and suppressing an already imported name.

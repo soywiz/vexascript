@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/big"
 	"sort"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 )
@@ -241,16 +242,20 @@ func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []st
 	return "", nil, lexer.Range{}
 }
 
-// TypeIdentifiers returns the identifier tokens in a type annotation.
-func (p *Program) TypeIdentifiers(span lexer.Range) []lexer.Token {
+func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
 	start := sort.Search(len(p.tokens), func(index int) bool {
 		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
 	})
+	end := start + sort.Search(len(p.tokens)-start, func(index int) bool {
+		return p.tokens[start+index].Range.Start.Offset >= span.End.Offset
+	})
+	return p.tokens[start:end]
+}
+
+// TypeIdentifiers returns the identifier tokens in a type annotation.
+func (p *Program) TypeIdentifiers(span lexer.Range) []lexer.Token {
 	var identifiers []lexer.Token
-	for _, token := range p.tokens[start:] {
-		if token.Range.Start.Offset >= span.End.Offset {
-			break
-		}
+	for _, token := range p.typeTokens(span) {
 		if token.Kind == lexer.Identifier {
 			identifiers = append(identifiers, token)
 		}
@@ -258,15 +263,41 @@ func (p *Program) TypeIdentifiers(span lexer.Range) []lexer.Token {
 	return identifiers
 }
 
+func typeTokenContains(token lexer.Token, line, column int) bool {
+	location := token.Range
+	return token.Kind == lexer.Identifier && location.Start.Line == line &&
+		location.Start.Column <= column && column <= location.End.Column
+}
+
 // TypeIdentifierAt returns the name token at a position inside a type annotation.
 func (p *Program) TypeIdentifierAt(span lexer.Range, line, column int) (lexer.Token, bool) {
-	for _, token := range p.TypeIdentifiers(span) {
-		location := token.Range
-		if location.Start.Line == line && location.Start.Column <= column && column <= location.End.Column {
+	for _, token := range p.typeTokens(span) {
+		if typeTokenContains(token, line, column) {
 			return token, true
 		}
 	}
 	return lexer.Token{}, false
+}
+
+// TypeReferenceAt includes the qualifier before the selected type or value name.
+func (p *Program) TypeReferenceAt(span lexer.Range, line, column int) (lexer.Token, string, bool) {
+	tokens := p.typeTokens(span)
+	for i, token := range tokens {
+		if !typeTokenContains(token, line, column) || token.Value.String() == "typeof" {
+			continue
+		}
+		start := i
+		for start >= 2 && tokens[start-1].Value.String() == "." && tokens[start-2].Kind == lexer.Identifier {
+			start -= 2
+		}
+		var names strings.Builder
+		for _, part := range tokens[start : i+1] {
+			names.WriteString(part.Value.String())
+		}
+		value := start > 0 && tokens[start-1].Value.String() == "typeof"
+		return token, names.String(), value
+	}
+	return lexer.Token{}, "", false
 }
 
 // ObjectTypePropertyRange locates an unambiguous property in a type annotation.

@@ -65,6 +65,21 @@ func (d *Document) Hover(p Position) *Hover {
 		return markdownHover(annotationLabel(declaration), "", LSPRange(name))
 	}
 	binding, id := d.bindingAt(p)
+	if target := d.typeSymbolAt(p, binding); target != nil {
+		if alias, ok := target.declaration.(*syntax.TypeAlias); ok {
+			parameters := make([]string, len(alias.TypeParameters))
+			for i, parameter := range alias.TypeParameters {
+				parameters[i] = parameter.Name.Name
+			}
+			label := "type " + target.name
+			if len(parameters) > 0 {
+				label += "<" + strings.Join(parameters, ", ") + ">"
+			}
+			if text := d.Analysis.TypeAliasHoverText(target.name, target.offset); text != "" {
+				return markdownHover(label+" = "+text, "", target.span)
+			}
+		}
+	}
 	if binding == nil {
 		if target := d.operatorAt(p); target != nil {
 			return d.operatorHover(target)
@@ -151,25 +166,19 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 		if result != nil || !LSPRange(node).contains(pos) {
 			return false
 		}
+		if reference, ok := node.(*syntax.PropertyReference); ok && LSPRange(reference.Property).contains(pos) {
+			if binding := doc.Analysis.Bindings[reference.Property]; binding != nil {
+				result = w.boundMemberHover(doc, reference.Property, binding, binding.Type)
+			}
+		}
 		if member, ok := node.(*syntax.Member); ok && !member.Computed {
 			if name, ok := member.Property.(*syntax.Identifier); ok && LSPRange(name).contains(pos) {
 				if binding := doc.Analysis.Bindings[name]; binding != nil {
-					switch declaration := binding.Declaration.(type) {
-					case *syntax.Method:
-						result = markdownHover(doc.methodHoverLabel(declaration, binding.Type), readDocumentation(declaration.Comments), LSPRange(name))
-					case *syntax.PrimaryParameter:
-						result = markdownHover(name.Name+": "+binding.Type, "", LSPRange(name))
-					case *syntax.Field:
-						owner := doc
-						if target := w.memberReferenceTarget(doc, binding); target.doc != nil {
-							owner = target.doc
-							declaration, _ = target.binding.Declaration.(*syntax.Field)
-						}
-						if declaration != nil {
-							first, _, _ := owner.Program.BoundaryTokens(declaration.Location())
-							result = markdownHover(name.Name+": "+binding.Type, readDocumentation(first.LeadingComments), LSPRange(name))
-						}
+					valueType := doc.Analysis.Types[member]
+					if valueType == "" || valueType == "any" || valueType == "unknown" {
+						valueType = binding.Type
 					}
+					result = w.boundMemberHover(doc, name, binding, valueType)
 				} else {
 					if extension, ok := doc.Analysis.MemberExtension(member); ok && extension.Getter {
 						if property, ok := extension.Declaration.(*syntax.Variable); ok {
@@ -213,12 +222,39 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 			return markdownHover(label, "", span)
 		}
 	}
-	if navigation := doc.typeNavigationAt(pos); navigation != nil && navigation.heritage {
-		if _, class := navigation.declaration.(*syntax.Class); class && navigation.location.URI != doc.URI {
+	if navigation := w.typeQueryNavigation(doc, pos); navigation != nil {
+		return navigation.hover()
+	}
+	if navigation := doc.typeNavigationAt(pos); navigation != nil {
+		if strings.Contains(navigation.name, ".") {
+			return markdownHover("type "+navigation.name, "", navigation.span)
+		}
+		if _, class := navigation.declaration.(*syntax.Class); class && navigation.heritage && navigation.location.URI != doc.URI {
 			return markdownHover("variable "+navigation.name+": "+navigation.name, "", navigation.span)
 		}
 	}
 	return doc.Hover(pos)
+}
+
+func (w Workspace) boundMemberHover(doc *Document, name *syntax.Identifier, binding *analysis.Binding, valueType string) *Hover {
+	location := LSPRange(name)
+	switch declaration := binding.Declaration.(type) {
+	case *syntax.Method:
+		return markdownHover(doc.methodHoverLabel(declaration, valueType), readDocumentation(declaration.Comments), location)
+	case *syntax.PrimaryParameter:
+		return markdownHover(name.Name+": "+valueType, "", location)
+	case *syntax.Field:
+		owner := doc
+		if target := w.memberReferenceTarget(doc, binding); target.doc != nil {
+			owner = target.doc
+			declaration, _ = target.binding.Declaration.(*syntax.Field)
+		}
+		if declaration != nil {
+			first, _, _ := owner.Program.BoundaryTokens(declaration.Location())
+			return markdownHover(name.Name+": "+valueType, readDocumentation(first.LeadingComments), location)
+		}
+	}
+	return nil
 }
 
 func (d *Document) methodHoverLabel(method *syntax.Method, valueType string) string {

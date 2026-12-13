@@ -16,6 +16,9 @@ var runtimeDeclarationFiles = map[string]func() string{
 	"es2025.d.ts": sync.OnceValue(func() string {
 		return locateRuntimeDeclarationFile("es2025.d.ts", vexascript.ECMAScriptDeclarations)
 	}),
+	"vexascript.d.vx": sync.OnceValue(func() string {
+		return locateRuntimeDeclarationFile("vexascript.d.vx", vexascript.RuntimeDeclarations)
+	}),
 	"dom.d.ts": sync.OnceValue(func() string {
 		return locateRuntimeDeclarationFile("dom.d.ts", vexascript.DOMDeclarations)
 	}),

@@ -97,6 +97,30 @@
   ]},
   {"name": "lsp-extension-member-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-extension-member-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "extension-member-navigation/operators.vx", "destination": "operators/other.vx"}, {"source": "extension-member-navigation/extension-base.vx", "destination": "extension/lib.vx"}]},
   {"name": "lsp-runtime-declaration-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-runtime-declaration-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "runtime-declaration-navigation/dom.tsconfig.json", "destination": "dom/tsconfig.json"}]},
+  {"name": "lsp-type-hovers", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-type-hovers.input", "capabilities": ["diagnosticProvider"], "setup": [
+    {"source": "type-hovers/local-alias/main.vx", "destination": "local-alias/main.vx"},
+    {"source": "type-hovers/imported-alias/main.vx", "destination": "imported-alias/main.vx"},
+    {"source": "type-hovers/imported-alias/models.vx", "destination": "imported-alias/models.vx"},
+    {"source": "type-hovers/builtin-annotation/main.vx", "destination": "builtin-annotation/main.vx"},
+    {"source": "type-hovers/qualified-types/main.vx", "destination": "qualified-types/main.vx"},
+    {"source": "type-hovers/qualified-types/packages/zod/index.d.ts", "destination": "qualified-types/node_modules/zod/index.d.ts"},
+    {"source": "type-hovers/qualified-types/packages/zod/lib/errors.d.ts", "destination": "qualified-types/node_modules/zod/lib/errors.d.ts"},
+    {"source": "type-hovers/qualified-types/packages/zod/lib/external.d.ts", "destination": "qualified-types/node_modules/zod/lib/external.d.ts"},
+    {"source": "type-hovers/qualified-types/packages/zod/lib/index.d.ts", "destination": "qualified-types/node_modules/zod/lib/index.d.ts"},
+    {"source": "type-hovers/qualified-types/packages/zod/package.json", "destination": "qualified-types/node_modules/zod/package.json"},
+    {"source": "type-hovers/default-function/main.vx", "destination": "default-function/main.vx"},
+    {"source": "type-hovers/default-function/packages/shape-kit/index.d.ts", "destination": "default-function/node_modules/shape-kit/index.d.ts"},
+    {"source": "type-hovers/default-function/packages/shape-kit/package.json", "destination": "default-function/node_modules/shape-kit/package.json"}
+  ]},
+  {"name": "lsp-member-source-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-member-source-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [
+    {"source": "member-source-navigation/property-reference/main.vx", "destination": "property-reference/main.vx"},
+    {"source": "member-source-navigation/property-reference/vector.vx", "destination": "property-reference/vector.vx"},
+    {"source": "member-source-navigation/generic-member/generic.vx", "destination": "generic-member/generic.vx"},
+    {"source": "member-source-navigation/references/world.vx", "destination": "references/world.vx"},
+    {"source": "member-source-navigation/references/hello.vx", "destination": "references/hello.vx"},
+    {"source": "member-source-navigation/inherited-method/Player.vx", "destination": "inherited-method/Player.vx"},
+    {"source": "member-source-navigation/inherited-method/GameObject.vx", "destination": "inherited-method/GameObject.vx"}
+  ]},
   {"name": "lsp-type-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-type-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [
     {"source": "type-navigation/references/b.vx", "destination": "references/b.vx"},
     {"source": "type-navigation/references/a.vx", "destination": "references/a.vx"},

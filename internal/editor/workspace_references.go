@@ -103,6 +103,19 @@ func (w Workspace) memberReferenceTarget(doc *Document, binding *analysis.Bindin
 	return referenceTarget{}
 }
 
+func (w Workspace) memberSymbolAt(doc *Document, binding *analysis.Binding, identifier *syntax.Identifier) *Location {
+	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
+		return &Location{target.doc.URI, LSPRange(target.binding.Name)}
+	}
+	if binding != nil && identifier == binding.Name {
+		switch binding.Declaration.(type) {
+		case *syntax.PrimaryParameter, *syntax.Field:
+			return &Location{doc.URI, LSPRange(identifier)}
+		}
+	}
+	return nil
+}
+
 func (w Workspace) memberReferences(doc *Document, target Location, includeDeclaration bool) []Location {
 	targetPath, _ := FilePath(target.URI)
 	roots := w.Roots
@@ -181,9 +194,9 @@ func (w Workspace) References(doc *Document, position Position, includeDeclarati
 	if references, found := doc.specialReferences(position, includeDeclaration); found {
 		return references
 	}
-	binding, _ := doc.bindingAt(position)
-	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
-		return w.memberReferences(doc, Location{target.doc.URI, LSPRange(target.binding.Name)}, includeDeclaration)
+	binding, identifier := doc.bindingAt(position)
+	if target := w.memberSymbolAt(doc, binding, identifier); target != nil {
+		return w.memberReferences(doc, *target, includeDeclaration)
 	}
 	if target := doc.sourcedMember(doc.memberAt(position)); target != nil {
 		return w.memberReferences(doc, *target, includeDeclaration)
@@ -255,9 +268,9 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 	if references, found := doc.specialReferences(position, true); found {
 		return workspaceRenameEdit(references, newName), nil
 	}
-	binding, _ := doc.bindingAt(position)
-	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
-		return workspaceRenameEdit(w.memberReferences(doc, Location{target.doc.URI, LSPRange(target.binding.Name)}, true), newName), nil
+	binding, identifier := doc.bindingAt(position)
+	if target := w.memberSymbolAt(doc, binding, identifier); target != nil {
+		return workspaceRenameEdit(w.memberReferences(doc, *target, true), newName), nil
 	}
 	if target := doc.typeSymbolAt(position, binding); target != nil && target.renameable() {
 		return workspaceRenameEdit(w.typeReferences(doc, target, true), newName), nil

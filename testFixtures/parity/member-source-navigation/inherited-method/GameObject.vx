@@ -1,0 +1,5 @@
+export class GameObject {
+  addComponent<T>(component: T): T {
+    return component
+  }
+}

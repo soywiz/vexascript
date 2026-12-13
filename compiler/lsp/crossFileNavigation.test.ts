@@ -378,15 +378,7 @@ describe("cross-file navigation", () => {
   });
 
   it("formats resolved type alias hovers as highlighted multiline TypeScript", async () => {
-    const marked = sourceWithCursor(dedent`
-      type Us^^^er = {
-        id: string,
-        contact: { email: string, phone: string? },
-        role: "admin" | "user",
-        tags: string[],
-        metadata: Record<string, string>
-      }
-    `);
+    const marked = sourceWithCursor((await readParitySource("type-hovers/local-alias/main.vx")).replace("type User", "type Us^^^er"));
     const session = createAnalysisSession(marked.source);
 
     const hover = await resolveHoverWithLocalFallback({
@@ -423,16 +415,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-imported-type-hover-"));
     const modelsFile = join(root, "models.vx");
     const mainFile = join(root, "main.vx");
-    const modelsSource = dedent`
-      export type UserEvent =
-        { kind: "created", userId: string } |
-        { kind: "renamed", userId: string, name: string }
-    `;
-    const marked = sourceWithCursor(dedent`
-      import type { UserEvent } from "./models.vx"
-
-      const event: UserEv^^^ent = { kind: "created", userId: "1" }
-    `);
+    const modelsSource = await readParitySource("type-hovers/imported-alias/models.vx");
+    const marked = sourceWithCursor((await readParitySource("type-hovers/imported-alias/main.vx")).replace("event: UserEvent", "event: UserEv^^^ent"));
     await writeFile(modelsFile, modelsSource, "utf8");
     await writeFile(mainFile, marked.source, "utf8");
 
@@ -755,7 +739,7 @@ describe("cross-file navigation", () => {
   it("navigates builtin annotations to the dedicated VexaScript runtime declarations", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-nav-"));
     const file = join(root, "main.vx");
-    const source = '@JsName("renamed")\nfun demo() {}\n';
+    const source = await readParitySource("type-hovers/builtin-annotation/main.vx");
 
     await writeFile(file, source, "utf8");
 
@@ -809,14 +793,8 @@ describe("cross-file navigation", () => {
     const vectorPath = join(root, "vector.vx");
     const mainPath = join(root, "main.vx");
 
-    const vectorSource = "export class Vec2(val x: number, val y: number)\n";
-    const source = dedent`
-      import { Vec2 } from "./vector"
-
-      val center = Vec2(1, 2)
-      val dotValue = center.x
-      val propertyRef = center::x
-    `;
+    const vectorSource = await readParitySource("member-source-navigation/property-reference/vector.vx");
+    const source = await readParitySource("member-source-navigation/property-reference/main.vx");
 
     await writeFile(vectorPath, vectorSource, "utf8");
     await writeFile(mainPath, source, "utf8");
@@ -1441,86 +1419,26 @@ describe("cross-file navigation", () => {
     const pkgDir = join(root, "node_modules", "zod");
     const libDir = join(pkgDir, "lib");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { z, defaultSchema } from "zod"
-
-      const UserSchema = z.object({
-        name: z.string(),
-        age: z.number()
-      })
-
-      type User = z.infer<typeof UserSchema>
-      type ImportedSchema = typeof defaultSchema
-
-      fun issueMessage(issue: z.core.Issue): string {
-        return issue.message
-      }
-    `;
+    const source = await readParitySource("type-hovers/qualified-types/main.vx");
     const inferMarked = sourceWithCursor(source.replace("z.infer", "z.in^^^fer"));
     const namespaceMarked = sourceWithCursor(source.replace("import { z,", "import { z^^^,"));
     const schemaMarked = sourceWithCursor(source.replace("typeof UserSchema", "typeof Us^^^erSchema"));
     const importedSchemaMarked = sourceWithCursor(source.replace("typeof defaultSchema", "typeof defaultSc^^^hema"));
     const issueTypeMarked = sourceWithCursor(source.replace("z.core.Issue", "z.core.Is^^^sue"));
     const issueMessageMarked = sourceWithCursor(source.replace("issue.message", "issue.mes^^^sage"));
-    const packageSource = dedent`
-      import * as z from "./external";
-      export * from "./external";
-      export { z };
-      export default z;
-    `;
-    const externalSource = dedent`
-      export * as core from "./errors";
-
-      export interface ZType<Output> {
-        parse(value: unknown): Output;
-        _output: Output;
-      }
-
-      export interface ZString extends ZType<string> {
-      }
-
-      export interface ZNumber extends ZType<number> {
-      }
-
-      export type ZRawShape = { [key: string]: ZType<any> };
-      export interface ZObject<TShape extends ZRawShape> extends ZType<any> {
-        shape: TShape;
-      }
-      export declare type TypeOf<T extends ZType<any>> = T["_output"];
-      export type { TypeOf as infer };
-
-      declare const stringType: () => ZString;
-      declare const numberType: () => ZNumber;
-      declare function objectType<TShape extends ZRawShape>(shape: TShape): ZObject<TShape>;
-      export declare const defaultSchema: ZObject<{ title: ZString }>;
-
-      export { stringType as string, numberType as number, objectType as object };
-    `;
-    const errorsSource = dedent`
-      export interface IssueBase {
-        readonly message: string;
-      }
-      export interface IssueA extends IssueBase {
-        readonly code: "a";
-      }
-      export interface IssueB extends IssueBase {
-        readonly code: "b";
-      }
-      export type Issue = IssueA | IssueB;
-    `;
+    const packageSource = await readParitySource("type-hovers/qualified-types/packages/zod/lib/index.d.ts");
+    const externalSource = await readParitySource("type-hovers/qualified-types/packages/zod/lib/external.d.ts");
+    const errorsSource = await readParitySource("type-hovers/qualified-types/packages/zod/lib/errors.d.ts");
 
     await mkdir(libDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "zod",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("type-hovers/qualified-types/packages/zod/package.json"),
       "utf8"
     );
     await writeFile(
       join(pkgDir, "index.d.ts"),
-      'export * from "./lib";\nexport as namespace Zod;\n',
+      await readParitySource("type-hovers/qualified-types/packages/zod/index.d.ts"),
       "utf8"
     );
     await writeFile(join(libDir, "index.d.ts"), packageSource, "utf8");
@@ -1637,27 +1555,14 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-default-typeof-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import defaultSchema from "shape-kit"
-
-      type SchemaCopy = typeof defaultSchema
-    `;
+    const source = await readParitySource("type-hovers/default-function/main.vx");
     const marked = sourceWithCursor(source.replace("typeof defaultSchema", "typeof defaultSc^^^hema"));
-    const packageSource = dedent`
-      export interface Schema {
-        title: string;
-      }
-
-      export default function defaultSchema(): Schema;
-    `;
+    const packageSource = await readParitySource("type-hovers/default-function/packages/shape-kit/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("type-hovers/default-function/packages/shape-kit/package.json"),
       "utf8"
     );
     await writeFile(join(pkgDir, "index.d.ts"), packageSource, "utf8");
@@ -2872,16 +2777,7 @@ describe("cross-file navigation", () => {
   it("provides specialized hover info for generic member access", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-nav-"));
     const file = join(root, "generic.vx");
-    const source = dedent`
-      class Map<K, V> {
-        a: K
-        b: V
-      }
-      fun demo() {
-        const map = new Map<string, int>()
-        map.a
-      }
-      `;
+    const source = await readParitySource("member-source-navigation/generic-member/generic.vx");
 
     await writeFile(file, source, "utf8");
 
@@ -3149,8 +3045,8 @@ describe("cross-file navigation", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = "class MyPoint(const x: number, const y: number) { }\n";
-    const sourceB = "import { MyPoint } from \"./world\"\nfun demo() {\n  const point = new MyPoint()\n  point.x\n  point.x\n}\n";
+    const sourceA = await readParitySource("member-source-navigation/references/world.vx");
+    const sourceB = await readParitySource("member-source-navigation/references/hello.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -4168,22 +4064,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-inherited-implicit-member-navigation-"));
     const baseFile = join(root, "GameObject.vx");
     const derivedFile = join(root, "Player.vx");
-    const declared = sourceWithCursor(dedent`
-      export class GameObject {
-        addCom^^^ponent<T>(component: T): T {
-          return component
-        }
-      }
-    `);
-    const usage = sourceWithCursor(dedent`
-      import { GameObject } from "./GameObject.vx"
-
-      export class Player extends GameObject {
-        constructor() {
-          addCom^^^ponent(1)
-        }
-      }
-    `);
+    const declared = sourceWithCursor((await readParitySource("member-source-navigation/inherited-method/GameObject.vx")).replace("addComponent", "addCom^^^ponent"));
+    const usage = sourceWithCursor((await readParitySource("member-source-navigation/inherited-method/Player.vx")).replace("addComponent", "addCom^^^ponent"));
     await writeFile(baseFile, declared.source, "utf8");
     await writeFile(derivedFile, usage.source, "utf8");
 

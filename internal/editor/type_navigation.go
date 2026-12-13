@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"strings"
+
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -11,6 +13,7 @@ type typeNavigation struct {
 	declaration syntax.Node
 	name        string
 	span        Range
+	offset      int
 	heritage    bool
 }
 
@@ -38,7 +41,7 @@ func (d *Document) typeNavigationFor(name string, span lexer.Range, heritage boo
 		if path != "" {
 			uri = URI(path)
 		}
-		return &typeNavigation{Location{uri, LSPRange(identifier)}, declaration, name, FromSourceRange(span), heritage}
+		return &typeNavigation{Location{uri, LSPRange(identifier)}, declaration, name, FromSourceRange(span), span.Start.Offset, heritage}
 	}
 	return nil
 }
@@ -56,10 +59,10 @@ func (d *Document) typeNavigationAt(pos Position) *typeNavigation {
 			if annotation == nil || !LSPRange(annotation).contains(pos) {
 				continue
 			}
-			if token, found := d.Program.TypeIdentifierAt(annotation.Range, pos.Line, pos.Character); found &&
-				analysis.HasNamedTypeReference(annotation, token.Value.String()) {
+			token, name, value := d.Program.TypeReferenceAt(annotation.Range, pos.Line, pos.Character)
+			if !value && name != "" && (strings.Contains(name, ".") || analysis.HasNamedTypeReference(annotation, name)) {
 				class, heritage := node.(*syntax.Class)
-				result = d.typeNavigationFor(token.Value.String(), token.Range, heritage && class.ExtendsType == annotation)
+				result = d.typeNavigationFor(name, token.Range, heritage && class.ExtendsType == annotation)
 				if result != nil {
 					return false
 				}
@@ -83,7 +86,7 @@ func (d *Document) typeSymbolAt(pos Position, binding *analysis.Binding) *typeNa
 			if path := binding.SourcePath(); path != "" {
 				uri = URI(path)
 			}
-			return &typeNavigation{Location{uri, LSPRange(name)}, binding.Declaration, name.Name, LSPRange(name), false}
+			return &typeNavigation{Location{uri, LSPRange(name)}, binding.Declaration, name.Name, LSPRange(name), name.Range.Start.Offset, false}
 		}
 		if _, specifier := namedImport(binding); specifier != nil && specifier.Local == nil {
 			name := specifier.Imported
@@ -96,9 +99,43 @@ func (d *Document) typeSymbolAt(pos Position, binding *analysis.Binding) *typeNa
 			return false
 		}
 		if name := typeDeclarationName(node); name != nil && LSPRange(name).contains(pos) {
-			result = &typeNavigation{Location{d.URI, LSPRange(name)}, node, name.Name, LSPRange(name), false}
+			result = &typeNavigation{Location{d.URI, LSPRange(name)}, node, name.Name, LSPRange(name), name.Range.Start.Offset, false}
 		}
 		return result == nil
+	}, nil)
+	return result
+}
+
+func (w Workspace) typeQueryNavigation(doc *Document, pos Position) *callNavigation {
+	if doc.Analysis == nil || doc.Program == nil {
+		return nil
+	}
+	var result *callNavigation
+	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
+		if result != nil || !LSPRange(node).contains(pos) {
+			return false
+		}
+		for _, annotation := range typeAnnotations(node) {
+			if annotation == nil || !LSPRange(annotation).contains(pos) {
+				continue
+			}
+			token, name, value := doc.Program.TypeReferenceAt(annotation.Range, pos.Line, pos.Character)
+			if !value {
+				continue
+			}
+			binding, label := doc.Analysis.TypeQueryHover(name, token.Range.Start.Offset)
+			if binding != nil {
+				location := Location{doc.URI, LSPRange(binding.Name)}
+				if path, ok := FilePath(doc.URI); ok {
+					if target := w.importedAnnotationDefinition(path, doc, name); target != nil {
+						location = *target
+					}
+				}
+				result = &callNavigation{location: location, label: label, span: FromSourceRange(token.Range)}
+				return false
+			}
+		}
+		return true
 	}, nil)
 	return result
 }

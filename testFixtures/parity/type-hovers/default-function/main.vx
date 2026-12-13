@@ -1,0 +1,3 @@
+import defaultSchema from "shape-kit"
+
+type SchemaCopy = typeof defaultSchema

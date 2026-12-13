@@ -1,0 +1,3 @@
+export type UserEvent =
+  { kind: "created", userId: string } |
+  { kind: "renamed", userId: string, name: string }

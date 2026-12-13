@@ -1,0 +1,3 @@
+import type { UserEvent } from "./models.vx"
+
+const event: UserEvent = { kind: "created", userId: "1" }

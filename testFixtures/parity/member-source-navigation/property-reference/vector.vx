@@ -1,0 +1,1 @@
+export class Vec2(val x: number, val y: number)
