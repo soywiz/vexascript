@@ -1,0 +1,5 @@
+class View(var x: number, var y: number)
+var Vie^^^w.point: Vec2 {
+  get => Vec2(x, y)
+}
+class Vec2(val x: number, val y: number)

@@ -3397,12 +3397,8 @@ describe("cross-file navigation", () => {
     const fileA = join(root, "a.vx");
     const fileB = join(root, "b.vx");
 
-    const sourceA = "class Base\n";
-    const sourceB = dedent`
-      import { Base } from "./a"
-      class Child implements Base {
-      }
-      `;
+    const sourceA = await readParitySource("type-navigation/references/a.vx");
+    const sourceB = await readParitySource("type-navigation/references/b.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -3451,19 +3447,8 @@ describe("cross-file navigation", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = dedent`
-      interface Readable {
-        say(): int
-      }
-      `;
-    const sourceB = dedent`
-      import { Readable } from "./world"
-      class Map implements Readable {
-        say(): int {
-          return 1
-        }
-      }
-      `;
+    const sourceA = await readParitySource("type-navigation/rename/world.vx");
+    const sourceB = await readParitySource("type-navigation/rename/hello.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -4994,52 +4979,23 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "preact");
       const mainPath = join(root, "main.vx");
-      const baseMarked = sourceWithCursor(dedent`
-        import { InputHTMLAttributes } from "preact"
-
-        interface HTMLInputElement {
-        }
-
-        interface InputProperties extends InputHTMLAttr^^^ibutes<HTMLInputElement> {
-          mySpecialProp: any
-        }
-      `);
-      const genericMarked = sourceWithCursor(dedent`
-        import { InputHTMLAttributes } from "preact"
-
-        interface HTMLInputElement {
-        }
-
-        interface InputProperties extends InputHTMLAttributes<HTMLInputEleme^^^nt> {
-          mySpecialProp: any
-        }
-      `);
+      const baseMarked = sourceWithCursor(await readParitySource("type-navigation/interface-heritage.input"));
+      const genericMarked = sourceWithCursor(baseMarked.source.replace("extends InputHTMLAttributes<HTMLInputElement>", "extends InputHTMLAttributes<HTMLInputEleme^^^nt>"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
         join(pkgDir, "package.json"),
-        JSON.stringify({
-          name: "preact",
-          types: "src/index.d.ts"
-        }),
+        await readParitySource("type-navigation/interface/packages/preact/package.json"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "src", "index.d.ts"),
-        'export * from "./dom";\n',
+        await readParitySource("type-navigation/interface/packages/preact/src/index.d.ts"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "src", "dom.d.ts"),
-        dedent`
-          export interface HTMLAttributes<T> {
-            style?: string;
-          }
-
-          export interface InputHTMLAttributes<T> extends HTMLAttributes<T> {
-            value?: string;
-          }
-        `,
+        await readParitySource("type-navigation/interface/packages/preact/src/dom.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, baseMarked.source, "utf8");
@@ -5087,42 +5043,17 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "preact");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { Component } from "preact"
-
-        class Clock extends Compo^^^nent<{ label: string }, { time: number }> {
-          state: { time: number }
-
-          constructor() {
-            super()
-            this.state = { time: Date.now() }
-          }
-        }
-      `);
+      const marked = sourceWithCursor(await readParitySource("type-navigation/class-heritage.input"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
         join(pkgDir, "package.json"),
-        JSON.stringify({
-          name: "preact",
-          types: "src/index.d.ts"
-        }),
+        await readParitySource("type-navigation/class/packages/preact/package.json"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "src", "index.d.ts"),
-        dedent`
-          export interface Component<P = {}, S = {}> {
-            state: Readonly<S>;
-          }
-
-          export abstract class Component<P, S> {
-            constructor(props?: P, context?: any);
-            state: Readonly<S>;
-            static getDerivedStateFromProps?(props: Readonly<P>, state: Readonly<S>): Partial<S> | null;
-            setState<K extends keyof S>(state: Pick<S, K> | Partial<S> | null, callback?: () => void): void;
-          }
-        `,
+        await readParitySource("type-navigation/class/packages/preact/src/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -5328,13 +5259,7 @@ describe("cross-file navigation", () => {
     });
 
     it("resolves the extension-property receiver type name to its local class definition", async () => {
-      const marked = sourceWithCursor(dedent`
-        class View(var x: number, var y: number)
-        var Vie^^^w.point: Vec2 {
-          get => Vec2(x, y)
-        }
-        class Vec2(val x: number, val y: number)
-      `);
+      const marked = sourceWithCursor(await readParitySource("type-navigation/extension-receiver.input"));
       const uri = "file:///virtual/test.vx";
       const session = createAnalysisSession(marked.source);
 

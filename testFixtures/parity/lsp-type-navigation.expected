@@ -1,0 +1,9 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":[{"uri":"file://@WORK@/references/a.vx","range":{"start":{"line":0,"character":6},"end":{"line":0,"character":10}}},{"uri":"file://@WORK@/references/b.vx","range":{"start":{"line":0,"character":9},"end":{"line":0,"character":13}}},{"uri":"file://@WORK@/references/b.vx","range":{"start":{"line":1,"character":23},"end":{"line":1,"character":27}}}]}
+{"id":3,"result":{"changes":{"file://@WORK@/rename/hello.vx":[{"range":{"start":{"line":0,"character":9},"end":{"line":0,"character":17}},"newText":"Speakable"},{"range":{"start":{"line":1,"character":21},"end":{"line":1,"character":29}},"newText":"Speakable"}],"file://@WORK@/rename/world.vx":[{"range":{"start":{"line":0,"character":10},"end":{"line":0,"character":18}},"newText":"Speakable"}]}}}
+{"id":4,"result":{"uri":"file://@WORK@/interface/node_modules/preact/src/dom.d.ts","range":{"start":{"line":4,"character":17},"end":{"line":4,"character":36}}}}
+{"id":5,"result":{"uri":"file://@WORK@/interface/main.vx","range":{"start":{"line":2,"character":10},"end":{"line":2,"character":26}}}}
+{"id":6,"result":{"uri":"file://@WORK@/class/node_modules/preact/src/index.d.ts","range":{"start":{"line":0,"character":17},"end":{"line":0,"character":26}}}}
+{"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\nvariable Component: Component\n```"},"range":{"start":{"line":2,"character":20},"end":{"line":2,"character":29}}}}
+{"id":8,"result":{"uri":"file://@WORK@/extension/main.vx","range":{"start":{"line":0,"character":6},"end":{"line":0,"character":10}}}}
+{"id":9,"result":null}

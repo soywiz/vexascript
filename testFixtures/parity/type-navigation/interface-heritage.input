@@ -1,0 +1,8 @@
+import { InputHTMLAttributes } from "preact"
+
+interface HTMLInputElement {
+}
+
+interface InputProperties extends InputHTMLAttr^^^ibutes<HTMLInputElement> {
+  mySpecialProp: any
+}

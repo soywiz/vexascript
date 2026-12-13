@@ -1,0 +1,6 @@
+import { Readable } from "./world"
+class Map implements Readable {
+  say(): int {
+    return 1
+  }
+}

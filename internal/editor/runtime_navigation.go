@@ -82,7 +82,7 @@ func (d *Document) runtimeTypeDefinition(pos Position) *Location {
 func typeAnnotations(node syntax.Node) []*syntax.Identifier {
 	switch node := node.(type) {
 	case *syntax.Variable:
-		return []*syntax.Identifier{node.TypeAnnotation}
+		return []*syntax.Identifier{node.TypeAnnotation, node.ReceiverType}
 	case *syntax.Parameter:
 		return []*syntax.Identifier{node.TypeAnnotation}
 	case *syntax.PrimaryParameter:
@@ -92,7 +92,7 @@ func typeAnnotations(node syntax.Node) []*syntax.Identifier {
 	case *syntax.InterfaceProperty:
 		return []*syntax.Identifier{node.TypeAnnotation}
 	case *syntax.Function:
-		return []*syntax.Identifier{node.ReturnType}
+		return []*syntax.Identifier{node.ReturnType, node.ReceiverType}
 	case *syntax.Method:
 		return []*syntax.Identifier{node.ReturnType}
 	case *syntax.InterfaceMethod:
@@ -101,6 +101,8 @@ func typeAnnotations(node syntax.Node) []*syntax.Identifier {
 		return append([]*syntax.Identifier{node.ExtendsType}, node.ImplementsTypes...)
 	case *syntax.Interface:
 		return node.ExtendsTypes
+	case *syntax.TypeParameter:
+		return []*syntax.Identifier{node.Constraint, node.DefaultType}
 	case *syntax.TypeAlias:
 		return []*syntax.Identifier{node.TargetType}
 	case *syntax.Assertion:

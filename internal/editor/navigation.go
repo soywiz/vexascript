@@ -213,6 +213,11 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 			return markdownHover(label, "", span)
 		}
 	}
+	if navigation := doc.typeNavigationAt(pos); navigation != nil && navigation.heritage {
+		if _, class := navigation.declaration.(*syntax.Class); class && navigation.location.URI != doc.URI {
+			return markdownHover("variable "+navigation.name+": "+navigation.name, "", navigation.span)
+		}
+	}
 	return doc.Hover(pos)
 }
 

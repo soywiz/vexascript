@@ -275,6 +275,11 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	}
 	binding, identifier := d.bindingAt(position)
 	if binding == nil {
+		if target := d.typeSymbolAt(position, binding); target != nil && target.renameable() {
+			return &RenamePreparation{Range: target.span, Placeholder: target.name}
+		}
+	}
+	if binding == nil {
 		return nil
 	}
 	if path, ok := FilePath(d.URI); ok {

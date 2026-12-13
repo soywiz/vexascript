@@ -124,6 +124,14 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		}
 	}
 	if binding == nil {
+		if navigation := doc.typeNavigationAt(pos); navigation != nil {
+			if hasPath && navigation.location.URI != doc.URI {
+				if target := w.importedAnnotationDefinition(path, doc, navigation.name); target != nil {
+					return target
+				}
+			}
+			return &navigation.location
+		}
 		if target := doc.runtimeTypeDefinition(pos); target != nil {
 			return target
 		}
@@ -161,6 +169,24 @@ func importNameAt(decl *syntax.Import, pos Position) string {
 func (w Workspace) importedDefinition(path string, decl *syntax.Import, name string) *Location {
 	if target, node := modulegraph.ImportedDefinition(path, decl.Path(), name, w.openProgram); node != nil {
 		return &Location{URI(target), LSPRange(node)}
+	}
+	return nil
+}
+
+func (w Workspace) importedAnnotationDefinition(path string, doc *Document, name string) *Location {
+	for _, statement := range doc.Program.Body {
+		declaration, imported := statement.(*syntax.Import)
+		if !imported {
+			continue
+		}
+		if declaration.DefaultImport != nil && declaration.DefaultImport.Name == name {
+			return w.importedDefinition(path, declaration, "default")
+		}
+		for _, specifier := range declaration.Specifiers {
+			if specifier.BoundName().Name == name {
+				return w.importedDefinition(path, declaration, specifier.Imported.Name)
+			}
+		}
 	}
 	return nil
 }

@@ -241,18 +241,28 @@ func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []st
 	return "", nil, lexer.Range{}
 }
 
-// TypeIdentifierAt returns the name token at a position inside a type annotation.
-func (p *Program) TypeIdentifierAt(span lexer.Range, line, column int) (lexer.Token, bool) {
+// TypeIdentifiers returns the identifier tokens in a type annotation.
+func (p *Program) TypeIdentifiers(span lexer.Range) []lexer.Token {
 	start := sort.Search(len(p.tokens), func(index int) bool {
 		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
 	})
+	var identifiers []lexer.Token
 	for _, token := range p.tokens[start:] {
-		location := token.Range
-		if location.Start.Offset >= span.End.Offset || location.Start.Line > line {
+		if token.Range.Start.Offset >= span.End.Offset {
 			break
 		}
-		if token.Kind == lexer.Identifier && location.Start.Line == line &&
-			location.Start.Column <= column && column <= location.End.Column {
+		if token.Kind == lexer.Identifier {
+			identifiers = append(identifiers, token)
+		}
+	}
+	return identifiers
+}
+
+// TypeIdentifierAt returns the name token at a position inside a type annotation.
+func (p *Program) TypeIdentifierAt(span lexer.Range, line, column int) (lexer.Token, bool) {
+	for _, token := range p.TypeIdentifiers(span) {
+		location := token.Range
+		if location.Start.Line == line && location.Start.Column <= column && column <= location.End.Column {
 			return token, true
 		}
 	}

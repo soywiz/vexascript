@@ -97,6 +97,17 @@
   ]},
   {"name": "lsp-extension-member-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-extension-member-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "extension-member-navigation/operators.vx", "destination": "operators/other.vx"}, {"source": "extension-member-navigation/extension-base.vx", "destination": "extension/lib.vx"}]},
   {"name": "lsp-runtime-declaration-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-runtime-declaration-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "runtime-declaration-navigation/dom.tsconfig.json", "destination": "dom/tsconfig.json"}]},
+  {"name": "lsp-type-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-type-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [
+    {"source": "type-navigation/references/b.vx", "destination": "references/b.vx"},
+    {"source": "type-navigation/references/a.vx", "destination": "references/a.vx"},
+    {"source": "type-navigation/rename/hello.vx", "destination": "rename/hello.vx"},
+    {"source": "type-navigation/rename/world.vx", "destination": "rename/world.vx"},
+    {"source": "type-navigation/interface/packages/preact/package.json", "destination": "interface/node_modules/preact/package.json"},
+    {"source": "type-navigation/interface/packages/preact/src/index.d.ts", "destination": "interface/node_modules/preact/src/index.d.ts"},
+    {"source": "type-navigation/interface/packages/preact/src/dom.d.ts", "destination": "interface/node_modules/preact/src/dom.d.ts"},
+    {"source": "type-navigation/class/packages/preact/package.json", "destination": "class/node_modules/preact/package.json"},
+    {"source": "type-navigation/class/packages/preact/src/index.d.ts", "destination": "class/node_modules/preact/src/index.d.ts"}
+  ]},
   {"name": "lsp-call-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-call-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "call-navigation/GameObject.vx", "destination": "base/GameObject.vx"}, {"source": "call-navigation/geometry.vx", "destination": "function/geometry.vx"}]},
   {"name": "lsp-builtin-module-diagnostics", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-builtin-module-diagnostics.input", "capabilities": ["diagnosticProvider"], "setup": []},
   {"name": "lsp-local-diagnostic-corpus", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-local-diagnostic-corpus.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "member-completions/project/merge-ambient-import/tsconfig.json", "destination": "unused/tsconfig.json"}, {"source": "member-completions/project/merge-ambient-import/packages/@types/fixture/index.d.ts", "destination": "unused/node_modules/@types/fixture/index.d.ts"}, {"source": "member-completions/project/merge-ambient-import/packages/@types/fixture/package.json", "destination": "unused/node_modules/@types/fixture/package.json"}]},
