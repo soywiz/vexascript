@@ -181,3 +181,14 @@ func (s *scope) filePath() string {
 	}
 	return ""
 }
+
+func (s *scope) ambientDeclarationScope(declaration syntax.Node) *scope {
+	for current := s; current != nil; current = current.parent {
+		if path := current.ambientOrigins[declaration]; path != "" {
+			origin := s.child()
+			origin.sourcePath = path
+			return origin
+		}
+	}
+	return s
+}

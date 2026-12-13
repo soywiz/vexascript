@@ -96,7 +96,7 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 		}
 		if !static && origin != nil {
 			if alias, ok := origin.aliasAt(name); ok && alias.object != nil {
-				if shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool)); known {
+				if shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool), false); known {
 					for _, field := range shape.fields {
 						contract := fieldContractMember(field)
 						add(ClassMember{Name: propertyKey(field.name), Type: contract.label(), Method: contract.method, Group: "2"})

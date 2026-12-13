@@ -11,6 +11,7 @@ type TypeImport struct {
 	Declaration       syntax.Node
 	ValueDeclaration  *syntax.Variable
 	SourcePath        string
+	SourceProgram     *syntax.Program
 	AmbientSignatures []*syntax.Function
 	Siblings          []syntax.Node
 	PackageDependency bool
@@ -62,6 +63,7 @@ func (s *scope) importedType(name string) TypeImport {
 func (s *scope) importScope(item TypeImport) *scope {
 	origin := s.parent.child()
 	origin.sourcePath = item.SourcePath
+	origin.sourceProgram = item.SourceProgram
 	origin.lookupImport = item.Lookup
 	origin.packageDependency = item.PackageDependency
 	origin.lookupValue = item.LookupValueType
@@ -102,11 +104,28 @@ func (s *scope) aliasAt(name string) (typeAlias, bool) {
 }
 
 func interfaceAlias(node *syntax.Interface, origin *scope) typeAlias {
+	origin = origin.ambientDeclarationScope(node)
 	return typeAlias{parameters: node.TypeParameters, target: "object", scope: origin, definition: node, object: node}
 }
 
 func (s *scope) defineAlias(name string, node *syntax.TypeAlias) {
 	s.setAlias(name, typeAlias{parameters: node.TypeParameters, target: node.TargetType.Name, scope: s, definition: node})
+}
+
+func (alias typeAlias) objectPropertySource(name string) (string, syntax.Node) {
+	declaration, known := alias.definition.(*syntax.TypeAlias)
+	if !known {
+		return "", nil
+	}
+	for owner := alias.scope; owner != nil; owner = owner.parent {
+		if owner.sourceProgram != nil {
+			if location, found := owner.sourceProgram.ObjectTypePropertyRange(declaration.TargetType.Range, name); found {
+				return owner.sourcePath, &syntax.Identifier{Base: syntax.Base{Kind: syntax.IdentifierKind, Range: location}, Name: name}
+			}
+			break
+		}
+	}
+	return "", nil
 }
 
 func (s *scope) setAlias(name string, alias typeAlias) {
@@ -192,6 +211,10 @@ func (member typeMember) unionAlternatives(seen map[aliasReference]bool) []typeM
 		return []typeMember{member}
 	}
 	member.name = unparenthesizedType(member.name)
+	if strings.HasPrefix(member.name, "keyof ") {
+		member.name = member.resolvedName(seen)
+	}
+
 	if parts := splitTypeList(member.name, '|'); len(parts) > 1 {
 		var alternatives []typeMember
 		for _, part := range parts {

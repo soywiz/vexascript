@@ -1,0 +1,13 @@
+import { render } from "preact"
+
+interface PanelStyle {
+  overflow?: "visible" | "hidden" | "clip" | "scroll" | "auto"
+}
+
+function Panel({ style: PanelStyle }) {
+  return <div style={style} />
+}
+
+function App() {
+  return <Panel style={{ overflow: "^^^" }} />
+}

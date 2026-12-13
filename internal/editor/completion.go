@@ -68,15 +68,15 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	if members, handled := w.completeMembers(d, position); handled {
 		return members
 	}
-	if trigger == "," || trigger == " " {
-		return []CompletionItem{}
-	}
 	offset := byteOffset(d.Source, position)
-	start := completionPrefixStart(d.Source, offset)
-	prefix := symbolPrefix.FindString(d.Source[start:offset])
 	if literals := w.objectCompletions(d, position, offset); literals != nil {
 		return literals
 	}
+	if trigger == "," || trigger == " " {
+		return []CompletionItem{}
+	}
+	start := completionPrefixStart(d.Source, offset)
+	prefix := symbolPrefix.FindString(d.Source[start:offset])
 	if d.Program == nil {
 		line := d.Source[byteOffset(d.Source, Position{Line: position.Line}):offset]
 		if incompleteFunctionName.MatchString(line) {

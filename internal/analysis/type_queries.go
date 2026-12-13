@@ -71,11 +71,12 @@ func (s *scope) queryValueType(name string) typeMember {
 }
 
 type typeMember struct {
-	declaration syntax.Node
-	name        string
-	scope       *scope
-	method      syntax.Node
-	shape       *typeShape
+	declaration     syntax.Node
+	declarationPath string
+	name            string
+	scope           *scope
+	method          syntax.Node
+	shape           *typeShape
 }
 
 type typeField struct {
@@ -152,13 +153,57 @@ func (r *Result) TextualType(source syntax.Node) string {
 	return r.Types[source]
 }
 
+// MemberHoverType expands source object parameters within a callable label.
+func (r *Result) MemberHoverType(member *syntax.Member) string {
+	label := r.Types[member]
+	arrow := topLevelTypeIndex(label, " => ")
+	if arrow < 0 || !strings.HasPrefix(label, "(") || !strings.HasSuffix(label[:arrow], ")") {
+		return label
+	}
+	parameters := splitTypeList(label[1:arrow-1], ',')
+	expanded := false
+	for index, parameter := range parameters {
+		colon := topLevelTypeIndex(parameter, ":")
+		if colon < 0 {
+			continue
+		}
+		shape, object := objectShape(strings.TrimSpace(parameter[colon+1:]), nil)
+		if !object || len(shape.fields) == 0 {
+			continue
+		}
+		var text strings.Builder
+		text.WriteString(parameter[:colon] + ": {\n")
+		for _, field := range shape.fields {
+			text.WriteString("  ")
+			if field.readonly {
+				text.WriteString("readonly ")
+			}
+			text.WriteString(field.name)
+			if field.optional {
+				text.WriteByte('?')
+			}
+			text.WriteString(":" + field.member.name + ";\n")
+		}
+		text.WriteByte('}')
+		parameters[index] = text.String()
+		expanded = true
+	}
+	if !expanded {
+		return label
+	}
+	return "(" + strings.Join(parameters, ", ") + ")" + label[arrow:]
+}
+
 // MemberSource returns the file and declaration behind a resolved member.
 func (r *Result) MemberSource(node *syntax.Member) (string, syntax.Node) {
-	member := r.typeMembers[node]
-	if path := member.scope.filePath(); path != "" {
-		return path, member.declaration
+	return r.typeMembers[node].source()
+}
+
+func (member typeMember) source() (string, syntax.Node) {
+	if member.declarationPath != "" {
+		return member.declarationPath, member.declaration
 	}
-	return "", nil
+	return member.scope.filePath(), member.declaration
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
@@ -229,7 +274,11 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		if alias.object != nil {
 			return alias.interfaceMember(index, origin, seen)
 		}
-		return (typeMember{name: alias.target, scope: origin}).at(index, seen)
+		field, found := (typeMember{name: alias.target, scope: origin}).at(index, seen)
+		if found && field.declaration == nil {
+			field.declarationPath, field.declaration = alias.objectPropertySource(propertyKey(index))
+		}
+		return field, found
 	}
 	if projected, found := member.classProjection(base, index, seen); found {
 		return projected, true
@@ -429,7 +478,11 @@ func objectShape(name string, origin *scope) (*typeShape, bool) {
 		return nil, false
 	}
 	shape := &typeShape{}
+	var entries []string
 	for _, field := range splitTypeList(name[1:len(name)-1], ',') {
+		entries = append(entries, splitTypeList(field, ';')...)
+	}
+	for _, field := range entries {
 		if field == "" {
 			continue
 		}

@@ -1,0 +1,7 @@
+import { createContext, render } from "preact"
+
+const CounterContext = createContext(0)
+
+function App() {
+  return <CounterContext.Pro^^^vider value={0}></CounterContext.Provider>
+}

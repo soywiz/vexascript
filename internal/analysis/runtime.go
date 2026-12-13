@@ -88,7 +88,7 @@ var standardGlobals = sync.OnceValue(func() *scope {
 		globals.names[name] = &Binding{Type: "any"}
 	}
 	globals.names["int"] = &Binding{Type: "int", Kind: "function"}
-	for _, name := range []string{"Partial", "Required", "Readonly", "Exclude", "Extract", "NonNullable", "Parameters", "ReturnType"} {
+	for _, name := range []string{"Partial", "Required", "Readonly", "Pick", "Omit", "Exclude", "Extract", "NonNullable", "Parameters", "ReturnType"} {
 		header := "type " + name + "<"
 		_, body, found := strings.Cut(vexascript.ECMAScriptDeclarations, "\n"+header)
 		if !found {

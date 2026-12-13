@@ -95,17 +95,17 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, includeString
 		seen[reference] = true
 		defer delete(seen, reference)
 		if alias.object != nil {
-			return interfaceShape(alias.object, origin, seen)
+			return interfaceShape(alias.object, origin, seen, includeStringIndex)
 		}
 		return (typeMember{name: alias.target, scope: origin}).recordShape(seen, includeStringIndex)
 	}
 	return nil, false
 }
 
-func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool) (*typeShape, bool) {
+func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool, includeStringIndex bool) (*typeShape, bool) {
 	shape := &typeShape{}
 	for _, parent := range declaration.ExtendsTypes {
-		fields, known := (typeMember{name: parent.Name, scope: origin}).record(seen)
+		fields, known := (typeMember{name: parent.Name, scope: origin}).recordShape(seen, includeStringIndex)
 		if !known {
 			return nil, false
 		}
@@ -114,7 +114,12 @@ func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[alias
 	for _, child := range declaration.Members {
 		if field, declared := interfaceField(child, origin); declared {
 			if strings.HasPrefix(field.name, "[") {
-				return nil, false
+				if !includeStringIndex {
+					return nil, false
+				}
+				if field.name != "[string]" {
+					continue
+				}
 			}
 			shape.fields = append(shape.fields, field)
 		}
@@ -187,6 +192,16 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 			}
 		}
 		member := typeMember{name: value, scope: origin}
+		if source, indices := indexedType(value); len(indices) == 1 && indices[0] == parameter {
+			if original, known := (typeMember{name: source, scope: s}).at(key, seen); known {
+				member.declarationPath, member.declaration = original.source()
+			}
+		}
+		if member.declaration == nil && sourceShape != nil {
+			if original, known := sourceShape.field(key); known {
+				member.declarationPath, member.declaration = original.member.source()
+			}
+		}
 		optional := modifier == "?" || modifier == "+?"
 		readOnlyMember := readonly
 		if sourceShape != nil {

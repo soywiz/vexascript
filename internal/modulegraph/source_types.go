@@ -58,9 +58,10 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	sources.openProgram = openProgram
 	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
+	ambient := sources.projectAmbientTypes(path)
 	return analysis.Options{
 		SourcePath: path, Imports: imports, Types: types, Extensions: sources.editorExtensionImports(path, program),
-		AmbientDeclarations: sources.projectAmbient(path), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
+		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
 		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
 	}
 }
@@ -275,6 +276,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 		result := analysis.TypeImport{
 			Declaration:       found.node,
 			SourcePath:        found.path,
+			SourceProgram:     sources.program(found.path),
 			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,
 			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),

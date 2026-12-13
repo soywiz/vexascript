@@ -10,6 +10,8 @@ type JSXProperty struct {
 	Name        string
 	Type        string
 	Declaration *syntax.Identifier
+	SourcePath  string
+	Intrinsic   bool
 }
 
 func (r *Result) collectJSXIntrinsicElements(namespace *syntax.Namespace, origin *scope) {
@@ -24,13 +26,56 @@ func (r *Result) collectJSXIntrinsicElements(namespace *syntax.Namespace, origin
 }
 
 func (r *Result) addJSXIntrinsicElements(declaration *syntax.Interface, origin *scope) {
-	if shape, known := interfaceShape(declaration, origin, make(map[aliasReference]bool)); known {
+	if shape, known := interfaceShape(declaration, origin, make(map[aliasReference]bool), false); known {
 		r.jsxIntrinsicElements = append(r.jsxIntrinsicElements, shape.fields...)
 	}
 }
 
 func (r *Result) JSXIntrinsicElements() []JSXProperty {
 	return jsxPropertyLabels(r.jsxIntrinsicElements)
+}
+
+// JSXElementDeclaration resolves the element type carried by an intrinsic tag's props.
+func (r *Result) JSXElementDeclaration(tag string) JSXProperty {
+	for _, field := range r.jsxIntrinsicElements {
+		if propertyKey(field.name) != tag {
+			continue
+		}
+		if element := jsxElementType(field.member, make(map[string]bool)); element.Declaration != nil {
+			return element
+		}
+		identifier, _ := field.member.declaration.(*syntax.Identifier)
+		return JSXProperty{Name: tag, Type: field.member.name, Declaration: identifier, SourcePath: field.member.scope.filePath()}
+	}
+	return JSXProperty{}
+}
+
+func jsxElementType(member typeMember, seen map[string]bool) JSXProperty {
+	if seen[member.name] {
+		return JSXProperty{}
+	}
+	seen[member.name] = true
+	base, arguments := typeReference(member.name)
+	for _, argument := range arguments {
+		if element := jsxElementType(typeMember{name: argument, scope: member.scope}, seen); element.Declaration != nil {
+			return element
+		}
+	}
+	if strings.HasSuffix(base, "Element") {
+		for scope := member.scope; scope != nil; scope = scope.parent {
+			if alias, known := scope.aliasAt(base); known && alias.object != nil {
+				return JSXProperty{Name: base, Type: base, Declaration: alias.object.Name, SourcePath: alias.scope.filePath(), Intrinsic: true}
+			}
+		}
+		if class, origin := member.scope.classType(base); class != nil {
+			return JSXProperty{Name: base, Type: base, Declaration: class.Name,
+				SourcePath: origin.ambientDeclarationScope(class).filePath(), Intrinsic: true}
+		}
+	}
+	if expanded := member.scope.resolveType(member.name); expanded != member.name && expanded != "object" {
+		return jsxElementType(typeMember{name: expanded, scope: member.scope}, seen)
+	}
+	return JSXProperty{}
 }
 
 func (r *Result) JSXAttributes(element *syntax.JSX) ([]JSXProperty, bool) {
@@ -132,6 +177,20 @@ func jsxBindingKey(field *syntax.BindingItem) syntax.Node {
 
 // JSXAttributeDeclaration identifies the bound key in a local component's props.
 func (r *Result) JSXAttributeDeclaration(element *syntax.JSX, name string) JSXProperty {
+	if element.Reference == nil {
+		if shape, known := r.jsxAttributeShape(element, nil); known {
+			if field, found := shape.field(name); found {
+				declaration, _ := field.member.declaration.(*syntax.Identifier)
+				label := field.member.boundName(make(map[typeMember]string))
+				if field.optional && !allowsMissingJSXProperty(field.member) {
+					label += " | undefined"
+				}
+				return JSXProperty{Name: name, Type: optionalTypeLabel(label), Declaration: declaration,
+					SourcePath: field.member.scope.filePath(), Intrinsic: true}
+			}
+		}
+		return JSXProperty{}
+	}
 	parameters, origin := r.localJSXParameters(element)
 	if len(parameters) == 0 {
 		return JSXProperty{}
@@ -173,7 +232,11 @@ func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
 		}
 		actual := "boolean"
 		if value != nil {
-			actual = r.expressionInContext(value, origin, false, expected)
+			contextual := expected
+			if _, object := value.(*syntax.Object); object {
+				contextual.name = assertedNonNullType(contextual.name)
+			}
+			actual = r.expressionInContext(value, origin, false, contextual)
 		}
 		if !check {
 			continue

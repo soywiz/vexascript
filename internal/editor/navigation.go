@@ -45,8 +45,21 @@ func (d *Document) Hover(p Position) *Hover {
 			return markdownHover("parameter "+parameter.Name+": "+valueType, "", location)
 		}
 	}
+	if property, location := d.intrinsicJSXTagAt(p); property.Declaration != nil {
+		kind := "let "
+		if property.Intrinsic {
+			kind = "class "
+		}
+		return markdownHover(kind+property.Name+": "+property.Type, "", location)
+	}
 	if property, location := d.jsxAttributeAt(p); property.Declaration != nil {
+		if property.Intrinsic {
+			return markdownHover("let "+property.Name+": "+property.Type, "", location)
+		}
 		return markdownHover("parameter "+property.Name+": "+property.Type, "", location)
+	}
+	if hover, _ := d.contextualObjectProperty(p); hover != nil {
+		return hover
 	}
 	if declaration, name := d.annotationAt(p); declaration != nil {
 		return markdownHover(annotationLabel(declaration), "", LSPRange(name))
@@ -112,6 +125,13 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 	if doc.Analysis == nil {
 		return nil
 	}
+	if opening, closing, found := doc.openingJSXReference(pos); found {
+		if hover := w.Hover(doc, opening); hover != nil {
+			hover.Range = closing
+			return hover
+		}
+		return nil
+	}
 	var result *Hover
 	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
 		if result != nil || !LSPRange(node).contains(pos) {
@@ -144,7 +164,7 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 					if signature != nil {
 						label := signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
 						result = markdownHover(label, readDocumentation(signature.Comments), LSPRange(name))
-					} else if value := doc.Analysis.Types[member]; value != "" && value != "unknown" {
+					} else if value := doc.Analysis.MemberHoverType(member); value != "" && value != "unknown" {
 						result = markdownHover(name.Name+": "+value, "", LSPRange(name))
 					}
 				}

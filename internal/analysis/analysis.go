@@ -24,6 +24,7 @@ type Options struct {
 	Extensions          []Extension
 	Types               map[string]TypeImport
 	AmbientDeclarations []syntax.Node
+	AmbientOrigins      map[syntax.Node]string
 	DOMLibrary          bool
 	JSXIntrinsicTypes   []TypeImport
 	TrackScopes         bool
@@ -135,6 +136,8 @@ type scope struct {
 	enclosingMethod        *syntax.Method
 	declaredTypeParameters []*syntax.TypeParameter
 	annotations            map[string]*syntax.AnnotationStatement
+	ambientOrigins         map[syntax.Node]string
+	sourceProgram          *syntax.Program
 }
 
 func (s *scope) child() *scope {
@@ -213,6 +216,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	}
 	if len(options.AmbientDeclarations) > 0 {
 		globals.namedInterfaces = true
+		globals.ambientOrigins = options.AmbientOrigins
 		result.statements(options.AmbientDeclarations, globals)
 		result.Issues = nil
 		clear(result.Bindings)
@@ -223,6 +227,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	file := globals.child()
 	file.global = true
 	file.sourcePath = options.SourcePath
+	file.sourceProgram = program
 	if options.TrackScopes {
 		result.importedExtensions = options.Extensions
 		result.importTypeUses = make(map[*Binding]bool)

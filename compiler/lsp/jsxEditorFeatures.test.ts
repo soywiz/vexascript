@@ -1,4 +1,5 @@
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
+import { readParitySource } from "../test/parityProtocol";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 import dedent from "compiler/utils/dedent";
 import { parseSource } from "compiler/pipeline/parse";
@@ -14,90 +15,11 @@ async function createPreactJsxSession(source: string) {
   const preactPath = join(packageDir, "index.d.ts");
   const domPath = join(root, "dom.d.ts");
   const consumerPath = join(root, "consumer.vx");
-  const preactSource = dedent`
-    export namespace JSXInternal {
-      export type TargetedEvent<
-        Target extends EventTarget = EventTarget,
-        TypedEvent extends Event = Event
-      > = Omit<TypedEvent, "currentTarget"> & {
-        readonly currentTarget: Target
-      }
-      export interface RefObject<T> {
-        current: T | null
-      }
-      export type RefCallback<T> = (instance: T | null) => void | (() => void)
-      export type Ref<T> = RefObject<T> | RefCallback<T> | null
-      export type EventHandler<E> = {
-        bivarianceHack(event: E): void
-      }["bivarianceHack"]
-      export type MouseEventHandler<Target extends EventTarget> = EventHandler<TargetedEvent<Target>>
-      export interface DOMAttributes<Target extends EventTarget> {
-        onClick?: MouseEventHandler<Target> | undefined
-        onSubmit?: EventHandler<TargetedEvent<Target>> | undefined
-      }
-      export interface ButtonHTMLAttributes<Target extends EventTarget> extends DOMAttributes<Target> {}
-      export interface MathMathMLAttributes<Target extends EventTarget> {
-        display?: Signalish<"block" | "inline" | undefined>
-      }
-      export type Signalish<T> = T
-      export type DOMCSSProperties = {
-        [key in keyof Omit<CSSStyleDeclaration, "item">]?: string | number | null | undefined
-      }
-      export type AllCSSProperties = {
-        [key: string]: string | number | null | undefined
-      }
-      export interface CSSProperties extends AllCSSProperties, DOMCSSProperties {
-        cssText?: string | null
-      }
-      export interface HTMLAttributes<Target extends EventTarget> extends DOMAttributes<Target> {
-        onAbort?: (() => void)
-        ref?: Ref<Target> | undefined
-        style?: CSSProperties
-      }
-      export interface IntrinsicElements {
-        button: ButtonHTMLAttributes<HTMLButtonElement>
-        div: HTMLAttributes<HTMLDivElement>
-        form: HTMLAttributes<HTMLFormElement>
-        header: HTMLAttributes<HTMLElement>
-        h1: HTMLAttributes<HTMLElement>
-      }
-    }
-
-    export interface Context<T> {
-      Provider: (props: { value: T; children?: unknown }) => unknown
-    }
-
-    export function createContext<T>(defaultValue: T): Context<T>
-    export function render(value: unknown, parent: Element): void
-  `;
-  const domSource = dedent`
-    interface EventTarget {}
-    interface Event {
-      preventDefault(): void
-    }
-    interface DOMStringMap {
-      [name: string]: string | undefined
-    }
-    interface Element extends EventTarget {}
-    interface HTMLElement extends Element {
-      dataset: DOMStringMap
-    }
-    interface HTMLFormElement extends HTMLElement {}
-    interface HTMLButtonElement extends HTMLElement {
-      click(): void
-      disabled: boolean
-    }
-    interface HTMLDivElement extends HTMLElement {}
-    interface CSSStyleDeclaration {
-      color: string
-      display: string
-      gap: string
-      overflow: string
-    }
-  `;
+  const preactSource = await readParitySource("jsx-editor/packages/preact/index.d.ts");
+  const domSource = await readParitySource("jsx-editor/packages/@types/audit-dom/index.d.ts");
 
   await mkdir(packageDir, { recursive: true });
-  await writeFile(join(packageDir, "package.json"), JSON.stringify({ name: "preact", types: "index.d.ts" }), "utf8");
+  await writeFile(join(packageDir, "package.json"), await readParitySource("jsx-editor/packages/preact/package.json"), "utf8");
   await writeFile(preactPath, preactSource, "utf8");
   await writeFile(domPath, domSource, "utf8");
   await writeFile(consumerPath, source, "utf8");
@@ -190,13 +112,7 @@ describe("JSX editor features", () => {
   });
 
   it("provides hover and definitions for intrinsic tags and attributes", async () => {
-    const tagCursor = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <but^^^ton onClick={event => event.currentTarget}>Add</button>
-      }
-    `);
+    const tagCursor = sourceWithCursor(await readParitySource("jsx-editor/intrinsic-tag.input"));
     const tagSetup = await createPreactJsxSession(tagCursor.source);
     const tagHover = await resolveHoverWithLocalFallback({
       ...tagSetup.context,
@@ -262,15 +178,7 @@ describe("JSX editor features", () => {
   });
 
   it("uses the opening component reference for hover and definition on closing JSX tags", async () => {
-    const openingCursor = sourceWithCursor(dedent`
-      import { createContext, render } from "preact"
-
-      const CounterContext = createContext(0)
-
-      function App() {
-        return <CounterContext.Pro^^^vider value={0}></CounterContext.Provider>
-      }
-    `);
+    const openingCursor = sourceWithCursor(await readParitySource("jsx-editor/component-opening.input"));
     const openingSetup = await createPreactJsxSession(openingCursor.source);
     const openingHover = await resolveHoverWithLocalFallback({
       ...openingSetup.context,
@@ -460,14 +368,7 @@ describe("JSX editor features", () => {
   });
 
   it("completes contextual style properties inside JSX object literals", async () => {
-    const cursor = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        const count = 1
-        return <div onAbort={} style={{ display: "flex", gap: "20px",^^^ }} />
-      }
-    `);
+    const cursor = sourceWithCursor(await readParitySource("jsx-editor/style-properties.input"));
     const setup = await createPreactJsxSession(cursor.source);
     expect(setup.session.analysis?.getIssues()).toEqual([]);
     expect(setup.session.analysis?.getJsxAttributeExpectedTypeAt(cursor.line, cursor.character)).not.toBe(null);
@@ -536,13 +437,7 @@ describe("JSX editor features", () => {
   });
 
   it("provides type-driven hover and definitions for mapped contextual style properties", async () => {
-    const cursor = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <div style={{ over^^^flow: "hidden", gap: "20px" }} />
-      }
-    `);
+    const cursor = sourceWithCursor(await readParitySource("jsx-editor/mapped-style.input"));
     const setup = await createPreactJsxSession(cursor.source);
     const objectLiteral = [...(setup.session.analysis?.getExpressionTypes().keys() ?? [])].find(
       (node) => node instanceof ObjectLiteral
@@ -576,13 +471,7 @@ describe("JSX editor features", () => {
   });
 
   it("does not invent values for open JSX style property types", async () => {
-    const cursor = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <div style={{ display: "^^^" }} />
-      }
-    `);
+    const cursor = sourceWithCursor(await readParitySource("jsx-editor/style-open-type.input"));
     const setup = await createPreactJsxSession(cursor.source);
     const items = await createCompletionItemsForPosition(
       setup.session.ast!,
@@ -597,21 +486,7 @@ describe("JSX editor features", () => {
   });
 
   it("derives JSX style value completion from declared literal types", async () => {
-    const cursor = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      interface PanelStyle {
-        overflow?: "visible" | "hidden" | "clip" | "scroll" | "auto"
-      }
-
-      function Panel({ style: PanelStyle }) {
-        return <div style={style} />
-      }
-
-      function App() {
-        return <Panel style={{ overflow: "^^^" }} />
-      }
-    `);
+    const cursor = sourceWithCursor(await readParitySource("jsx-editor/style-closed-union.input"));
     const setup = await createPreactJsxSession(cursor.source);
     const items = await createCompletionItemsForPosition(
       setup.session.ast!,

@@ -47,8 +47,23 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	if parameter, _ := doc.documentationParameterAt(pos); parameter != nil {
 		return &Location{doc.URI, LSPRange(parameter)}
 	}
-	if property, _ := doc.jsxAttributeAt(pos); property.Declaration != nil {
+	if opening, _, found := doc.openingJSXReference(pos); found {
+		pos = opening
+	}
+	if property, _ := doc.intrinsicJSXTagAt(pos); property.Declaration != nil {
+		if property.SourcePath != "" {
+			return &Location{URI(property.SourcePath), LSPRange(property.Declaration)}
+		}
 		return &Location{doc.URI, LSPRange(property.Declaration)}
+	}
+	if property, _ := doc.jsxAttributeAt(pos); property.Declaration != nil {
+		if property.SourcePath != "" {
+			return &Location{URI(property.SourcePath), LSPRange(property.Declaration)}
+		}
+		return &Location{doc.URI, LSPRange(property.Declaration)}
+	}
+	if _, target := doc.contextualObjectProperty(pos); target != nil {
+		return target
 	}
 	if declaration, _ := doc.annotationAt(pos); declaration != nil {
 		return &Location{doc.URI, LSPRange(declaration.Name)}

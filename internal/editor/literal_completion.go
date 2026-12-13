@@ -171,3 +171,35 @@ func objectCompletionKey(node syntax.Node) string {
 		return ""
 	}
 }
+
+func (d *Document) contextualObjectProperty(position Position) (*Hover, *Location) {
+	if d.Analysis == nil {
+		return nil, nil
+	}
+	var hover *Hover
+	var target *Location
+	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
+		if hover != nil || !LSPRange(node).contains(position) {
+			return false
+		}
+		if object, ok := node.(*syntax.Object); ok {
+			for _, property := range object.Properties {
+				entry, ok := property.(*syntax.ObjectEntry)
+				if !ok || entry.Computed || !LSPRange(entry.Key).contains(position) {
+					continue
+				}
+				name := objectCompletionKey(entry.Key)
+				label, source, declaration := d.Analysis.ContextualProperty(object, name)
+				if label != "" {
+					hover = markdownHover(name+": "+label, "", LSPRange(entry.Key))
+				}
+				if source != "" && declaration != nil {
+					target = &Location{URI(source), LSPRange(declaration)}
+				}
+				return false
+			}
+		}
+		return true
+	}, nil)
+	return hover, target
+}

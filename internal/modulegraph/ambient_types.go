@@ -177,13 +177,23 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 				declarations.addModule(name, namespace.Body.Body)
 				for _, member := range namespace.Body.Body {
 					declarations.origins[member] = file
-					declarations.globals = append(declarations.globals, globalStatements(member)...)
+					declarations.addGlobals(file, globalStatements(member))
 				}
 			} else if global := globalStatements(statement); global != nil {
-				declarations.globals = append(declarations.globals, global...)
+				declarations.addGlobals(file, global)
 			} else if _, imported := statement.(*syntax.Import); !imported {
-				declarations.globals = append(declarations.globals, statement)
+				declarations.addGlobals(file, []syntax.Node{statement})
 			}
+		}
+	}
+}
+
+func (declarations *ambientDeclarations) addGlobals(file string, statements []syntax.Node) {
+	declarations.globals = append(declarations.globals, statements...)
+	for _, statement := range statements {
+		declarations.origins[statement] = file
+		if exported, ok := statement.(*syntax.Export); ok && exported.Declaration != nil {
+			declarations.origins[exported.Declaration] = file
 		}
 	}
 }

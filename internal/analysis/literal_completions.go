@@ -3,6 +3,7 @@ package analysis
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -88,11 +89,18 @@ func (r *Result) ObjectCompletionFields(object *syntax.Object) ([]ObjectCompleti
 		}
 	}
 	shape, known := expected.record(make(map[aliasReference]bool))
+	var indexed bool
 	if !known {
-		return nil, true
+		shape, indexed = expected.recordShape(make(map[aliasReference]bool), true)
+		if !indexed {
+			return nil, true
+		}
 	}
 	fields := make([]ObjectCompletionField, 0, len(shape.fields))
 	for _, field := range shape.fields {
+		if strings.HasPrefix(field.name, "[") {
+			continue
+		}
 		valueType := field.member.resolvedName(make(map[aliasReference]bool))
 		if field.member.method != nil {
 			valueType = fieldContractMember(field).label()
@@ -102,8 +110,27 @@ func (r *Result) ObjectCompletionFields(object *syntax.Object) ([]ObjectCompleti
 		}
 		fields = append(fields, ObjectCompletionField{propertyKey(field.name), valueType})
 	}
-	if !renderOptional && !strings.HasPrefix(expected.name, "{") {
+	if indexed || !renderOptional && !strings.HasPrefix(expected.name, "{") {
 		slices.SortStableFunc(fields, func(a, b ObjectCompletionField) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	return fields, true
+}
+
+// ContextualProperty resolves an object-literal key in its expected type.
+func (r *Result) ContextualProperty(object *syntax.Object, name string) (string, string, syntax.Node) {
+	expected := r.objectTypes[object]
+	if expected.scope == nil {
+		return "", "", nil
+	}
+	if shape, known := expected.recordShape(make(map[aliasReference]bool), true); known {
+		if field, exists := shape.field(name); exists {
+			path, declaration := field.member.source()
+			return field.member.resolvedName(make(map[aliasReference]bool)), path, declaration
+		}
+	}
+	if field, found := expected.at(strconv.Quote(name), make(map[aliasReference]bool)); found {
+		path, declaration := field.source()
+		return field.resolvedName(make(map[aliasReference]bool)), path, declaration
+	}
+	return "", "", nil
 }

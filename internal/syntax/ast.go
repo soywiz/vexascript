@@ -215,6 +215,35 @@ func (p *Program) IdentifierRange(span lexer.Range, name string) (lexer.Range, b
 	return lexer.Range{}, false
 }
 
+// ObjectTypePropertyRange locates an unambiguous property in a type annotation.
+func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
+	var location lexer.Range
+	found := false
+	start := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	})
+	for index := start; index+1 < len(p.tokens); index++ {
+		token := p.tokens[index]
+		if token.Range.Start.Offset >= span.End.Offset {
+			break
+		}
+		if token.Kind != lexer.Identifier || token.Value.String() != name {
+			continue
+		}
+		next := index + 1
+		if p.tokens[next].Value.String() == "?" && next+1 < len(p.tokens) {
+			next++
+		}
+		if p.tokens[next].Value.String() == ":" && p.tokens[next].Range.Start.Offset < span.End.Offset {
+			if found {
+				return lexer.Range{}, false
+			}
+			location, found = token.Range, true
+		}
+	}
+	return location, found
+}
+
 type Identifier struct {
 	Base
 	Name string `json:"name"`

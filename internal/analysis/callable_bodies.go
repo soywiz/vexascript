@@ -7,11 +7,16 @@ import (
 )
 
 type callableContext struct {
-	parameters        []string
+	parameters        []contextualParameter
 	result            string
 	receiver          string
 	callable          bool
 	unknownParameters bool
+}
+
+type contextualParameter struct {
+	valueType string
+	member    typeMember
 }
 
 func (r *Result) variableInitializer(node syntax.Node, annotation *syntax.Identifier, origin *scope) string {
@@ -34,7 +39,59 @@ func callableContextFor(expected typeMember) callableContext {
 	if result == "unknown" || result == "any" {
 		result = ""
 	}
-	return callableContext{parameters: parameters, result: result, receiver: receiver, callable: callable, unknownParameters: expected.name == "unknown"}
+	context := callableContext{result: result, receiver: receiver, callable: callable, unknownParameters: expected.name == "unknown"}
+	if len(parameters) == 0 {
+		return context
+	}
+	context.parameters = make([]contextualParameter, len(parameters))
+	for index, parameter := range parameters {
+		context.parameters[index].valueType = contextualParameterType(parameter)
+	}
+	if declared, origin := expected.callableParameters(make(map[aliasReference]bool)); len(declared) == len(parameters) {
+		for index, parameter := range declared {
+			annotation := contextualParameterType(parameter)
+			context.parameters[index].member = origin.scopedArgument(annotation, make(map[aliasReference]bool))
+		}
+	}
+	return context
+}
+
+func contextualParameterType(parameter string) string {
+	if colon := topLevelTypeIndex(parameter, ":"); colon >= 0 {
+		return strings.TrimSpace(parameter[colon+1:])
+	}
+	return parameter
+}
+
+// callableParameters follows aliases and indexed method types without erasing
+// the declaration scopes behind contextual parameter types.
+func (member typeMember) callableParameters(seen map[aliasReference]bool) ([]string, *scope) {
+	member.name = assertedNonNullType(member.name)
+	_, function := splitReceiverFunctionType(member.name)
+	if parameters, _, known := functionTypeParts(function); known {
+		return parameters, member.scope
+	}
+	if indexed, known := member.scope.indexedTypeMember(member.name, seen); known && indexed != member {
+		return indexed.callableParameters(seen)
+	}
+	base, arguments := typeReference(member.name)
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		alias, known := owner.aliasAt(base)
+		if !known || alias.object != nil {
+			continue
+		}
+		origin, valid := alias.specialize(member.scope, arguments, seen)
+		if !valid {
+			continue
+		}
+		reference := alias.reference(origin)
+		if reference.active(seen) {
+			return nil, nil
+		}
+		seen[reference] = true
+		return (typeMember{name: alias.target, scope: origin}).callableParameters(seen)
+	}
+	return nil, nil
 }
 
 func (context callableContext) bindParameters(r *Result, local *scope, parameters []*syntax.Parameter) {
@@ -49,10 +106,10 @@ func (context callableContext) bindParameters(r *Result, local *scope, parameter
 			continue
 		}
 		expected := context.parameters[index]
-		if split := topLevelTypeIndex(expected, ":"); split >= 0 {
-			expected = strings.TrimSpace(expected[split+1:])
+		r.bindPattern(parameter.Name, parameter, local, "parameter", expected.valueType)
+		if identifier, ok := parameter.Name.(*syntax.Identifier); ok {
+			r.Bindings[identifier].member = expected.member
 		}
-		r.bindPattern(parameter.Name, parameter, local, "parameter", expected)
 	}
 }
 

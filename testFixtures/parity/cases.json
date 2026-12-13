@@ -1118,6 +1118,13 @@
   {"name": "sync-run", "args": ["run", "sync.input.vx"]},
   {"name": "go-outside-sync", "args": ["build", "go-outside-sync.input.vx", "--out", "sync.js"], "setup": ["go-outside-sync.input.vx"], "exitCode": 1},
   {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"},
+  {"name": "lsp-jsx-editor-corpus", "args": ["lsp", "--stdio"], "input": "lsp-jsx-editor-corpus.input", "protocol": "lsp", "setup": [
+    {"source":"jsx-editor/tsconfig.json","destination":"tsconfig.json"},
+    {"source":"jsx-editor/packages/preact/package.json","destination":"node_modules/preact/package.json"},
+    {"source":"jsx-editor/packages/preact/index.d.ts","destination":"node_modules/preact/index.d.ts"},
+    {"source":"jsx-editor/packages/@types/audit-dom/package.json","destination":"node_modules/@types/audit-dom/package.json"},
+    {"source":"jsx-editor/packages/@types/audit-dom/index.d.ts","destination":"node_modules/@types/audit-dom/index.d.ts"}
+  ]},
   {"name": "lsp-extension-precedence", "args": ["lsp", "--stdio"], "input": "lsp-extension-precedence.input", "protocol": "lsp", "setup": [
     {"source":"extension-precedence/packages/shapes-pkg/package.json","destination":"imported-property/node_modules/shapes-pkg/package.json"},
     {"source":"extension-precedence/packages/shapes-pkg/index.d.ts","destination":"imported-property/node_modules/shapes-pkg/index.d.ts"},
