@@ -84,19 +84,82 @@ function importHasRuntimeBindings(statement: ImportStatement): boolean {
   return statement.specifiers.some((specifier) => specifier.typeOnly !== true);
 }
 
+interface ProjectReexport {
+  statement: ExportStatement;
+  targetPath: string;
+}
+
+interface ProjectExport {
+  type: AnalysisType | undefined;
+  typeAlias: AnalysisType | undefined;
+  sourcePath: string;
+  sourceName: string;
+}
+
+function projectExportType(
+  filePath: string,
+  name: string,
+  analyses: ReadonlyMap<string, Analysis | null>,
+  parsedModules: ReadonlyMap<string, ParseArtifacts | null>,
+  reexports: ReadonlyMap<string, readonly ProjectReexport[]>,
+  visited: Set<string> = new Set()
+): ProjectExport | undefined {
+  const key = JSON.stringify([filePath, name]);
+  if (visited.has(key)) return undefined;
+  visited.add(key);
+  try {
+    const analysis = analyses.get(filePath);
+    const localType = (localName: string): ProjectExport | undefined => {
+      const type = analysis?.getTopLevelSymbolType(localName);
+      const typeAlias = analysis?.getTopLevelTypeAlias(localName);
+      return type || typeAlias ? { type, typeAlias, sourcePath: filePath, sourceName: localName } : undefined;
+    };
+    for (const statement of parsedModules.get(filePath)?.ast?.body ?? []) {
+      if (!(statement instanceof ExportStatement) || statement.from) continue;
+      const alias = statement.specifiers?.find((specifier) => specifier.exported.name === name);
+      if (alias) return localType((alias.local ?? alias.exported).name);
+      if (statement.declaration && !statement.isDefault) {
+        const local = statement.declaration;
+        if (declarationName(statement) === name || local instanceof VarStatement &&
+          local.declarations?.some((declaration) => bindingIdentifiers(declaration.name).some((identifier) => identifier.name === name))) {
+          return localType(name);
+        }
+      }
+    }
+    const exports = reexports.get(filePath) ?? [];
+    for (const { statement, targetPath } of exports) {
+      const specifier = statement.specifiers?.find((item) => item.exported.name === name);
+      if (specifier) {
+        return projectExportType(targetPath, (specifier.local ?? specifier.exported).name, analyses, parsedModules, reexports, visited);
+      }
+    }
+    let matched: ProjectExport | undefined;
+    for (const { statement, targetPath } of exports) {
+      if (!statement.exportAll || statement.namespaceExport || name === "default") continue;
+      const exported = projectExportType(targetPath, name, analyses, parsedModules, reexports, visited);
+      if (!exported) continue;
+      if (matched && (matched.sourcePath !== exported.sourcePath || matched.sourceName !== exported.sourceName)) {
+        return undefined;
+      }
+      matched = exported;
+    }
+    return matched ?? localType(name);
+  } finally {
+    visited.delete(key);
+  }
+}
+
 function addImportedProjectTypes(
   importedSymbols: Map<string, ImportedSymbolResolution>,
   statement: ImportStatement,
-  analysis: Analysis
+  resolveExport: (name: string) => Pick<ProjectExport, "type" | "typeAlias"> | undefined
 ): void {
   for (const specifier of statement.specifiers) {
-    const name = specifier.imported.name;
-    const type = analysis.getTopLevelSymbolType(name);
-    const typeAlias = analysis.getTopLevelTypeAlias(name);
-    if (type || typeAlias) {
+    const imported = resolveExport(specifier.imported.name);
+    if (imported?.type || imported?.typeAlias) {
       const resolution = getImportedSymbolResolution(importedSymbols, (specifier.local ?? specifier.imported).name);
-      if (type) resolution.type = type;
-      if (typeAlias) resolution.typeAlias = typeAlias;
+      if (imported.type) resolution.type = imported.type;
+      if (imported.typeAlias) resolution.typeAlias = imported.typeAlias;
     }
   }
 }
@@ -746,7 +809,10 @@ export async function bundleModuleGraph(
         }
         const dependencyAnalysis = analysisByPath.get(targetPath);
         if (dependencyAnalysis) {
-          addImportedProjectTypes(importedSymbols, statement, dependencyAnalysis);
+          addImportedProjectTypes(importedSymbols, statement, (name) => ({
+            type: dependencyAnalysis.getTopLevelSymbolType(name),
+            typeAlias: dependencyAnalysis.getTopLevelTypeAlias(name)
+          }));
         }
       }
     }
@@ -922,6 +988,7 @@ export async function bundleModuleGraphAsModules(
 
   const emittedByPath = new Map<string, string>();
   const analysisByPath = new Map<string, Analysis | null>();
+  const reexportsByPath = new Map<string, readonly ProjectReexport[]>();
   const localTypeContextByPath = new Map<string, ModuleTypeContext>();
   const pendingTypeContextConsumersByPath = new Map<string, ModuleTypeContext[]>();
   const sourceByPath = new Map<string, string>();
@@ -1099,14 +1166,15 @@ export async function bundleModuleGraphAsModules(
         if (!reusableTypeContext) {
           const importedNames = new Set(statement.specifiers.map((specifier) => specifier.imported.name));
           await addDependencyTypes(targetPath, importedNames);
-          const dependencyAnalysis = analysisByPath.get(targetPath);
-          if (dependencyAnalysis) {
-            addImportedProjectTypes(importedSymbols, statement, dependencyAnalysis);
-          }
+          addImportedProjectTypes(importedSymbols, statement, (name) =>
+            projectExportType(targetPath, name, analysisByPath, parsedByPath, reexportsByPath)
+          );
         }
       }
       if (options.typeCheck !== false) {
-        for (const { statement, targetPath } of await localReexportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
+        const reexports = await localReexportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl);
+        if (reexports.length > 0) reexportsByPath.set(filePath, reexports);
+        for (const { statement, targetPath } of reexports) {
           if (!globalSourceFileSet.has(targetPath) || ((initializeGlobalModules || assumeGlobals) && !statement.typeOnly)) {
             await visit(targetPath);
           }

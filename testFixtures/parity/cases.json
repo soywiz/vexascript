@@ -714,6 +714,18 @@
   {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
   {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},
   {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},
+  {"name": "project-reexports-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "project-reexports/bundle.expected", "files": {"checked.mjs": "project-reexports/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "project-reexports/run.expected"}, "setup": [
+    {"source": "project-reexports/main.vx", "destination": "main.vx"},
+    {"source": "project-reexports/model.ts", "destination": "model.ts"},
+    {"source": "project-reexports/first.ts", "destination": "first.ts"},
+    {"source": "project-reexports/second.ts", "destination": "second.ts"}
+  ]},
+  {"name": "project-reexports-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "project-reexports/invalid.expected", "setup": [
+    {"source": "project-reexports/invalid.vx", "destination": "invalid.vx"},
+    {"source": "project-reexports/model.ts", "destination": "model.ts"},
+    {"source": "project-reexports/first.ts", "destination": "first.ts"},
+    {"source": "project-reexports/second.ts", "destination": "second.ts"}
+  ]},
   {"name": "project-imports-bundle", "args": ["bundle", "project-imports/src/main.vx", "--platform", "node", "--out", "project.mjs"], "setup": ["project-imports"], "files": {"project.mjs": "project-imports-bundle.output.expected"}, "execute": {"file": "project.mjs", "expected": "project-imports-bundle.run.expected"}},
   {"name": "project-imports-error", "args": ["bundle", "project-imports/src/invalid.vx", "--platform", "node", "--out", "project.mjs"], "setup": ["project-imports"], "exitCode": 1},
   {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},

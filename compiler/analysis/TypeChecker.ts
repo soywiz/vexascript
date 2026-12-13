@@ -11844,7 +11844,11 @@ export class TypeChecker {
       const typeAlias = this.typeAliasForResolution(parsed.baseName, node);
       const hasKnownNamedType = this.knownNamedTypeExists(parsed.baseName)
         && this.isNameVisibleFromExternalDeclarations(parsed.baseName, node);
-      if ((symbol && (symbol.kind === "class" || symbol.kind === "variable")) || hasKnownNamedType) {
+      const reexportedAliasType = !typeAlias && resolvedTypeArguments.length === 0 &&
+        !this.nonExternalNamedTypeNames.has(parsed.baseName) && this.importedBindingNames.has(parsed.baseName)
+        ? this.importedSymbols.get(parsed.baseName)?.typeAlias
+        : undefined;
+      if ((symbol && (symbol.kind === "class" || symbol.kind === "variable")) || hasKnownNamedType || reexportedAliasType) {
         if (captureResolution && node instanceof Identifier && !this.externalDeclarationNodes.has(node)) {
           if (symbol) {
             this.identifierResolutions.push(new IdentifierResolution(node as Identifier, symbol));
@@ -11879,7 +11883,7 @@ export class TypeChecker {
               ? namedType(parsed.baseName, resolvedTypeArguments)
               : this.resolveTypeAliasTarget(typeAlias, resolvedTypeArguments, scope));
         } else {
-          resolvedBase = namedType(parsed.baseName, resolvedTypeArguments);
+          resolvedBase = reexportedAliasType ?? namedType(parsed.baseName, resolvedTypeArguments);
         }
       } else {
         const unknownTypeRange = this.rangeWithinNodeText(node, parsed.baseName);

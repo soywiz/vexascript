@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:13 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'count' of type 'number'
+3 acceptCount(currentItem().name)
+              ~~~~~~~~~~~
+@WORK@/invalid.vx:3:13 - error MYL2000: Nested type mismatch: expression 'currentItem ... name' is 'string' but expected 'number'
+3 acceptCount(currentItem().name)
+              ~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx
