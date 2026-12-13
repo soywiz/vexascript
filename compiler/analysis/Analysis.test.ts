@@ -670,13 +670,8 @@ describe("Analysis", () => {
     ).toContain("Type 'number' is not assignable to type '-1 | 1'");
   });
 
-  it("contextually preserves string literal unions in conditional call arguments", () => {
-    const source = dedent`
-      fun makePlatform(material: "grass" | "snow" = "grass"): void {}
-      fun build(material: "grass" | "ice"): void {
-        makePlatform(material === "ice" ? "snow" : "grass")
-      }
-    `;
+  it("contextually preserves string literal unions in conditional call arguments", async () => {
+    const source = await readSemanticFixtureSource("contextually-preserves-conditional-literal-call-arguments");
 
     expect(new Analysis(parseFile(tokenizeReader(source))).getIssues()).toEqual([]);
   });

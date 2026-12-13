@@ -121,17 +121,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("infers object literal shapes and validates named-type members structurally", () => {
-    const source = dedent`
-      class Pair(val x: int, val y: int)
-      fun sum(pair: Pair): int {
-        return pair.x + pair.y
-      }
-      fun demo() {
-        let pair: Pair = { x: 1i, y: 2i }
-        return sum({ x: 3i, y: 4i })
-      }
-    `;
+  it("infers object literal shapes and validates named-type members structurally", async () => {
+    const source = await readSemanticFixtureSource("allows-object-literals-to-match-class-structures");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -299,17 +290,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Type 'T' is not assignable"))).toBe(false);
   });
 
-  it("allows empty and unknown[] arrays to be assigned to typed arrays", () => {
-    const source = dedent`
-      fun demo() {
-        const a: int[] = []
-        const b: string[] = []
-        let c: int[]
-        c = []
-        const u: unknown[] = []
-        const d: int[] = u
-      }
-    `;
+  it("allows empty and unknown[] arrays to be assigned to typed arrays", async () => {
+    const source = await readSemanticFixtureSource("allows-empty-and-unknown-arrays-in-typed-assignments");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -477,27 +459,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("resolves common TypeScript utility aliases beyond Partial and Pick", () => {
-    const source = dedent`
-      type WithoutNulls = NonNullable<string | null | undefined>
-      type LoadingState = Exclude<"idle" | "loading" | "done", "idle">
-      type FinalState = Extract<"idle" | "loading" | "done", "done" | "error">
-      type Labels = Record<"title" | "subtitle", string>
-      type Config = Readonly<{ theme: string, retries: int }>
-      type Settled = Awaited<Promise<Promise<string>>>
-      type Fn = (name: string, count: int) => boolean
-      type FnReturn = ReturnType<Fn>
-      type FnParameters = Parameters<Fn>
-
-      let withoutNulls: WithoutNulls = "Ada"
-      let loading: LoadingState = "loading"
-      let final: FinalState = "done"
-      let labels: Labels = { title: "Hello", subtitle: "World" }
-      let config: Config = { theme: "light", retries: 3i }
-      let settled: Settled = "ok"
-      let fnReturn: FnReturn = true
-      let fnParameters: FnParameters = ["Ada", 1i]
-    `;
+  it("resolves common TypeScript utility aliases beyond Partial and Pick", async () => {
+    const source = await readSemanticFixtureSource("resolves-standard-conditional-utility-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -571,17 +534,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves readonly array and tuple shorthand types", () => {
-    const source = dedent`
-      type ReadonlyNames = readonly string[]
-      type ReadonlyPair = readonly [name: string, count: int]
-      type First<T extends ReadonlyArray<unknown>> = T[number]
-
-      let names: ReadonlyNames = ["Ada", "Grace"]
-      let pair: ReadonlyPair = ["Ada", 1i]
-      let arrayLike: ReadonlyArray<string> = names
-      let firstName: First<ReadonlyNames> = "Ada"
-    `;
+  it("resolves readonly array and tuple shorthand types", async () => {
+    const source = await readSemanticFixtureSource("resolves-readonly-array-compatibility");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2210,11 +2164,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("accepts arrays as ArrayLike values", () => {
-    const source = dedent`
-      declare function nearest(values: ArrayLike<number>, target: number): int
-      const result: int = nearest([1, 3, 5], 4)
-    `;
+  it("accepts arrays as ArrayLike values", async () => {
+    const source = await readSemanticFixtureSource("accepts-arrays-as-array-like-arguments");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);

@@ -1,0 +1,8 @@
+type ReadonlyNames = readonly string[]
+type ReadonlyPair = readonly [name: string, count: int]
+type First<T extends ReadonlyArray<unknown>> = T[number]
+
+let names: ReadonlyNames = ["Ada", "Grace"]
+let pair: ReadonlyPair = ["Ada", 1i]
+let arrayLike: ReadonlyArray<string> = names
+let firstName: First<ReadonlyNames> = "Ada"

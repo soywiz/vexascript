@@ -1,0 +1,99 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "valid.vx";
+  const __dirname = ".";
+  class Pair {
+  constructor(x, y) { this.x = x; this.y = y; }
+  }
+  function sum(pair) {
+  return pair.x + pair.y;
+  }
+  function useIndex(values) {
+  return values[0];
+  }
+  function label(material) {
+  return material;
+  }
+  const total = sum({x: 2, y: 3});
+  const raw = [];
+  const typed = raw;
+  const names = ["Ada"];
+  const withoutNulls = "found";
+  const loading = "loading";
+  const settled = "ready";
+  console.log(total, typed.length, names[0], withoutNulls, loading, settled, useIndex([4]), label(true ? "grass" : "snow"));
+  exports.Pair = Pair;
+  exports.sum = sum;
+  exports.useIndex = useIndex;
+  exports.label = label;
+  exports.total = total;
+  exports.raw = raw;
+  exports.typed = typed;
+  exports.names = names;
+  exports.withoutNulls = withoutNulls;
+  exports.loading = loading;
+  exports.settled = settled;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_Pair = __vexaEntry["Pair"];
+const __vexa_export_sum = __vexaEntry["sum"];
+const __vexa_export_useIndex = __vexaEntry["useIndex"];
+const __vexa_export_label = __vexaEntry["label"];
+const __vexa_export_total = __vexaEntry["total"];
+const __vexa_export_raw = __vexaEntry["raw"];
+const __vexa_export_typed = __vexaEntry["typed"];
+const __vexa_export_names = __vexaEntry["names"];
+const __vexa_export_withoutNulls = __vexaEntry["withoutNulls"];
+const __vexa_export_loading = __vexaEntry["loading"];
+const __vexa_export_settled = __vexaEntry["settled"];
+export { __vexa_export_Pair as Pair, __vexa_export_sum as sum, __vexa_export_useIndex as useIndex, __vexa_export_label as label, __vexa_export_total as total, __vexa_export_raw as raw, __vexa_export_typed as typed, __vexa_export_names as names, __vexa_export_withoutNulls as withoutNulls, __vexa_export_loading as loading, __vexa_export_settled as settled };

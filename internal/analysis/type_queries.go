@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -403,6 +404,23 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 	}
 	positive, negative := branches[:separator], branches[separator+len(" : "):]
 	source := s.scopedArgument(left, seen)
+	if _, named := s.typeParameter(left); named {
+		if branches := source.unionAlternatives(seen); len(branches) > 1 {
+			var names []string
+			for _, member := range branches {
+				local := s.child()
+				local.arguments = map[string]typeMember{left: member}
+				result, _ := local.conditionalType(name, seen)
+				if result != "never" && !slices.Contains(names, result) {
+					names = append(names, result)
+				}
+			}
+			if len(names) == 0 {
+				return "never", true
+			}
+			return strings.Join(names, " | "), true
+		}
+	}
 	if variable, inferred := strings.CutPrefix(constraint, "(infer "); inferred {
 		if variable, array := strings.CutSuffix(variable, ")[]"); array && typeIdentifier(variable) {
 			if element, _, array := arrayType(source.resolvedName(seen)); array {
@@ -446,21 +464,26 @@ func conditionalInference(source, constraint string) map[string]string {
 	if arrow < 0 {
 		return nil
 	}
-	name, inferred := strings.CutPrefix(constraint[arrow+4:], "infer ")
 	parameters := constraint[:arrow]
-	if !inferred || !typeIdentifier(name) || !strings.HasPrefix(parameters, "(...") {
+	if !strings.HasPrefix(parameters, "(...") {
 		return nil
 	}
 	_, parameterType, annotated := strings.Cut(parameters, ":")
 	parameterType = strings.TrimSpace(strings.TrimSuffix(parameterType, ")"))
-	if !annotated || parameterType != "any" && parameterType != "any[]" {
-		return nil
-	}
 	result := topLevelTypeIndex(source, " => ")
-	if result < 0 {
+	if !annotated || result < 0 {
 		return nil
 	}
-	return map[string]string{name: source[result+4:]}
+	if name, inferred := strings.CutPrefix(parameterType, "infer "); inferred && typeIdentifier(name) {
+		if args := source[:result]; strings.HasPrefix(args, "(") && strings.HasSuffix(args, ")") {
+			return map[string]string{name: "[" + args[1:len(args)-1] + "]"}
+		}
+	}
+	if name, inferred := strings.CutPrefix(constraint[arrow+4:], "infer "); inferred && typeIdentifier(name) &&
+		(parameterType == "any" || parameterType == "any[]") {
+		return map[string]string{name: source[result+4:]}
+	}
+	return nil
 }
 
 type typeComparison struct {

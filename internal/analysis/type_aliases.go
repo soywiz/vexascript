@@ -225,6 +225,14 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 			for index, part := range parts {
 				parts[index] = s.resolveAlias(part, seen)
 			}
+			if operator == '&' && len(parts) == 2 {
+				if parts[0] == "{}" {
+					return nonNullableType(parts[1])
+				}
+				if parts[1] == "{}" {
+					return nonNullableType(parts[0])
+				}
+			}
 			return strings.Join(parts, " "+string(operator)+" ")
 		}
 	}
@@ -267,11 +275,13 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return (typeMember{scope: s, shape: shape}).resolvedName(seen)
 	}
 	base, args := typeReference(name)
+	localAlias := false
 	for current := s; current != nil; current = current.parent {
 		alias, exists := current.aliasAt(base)
 		if !exists {
 			continue
 		}
+		localAlias = true
 		origin, valid := alias.specialize(s, args, seen)
 		if !valid {
 			continue
@@ -288,6 +298,11 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		delete(seen, reference)
 		return resolved
 	}
+	if !localAlias && len(args) == 1 && base == "Awaited" {
+		if class, _ := s.classType(base); class == nil {
+			return awaitedUtilityType(s.resolveAlias(args[0], seen))
+		}
+	}
 	if len(args) > 0 {
 		for i, argument := range args {
 			args[i] = s.resolveAlias(argument, seen)
@@ -295,6 +310,36 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return base + "<" + strings.Join(args, ", ") + ">"
 	}
 	return s.substituteArguments(name, seen)
+}
+
+func awaitedUtilityType(name string) string {
+	if members := splitTypeList(name, '|'); len(members) > 1 {
+		for i, member := range members {
+			members[i] = awaitedUtilityType(member)
+		}
+		return strings.Join(members, " | ")
+	}
+	base, arguments := typeReference(name)
+	if len(arguments) == 1 && (base == "Promise" || base == "PromiseLike") {
+		return awaitedUtilityType(arguments[0])
+	}
+	return name
+}
+
+func nonNullableType(name string) string {
+	if name == "unknown" {
+		return "{}"
+	}
+	var retained []string
+	for _, member := range splitTypeList(strings.TrimSuffix(name, "?"), '|') {
+		if member != "null" && member != "undefined" && member != "void" {
+			retained = append(retained, member)
+		}
+	}
+	if len(retained) == 0 {
+		return "never"
+	}
+	return strings.Join(retained, " | ")
 }
 
 func typeReference(name string) (string, []string) {

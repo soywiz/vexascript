@@ -194,6 +194,10 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	if from == to || from == "never" {
 		return true
 	}
+	if conditional, ok := expression.(*syntax.Conditional); ok && dependsOnLiteral(to) {
+		return r.expressionAssignableGuarded(conditional.Consequent, r.Types[conditional.Consequent], to, source, target, records) &&
+			r.expressionAssignableGuarded(conditional.Alternate, r.Types[conditional.Alternate], to, source, target, records)
+	}
 	if strings.ContainsRune(from, '|') {
 		if sources := splitTypeList(from, '|'); len(sources) > 1 {
 			for _, member := range sources {
@@ -246,6 +250,19 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			}
 		}
 	}
+	if element, readonly, array := r.assignmentArrayType(from, source, false); array {
+		if expected, targetReadonly, targetArray := r.assignmentArrayType(to, target, true); targetArray && (!readonly || targetReadonly) &&
+			(element == "unknown" || r.expressionAssignableGuarded(nil, element, expected, source, target, records)) {
+			return true
+		}
+	}
+	if from == "object" {
+		if classShape, found := r.classAssignmentShape(to, target); found {
+			if member := r.typeMembers[expression]; member.shape != nil {
+				return r.assignableObjectFields(member.shape, classShape, records)
+			}
+		}
+	}
 	targetMember := typeMember{name: to, scope: target}
 	if record, known := recordTypeOf(targetMember); known {
 		if conditional, ok := expression.(*syntax.Conditional); ok {
@@ -290,7 +307,7 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	}
 	if array, ok := expression.(*syntax.Array); ok {
 		expected, tuple := tupleElements(to)
-		elementType, _, homogeneous := arrayType(to)
+		elementType, _, homogeneous := r.assignmentArrayType(to, target, true)
 		if !homogeneous && (!tuple || len(array.Elements) != len(expected)) {
 			return false
 		}
@@ -305,6 +322,64 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		return true
 	}
 	return false
+}
+
+func (r *Result) assignmentArrayType(name string, origin *scope, target bool) (string, bool, bool) {
+	if element, readonly, array := arrayType(name); array {
+		return element, readonly, true
+	}
+	base, arguments := typeReference(name)
+	if len(arguments) != 1 || r.Interface(base) != nil {
+		return "", false, false
+	}
+	if class, _ := origin.classType(base); class != nil {
+		return "", false, false
+	}
+	switch base {
+	case "Array":
+		return arguments[0], false, true
+	case "ReadonlyArray":
+		return arguments[0], true, true
+	case "ArrayLike":
+		return arguments[0], true, target
+	}
+	return "", false, false
+}
+
+func (r *Result) classAssignmentShape(name string, origin *scope) (*typeShape, bool) {
+	class, declaredIn := origin.classType(name)
+	if class == nil || class.ExtendsType != nil || len(class.ImplementsTypes) != 0 || len(class.Delegates) != 0 || len(class.TypeParameters) != 0 {
+		return nil, false
+	}
+	shape := &typeShape{}
+	for _, parameter := range class.PrimaryParameters {
+		if parameter.DeclarationKind == "" {
+			continue
+		}
+		if parameter.AccessModifier == "private" || parameter.AccessModifier == "protected" {
+			return nil, false
+		}
+		member := typeMember{name: typeName(parameter.TypeAnnotation, "any"), scope: declaredIn}
+		shape.fields = append(shape.fields, typeField{name: parameter.Name.Name, member: member})
+	}
+	for _, node := range class.Members {
+		switch declaration := node.(type) {
+		case *syntax.Field:
+			if declaration.Static {
+				continue
+			}
+			if declaration.AccessModifier == "private" || declaration.AccessModifier == "protected" {
+				return nil, false
+			}
+			member := typeMember{name: typeName(declaration.TypeAnnotation, "any"), scope: declaredIn}
+			shape.fields = append(shape.fields, typeField{name: declaration.Name.Name, member: member, optional: declaration.Optional})
+		case *syntax.Method:
+			if !declaration.Static && declaration.Name.Name != "constructor" {
+				return nil, false
+			}
+		}
+	}
+	return shape, true
 }
 
 func (r *Result) assignableObjectFields(source, target *typeShape, records map[recordComparison]bool) bool {

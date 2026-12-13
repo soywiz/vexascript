@@ -318,6 +318,9 @@
   {"name": "class-member-access-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-member-access/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "structural-assignments-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "structural-assignments/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "structural-assignments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "structural-assignments-bundle.run.expected"}},
   {"name": "generic-constraints-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constraints/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},

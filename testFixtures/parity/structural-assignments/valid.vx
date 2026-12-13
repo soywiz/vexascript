@@ -1,0 +1,12 @@
+class Pair(val x: int, val y: int)
+fun sum(pair: Pair): int => pair.x + pair.y
+fun useIndex(values: ArrayLike<number>): number => values[0]
+fun label(material: "grass" | "snow"): string => material
+val total = sum({ x: 2i, y: 3i })
+val raw: unknown[] = []
+val typed: int[] = raw
+val names: ReadonlyArray<string> = ["Ada"]
+val withoutNulls: NonNullable<string | null | undefined> = "found"
+val loading: Exclude<"idle" | "loading" | "done", "idle"> = "loading"
+val settled: Awaited<Promise<Promise<string>>> = "ready"
+console.log(total, typed.length, names[0], withoutNulls, loading, settled, useIndex([4]), label(true ? "grass" : "snow"))
