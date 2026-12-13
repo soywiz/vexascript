@@ -189,3 +189,5 @@ The shared MCP error transcript verifies request handling for invalid argument c
 LSP and MCP resolve references and rename edits for named imports from local VexaScript files. The LSP uses the live text of open documents when available. The MCP fixture applies a rename across two files and verifies the returned edit and both resulting files.
 
 On-type formatting handles indentation after a newline or closing brace and inserts a closing JSX tag when appropriate. The shared LSP transcript exercises both the standard request for an open document and the custom request with supplied text.
+
+The shared MCP transcript compares 22 requests and the files modified by rename. Both language servers validate proposed rename identifiers, and both navigate to members declared in transitive packages through re-exports and inferred property types.

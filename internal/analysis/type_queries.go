@@ -62,10 +62,11 @@ func (s *scope) queryValueType(name string) typeMember {
 }
 
 type typeMember struct {
-	name   string
-	scope  *scope
-	method syntax.Node
-	shape  *typeShape
+	declaration syntax.Node
+	name        string
+	scope       *scope
+	method      syntax.Node
+	shape       *typeShape
 }
 
 type typeField struct {
@@ -140,6 +141,17 @@ func (r *Result) TextualType(source syntax.Node) string {
 		return member.name
 	}
 	return r.Types[source]
+}
+
+// MemberSource returns the file and declaration behind a resolved member.
+func (r *Result) MemberSource(node *syntax.Member) (string, syntax.Node) {
+	member := r.typeMembers[node]
+	for origin := member.scope; origin != nil; origin = origin.parent {
+		if origin.sourcePath != "" {
+			return origin.sourcePath, member.declaration
+		}
+	}
+	return "", nil
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
@@ -272,13 +284,13 @@ func interfaceField(child syntax.Node, origin *scope) (typeField, bool) {
 	case *syntax.InterfaceProperty:
 		return typeField{
 			name: property.Name.Name, optional: property.Optional,
-			member: typeMember{name: property.TypeAnnotation.Name, scope: origin},
+			member: typeMember{declaration: property.Name, name: property.TypeAnnotation.Name, scope: origin},
 		}, true
 	case *syntax.InterfaceMethod:
 		if !property.Computed {
 			return typeField{
 				name: property.Name.Name, optional: property.Optional,
-				member: typeMember{name: "function", scope: origin, method: property},
+				member: typeMember{declaration: property.Name, name: "function", scope: origin, method: property},
 			}, true
 		}
 	}

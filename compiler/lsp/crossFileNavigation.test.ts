@@ -551,23 +551,11 @@ describe("cross-file navigation", () => {
     const typingsPath = join(packageDir, "index.d.ts");
     const schemasPath = join(root, "schemas.vx");
     const mainPath = join(root, "main.vx");
-    const typingsSource = dedent`
-      export interface Schema {
-        parse(value: string): string;
-      }
-      export type PublicSchema = Schema;
-      export declare const PublicUserSchema: PublicSchema;
-    `;
-    const schemasSource = dedent`
-      import { PublicUserSchema } from "schema-lib"
-      export { PublicUserSchema }
-    `;
-    const marked = sourceWithCursor(dedent`
-      import { PublicUserSchema } from "./schemas.vx"
-      PublicUserSchema.pa^^^rse("value")
-    `);
+    const typingsSource = await readParitySource("navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/index.d.ts");
+    const schemasSource = await readParitySource("navigation-corpus/projects/re-exported-schema-member/schemas.vx");
+    const marked = sourceWithCursor(await readParitySource("navigation-corpus/projects/re-exported-schema-member/main.vx.input"));
     await mkdir(packageDir, { recursive: true });
-    await writeFile(join(packageDir, "package.json"), JSON.stringify({ types: "index.d.ts" }), "utf8");
+    await writeFile(join(packageDir, "package.json"), await readParitySource("navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/package.json"), "utf8");
     await writeFile(typingsPath, typingsSource, "utf8");
     await writeFile(schemasPath, schemasSource, "utf8");
     await writeFile(mainPath, marked.source, "utf8");
@@ -625,32 +613,22 @@ describe("cross-file navigation", () => {
     const packageFile = join(packageDirectory, "index.d.ts");
     const stateFile = join(root, "state.vx");
     const consumerFile = join(root, "consumer.vx");
-    const marked = sourceWithCursor(dedent`
-      import { visible } from "./state.vx"
-
-      const count = visible.va^^^lue.length
-    `);
+    const marked = sourceWithCursor(await readParitySource("navigation-corpus/projects/transitive-inferred-property/consumer.vx.input"));
 
     await mkdir(packageDirectory, { recursive: true });
     await writeFile(
       join(packageDirectory, "package.json"),
-      JSON.stringify({ name: "signals-like", types: "./index.d.ts" }),
+      await readParitySource("navigation-corpus/projects/transitive-inferred-property/packages/signals-like/package.json"),
       "utf8"
     );
     await writeFile(
       packageFile,
-      dedent`
-        export interface ReadonlyBox<T> {
-          readonly value: T;
-        }
-
-        export function computed<T>(compute: () => T): ReadonlyBox<T>;
-      `,
+      await readParitySource("navigation-corpus/projects/transitive-inferred-property/packages/signals-like/index.d.ts"),
       "utf8"
     );
     await writeFile(
       stateFile,
-      'import { computed } from "signals-like"\nexport const visible = computed(() => ["Ada"])\n',
+      await readParitySource("navigation-corpus/projects/transitive-inferred-property/state.vx"),
       "utf8"
     );
     await writeFile(consumerFile, marked.source, "utf8");

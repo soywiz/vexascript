@@ -46,9 +46,17 @@ func Serve(in io.Reader, out io.Writer, root string) error {
 		if line == "" {
 			continue
 		}
-		var req jsonrpc.Request
-		if err := json.Unmarshal([]byte(line), &req); err != nil {
+		var message struct {
+			jsonrpc.Request
+			Method *string `json:"method"`
+		}
+		if err := json.Unmarshal([]byte(line), &message); err != nil {
 			return err
+		}
+		req := message.Request
+		req.Method = "<missing>"
+		if message.Method != nil {
+			req.Method = *message.Method
 		}
 		if req.Notification() {
 			continue
@@ -86,11 +94,7 @@ func handle(req jsonrpc.Request, root string) jsonrpc.Response {
 		}
 		return req.Reply(textResult{[]content{{"text", string(payload)}}})
 	default:
-		method := req.Method
-		if method == "" {
-			method = "<missing>"
-		}
-		return req.Fail(-32601, "Method not found: "+method)
+		return req.Fail(-32601, "Method not found: "+req.Method)
 	}
 }
 
@@ -180,9 +184,9 @@ func rename(workspace editor.Workspace, doc *editor.Document, p editor.Position,
 		return nil, err
 	}
 	result := struct {
-		Edit         *editor.WorkspaceEdit `json:"edit"`
+		Edit         *orderedWorkspaceEdit `json:"edit"`
 		ChangedFiles []string              `json:"changedFiles,omitempty"`
-	}{Edit: edit}
+	}{Edit: (*orderedWorkspaceEdit)(edit)}
 	if edit != nil && option(args, "apply", false) {
 		result.ChangedFiles, err = applyWorkspaceEdit(edit)
 		if err != nil {

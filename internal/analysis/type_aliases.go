@@ -9,6 +9,8 @@ import (
 // TypeImport describes an imported declaration and its original lexical context.
 type TypeImport struct {
 	Declaration       syntax.Node
+	ValueDeclaration  *syntax.Variable
+	SourcePath        string
 	AmbientSignatures []*syntax.Function
 	Siblings          []syntax.Node
 	PackageDependency bool
@@ -59,6 +61,7 @@ func (s *scope) importedType(name string) TypeImport {
 
 func (s *scope) importScope(item TypeImport) *scope {
 	origin := s.parent.child()
+	origin.sourcePath = item.SourcePath
 	origin.lookupImport = item.Lookup
 	origin.packageDependency = item.PackageDependency
 	origin.lookupValue = item.LookupValueType

@@ -1,0 +1,3 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"error":{"code":-32603,"message":"Request textDocument/rename failed with message: Invalid identifier \"1?\""}}
+{"id":3,"result":null}

@@ -5,9 +5,37 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/editor"
+	"github.com/soywiz/vexascript/internal/jsonrpc"
 )
+
+type orderedWorkspaceEdit editor.WorkspaceEdit
+
+// MarshalJSON keeps declaration and reference order in the MCP text response.
+func (edit orderedWorkspaceEdit) MarshalJSON() ([]byte, error) {
+	var contents strings.Builder
+	contents.WriteString(`{"changes":{`)
+	for index, uri := range edit.Order {
+		if index > 0 {
+			contents.WriteByte(',')
+		}
+		key, err := jsonrpc.Encode(uri, "")
+		if err != nil {
+			return nil, err
+		}
+		edits, err := jsonrpc.Encode(edit.Changes[uri], "")
+		if err != nil {
+			return nil, err
+		}
+		contents.Write(key)
+		contents.WriteByte(':')
+		contents.Write(edits)
+	}
+	contents.WriteString("}}")
+	return []byte(contents.String()), nil
+}
 
 type fileEdit struct {
 	path     string

@@ -385,6 +385,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 					}
 				}
 			}
+			if !found && !node.TypeOnly && !specifier.TypeOnly {
+				if item := s.importedType(name.Name); item.ValueDeclaration != nil && item.ValueDeclaration.TypeAnnotation != nil {
+					origin := s.importScope(item)
+					imported.member = typeMember{name: item.ValueDeclaration.TypeAnnotation.Name, scope: origin}
+					valueType = origin.resolveType(imported.member.name)
+				}
+			}
 			binding := r.bind(s, name, node, kind, valueType)
 			binding.member = imported.member
 			if len(imported.Overloads) > 0 {

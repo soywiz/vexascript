@@ -148,6 +148,10 @@ func (w Workspace) namespaceMemberDefinition(path string, doc *Document, positio
 		if !ok || !LSPRange(name).contains(position) {
 			return true
 		}
+		if file, definition := doc.Analysis.MemberSource(member); definition != nil && URI(file) != doc.URI {
+			target = &Location{URI(file), LSPRange(definition)}
+			return false
+		}
 		receiver, properties := jsonMemberReceiver(member)
 		if receiver == nil {
 			return true

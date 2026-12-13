@@ -1,3 +1,5 @@
+import { Identifier, VarStatement } from "compiler/ast/ast";
+import { parseSource } from "compiler/pipeline/parse";
 import { isDomRuntimeNode } from "compiler/runtime/domDeclarations";
 import { isEcmaScriptRuntimeNode, isVexaScriptRuntimeNode } from "compiler/runtime/ecmascriptDeclarations";
 import type { PrepareRenameResult, WorkspaceEdit } from "vscode-languageserver/node.js";
@@ -80,6 +82,13 @@ export async function resolveRenameAcrossFiles(
   context: ResolveContext,
   newName: string
 ): Promise<WorkspaceEdit | null> {
+  const parsed = parseSource(`let ${newName} = 0`);
+  const declaration = parsed.ast?.body[0];
+  if (parsed.parserIssues.length > 0 || parsed.ast?.body.length !== 1 ||
+      !(declaration instanceof VarStatement) || !(declaration.name instanceof Identifier) ||
+      declaration.name.name !== newName) {
+    throw new Error(`Invalid identifier ${JSON.stringify(newName)}`);
+  }
   const symbol = await resolveCanonicalSymbol(context);
   if (isNonRenameableSymbol(context, symbol)) {
     return null;

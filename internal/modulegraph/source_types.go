@@ -232,7 +232,7 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 }
 
 func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration) {
-	if declared := sources.typeImport(found); declared.Declaration != nil || declared.Namespace != nil {
+	if declared := sources.typeImport(found); declared.Declaration != nil || declared.ValueDeclaration != nil || declared.Namespace != nil {
 		types[name] = declared
 	}
 }
@@ -259,7 +259,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})
 	}
 	switch found.node.(type) {
-	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class:
+	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class, *syntax.Variable:
 		siblings, cached := sources.siblings[found.program]
 		if !cached {
 			siblings = sourceTypeDeclarations(found.program)
@@ -267,6 +267,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 		}
 		result := analysis.TypeImport{
 			Declaration:       found.node,
+			SourcePath:        found.path,
 			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,
 			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
@@ -286,6 +287,9 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			LookupValueType: func(name string) analysis.ImportedType {
 				return sources.valueTypes(found.path, found.program).lookup(name)
 			},
+		}
+		if value, ok := found.node.(*syntax.Variable); ok {
+			result.Declaration, result.ValueDeclaration = nil, value
 		}
 		if found.namespaceBody != nil {
 			namespace := sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})

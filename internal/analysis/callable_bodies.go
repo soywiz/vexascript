@@ -106,7 +106,11 @@ func (r *Result) arrowBody(node *syntax.Arrow, origin *scope, context callableCo
 				r.checkReturnValue(node.Body, node.Body, value, returnContract{declared: result, value: expected, async: local.control.async})
 			}
 		} else {
-			result = callableResult(r.returnValueType(node.Body, value), local.control.async, false)
+			inferred := value
+			if _, array := node.Body.(*syntax.Array); !array {
+				inferred = r.returnValueType(node.Body, value)
+			}
+			result = callableResult(inferred, local.control.async, false)
 		}
 	}
 	parameters := make([]*syntax.Parameter, len(node.Parameters))

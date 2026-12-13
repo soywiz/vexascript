@@ -37,6 +37,7 @@
   {"name": "bundle", "args": ["bundle", "program.input.vx", "--platform", "node", "--out", "program.mjs"], "setup": ["program.input.vx"], "files": {"program.mjs": "bundle.expected"}, "expected": "bundle.log.expected"},
   {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
   {"name": "mcp", "args": ["mcp", "--root", "."], "input": "mcp.input", "setup": ["program.input.vx"], "files": {"program.input.vx": "renamed.expected"}},
+  {"name": "mcp-contract", "args": ["mcp"], "input": "mcp-contract.input", "setup": [{"source": "mcp-contract/one/main.vx", "destination": "one/main.vx"}, {"source": "mcp-contract/one/shape.vx", "destination": "one/shape.vx"}, {"source": "mcp-contract/two/extern.vx", "destination": "two/extern.vx"}], "files": {"one/main.vx": "mcp-contract/main.vx.expected", "one/shape.vx": "mcp-contract/shape.vx.expected", "two/extern.vx": "mcp-contract/extern.vx.expected"}},
   {"name": "mcp-errors", "args": ["mcp"], "input": "mcp-errors.input"},
   {"name": "mcp-project", "args": ["mcp", "--root", "."], "input": "mcp-project.input", "setup": [
     {"source": "workspace-references/definition.vx", "destination": "project/definition.vx"},
@@ -70,6 +71,7 @@
     {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
   ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
+  {"name": "lsp-invalid-rename", "args": ["lsp", "--stdio"], "input": "lsp-invalid-rename.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
   {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
@@ -93,6 +95,14 @@
     {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/index.d.ts", "destination": "ambient-namespace-definition/node_modules/@types/node/index.d.ts"},
     {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/package.json", "destination": "ambient-namespace-definition/node_modules/@types/node/package.json"},
     {"source": "navigation-corpus/projects/ambient-namespace-definition/tsconfig.json", "destination": "ambient-namespace-definition/tsconfig.json"}
+  ]},
+  {"name": "lsp-transitive-package-members", "args": ["lsp", "--stdio"], "input": "lsp-transitive-package-members.input", "protocol": "lsp", "setup": [
+    {"source": "navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/index.d.ts", "destination": "re-exported-schema-member/node_modules/schema-lib/index.d.ts"},
+    {"source": "navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/package.json", "destination": "re-exported-schema-member/node_modules/schema-lib/package.json"},
+    {"source": "navigation-corpus/projects/re-exported-schema-member/schemas.vx", "destination": "re-exported-schema-member/schemas.vx"},
+    {"source": "navigation-corpus/projects/transitive-inferred-property/packages/signals-like/index.d.ts", "destination": "transitive-inferred-property/node_modules/signals-like/index.d.ts"},
+    {"source": "navigation-corpus/projects/transitive-inferred-property/packages/signals-like/package.json", "destination": "transitive-inferred-property/node_modules/signals-like/package.json"},
+    {"source": "navigation-corpus/projects/transitive-inferred-property/state.vx", "destination": "transitive-inferred-property/state.vx"}
   ]},
   {"name": "lsp-asset-navigation", "args": ["lsp", "--stdio"], "input": "lsp-asset-navigation.input", "protocol": "lsp", "setup": [
     {"source": "navigation-corpus/projects/json-hover/data.json", "destination": "json-hover/data.json"},

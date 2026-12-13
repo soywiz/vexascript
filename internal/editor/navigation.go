@@ -58,6 +58,11 @@ func (d *Document) Hover(p Position) *Hover {
 		}
 		return d.expressionHover(p)
 	}
+	if current, ok := FilePath(d.URI); ok && binding.Kind == "field" {
+		if source := binding.SourcePath(); source != "" && source != current {
+			return d.expressionHover(p)
+		}
+	}
 	kind := binding.Kind
 	if kind == "const" && binding.Declaration == binding.Name {
 		kind = "let"
@@ -118,6 +123,8 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 					switch declaration := binding.Declaration.(type) {
 					case *syntax.Method:
 						result = markdownHover(doc.methodHoverLabel(declaration, binding.Type), readDocumentation(declaration.Comments), LSPRange(name))
+					case *syntax.PrimaryParameter:
+						result = markdownHover(name.Name+": "+binding.Type, "", LSPRange(name))
 					case *syntax.Field:
 						owner := doc
 						if target := w.memberReferenceTarget(doc, binding); target.doc != nil {

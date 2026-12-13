@@ -1,0 +1,24 @@
+{"id": 1, "method": "initialize"}
+{"id": 2, "method": "tools/list"}
+{"id": 3, "method": ""}
+{"id": 4}
+{"id": 5, "method": null}
+{"id": 6, "method": "tools/call", "params": "bad"}
+{"id": 7, "method": "tools/call", "params": {"name": 123}}
+{"id": 8, "method": "tools/call", "params": {"name": ""}}
+{"id": 9, "method": "tools/call", "params": {"name": "vexa_workspace_symbols", "arguments": {"root": "one", "query": "point"}}}
+{"id": 10, "method": "tools/call", "params": {"name": "vexa_workspace_symbols", "arguments": {"root": "two", "query": ""}}}
+{"id": 11, "method": "tools/call", "params": {"name": "vexa_document_symbols", "arguments": {"file": "one/shape.vx"}}}
+{"id": 12, "method": "tools/call", "params": {"name": "vexa_definition", "arguments": {"file": "one/main.vx", "line": 2, "character": 2}}}
+{"id": 13, "method": "tools/call", "params": {"name": "vexa_references", "arguments": {"root": "one", "file": "one/main.vx", "line": 2, "character": 2}}}
+{"id": 14, "method": "tools/call", "params": {"name": "vexa_references", "arguments": {"root": "one", "file": "one/main.vx", "line": 2, "character": 2, "includeDeclaration": false}}}
+{"id": 15, "method": "tools/call", "params": {"name": "vexa_rename", "arguments": {"root": "one", "file": "one/main.vx", "line": 2, "character": 2, "newName": "value", "apply": true}}}
+{"id": 16, "method": "tools/call", "params": {"name": "vexa_hover", "arguments": {"root": "one", "file": "one/main.vx", "line": 2, "character": 2}}}
+{"id": 17, "method": "tools/call", "params": {"name": "vexa_definition", "arguments": {"file": "not-found.vx", "line": 0, "character": 0}}}
+{"id": 18, "method": "tools/call", "params": {"name": "vexa_rename", "arguments": {"file": "one/main.vx", "line": 2, "character": 2, "newName": "1?", "apply": false}}}
+{"id": 19, "method": "tools/call", "params": {"name": "vexa_rename", "arguments": {"file": "one/main.vx", "line": 1, "character": 6, "newName": "   ", "apply": false}}}
+{"id": 20, "method": "tools/call", "params": {"name": "vexa_hover", "arguments": {"file": "one/main.vx", "line": -1, "character": 0}}}
+{"id": 21, "method": "tools/call", "params": {"name": "vexa_hover", "arguments": {"file": "one/main.vx", "line": 27, "character": 9}}}
+{"id": "stringid", "method": "tools/call", "params": {"name": "vexa_hover", "arguments": {"file": "one/main.vx", "line": 1.0, "character": 6.0}}}
+{"id": null, "method": "tools/list"}
+{"method": "tools/list"}

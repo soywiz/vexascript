@@ -419,7 +419,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/rename":
 		edit, err := s.workspace().Rename(doc, params.Position, params.NewName)
 		if err != nil {
-			return request.Fail(-32602, err.Error())
+			return request.Fail(-32603, "Request textDocument/rename failed with message: "+err.Error())
 		}
 		return request.Reply(edit)
 	default:
