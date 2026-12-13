@@ -24,6 +24,10 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 	var globalCode, globalExports []string
 	if !graph.AssumeGlobals {
 		for _, module := range graph.GlobalModules {
+			if module.GlobalSpecifier != "" {
+				globalCode = append(globalCode, "await __vexaImport("+quoted(module.GlobalSpecifier)+");")
+				continue
+			}
 			code, names, err := moduleCode(module, options, true, true)
 			if err != nil {
 				return "", err
@@ -214,6 +218,9 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 			exported = append(exported, name)
 		}
 		body = append(body, destination+name+" = "+implicitValues[index]+";")
+	}
+	if module.GlobalSpecifier != "" {
+		body = append(body, "Object.assign(globalThis, exports);")
 	}
 	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
 		body = append([]string{declaration}, body...)

@@ -30,6 +30,7 @@ type Module struct {
 	Dependencies       []Dependency
 	Assets             map[*syntax.Import]Asset
 	ImportedExtensions map[string][]analysis.Extension
+	GlobalSpecifier    string
 }
 
 type Asset struct {
@@ -77,7 +78,11 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	globalOptions := project.ResolveGlobalSymbols(root)
 	graph.AssumeGlobals = globalOptions.Assume
 	globalPrograms := newDeclarationSources()
+	globalByPath := make(map[string]*Module)
 	for _, path := range globalOptions.SourceFiles() {
+		if path == entry {
+			continue
+		}
 		var program *syntax.Program
 		if graph.AssumeGlobals {
 			program = globalPrograms.program(path)
@@ -89,7 +94,11 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			}
 		}
 		if program != nil {
-			graph.GlobalModules = append(graph.GlobalModules, &Module{Path: path, Program: program, Static: true})
+			module := &Module{Path: path, Program: program, Static: true}
+			graph.GlobalModules = append(graph.GlobalModules, module)
+			if !graph.AssumeGlobals && path != entry {
+				globalByPath[moduleIdentity(path)] = module
+			}
 		}
 	}
 	staticModules, err := prepareStaticModules(entry, paths, readProgram)
@@ -113,7 +122,12 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		if id == "" {
 			id = nextModuleID()
 		}
-		module := &Module{Path: path, ID: id, Static: staticModules[key]}
+		module := globalByPath[key]
+		if module != nil {
+			module.ID = id
+		} else {
+			module = &Module{Path: path, ID: id, Static: staticModules[key]}
+		}
 		var err error
 		switch strings.ToLower(filepath.Ext(path)) {
 		case ".js", ".cjs", ".mjs":
@@ -174,6 +188,34 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 				}
 			}
 			module.Dependencies = append(module.Dependencies, dependency)
+		}
+		if id == "__vexa_entry__" && !graph.AssumeGlobals {
+			for _, global := range graph.GlobalModules {
+				if global.Path == path {
+					continue
+				}
+				if global.ID == "" && len(global.imports(jsxRuntime)) > 0 {
+					if _, err := visit(global.Path, ""); err != nil {
+						return nil, err
+					}
+				}
+				if global.ID == "" {
+					continue
+				}
+				specifier, err := filepath.Rel(filepath.Dir(path), global.Path)
+				if err != nil {
+					return nil, err
+				}
+				specifier = filepath.ToSlash(specifier)
+				if !strings.HasPrefix(specifier, ".") {
+					specifier = "./" + specifier
+				}
+				global.GlobalSpecifier = specifier
+				if !seenSpecifiers[specifier] {
+					seenSpecifiers[specifier] = true
+					module.Dependencies = append(module.Dependencies, Dependency{Specifier: specifier, Module: global})
+				}
+			}
 		}
 		graph.Modules = append(graph.Modules, module)
 		return module, nil
@@ -332,17 +374,23 @@ func (g *Graph) CompiledModules() []*Module {
 	if g.AssumeGlobals || len(g.GlobalModules) == 0 {
 		return g.Modules
 	}
-	return slices.Concat(g.GlobalModules, g.Modules)
+	var inlineGlobals []*Module
+	for _, module := range g.GlobalModules {
+		if module.ID == "" {
+			inlineGlobals = append(inlineGlobals, module)
+		}
+	}
+	return slices.Concat(inlineGlobals, g.Modules)
 }
 
 func (g *Graph) Analyze(checkTypes bool) {
 	sources := newDeclarationSources()
 	globals := ambientDeclarations{origins: make(map[syntax.Node]string)}
-	globalModules := make(map[*Module]bool, len(g.GlobalModules))
+	globalModules := make(map[string]bool, len(g.GlobalModules))
 	for _, module := range g.GlobalModules {
 		sources.programs[sources.identity(module.Path)] = module.Program
 		globals.addGlobals(module.Path, module.Program.Body)
-		globalModules[module] = true
+		globalModules[sources.identity(module.Path)] = true
 	}
 	for _, module := range g.Modules {
 		if module.Program != nil {
@@ -354,10 +402,11 @@ func (g *Graph) Analyze(checkTypes bool) {
 			continue
 		}
 		visibleGlobals := globals
-		if globalModules[module] {
+		moduleIdentity := sources.identity(module.Path)
+		if globalModules[moduleIdentity] {
 			visibleGlobals = ambientDeclarations{origins: make(map[syntax.Node]string)}
 			for _, other := range g.GlobalModules {
-				if other != module {
+				if sources.identity(other.Path) != moduleIdentity {
 					visibleGlobals.addGlobals(other.Path, other.Program.Body)
 				}
 			}

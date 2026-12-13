@@ -23,7 +23,7 @@ import {
 } from "compiler/nodeModuleImportResolution";
 import { vfs, type Vfs } from "compiler/vfs";
 import { ensureEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations";
-import { extname, resolve } from "compiler/utils/path";
+import { dirname, extname, relative, resolve } from "compiler/utils/path";
 import { monotonicNow } from "compiler/utils/time";
 import { collectImplicitVexaExportPlan } from "./implicitExports";
 import { stripBundledCommonJsImports, stripBundledModuleSyntax } from "./bundlingStripping";
@@ -614,7 +614,8 @@ export async function bundleModuleGraph(
   const errors: string[] = [];
   const warnings: string[] = [];
   const diagnostics: TranspileResult["diagnostics"] = [];
-  const globalSourceFiles = await collectGlobalSymbolFiles(options.globalSymbols?.paths ?? [], activeVfs);
+  const globalSourceFiles = (await collectGlobalSymbolFiles(options.globalSymbols?.paths ?? [], activeVfs))
+    .filter((filePath) => filePath !== entryFilePath);
   const globalSourceFileSet = new Set(globalSourceFiles);
 
   const loadSource = async (filePath: string): Promise<string | null> => {
@@ -930,8 +931,11 @@ export async function bundleModuleGraphAsModules(
   const errors: string[] = [];
   const warnings: string[] = [];
   const diagnostics: TranspileResult["diagnostics"] = [];
-  const globalSourceFiles = await collectGlobalSymbolFiles(options.globalSymbols?.paths ?? [], activeVfs);
+  const globalSourceFiles = (await collectGlobalSymbolFiles(options.globalSymbols?.paths ?? [], activeVfs))
+    .filter((filePath) => filePath !== entryFilePath);
   const globalSourceFileSet = new Set(globalSourceFiles);
+  const assumeGlobals = options.globalSymbols?.emit === "assume";
+  const initializeGlobalModules = globalSourceFiles.length > 0 && moduleFormat === "commonjs" && !assumeGlobals;
   const nodeModuleImportResolutionCache = createNodeModuleImportResolutionCache();
 
   const loadSource = async (filePath: string): Promise<string | null> => {
@@ -996,10 +1000,37 @@ export async function bundleModuleGraphAsModules(
     const localExternalDeclarations = reusableTypeContext?.localExternalDeclarations ?? [];
     const localExternalDeclarationLocations = reusableTypeContext?.localExternalDeclarationLocations
       ?? new Map<Statement, ExternalDeclarationLocation>();
-    const moduleAmbientDeclarations = sharedAmbientDeclarations;
+
+    const localImports = ast
+      ? await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)
+      : [];
+    const explicitlyImportedGlobals = new Set<Statement>();
+    for (const { statement, targetPath } of localImports) {
+      if (!globalSourceFileSet.has(targetPath) || !importHasRuntimeBindings(statement)) continue;
+      const target = parsedByPath.get(targetPath)?.ast;
+      if (!target) continue;
+      const names = new Set(statement.specifiers
+        .filter((specifier) => !specifier.typeOnly && (!specifier.local || specifier.local.name === specifier.imported.name))
+        .map((specifier) => specifier.imported.name));
+      if (names.size === 0) continue;
+      for (const declaration of collectImportedDeclarations(target, names)) {
+        explicitlyImportedGlobals.add(declaration);
+      }
+    }
+    const ambientCandidates = globalSourceFileSet.has(filePath)
+      ? ambientDeclarationsForGlobalFile(ast, ambientDeclarations, globalDeclarations)
+      : sharedAmbientDeclarations;
+    const moduleAmbientDeclarations = explicitlyImportedGlobals.size === 0
+      ? ambientCandidates
+      : ambientCandidates.filter((declaration) =>
+        !explicitlyImportedGlobals.has(unwrapExportedDeclaration(declaration) ?? declaration));
     const importedSymbols = reusableTypeContext
       ? new Map(reusableTypeContext.importedSymbols)
       : new Map<string, { type?: AnalysisType; displayType?: string }>();
+
+    const moduleAmbientEmitRuntimeSeed = moduleAmbientDeclarations === sharedAmbientDeclarations
+      ? ambientEmitRuntimeSeed
+      : createTranspileRuntimeSeed(moduleAmbientDeclarations);
     let emitRuntimeSeed = reusableTypeContext?.emitRuntimeSeed;
     const currentTypeContext: ModuleTypeContext = {
       declarations: externalDeclarations,
@@ -1058,11 +1089,11 @@ export async function bundleModuleGraphAsModules(
           errors.push(`Unable to load asset module '${targetPath}': ${message}`);
         }
       }
-      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)) {
+      for (const { statement, targetPath } of localImports) {
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
           continue;
         }
-        if (!globalSourceFileSet.has(targetPath)) {
+        if (!globalSourceFileSet.has(targetPath) || ((initializeGlobalModules || assumeGlobals) && importHasRuntimeBindings(statement))) {
           await visit(targetPath);
         }
         if (!reusableTypeContext) {
@@ -1076,7 +1107,9 @@ export async function bundleModuleGraphAsModules(
       }
       if (options.typeCheck !== false) {
         for (const { statement, targetPath } of await localReexportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
-          if (!globalSourceFileSet.has(targetPath)) await visit(targetPath);
+          if (!globalSourceFileSet.has(targetPath) || ((initializeGlobalModules || assumeGlobals) && !statement.typeOnly)) {
+            await visit(targetPath);
+          }
           if (!reusableTypeContext) {
             const names = new Set(statement.specifiers?.map((specifier) => (specifier.local ?? specifier.exported).name));
             await addDependencyTypes(targetPath, names);
@@ -1084,7 +1117,8 @@ export async function bundleModuleGraphAsModules(
         }
       }
       for (const targetPath of await localDynamicImportTargets(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
-        if (!globalSourceFileSet.has(targetPath) && (options.typeCheck !== false || extname(targetPath).toLowerCase() === ".vx")) {
+        if ((!globalSourceFileSet.has(targetPath) || initializeGlobalModules || assumeGlobals)
+          && (options.typeCheck !== false || extname(targetPath).toLowerCase() === ".vx")) {
           // In transpile-only mode the JavaScript bundler handles dynamic TypeScript targets.
           await visit(targetPath);
         }
@@ -1096,7 +1130,7 @@ export async function bundleModuleGraphAsModules(
       if (!reusableTypeContext && incrementalState) {
         emitRuntimeSeed = createTranspileRuntimeSeed(
           prioritizedExternalDeclarations,
-          ambientEmitRuntimeSeed
+          moduleAmbientEmitRuntimeSeed
         );
         incrementalState.typeContextByPath.set(filePath, {
           importKey,
@@ -1165,7 +1199,7 @@ export async function bundleModuleGraphAsModules(
     workCounts.emittedModuleCount += 1;
     emitRuntimeSeed ??= createTranspileRuntimeSeed(
       prioritizedExternalDeclarations,
-      ambientEmitRuntimeSeed
+      moduleAmbientEmitRuntimeSeed
     );
     const result = transpile(source, {
       compilationArtifacts,
@@ -1214,7 +1248,10 @@ export async function bundleModuleGraphAsModules(
     const emittedWithImplicitExports = moduleFormat === "commonjs"
       ? appendImplicitVexaCommonJsExports(emittedCode, ast, filePath)
       : appendImplicitVexaExports(emittedCode, ast, filePath);
-    const emittedModuleCode = [...assetBindingChunks, emittedWithImplicitExports]
+    const globalAssignment = initializeGlobalModules && globalSourceFileSet.has(filePath) && filePath !== entryFilePath
+      ? "Object.assign(globalThis, exports);"
+      : "";
+    const emittedModuleCode = [...assetBindingChunks, emittedWithImplicitExports, globalAssignment]
       .filter((chunk) => chunk.trim().length > 0)
       .join("\n");
     emittedByPath.set(filePath, emittedModuleCode);
@@ -1233,8 +1270,22 @@ export async function bundleModuleGraphAsModules(
   await visit(entryFilePath);
 
   const globalChunks: string[] = [];
-  if ((options.globalSymbols?.emit ?? "globalThis") === "globalThis") {
+  if (!assumeGlobals) {
     for (const filePath of globalSourceFiles) {
+      if (initializeGlobalModules && filePath !== entryFilePath) {
+        const parsed = parsedByPath.get(filePath);
+        const usesModules = parsed?.ast?.body.some((statement) =>
+          statement instanceof ImportStatement ? importHasRuntimeBindings(statement)
+            : statement instanceof ExportStatement && !!statement.from && !statement.typeOnly
+        );
+        if (usesModules) await visit(filePath);
+        if (emittedByPath.has(filePath)) {
+          const importPath = relative(dirname(entryFilePath), filePath);
+          const specifier = importPath.startsWith(".") ? importPath : "./" + importPath;
+          globalChunks.push(`await import(${JSON.stringify(specifier)});`);
+          continue;
+        }
+      }
       const source = await loadSource(filePath);
       const parsed = await loadParsed(filePath, parserOptionsForModulePath(filePath));
       if (source === null || !parsed) {

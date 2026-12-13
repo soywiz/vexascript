@@ -3521,6 +3521,7 @@ function collectEmitProgramRuntimeContext(
     }
   }
 
+
   const overloads = new Map<string, RuntimeOverloadInfo[]>();
   for (const [name, functions] of overloadBuckets) {
     if (functions.length <= 1) {
@@ -3537,6 +3538,13 @@ function collectEmitProgramRuntimeContext(
   for (const { importedName, localName } of importedOverloadAliases) {
     if (localName === importedName) {
       continue;
+    }
+    if (classNames.has(importedName)) {
+      classNames.add(localName);
+      const parameters = parameterNames.get(importedName);
+      if (parameters && !parameterNames.has(localName)) {
+        parameterNames.set(localName, parameters);
+      }
     }
     const functions = overloadBuckets.get(importedName);
     if (!functions || functions.length <= 1) {
@@ -3559,6 +3567,7 @@ function collectEmitProgramRuntimeContext(
           if (
             !extensionProperties.has(name) &&
             importedNames.has(name) &&
+            !classNames.has(name) &&
             !importedExtensionRuntimeNames.has(name)
           ) {
             const objectType = expressionTypes?.get(member.object);
@@ -3579,7 +3588,7 @@ function collectEmitProgramRuntimeContext(
         const member = assignment.left as MemberExpression;
         if (!member.computed && member.property instanceof Identifier) {
           const name = (member.property as Identifier).name;
-          if (!extensionPropertySetters.has(name) && importedNames.has(name)) {
+          if (!extensionPropertySetters.has(name) && importedNames.has(name) && !classNames.has(name)) {
             const objectType = expressionTypes?.get(member.object);
             if (objectType instanceof BuiltinType) {
               extensionPropertySetters.set(name, objectType.name === "int" ? "number" : objectType.name);

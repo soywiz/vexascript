@@ -3232,8 +3232,8 @@ describe("cross-file navigation", () => {
   it("resolves go-to-definition from a virtual-workspace import string to the imported file", async () => {
     const mainPath = "/demo.vx";
     const pointPath = "/Point.vx";
-    const mainSource = 'import { Point } from "./Point"\n';
-    const pointSource = "class Point(val x: number, val y: number)\n";
+    const mainSource = sourceWithCursor(await readParitySource("navigation/unsaved-import-entry.input")).source;
+    const pointSource = await readParitySource("navigation/unsaved-import-point.input");
     const sessions = new Map([
       [mainPath, createAnalysisSession(mainSource)],
       [pointPath, createAnalysisSession(pointSource)]

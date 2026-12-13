@@ -97,6 +97,35 @@
   ]},
   {"name": "lsp-extension-member-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-extension-member-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "extension-member-navigation/operators.vx", "destination": "operators/other.vx"}, {"source": "extension-member-navigation/extension-base.vx", "destination": "extension/lib.vx"}]},
   {"name": "lsp-runtime-declaration-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-runtime-declaration-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "runtime-declaration-navigation/dom.tsconfig.json", "destination": "dom/tsconfig.json"}]},
+  {"name": "project-global-symbols-also-import", "args": ["bundle", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/bundle.expected", "files": {"out.js": "global-symbols/also-import.js.expected"}, "execute": {"file": "out.js", "expected": "global-symbols/run.expected"}, "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/also-import.input", "destination": "src/main.vx"},
+    {"source": "global-symbols/engine.vx", "destination": "runtime/engine.vx"},
+    {"source": "global-symbols/emit.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "project-global-symbols-original-name", "args": ["bundle", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/bundle.expected", "files": {"out.js": "global-symbols/original-name.js.expected"}, "execute": {"file": "out.js", "expected": "global-symbols/run.expected"}, "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/original-name.input", "destination": "src/main.vx"},
+    {"source": "global-symbols/emit.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "project-global-symbols-dependencies", "args": ["bundle", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/bundle.expected", "files": {"out.js": "global-symbols/dependencies.js.expected"}, "execute": {"file": "out.js", "expected": "global-symbols/dependencies.run.expected"}, "setup": [
+    {"source": "global-symbols/dependencies/runtime/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/dependencies/src/main.vx", "destination": "src/main.vx"},
+    {"source": "global-symbols/dependencies/support/math.vx", "destination": "support/math.vx"},
+    {"source": "global-symbols/emit.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "project-global-symbols-assume-import", "args": ["bundle", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/bundle.expected", "files": {"out.js": "global-symbols/assume-import.js.expected"}, "execute": {"file": "out.js", "expected": "global-symbols/assume-import.run.expected"}, "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/assume-import.input", "destination": "src/main.vx"},
+    {"source": "global-symbols/assume.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "node-ambient-auto-await", "args": ["bundle", "main.vx", "--platform", "node", "-o", "out.js"], "expected": "node-ambient-await/bundle.expected", "files": {"out.js": "node-ambient-await/bundle.js.expected"}, "execute": {"file": "out.js", "expected": "node-ambient-await/run.expected"}, "setup": [
+    {"source": "node-ambient-await/main.vx", "destination": "main.vx"},
+    {"source": "node-ambient-await/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "lsp-unsaved-import-definition", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-unsaved-import-definition.input", "capabilities": ["diagnosticProvider"], "setup": []},
   {"name": "project-global-symbols-build", "args": ["build", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/build.expected", "timing": true, "files": {"out.js": "global-symbols/build.js.expected", "out.js.map": "global-symbols/build.js.map.expected"}, "setup": [
     {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
     {"source": "global-symbols/main.vx", "destination": "src/main.vx"},
