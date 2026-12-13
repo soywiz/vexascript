@@ -1,0 +1,42 @@
+[
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'cents' of type 'int'",
+    "line": 3,
+    "column": 14
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 3,
+    "column": 14
+  },
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'cents' of type 'int'",
+    "line": 3,
+    "column": 25
+  },
+  {
+    "message": "Nested type mismatch: expression '2' is 'number' but expected 'int'",
+    "line": 3,
+    "column": 25
+  },
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'cents' of type 'int'",
+    "line": 4,
+    "column": 14
+  },
+  {
+    "message": "Nested type mismatch: expression '3' is 'number' but expected 'int'",
+    "line": 4,
+    "column": 14
+  },
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'cents' of type 'int'",
+    "line": 4,
+    "column": 26
+  },
+  {
+    "message": "Nested type mismatch: expression '4' is 'number' but expected 'int'",
+    "line": 4,
+    "column": 26
+  }
+]

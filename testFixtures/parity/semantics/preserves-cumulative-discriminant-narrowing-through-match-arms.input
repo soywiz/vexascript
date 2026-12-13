@@ -1,0 +1,20 @@
+type Result =
+  | { kind: "ok", value: int }
+  | { kind: "error", message: string }
+  | { kind: "pending", progress: number }
+fun describe(result: Result): string {
+  return match {
+    result.kind === "ok" -> {
+      const value: int = result.value
+      value.toString()
+    }
+    result.kind === "error" -> {
+      const message: string = result.message
+      message
+    }
+    else -> {
+      const progress: number = result.progress
+      progress.toString()
+    }
+  }
+}

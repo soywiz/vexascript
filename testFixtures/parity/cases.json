@@ -47,6 +47,9 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
     {"source": "workspace-references/second.vx", "destination": "second.vx"}
   ]},
+  {"name": "mcp-editor-hover", "args": ["mcp", "--root", "."], "input": "mcp-editor-hover.input", "setup": [
+    {"source": "editor-hover", "destination": "."}
+  ]},
   {"name": "mcp-import-navigation", "args": ["mcp", "--root", "."], "input": "mcp-import-navigation.input", "setup": [
     {"source": "import-navigation/mcp-main.vx", "destination": "mcp-main.vx"},
     {"source": "import-navigation/barrel.vx", "destination": "barrel.vx"},
@@ -65,6 +68,9 @@
   {"name": "lsp-import-navigation", "args": ["lsp", "--stdio"], "input": "lsp-import-navigation.input", "protocol": "lsp", "setup": [
     {"source": "import-navigation", "destination": "."},
     {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}
+  ]},
+  {"name": "lsp-editor-hover", "args": ["lsp", "--stdio"], "input": "lsp-editor-hover.input", "protocol": "lsp", "setup": [
+    {"source": "editor-hover", "destination": "."}
   ]},
   {"name": "lsp-client-settings", "args": ["lsp", "--stdio"], "input": "lsp-client-settings.input", "protocol": "lsp", "setup": [
     {"source": "lsp-client-settings/dependency.vx", "destination": "dependency.vx"},

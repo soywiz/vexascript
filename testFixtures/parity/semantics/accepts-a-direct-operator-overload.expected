@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'n' of type 'int'",
+    "line": 3,
+    "column": 12
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 3,
+    "column": 12
+  },
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'n' of type 'int'",
+    "line": 3,
+    "column": 21
+  },
+  {
+    "message": "Nested type mismatch: expression '2' is 'number' but expected 'int'",
+    "line": 3,
+    "column": 21
+  }
+]

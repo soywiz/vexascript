@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Undefined variable 'source'",
+    "line": 0,
+    "column": 68
+  },
+  {
+    "message": "Undefined variable 'values'",
+    "line": 1,
+    "column": 38
+  },
+  {
+    "message": "Cannot assign to 'first' because it is a constant",
+    "line": 3,
+    "column": 0
+  }
+]

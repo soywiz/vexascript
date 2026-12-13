@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Undefined variable 'data'",
+    "line": 0,
+    "column": 15
+  },
+  {
+    "message": "Illegal 'return' outside of a function",
+    "line": 2,
+    "column": 2
+  }
+]

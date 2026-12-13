@@ -36,13 +36,19 @@ type SignatureHelp struct {
 }
 
 func (d *Document) Hover(p Position) *Hover {
+	if declaration, name := d.annotationAt(p); declaration != nil {
+		return markdownHover(annotationLabel(declaration), "", LSPRange(name))
+	}
 	binding, id := d.bindingAt(p)
 	if binding == nil {
-		return nil
+		return d.expressionHover(p)
 	}
 	kind := binding.Kind
-	if kind == "val" {
+	switch kind {
+	case "val":
 		kind = "const"
+	case "var":
+		kind = "let"
 	}
 	valueType := binding.Type
 	if inferred := d.Analysis.Types[id]; inferred != "" && inferred != "any" {
@@ -59,11 +65,61 @@ func (d *Document) Hover(p Position) *Hover {
 	case *syntax.Class:
 		documentation = readDocumentation(node.Comments)
 	}
+	return markdownHover(text, documentation, LSPRange(id))
+}
+
+func markdownHover(text, documentation string, location Range) *Hover {
 	markdown := "```typescript\n" + text + "\n```"
 	if documentation != "" {
 		markdown += "\n\n" + documentation
 	}
-	return &Hover{Markup{"markdown", markdown}, LSPRange(id)}
+	return &Hover{Markup{"markdown", markdown}, location}
+}
+
+// Hover includes the module and member information available to the language server.
+func (w Workspace) Hover(doc *Document, pos Position) *Hover {
+	if hover := w.ImportPathHover(doc, pos); hover != nil {
+		return hover
+	}
+	if doc.Analysis == nil {
+		return nil
+	}
+	var result *Hover
+	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
+		if result != nil || !LSPRange(node).contains(pos) {
+			return false
+		}
+		if member, ok := node.(*syntax.Member); ok && !member.Computed {
+			if name, ok := member.Property.(*syntax.Identifier); ok && LSPRange(name).contains(pos) {
+				if value := doc.Analysis.Types[member]; value != "" && value != "unknown" &&
+					doc.Analysis.Bindings[name] == nil {
+					result = markdownHover(name.Name+": "+value, "", LSPRange(name))
+				}
+			}
+		}
+		return result == nil
+	}, nil)
+	if result != nil {
+		return result
+	}
+	return doc.Hover(pos)
+}
+
+func (d *Document) expressionHover(p Position) *Hover {
+	if d.Analysis == nil {
+		return nil
+	}
+	var result *Hover
+	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
+		return LSPRange(node).contains(p)
+	}, func(node syntax.Node) {
+		name := d.Analysis.Types[node]
+		location := LSPRange(node)
+		if name != "" && (result == nil || rangeSize(location) < rangeSize(result.Range)) {
+			result = markdownHover("expression: "+name, "", location)
+		}
+	})
+	return result
 }
 
 func (d *Document) parameterLabels(parameters []*syntax.Parameter) []string {
@@ -111,6 +167,16 @@ func readDocumentation(comments []lexer.Comment) string {
 func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
 	if d == nil || d.Analysis == nil {
 		return nil
+	}
+	if application := d.annotationApplicationAt(p); application != nil {
+		declaration := d.annotationDeclaration(application.Name.Name)
+		if declaration == nil {
+			return nil
+		}
+		active := d.activeArgument(application.Args, p)
+		help := buildSignatureHelp(declaration.Name.Name, annotationParameterLabels(declaration), "", "", active)
+		help.ActiveParameter = active
+		return help
 	}
 	selected, binding := d.callAt(p)
 	if constructor := d.constructorAt(p); constructor != nil &&
@@ -242,7 +308,7 @@ func (d *Document) callAt(p Position) (*syntax.Call, *analysis.Binding) {
 	}
 	var selected *syntax.Call
 	for _, call := range d.Analysis.Calls {
-		if LSPRange(call).contains(p) && compare(p, LSPRange(call.Callee).End) > 0 &&
+		if LSPRange(call).contains(p) && compare(p, LSPRange(call.Callee).End) > 0 && compare(p, LSPRange(call).End) < 0 &&
 			(selected == nil || call.Range.Start.Offset >= selected.Range.Start.Offset) {
 			selected = call
 		}

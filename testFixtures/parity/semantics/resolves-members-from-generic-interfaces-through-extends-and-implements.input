@@ -1,0 +1,14 @@
+interface Readable<T> {
+  read(): T
+}
+interface NamedReadable<T> extends Readable<T> {
+}
+class Reader implements NamedReadable<string> {
+  read(): string {
+  }
+}
+fun demo() {
+  const reader = new Reader()
+  const ok: string = reader.read()
+  const bad: int = reader.read()
+}

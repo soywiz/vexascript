@@ -373,10 +373,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/documentSymbol":
 		return request.Reply(doc.Symbols())
 	case "textDocument/hover":
-		if hover := s.workspace().ImportPathHover(doc, params.Position); hover != nil {
-			return request.Reply(hover)
-		}
-		return request.Reply(doc.Hover(params.Position))
+		return request.Reply(s.workspace().Hover(doc, params.Position))
 	case "textDocument/formatting":
 		edits, err := doc.Format()
 		if err != nil {

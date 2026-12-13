@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Not all code paths return a value",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Member 'say' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Class 'Map' incorrectly implements interface 'Readable'. Property 'say' is of type '() => string' but expected '() => number'",
+    "line": 4,
+    "column": 2
+  }
+]

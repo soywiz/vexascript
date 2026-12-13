@@ -776,23 +776,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("resolves members from generic interfaces through extends and implements", () => {
-    const source = dedent`
-      interface Readable<T> {
-        read(): T
-      }
-      interface NamedReadable<T> extends Readable<T> {
-      }
-      class Reader implements NamedReadable<string> {
-        read(): string {
-        }
-      }
-      fun demo() {
-        const reader = new Reader()
-        const ok: string = reader.read()
-        const bad: int = reader.read()
-      }
-    `;
+  it("resolves members from generic interfaces through extends and implements", async () => {
+    const source = await readSemanticFixtureSource("resolves-members-from-generic-interfaces-through-extends-and-implements");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -906,16 +891,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("accepts class methods without explicit return type when interface method implies void", () => {
-    const source = dedent`
-      interface Runner {
-        run(step: int)
-      }
-      class GoodRunner implements Runner {
-        run(step: int) {
-        }
-      }
-    `;
+  it("accepts class methods without explicit return type when interface method implies void", async () => {
+    const source = await readSemanticFixtureSource("accepts-class-methods-without-explicit-return-type-when-interface-method-implies-void");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -926,17 +903,8 @@ describe("Analysis", () => {
     ).toBe(false);
   });
 
-  it("accepts getter shorthand members for implemented interface properties", () => {
-    const source = dedent`
-      interface Shape {
-        area: number
-      }
-      class Rectangle implements Shape {
-        width: number
-        height: number
-        area: number => this.width * this.height
-      }
-    `;
+  it("accepts getter shorthand members for implemented interface properties", async () => {
+    const source = await readSemanticFixtureSource("accepts-getter-shorthand-members-for-implemented-interface-properties");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -947,27 +915,8 @@ describe("Analysis", () => {
     ).toBe(false);
   });
 
-  it("validates colon interface contracts against own class members", () => {
-    const source = dedent`
-      interface Shape {
-        area: number
-        perimeter: number
-        describe(): string
-      }
-      class Rectangle : Shape {
-        width: number
-        height: number
-        area() => this.width * this.height
-        perimeter() => 2 * (this.width + this.height)
-        describe() => \`Rectangle(\${this.width}x\${this.height})\`
-      }
-      class Circle : Shape {
-        radius: number
-        area => Math.PI * radius * radius
-        perimeter => 2 * Math.PI * radius
-        describe() => \`Circle(r=\${this.radius})\`
-      }
-    `;
+  it("validates colon interface contracts against own class members", async () => {
+    const source = await readSemanticFixtureSource("validates-colon-interface-contracts-against-own-class-members");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1004,17 +953,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("accepts shorthand class methods with inferred return types when implementing interfaces", () => {
-    const source = dedent`
-      interface Shape {
-        describe(): string
-      }
-      class Rectangle implements Shape {
-        width: number
-        height: number
-        describe() => \`Rectangle(\${this.width}x\${this.height})\`
-      }
-    `;
+  it("accepts shorthand class methods with inferred return types when implementing interfaces", async () => {
+    const source = await readSemanticFixtureSource("accepts-shorthand-class-methods-with-inferred-return-types-when-implementing-interfaces");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1165,21 +1105,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("binds super in derived class methods for inherited member semantics", () => {
-    const source = dedent`
-      class Base {
-        label(): string { return "base" }
-      }
-      class Child extends Base {
-        label(): string {
-          return super.label()
-        }
-        mismatch(): number {
-          let value: number = super.label()
-          return value
-        }
-      }
-    `;
+  it("binds super in derived class methods for inherited member semantics", async () => {
+    const source = await readSemanticFixtureSource("binds-super-in-derived-class-methods-for-inherited-member-semantics");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1307,16 +1234,8 @@ describe("Analysis", () => {
       );
     });
 
-    it("does not report when the abstract method is implemented", () => {
-      const messages = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo()
-        }
-        class Demo extends Test {
-          fun demo() {
-          }
-        }
-      `).map((issue) => issue.message);
+    it("does not report when the abstract method is implemented", async () => {
+      const messages = issuesFor(await readSemanticFixtureSource("does-not-report-when-the-abstract-method-is-implemented")).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("does not implement inherited abstract"))).toEqual([]);
     });
 
@@ -1334,18 +1253,8 @@ describe("Analysis", () => {
       );
     });
 
-    it("is satisfied when an intermediate abstract class implements the member", () => {
-      const messages = issuesFor(dedent`
-        abstract class Test {
-          abstract fun demo()
-        }
-        abstract class Middle extends Test {
-          fun demo() {
-          }
-        }
-        class Leaf extends Middle {
-        }
-      `).map((issue) => issue.message);
+    it("is satisfied when an intermediate abstract class implements the member", async () => {
+      const messages = issuesFor(await readSemanticFixtureSource("is-satisfied-when-an-intermediate-abstract-class-implements-the-member")).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("does not implement inherited abstract"))).toEqual([]);
     });
 
@@ -1390,16 +1299,8 @@ describe("Analysis", () => {
       expect(issues.filter((issue) => issue.code === "OVERRIDE_INCOMPATIBLE_MEMBER")).toHaveLength(1);
     });
 
-    it("accepts an abstract member implemented with the correct signature and no 'override'", () => {
-      const messages = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo(a: int)
-        }
-        class Demo extends Test {
-          demo(a: int): void {
-          }
-        }
-      `).map((issue) => issue.message);
+    it("accepts an abstract member implemented with the correct signature and no 'override'", async () => {
+      const messages = issuesFor(await readSemanticFixtureSource("accepts-an-abstract-member-implemented-with-the-correct-signature-and-no-override")).map((issue) => issue.message);
       expect(messages.filter((message) => message.includes("does not correctly implement"))).toEqual([]);
     });
   });
@@ -1565,14 +1466,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Expected '{' to start class method body"))).toBe(false);
   });
 
-  it("attaches missing implements contract errors to class name node", () => {
-    const source = dedent`
-      interface Readable {
-        say(): number
-      }
-      class Map implements Readable {
-      }
-    `;
+  it("attaches missing implements contract errors to class name node", async () => {
+    const source = await readSemanticFixtureSource("attaches-missing-implements-contract-errors-to-class-name-node");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1585,16 +1480,8 @@ describe("Analysis", () => {
     expect((issue?.node as { kind: NodeKind; name?: string }).name).toBe("Map");
   });
 
-  it("attaches incompatible implements contract errors to member name node", () => {
-    const source = dedent`
-      interface Readable {
-        say(): number
-      }
-      class Map implements Readable {
-        say(): string {
-        }
-      }
-    `;
+  it("attaches incompatible implements contract errors to member name node", async () => {
+    const source = await readSemanticFixtureSource("attaches-incompatible-implements-contract-errors-to-member-name-node");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1854,13 +1741,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Rest parameter 'values' must have an array type");
   });
 
-  it("binds every identifier introduced by nested destructuring declarations", () => {
-    const source = dedent`
-      let { id, name :: displayName, nested :: { value = 1 }, ...rest } = source
-      const [first, , third = 3, ...tail] = values
-      displayName; value; rest; first; third; tail
-      first = 4
-    `.trimEnd();
+  it("binds every identifier introduced by nested destructuring declarations", async () => {
+    const source = (await readSemanticFixtureSource("binds-every-identifier-introduced-by-nested-destructuring-declarations")).trimEnd();
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
 

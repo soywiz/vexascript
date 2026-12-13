@@ -1,0 +1,4 @@
+let iterable = data
+for (value in iterable) {
+  return value
+}

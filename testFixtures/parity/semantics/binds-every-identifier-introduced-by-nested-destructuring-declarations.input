@@ -1,0 +1,4 @@
+let { id, name :: displayName, nested :: { value = 1 }, ...rest } = source
+const [first, , third = 3, ...tail] = values
+displayName; value; rest; first; third; tail
+first = 4

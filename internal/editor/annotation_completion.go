@@ -42,11 +42,8 @@ func (d *Document) annotationCompletions(position Position) []CompletionItem {
 	}
 	byName := make(map[string]*syntax.AnnotationStatement)
 	for _, candidate := range []*syntax.Program{runtimeAnnotations(), program} {
-		for _, statement := range candidate.Body {
-			if exported, ok := statement.(*syntax.Export); ok {
-				statement = exported.Declaration
-			}
-			if annotation, ok := statement.(*syntax.AnnotationStatement); ok && strings.HasPrefix(annotation.Name.Name, prefix) {
+		for _, annotation := range declaredAnnotations(candidate) {
+			if strings.HasPrefix(annotation.Name.Name, prefix) {
 				byName[annotation.Name.Name] = annotation
 			}
 		}

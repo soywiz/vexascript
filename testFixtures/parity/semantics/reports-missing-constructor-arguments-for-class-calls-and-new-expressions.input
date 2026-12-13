@@ -1,0 +1,5 @@
+class Point(val x: number, val y: number)
+fun demo() {
+  new Point()
+  Point()
+}

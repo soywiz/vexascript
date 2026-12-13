@@ -930,24 +930,13 @@ describe("Analysis", () => {
       expect(messages).toEqual([]);
     });
 
-    it("accepts relational operators derived from an operator<=> overload", () => {
-      const messages = comparisonIssues(dedent`
-        class Money(val cents: int) {
-          operator<=>(other: Money): int => cents <=> other.cents
-        }
-        val r = Money(1) < Money(2)
-        val q = Money(3) >= Money(4)
-      `);
+    it("accepts relational operators derived from an operator<=> overload", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("accepts-relational-operators-derived-from-an-operator-overload"));
       expect(messages).toEqual([]);
     });
 
-    it("accepts a direct operator< overload", () => {
-      const messages = comparisonIssues(dedent`
-        class Box(val n: int) {
-          operator<(other: Box): boolean => n < other.n
-        }
-        val r = Box(1) < Box(2)
-      `);
+    it("accepts a direct operator< overload", async () => {
+      const messages = comparisonIssues(await readSemanticFixtureSource("accepts-a-direct-operator-overload"));
       expect(messages).toEqual([]);
     });
 
@@ -1774,45 +1763,15 @@ let bad = "Ada" satisfies number
     expect(symbolsOfVisibleSymbolsAt(source, 2, 10).get("value")?.valueType).toBe("int | string");
   });
 
-  it("narrows discriminated object unions after checking a member", () => {
-    const source = dedent`
-      type Result = { kind: "ok", value: int } | { kind: "error", message: string }
-      fun handle(result: Result) {
-        if (result.kind === "ok") {
-          const value: int = result.value
-        } else {
-          const message: string = result.message
-        }
-      }
-    `;
+  it("narrows discriminated object unions after checking a member", async () => {
+    const source = await readSemanticFixtureSource("narrows-discriminated-object-unions-after-checking-a-member");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("preserves cumulative discriminant narrowing through match arms", () => {
-    const source = dedent`
-      type Result =
-        | { kind: "ok", value: int }
-        | { kind: "error", message: string }
-        | { kind: "pending", progress: number }
-      fun describe(result: Result): string {
-        return match {
-          result.kind === "ok" -> {
-            const value: int = result.value
-            value.toString()
-          }
-          result.kind === "error" -> {
-            const message: string = result.message
-            message
-          }
-          else -> {
-            const progress: number = result.progress
-            progress.toString()
-          }
-        }
-      }
-    `;
+  it("preserves cumulative discriminant narrowing through match arms", async () => {
+    const source = await readSemanticFixtureSource("preserves-cumulative-discriminant-narrowing-through-match-arms");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2529,8 +2488,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Undefined variable 'localValue'");
   });
 
-  it("validates assignment targets as l-values", () => {
-    const invalidSource = "20 = 10\n";
+  it("validates assignment targets as l-values", async () => {
+    const invalidSource = await readSemanticFixtureSource("rejects-literal-assignment-targets");
     const invalidAst = parseFile(tokenizeReader(invalidSource));
     const invalidAnalysis = new Analysis(invalidAst);
     const invalidMessages = invalidAnalysis.getIssues().map((issue) => issue.message);
@@ -2561,7 +2520,7 @@ let bad = "Ada" satisfies number
   it("validates increment/decrement operator targets as l-values", async () => {
     const ERROR_MSG = "The left-hand side of an increment/decrement operator must be a variable or property access";
 
-    for (const invalid of ["++10", "--10", "+++10", "++++10", "---10", "----10"]) {
+    for (const invalid of [await readSemanticFixtureSource("rejects-increment-and-decrement-of-literals"), await readSemanticFixtureSource("rejects-increment-and-decrement-of-literals-2"), await readSemanticFixtureSource("rejects-increment-and-decrement-of-literals-3"), await readSemanticFixtureSource("rejects-increment-and-decrement-of-literals-4"), await readSemanticFixtureSource("rejects-increment-and-decrement-of-literals-5"), await readSemanticFixtureSource("rejects-increment-and-decrement-of-literals-6")]) {
       const ast = parseFile(tokenizeReader(invalid));
       const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
       expect(messages, `expected error for: ${invalid}`).toContain(ERROR_MSG);
@@ -3070,14 +3029,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'lol'"))).toBe(false);
   });
 
-  it("introduces VexaScript for-in iterator variable in loop scope", () => {
-    const source = dedent`
-      let iterable = data
-      for (value in iterable) {
-        return value
-      }
-      
-`;
+  it("introduces VexaScript for-in iterator variable in loop scope", async () => {
+    const source = await readSemanticFixtureSource("introduces-vexascript-for-in-iterator-variable-in-loop-scope");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3444,15 +3397,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("app")?.valueType).toBe("App<Renderer>");
   });
 
-  it("reports missing constructor arguments for class calls and new expressions", () => {
-    const source = dedent`
-      class Point(val x: number, val y: number)
-      fun demo() {
-        new Point()
-        Point()
-      }
-      
-`;
+  it("reports missing constructor arguments for class calls and new expressions", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-constructor-arguments-for-class-calls-and-new-expressions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3461,18 +3407,8 @@ let bad = "Ada" satisfies number
     expect(messages.filter((message) => message === "Expected at least 2 argument(s), but got 0")).toHaveLength(2);
   });
 
-  it("reports missing explicit constructor arguments for class calls and new expressions", () => {
-    const source = dedent`
-      class Demo2 {
-        constructor(x: number, y: number) {
-        }
-      }
-      fun demo() {
-        new Demo2()
-        Demo2()
-      }
-
-`;
+  it("reports missing explicit constructor arguments for class calls and new expressions", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-explicit-constructor-arguments-for-class-calls-and-new-expressions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3481,11 +3417,8 @@ let bad = "Ada" satisfies number
     expect(messages.filter((message) => message === "Expected at least 2 argument(s), but got 0")).toHaveLength(2);
   });
 
-  it("reports constructor argument type mismatches for class calls without new", () => {
-    const source = dedent`
-      class Demo(val a: number, val b: string)
-      Demo(10i, 10i)
-    `;
+  it("reports constructor argument type mismatches for class calls without new", async () => {
+    const source = await readSemanticFixtureSource("reports-constructor-argument-type-mismatches-for-class-calls-without-new");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

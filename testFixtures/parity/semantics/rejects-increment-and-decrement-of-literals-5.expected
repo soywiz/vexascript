@@ -1,0 +1,7 @@
+[
+  {
+    "message": "The left-hand side of an increment/decrement operator must be a variable or property access",
+    "line": 0,
+    "column": 2
+  }
+]

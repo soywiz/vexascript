@@ -40,6 +40,9 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	if doc == nil {
 		return nil
 	}
+	if declaration, _ := doc.annotationAt(pos); declaration != nil {
+		return &Location{doc.URI, LSPRange(declaration.Name)}
+	}
 	path, hasPath := FilePath(doc.URI)
 	binding, _ := doc.bindingAt(pos)
 	if hasPath {
