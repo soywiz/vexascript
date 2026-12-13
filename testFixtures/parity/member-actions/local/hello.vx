@@ -1,0 +1,5 @@
+class MyPoint { }
+fun demo() {
+  const point = new MyPoint()
+  point.zz
+}

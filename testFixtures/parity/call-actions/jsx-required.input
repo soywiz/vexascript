@@ -1,0 +1,10 @@
+interface InputProperties {
+  mySpecialProp: any
+  style?: string
+}
+
+const Input = (props: InputProperties) => <input {...props} />
+
+function App() {
+  return <Input style="test" />
+}

@@ -673,6 +673,16 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == "this" {
 				continue
 			}
+			if _, object := parameter.Name.(*syntax.ObjectBinding); object {
+				syntax.WalkNodes(parameter.Name, func(node syntax.Node) bool {
+					if item, ok := node.(*syntax.BindingItem); ok {
+						r.reportUnknownTypes(item.TypeAnnotation, local)
+						return true
+					}
+					_, object := node.(*syntax.ObjectBinding)
+					return object
+				}, nil)
+			}
 			if r.reportUnknownTypes(parameter.TypeAnnotation, local) {
 				if unresolved == nil {
 					unresolved = make(map[*syntax.Parameter]bool)

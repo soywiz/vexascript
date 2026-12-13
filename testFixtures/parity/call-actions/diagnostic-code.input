@@ -1,0 +1,5 @@
+fun test2(a: number, b: string) {
+}
+fun demo() {
+  test2(1, "test", 3)
+}

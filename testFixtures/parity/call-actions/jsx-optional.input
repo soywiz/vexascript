@@ -1,0 +1,13 @@
+function MyButton({
+  style: any?,
+  onClick: (() => void)?,
+  children: ComponentChildren?
+}) {
+  return <button style={style} onClick={onClick}>
+    {children}
+  </button>
+}
+
+function App() {
+  return <MyButton></MyButton>
+}

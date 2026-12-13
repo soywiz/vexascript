@@ -156,6 +156,32 @@ func (p *Program) BoundaryTokens(span lexer.Range) (first, last lexer.Token, ok 
 	return p.tokens[firstIndex], p.tokens[max(firstIndex, lastIndex)], true
 }
 
+// ParameterClose finds the closing parenthesis of a function's parameter list.
+func (p *Program) ParameterClose(nameEnd, bodyStart lexer.Position) (lexer.Token, bool) {
+	first := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= nameEnd.Offset
+	})
+	depth := 0
+	for _, token := range p.tokens[first:] {
+		if token.Range.Start.Offset >= bodyStart.Offset {
+			break
+		}
+		if token.Kind != lexer.Symbol {
+			continue
+		}
+		switch token.Value.String() {
+		case "(":
+			depth++
+		case ")":
+			depth--
+			if depth == 0 {
+				return token, true
+			}
+		}
+	}
+	return lexer.Token{}, false
+}
+
 // BinaryOperatorRange identifies the source token between two operands.
 func (p *Program) BinaryOperatorRange(binary *Binary) (lexer.Range, bool) {
 	start, end := binary.Left.Location().End.Offset, binary.Right.Location().Start.Offset

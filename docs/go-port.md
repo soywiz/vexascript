@@ -11,7 +11,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | MCP | Shared transcripts exercise all seven tools, including project analysis, cross-file references and applied rename edits |
 | JavaScript self-hosting | The TypeScript implementation, native Go CLI and independent esbuild seed reach the same byte-stable JavaScript fixed point |
 | Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
-| Remaining parity | Code actions for call arguments and member creation, additional editor project scenarios, and unresolved differences in checked builds of the compiler sources |
+| Remaining parity | Additional editor and CLI project scenarios, and unresolved differences in checked builds of the compiler sources |
 
 The Go CLI can format programs supported by its parser, including nested template literals, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and forty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
@@ -196,3 +196,5 @@ The shared MCP transcript compares 22 requests and the files modified by rename.
 Both editors offer the explicit return type, string template and invalid character literal quick fixes. Shared transcripts verify inferred unions and Promise types, template interpolation boundaries, and repairs at UTF-16 source ranges.
 
 Shared declaration-keyword cases cover configured spellings, class and interface methods, and immutable suggestions for bindings that are never reassigned. Shared import cases compare unused-binding diagnostics and edits, including aliases, nested type references, shadowed bindings and re-exports.
+
+Shared call quick fixes verify declaration edits for too many arguments, argument type mismatches, and required JSX props. Shared member-creation requests compare the inferred field type and edit placement in local and imported class declarations.

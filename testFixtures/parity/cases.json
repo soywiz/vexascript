@@ -95,6 +95,11 @@
     {"source": "unused-imports/source.vx","destination": "imports-6/source.vx"},
     {"source": "unused-imports/source.vx","destination": "imports-7/source.vx"}
   ]},
+  {"name": "lsp-create-members", "args": ["lsp", "--stdio"], "input": "lsp-create-members.input", "protocol": "lsp", "setup": [
+    {"source": "member-actions/imported/world.vx","destination": "create-member-imported/world.vx"},
+    {"source": "member-actions/generic/world.vx","destination": "create-member-generic/world.vx"}
+  ]},
+  {"name": "lsp-call-actions", "args": ["lsp", "--stdio"], "input": "lsp-call-actions.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-invalid-rename", "args": ["lsp", "--stdio"], "input": "lsp-invalid-rename.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
   {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},

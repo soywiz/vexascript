@@ -1,0 +1,5 @@
+import { Map } from "./world"
+fun demo() {
+  const map = new Map<string, int>()
+  map.extra = 1
+}

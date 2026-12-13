@@ -156,8 +156,8 @@ func (d *Document) returnTypeFix(name *syntax.Identifier, body *syntax.Block, as
 	if name == nil || body == nil || d.Analysis == nil {
 		return nil
 	}
-	_, close, ok := d.Program.BoundaryTokens(lexer.Range{Start: name.Range.Start, End: body.Range.Start})
-	if !ok || close.Kind != lexer.Symbol || close.Value.String() != ")" {
+	close, ok := d.Program.ParameterClose(name.Range.End, body.Range.Start)
+	if !ok {
 		return nil
 	}
 	selection := FromSourceRange(lexer.Range{Start: name.Range.Start, End: close.Range.End})

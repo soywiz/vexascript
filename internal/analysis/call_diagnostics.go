@@ -78,7 +78,11 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		}
 		origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, origin, caller)
 	}
-	r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
+	location := syntax.Node(name)
+	if _, local := call.Callee.(*syntax.Identifier); local {
+		location = call
+	}
+	r.validateCallArguments(call.Args, location, signature.parameters, origin, caller)
 }
 
 func (r *Result) checkArrayFromCallback(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {
@@ -241,12 +245,15 @@ func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin
 	return specializeClass(class, origin, nil, caller)
 }
 
-func (r *Result) validateCallArguments(arguments []syntax.Node, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
+func (r *Result) validateCallArguments(arguments []syntax.Node, location syntax.Node, parameters []*syntax.Parameter, origin, caller *scope) {
 	if slices.ContainsFunc(arguments, func(argument syntax.Node) bool {
 		_, named := argument.(*syntax.NamedArgument)
 		return named
 	}) {
-		r.validateNamedCallArguments(arguments, name, parameters, origin, caller)
+		if call, ok := location.(*syntax.Call); ok {
+			location = call.Callee
+		}
+		r.validateNamedCallArguments(arguments, location, parameters, origin, caller)
 		return
 	}
 	fixed := len(parameters)
@@ -262,9 +269,9 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, name *syntax.Ide
 	}
 	provided := len(arguments)
 	if provided < required {
-		r.addIssue(name, "MYL2005", "Expected at least %d argument(s), but got %d", required, provided)
+		r.addIssue(location, "MYL2005", "Expected at least %d argument(s), but got %d", required, provided)
 	} else if !rest && provided > fixed {
-		r.addIssue(name, "MYL2006", "Expected at most %d argument(s), but got %d", fixed, provided)
+		r.addIssue(location, "MYL2006", "Expected at most %d argument(s), but got %d", fixed, provided)
 		for i := fixed; i < provided; i++ {
 			r.addIssue(arguments[i], "MYL2007", "Unexpected argument %d; function expects at most %d argument(s)", i+1, fixed)
 		}
@@ -277,7 +284,7 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, name *syntax.Ide
 	}
 }
 
-func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name *syntax.Identifier, parameters []*syntax.Parameter, origin, caller *scope) {
+func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name syntax.Node, parameters []*syntax.Parameter, origin, caller *scope) {
 	provided := make(map[*syntax.Parameter]bool, len(parameters))
 	position := 0
 	for _, argument := range arguments {

@@ -1,6 +1,10 @@
 package analysis
 
-import "github.com/soywiz/vexascript/internal/syntax"
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
 
 type JSXProperty struct {
 	Name        string
@@ -46,13 +50,7 @@ func (r *Result) jsxAttributeShape(element *syntax.JSX, caller *scope) (*typeSha
 		}
 		return nil, false
 	}
-	function, origin := r.localJSXComponent(element)
-	var parameters []*syntax.Parameter
-	if function != nil {
-		parameters = function.Parameters
-	} else {
-		origin = caller
-	}
+	parameters, origin := r.localJSXParameters(element)
 	if len(parameters) == 0 && caller != nil {
 		signature, declaredIn := r.callSignature(element.Reference, caller)
 		parameters, origin = signature.parameters, declaredIn
@@ -74,7 +72,7 @@ func (r *Result) jsxAttributeShape(element *syntax.JSX, caller *scope) (*typeSha
 			}
 			if name := objectPropertyName(jsxBindingKey(field)); name != "" {
 				prop := typeMember{name: typeName(field.TypeAnnotation, "unknown"), scope: origin}
-				shape.fields = append(shape.fields, typeField{name: name, member: prop, optional: field.Initializer != nil})
+				shape.fields = append(shape.fields, typeField{name: name, member: prop, optional: field.Initializer != nil || strings.HasSuffix(prop.name, "?")})
 			}
 		}
 		return shape, true
@@ -82,7 +80,7 @@ func (r *Result) jsxAttributeShape(element *syntax.JSX, caller *scope) (*typeSha
 	return nil, false
 }
 
-func (r *Result) localJSXComponent(element *syntax.JSX) (*syntax.Function, *scope) {
+func (r *Result) localJSXParameters(element *syntax.JSX) ([]*syntax.Parameter, *scope) {
 	var identifier *syntax.Identifier
 	switch reference := element.Reference.(type) {
 	case *syntax.Identifier:
@@ -91,11 +89,38 @@ func (r *Result) localJSXComponent(element *syntax.JSX) (*syntax.Function, *scop
 		identifier, _ = reference.Property.(*syntax.Identifier)
 	}
 	if binding := r.Bindings[identifier]; binding != nil {
-		if function, ok := binding.Declaration.(*syntax.Function); ok {
-			return function, binding.declaredIn
+		switch declaration := binding.Declaration.(type) {
+		case *syntax.Function:
+			return declaration.Parameters, binding.declaredIn
+		case *syntax.Variable:
+			switch function := declaration.Initializer.(type) {
+			case *syntax.Arrow:
+				return function.Parameters, binding.declaredIn
+			case *syntax.FunctionValue:
+				return function.Parameters, binding.declaredIn
+			}
 		}
 	}
 	return nil, nil
+}
+
+// JSXRequiredLocalProps returns required props of a locally declared component.
+func (r *Result) JSXRequiredLocalProps(element *syntax.JSX) []JSXProperty {
+	if parameters, _ := r.localJSXParameters(element); len(parameters) == 0 {
+		return nil
+	}
+	shape, known := r.jsxAttributeShape(element, nil)
+	if !known {
+		return nil
+	}
+	var required []JSXProperty
+	for _, field := range shape.fields {
+		name := propertyKey(field.name)
+		if name != "children" && !field.optional && !allowsMissingJSXProperty(field.member) {
+			required = append(required, JSXProperty{Name: name, Type: field.member.name})
+		}
+	}
+	return required
 }
 
 func jsxBindingKey(field *syntax.BindingItem) syntax.Node {
@@ -107,11 +132,11 @@ func jsxBindingKey(field *syntax.BindingItem) syntax.Node {
 
 // JSXAttributeDeclaration identifies the bound key in a local component's props.
 func (r *Result) JSXAttributeDeclaration(element *syntax.JSX, name string) JSXProperty {
-	function, origin := r.localJSXComponent(element)
-	if function == nil || len(function.Parameters) == 0 {
+	parameters, origin := r.localJSXParameters(element)
+	if len(parameters) == 0 {
 		return JSXProperty{}
 	}
-	binding, ok := function.Parameters[0].Name.(*syntax.ObjectBinding)
+	binding, ok := parameters[0].Name.(*syntax.ObjectBinding)
 	if !ok {
 		return JSXProperty{}
 	}
