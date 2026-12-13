@@ -140,7 +140,7 @@ func (r *Result) narrowPrimitiveTypeof(expression, tag syntax.Node, target *scop
 	}
 	checked := value.Value.(lexer.Text).String()
 	switch checked {
-	case "string", "number", "bigint", "boolean", "symbol", "undefined":
+	case "string", "number", "bigint", "boolean", "symbol", "undefined", "object":
 	default:
 		return false
 	}
@@ -161,6 +161,22 @@ func (r *Result) narrowPrimitiveTypeof(expression, tag syntax.Node, target *scop
 	}
 	var narrowed []string
 	for _, member := range members {
+		if checked == "object" {
+			if member == "any" || member == "unknown" {
+				if matches {
+					narrowed = append(narrowed, "object", "null")
+				} else {
+					narrowed = append(narrowed, member)
+				}
+				continue
+			}
+			_, _, function := functionTypeParts(member)
+			object := !function && (member == "null" || r.expressionAssignableIn(nil, member, "object", target, target))
+			if matches && object || !matches && (!object || member == "object") {
+				narrowed = append(narrowed, member)
+			}
+			continue
+		}
 		tag := primitiveType(member)
 		switch member {
 		case "int":

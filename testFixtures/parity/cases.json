@@ -1784,6 +1784,18 @@
   {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
     {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "enum-mapped-tuples-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "enum-mapped-tuples/bundle.expected", "files": {"checked.mjs": "enum-mapped-tuples/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "enum-mapped-tuples/run.expected"}, "setup": [
+    {"source": "enum-mapped-tuples/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "enum-mapped-tuples-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "enum-mapped-tuples/invalid.expected", "setup": [
+    {"source": "enum-mapped-tuples/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "typeof-object-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "typeof-object/bundle.expected", "files": {"checked.mjs": "typeof-object/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "typeof-object/run.expected"}, "setup": [
+    {"source": "typeof-object/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "typeof-object-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "typeof-object/invalid.expected", "setup": [
+    {"source": "typeof-object/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "local-function-queries-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "local-function-queries/bundle.expected", "files": {"checked.mjs": "local-function-queries/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "local-function-queries/run.expected"}, "setup": [
     {"source": "local-function-queries/main.vx", "destination": "main.vx"}
   ]},

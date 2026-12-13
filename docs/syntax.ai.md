@@ -133,6 +133,10 @@ Canonical spelling configuration (editor normalization and generated fixes):
 
 `sync` (auto-await): like `async` but every Promise used as a value is automatically awaited; return type is `T`, not `Promise<T>`.
 
+A constant numeric enum can supply numeric keys in a mapped type. A tuple must provide a compatible value at each required index.
+
+`typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.
+
 In a ternary with an empty array literal branch, preserve the array element type from the other branch.
 
 An inline array passed to `Promise.all` or `Promise.allSettled` produces a

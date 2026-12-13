@@ -3558,10 +3558,25 @@ export class TypeChecker {
           const matches = truthy === (binary.operator === "===" || binary.operator === "==");
           const original = this.expandTypeAliases(this.expressionTypeForNarrowing(check.expression, scope));
           const members = original instanceof UnionType ? original.types : [original];
-          const checked: AnalysisType = builtinType(check.name);
+          const checked: AnalysisType = check.name === "object"
+            ? unionType([builtinType("object"), builtinType("null")])
+            : builtinType(check.name);
           const narrowed: AnalysisType[] = [];
           for (const member of members) {
-            const unknown = isUnknownType(member) || (member instanceof BuiltinType && member.name === "any");
+            const unknown = isUnknownType(member) ||
+              (member instanceof BuiltinType && (member.name === "any" || member.name === "unknown"));
+            if (check.name === "object") {
+              if (unknown) {
+                narrowed.push(matches ? checked : member);
+              } else {
+                const callable = member instanceof FunctionType ||
+                  (member instanceof NamedType && this.callableTypeFrom(member) !== null);
+                const object = !callable && this.isTypeAssignable(member, checked);
+                const broadObject = member instanceof BuiltinType && member.name === "object";
+                if (matches ? object : !object || broadObject) narrowed.push(member);
+              }
+              continue;
+            }
             if (!unknown && this.isTypeAssignable(member, checked)) {
               if (matches) narrowed.push(member);
             } else if (matches) {
@@ -3613,6 +3628,7 @@ export class TypeChecker {
       case "boolean":
       case "symbol":
       case "undefined":
+      case "object":
         return { expression: expression.argument, name: value.value };
       default:
         return null;
@@ -6653,6 +6669,14 @@ export class TypeChecker {
         }
         return this.objectPropertiesAreAssignable(sourceMembers, targetProperties);
       }
+    }
+
+    if (sourceType instanceof TupleType && targetType instanceof ObjectType) {
+      const positions = new Map<string, AnalysisType>();
+      for (let index = 0; index < sourceType.elements.length; index += 1) {
+        positions.set(String(index), sourceType.elements[index]!);
+      }
+      return this.objectPropertiesAreAssignable(positions, targetType.properties);
     }
 
     if (sourceType instanceof ObjectType && targetType instanceof ObjectType) {
@@ -11712,7 +11736,7 @@ export class TypeChecker {
       }
     }
     if (this.isDeferredAdvancedTypeName(normalizedTypeName)) {
-      return UNKNOWN_TYPE;
+      return this.enumMappedTypeFromText(normalizedTypeName) ?? UNKNOWN_TYPE;
     }
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
@@ -13259,13 +13283,22 @@ export class TypeChecker {
     const directKeySourceParameterName = /^([A-Za-z_$][\w$]*)$/.exec(keySourceText.trim())?.[1];
     if (directKeySourceParameterName) {
       const substitutedKeySource = substitutions.get(directKeySourceParameterName);
-      if (!substitutedKeySource) {
-        return null;
+      const expandedKeySource = this.expandTypeAliases(substitutedKeySource ?? namedType(directKeySourceParameterName));
+      const keyTypes: AnalysisType[] = [];
+      const enumeration = expandedKeySource instanceof NamedType
+        ? this.enumStatementsByName.get(expandedKeySource.name)
+        : undefined;
+      if (enumeration) {
+        for (const member of enumeration.members) {
+          const value = this.resolveEnumMemberValue(enumeration, member);
+          if (!(value instanceof ConstantIntEnumResolvedValue)) return null;
+          keyTypes.push(literalType("number", value.value));
+        }
+      } else if (expandedKeySource instanceof UnionType) {
+        keyTypes.push(...expandedKeySource.types);
+      } else {
+        keyTypes.push(expandedKeySource);
       }
-      const expandedKeySource = this.expandTypeAliases(substitutedKeySource);
-      const keyTypes = expandedKeySource instanceof UnionType
-        ? expandedKeySource.types
-        : [expandedKeySource];
       const properties = new Map<string, AnalysisType>();
       for (const keyType of keyTypes) {
         let propertyName: string;
@@ -20029,8 +20062,19 @@ export class TypeChecker {
     );
   }
 
+  private enumMappedTypeFromText(text: string): AnalysisType | null {
+    if (!text.startsWith("{") || !text.endsWith("}")) return null;
+    const mapped = parseMappedTypeMemberText(text.slice(1, -1).trim());
+    return mapped && this.enumStatementsByName.has(mapped.keySourceText.trim())
+      ? this.resolveMappedUtilityTypeText(text, new Map())
+      : null;
+  }
+
   private objectTypeFromAnnotationText(typeName: string): AnalysisType | null {
-    const members = parseObjectTypeAnnotation(stripEnclosingTypeParens(typeName.trim()));
+    const text = stripEnclosingTypeParens(typeName.trim());
+    const enumMappedType = this.enumMappedTypeFromText(text);
+    if (enumMappedType) return enumMappedType;
+    const members = parseObjectTypeAnnotation(text);
     if (!members) {
       return null;
     }

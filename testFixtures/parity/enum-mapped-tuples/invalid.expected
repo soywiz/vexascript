@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:50 - error MYL2000: Type 'readonly ["start", false]' does not satisfy target type '{ readonly 0: string, readonly 1: string }'
+2 val labels = ["start", false] as const satisfies { readonly [Key in Position]: string }
+                                                   ~
+@WORK@/invalid.vx:2:14 - error MYL2000: Nested type mismatch: expression '[ ... const' is 'readonly ["start", false]' but expected '{ readonly 0: string, readonly 1: string }'
+2 val labels = ["start", false] as const satisfies { readonly [Key in Position]: string }
+               ~
+Compilation failed for @WORK@/invalid.vx

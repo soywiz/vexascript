@@ -127,6 +127,33 @@ func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[alias
 	return shape, true
 }
 
+func literalMappedKey(key string) bool {
+	if _, quoted := strconv.Unquote(key); quoted == nil {
+		return true
+	}
+	_, numeric := strconv.ParseFloat(key, 64)
+	return numeric == nil
+}
+
+func (s *scope) mappedLiteralKeys(domain string) []string {
+	binding := s.lookup(domain)
+	if binding != nil {
+		if enumeration, known := binding.Declaration.(*syntax.Enum); known {
+			result := Result{Enums: map[string]*syntax.Enum{domain: enumeration}}
+			keys := make([]string, 0, len(enumeration.Members))
+			for index := range enumeration.Members {
+				value := result.enumConstant(enumeration, index)
+				if !value.constant {
+					return []string{domain}
+				}
+				keys = append(keys, strconv.FormatFloat(value.value, 'f', -1, 64))
+			}
+			return keys
+		}
+	}
+	return splitTypeList(domain, '|')
+}
+
 func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeShape, bool) {
 	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") {
 		return nil, false
@@ -175,8 +202,8 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		})
 		return shape, true
 	}
-	for _, key := range splitTypeList(keys, '|') {
-		if _, literal := strconv.Unquote(key); literal != nil {
+	for _, key := range s.mappedLiteralKeys(keys) {
+		if !literalMappedKey(key) {
 			return nil, false
 		}
 		origin := s.child()
@@ -187,7 +214,7 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 			if name == "never" {
 				continue
 			}
-			if _, err := strconv.Unquote(name); err != nil {
+			if !literalMappedKey(name) {
 				return nil, false
 			}
 		}

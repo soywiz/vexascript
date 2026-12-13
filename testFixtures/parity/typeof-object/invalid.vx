@@ -1,0 +1,5 @@
+fun takesObject(value: object): string { return "object" }
+fun describe(value: unknown): string {
+  if (typeof value !== "object") { return "other" }
+  return takesObject(value)
+}

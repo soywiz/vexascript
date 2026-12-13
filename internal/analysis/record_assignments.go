@@ -153,6 +153,24 @@ func (r *Result) assignableToRecord(source, targetMember typeMember, target reco
 
 func (r *Result) recordValueAssignable(source, target typeMember, records map[recordComparison]bool) bool {
 	source = source.comparisonType()
+	if elements, tuple := tupleElements(source.name); tuple && target.scope != nil {
+		if shape, mapped := target.scope.mappedShape(target.name, make(map[aliasReference]bool)); mapped {
+			for _, field := range shape.fields {
+				index, err := strconv.Atoi(propertyKey(field.name))
+				if err != nil || index < 0 || index >= len(elements) {
+					if field.optional {
+						continue
+					}
+					return false
+				}
+				actual := typeMember{name: elements[index], scope: source.scope}
+				if !r.recordValueAssignable(actual, field.readType(), records) {
+					return false
+				}
+			}
+			return true
+		}
+	}
 	if source.shape != nil {
 		if structural, known := closedAssignmentShape(target); known {
 			return r.assignableObjectFields(source.shape, structural, records)

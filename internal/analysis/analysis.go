@@ -1412,6 +1412,14 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			r.typeMembers[node] = source
 			if !r.skipTypeChecks && !r.recordValueAssignable(source, target, nil) {
 				from, to := structuralAssignmentDiagnostic(source), structuralAssignmentDiagnostic(target.comparisonType())
+				if shape, mapped := target.scope.mappedShape(target.name, make(map[aliasReference]bool)); mapped {
+					for index, field := range shape.fields {
+						if field.readonly {
+							shape.fields[index].name = "readonly " + field.name
+						}
+					}
+					to = shape.render(func(field typeMember) string { return field.resolvedName(make(map[aliasReference]bool)) })
+				}
 				if to == "object" && target.name != "object" {
 					to = target.name
 				}

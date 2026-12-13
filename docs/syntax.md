@@ -1490,6 +1490,10 @@ arguments before their members are indexed, so declarations such as
 `Application<R = Renderer>` with `canvas: R["canvas"]` retain the concrete
 canvas type through imported `.d.ts` graphs.
 
+A mapped type can use a constant numeric enum as its keys. A tuple satisfies the map when it provides a compatible element at each required index.
+
+A `typeof value === "object"` check narrows an unknown value to `object | null`. To use it as a non-null object, also guard against `null`.
+
 ### Type annotation forms
 
 Supported type annotation forms in declarations/members:
