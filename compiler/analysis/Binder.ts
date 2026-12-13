@@ -42,7 +42,7 @@ function noFunctionParameters(): FunctionTypeParameter[] {
   return [];
 }
 
-const BUILTIN_IDENTIFIERS = new Map<string, ReturnType<typeof builtinType> | typeof UNKNOWN_TYPE>([
+const BUILTIN_IDENTIFIERS = new Map<string, AnalysisType>([
   ["true", builtinType("boolean")],
   ["false", builtinType("boolean")],
   ["null", builtinType("null")],

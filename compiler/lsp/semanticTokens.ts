@@ -775,9 +775,6 @@ function collectTokenKindsFromAst(program: Program, tokens: readonly Token[]): M
         visitExpression(comprehension.body);
         return;
       }
-      case NodeKind.JsxExpressionContainer:
-        visitExpression((expression as JsxExpressionContainer).expression);
-        return;
       case NodeKind.JsxElement: {
         const element = expression as JsxElement;
         if (element.reference) {

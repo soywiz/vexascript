@@ -1,0 +1,5 @@
+import { render } from "./model.ts"
+fun format(count: Parameters<typeof render>[0]): ReturnType<typeof render> {
+  return render(count, "value: ")
+}
+console.log(format("four"))

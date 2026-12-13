@@ -142,7 +142,7 @@ function constTypeParameterNameSet(typeParameters: readonly TypeParameter[]): Re
   return names.length > 0 ? new Set(names) : undefined;
 }
 
-export interface SourcePosition {
+interface DiagnosticPosition {
   line: number;
   character: number;
 }
@@ -159,7 +159,7 @@ function advanceSourcePosition(
   startLine: number,
   startCharacter: number,
   value: string
-): SourcePosition {
+): DiagnosticPosition {
   let line = startLine;
   let character = startCharacter;
   for (const ch of value) {
@@ -2513,13 +2513,15 @@ export class TypeChecker {
 
   private resolveIteration(type: AnalysisType): { elementType: AnalysisType; isAsync: boolean } | null {
     if (type instanceof UnionType) {
-      const members = type.types.map((member) => this.resolveIteration(member));
-      if (members.some((member) => member === null)) return null;
-      const resolved = members as Array<{ elementType: AnalysisType; isAsync: boolean }>;
-      return {
-        elementType: combineTypes(resolved.map((member) => member.elementType)),
-        isAsync: resolved.some((member) => member.isAsync)
-      };
+      const elementTypes: AnalysisType[] = [];
+      let isAsync = false;
+      for (const member of type.types) {
+        const iteration = this.resolveIteration(member);
+        if (!iteration) return null;
+        elementTypes.push(iteration.elementType);
+        isAsync ||= iteration.isAsync;
+      }
+      return { elementType: combineTypes(elementTypes), isAsync };
     }
 
     if (type instanceof ArrayType || type instanceof TupleType || type instanceof RangeType) {
@@ -5613,9 +5615,6 @@ export class TypeChecker {
         break;
       case NodeKind.UndefinedLiteral:
         result = builtinType("undefined");
-        break;
-      case NodeKind.JsxExpressionContainer:
-        result = this.visitExpression((expression as JsxExpressionContainer).expression, scope);
         break;
       case NodeKind.JsxElement: {
         const jsxElement = expression as JsxElement;
@@ -11389,7 +11388,11 @@ export class TypeChecker {
     }
   }
 
-  private collectYieldTypesFromExpression(expr: Expr, collected: AnalysisType[]): void {
+  private collectYieldTypesFromExpression(expr: Expr | JsxExpressionContainer, collected: AnalysisType[]): void {
+    if (expr instanceof JsxExpressionContainer) {
+      this.collectYieldTypesFromExpression(expr.expression, collected);
+      return;
+    }
     switch (expr.kind) {
       case NodeKind.UnaryExpression: {
         const unary = expr as UnaryExpression;
@@ -11477,20 +11480,17 @@ export class TypeChecker {
           this.collectYieldTypesFromStatement(statement, collected);
         }
         return;
-      case NodeKind.JsxExpressionContainer:
-        this.collectYieldTypesFromExpression((expr as JsxExpressionContainer).expression, collected);
-        return;
       case NodeKind.JsxElement:
         for (const child of (expr as JsxElement).children) {
           if (child instanceof JsxExpressionContainer || child instanceof JsxElement || child instanceof JsxFragment) {
-            this.collectYieldTypesFromExpression(child as Expr, collected);
+            this.collectYieldTypesFromExpression(child, collected);
           }
         }
         return;
       case NodeKind.JsxFragment:
         for (const child of (expr as JsxFragment).children) {
           if (child instanceof JsxExpressionContainer || child instanceof JsxElement || child instanceof JsxFragment) {
-            this.collectYieldTypesFromExpression(child as Expr, collected);
+            this.collectYieldTypesFromExpression(child, collected);
           }
         }
         return;

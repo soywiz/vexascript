@@ -212,8 +212,8 @@ export async function resolveMemberHoverAcrossFiles(
       resolvedClassName,
       NodeKind.ClassStatement,
       primaryResolution.filePath
-    ).then((resolved) => resolved
-      ? { classStatement: resolved.declaration as ClassStatement, filePath: resolved.filePath }
+    ).then((resolved) => resolved?.declaration instanceof ClassStatement
+      ? { classStatement: resolved.declaration, filePath: resolved.filePath }
       : null);
   const fallbackInterfaceResolution = primaryResolution.declaration instanceof InterfaceStatement || !resolvedClassName
     ? null
@@ -227,8 +227,8 @@ export async function resolveMemberHoverAcrossFiles(
       resolvedClassName,
       NodeKind.InterfaceStatement,
       primaryResolution.filePath
-    ).then((resolved) => resolved
-      ? { interfaceStatement: resolved.declaration as InterfaceStatement, filePath: resolved.filePath }
+    ).then((resolved) => resolved?.declaration instanceof InterfaceStatement
+      ? { interfaceStatement: resolved.declaration, filePath: resolved.filePath }
       : null);
 
   const resolvedClassMember = primaryResolution.declaration instanceof ClassStatement

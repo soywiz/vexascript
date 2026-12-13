@@ -70,23 +70,37 @@ func (s *scope) importedQueryValue(module TypeImport, export string) typeMember 
 	}
 	origin := s.importScope(item)
 	if function, ok := item.Declaration.(*syntax.Function); ok {
-		result := typeMember{name: value.Type, scope: origin}
-		contract := contractMember{method: true, parameters: function.Parameters, typeRef: result}
-		return typeMember{name: contract.label(), scope: origin, method: function, declaration: function.Name}
+		return functionTypeQuery(function, value.Type, origin)
 	}
 	return typeMember{name: value.Type, scope: origin}
 }
 
 func (s *scope) queryValueType(name string) typeMember {
 	for current := s; current != nil; current = current.parent {
-		if binding := current.names[name]; binding != nil {
+		binding := current.names[name]
+		var imported bool
+		if binding != nil {
+			_, imported = binding.Declaration.(*syntax.Import)
+		}
+		if binding == nil || imported {
+			item := current.importedType(name)
+			if function, callable := item.Declaration.(*syntax.Function); callable {
+				origin := current.importScope(item)
+				result := "any"
+				if function.ReturnType != nil {
+					result = callableResult(function.ReturnType.Name, function.Async || function.Sync, function.Generator)
+				} else if binding != nil {
+					result = binding.Type
+				}
+				return functionTypeQuery(function, result, origin)
+			}
+		}
+		if binding != nil {
 			if binding.member.scope != nil {
 				return binding.member
 			}
 			if function, callable := binding.Declaration.(*syntax.Function); callable {
-				result := typeMember{name: binding.Type, scope: current}
-				contract := contractMember{method: true, parameters: function.Parameters, typeRef: result}
-				return typeMember{name: contract.label(), scope: current, method: function, declaration: function.Name}
+				return functionTypeQuery(function, binding.Type, current)
 			}
 			if binding.Type == "object" {
 				var annotation *syntax.Identifier
@@ -112,6 +126,12 @@ func (s *scope) queryValueType(name string) typeMember {
 		}
 	}
 	return typeMember{}
+}
+
+func functionTypeQuery(function *syntax.Function, result string, origin *scope) typeMember {
+	returned := typeMember{name: result, scope: origin}
+	contract := contractMember{method: true, parameters: function.Parameters, typeRef: returned}
+	return typeMember{name: contract.label(), scope: origin, method: function, declaration: function.Name}
 }
 
 type typeMember struct {

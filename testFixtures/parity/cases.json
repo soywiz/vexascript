@@ -1822,6 +1822,14 @@
   {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
     {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "imported-function-utilities-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "imported-function-utilities/bundle.expected", "files": {"checked.mjs": "imported-function-utilities/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "imported-function-utilities/run.expected"}, "setup": [
+    {"source": "imported-function-utilities/main.vx", "destination": "main.vx"},
+    {"source": "imported-function-utilities/model.ts", "destination": "model.ts"}
+  ]},
+  {"name": "imported-function-utilities-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "imported-function-utilities/invalid.expected", "setup": [
+    {"source": "imported-function-utilities/invalid.vx", "destination": "invalid.vx"},
+    {"source": "imported-function-utilities/model.ts", "destination": "model.ts"}
+  ]},
   {"name": "array-declaration-origins-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "array-declaration-origins/bundle.expected", "files": {"checked.mjs": "array-declaration-origins/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-declaration-origins/run.expected"}, "setup": [
     {"source": "array-declaration-origins/main.vx", "destination": "main.vx"},
     {"source": "array-declaration-origins/model.ts", "destination": "model.ts"}
