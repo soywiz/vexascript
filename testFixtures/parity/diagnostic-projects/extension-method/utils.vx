@@ -1,0 +1,4 @@
+class View {}
+class Container<T> {}
+fun View.addTo(container: Container<any>) {
+}

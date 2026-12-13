@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
@@ -43,20 +44,8 @@ describe("cross-file type diagnostics", () => {
     const utilsFile = join(root, "utils.vx");
     const htmlFile = join(root, "html.vx");
 
-    await writeFile(utilsFile, dedent`
-      class Vec2(val x: number, val y: number)
-      class View(var x: number, var y: number)
-      var View.point: Vec2 {
-        get { return Vec2(x, y) }
-        set { x = newValue.x; y = newValue.y }
-      }
-    `, "utf8");
-    const source = dedent`
-      import { View, Vec2, point } from "./utils"
-      val view = View(0, 0)
-      view.point = Vec2(1, 2)
-      val x = view.point.x
-    `;
+    await writeFile(utilsFile, await readParitySource("diagnostic-projects/extension-property/utils.vx"), "utf8");
+    const source = await readParitySource("diagnostic-projects/extension-property/html.vx");
     await writeFile(htmlFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -82,18 +71,8 @@ describe("cross-file type diagnostics", () => {
     const utilsFile = join(root, "utils.vx");
     const htmlFile = join(root, "html.vx");
 
-    await writeFile(utilsFile, dedent`
-      class View {}
-      class Container<T> {}
-      fun View.addTo(container: Container<any>) {
-      }
-    `, "utf8");
-    const source = dedent`
-      import { View, Container, addTo } from "./utils"
-      val stage = Container<any>()
-      val view = View()
-        ..addTo(stage)
-    `;
+    await writeFile(utilsFile, await readParitySource("diagnostic-projects/extension-method/utils.vx"), "utf8");
+    const source = await readParitySource("diagnostic-projects/extension-method/html.vx");
     await writeFile(htmlFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -120,30 +99,9 @@ describe("cross-file type diagnostics", () => {
     const rigidbodyFile = join(root, "rigidbody.vx");
     const mainFile = join(root, "main.vx");
 
-    await writeFile(coreFile, dedent`
-      export abstract class Component {}
-      type ComponentConstructor<T extends Component> = abstract new (...args: never[]) => T
-      export class GameObject {
-        getComponent<T extends Component>(type: ComponentConstructor<T>): T | null {
-          return null
-        }
-      }
-    `, "utf8");
-    await writeFile(rigidbodyFile, dedent`
-      import { Component } from "./core"
-      export class Rigidbody extends Component {
-        wake(): void {}
-      }
-    `, "utf8");
-    const source = dedent`
-      import { GameObject } from "./core"
-      import { Rigidbody } from "./rigidbody"
-      fun lookup(gameObject: GameObject): Rigidbody | null {
-        const rigidbody = gameObject.getComponent(Rigidbody)
-        if (rigidbody) rigidbody.wake()
-        return rigidbody
-      }
-    `;
+    await writeFile(coreFile, await readParitySource("diagnostic-projects/generic-constructor/core.vx"), "utf8");
+    await writeFile(rigidbodyFile, await readParitySource("diagnostic-projects/generic-constructor/rigidbody.vx"), "utf8");
+    const source = await readParitySource("diagnostic-projects/generic-constructor/main.vx");
     await writeFile(mainFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -175,36 +133,13 @@ describe("cross-file type diagnostics", () => {
     await mkdir(packageDir, { recursive: true });
     await writeFile(
       join(packageDir, "package.json"),
-      JSON.stringify({ name: "color-like", types: "./index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/type-collision/packages/color-like/package.json"),
       "utf8"
     );
-    await writeFile(join(packageDir, "index.d.ts"), dedent`
-      export type Input = string | { [key: string]: unknown }
-      export declare class Surface {
-        accepts(value: Input): boolean
-      }
-    `, "utf8");
-    await writeFile(inputFile, dedent`
-      export class Input {
-        down(...codes: string[]): boolean { return false }
-      }
-    `, "utf8");
-    await writeFile(sceneFile, dedent`
-      import { Surface } from "color-like"
-      import { Input } from "./Input.vx"
-      export class GameScene(
-        readonly surface: Surface,
-        readonly input: Input,
-      )
-    `, "utf8");
-    const source = dedent`
-      import { GameScene } from "./GameScene.vx"
-      fun update(scene: GameScene) {
-        const input = scene.input
-        input.down("KeyA", "ArrowLeft")
-        scene.surface.accepts("blue")
-      }
-    `;
+    await writeFile(join(packageDir, "index.d.ts"), await readParitySource("diagnostic-projects/dependencies/type-collision/packages/color-like/index.d.ts"), "utf8");
+    await writeFile(inputFile, await readParitySource("diagnostic-projects/dependencies/type-collision/Input.vx"), "utf8");
+    await writeFile(sceneFile, await readParitySource("diagnostic-projects/dependencies/type-collision/GameScene.vx"), "utf8");
+    const source = await readParitySource("diagnostic-projects/dependencies/type-collision/main.vx");
     await writeFile(mainFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -264,21 +199,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = dedent`
-      class Logger {
-        log(value: number, text: string): int { return 0 }
-      }
-    `;
-    const helloSource = dedent`
-      import { Logger } from "./world"
-      fun demo() {
-        const logger = new Logger()
-        logger.log(1, "ok")
-        logger.log("bad", 10)
-        logger.log(1)
-        logger.log(1, "ok", 2)
-      }
-    `;
+    const worldSource = await readParitySource("diagnostic-projects/imported-arguments/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/imported-arguments/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -309,26 +231,10 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    await writeFile(worldFile, "class Point(val x: number, val y: number)\n", "utf8");
-    await writeFile(
-      helloFile, dedent`
-      import { Point } from "./world"
-      fun demo() {
-        new Point()
-        Point()
-      }
-    `,
-      "utf8"
-    );
+    await writeFile(worldFile, await readParitySource("diagnostic-projects/missing-constructor/world.vx"), "utf8");
+    await writeFile(helloFile, await readParitySource("diagnostic-projects/missing-constructor/hello.vx"), "utf8");
 
-    const session = createAnalysisSession(dedent`
-      import { Point } from "./world"
-      fun demo() {
-        new Point()
-        Point()
-      }
-      `
-    );
+    const session = createAnalysisSession(await readParitySource("diagnostic-projects/missing-constructor/hello.vx"));
     const diagnostics = await collectCrossFileTypeDiagnostics({
       uri: pathToFileURL(helloFile).toString(),
       session,
@@ -341,10 +247,7 @@ describe("cross-file type diagnostics", () => {
   });
 
   it("accepts ambient constructor-interface globals when class-call syntax passes arguments", async () => {
-    const source = dedent`
-      const scores = Map<string, number>([["Ada", 3], ["Grace", 5]])
-      scores.set("Linus", 8)
-    `;
+    const source = await readParitySource("diagnostic-projects/ambient-constructor/main.vx");
 
     const session = createAnalysisSession(source, { ambientDeclarations: getEcmaScriptRuntimeProgram().body });
     const diagnostics = await collectCrossFileTypeDiagnostics({
@@ -362,15 +265,10 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    await writeFile(worldFile, "class Point(val x: int)\n", "utf8");
+    await writeFile(worldFile, await readParitySource("diagnostic-projects/dependencies/missing-local-export/world.vx"), "utf8");
     await writeFile(
       helloFile,
-      dedent`
-      import { Point, MissingPoint } from "./world"
-      fun demo() {
-        Point(1)
-      }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/missing-local-export/hello.vx"),
       "utf8"
     );
 
@@ -400,27 +298,17 @@ describe("cross-file type diagnostics", () => {
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
     const source =
-      'import { readFile, UNEXISTANT_UNEXISTANT_UNEXISTANT } from "fs/promises"\n'
-      + 'await readFile("hello")\n'
-      + 'UNEXISTANT_UNEXISTANT_UNEXISTANT()\n';
+      await readParitySource("diagnostic-projects/dependencies/missing-ambient-export/main.vx");
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
       join(nodeTypesDir, "package.json"),
-      JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/missing-ambient-export/packages/@types/node/package.json"),
       "utf8"
     );
     await writeFile(
       join(nodeTypesDir, "index.d.ts"),
-      dedent`
-      declare module "fs/promises" {
-        export function readFile(path: string): Promise<string>;
-      }
-
-      declare module "node:fs/promises" {
-        export * from "fs/promises";
-      }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/missing-ambient-export/packages/@types/node/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -460,20 +348,15 @@ describe("cross-file type diagnostics", () => {
     const helloFile = join(root, "hello.vx");
 
     await mkdir(packageDir, { recursive: true });
-    await writeFile(join(packageDir, "package.json"), JSON.stringify({ name: "preact", types: "index.d.ts" }), "utf8");
+    await writeFile(join(packageDir, "package.json"), await readParitySource("diagnostic-projects/dependencies/missing-package-export/packages/preact/package.json"), "utf8");
     await writeFile(
       join(packageDir, "index.d.ts"),
-      "export function h(): void;\nexport type ComponentChildren = string | number;\n",
+      await readParitySource("diagnostic-projects/dependencies/missing-package-export/packages/preact/index.d.ts"),
       "utf8"
     );
     await writeFile(
       helloFile,
-      dedent`
-      import { h, UNEXISTANT_SYMBOL } from "preact"
-      fun demo() {
-        h()
-      }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/missing-package-export/hello.vx"),
       "utf8"
     );
 
@@ -499,14 +382,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = "class Logger {\n  log(value: number): int { return 0 }\n}\n";
-    const helloSource = dedent`
-      import { Logger } from "./world"
-      fun demo() {
-        const logger = new Logger()
-        logger.log()
-      }
-    `;
+    const worldSource = await readParitySource("diagnostic-projects/member-arity/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/member-arity/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -525,15 +402,7 @@ describe("cross-file type diagnostics", () => {
   });
 
   it("does not duplicate same-file member-call arity diagnostics already reported by analysis", async () => {
-    const source = dedent`
-      class Logger {
-        log(value: number): int { return 0 }
-      }
-      fun demo() {
-        const logger = new Logger()
-        logger.log()
-      }
-    `;
+    const source = await readParitySource("diagnostic-projects/local-arity/main.vx");
 
     const session = createAnalysisSession(source);
     const diagnostics = await collectCrossFileTypeDiagnostics({
@@ -552,14 +421,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = "class Logger(val level: number)\n";
-    const helloSource = dedent`
-      import { Logger } from "./world"
-      fun demo() {
-        const logger = new Logger(1)
-        logger.level(10)
-      }
-    `;
+    const worldSource = await readParitySource("diagnostic-projects/non-callable/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/non-callable/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -579,38 +442,17 @@ describe("cross-file type diagnostics", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
-    const source = 'import { readFile } from "fs/promises"\nreadFile("hello")\n';
+    const source = await readParitySource("diagnostic-projects/dependencies/ambient-union/main.vx");
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
       join(nodeTypesDir, "package.json"),
-      JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/ambient-union/packages/@types/node/package.json"),
       "utf8"
     );
     await writeFile(
       join(nodeTypesDir, "index.d.ts"),
-      dedent`
-      declare module "fs" {
-        export class Buffer {}
-        export class URL {}
-        export type PathLike = string | Buffer | URL;
-      }
-
-      declare module "node:fs" {
-        export * from "fs";
-      }
-
-      declare module "fs/promises" {
-        import { PathLike } from "node:fs";
-
-        export interface FileHandle {}
-        export function readFile(path: PathLike | FileHandle): Promise<string>;
-      }
-
-      declare module "node:fs/promises" {
-        export * from "fs/promises";
-      }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/ambient-union/packages/@types/node/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -640,37 +482,19 @@ describe("cross-file type diagnostics", () => {
     const pkgDir = join(root, "node_modules", "preact");
     const hooksDir = join(pkgDir, "hooks");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { render } from "preact"
-      import { useState } from "preact/hooks"
-
-      const [count, setCount] = useState(0)
-      setCount(count + 1)
-      render(count, count)
-    `;
+    const source = await readParitySource("diagnostic-projects/dependencies/subpath-exports/main.vx");
 
     await mkdir(join(pkgDir, "src"), { recursive: true });
     await mkdir(join(hooksDir, "src"), { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "preact",
-        types: "src/index.d.ts",
-        exports: {
-          ".": { types: "./src/index.d.ts" },
-          "./hooks": { types: "./hooks/src/index.d.ts" }
-        }
-      }),
+      await readParitySource("diagnostic-projects/dependencies/subpath-exports/packages/preact/package.json"),
       "utf8"
     );
-    await writeFile(join(pkgDir, "src", "index.d.ts"), "export function render(vnode: unknown, parent: unknown): void;\n", "utf8");
+    await writeFile(join(pkgDir, "src", "index.d.ts"), await readParitySource("diagnostic-projects/dependencies/subpath-exports/packages/preact/src/index.d.ts"), "utf8");
     await writeFile(
       join(hooksDir, "src", "index.d.ts"),
-      dedent`
-        export type Dispatch<A> = (value: A) => void;
-        export type StateUpdater<S> = S | ((prevState: S) => S);
-        export function useState<S>(initialState: S | (() => S)): [S, Dispatch<StateUpdater<S>>];
-      `,
+      await readParitySource("diagnostic-projects/dependencies/subpath-exports/packages/preact/hooks/src/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -698,59 +522,17 @@ describe("cross-file type diagnostics", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const pkgDir = join(root, "node_modules", "pixi.js");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Application, Graphics, View } from "pixi.js"
-
-      val app = Application()
-      await app.init({
-        width: 480,
-        height: 320,
-        resolution: 1,
-        antialias: true,
-      })
-
-      val stage = app.stage
-      val badge = Graphics()
-      badge.beginFill(0xff6b35)
-      badge.drawRoundedRect(-110, -64, 220, 128, 28)
-      stage.addChild(badge)
-    `;
+    const source = await readParitySource("diagnostic-projects/dependencies/declaration-member-calls/main.vx");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({ name: "pixi.js", types: "index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/declaration-member-calls/packages/pixi.js/package.json"),
       "utf8"
     );
     await writeFile(
       join(pkgDir, "index.d.ts"),
-      dedent`
-        export type ColorSource = string | number;
-        export interface ApplicationOptions {
-          width?: number;
-          height?: number;
-          resolution?: number;
-          antialias?: boolean;
-        }
-        export class View {
-          x: number;
-          y: number;
-        }
-        export class Container<C extends View = View> extends View {
-          addChild<U extends View[]>(...children: U): unknown;
-        }
-        export class Graphics extends Container {
-          beginFill(color: ColorSource): this;
-          drawRoundedRect(...args: Parameters<GraphicsContext["roundRect"]>): this;
-        }
-        export interface GraphicsContext {
-          roundRect(x: number, y: number, width: number, height: number, radius: number): void;
-        }
-        export class Application {
-          stage: Container;
-          init(options: Partial<ApplicationOptions>): Promise<void>;
-        }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/declaration-member-calls/packages/pixi.js/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -776,37 +558,15 @@ describe("cross-file type diagnostics", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-indexed-getter-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Application } from "pixi-like"
-
-      val app = new Application()
-      app.canvas.setAttribute("aria-label", "game")
-      app.canvas.style.width = "480px"
-    `;
+    const source = await readParitySource("diagnostic-projects/dependencies/generic-indexed-getter/main.vx");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({ name: "pixi-like", types: "index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/generic-indexed-getter/packages/pixi-like/package.json"),
       "utf8"
     );
-    await writeFile(join(pkgDir, "index.d.ts"), dedent`
-      export interface Canvas {
-        setAttribute(name: string, value: string): void;
-        style: { width: string };
-      }
-      export declare class WebGLRenderer<T = Canvas> {
-        canvas: T;
-      }
-      export declare class WebGPURenderer<T = Canvas> {
-        canvas: T;
-      }
-      export type Renderer<T = Canvas> = WebGLRenderer<T> | WebGPURenderer<T>;
-      export declare class Application<R extends Renderer = Renderer> {
-        constructor();
-        get canvas(): R['canvas'];
-      }
-    `, "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("diagnostic-projects/dependencies/generic-indexed-getter/packages/pixi-like/index.d.ts"), "utf8");
     await writeFile(mainPath, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -833,47 +593,17 @@ describe("cross-file type diagnostics", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const packageDir = join(root, "node_modules", "preact-like");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Component } from "preact-like"
-
-      class Clock extends Component {
-        override var state = { time: Date.now() }
-
-        fun componentDidMount() {
-          this.setState({ time: Date.now() })
-        }
-
-        override fun render() {
-          return null
-        }
-      }
-    `;
+    const source = await readParitySource("diagnostic-projects/dependencies/specialized-component-state/main.vx");
 
     await mkdir(packageDir, { recursive: true });
     await writeFile(
       join(packageDir, "package.json"),
-      JSON.stringify({ name: "preact-like", types: "index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/specialized-component-state/packages/preact-like/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "index.d.ts"),
-      dedent`
-        export interface Component<P = {}, S = {}> {
-          state: Readonly<S>;
-        }
-
-        export abstract class Component<P, S> {
-          constructor(props?: P, context?: any);
-          state: Readonly<S>;
-          setState<K extends keyof S>(
-            state:
-              | ((prevState: Readonly<S>, props: Readonly<P>) => Pick<S, K> | Partial<S> | null)
-              | (Pick<S, K> | Partial<S> | null),
-            callback?: () => void
-          ): void;
-          abstract render(): any;
-        }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/specialized-component-state/packages/preact-like/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -901,55 +631,17 @@ describe("cross-file type diagnostics", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
-    const source = 'import { readFile } from "fs/promises"\nawait readFile("hello", { encoding: "utf-8" })\n';
+    const source = await readParitySource("diagnostic-projects/dependencies/ambient-options-overloads/main.vx");
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
       join(nodeTypesDir, "package.json"),
-      JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
+      await readParitySource("diagnostic-projects/dependencies/ambient-options-overloads/packages/@types/node/package.json"),
       "utf8"
     );
     await writeFile(
       join(nodeTypesDir, "index.d.ts"),
-      dedent`
-      declare module "fs" {
-        export class Buffer {}
-        export class URL {}
-        export type PathLike = string | Buffer | URL;
-        export type OpenMode = string;
-      }
-
-      declare module "node:fs" {
-        export * from "fs";
-      }
-
-      declare module "node:events" {
-        export interface Abortable {
-          signal?: AbortSignal;
-        }
-        export interface AbortSignal {}
-      }
-
-      declare module "fs/promises" {
-        import { Abortable } from "node:events";
-        import { PathLike } from "node:fs";
-        import { OpenMode } from "node:fs";
-
-        export interface FileHandle {}
-        export function readFile(
-          path: PathLike | FileHandle,
-          options: ({ encoding?: null | undefined, flag?: OpenMode | undefined } & Abortable) | null,
-        ): Promise<Buffer>;
-        export function readFile(
-          path: PathLike | FileHandle,
-          options: ({ encoding: string, flag?: OpenMode | undefined } & Abortable) | string,
-        ): Promise<string>;
-      }
-
-      declare module "node:fs/promises" {
-        export * from "fs/promises";
-      }
-      `,
+      await readParitySource("diagnostic-projects/dependencies/ambient-options-overloads/packages/@types/node/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -979,16 +671,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = "class Logger {\n  log(...values: number[]): int { return 0 }\n}\n";
-    const helloSource = dedent`
-      import { Logger } from "./world"
-      fun demo() {
-        const logger = new Logger()
-        logger.log()
-        logger.log(1, 2, 3)
-        logger.log(1, "bad")
-      }
-    `;
+    const worldSource = await readParitySource("diagnostic-projects/variadic/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/variadic/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -1012,15 +696,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = "class Point(val y: int)\n";
-    const helloSource = dedent`
-      import { Point } from "./world"
-      fun demo() {
-        const point = new Point(1)
-        point.y = "test"
-      }
-      
-`;
+    const worldSource = await readParitySource("diagnostic-projects/incompatible/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/incompatible/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -1041,22 +718,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = dedent`
-      class Map<K, V> {
-        get(key: K): V { }
-      }
-      
-`;
-    const helloSource = dedent`
-      import { Map } from "./world"
-      fun demo() {
-        const map = new Map<string, int>()
-        const ok: int = map.get("id")
-        const badArg: int = map.get(1)
-        const badReturn: string = map.get("id")
-      }
-      
-`;
+    const worldSource = await readParitySource("diagnostic-projects/generic-method/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/generic-method/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -1079,23 +742,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = dedent`
-      class Base<T> {
-        get(key: T): T { }
-      }
-      class Child extends Base<string> {
-      }
-      
-`;
-    const helloSource = dedent`
-      import { Child } from "./world"
-      fun demo() {
-        const child = new Child()
-        const ok: string = child.get("id")
-        const badArg: string = child.get(1)
-      }
-      
-`;
+    const worldSource = await readParitySource("diagnostic-projects/inherited-generics/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/inherited-generics/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -1143,10 +791,10 @@ describe("cross-file type diagnostics", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const pkgDir = join(root, "node_modules", "mylib");
     await mkdir(pkgDir, { recursive: true });
-    await writeFile(join(pkgDir, "index.d.ts"), "export declare function hello(): void;\n", "utf8");
-    await writeFile(join(pkgDir, "package.json"), JSON.stringify({ name: "mylib", types: "index.d.ts" }), "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("diagnostic-projects/dependencies/available-bare-package/packages/mylib/index.d.ts"), "utf8");
+    await writeFile(join(pkgDir, "package.json"), await readParitySource("diagnostic-projects/dependencies/available-bare-package/packages/mylib/package.json"), "utf8");
     const mainFile = join(root, "main.vx");
-    const source = 'import { hello } from "mylib"\n';
+    const source = await readParitySource("diagnostic-projects/dependencies/available-bare-package/main.vx");
     await writeFile(mainFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -1161,7 +809,7 @@ describe("cross-file type diagnostics", () => {
   it("reports module-not-found for a bare specifier not in node_modules", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const mainFile = join(root, "main.vx");
-    const source = 'import { foo } from "nonexistent-package"\n';
+    const source = await readParitySource("diagnostic-projects/dependencies/missing-bare-package/main.vx");
     await writeFile(mainFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -1176,7 +824,7 @@ describe("cross-file type diagnostics", () => {
   it("does not report module-not-found when a node: builtin is available via the base ambient module name", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-types-"));
     const mainFile = join(root, "main.vx");
-    const source = 'import { tmpdir } from "node:os"\n';
+    const source = await readParitySource("diagnostic-projects/dependencies/ambient-builtin/main.vx");
     await writeFile(mainFile, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientModuleDeclarations: new Map([["os", []]]) });
@@ -1193,14 +841,8 @@ describe("cross-file type diagnostics", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = "class Logger { log(value: number): int { return 0 } }\n";
-    const helloSource = dedent`
-      import { Logger } from "./world"
-      fun demo() {
-        const logger = new Logger()
-        const invoke = () => logger.log("bad")
-      }
-    `.trimEnd() + "\n";
+    const worldSource = await readParitySource("diagnostic-projects/nested-call/world.vx");
+    const helloSource = await readParitySource("diagnostic-projects/nested-call/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");

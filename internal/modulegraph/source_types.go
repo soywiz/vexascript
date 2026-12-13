@@ -173,7 +173,8 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 	vexa := strings.EqualFold(filepath.Ext(path), ".vx")
 	specifier := decl.Path()
-	if program := sources.projectAmbientTypes(path).module(specifier); program != nil && paths.Mappings[specifier] == "" {
+	ambient := sources.projectAmbientTypes(path)
+	if program := ambient.module(specifier); program != nil && paths.Mappings[specifier] == "" {
 		module := exportedDeclaration{path: path, program: program}
 		for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
 			if id != nil {
@@ -181,7 +182,13 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 			}
 		}
 		for _, item := range decl.Specifiers {
-			sources.installTypeImport(types, item.BoundName().Name, nestedDeclaration(module, item.Imported.Name))
+			name := item.BoundName().Name
+			found := ambient.namedExport(path, specifier, item.Imported.Name, make(map[declarationKey]bool))
+			if found.exists() {
+				sources.installTypeImport(types, name, found)
+			} else if vexa && !decl.TypeOnly && !item.TypeOnly {
+				values[name] = analysis.ImportedType{Type: "unknown"}
+			}
 		}
 		return
 	}

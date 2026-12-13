@@ -1,0 +1,4 @@
+import { h, UNEXISTANT_SYMBOL } from "preact"
+fun demo() {
+  h()
+}

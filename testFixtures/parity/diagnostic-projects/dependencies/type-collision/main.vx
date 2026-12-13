@@ -1,0 +1,6 @@
+import { GameScene } from "./GameScene.vx"
+fun update(scene: GameScene) {
+  const input = scene.input
+  input.down("KeyA", "ArrowLeft")
+  scene.surface.accepts("blue")
+}

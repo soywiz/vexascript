@@ -1,0 +1,7 @@
+export abstract class Component {}
+type ComponentConstructor<T extends Component> = abstract new (...args: never[]) => T
+export class GameObject {
+  getComponent<T extends Component>(type: ComponentConstructor<T>): T | null {
+    return null
+  }
+}

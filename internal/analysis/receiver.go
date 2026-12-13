@@ -222,7 +222,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		return result
 	}
 	if r.ImplicitConstructors[node] {
-		r.validateClassConstruction(node.Callee, node.Args, node.TypeArguments, s)
+		r.validateClassConstruction(node.Callee, node.Args, node.TypeArguments, s, node)
 		if known, promise := r.standardPromiseConstruction(node.Callee, node.Args, node.TypeArguments, s); promise {
 			valueType = known
 		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {

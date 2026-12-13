@@ -1,0 +1,3 @@
+import { readFile, UNEXISTANT_UNEXISTANT_UNEXISTANT } from "fs/promises"
+await readFile("hello")
+UNEXISTANT_UNEXISTANT_UNEXISTANT()

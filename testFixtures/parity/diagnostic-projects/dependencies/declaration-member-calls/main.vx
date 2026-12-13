@@ -1,0 +1,15 @@
+import { Application, Graphics, View } from "pixi.js"
+
+val app = Application()
+await app.init({
+  width: 480,
+  height: 320,
+  resolution: 1,
+  antialias: true,
+})
+
+val stage = app.stage
+val badge = Graphics()
+badge.beginFill(0xff6b35)
+badge.drawRoundedRect(-110, -64, 220, 128, 28)
+stage.addChild(badge)

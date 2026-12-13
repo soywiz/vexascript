@@ -113,7 +113,7 @@ func (s *server) documentDiagnostics(doc *editor.Document) []diagnostic {
 	items := issueDiagnostics(diagnostics(doc), imports.MissingModules)
 	items = issueDiagnostics(items, imports.MissingExports)
 	if doc != nil && doc.Analysis != nil {
-		items = issueDiagnostics(items, doc.Analysis.ImportedReadonlyWrites)
+		items = issueDiagnostics(items, doc.Analysis.CrossFileIssues)
 	}
 	return items
 }

@@ -185,7 +185,7 @@ func (r *Result) checkImportedReadonlyWriteType(assignment *syntax.Binary, actua
 		r.expressionAssignable(assignment.Right, actual, resolved) || r.annotatedAssignable(assignment.Right, actual, origin, expected) {
 		return
 	}
-	r.ImportedReadonlyWrites = append(r.ImportedReadonlyWrites, Issue{
+	r.CrossFileIssues = append(r.CrossFileIssues, Issue{
 		Code: "MYL2002", Range: assignment.Right.Location(),
 		Message: fmt.Sprintf("Type '%s' is not assignable to type '%s'", optionalTypeLabel(actual), optionalTypeLabel(resolved)),
 	})

@@ -33,6 +33,10 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			return
 		}
 		switch binding.Declaration.(type) {
+		case *syntax.Import:
+			if binding.Type == "unknown" {
+				r.addIssue(call.Callee, "MYL2000", "Type 'unknown' is not callable")
+			}
 		case *syntax.Function, *syntax.Method:
 			signature = genericSignatureOf(binding.Declaration)
 			origin = binding.declaredIn
@@ -54,18 +58,29 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		}
 	} else {
 		member := r.typeMembers[call.Callee]
-		if method, objectMethod := member.method.(*syntax.FunctionValue); objectMethod {
-			signature = genericSignatureOf(method)
-			origin = member.scope
-		} else if selection, ok := call.Callee.(*syntax.Member); ok {
-			_, extension := r.ExtensionCalls[call]
-			if method := primitiveMethod(r.Types[selection.Object], name.Name); !extension && method != nil {
-				signature = genericSignatureOf(method)
-				origin = standardGlobals()
+		switch method := member.method.(type) {
+		case *syntax.FunctionValue:
+			signature, origin = genericSignatureOf(method), member.scope
+		case *syntax.Method:
+			if member.scope.filePath() != "" && !member.scope.isPackageDependency() {
+				signature, origin = genericSignatureOf(method), member.scope
+			}
+		default:
+			if selection, ok := call.Callee.(*syntax.Member); ok {
+				_, extension := r.ExtensionCalls[call]
+				if method := primitiveMethod(r.Types[selection.Object], name.Name); !extension && method != nil {
+					signature = genericSignatureOf(method)
+					origin = standardGlobals()
+				}
 			}
 		}
 	}
 	if origin == nil {
+		if selection, ok := call.Callee.(*syntax.Member); ok {
+			if _, extension := r.ExtensionCalls[call]; !extension {
+				r.checkNonCallableMember(selection, name, caller)
+			}
+		}
 		return
 	}
 	if len(call.TypeArguments) > len(signature.typeParameters) {
@@ -173,6 +188,43 @@ func (r *Result) checkPrimitiveInvocation(callee syntax.Node, valueType, capabil
 	}
 }
 
+func (r *Result) checkNonCallableMember(member *syntax.Member, name *syntax.Identifier, caller *scope) {
+	receiver := r.expressionType(member.Object, caller)
+	base, _ := typeReference(receiver.name)
+	class, origin := receiver.scope.classType(base)
+	declaration, _ := declaredClassMember(class, origin, name.Name)
+	switch declaration.(type) {
+	case *syntax.Field, *syntax.PrimaryParameter, *syntax.Parameter:
+	default:
+		return
+	}
+	valueType := r.Types[member]
+	switch primitiveType(valueType) {
+	case "int", "number", "bigint", "long", "string", "boolean":
+		r.checkPrimitiveInvocation(member, valueType, "callable")
+		path, _ := r.MemberSource(member)
+		if r.scopedBindings != nil && path != "" && path != caller.filePath() {
+			receiver := r.TextualType(member.Object)
+			r.CrossFileIssues = append(r.CrossFileIssues, Issue{
+				Code: "MYL2002", Range: name.Range,
+				Message: fmt.Sprintf("Property '%s' of type '%s' is not callable", name.Name, receiver),
+			})
+		}
+	}
+}
+
+func (s *scope) isPackageDependency() bool {
+	for current := s; current != nil; current = current.parent {
+		if current.packageDependency {
+			return true
+		}
+		if current.sourcePath != "" {
+			return false
+		}
+	}
+	return false
+}
+
 func explicitCallTypes(parameters []*syntax.TypeParameter, types []*syntax.Identifier, origin, caller *scope) *scope {
 	local := origin.child()
 	local.arguments = make(map[string]typeMember, len(parameters))
@@ -183,7 +235,7 @@ func explicitCallTypes(parameters []*syntax.TypeParameter, types []*syntax.Ident
 	return local
 }
 
-func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, explicit []*syntax.Identifier, caller *scope) {
+func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, explicit []*syntax.Identifier, caller *scope, arityLocation syntax.Node) {
 	if r.skipTypeChecks {
 		return
 	}
@@ -209,7 +261,7 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 		return
 	}
 	if known {
-		r.validateCallArguments(arguments, name, parameters, origin, caller)
+		r.validateCallArguments(arguments, arityLocation, parameters, origin, caller)
 	}
 }
 

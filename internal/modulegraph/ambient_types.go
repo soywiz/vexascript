@@ -33,6 +33,41 @@ func (declarations ambientDeclarations) module(name string) *syntax.Program {
 	return nil
 }
 
+func (declarations ambientDeclarations) namedExport(path, specifier, name string, visiting map[declarationKey]bool) exportedDeclaration {
+	key := declarationKey{specifier, name}
+	if visiting[key] {
+		return exportedDeclaration{}
+	}
+	program := declarations.module(specifier)
+	if program == nil {
+		return exportedDeclaration{}
+	}
+	if found := nestedDeclaration(exportedDeclaration{path: path, program: program}, name); found.exists() {
+		return found
+	}
+	visiting[key] = true
+	defer delete(visiting, key)
+	for _, statement := range program.Body {
+		exported, ok := statement.(*syntax.Export)
+		if !ok || exported.From == nil {
+			continue
+		}
+		if exported.ExportAll {
+			if found := declarations.namedExport(path, exported.Path(), name, visiting); found.exists() {
+				return found
+			}
+		}
+		if exported.Specifiers != nil {
+			for _, binding := range *exported.Specifiers {
+				if binding.Exported.Name == name {
+					return declarations.namedExport(path, exported.Path(), binding.LocalName(), visiting)
+				}
+			}
+		}
+	}
+	return exportedDeclaration{}
+}
+
 func (declarations ambientDeclarations) moduleLocation(specifier, symbol string, wholeDeclaration bool) (string, syntax.Node) {
 	program := declarations.module(specifier)
 	if program == nil {

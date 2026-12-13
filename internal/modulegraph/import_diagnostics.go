@@ -25,10 +25,24 @@ func DiagnoseImports(path string, program *syntax.Program, openProgram func(stri
 	paths := project.ResolveImportPaths(filepath.Dir(path))
 	for _, statement := range program.Body {
 		decl, ok := statement.(*syntax.Import)
-		if !ok || isNodeBuiltin(decl.Path()) && paths.Mappings[decl.Path()] == "" {
+		if !ok {
 			continue
 		}
 		specifier := decl.Path()
+		if paths.Mappings[specifier] == "" {
+			ambient := sources.projectAmbientTypes(path)
+			if ambient.module(specifier) != nil {
+				for _, binding := range decl.Specifiers {
+					if found := ambient.namedExport(path, specifier, binding.Imported.Name, make(map[declarationKey]bool)); !found.exists() {
+						issues.missingExport(specifier, binding.Imported)
+					}
+				}
+				continue
+			}
+			if isNodeBuiltin(specifier) {
+				continue
+			}
+		}
 		entry, _ := declarationImportEntry(path, specifier, paths)
 		if entry == "" {
 			if runtime, _ := resolve(path, specifier, paths, false); runtime == "" {

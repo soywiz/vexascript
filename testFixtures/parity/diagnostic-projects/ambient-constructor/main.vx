@@ -1,0 +1,2 @@
+const scores = Map<string, number>([["Ada", 3], ["Grace", 5]])
+scores.set("Linus", 8)

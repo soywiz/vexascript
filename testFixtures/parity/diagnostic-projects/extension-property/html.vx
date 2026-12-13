@@ -1,0 +1,4 @@
+import { View, Vec2, point } from "./utils"
+val view = View(0, 0)
+view.point = Vec2(1, 2)
+val x = view.point.x

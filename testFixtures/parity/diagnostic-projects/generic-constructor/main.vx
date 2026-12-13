@@ -1,0 +1,7 @@
+import { GameObject } from "./core"
+import { Rigidbody } from "./rigidbody"
+fun lookup(gameObject: GameObject): Rigidbody | null {
+  const rigidbody = gameObject.getComponent(Rigidbody)
+  if (rigidbody) rigidbody.wake()
+  return rigidbody
+}

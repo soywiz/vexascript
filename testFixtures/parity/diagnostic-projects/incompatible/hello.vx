@@ -1,0 +1,5 @@
+import { Point } from "./world"
+fun demo() {
+  const point = new Point(1)
+  point.y = "test"
+}
