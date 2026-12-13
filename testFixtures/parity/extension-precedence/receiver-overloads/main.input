@@ -1,0 +1,11 @@
+import { ImportedTarget, LocalTarget } from "./types.vx"
+import { addTo } from "./ext.vx"
+
+fun LocalTarget.addTo(other: LocalTarget): void {}
+
+ImportedTarget(). {
+  addTo(ImportedTarget())
+}
+LocalTarget(). {
+  addTo(LocalTarget())
+}

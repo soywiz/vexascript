@@ -1,0 +1,6 @@
+import { Box } from "shapes-pkg"
+fun Box.touch() { }
+var Box.position: string {
+  get => "hi"
+  set { }
+}

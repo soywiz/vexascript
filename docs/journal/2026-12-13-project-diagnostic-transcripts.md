@@ -6,6 +6,8 @@ The Go checker uses the declaring scope to validate inherited method arguments a
 
 The local semantic corpus retains all 475 expected results, and 117 focused CLI and editor tests pass.
 
+Git's `*.js` rule also matches directories such as `packages/pixi.js`. A fixture in that directory passed locally while CI could not find it in a checkout. The two declaration-package files are now tracked explicitly. The manifest and protocol file references were checked against the Git index.
+
 ## Execution metadata
 
 - Model: Unavailable (not exposed by runtime)

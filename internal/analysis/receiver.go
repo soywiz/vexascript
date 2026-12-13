@@ -120,7 +120,10 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			valueType = calleeType
 			if name, ok := callee.Property.(*syntax.Identifier); ok && !callee.Computed {
 				receiver, label = r.Types[callee.Object], name.Name
-				if binding := r.Bindings[name]; binding != nil {
+				if extension, found := r.extensionMembers[callee]; found && !extension.Getter {
+					r.ExtensionCalls[node] = ExtensionCall{Name: extension.RuntimeName, Receiver: callee.Object}
+					valueType, callback, visible = extension.Type, extension.Callback, extension.Visible
+				} else if binding := r.Bindings[name]; binding != nil {
 					if method, ok := binding.Declaration.(*syntax.Method); ok && len(method.Parameters) > 0 {
 						callback, visible = receiverParameters(method.Parameters[0])
 					}

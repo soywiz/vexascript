@@ -1,0 +1,6 @@
+export class ImportedTarget {
+  val importedOnly: string = "imported"
+}
+export class LocalTarget {
+  val localOnly: number = 1
+}

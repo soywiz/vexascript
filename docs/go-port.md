@@ -204,3 +204,5 @@ The shared type-edit cases verify the original field type shown in the action, i
 The shared document corpus compares reference highlights, code lenses, call hierarchy, folding, selection and document formatting. Shared quick fixes check operator and getter shorthand, class bodies, async and sync trailing lambdas, and explicit receiver edits. Both compilers verify lexical bindings inside function expressions and arrows, including variables used within and outside a loop.
 
 Shared project diagnostic transcripts exercise 28 projects, including local declarations, installed packages, ambient module re-exports, imported member calls and inherited generic arguments.
+
+Shared extension precedence cases compare member types, definitions, references, signature help and cascade assignments. The checked bundle fixture verifies that both compilers call the imported getter, setter and method when their names match class members.

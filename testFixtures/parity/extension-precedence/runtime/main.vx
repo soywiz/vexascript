@@ -1,0 +1,7 @@
+import { Box } from "./box.vx"
+import { position, describe } from "./ext.vx"
+
+val box = Box()
+box.position = "setter"
+console.log(box.position)
+console.log(box.describe("method"))

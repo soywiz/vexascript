@@ -1117,5 +1117,25 @@
   ], "files": {"async-iteration.mjs": "async-iteration-bundle.output.expected"}, "execute": {"file": "async-iteration.mjs", "expected": "async-iteration-bundle.run.expected"}},
   {"name": "sync-run", "args": ["run", "sync.input.vx"]},
   {"name": "go-outside-sync", "args": ["build", "go-outside-sync.input.vx", "--out", "sync.js"], "setup": ["go-outside-sync.input.vx"], "exitCode": 1},
-  {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"}
+  {"name": "repository sample", "args": ["run", "../sample.vx"], "expected": "self-host-sample.expected"},
+  {"name": "lsp-extension-precedence", "args": ["lsp", "--stdio"], "input": "lsp-extension-precedence.input", "protocol": "lsp", "setup": [
+    {"source":"extension-precedence/packages/shapes-pkg/package.json","destination":"imported-property/node_modules/shapes-pkg/package.json"},
+    {"source":"extension-precedence/packages/shapes-pkg/index.d.ts","destination":"imported-property/node_modules/shapes-pkg/index.d.ts"},
+    {"source":"extension-precedence/packages/shapes-pkg/package.json","destination":"class-property/node_modules/shapes-pkg/package.json"},
+    {"source":"extension-precedence/packages/shapes-pkg/index.d.ts","destination":"class-property/node_modules/shapes-pkg/index.d.ts"},
+    {"source":"extension-precedence/packages/shapes-pkg/package.json","destination":"cascade-write/node_modules/shapes-pkg/package.json"},
+    {"source":"extension-precedence/packages/shapes-pkg/index.d.ts","destination":"cascade-write/node_modules/shapes-pkg/index.d.ts"},
+    {"source":"extension-precedence/receiver-overloads/ext.vx","destination":"receiver-overloads/ext.vx"},
+    {"source":"extension-precedence/receiver-overloads/types.vx","destination":"receiver-overloads/types.vx"},
+    {"source":"extension-precedence/property.vx","destination":"imported-property/ext.vx"},
+    {"source":"extension-precedence/property.vx","destination":"class-property/ext.vx"},
+    {"source":"extension-precedence/property.vx","destination":"cascade-write/ext.vx"},
+    {"source":"extension-precedence/imported-method/box.vx","destination":"imported-method/box.vx"},
+    {"source":"extension-precedence/imported-method/ext.vx","destination":"imported-method/ext.vx"}
+  ]},
+  {"name": "extension-precedence-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source":"extension-precedence/runtime/box.vx","destination":"box.vx"},
+    {"source":"extension-precedence/runtime/ext.vx","destination":"ext.vx"},
+    {"source":"extension-precedence/runtime/main.vx","destination":"main.vx"}
+  ], "files": {"checked.mjs":"extension-precedence-bundle.output.expected"}, "execute": {"file":"checked.mjs", "expected":"extension-precedence-bundle.run.expected"}}
 ]

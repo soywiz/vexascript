@@ -131,47 +131,64 @@ func (w Workspace) importedDefinition(path string, decl *syntax.Import, name str
 	return nil
 }
 
-func (w Workspace) namespaceMemberDefinition(path string, doc *Document, position Position) *Location {
-	if doc.Analysis == nil {
-		return nil
-	}
-	var target *Location
+func (doc *Document) memberAt(position Position) *syntax.Member {
+	var target *syntax.Member
 	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
 		if target != nil || !LSPRange(node).contains(position) {
 			return false
 		}
 		member, ok := node.(*syntax.Member)
-		if !ok || member.Computed {
-			return true
-		}
-		name, ok := member.Property.(*syntax.Identifier)
-		if !ok || !LSPRange(name).contains(position) {
-			return true
-		}
-		if file, definition := doc.Analysis.MemberSource(member); definition != nil && URI(file) != doc.URI {
-			target = &Location{URI(file), LSPRange(definition)}
-			return false
-		}
-		receiver, properties := jsonMemberReceiver(member)
-		if receiver == nil {
-			return true
-		}
-		if binding := doc.Analysis.Bindings[receiver]; binding != nil {
-			if imported, ok := binding.Declaration.(*syntax.Import); ok &&
-				(imported.NamespaceImport == binding.Name || imported.DefaultImport == binding.Name) {
-				source := modulegraph.ModuleSource(path, imported.Path(), w.openProgram)
-				if content, start, end, found := modulegraph.JSONPropertyLocation(source, properties); found {
-					target = &Location{URI(source), Range{sourcePosition(content, start), sourcePosition(content, end)}}
-				} else if len(properties) == 1 {
-					if path, declaration := modulegraph.NamespaceMemberDefinition(path, imported.Path(), name.Name, w.openProgram); declaration != nil {
-						target = &Location{URI(path), LSPRange(declaration)}
-					}
-				}
-			}
+		if ok && !member.Computed && LSPRange(member.Property).contains(position) {
+			target = member
 		}
 		return target == nil
 	}, nil)
 	return target
+}
+
+func (doc *Document) sourcedMember(member *syntax.Member) *Location {
+	if doc.Analysis == nil || member == nil {
+		return nil
+	}
+	if file, declaration := doc.Analysis.MemberSource(member); declaration != nil && URI(file) != doc.URI {
+		return &Location{URI(file), LSPRange(declaration)}
+	}
+	return nil
+}
+
+func (w Workspace) namespaceMemberDefinition(path string, doc *Document, position Position) *Location {
+	if doc.Analysis == nil {
+		return nil
+	}
+	member := doc.memberAt(position)
+	if target := doc.sourcedMember(member); target != nil {
+		return target
+	}
+	if member == nil {
+		return nil
+	}
+	receiver, properties := jsonMemberReceiver(member)
+	if receiver == nil {
+		return nil
+	}
+	binding := doc.Analysis.Bindings[receiver]
+	if binding == nil {
+		return nil
+	}
+	imported, ok := binding.Declaration.(*syntax.Import)
+	if !ok || (imported.NamespaceImport != binding.Name && imported.DefaultImport != binding.Name) {
+		return nil
+	}
+	source := modulegraph.ModuleSource(path, imported.Path(), w.openProgram)
+	if content, start, end, found := modulegraph.JSONPropertyLocation(source, properties); found {
+		return &Location{URI(source), Range{sourcePosition(content, start), sourcePosition(content, end)}}
+	}
+	if len(properties) == 1 {
+		if path, declaration := modulegraph.NamespaceMemberDefinition(path, imported.Path(), properties[0], w.openProgram); declaration != nil {
+			return &Location{URI(path), LSPRange(declaration)}
+		}
+	}
+	return nil
 }
 
 func jsonMemberReceiver(member *syntax.Member) (*syntax.Identifier, []string) {

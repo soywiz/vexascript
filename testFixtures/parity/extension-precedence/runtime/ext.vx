@@ -1,0 +1,6 @@
+import { Box } from "./box.vx"
+var Box.position: string {
+  get => "extension"
+  set { console.log(newValue) }
+}
+fun Box.describe(label: string): string => label

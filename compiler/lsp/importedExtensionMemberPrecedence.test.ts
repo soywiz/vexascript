@@ -1,5 +1,6 @@
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
-import dedent from "compiler/utils/dedent";
+import { readParitySource } from "../test/parityProtocol";
+import { sourceWithCursor } from "../test/sourceWithCursor";
 import type { MemberExpression } from "compiler/ast/ast";
 import { typeToString } from "compiler/analysis/types";
 import { createAnalysisSession } from "./analysisSession";
@@ -12,27 +13,23 @@ import { createSignatureHelp } from "./signatureHelp";
 // shadowed by an imported extension property (var Container.position: Vec2 in
 // utils.vx). The type checker resolves the imported extension; hover/definition
 // must agree instead of pointing at the node_modules class member.
-async function resolvePositionMember(mainSource: string, cursorNeedle: string) {
+async function resolvePositionMember(fixture: string) {
+  const { source: mainSource, line, character } = sourceWithCursor(
+    await readParitySource("extension-precedence/" + fixture + "/main.input")
+  );
   const root = await mkdtemp(join(tmpdir(), "vexa-ext-precedence-"));
   const pkgDir = join(root, "node_modules", "shapes-pkg");
   await mkdir(pkgDir, { recursive: true });
   await writeFile(
     join(pkgDir, "package.json"),
-    JSON.stringify({ name: "shapes-pkg", types: "./index.d.ts" }),
+    await readParitySource("extension-precedence/packages/shapes-pkg/package.json"),
     "utf8"
   );
-  await writeFile(join(pkgDir, "index.d.ts"), `export declare class Box {\n  position: number;\n}\n`, "utf8");
+  await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("extension-precedence/packages/shapes-pkg/index.d.ts"), "utf8");
 
   const extPath = join(root, "ext.vx");
   const mainPath = join(root, "main.vx");
-  const extSource = dedent`
-    import { Box } from "shapes-pkg"
-    fun Box.touch() { }
-    var Box.position: string {
-      get => "hi"
-      set { }
-    }
-  `;
+  const extSource = await readParitySource("extension-precedence/property.vx");
   await writeFile(extPath, extSource, "utf8");
   await writeFile(mainPath, mainSource, "utf8");
 
@@ -55,9 +52,6 @@ async function resolvePositionMember(mainSource: string, cursorNeedle: string) {
     invalidImportedBindings: collected.invalidImportedBindings
   });
 
-  const lines = mainSource.split("\n");
-  const line = lines.findIndex((l) => l.includes(cursorNeedle));
-  const character = lines[line]!.indexOf(cursorNeedle) + cursorNeedle.length;
   const context = { uri, session, sourceRoots: [root], getSessionForFilePath };
 
   const memberExpr = findMemberExpressionAtPosition(session.ast!, line, character) as MemberExpression | null;
@@ -79,31 +73,9 @@ describe("imported extension member precedence (class vs extension)", () => {
     const typesPath = join(root, "types.vx");
     const extPath = join(root, "ext.vx");
     const mainPath = join(root, "main.vx");
-    const typesSource = dedent`
-      export class ImportedTarget {
-        val importedOnly: string = "imported"
-      }
-      export class LocalTarget {
-        val localOnly: number = 1
-      }
-    `;
-    const extSource = dedent`
-      import { ImportedTarget } from "./types.vx"
-      fun ImportedTarget.addTo(other: ImportedTarget): void {}
-    `;
-    const mainSource = dedent`
-      import { ImportedTarget, LocalTarget } from "./types.vx"
-      import { addTo } from "./ext.vx"
-
-      fun LocalTarget.addTo(other: LocalTarget): void {}
-
-      ImportedTarget(). {
-        addTo(ImportedTarget())
-      }
-      LocalTarget(). {
-        addTo(LocalTarget())
-      }
-    `;
+    const typesSource = await readParitySource("extension-precedence/receiver-overloads/types.vx");
+    const extSource = await readParitySource("extension-precedence/receiver-overloads/ext.vx");
+    const mainSource = await readParitySource("extension-precedence/receiver-overloads/main.input");
     await writeFile(typesPath, typesSource, "utf8");
     await writeFile(extPath, extSource, "utf8");
     await writeFile(mainPath, mainSource, "utf8");
@@ -133,13 +105,7 @@ describe("imported extension member precedence (class vs extension)", () => {
   });
 
   it("definition, hover, and inferred type agree on the imported extension member", async () => {
-    const mainSource = dedent`
-      import { Box } from "shapes-pkg"
-      import { position } from "./ext.vx"
-      val b = Box()
-      val p = b.position
-    `;
-    const { extUri, memberType, definition, hoverValue, references } = await resolvePositionMember(mainSource, "b.position");
+    const { extUri, memberType, definition, hoverValue, references } = await resolvePositionMember("imported-property");
 
     // Type checker resolves the imported extension property (string).
     expect(memberType && typeToString(memberType)).toBe("string");
@@ -156,13 +122,7 @@ describe("imported extension member precedence (class vs extension)", () => {
     // (addTo/Vec2) from the same file. Selective collection means the extension is
     // NOT brought in, so the type checker resolves the class member. Definition and
     // hover must agree with that — they must not diverge to the extension.
-    const mainSource = dedent`
-      import { Box } from "shapes-pkg"
-      import { touch } from "./ext.vx"
-      val b = Box()
-      val p = b.position
-    `;
-    const { extUri, memberType, definition, hoverValue, references } = await resolvePositionMember(mainSource, "b.position");
+    const { extUri, memberType, definition, hoverValue, references } = await resolvePositionMember("class-property");
 
     expect(memberType && typeToString(memberType)).toBe("number");
     // No divergence: definition/hover/references follow the class member the type checker used.
@@ -173,13 +133,7 @@ describe("imported extension member precedence (class vs extension)", () => {
   });
 
   it("agrees on the extension member through a cascade assignment (..position)", async () => {
-    const mainSource = dedent`
-      import { Box } from "shapes-pkg"
-      import { position } from "./ext.vx"
-      val b = Box()
-        ..position = "set me"
-    `;
-    const { extUri, definition } = await resolvePositionMember(mainSource, "..position");
+    const { extUri, definition } = await resolvePositionMember("cascade-write");
 
     expect(definition?.uri).toBe(extUri);
   });
@@ -189,21 +143,11 @@ describe("imported extension member precedence (class vs extension)", () => {
     const boxPath = join(root, "box.vx");
     const extPath = join(root, "ext.vx");
     const mainPath = join(root, "main.vx");
-    const boxSource = dedent`
-      export class Box {
-        fun describe(n: number): number => n
-      }
-    `;
-    const extSource = dedent`
-      import { Box } from "./box.vx"
-      fun Box.describe(label: string): string => label
-    `;
-    const mainSource = dedent`
-      import { Box } from "./box.vx"
-      import { describe } from "./ext.vx"
-      val b = Box()
-      b.describe()
-    `;
+    const boxSource = await readParitySource("extension-precedence/imported-method/box.vx");
+    const extSource = await readParitySource("extension-precedence/imported-method/ext.vx");
+    const { source: mainSource, line, character } = sourceWithCursor(
+      await readParitySource("extension-precedence/imported-method/main.input")
+    );
     await writeFile(boxPath, boxSource, "utf8");
     await writeFile(extPath, extSource, "utf8");
     await writeFile(mainPath, mainSource, "utf8");
@@ -225,9 +169,6 @@ describe("imported extension member precedence (class vs extension)", () => {
       invalidImportedBindings: collected.invalidImportedBindings
     });
 
-    const lines = mainSource.split("\n");
-    const line = lines.findIndex((l) => l.includes("b.describe()"));
-    const character = lines[line]!.indexOf("b.describe(") + "b.describe(".length;
     const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       uri,
       sourceRoots: [root],

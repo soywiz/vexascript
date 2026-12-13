@@ -1,0 +1,4 @@
+import { Box } from "shapes-pkg"
+import { position } from "./ext.vx"
+val b = Box()
+val p = b.positi^^^on

@@ -156,6 +156,14 @@ func (instance typeMember) classProjection(base, index string, seen map[aliasRef
 	seen[key] = true
 	defer delete(seen, key)
 	member := origin.scopedArgument(annotation.Name, seen)
+	switch node := declaration.(type) {
+	case *syntax.Field:
+		member.declaration = node.Name
+	case *syntax.PrimaryParameter:
+		member.declaration = node.Name
+	case *syntax.Parameter:
+		member.declaration = node.Name
+	}
 	if member.shape == nil {
 		member.name = member.resolvedName(seen)
 	}

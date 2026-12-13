@@ -22,6 +22,8 @@ type Extension struct {
 	Callback    bool
 	Visible     bool
 	Generic     bool
+	imported    bool
+	scope       *scope
 }
 
 type OperatorCall struct {
@@ -31,10 +33,17 @@ type OperatorCall struct {
 }
 
 func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bool) {
+	return r.findExtension(receiver, name, argument, false)
+}
+
+func (r *Result) findExtension(receiver, name, argument string, importedOnly bool) (Extension, bool) {
 	original := receiver
 	receiver = extensionReceiverBase(receiver)
 	for checked := 0; checked <= len(r.classes) && receiver != ""; checked++ {
 		for _, extension := range r.extensions[receiver+"."+name] {
+			if importedOnly && !extension.imported {
+				continue
+			}
 			if extension.Instance && strings.HasPrefix(name, "operator[") {
 				extension = r.specializeIndexOperator(extension, original)
 			}
@@ -51,7 +60,7 @@ func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bo
 		receiver = r.classes[receiver].Parent
 	}
 	for _, extension := range r.extensions["T."+name] {
-		if extension.Generic && !extension.isUnaryOperator() {
+		if (!importedOnly || extension.imported) && extension.Generic && !extension.isUnaryOperator() {
 			if extension.Type == "T" {
 				extension.Type = original
 			}
@@ -77,6 +86,7 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 	}
 	local := r.extensionScope(receiver, parent)
 	extension := propertyExtension(property)
+	extension.scope = local
 	if property.Initializer != nil {
 		target := typeMember{name: extension.Type, scope: local}.comparisonType()
 		actual := r.expressionInContext(property.Initializer, local, false, target)
@@ -148,8 +158,10 @@ func (r *Result) knownExtensionReceiver(property *syntax.Variable, scope *scope)
 	})
 }
 
-func (r *Result) registerFunctionExtension(node *syntax.Function) {
-	r.installExtension(functionExtension(node), true)
+func (r *Result) registerFunctionExtension(node *syntax.Function, origin *scope) {
+	extension := functionExtension(node)
+	extension.scope = origin
+	r.installExtension(extension, true)
 }
 
 func functionExtension(node *syntax.Function) Extension {

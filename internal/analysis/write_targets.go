@@ -46,6 +46,9 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 			}
 		}
 	case *syntax.Member:
+		if extension, found := r.extensionMembers[target]; found && extension.Setter != "" {
+			return false
+		}
 		receiver := r.typeMembers[target.Object]
 		if receiver.name == "" {
 			receiver = typeMember{name: r.Types[target.Object], scope: scope}

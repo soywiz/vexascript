@@ -59,6 +59,8 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 	} else {
 		member := r.typeMembers[call.Callee]
 		switch method := member.method.(type) {
+		case *syntax.Function:
+			signature, origin = genericSignatureOf(method), member.scope
 		case *syntax.FunctionValue:
 			signature, origin = genericSignatureOf(method), member.scope
 		case *syntax.Method:

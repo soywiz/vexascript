@@ -57,57 +57,59 @@ type Issue struct {
 }
 
 type Result struct {
-	program              *syntax.Program
-	skipTypeChecks       bool
-	domLibrary           bool
-	jsxIntrinsicElements []typeField
-	JSXElements          []*syntax.JSX
-	scopedBindings       []scopedBindings
-	LiteralContexts      []*syntax.Binary
-	objectValueTypes     map[*syntax.ObjectEntry]typeMember
-	objectTypes          map[*syntax.Object]typeMember
-	Types                map[syntax.Node]string
-	typeMembers          map[syntax.Node]typeMember
-	Bindings             map[*syntax.Identifier]*Binding
-	Delegates            map[*syntax.Variable]DelegateKind
-	Issues               []Issue
-	CrossFileIssues      []Issue
-	imports              map[string]ImportedType
-	importedExtensions   []Extension
-	importTypeUses       map[*Binding]bool
-	Calls                []*syntax.Call
-	ImplicitConstructors map[*syntax.Call]bool
-	AutoAwaited          map[syntax.Node]bool
-	AsyncForStatements   map[*syntax.ForEach]bool
-	ReceiverNames        map[*syntax.Identifier]string
-	staticOwners         map[*Binding]string
-	classes              map[string]classMembers
-	methodResults        map[*syntax.Method]string
-	Interfaces           map[string]*syntax.Interface
-	EnumReferences       map[*syntax.Identifier]string
-	Enums                map[string]*syntax.Enum
-	enumIntegers         map[*syntax.Enumerator]enumInteger
-	ExtensionReferences  map[*syntax.Identifier]string
-	OperatorCalls        map[syntax.Node]OperatorCall
-	IndexReads           map[*syntax.Member]Extension
-	IndexWrites          map[*syntax.Binary]Extension
-	pureWriteTarget      syntax.Node
-	OverloadedFunctions  map[*syntax.Function]string
-	OverloadedCalls      map[*syntax.Call]Overload
-	ImportedOverloads    map[*syntax.Identifier][]OverloadImport
-	overloads            map[*Binding][]Overload
-	GetterCalls          map[*syntax.Member]string
-	PropertyWrites       map[*syntax.Binary]string
-	ExtensionCalls       map[*syntax.Call]ExtensionCall
-	ExportedExtensions   map[string][]Extension
-	extensions           map[string][]Extension
-	ReceiverParameters   map[*syntax.Arrow][]string
-	ReceiverLabels       map[*syntax.ReceiverLabel]string
-	aliases              map[*Binding]string
-	implicitExtensions   map[*Binding]implicitExtension
-	initializing         map[*Binding]int
-	generators           []*yieldInference
-	pendingYields        []yieldValidation
+	program               *syntax.Program
+	skipTypeChecks        bool
+	domLibrary            bool
+	jsxIntrinsicElements  []typeField
+	JSXElements           []*syntax.JSX
+	scopedBindings        []scopedBindings
+	LiteralContexts       []*syntax.Binary
+	objectValueTypes      map[*syntax.ObjectEntry]typeMember
+	objectTypes           map[*syntax.Object]typeMember
+	Types                 map[syntax.Node]string
+	typeMembers           map[syntax.Node]typeMember
+	Bindings              map[*syntax.Identifier]*Binding
+	Delegates             map[*syntax.Variable]DelegateKind
+	Issues                []Issue
+	CrossFileIssues       []Issue
+	imports               map[string]ImportedType
+	importedExtensions    []Extension
+	importTypeUses        map[*Binding]bool
+	Calls                 []*syntax.Call
+	ImplicitConstructors  map[*syntax.Call]bool
+	AutoAwaited           map[syntax.Node]bool
+	AsyncForStatements    map[*syntax.ForEach]bool
+	ReceiverNames         map[*syntax.Identifier]string
+	staticOwners          map[*Binding]string
+	classes               map[string]classMembers
+	methodResults         map[*syntax.Method]string
+	Interfaces            map[string]*syntax.Interface
+	EnumReferences        map[*syntax.Identifier]string
+	Enums                 map[string]*syntax.Enum
+	enumIntegers          map[*syntax.Enumerator]enumInteger
+	ExtensionReferences   map[*syntax.Identifier]string
+	OperatorCalls         map[syntax.Node]OperatorCall
+	IndexReads            map[*syntax.Member]Extension
+	IndexWrites           map[*syntax.Binary]Extension
+	pureWriteTarget       syntax.Node
+	OverloadedFunctions   map[*syntax.Function]string
+	OverloadedCalls       map[*syntax.Call]Overload
+	ImportedOverloads     map[*syntax.Identifier][]OverloadImport
+	overloads             map[*Binding][]Overload
+	GetterCalls           map[*syntax.Member]string
+	PropertyWrites        map[*syntax.Binary]string
+	ExtensionCalls        map[*syntax.Call]ExtensionCall
+	extensionMembers      map[*syntax.Member]Extension
+	ExportedExtensions    map[string][]Extension
+	extensions            map[string][]Extension
+	hasImportedExtensions bool
+	ReceiverParameters    map[*syntax.Arrow][]string
+	ReceiverLabels        map[*syntax.ReceiverLabel]string
+	aliases               map[*Binding]string
+	implicitExtensions    map[*Binding]implicitExtension
+	initializing          map[*Binding]int
+	generators            []*yieldInference
+	pendingYields         []yieldValidation
 }
 
 type scope struct {
@@ -186,6 +188,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		GetterCalls:          make(map[*syntax.Member]string),
 		PropertyWrites:       make(map[*syntax.Binary]string),
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
+		extensionMembers:     make(map[*syntax.Member]Extension),
 		ExportedExtensions:   make(map[string][]Extension),
 		extensions:           make(map[string][]Extension),
 		ReceiverParameters:   make(map[*syntax.Arrow][]string),
@@ -194,7 +197,9 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		implicitExtensions:   make(map[*Binding]implicitExtension),
 		initializing:         make(map[*Binding]int),
 	}
+	result.hasImportedExtensions = len(options.Extensions) > 0
 	for _, extension := range options.Extensions {
+		extension.imported = true
 		result.installExtension(extension, false)
 	}
 	globals := standardGlobals().child()
@@ -335,7 +340,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			}
 		case *syntax.Function:
 			if statement.ReceiverType != nil {
-				r.registerFunctionExtension(statement)
+				r.registerFunctionExtension(statement, s)
 			} else {
 				result := s.annotationType(statement.ReturnType, "any")
 				prior := s.names[statement.Name.Name]
@@ -929,7 +934,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 		if member, ok := node.Left.(*syntax.Member); ok && !member.Computed && !member.Optional && node.Operator == "=" {
 			if name, ok := member.Property.(*syntax.Identifier); ok {
-				if extension, known := r.lookupExtension(r.Types[member.Object], name.Name, "any"); known && extension.Setter != "" {
+				extension, known := r.extensionMembers[member]
+				if !known {
+					extension, _ = r.lookupExtension(r.Types[member.Object], name.Name, "any")
+				}
+				if extension.Setter != "" {
 					r.PropertyWrites[node] = extension.Setter
 				}
 			}
@@ -1089,8 +1098,34 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
-			r.checkClassMemberAccess(node, name, of, s)
-			if propertyType, property := strings.CutPrefix(of, "Property<"); property && name.Name == "value" {
+			var extension Extension
+			var imported bool
+			if r.hasImportedExtensions {
+				extension, imported = r.findExtension(of, name.Name, "any", true)
+			}
+			if !imported {
+				r.checkClassMemberAccess(node, name, of, s)
+			}
+			propertyType, property := strings.CutPrefix(of, "Property<")
+			if imported {
+				r.extensionMembers[node] = extension
+				source := extension.scope
+				if source == nil {
+					source = s
+				}
+				member := typeMember{name: extension.Type, scope: source}
+				switch declaration := extension.Declaration.(type) {
+				case *syntax.Variable:
+					member.declaration = declaration.Name
+					if extension.Getter {
+						r.GetterCalls[node] = extension.RuntimeName
+					}
+				case *syntax.Function:
+					member.declaration, member.method = declaration.Name, declaration
+				}
+				r.typeMembers[node] = member
+				valueType = source.resolveType(extension.Type)
+			} else if property && name.Name == "value" {
 				valueType = strings.TrimSuffix(propertyType, ">")
 			} else if property && name.Name == "name" {
 				valueType = "string"

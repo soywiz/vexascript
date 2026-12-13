@@ -103,14 +103,15 @@ func (w Workspace) memberReferenceTarget(doc *Document, binding *analysis.Bindin
 	return referenceTarget{}
 }
 
-func (w Workspace) memberReferences(doc *Document, target referenceTarget, includeDeclaration bool) []Location {
+func (w Workspace) memberReferences(doc *Document, target Location, includeDeclaration bool) []Location {
+	targetPath, _ := FilePath(target.URI)
 	roots := w.Roots
 	if len(roots) == 0 {
-		roots = []string{filepath.Dir(target.path)}
+		roots = []string{filepath.Dir(targetPath)}
 	}
 	locations := make([]Location, 0)
 	if includeDeclaration {
-		locations = append(locations, Location{target.doc.URI, LSPRange(target.binding.Name)})
+		locations = append(locations, target)
 	}
 	files := workspaceSources(roots)
 	if current, ok := FilePath(doc.URI); ok && !slices.Contains(files, current) {
@@ -138,13 +139,24 @@ func (w Workspace) memberReferences(doc *Document, target referenceTarget, inclu
 		}
 		var references []Location
 		for id, binding := range candidate.Analysis.Bindings {
-			if id != binding.Name && binding.Name != nil && binding.SourcePath() == target.path &&
-				binding.Name.Range == target.binding.Name.Range {
+			if id != binding.Name && binding.Name != nil && binding.SourcePath() == targetPath &&
+				LSPRange(binding.Name) == target.Range {
 				references = append(references, Location{candidate.URI, LSPRange(id)})
 			}
 		}
+		syntax.WalkNodes(candidate.Program, func(node syntax.Node) bool {
+			member, ok := node.(*syntax.Member)
+			if !ok || member.Computed {
+				return true
+			}
+			if file, declaration := candidate.Analysis.MemberSource(member); file == targetPath && declaration != nil &&
+				LSPRange(declaration) == target.Range {
+				references = append(references, Location{candidate.URI, LSPRange(member.Property)})
+			}
+			return true
+		}, nil)
 		slices.SortFunc(references, func(a, b Location) int { return compare(a.Range.Start, b.Range.Start) })
-		locations = append(locations, references...)
+		locations = append(locations, slices.Compact(references)...)
 	}
 	return locations
 }
@@ -165,7 +177,10 @@ func (w Workspace) References(doc *Document, position Position, includeDeclarati
 	}
 	binding, _ := doc.bindingAt(position)
 	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
-		return w.memberReferences(doc, target, includeDeclaration)
+		return w.memberReferences(doc, Location{target.doc.URI, LSPRange(target.binding.Name)}, includeDeclaration)
+	}
+	if target := doc.sourcedMember(doc.memberAt(position)); target != nil {
+		return w.memberReferences(doc, *target, includeDeclaration)
 	}
 	return w.referencesTo(doc, binding, w.referenceTarget(doc, binding), includeDeclaration)
 }
@@ -233,7 +248,7 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 	}
 	binding, _ := doc.bindingAt(position)
 	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
-		return workspaceRenameEdit(w.memberReferences(doc, target, true), newName), nil
+		return workspaceRenameEdit(w.memberReferences(doc, Location{target.doc.URI, LSPRange(target.binding.Name)}, true), newName), nil
 	}
 	target := w.referenceTarget(doc, binding)
 	if _, specifier := namedImport(binding); target.binding == nil && specifier != nil && specifier.Local == nil {

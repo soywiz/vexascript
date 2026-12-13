@@ -1,0 +1,2 @@
+import { ImportedTarget } from "./types.vx"
+fun ImportedTarget.addTo(other: ImportedTarget): void {}
