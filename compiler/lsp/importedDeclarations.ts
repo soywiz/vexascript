@@ -55,6 +55,7 @@ import {
   splitTopLevelDelimitedTypeText,
   splitTopLevelTypeText,
   stripEnclosingTypeParens,
+  substituteTypeNameText,
   tupleElementTypeText
 } from "compiler/analysis/typeNames";
 import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
@@ -1011,6 +1012,7 @@ function objectTypeFromAmbientAnnotationText(
 
 function objectTypeFromAmbientInterfaceStatement(
   interfaceStatement: InterfaceStatement,
+  typeArguments: readonly AnalysisType[],
   declarations: readonly Statement[],
   ambientModuleDeclarations: ReadonlyMap<string, Statement[]>,
   ambientGlobalDeclarations: readonly Statement[],
@@ -1022,10 +1024,23 @@ function objectTypeFromAmbientInterfaceStatement(
   }
   visited.add(visitKey);
   const properties: Record<string, AnalysisType> = {};
+  const substitutions = new Map<string, string>();
+  for (let index = 0; index < (interfaceStatement.typeParameters?.length ?? 0); index += 1) {
+    const parameter = interfaceStatement.typeParameters![index]!;
+    const argument = typeArguments[index];
+    if (argument) {
+      const text = typeToString(argument);
+      substitutions.set(parameter.name.name, argument instanceof UnionType || argument instanceof IntersectionType || argument instanceof FunctionType
+        ? `(${text})`
+        : text);
+    } else if (parameter.defaultType) {
+      substitutions.set(parameter.name.name, substituteTypeNameText(parameter.defaultType.name, substitutions));
+    }
+  }
   try {
     for (const extendsType of interfaceStatement.extendsTypes ?? []) {
       const parentType = typeFromAmbientAnnotationText(
-        extendsType.name,
+        substituteTypeNameText(extendsType.name, substitutions),
         declarations,
         ambientModuleDeclarations,
         ambientGlobalDeclarations,
@@ -1048,7 +1063,8 @@ function objectTypeFromAmbientInterfaceStatement(
         declarations,
         ambientModuleDeclarations,
         ambientGlobalDeclarations,
-        visited
+        visited,
+        substitutions
       );
       const optional = (member as { optional?: boolean }).optional === true;
       properties[member.name.name] = optional
@@ -1563,10 +1579,9 @@ function ambientConstructSignatureForUtility(
       return null;
     }
     const constructorMember = classStatement.members.find(
-      (member): member is ClassStatement["members"][number] & { kind: NodeKind.ClassMethodMember } =>
-        member instanceof ClassMethodMember && member.name.name === "constructor"
+      (member) => member instanceof ClassMethodMember && member.name.name === "constructor"
     );
-    const parameters = constructorMember
+    const parameters = constructorMember instanceof ClassMethodMember
       ? constructorMember.parameters
           .filter((parameter) => parameter.thisParameter !== true)
           .map((parameter) => ({
@@ -2015,6 +2030,7 @@ function typeFromAmbientAnnotationText(
         visited.add(visitKey);
         resolvedBase = objectTypeFromAmbientInterfaceStatement(
           interfaceStatement,
+          resolvedTypeArguments,
           declarations,
           ambientModuleDeclarations,
           ambientGlobalDeclarations,
@@ -2039,6 +2055,7 @@ function typeFromAmbientAnnotationText(
             visited.add(`global:${visitKey}`);
             resolvedBase = objectTypeFromAmbientInterfaceStatement(
               globalInterfaceStatement,
+              resolvedTypeArguments,
               ambientGlobalDeclarations,
               ambientModuleDeclarations,
               ambientGlobalDeclarations,
@@ -2434,25 +2451,29 @@ function buildAmbientFunctionTypeFromInterfaceMember(
   declarations: readonly Statement[],
   ambientModuleDeclarations: ReadonlyMap<string, Statement[]>,
   ambientGlobalDeclarations: readonly Statement[],
-  visited: Set<string>
+  visited: Set<string>,
+  substitutions: ReadonlyMap<string, string>
 ): AnalysisType {
+  const scope = new Map(substitutions);
+  for (const parameter of member.typeParameters ?? []) {
+    scope.delete(parameter.name.name);
+  }
+  const resolveType = (name: string | undefined): AnalysisType => typeFromAmbientAnnotationText(
+    name && substituteTypeNameText(name, scope),
+    declarations,
+    ambientModuleDeclarations,
+    ambientGlobalDeclarations,
+    visited
+  );
+  const returnTypeName = member.returnType?.name;
   return functionType(
-    mapFunctionParameters(
-      member.parameters,
-      (name) => typeFromAmbientAnnotationText(name, declarations, ambientModuleDeclarations, ambientGlobalDeclarations, visited)
-    ),
-    typeFromAmbientAnnotationText(
-      member.returnType?.name,
-      declarations,
-      ambientModuleDeclarations,
-      ambientGlobalDeclarations,
-      visited
-    ),
+    mapFunctionParameters(member.parameters, resolveType),
+    resolveType(returnTypeName),
     member.typeParameters?.map((typeParameter) => typeParameter.name.name),
     undefined,
     undefined,
     importedAssertionTypeFromText(
-      member.returnType?.name,
+      returnTypeName && substituteTypeNameText(returnTypeName, scope),
       declarations,
       new Set(),
       ambientModuleDeclarations,
@@ -2468,7 +2489,8 @@ function typeFromAmbientInterfaceMember(
   declarations: readonly Statement[],
   ambientModuleDeclarations: ReadonlyMap<string, Statement[]>,
   ambientGlobalDeclarations: readonly Statement[],
-  visited: Set<string>
+  visited: Set<string>,
+  substitutions: ReadonlyMap<string, string> = new Map()
 ): AnalysisType {
   if (member instanceof InterfaceMethodMember) {
     return buildAmbientFunctionTypeFromInterfaceMember(
@@ -2476,11 +2498,13 @@ function typeFromAmbientInterfaceMember(
       declarations,
       ambientModuleDeclarations,
       ambientGlobalDeclarations,
-      visited
+      visited,
+      substitutions
     );
   }
+  const annotation = member.typeAnnotation?.name;
   return typeFromAmbientAnnotationText(
-    member.typeAnnotation?.name,
+    annotation && substituteTypeNameText(annotation, substitutions),
     declarations,
     ambientModuleDeclarations,
     ambientGlobalDeclarations,

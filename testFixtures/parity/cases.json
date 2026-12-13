@@ -1884,6 +1884,24 @@
   {"name": "narrowed-record-spreads-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "narrowed-record-spreads/bundle.expected", "files": {"checked.mjs": "narrowed-record-spreads/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "narrowed-record-spreads/run.expected"}, "setup": [
     {"source": "narrowed-record-spreads/main.vx", "destination": "main.vx"}
   ]},
+  {"name": "node-ambient-generic-fields-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "node-ambient-generic-fields/bundle.expected", "files": {"checked.mjs": "node-ambient-generic-fields/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "node-ambient-generic-fields/run.expected"}, "setup": [
+    {"source": "node-ambient-generic-fields/main.vx", "destination": "main.vx"},
+    {"source": "node-ambient-generic-fields/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "node-ambient-generic-fields-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "node-ambient-generic-fields/invalid.expected", "setup": [
+    {"source": "node-ambient-generic-fields/invalid.vx", "destination": "invalid.vx"},
+    {"source": "node-ambient-generic-fields/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "const-type-query-fields-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "const-type-query-fields/bundle.expected", "files": {"checked.mjs": "const-type-query-fields/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "const-type-query-fields/run.expected"}, "setup": [
+    {"source": "const-type-query-fields/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "const-type-query-fields-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "const-type-query-fields/invalid.expected", "setup": [
+    {"source": "const-type-query-fields/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "imported-instance-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "imported-instance-guards/bundle.expected", "files": {"checked.mjs": "imported-instance-guards/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "imported-instance-guards/run.expected"}, "setup": [
     {"source": "imported-instance-guards/main.vx", "destination": "main.vx"},
     {"source": "imported-instance-guards/model.ts", "destination": "model.ts"}

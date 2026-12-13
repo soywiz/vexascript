@@ -1796,7 +1796,9 @@ export class TypeChecker {
       return;
     }
 
-    this.updateObjectBindingSymbolTypes(scope, binding, sourceType);
+    if (binding instanceof ObjectBindingPattern) {
+      this.updateObjectBindingSymbolTypes(scope, binding, sourceType);
+    }
   }
 
   private defineBindingParameterSymbols(scope: Scope, binding: BindingName, sourceType: AnalysisType): void {
@@ -4698,9 +4700,8 @@ export class TypeChecker {
         ) {
           const subjectType = this.visitExpression(call.args[0]!, scope);
           const arrow = call.callee as ArrowFunctionExpression;
-          const parameterName = arrow.parameters[0]?.name instanceof Identifier
-            ? arrow.parameters[0].name.name
-            : "subject";
+          const name = arrow.parameters[0]?.name;
+          const parameterName = name instanceof Identifier ? name.name : "subject";
           const expectedArrowType = functionType(
             [new FunctionTypeParameter(parameterName, subjectType)],
             expectedType ?? UNKNOWN_TYPE
@@ -9377,16 +9378,26 @@ export class TypeChecker {
     if (expandedParameterType instanceof FunctionType && expandedArgumentType instanceof FunctionType) {
       return true;
     }
-    if (expandedParameterType instanceof ObjectType && expandedArgumentType instanceof ObjectType) {
-      return true;
+    const parameterProperties = expandedParameterType instanceof ObjectType
+      ? expandedParameterType.properties
+      : expandedParameterType instanceof NamedType && expandedArgumentType instanceof ObjectType
+        ? this.resolveNamedTypeMembers(expandedParameterType)
+        : null;
+    const argumentProperties = expandedArgumentType instanceof ObjectType
+      ? expandedArgumentType.properties
+      : expandedArgumentType instanceof NamedType && expandedParameterType instanceof ObjectType
+        ? this.resolveNamedTypeMembers(expandedArgumentType)
+        : null;
+    if (!parameterProperties || !argumentProperties) {
+      return false;
     }
-    if (expandedParameterType instanceof NamedType && expandedArgumentType instanceof ObjectType) {
-      return this.resolveNamedTypeMembers(expandedParameterType) !== null;
+    for (const [name, type] of parameterProperties) {
+      if (!isDynamicPropertyName(name) && !propertyTypeAllowsUndefined(type) &&
+        propertyTypeFrom(argumentProperties, name) === undefined) {
+        return false;
+      }
     }
-    if (expandedParameterType instanceof ObjectType && expandedArgumentType instanceof NamedType) {
-      return this.resolveNamedTypeMembers(expandedArgumentType) !== null;
-    }
-    return false;
+    return true;
   }
 
   private typeContainsUnresolvedNamedReference(
@@ -18890,9 +18901,21 @@ export class TypeChecker {
 
     const varStatement = this.varStatementsByName.get(baseName);
     if (varStatement) {
-      return this.typeFromAnnotationLoose(varStatement.declarations?.[0]?.typeAnnotation)
-        ?? this.typeFromAnnotationLoose(varStatement.typeAnnotation)
-        ?? UNKNOWN_TYPE;
+      const declarator = varStatement.declarations?.find((candidate) =>
+        bindingIdentifiers(candidate.name).some((identifier) => identifier.name === baseName)
+      );
+      const annotation = declarator?.typeAnnotation ?? varStatement.typeAnnotation;
+      const initializer = declarator?.initializer ?? varStatement.initializer;
+      const explicitType = this.typeFromAnnotationLoose(annotation);
+      if (explicitType) return explicitType;
+      if (initializer) {
+        const inferredType = this.expressionTypes.get(initializer);
+        if (inferredType && !isUnknownType(inferredType)) return inferredType;
+        if (initializer instanceof AsExpression && initializer.typeAnnotation.name === "const") {
+          return this.constAssertionType(initializer.expression, UNKNOWN_TYPE);
+        }
+      }
+      return UNKNOWN_TYPE;
     }
 
     if (this.classStatementsByName.has(baseName)) {

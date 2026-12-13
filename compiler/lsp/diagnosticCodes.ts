@@ -61,12 +61,12 @@ export interface OperatorNotDefinedDiagnosticMatch {
 }
 
 function diagnosticCodeToString(diagnostic: Diagnostic): string | null {
-  const value = diagnostic.code;
+  const value: unknown = diagnostic.code;
   if (typeof value === "string" || typeof value === "number") {
     return String(value);
   }
   if (value && typeof value === "object" && "value" in value) {
-    const codeValue = (value as { value?: unknown }).value;
+    const codeValue = value?.value;
     if (typeof codeValue === "string" || typeof codeValue === "number") {
       return String(codeValue);
     }

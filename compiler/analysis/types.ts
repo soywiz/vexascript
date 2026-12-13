@@ -254,8 +254,7 @@ function optionalAnalysisTypeMap(
   values: Record<string, AnalysisType> | ReadonlyMap<string, AnalysisType> | undefined
 ): ReadonlyMap<string, AnalysisType> | undefined {
   if (!values) return undefined;
-  if (values instanceof Map) return values.size > 0 ? values : undefined;
-  const map = new Map(Object.entries(values));
+  const map: ReadonlyMap<string, AnalysisType> = values instanceof Map ? values : new Map(Object.entries(values));
   return map.size > 0 ? map : undefined;
 }
 

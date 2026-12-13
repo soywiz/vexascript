@@ -7822,8 +7822,9 @@ export class Parser {
                     this.fail("Expected ':' after switch case expression", this.tokenAt(colon));
                 }
 
-                currentCase = this.attachNodeBounds(new SwitchCase([], test), caseKeyword, this.getLastReadToken() ?? caseKeyword);
-                cases.push(currentCase);
+                const branch = this.attachNodeBounds(new SwitchCase([], test), caseKeyword, this.getLastReadToken() ?? caseKeyword);
+                cases.push(branch);
+                currentCase = branch;
                 continue;
             }
 
@@ -7834,8 +7835,9 @@ export class Parser {
                     this.fail("Expected ':' after switch default", this.tokenAt(colon));
                 }
 
-                currentCase = this.attachNodeBounds(new SwitchCase([]), defaultKeyword, this.getLastReadToken() ?? defaultKeyword);
-                cases.push(currentCase);
+                const branch = this.attachNodeBounds(new SwitchCase([]), defaultKeyword, this.getLastReadToken() ?? defaultKeyword);
+                cases.push(branch);
+                currentCase = branch;
                 continue;
             }
 

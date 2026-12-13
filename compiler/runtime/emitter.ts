@@ -1113,7 +1113,7 @@ function emitOptionalAssignmentTarget(assignment: AssignmentExpression): string 
   const receiverText = emitExpression(target.object, PREC_ASSIGNMENT, "left");
   const normalizedTarget: MemberExpression = {
     ...target,
-    object: new Identifier(tempName ?? nextGeneratedSymbol("$$temp")),
+    object: new Identifier(tempName === null ? nextGeneratedSymbol("$$temp") : tempName),
     optional: false,
     nonNullAsserted: false
   };

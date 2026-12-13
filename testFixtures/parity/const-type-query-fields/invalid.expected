@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:5:24 - error MYL2004: Property 'toUpperCase' does not exist on type '2 | 1'
+5 console.log(entry.kind.toUpperCase())
+                         ~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx
