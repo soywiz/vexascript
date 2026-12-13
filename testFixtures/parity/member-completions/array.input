@@ -1,0 +1,4 @@
+fun demo() {
+  const items: int[] = []
+  items.^^^
+}

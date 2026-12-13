@@ -22,6 +22,10 @@ import { Vfs } from "compiler/vfs";
 import { resolveTypeNameFromPath } from "./memberCompletionPathTypes";
 import { resolveExtensionMemberTypeName } from "./memberCompletionExtensionMembers";
 
+function readMemberCompletionFixture(name: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/member-completions/" + name + ".input", import.meta.url), "utf8");
+}
+
 function parseAmbientModule(src: string, moduleName: string) {
   const result = parseSource(src, { language: "typescript" });
   const ns = result.ast?.body?.find(
@@ -89,12 +93,7 @@ describe("createCompletionItemsForPosition", () => {
 
   it("does not open generic completions for contextual space and comma triggers", async () => {
     for (const triggerCharacter of [" ", ","]) {
-      const { source, line, character } = sourceWithCursor(dedent`
-        function App() {
-          const value = 1${triggerCharacter}^^^
-          return value
-        }
-      `);
+      const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture(triggerCharacter === " " ? "space-trigger" : "comma-trigger"));
       const session = createAnalysisSession(source);
       const items = await createCompletionItemsForPosition(
         session.ast!,
@@ -1087,9 +1086,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers exported runtime namespace members for member access", async () => {
-    const { source, line, character } = sourceWithCursor(
-      "namespace Tools { export const version = 1; const hidden = 2; export function read() { return version } }\nTools.^^^"
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("namespace-exports"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["version", "read"]));
@@ -1097,7 +1094,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers ECMAScript runtime members for built-in globals", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  Math.^^^\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("math"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1129,13 +1126,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers local extension members for numeric literal member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number)
-      val number.milliseconds => TimeSpan(this)
-      val number.seconds => TimeSpan(this * 1000)
-      10.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("numbers-with-extensions"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1144,16 +1135,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers only the in-scope extension member when it shadows a class member of the same name", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Box { var position: number = 0 }
-      var Box.position: string {
-        get => "x"
-        set { }
-      }
-      val b = Box()
-      b.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("shadowed-field"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const positionItems = items.filter((item) => item.label === "position");
@@ -1166,18 +1148,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("merges boxed Number members with extension members for class numeric properties", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number)
-      class Adler32 {
-        value: int => checksum
-        private checksum = 1
-      }
-      val number.milliseconds => TimeSpan(this)
-      val number.seconds => TimeSpan(this * 1000)
-      const adler = Adler32()
-      adler.value.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("numeric-property-extensions"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1189,15 +1160,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("infers getter shorthand property types in class member completions", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Adler32 {
-        private checksum = 1
-        value => checksum
-      }
-      val adler = Adler32()
-      adler.v^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("inferred-getter"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1206,13 +1169,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers generic Array extension members for array member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun <T> Array<T>.second(): T { return this[1] }
-      val <T> Array<T>.doubledLength => length * 2
-      let xs = [1, 2, 3]
-      xs.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("array-extensions"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1379,15 +1336,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers enum members for enum member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      enum Demo {
-        HELLO,
-        WORLD
-      }
-
-      Demo.HE^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("enum"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1417,12 +1366,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers String members for variables annotated as string", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(str: string) {
-        str.toLo^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("string"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1432,7 +1376,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers RegExp members for regular-expression literal receivers", async () => {
-    const { source, line, character } = sourceWithCursor("/.el.*/.^^^");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("regexp"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1448,12 +1392,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Number members for variables annotated as number", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(value: number) {
-        value.toLoc^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("number"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1463,12 +1402,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Boolean members for variables annotated as boolean", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(flag: boolean) {
-        flag.val^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("boolean"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1477,18 +1411,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("prioritizes class member completions for member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: int, val y: int) {
-        sum() {
-          return 0
-        }
-      }
-      fun demo() {
-        const point = new Point(1, 2)
-        point.^^^x
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("class-members"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -1510,18 +1433,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers receiver members for property-reference completion", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: int, val y: int) {
-        sum() {
-          return x + y
-        }
-      }
-      fun demo() {
-        const point = new Point(1, 2)
-        point::^^^x
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("property-reference"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1542,19 +1454,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("matches camelCase member completions with lowercase typed prefixes", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Stage {
-        addChild() {
-        }
-        addChildAt(index: int) {
-        }
-      }
-      fun demo() {
-        const stage = new Stage()
-        stage.addc^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("case-insensitive-prefix"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1908,18 +1808,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Array<T> members for array-typed variable member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare class Array<T> {
-        length: number
-        push(item: T): number
-        map<R>(callback: (value: T) => R): Array<R>
-      }
-      fun demo() {
-        const items: int[] = []
-        items.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("local-array-overloads"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1931,16 +1820,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Array<T> members for unknown[] member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare class Array<T> {
-        push(item: T): number
-      }
-      fun demo() {
-        const items: unknown[] = []
-        items.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("local-array-unknown"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1949,13 +1829,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("surfaces builtin array length as a number property", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo() {
-        const items: int[] = []
-        items.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("array"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -2804,11 +2678,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Function members through an instance constructor", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Demo {}
-      const demo = Demo()
-      demo.constructor.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("function-constructor"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
 
@@ -2841,13 +2711,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("returns no global completions when a class has no static members", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Vector3 {
-        x: number
-        normalize(): Vector3 { return this }
-      }
-      Vector3.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("empty-static-members"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -2882,16 +2746,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("prioritizes primary constructor properties ahead of methods in member completion", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number) {
-        operator+(other: Point): Point => Point(x + other.x, y + other.y)
-        operator*(scale: number): Point => Point(x * scale, y * scale)
-      }
-      fun demo(point: Point) {
-        point.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("operator-members"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2900,16 +2755,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("keeps operator member completions visible and edits member access safely", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number) {
-        operator+(other: Point): Point => Point(x + other.x, y + other.y)
-        operator*(scale: number): Point => Point(x * scale, y * scale)
-      }
-      fun demo(point: Point) {
-        point.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("operator-members"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2966,18 +2812,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("resolves specialized generic member types in completion details", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Map<K, V> {
-        a: K
-        b: V
-        get(key: K): V { }
-      }
-      fun demo() {
-        const map = new Map<string, int>()
-        map.^^^a
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("generic-members"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -2996,41 +2831,9 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes inherited generic members in completion details", async () => {
-    const { source, valueLine, valueCharacter } = (() => {
-      const first = sourceWithCursor(dedent`
-        class Base<T> {
-          value: T
-          getValue(): T { }
-        }
-        class Child extends Base<string> {
-        }
-        fun demo() {
-          const child = new Child()
-          child.^^^v
-          child.g
-        }
-        `
-      );
-      return {
-        source: first.source,
-        valueLine: first.line,
-        valueCharacter: first.character
-      };
-    })();
-    const { line: methodLine, character: methodCharacter } = sourceWithCursor(dedent`
-      class Base<T> {
-        value: T
-        getValue(): T { }
-      }
-      class Child extends Base<string> {
-      }
-      fun demo() {
-        const child = new Child()
-        child.v
-        child.^^^g
-      }
-      `
-    );
+    const input = await readMemberCompletionFixture("inherited-generics");
+    const { source, line: valueLine, character: valueCharacter } = sourceWithCursor(input.replace("child.v", "child.^^^v"));
+    const { line: methodLine, character: methodCharacter } = sourceWithCursor(input.replace("child.g", "child.^^^g"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();

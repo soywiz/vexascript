@@ -1,0 +1,4 @@
+fun <T> Array<T>.second(): T { return this[1] }
+val <T> Array<T>.doubledLength => length * 2
+let xs = [1, 2, 3]
+xs.^^^

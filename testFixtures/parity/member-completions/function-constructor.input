@@ -1,0 +1,3 @@
+class Demo {}
+const demo = Demo()
+demo.constructor.^^^

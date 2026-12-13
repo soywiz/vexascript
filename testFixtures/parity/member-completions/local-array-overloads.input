@@ -1,0 +1,9 @@
+declare class Array<T> {
+  length: number
+  push(item: T): number
+  map<R>(callback: (value: T) => R): Array<R>
+}
+fun demo() {
+  const items: int[] = []
+  items.^^^
+}

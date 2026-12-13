@@ -1,0 +1,7 @@
+declare class Array<T> {
+  push(item: T): number
+}
+fun demo() {
+  const items: unknown[] = []
+  items.^^^
+}

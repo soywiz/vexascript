@@ -280,8 +280,17 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 					methodScope.returns.yield = &yieldInference{binding: binding, async: async}
 				}
 			}
+			if r.scopedBindings != nil && method.Accessor == "get" && method.ReturnType == nil && !method.MissingBody {
+				methodScope.returns.inferred = &returnInference{}
+			}
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, async, method.Generator,
 				class.Declared || method.Abstract || method.MissingBody)
+			if inference := methodScope.returns.inferred; inference != nil {
+				if r.methodResults == nil {
+					r.methodResults = make(map[*syntax.Method]string)
+				}
+				r.methodResults[method] = inference.result(async)
+			}
 			if inference := methodScope.returns.yield; inference != nil {
 				inference.update()
 				r.generators = append(r.generators, inference)

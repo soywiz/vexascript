@@ -1,0 +1,9 @@
+class Map<K, V> {
+  a: K
+  b: V
+  get(key: K): V { }
+}
+fun demo() {
+  const map = new Map<string, int>()
+  map.^^^a
+}

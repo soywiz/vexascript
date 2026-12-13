@@ -186,6 +186,7 @@
     {"source": "method-navigation/Sibling.vx", "destination": "Sibling.vx"},
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
+  {"name": "lsp-member-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-member-completions-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-completion", "args": ["lsp"], "input": "lsp-completion.input", "protocol": "lsp"},
   {"name": "lsp-completion-keywords", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-keywords.input", "setup": []},
   {"name": "lsp-completion-annotations", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-annotations.input", "setup": []},

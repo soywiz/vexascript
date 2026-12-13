@@ -75,6 +75,7 @@ type Result struct {
 	ReceiverNames        map[*syntax.Identifier]string
 	staticOwners         map[*Binding]string
 	classes              map[string]classMembers
+	methodResults        map[*syntax.Method]string
 	Interfaces           map[string]*syntax.Interface
 	EnumReferences       map[*syntax.Identifier]string
 	Enums                map[string]*syntax.Enum

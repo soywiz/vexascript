@@ -61,15 +61,17 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	if items := d.annotationCompletions(position); items != nil {
 		return items
 	}
-	items := d.CompleteMembers(position)
-	if len(items) == 0 && d.Program == nil {
+	if members, handled := w.completeMembers(d, position); handled {
+		return members
+	}
+	if trigger == "," || trigger == " " {
+		return []CompletionItem{}
+	}
+	if d.Program == nil {
 		return keywordCompletions()
 	}
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
-	if len(items) > 0 || start > 0 && d.Source[start-1] == '.' || trigger == "," || trigger == " " {
-		return items
-	}
 	literalItems, quoted := d.literalCompletions(position)
 	if quoted && len(literalItems) != 0 {
 		return literalItems
@@ -77,15 +79,17 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	return w.visibleCompletions(d, position, symbolPrefix.FindString(d.Source[start:offset]), offset, literalItems)
 }
 
-func (d *Document) CompleteMembers(position Position) []CompletionItem {
-	results := make([]CompletionItem, 0)
-	if d == nil {
-		return results
-	}
+func (w Workspace) completeMembers(d *Document, position Position) ([]CompletionItem, bool) {
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
-	if start == 0 || d.Source[start-1] != '.' {
-		return results
+	delimiterWidth := 0
+	if start >= 1 && d.Source[start-1] == '.' {
+		delimiterWidth = 1
+	} else if start >= 2 && d.Source[start-2:start] == "::" {
+		delimiterWidth = 2
+	}
+	if delimiterWidth == 0 {
+		return nil, false
 	}
 	prefix := strings.ToLower(d.Source[start:offset])
 	propertyStart := Position{position.Line, position.Character - len(prefix)}
@@ -93,27 +97,113 @@ func (d *Document) CompleteMembers(position Position) []CompletionItem {
 		// Complete the unfinished member without altering the open document.
 		const placeholder = "__vexa_completion__"
 		edited := Apply(d.Source, Edit{Range: Range{position, position}, NewText: placeholder})
-		d = Open(d.URI, edited)
+		d = OpenWithImports(d.URI, edited, w.openProgram)
 	}
+	results := make([]CompletionItem, 0)
 	if d.Program == nil || d.Analysis == nil {
-		return results
+		return results, true
 	}
 	var receiver syntax.Node
 	syntax.Walk(d.Program, func(node syntax.Node) {
 		member, ok := node.(*syntax.Member)
 		if ok && !member.Computed && LSPRange(member.Property).Start == propertyStart {
 			receiver = member.Object
+		} else if reference, ok := node.(*syntax.PropertyReference); ok && LSPRange(reference.Property).Start == propertyStart {
+			receiver = reference.Object
 		}
 	})
 	if receiver == nil {
-		return results
+		return results, true
 	}
-	for _, member := range d.Analysis.ClassMembers(receiver) {
-		if strings.HasPrefix(strings.ToLower(member.Name), prefix) {
-			results = append(results, classCompletionItem(member))
+	seen := make(map[string]bool)
+	add := func(item CompletionItem) {
+		if !seen[item.Label] && strings.HasPrefix(strings.ToLower(item.Label), prefix) {
+			results = append(results, item)
+			seen[item.Label] = true
 		}
 	}
-	return results
+	if members := d.Analysis.CompletionNamespaceMembers(receiver); members != nil {
+		for _, member := range members {
+			add(namespaceCompletionItem(member))
+		}
+		return results, true
+	}
+	if enumeration := d.Analysis.CompletionEnum(receiver); enumeration != nil {
+		for _, member := range enumeration.Members {
+			name := member.Name.Name
+			add(CompletionItem{Label: name, Kind: 20, Detail: "Enum member: " + enumeration.Name.Name, SortText: "2-" + name})
+		}
+		return results, true
+	}
+	for _, member := range d.Analysis.ExtensionMembers(receiver) {
+		add(extensionCompletionItem(member))
+	}
+	for _, member := range d.Analysis.ClassMembers(receiver) {
+		item := classCompletionItem(member)
+		if member.Operator != "" && delimiterWidth == 1 {
+			dot := Position{propertyStart.Line, propertyStart.Character - 1}
+			item.FilterText = item.Label
+			item.TextEdit = &Edit{Range: Range{propertyStart, position}, NewText: " " + member.Operator + " "}
+			item.AdditionalTextEdits = []Edit{{Range: Range{dot, propertyStart}, NewText: ""}}
+		}
+		add(item)
+	}
+	for _, member := range d.Analysis.RuntimeMembers(receiver) {
+		add(runtimeCompletionItem(member))
+	}
+	valueType := d.Analysis.TextualType(receiver)
+	if len(results) == 0 && (valueType == "" || valueType == "any" || valueType == "unknown") {
+		return nil, false
+	}
+	return results, true
+}
+
+func namespaceCompletionItem(member analysis.NamespaceMember) CompletionItem {
+	item := CompletionItem{Label: member.Name, Kind: 6, Detail: "Namespace " + member.Kind}
+	switch member.Kind {
+	case "function":
+		item.Kind = 3
+		addCompletionCall(&item)
+	case "class":
+		item.Kind = 7
+	case "namespace":
+		item.Kind, item.Detail = 9, "Namespace"
+	}
+	return item
+}
+
+func extensionCompletionItem(member analysis.Extension) CompletionItem {
+	item := CompletionItem{Label: member.Name, Kind: 10, Detail: "Extension property: " + member.Receiver, SortText: "3-" + member.Name}
+	if !member.Getter && member.Setter == "" {
+		item.Kind = 2
+		item.Detail = "Extension method: " + member.Receiver
+		addCompletionCall(&item)
+	}
+	return item
+}
+
+func addCompletionCall(item *CompletionItem) {
+	item.InsertText = item.Label + "($1)"
+	item.InsertTextFormat = 2
+	item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
+}
+
+func runtimeCompletionItem(member analysis.RuntimeMember) CompletionItem {
+	item := CompletionItem{Label: member.Name, Kind: 5, SortText: "2-" + member.Name}
+	owner := "Interface"
+	if member.Class {
+		owner = "Class"
+	}
+	if member.Method {
+		item.Kind = 2
+		item.Detail = owner + " method: " + member.Type
+		if !member.Computed {
+			addCompletionCall(&item)
+		}
+		return item
+	}
+	item.Detail = owner + " property: " + member.Type
+	return item
 }
 
 func completionPrefixStart(source string, offset int) int {
@@ -131,29 +221,15 @@ func identifierPart(character byte) bool {
 
 func classCompletionItem(member analysis.ClassMember) CompletionItem {
 	item := CompletionItem{Label: member.Name, Kind: 5, SortText: member.Group + "-" + member.Name}
-	if member.Binding == nil {
-		item.Detail = "Class property: Function"
-		return item
-	}
-	if method, ok := member.Binding.Declaration.(*syntax.Method); ok && method.Accessor == "" {
-		parameters := make([]string, 0, len(method.Parameters))
-		for _, parameter := range method.Parameters {
-			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
-				typeName := "unknown"
-				if parameter.TypeAnnotation != nil {
-					typeName = parameter.TypeAnnotation.Name
-				}
-				parameters = append(parameters, name.Name+": "+typeName)
-			}
-		}
+	if member.Method {
 		item.Kind = 2
-		item.Detail = "Class method: (" + strings.Join(parameters, ", ") + ") => " + completionType(member.Binding.Type)
-		item.InsertText = member.Name + "($1)"
-		item.InsertTextFormat = 2
-		item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
+		item.Detail = "Class method: " + member.Type
+		if member.Operator == "" {
+			addCompletionCall(&item)
+		}
 		return item
 	}
-	item.Detail = "Class property: " + completionType(member.Binding.Type)
+	item.Detail = "Class property: " + completionType(member.Type)
 	return item
 }
 

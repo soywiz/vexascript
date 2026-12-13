@@ -1,0 +1,5 @@
+class Vector3 {
+  x: number
+  normalize(): Vector3 { return this }
+}
+Vector3.^^^

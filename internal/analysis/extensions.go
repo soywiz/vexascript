@@ -77,7 +77,7 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 	}
 	local := r.extensionScope(receiver, parent)
 	extension := Extension{
-		Name: property.Name.(*syntax.Identifier).Name, Receiver: receiver, RuntimeName: property.GetterRuntimeName(),
+		Declaration: property, Name: property.Name.(*syntax.Identifier).Name, Receiver: receiver, RuntimeName: property.GetterRuntimeName(),
 		Argument: "any", Type: typeName(property.TypeAnnotation, "any"), Getter: len(property.Accessors) == 0,
 	}
 	if property.Initializer != nil {

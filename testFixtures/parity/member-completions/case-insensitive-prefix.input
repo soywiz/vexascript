@@ -1,0 +1,10 @@
+class Stage {
+  addChild() {
+  }
+  addChildAt(index: int) {
+  }
+}
+fun demo() {
+  const stage = new Stage()
+  stage.addc^^^
+}

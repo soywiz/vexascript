@@ -1,10 +1,6 @@
 package analysis
 
 import (
-	"strings"
-	"sync"
-
-	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -98,51 +94,17 @@ func invocationSignature(name string, signature genericSignature, origin *scope,
 	return result
 }
 
-type runtimeMethodKey struct {
-	receiver string
-	method   string
-}
-
-var runtimeInvocationCache sync.Map
-
 func runtimeInvocationSignatures(receiver, method string) []InvocationSignature {
 	if receiver == "" {
 		return nil
 	}
-	key := runtimeMethodKey{receiver, method}
-	if cached, found := runtimeInvocationCache.Load(key); found {
-		return cached.([]InvocationSignature)
-	}
-	var results []InvocationSignature
-	for _, fragment := range strings.Split(vexascript.ECMAScriptDeclarations, "\ninterface "+receiver+" {")[1:] {
-		body, _, closed := strings.Cut(fragment, "\n}")
-		if !closed {
-			continue
-		}
-		var documentation []string
-		var insideDoc bool
-		for raw := range strings.SplitSeq(body, "\n") {
-			line := strings.TrimSpace(raw)
-			if insideDoc || strings.HasPrefix(line, "/**") {
-				documentation = append(documentation, line)
-				insideDoc = !strings.Contains(line, "*/")
-				continue
+	var signatures []InvocationSignature
+	for _, declaration := range runtimeInterfaceDeclarations(receiver) {
+		for _, node := range declaration.Members {
+			if candidate, ok := node.(*syntax.InterfaceMethod); ok && candidate.Name.Name == method {
+				signatures = append(signatures, invocationSignature(method, genericSignatureOf(candidate), nil, candidate.Comments))
 			}
-			if declarationWord(line) == method {
-				if parsed := parsePrimitiveMethod(method, line); parsed != nil {
-					var comments []lexer.Comment
-					if len(documentation) > 0 {
-						tokens, err := lexer.Tokenize(strings.Join(documentation, "\n")+"\n"+line, lexer.Options{TypeScript: true})
-						if err == nil && len(tokens) > 0 {
-							comments = tokens[0].LeadingComments
-						}
-					}
-					results = append(results, invocationSignature(method, genericSignatureOf(parsed), nil, comments))
-				}
-			}
-			documentation = documentation[:0]
 		}
 	}
-	runtimeInvocationCache.Store(key, results)
-	return results
+	return signatures
 }
