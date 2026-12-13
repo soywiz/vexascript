@@ -314,6 +314,7 @@ type Export struct {
 	From            *Literal          `json:"from,omitempty"`
 	ExportAll       bool              `json:"exportAll,omitempty"`
 	Default         bool              `json:"isDefault,omitempty"`
+	Assignment      bool              `json:"-"`
 	TypeOnly        bool              `json:"typeOnly,omitempty"`
 }
 

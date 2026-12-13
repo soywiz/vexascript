@@ -314,18 +314,26 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			return signature, member.scope
 		}
 	}
+	if item, owner := r.importedCalleeType(node, s); owner != nil {
+		if signature := genericSignatureOf(item.Declaration); signature.returnType != nil {
+			return signature, owner.importScope(item)
+		}
+	}
+	return genericSignature{}, s
+}
+
+func (r *Result) importedCalleeType(node syntax.Node, caller *scope) (TypeImport, *scope) {
 	root, path := importedCalleeName(node)
 	if binding := r.Bindings[root]; binding != nil {
 		if _, imported := binding.Declaration.(*syntax.Import); imported {
-			for owner := s; owner != nil; owner = owner.parent {
-				item := owner.importedType(path)
-				if signature := genericSignatureOf(item.Declaration); signature.returnType != nil {
-					return signature, owner.importScope(item)
+			for owner := caller; owner != nil; owner = owner.parent {
+				if item := owner.importedType(path); item.Declaration != nil {
+					return item, owner
 				}
 			}
 		}
 	}
-	return genericSignature{}, s
+	return TypeImport{}, nil
 }
 
 func importedCalleeName(node syntax.Node) (*syntax.Identifier, string) {

@@ -24,6 +24,7 @@ func (e *Export) Path() string {
 }
 
 func (p *parser) exportStatement(start lexer.Position) *Export {
+	comments := p.tokens[p.index-1].LeadingComments
 	node := &Export{}
 	if p.is("type") && (p.tokenAfterIs("{") || p.tokenAfterIs("*")) {
 		p.advance()
@@ -49,6 +50,13 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 		p.expect("namespace")
 		node.NamespaceExport = p.identifier()
 		p.endStatement()
+	case p.declarationFile && p.take("="):
+		node.Default = true
+		node.Assignment = true
+		start := p.position()
+		value := p.expression(1)
+		node.Declaration = &Expression{p.location(ExpressionStatement, start), value}
+		p.endStatement()
 	case p.take("default"):
 		node.Default = true
 		if (p.is("function") || p.is("class")) && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier ||
@@ -67,6 +75,9 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 		default:
 			p.fail("Unsupported export declaration")
 		}
+	}
+	if function, ok := node.Declaration.(*Function); ok && len(function.Comments) == 0 {
+		function.Comments = comments
 	}
 	node.Base = p.location(ExportStatement, start)
 	return node

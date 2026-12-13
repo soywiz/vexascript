@@ -79,12 +79,13 @@ type declarationKey struct {
 }
 
 type exportedDeclaration struct {
-	node      syntax.Node
-	location  syntax.Node
-	program   *syntax.Program
-	path      string
-	namespace string
-	typeOnly  bool
+	node          syntax.Node
+	location      syntax.Node
+	program       *syntax.Program
+	path          string
+	namespace     string
+	namespaceBody *syntax.Program
+	typeOnly      bool
 }
 
 func (d exportedDeclaration) exists() bool {
@@ -137,6 +138,13 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 			if expression, ok := decl.Declaration.(*syntax.Expression); ok {
 				if localName, ok := expression.Expression.(*syntax.Identifier); ok {
 					found := sources.localDeclaration(path, program, localName.Name, visiting)
+					if decl.Assignment {
+						for _, statement := range program.Body {
+							if namespace, ok := statement.(*syntax.Namespace); ok && len(namespace.Names) == 1 && namespace.Names[0].Name == localName.Name {
+								found.namespaceBody = &syntax.Program{Body: namespace.Body.Body}
+							}
+						}
+					}
 					if found.exists() || !sources.navigation {
 						return found
 					}

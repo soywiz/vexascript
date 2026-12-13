@@ -7,7 +7,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | CLI metadata | Version, help for all CLI commands, and editor syntax output |
 | Lexer | VexaScript and TypeScript modes, lexical errors, templates, JSX tokens, and UTF-16 source positions |
 | Compiler | Single-file parsing, primitive type analysis and JavaScript emission for variables, functions, arithmetic, calls, arrays, comprehensions, destructuring, object literals, range loops, classes, namespaces, enums, structural match patterns, JSX and basic control flow. Includes source maps, local-module bundles, JSON and text assets, directory builds, and Node or Deno execution |
-| LSP and MCP | Stdio, document and workspace symbols, local hover and signature help, and import-path and re-export navigation, references and rename for local named imports, and LSP dependency installation actions |
+| LSP and MCP | Stdio, document and workspace symbols, local hover, signature help for local and imported declarations, and import-path and re-export navigation, references and rename for local named imports, and LSP dependency installation actions |
 | JavaScript self-hosting | The TypeScript implementation, native Go CLI and independent esbuild seed reach the same byte-stable JavaScript fixed point |
 | Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
 | Remaining parity | The broader grammar, type system, package resolution, complete project configuration, formatter, test runner and dev server behavior, richer editor features, and cross-file semantics |
@@ -56,7 +56,7 @@ VEXA_GO=dist/vexa-go pnpm test
 pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --report /tmp/vexa-timings.md
 ```
 
-Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. LSP initialization verifies shared server metadata and document-symbol support while the advertised capabilities are still being ported.
+Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. An LSP initialization fixture compares the complete advertised capabilities.
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 

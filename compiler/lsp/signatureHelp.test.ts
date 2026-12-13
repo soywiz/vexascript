@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
-import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { createSignatureHelp } from "./signatureHelp";
 import { loadAmbientTypesForProject } from "./ambientTypesLoader";
@@ -10,8 +9,12 @@ import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { parseSource } from "compiler/pipeline/parse";
 import type { Statement } from "compiler/ast/ast";
 
+function readSignatureHelpFixture(path: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/signature-help/" + path, import.meta.url), "utf8");
+}
+
 function readSignatureHelpSource(name: string): Promise<string> {
-  return readFile(new URL("../../testFixtures/parity/signature-help/" + name + ".input", import.meta.url), "utf8");
+  return readSignatureHelpFixture(name + ".input");
 }
 
 function parseAmbientModule(src: string, moduleName: string): Statement[] {
@@ -185,14 +188,8 @@ describe("signature help", () => {
   });
 
   it("provides constructor signature help for ambient global class calls without new", async () => {
-    const runtime = parseSource("class Vector3(val x: number, val y: number, val z: number)");
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Test {
-        fun init() {
-          Vector3(^^^)
-        }
-      }
-    `);
+    const runtime = parseSource(await readSignatureHelpFixture("ambient-global-constructor/globals.d.ts"), { language: "typescript" });
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-global-constructor"));
 
     const session = createAnalysisSession(source, {
       ambientDeclarations: runtime.ast?.body ?? []
@@ -350,21 +347,8 @@ describe("signature help", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = dedent`
-      class Logger {
-        /**
-         * Writes a number in the output stream.
-         */
-        log(value: number): int { return 0 }
-      }
-      `;
-    const { source: helloSource, line, character } = sourceWithCursor(dedent`
-      import { Logger } from "./world"
-      fun demo() {
-        const logger = new Logger()
-        logger.log(^^^1)
-      }
-      `);
+    const worldSource = await readSignatureHelpFixture("imported-method/world.vx");
+    const { source: helloSource, line, character } = sourceWithCursor(await readSignatureHelpSource("imported-method"));
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -480,29 +464,19 @@ describe("signature help", () => {
   });
 
   it("provides signature help for members of a node_modules namespace", async () => {
-    const MINI_DTS = dedent`
-      declare function pkg(x: string): pkg.Result;
-      declare namespace pkg {
-        interface Result {
-          value(): string;
-        }
-        export function helper(input: string, count: number): Result;
-      }
-      export = pkg;
-    `;
+    const packageDeclarations = await readSignatureHelpFixture("package-namespace/index.d.ts");
     const root = await mkdtemp(join(tmpdir(), "vexa-sig-nm-"));
     const pkgDir = join(root, "node_modules", "pkg");
     await mkdir(pkgDir, { recursive: true });
-    await writeFile(join(pkgDir, "index.d.ts"), MINI_DTS, "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), packageDeclarations, "utf8");
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({ name: "pkg", typings: "./index.d.ts" }),
+      await readSignatureHelpFixture("package-namespace/package.json"),
       "utf8"
     );
 
     const mainPath = join(root, "main.vx");
-    // line 1 (0-based), character 16 = inside the call parentheses
-    const source = `import pkg from "pkg"\npkg.helper("x", 1)\n`;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("package-namespace"));
     await writeFile(mainPath, source, "utf8");
 
     const ctx = { uri: pathToFileURL(mainPath).href, sourceRoots: [root], getSessionForFilePath: () => null };
@@ -510,7 +484,7 @@ describe("signature help", () => {
     const collected = await collectAllImportedDeclarations(baseSession.ast!, ctx);
     const session = createAnalysisSession(source, { externalDeclarations: collected.externalDeclarations, importedSymbols: collected.importedSymbols });
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 16, ctx);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, ctx);
     expect(help).not.toBeNull();
     expect(help!.signatures[0]!.label).toBe("helper(input: string, count: number): Result");
     expect(help!.signatures[0]!.parameters).toEqual([
@@ -557,50 +531,17 @@ describe("signature help", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-sig-ambient-"));
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(
-      'import { readFile } from "fs/promises"\nawait readFile(^^^"hello", { encoding: "utf-8" })\n'
-    );
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("node-read-file"));
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
       join(nodeTypesDir, "package.json"),
-      JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
+      await readSignatureHelpFixture("node-types.package.json"),
       "utf8"
     );
     await writeFile(
       join(nodeTypesDir, "index.d.ts"),
-      dedent`
-      declare module "node:events" {
-        export interface Abortable {
-          signal?: AbortSignal;
-        }
-        export interface AbortSignal {
-          parent?: AbortSignal;
-        }
-      }
-
-      declare module "node:fs" {
-        export class Buffer {}
-        export class URL {}
-        export type PathLike = string | Buffer | URL;
-        export type OpenMode = string;
-      }
-
-      declare module "fs/promises" {
-        import { Abortable } from "node:events";
-        import { OpenMode, PathLike } from "node:fs";
-
-        export interface FileHandle {}
-        export function readFile(
-          path: PathLike | FileHandle,
-          options: ({ encoding?: null | undefined, flag?: OpenMode | undefined } & Abortable) | null,
-        ): Promise<Buffer>;
-        export function readFile(
-          path: PathLike | FileHandle,
-          options: ({ encoding: string, flag?: OpenMode | undefined } & Abortable) | string,
-        ): Promise<string>;
-      }
-      `,
+      await readSignatureHelpFixture("node-read-file/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -621,12 +562,10 @@ describe("signature help", () => {
   });
 
   it("provides signature help for default-imported ambient module members", async () => {
-    const source = 'import util from "node:util"\nutil.format("value")\n';
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-default-import"));
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          export function format(value: string, inspectOptions?: { colors?: boolean }): string;
-        }`,
+        await readSignatureHelpFixture("ambient-default-import/index.d.ts"),
         "node:util"
       )]
     ]);
@@ -639,7 +578,7 @@ describe("signature help", () => {
     });
     const session = createAnalysisSession(source, { externalDeclarations: imported.externalDeclarations, ambientModuleDeclarations, importedSymbols: imported.importedSymbols });
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 12, {
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       ambientModuleDeclarations
     });
     expect(help).toEqual({
@@ -658,16 +597,10 @@ describe("signature help", () => {
   });
 
   it("does not expand ambient named types in default-import member signatures", async () => {
-    const source = 'import util from "node:util"\nutil.formatWithOptions({}, "x")\n';
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-named-types"));
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          export interface InspectOptions {
-            colors?: boolean;
-            depth?: number | null;
-          }
-          export function formatWithOptions(inspectOptions: InspectOptions, format?: any, ...param: any[]): string;
-        }`,
+        await readSignatureHelpFixture("ambient-named-types/index.d.ts"),
         "node:util"
       )]
     ]);
@@ -680,7 +613,7 @@ describe("signature help", () => {
     });
     const session = createAnalysisSession(source, { externalDeclarations: imported.externalDeclarations, ambientModuleDeclarations, importedSymbols: imported.importedSymbols });
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 24, {
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       ambientModuleDeclarations
     });
     expect(help).not.toBeNull();
@@ -689,12 +622,10 @@ describe("signature help", () => {
   });
 
   it("provides signature help for namespace-imported ambient module members", async () => {
-    const source = 'import * as util from "node:util"\nutil.format("value")\n';
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-namespace-import"));
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          export function format(value: string, inspectOptions?: { colors?: boolean }): string;
-        }`,
+        await readSignatureHelpFixture("ambient-namespace-import/index.d.ts"),
         "node:util"
       )]
     ]);
@@ -707,7 +638,7 @@ describe("signature help", () => {
     });
     const session = createAnalysisSession(source, { externalDeclarations: imported.externalDeclarations, ambientModuleDeclarations, importedSymbols: imported.importedSymbols });
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 12, {
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       ambientModuleDeclarations
     });
     expect(help).toEqual({
@@ -726,15 +657,10 @@ describe("signature help", () => {
   });
 
   it("includes block documentation for default-imported ambient module members", async () => {
-    const source = 'import util from "node:util"\nutil.format("value")\n';
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-default-docs"));
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          /**
-           * Formats a string using util-style placeholders.
-           */
-          export function format(value: string, inspectOptions?: { colors?: boolean }): string;
-        }`,
+        await readSignatureHelpFixture("ambient-default-docs/index.d.ts"),
         "node:util"
       )]
     ]);
@@ -747,7 +673,7 @@ describe("signature help", () => {
     });
     const session = createAnalysisSession(source, { externalDeclarations: imported.externalDeclarations, ambientModuleDeclarations, importedSymbols: imported.importedSymbols });
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 12, {
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       ambientModuleDeclarations
     });
     expect(help).not.toBeNull();
@@ -755,15 +681,10 @@ describe("signature help", () => {
   });
 
   it("includes block documentation for directly imported ambient module functions", async () => {
-    const source = 'import { readFile } from "node:fs/promises"\nawait readFile("value")\n';
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-named-docs"));
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:fs/promises", parseAmbientModule(
-        `declare module "node:fs/promises" {
-          /**
-           * Reads the entire contents of a file.
-           */
-          export function readFile(path: string): Promise<string>;
-        }`,
+        await readSignatureHelpFixture("ambient-named-docs/index.d.ts"),
         "node:fs/promises"
       )]
     ]);
@@ -776,7 +697,7 @@ describe("signature help", () => {
     });
     const session = createAnalysisSession(source, { externalDeclarations: imported.externalDeclarations, ambientModuleDeclarations, importedSymbols: imported.importedSymbols });
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 16, {
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       ambientModuleDeclarations
     });
     expect(help).not.toBeNull();
@@ -812,15 +733,12 @@ describe("signature help", () => {
     // the second argument, bestActiveSignature should pick the 2-parameter overload.
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["helpers", parseAmbientModule(
-        `declare module "helpers" {
-          export function process(value: string): string;
-          export function process(value: string, radix: number): string;
-        }`,
+        await readSignatureHelpFixture("ambient-overloads/index.d.ts"),
         "helpers"
       )]
     ]);
 
-    const source = 'import { process } from "helpers"\nprocess("test", 16)\n';
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-overloads"));
     const baseSession = createAnalysisSession(source, { ambientModuleDeclarations: ambientModuleDeclarations });
     const imported = await collectAllImportedDeclarations(baseSession.ast!, {
       uri: "file:///virtual/main.vx",
@@ -829,8 +747,7 @@ describe("signature help", () => {
     });
     const session = createAnalysisSession(source, { externalDeclarations: imported.externalDeclarations, ambientModuleDeclarations, importedSymbols: imported.importedSymbols });
 
-    // Cursor is past the second argument (character 18 = inside 16)
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 18, {
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character, {
       ambientModuleDeclarations
     });
     expect(help).not.toBeNull();

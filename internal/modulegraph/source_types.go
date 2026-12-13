@@ -12,17 +12,17 @@ import (
 )
 
 type declarationSources struct {
-	programs       map[string]*syntax.Program
-	values         map[*syntax.Program]declarationValues
-	openProgram    func(string) (*syntax.Program, bool)
-	navigation     bool
-	identities     map[string]string
-	entries        map[declarationKey]string
-	lookupTypes    map[declarationKey]analysis.TypeImport
-	siblings       map[*syntax.Program][]syntax.Node
-	paths          map[string]project.ImportPaths
-	ambient        map[string][]syntax.Node
-	projectGlobals map[string][]syntax.Node
+	programs     map[string]*syntax.Program
+	values       map[*syntax.Program]declarationValues
+	openProgram  func(string) (*syntax.Program, bool)
+	navigation   bool
+	identities   map[string]string
+	entries      map[declarationKey]string
+	lookupTypes  map[*syntax.Program]map[string]analysis.TypeImport
+	siblings     map[*syntax.Program][]syntax.Node
+	paths        map[string]project.ImportPaths
+	ambient      map[string]ambientDeclarations
+	projectTypes map[string]ambientDeclarations
 }
 
 type declarationValues struct {
@@ -39,15 +39,15 @@ func (values declarationValues) lookup(name string) analysis.ImportedType {
 
 func newDeclarationSources() *declarationSources {
 	return &declarationSources{
-		programs:       make(map[string]*syntax.Program),
-		values:         make(map[*syntax.Program]declarationValues),
-		identities:     make(map[string]string),
-		entries:        make(map[declarationKey]string),
-		lookupTypes:    make(map[declarationKey]analysis.TypeImport),
-		siblings:       make(map[*syntax.Program][]syntax.Node),
-		paths:          make(map[string]project.ImportPaths),
-		ambient:        make(map[string][]syntax.Node),
-		projectGlobals: make(map[string][]syntax.Node),
+		programs:     make(map[string]*syntax.Program),
+		values:       make(map[*syntax.Program]declarationValues),
+		identities:   make(map[string]string),
+		entries:      make(map[declarationKey]string),
+		lookupTypes:  make(map[*syntax.Program]map[string]analysis.TypeImport),
+		siblings:     make(map[*syntax.Program][]syntax.Node),
+		paths:        make(map[string]project.ImportPaths),
+		ambient:      make(map[string]ambientDeclarations),
+		projectTypes: make(map[string]ambientDeclarations),
 	}
 }
 
@@ -97,6 +97,18 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 	vexa := strings.EqualFold(filepath.Ext(path), ".vx")
 	specifier := decl.Path()
+	if program := sources.projectAmbientTypes(path).module(specifier); program != nil && paths.Mappings[specifier] == "" {
+		module := exportedDeclaration{path: path, program: program}
+		for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
+			if id != nil {
+				types[id.Name] = sources.namespaceTypeImport(module)
+			}
+		}
+		for _, item := range decl.Specifiers {
+			sources.installTypeImport(types, item.BoundName().Name, nestedDeclaration(module, item.Imported.Name))
+		}
+		return
+	}
 	if isNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
 		return
 	}
@@ -157,6 +169,9 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
 		}}
 	}
+	if namespace, ok := found.node.(*syntax.Namespace); ok {
+		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})
+	}
 	switch found.node.(type) {
 	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class:
 		siblings, cached := sources.siblings[found.program]
@@ -164,25 +179,70 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			siblings = sourceTypeDeclarations(found.program)
 			sources.siblings[found.program] = siblings
 		}
-		return analysis.TypeImport{
+		result := analysis.TypeImport{
 			Declaration:       found.node,
+			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,
 			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
 			Lookup: func(name string) analysis.TypeImport {
-				key := declarationKey{found.path, name}
-				if imported, known := sources.lookupTypes[key]; known {
+				cache := sources.lookupTypes[found.program]
+				if cache == nil {
+					cache = make(map[string]analysis.TypeImport)
+					sources.lookupTypes[found.program] = cache
+				}
+				if imported, known := cache[name]; known {
 					return imported
 				}
 				imported := sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
-				sources.lookupTypes[key] = imported
+				cache[name] = imported
 				return imported
 			},
 			LookupValueType: func(name string) analysis.ImportedType {
 				return sources.valueTypes(found.path, found.program).lookup(name)
 			},
 		}
+		if found.namespaceBody != nil {
+			result.Namespace = sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody}).Namespace
+		}
+		return result
 	}
 	return analysis.TypeImport{}
+}
+
+func (sources *declarationSources) namespaceTypeImport(namespace exportedDeclaration) analysis.TypeImport {
+	return analysis.TypeImport{Namespace: func(name string) analysis.TypeImport {
+		return sources.typeImport(nestedDeclaration(namespace, name))
+	}}
+}
+
+func nestedDeclaration(namespace exportedDeclaration, name string) exportedDeclaration {
+	for _, statement := range namespace.program.Body {
+		if exported, ok := statement.(*syntax.Export); ok {
+			statement = exported.Declaration
+		}
+		if id := declaredIdentifier(statement, name); id != nil {
+			return exportedDeclaration{node: statement, program: namespace.program, path: namespace.path, location: id}
+		}
+	}
+	return exportedDeclaration{}
+}
+
+func ambientFunctionSignatures(found exportedDeclaration) []*syntax.Function {
+	function, ok := found.node.(*syntax.Function)
+	if !ok || !function.Declared && !function.MissingBody {
+		return nil
+	}
+	var overloads []*syntax.Function
+	for _, statement := range found.program.Body {
+		if exported, ok := statement.(*syntax.Export); ok {
+			statement = exported.Declaration
+		}
+		if candidate, ok := statement.(*syntax.Function); ok && candidate.Name.Name == function.Name.Name &&
+			(candidate.Declared || candidate.MissingBody) {
+			overloads = append(overloads, candidate)
+		}
+	}
+	return overloads
 }
 
 func (sources *declarationSources) program(path string) *syntax.Program {
@@ -202,7 +262,12 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 	}
 	var program *syntax.Program
 	if source, err := os.ReadFile(path); err == nil {
-		program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext == ".vx" || ext == ".tsx"})
+		suffix := ".d" + ext
+		if strings.HasSuffix(strings.ToLower(path), suffix) && ext != ".vx" {
+			program = syntax.ParseDeclarations(string(source))
+		} else {
+			program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext == ".vx" || ext == ".tsx"})
+		}
 	}
 	sources.programs[key] = program
 	return program

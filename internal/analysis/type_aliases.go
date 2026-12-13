@@ -9,6 +9,7 @@ import (
 // TypeImport describes an imported declaration and its original lexical context.
 type TypeImport struct {
 	Declaration       syntax.Node
+	AmbientSignatures []*syntax.Function
 	Siblings          []syntax.Node
 	PackageDependency bool
 	Namespace         func(string) TypeImport

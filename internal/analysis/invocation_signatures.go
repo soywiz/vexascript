@@ -21,6 +21,9 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 	if caller == nil {
 		return nil
 	}
+	if signatures := r.importedInvocationSignatures(call.Callee, caller); len(signatures) > 0 {
+		return signatures
+	}
 	signature, origin := r.callSignature(call.Callee, caller)
 	var name *syntax.Identifier
 	var comments []lexer.Comment
@@ -62,6 +65,15 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 		return nil
 	}
 	return []InvocationSignature{invocationSignature(name.Name, signature, origin, comments)}
+}
+
+func (r *Result) importedInvocationSignatures(callee syntax.Node, caller *scope) []InvocationSignature {
+	item, _ := r.importedCalleeType(callee, caller)
+	var signatures []InvocationSignature
+	for _, declaration := range item.AmbientSignatures {
+		signatures = append(signatures, invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, declaration.Comments))
+	}
+	return signatures
 }
 
 func invocationSignature(name string, signature genericSignature, origin *scope, comments []lexer.Comment) InvocationSignature {

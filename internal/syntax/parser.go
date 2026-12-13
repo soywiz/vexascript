@@ -29,6 +29,7 @@ type parser struct {
 	suppressChain          int
 	jsxEnabled             bool
 	typeScript             bool
+	declarationFile        bool
 }
 
 func Parse(source string, options lexer.Options) (*Program, error) {
@@ -51,7 +52,7 @@ func parse(source string, options lexer.Options, formatTypeAssignment, keepDecla
 	if err != nil {
 		return nil, err
 	}
-	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript, formatTypeAssignment: formatTypeAssignment}
+	p := parser{tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript, formatTypeAssignment: formatTypeAssignment, declarationFile: keepDeclarations}
 	start := p.position()
 	body := make([]Node, 0)
 	defer func() {
@@ -187,13 +188,17 @@ func (p *parser) statement() Node {
 	case p.functionKeyword(p.peek()) || (p.is("async") || !p.typeScript && p.is("sync")) && p.functionKeyword(next):
 		return p.function(start, p.ambientDepth > 0)
 	case p.is("declare") && p.functionKeyword(next):
-		p.advance()
-		return p.function(start, true)
+		prefix := p.advance()
+		function := p.function(start, true)
+		if len(function.Comments) == 0 {
+			function.Comments = prefix.LeadingComments
+		}
+		return function
 	case p.take("return"):
 		node := p.returnExpression(start)
 		p.endStatement()
 		return node
-	case p.typeScript && p.ambientDepth > 0 && p.is("export") && p.tokenAfterIs("="):
+	case p.typeScript && !p.declarationFile && p.ambientDepth > 0 && p.is("export") && p.tokenAfterIs("="):
 		p.advance()
 		p.advance()
 		expression := p.sequenceExpression()
