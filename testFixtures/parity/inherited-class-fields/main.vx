@@ -1,0 +1,5 @@
+class Position { x: number = 0 }
+class Point extends Position { y: number = 0 }
+class Box { point: Point = new Point() }
+val box: Box = { point: { x: 7, y: 8 } }
+console.log(box.point.x, box.point.y)

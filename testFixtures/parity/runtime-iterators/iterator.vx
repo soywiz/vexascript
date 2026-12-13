@@ -1,0 +1,16 @@
+interface Member { name: string }
+const members = new Map<string, Member>()
+members.set("zed", { name: "Zed" })
+members.set("ada", { name: "Ada" })
+const sorted = [...members.values()].sort((left, right) => left.name.localeCompare(right.name))
+console.log(sorted[0]!.name)
+const keys = [...members.keys()].filter((name) => name.endsWith("a"))
+console.log(keys)
+
+function queueValues(value: unknown): void {
+  const queue: unknown[] = []
+  if (Array.isArray(value)) queue.push(...value)
+  queue.push("later")
+  console.log(queue)
+}
+queueValues([1])

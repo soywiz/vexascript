@@ -108,6 +108,17 @@ VexaScript follows TypeScript for several call inference details. Class construc
 - class values satisfy constructor-signature parameters and infer their
   instance type;
 - optional parameters accept an explicit `T | undefined` argument;
+- generators declared as `Iterable<T>` yield values of type `T`. Arrays with
+  compatible elements satisfy `Iterable<T>` parameters.
+- mapped types with constant numeric enum keys can be satisfied by tuples with
+  a compatible element at every required index.
+- `typeof value === "object"` narrows `unknown` to `object | null`, reflecting
+  JavaScript runtime behavior.
+- a ternary with an empty array literal branch retains the type of the other
+  branch when it is an array.
+
+- VexaScript infers a tuple from a fixed-length returned array literal. A returned
+  literal with a variable-length spread infers an array, as in TypeScript.
 - inline arrays passed to `Promise.all` or `Promise.allSettled` produce
   positional tuples, while array-typed iterables produce arrays; and
 - a numeric literal is accepted by a matching literal union such as `-1 | 1`,
@@ -537,6 +548,8 @@ class Vector(val x: number, val y: number) {
 val v = Vector(1, 2) + Vector(3, 4)  // calls operator+
 ```
 
+Numeric indexing on strings follows JavaScript and has static type `string`.
+
 Computed index access can also be overloaded. `operator[]` receives the bracket dimensions in order. `operator[]=` receives the assigned value first, followed by the dimensions, which keeps multidimensional setters consistent.
 
 ```vexa
@@ -869,6 +882,18 @@ it, including compound guards such as
 `if (!(shape instanceof PolygonShape) || !tag) continue`.
 
 Like TypeScript, VexaScript uses the left-hand guard when checking the right-hand side of a short-circuit comparison, including enum comparisons.
+
+The `object` type accepts records, tuples, arrays, class instances, and functions. A value of an intersection type such as `object & { label: string }` is also assignable to `object`.
+As in TypeScript, a guard such as `"flag" in value` permits reading the undeclared property of an object as `unknown` in the matching branch.
+A class consisting of public data fields accepts an object satisfying its shape, including fields inherited from other data-only classes.
+An intersection may be used where its constituent type is required. As in TypeScript, a promise satisfies a compatible `PromiseLike<T>` contract even when a derived interface supplies the name.
+Both languages use the `Symbol.asyncIterator` result to check `AsyncIterable<T>` compatibility.
+
+VexaScript uses the declaring enum type for a qualified member annotation. For example, an imported declaration with the type annotation `Direction.Up` is checked as `Direction`.
+
+A string-literal property check such as `"body" in value` also narrows unions as in TypeScript. `in` with a VexaScript range checks numeric membership instead.
+
+With a single guarded initialization, the checker can retain a non-nullish type after a fallback assignment in an `if` or a standalone `??=`. The checker uses the initialized type for the remaining statements in the same block, and carries it past the `if` when both paths establish a non-nullish value for the same binding. It follows the initialized local binding through shadowing.
 
 Primitive `typeof` comparisons narrow values as in TypeScript. VexaScript
 preserves `int` under the runtime `"number"` tag and `long` under `"bigint"`.

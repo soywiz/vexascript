@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:1:36 - error MYL2000: Type '{ kind: number }' does not satisfy target type '{ kind: string }'
+1 val answer = { kind: 7 } satisfies { kind: string }
+                                     ~
+@WORK@/invalid.vx:1:14 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ kind: number }' but expected '{ kind: string }'
+1 val answer = { kind: 7 } satisfies { kind: string }
+               ~
+Compilation failed for @WORK@/invalid.vx

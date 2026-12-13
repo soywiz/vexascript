@@ -23,7 +23,10 @@ func recordTypeOf(member typeMember) (recordType, bool) {
 			field := shape.fields[0]
 			if index, bracketed := strings.CutPrefix(strings.TrimSuffix(field.name, "]"), "["); bracketed {
 				_, key, named := strings.Cut(index, ":")
-				if index == "string" || named && strings.TrimSpace(key) == "string" {
+				if named {
+					index = strings.TrimSpace(key)
+				}
+				if index == "string" || member.scope != nil && member.scope.resolveType(index) == "string" {
 					return recordType{value: field.readType(), open: true}, true
 				}
 			}
@@ -48,6 +51,49 @@ func recordTypeOf(member typeMember) (recordType, bool) {
 		keys[i] = propertyKey(key)
 	}
 	return recordType{keys: keys, value: value}, true
+}
+
+func (r *Result) runtimeRecordCall(call *syntax.Call, caller *scope) (string, bool) {
+	callee, member := call.Callee.(*syntax.Member)
+	if !member || callee.Computed || len(call.Args) != 1 || len(call.TypeArguments) > 0 {
+		return "", false
+	}
+	name, named := callee.Property.(*syntax.Identifier)
+	if !named {
+		return "", false
+	}
+	argument := r.expressionType(call.Args[0], caller)
+	if coalesced, ok := call.Args[0].(*syntax.Binary); ok && coalesced.Operator == "??" {
+		if object, literal := coalesced.Right.(*syntax.Object); literal && len(object.Properties) == 0 {
+			argument = r.expressionType(coalesced.Left, caller)
+			argument.name = assertedNonNullType(argument.name)
+		}
+	}
+	record, known := recordTypeOf(argument)
+	if !known {
+		return "", false
+	}
+	candidates := r.runtimeGlobalOverloads(callee.Object, name.Name)
+	if len(candidates) < 2 {
+		return "", false
+	}
+	for _, method := range candidates {
+		if len(method.TypeParameters) != 1 || len(method.Parameters) == 0 || method.ReturnType == nil || method.Parameters[0].TypeAnnotation == nil {
+			continue
+		}
+		parameter := method.TypeParameters[0].Name.Name
+		for _, option := range splitTypeList(method.Parameters[0].TypeAnnotation.Name, '|') {
+			formal, dictionary := recordTypeOf(typeMember{name: option, scope: caller})
+			if !dictionary || !formal.open || formal.value.name != parameter {
+				continue
+			}
+			origin := caller.child()
+			origin.arguments = map[string]typeMember{parameter: record.value}
+			r.typeMembers[call] = typeMember{name: method.ReturnType.Name, scope: origin}
+			return origin.resolveType(method.ReturnType.Name), true
+		}
+	}
+	return "", false
 }
 
 func (record recordType) display() string {
@@ -107,9 +153,30 @@ func (r *Result) assignableToRecord(source, targetMember typeMember, target reco
 
 func (r *Result) recordValueAssignable(source, target typeMember, records map[recordComparison]bool) bool {
 	source = source.comparisonType()
+	if elements, tuple := tupleElements(source.name); tuple && target.scope != nil {
+		if shape, mapped := target.scope.mappedShape(target.name, make(map[aliasReference]bool)); mapped {
+			for _, field := range shape.fields {
+				index, err := strconv.Atoi(propertyKey(field.name))
+				if err != nil || index < 0 || index >= len(elements) {
+					if field.optional {
+						continue
+					}
+					return false
+				}
+				actual := typeMember{name: elements[index], scope: source.scope}
+				if !r.recordValueAssignable(actual, field.readType(), records) {
+					return false
+				}
+			}
+			return true
+		}
+	}
 	if source.shape != nil {
 		if structural, known := closedAssignmentShape(target); known {
 			return r.assignableObjectFields(source.shape, structural, records)
+		}
+		if classFields, known := r.classAssignmentShape(target.name, target.scope); known {
+			return r.assignableObjectFields(source.shape, classFields, records)
 		}
 	}
 	target = target.comparisonType()

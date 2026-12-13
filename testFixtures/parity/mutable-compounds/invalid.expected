@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:34 - error MYL2002: Type 'string' is not assignable to type '"" | "fixed"'
+3   if (buffer === "") { buffer += text }
+                                   ~~~~
+Compilation failed for @WORK@/invalid.vx

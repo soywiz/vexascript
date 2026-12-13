@@ -206,7 +206,11 @@ func (p *parser) statement() Node {
 	case (p.is("namespace") || p.is("module")) && next.Kind == lexer.Identifier:
 		return p.namespaceStatement(start, p.ambientDepth > 0)
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
-		return p.enumStatement()
+		return p.enumStatement(start, false)
+	case p.is("declare") && (p.tokenAfterIs("enum") || p.tokenAfterIs("const") &&
+		p.tokens[min(p.index+2, len(p.tokens)-1)].Value.String() == "enum"):
+		p.advance()
+		return p.enumStatement(start, true)
 	case p.is("declare") && next.Kind == lexer.Identifier && p.canStartVariable(next.Value.String()):
 		p.advance()
 		node := p.variable(start, true)

@@ -1,4 +1,4 @@
-import { ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
+import { BooleanLiteral, ClassMethodMember, ClassStatement, EnumStatement, FloatLiteral, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, StringLiteral, IntLiteral, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
 import type { FunctionParameter, InterfaceMember, Program, Statement, TypeParameter } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
@@ -17,7 +17,7 @@ import {
   renderAmbientInterfaceMemberDisplay,
   renderAmbientTypeAnnotationText
 } from "./ambientDisplay";
-import type { AnalysisType } from "compiler/analysis/types";
+import type { AnalysisType, BuiltinTypeName } from "compiler/analysis/types";
 import {
   ArrayType,
   BUILTIN_TYPE_NAMES,
@@ -43,6 +43,7 @@ import {
   UNKNOWN_TYPE
 } from "compiler/analysis/types";
 import {
+  type ConditionalTypeText,
   findMatchingTypeDelimiter,
   parseAssertionTypePredicateText,
   parseConditionalTypeText,
@@ -54,10 +55,12 @@ import {
   splitTopLevelDelimitedTypeText,
   splitTopLevelTypeText,
   stripEnclosingTypeParens,
+  substituteTypeNameText,
   tupleElementTypeText
 } from "compiler/analysis/typeNames";
-import { combineTypes, removeNullishFromType, unwrapPromiseType } from "compiler/analysis/typeOperations";
+import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
 import {
+  collectDeclarationNamespaceInterfaces,
   getNodeModuleTypings,
   getNodeModuleTypingsForImportNames,
   type NodeModuleDeclarationEntry,
@@ -68,6 +71,7 @@ import {
   collectInvalidImportedBindings,
   getImportedSymbolResolution,
   inlineTypeImports,
+  setDeclarationNamespaceInterfaces,
   type ImportedSymbolDeclarationOrigin,
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
@@ -540,7 +544,7 @@ function typeFromAnnotationText(
     typeFromAnnotationText(argument, declarations, resolvingImportTypes)
   );
   let resolvedBase: AnalysisType = BUILTIN_TYPE_NAMES.has(parsed.baseName)
-    ? builtinType(parsed.baseName as Parameters<typeof builtinType>[0])
+    ? builtinType(parsed.baseName as BuiltinTypeName)
     : namedType(parsed.baseName, resolvedTypeArguments);
   for (let depth = 0; depth < parsed.arrayDepth; depth += 1) {
     resolvedBase = arrayType(resolvedBase);
@@ -880,12 +884,12 @@ function parseAmbientObjectTypeAnnotation(
     return null;
   }
   const body = trimmed.slice(1, -1).trim();
+  const parsedMembers: Array<{ name: string; typeName: string; optional: boolean }> = [];
   if (body.length === 0) {
-    return [];
+    return parsedMembers;
   }
 
   const members = splitTopLevelDelimitedTypeText(body, new Set([",", ";"]));
-  const parsedMembers: Array<{ name: string; typeName: string; optional: boolean }> = [];
   for (const member of members) {
     const separatorIndex = findTopLevelTypeCharacter(member, ":");
     if (separatorIndex < 0) {
@@ -1010,6 +1014,7 @@ function objectTypeFromAmbientAnnotationText(
 
 function objectTypeFromAmbientInterfaceStatement(
   interfaceStatement: InterfaceStatement,
+  typeArguments: readonly AnalysisType[],
   declarations: readonly Statement[],
   ambientModuleDeclarations: ReadonlyMap<string, Statement[]>,
   ambientGlobalDeclarations: readonly Statement[],
@@ -1021,15 +1026,34 @@ function objectTypeFromAmbientInterfaceStatement(
   }
   visited.add(visitKey);
   const properties: Record<string, AnalysisType> = {};
+  const substitutions = new Map<string, string>();
+  for (let index = 0; index < (interfaceStatement.typeParameters?.length ?? 0); index += 1) {
+    const parameter = interfaceStatement.typeParameters![index]!;
+    const argument = typeArguments[index];
+    if (argument) {
+      const text = typeToString(argument);
+      substitutions.set(parameter.name.name, argument instanceof UnionType || argument instanceof IntersectionType || argument instanceof FunctionType
+        ? `(${text})`
+        : text);
+    } else if (parameter.defaultType) {
+      substitutions.set(parameter.name.name, substituteTypeNameText(parameter.defaultType.name, substitutions));
+    }
+  }
   try {
     for (const extendsType of interfaceStatement.extendsTypes ?? []) {
       const parentType = typeFromAmbientAnnotationText(
-        extendsType.name,
+        substituteTypeNameText(extendsType.name, substitutions),
         declarations,
         ambientModuleDeclarations,
         ambientGlobalDeclarations,
         visited
       );
+      if (parentType instanceof NamedType && (
+        hasAmbientNamedTypeDeclaration(declarations, parentType.name) ||
+        hasAmbientNamedTypeDeclaration(ambientGlobalDeclarations, parentType.name)
+      )) {
+        return namedType(interfaceStatement.name.name);
+      }
       const parentProperties = ambientObjectProperties(parentType);
       if (parentProperties) {
         mergeAmbientObjectProperties(properties, parentProperties);
@@ -1041,7 +1065,8 @@ function objectTypeFromAmbientInterfaceStatement(
         declarations,
         ambientModuleDeclarations,
         ambientGlobalDeclarations,
-        visited
+        visited,
+        substitutions
       );
       const optional = (member as { optional?: boolean }).optional === true;
       properties[member.name.name] = optional
@@ -1556,10 +1581,9 @@ function ambientConstructSignatureForUtility(
       return null;
     }
     const constructorMember = classStatement.members.find(
-      (member): member is ClassStatement["members"][number] & { kind: NodeKind.ClassMethodMember } =>
-        member instanceof ClassMethodMember && member.name.name === "constructor"
+      (member) => member instanceof ClassMethodMember && member.name.name === "constructor"
     );
-    const parameters = constructorMember
+    const parameters = constructorMember instanceof ClassMethodMember
       ? constructorMember.parameters
           .filter((parameter) => parameter.thisParameter !== true)
           .map((parameter) => ({
@@ -1651,8 +1675,11 @@ function hasAmbientNamedTypeDeclaration(
 
 function ambientModuleCandidates(
   moduleName: string,
-  ambientModuleDeclarations: ReadonlyMap<string, Statement[]>
+  ambientModuleDeclarations: ReadonlyMap<string, Statement[]> | undefined
 ): readonly Statement[][] {
+  if (!ambientModuleDeclarations) {
+    return [];
+  }
   const candidates: Statement[][] = [];
   const direct = ambientModuleDeclarations.get(moduleName);
   if (direct) {
@@ -1665,6 +1692,48 @@ function ambientModuleCandidates(
     }
   }
   return candidates;
+}
+
+function collectAmbientHeritageNames(declarations: readonly Statement[], names: Set<string>): void {
+  for (const statement of declarations) {
+    const declaration = unwrapExportedDeclaration(statement) ?? statement;
+    if (declaration instanceof NamespaceStatement) {
+      collectAmbientHeritageNames(declaration.body.body, names);
+    } else if (declaration instanceof ClassStatement || declaration instanceof InterfaceStatement) {
+      const parents = declaration instanceof ClassStatement
+        ? (declaration.extendsType ? [declaration.extendsType] : [])
+        : (declaration.extendsTypes ?? []);
+      for (const parent of parents) {
+        const [name] = parseTypeNameShape(parent.name).baseName.split(".");
+        if (name) names.add(name);
+      }
+    }
+  }
+}
+
+// Register imports used as base types so named members can follow inheritance.
+function* ambientDeclarationDependencies(
+  moduleName: string,
+  modules: ReadonlyMap<string, Statement[]> | undefined
+): Iterable<Statement> {
+  const pending = [moduleName];
+  const visited = new Set<string>();
+  while (pending.length > 0) {
+    const name = pending.pop()!;
+    if (visited.has(name)) continue;
+    visited.add(name);
+    const candidates = ambientModuleCandidates(name, modules);
+    const heritageNames = new Set<string>();
+    for (const declarations of candidates) {
+      collectAmbientHeritageNames(declarations, heritageNames);
+    }
+    for (const declarations of candidates) {
+      for (const binding of importBindings(declarations)) {
+        if (heritageNames.has(binding.localName)) pending.push(binding.from);
+      }
+      yield* declarations;
+    }
+  }
 }
 
 function resolveAmbientTypeReference(
@@ -1848,20 +1917,9 @@ function typeFromAmbientAnnotationText(
       true
     );
   }
-  if (
-    (normalized.startsWith("\"") && normalized.endsWith("\""))
-    || (normalized.startsWith("'") && normalized.endsWith("'"))
-  ) {
-    return literalType("string", normalized.slice(1, -1));
-  }
-  if (normalized === "true") {
-    return literalType("boolean", true);
-  }
-  if (normalized === "false") {
-    return literalType("boolean", false);
-  }
-  if (/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(normalized)) {
-    return literalType("number", Number(normalized));
+  const literal = resolveLiteralTypeName(normalized);
+  if (literal) {
+    return literal;
   }
   const templateLiteralType = ambientTemplateLiteralTypeFromText(
     normalized,
@@ -1919,7 +1977,7 @@ function typeFromAmbientAnnotationText(
   let resolvedBase: AnalysisType;
 
   if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
-    resolvedBase = builtinType(parsed.baseName as Parameters<typeof builtinType>[0]);
+    resolvedBase = builtinType(parsed.baseName as BuiltinTypeName);
   } else {
     const utilityType = applyAmbientUtilityType(
       parsed.baseName,
@@ -1974,6 +2032,7 @@ function typeFromAmbientAnnotationText(
         visited.add(visitKey);
         resolvedBase = objectTypeFromAmbientInterfaceStatement(
           interfaceStatement,
+          resolvedTypeArguments,
           declarations,
           ambientModuleDeclarations,
           ambientGlobalDeclarations,
@@ -1998,6 +2057,7 @@ function typeFromAmbientAnnotationText(
             visited.add(`global:${visitKey}`);
             resolvedBase = objectTypeFromAmbientInterfaceStatement(
               globalInterfaceStatement,
+              resolvedTypeArguments,
               ambientGlobalDeclarations,
               ambientModuleDeclarations,
               ambientGlobalDeclarations,
@@ -2149,7 +2209,7 @@ function ambientConditionalTypeFromText(
 }
 
 function ambientResolveConditionalBranch(
-  conditional: NonNullable<ReturnType<typeof parseConditionalTypeText>>,
+  conditional: ConditionalTypeText,
   checkType: AnalysisType,
   substitutions: Map<string, AnalysisType>,
   declarations: readonly Statement[],
@@ -2393,25 +2453,29 @@ function buildAmbientFunctionTypeFromInterfaceMember(
   declarations: readonly Statement[],
   ambientModuleDeclarations: ReadonlyMap<string, Statement[]>,
   ambientGlobalDeclarations: readonly Statement[],
-  visited: Set<string>
+  visited: Set<string>,
+  substitutions: ReadonlyMap<string, string>
 ): AnalysisType {
+  const scope = new Map(substitutions);
+  for (const parameter of member.typeParameters ?? []) {
+    scope.delete(parameter.name.name);
+  }
+  const resolveType = (name: string | undefined): AnalysisType => typeFromAmbientAnnotationText(
+    name && substituteTypeNameText(name, scope),
+    declarations,
+    ambientModuleDeclarations,
+    ambientGlobalDeclarations,
+    visited
+  );
+  const returnTypeName = member.returnType?.name;
   return functionType(
-    mapFunctionParameters(
-      member.parameters,
-      (name) => typeFromAmbientAnnotationText(name, declarations, ambientModuleDeclarations, ambientGlobalDeclarations, visited)
-    ),
-    typeFromAmbientAnnotationText(
-      member.returnType?.name,
-      declarations,
-      ambientModuleDeclarations,
-      ambientGlobalDeclarations,
-      visited
-    ),
+    mapFunctionParameters(member.parameters, resolveType),
+    resolveType(returnTypeName),
     member.typeParameters?.map((typeParameter) => typeParameter.name.name),
     undefined,
     undefined,
     importedAssertionTypeFromText(
-      member.returnType?.name,
+      returnTypeName && substituteTypeNameText(returnTypeName, scope),
       declarations,
       new Set(),
       ambientModuleDeclarations,
@@ -2427,7 +2491,8 @@ function typeFromAmbientInterfaceMember(
   declarations: readonly Statement[],
   ambientModuleDeclarations: ReadonlyMap<string, Statement[]>,
   ambientGlobalDeclarations: readonly Statement[],
-  visited: Set<string>
+  visited: Set<string>,
+  substitutions: ReadonlyMap<string, string> = new Map()
 ): AnalysisType {
   if (member instanceof InterfaceMethodMember) {
     return buildAmbientFunctionTypeFromInterfaceMember(
@@ -2435,11 +2500,13 @@ function typeFromAmbientInterfaceMember(
       declarations,
       ambientModuleDeclarations,
       ambientGlobalDeclarations,
-      visited
+      visited,
+      substitutions
     );
   }
+  const annotation = member.typeAnnotation?.name;
   return typeFromAmbientAnnotationText(
-    member.typeAnnotation?.name,
+    annotation && substituteTypeNameText(annotation, substitutions),
     declarations,
     ambientModuleDeclarations,
     ambientGlobalDeclarations,
@@ -2588,9 +2655,18 @@ function collectNodeModuleNamespaceExportedProperties(
     }
     if (declaration instanceof VarStatement) {
       const variable = declaration as VarStatement;
-      const bindings = variable.declarations?.flatMap((item) => bindingIdentifiers(item.name)) ?? bindingIdentifiers(variable.name);
-      for (const binding of bindings) {
-        properties[binding.name] = typeFromAnnotationText(variable.typeAnnotation?.name, statements);
+      for (const declarator of variable.declarations ?? [variable]) {
+        const initializer = declarator.initializer;
+        let type = typeFromAnnotationText(declarator.typeAnnotation?.name, statements);
+        if (!declarator.typeAnnotation && variable.declarationKind === "const") {
+          if (initializer instanceof StringLiteral) type = literalType("string", initializer.value);
+          if (initializer instanceof BooleanLiteral) type = literalType("boolean", initializer.value);
+          if (initializer instanceof IntLiteral && initializer.explicitInt !== true) type = literalType("number", initializer.value);
+          if (initializer instanceof FloatLiteral) type = literalType("number", initializer.value);
+        }
+        for (const binding of bindingIdentifiers(declarator.name)) {
+          properties[binding.name] = type;
+        }
       }
       continue;
     }
@@ -2886,6 +2962,22 @@ export function resolveAmbientNamedImportType(
       );
       resolutionCache.namedImportTypes.set(cacheKey, resolved);
       return resolved;
+    }
+
+    for (const statement of decls) {
+      if (!(statement instanceof ExportStatement) || statement.from || statement.declaration) continue;
+      const specifier = statement.specifiers?.find((binding) => binding.exported.name === symbolName);
+      if (!specifier || statement.typeOnly || specifier.typeOnly) continue;
+      const localName = (specifier.local ?? specifier.exported).name;
+      for (const match of ambientDirectExportMatches(ambientGlobalDeclarations, localName)) {
+        if (match.kind !== "var") continue;
+        const annotation = match.variable.typeAnnotation?.name;
+        // Preserve the name of an exported host global so its interface can
+        // merge declarations supplied by separate files in the ambient package.
+        const type = typeFromAnnotationText(annotation);
+        resolutionCache.namedImportTypes.set(cacheKey, type);
+        return type;
+      }
     }
 
     const direct = extractDirectTypeForName(decls, symbolName);
@@ -3373,9 +3465,8 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
 
   while (queue.length > 0) {
     const next = queue.shift();
-    if (!next || typeof next !== "object") {
-      continue;
-    }
+    if (typeof next !== "object") continue;
+    if (next === null) continue;
     if (visited.has(next)) {
       continue;
     }
@@ -3398,26 +3489,15 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
         queue.push(...value);
         continue;
       }
-      if (value && typeof value === "object") {
-        const typeName = (value as { name?: unknown }).name;
-        if (typeof typeName === "string") {
-          collectTypeQueryDependencyNamesFromText(typeName, collected);
-        }
-        queue.push(value);
+      if (typeof value !== "object" || value === null) {
+        continue;
       }
+      if ("name" in value && typeof value.name === "string") {
+        collectTypeQueryDependencyNamesFromText(value.name, collected);
+      }
+      queue.push(value);
     }
   }
-}
-
-function ambientModuleDeclarationCandidates(
-  importPath: string,
-  ambientModuleDeclarations: ReadonlyMap<string, Statement[]> | undefined
-): Statement[] | null {
-  if (!ambientModuleDeclarations) {
-    return null;
-  }
-  return ambientModuleDeclarations.get(importPath)
-    ?? (importPath.startsWith("node:") ? ambientModuleDeclarations.get(importPath.slice("node:".length)) ?? null : null);
 }
 
 /**
@@ -3470,6 +3550,7 @@ async function collectAllImportedDeclarationsUncached(
   const externalDeclarations: Statement[] = [];
   const externalDeclarationLocations = new Map<Statement, DeclarationLocation>();
   const externalDeclarationOriginKeys = new Set<string>();
+  const namespaceInterfacesByPath = new Map<string, ReadonlyMap<string, InterfaceStatement>>();
   const addExternalDeclaration = (declaration: Statement, filePath?: string): void => {
     const origin = declaration.firstToken?.range.start;
     const originKey = filePath && origin
@@ -3491,7 +3572,7 @@ async function collectAllImportedDeclarationsUncached(
       character: declaration.firstToken?.range.start.column ?? 0
     });
   };
-  const seen = new Set<ImportableDeclaration>();
+  const seen = new Set<Statement>();
   const resolvingFilePaths = new Set(context.resolvingFilePaths ?? []);
   resolvingFilePaths.add(currentFilePath);
 
@@ -3630,7 +3711,16 @@ async function collectAllImportedDeclarationsUncached(
           }
         }
         for (const declaration of importedNodeModuleDeclarations) {
-          addExternalDeclaration(declaration, importedNodeModuleDeclarationPaths.get(declaration));
+          const declarationPath = importedNodeModuleDeclarationPaths.get(declaration);
+          if (declarationPath) {
+            let interfaces = namespaceInterfacesByPath.get(declarationPath);
+            if (!interfaces) {
+              interfaces = await collectDeclarationNamespaceInterfaces(declarationPath, { vfs: context.vfs });
+              namespaceInterfacesByPath.set(declarationPath, interfaces);
+            }
+            if (interfaces.size > 0) setDeclarationNamespaceInterfaces(declaration, interfaces);
+          }
+          addExternalDeclaration(declaration, declarationPath);
           const recordNestedDeclarationLocations = (statement: Statement): void => {
             const rawStatement = unwrapExportedDeclaration(statement) ?? statement;
             const filePath = nodeModulePathByStatement.get(statement) ?? nodeModulePathByStatement.get(rawStatement);
@@ -3787,18 +3877,28 @@ async function collectAllImportedDeclarationsUncached(
         // Fall back to ambient module declarations (e.g. `declare module "fs"` loaded
         // from @types/node via tsconfig compilerOptions.types).
         const importPath = importStatement.from.value;
-        const ambientDecls = ambientModuleDeclarationCandidates(importPath, context.ambientModuleDeclarations);
-        if (!ambientDecls && isNodeBuiltin(importPath)) {
+        const ambientModules = ambientModuleCandidates(importPath, context.ambientModuleDeclarations);
+        if (ambientModules.length === 0 && isNodeBuiltin(importPath)) {
           for (const binding of importStatementBindings(importStatement)) {
             setImportedSymbolType(importedSymbols, binding.localName, builtinType("any"));
           }
           continue;
         }
-        if (ambientDecls) {
-          for (const targetStatement of ambientDecls) {
-            if (!seen.has(targetStatement as ImportableDeclaration)) {
-              seen.add(targetStatement as ImportableDeclaration);
-              addExternalDeclaration(targetStatement);
+        const declarations = isNodeBuiltin(importPath)
+          ? ambientDeclarationDependencies(importPath, context.ambientModuleDeclarations)
+          : ambientModules.flat();
+        for (const targetStatement of declarations) {
+          if (!seen.has(targetStatement)) {
+            seen.add(targetStatement);
+            addExternalDeclaration(targetStatement);
+          }
+        }
+        if (isNodeBuiltin(importPath)) {
+          for (const declaration of context.ambientGlobalDeclarations ?? []) {
+            if (declaration instanceof NamespaceStatement && declaration.names?.[0]?.name === "NodeJS" &&
+              !seen.has(declaration)) {
+              seen.add(declaration);
+              addExternalDeclaration(declaration);
             }
           }
         }

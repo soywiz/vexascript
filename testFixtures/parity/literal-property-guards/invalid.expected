@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:7:19 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'text' of type '"++" | "--"'
+7   return operator(token!.value)
+                    ~~~~~
+@WORK@/invalid.vx:7:19 - error MYL2000: Nested type mismatch: expression 'token ... value' is 'string' but expected '"++" | "--"'
+7   return operator(token!.value)
+                    ~~~~~
+Compilation failed for @WORK@/invalid.vx

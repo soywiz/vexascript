@@ -1,0 +1,5 @@
+class Payload(val label: string) {}
+async fun describe(): Promise<number> {
+  val [payload] = await Promise.all([Promise.resolve(new Payload("result")), Promise.resolve(7)])
+  return payload.label
+}

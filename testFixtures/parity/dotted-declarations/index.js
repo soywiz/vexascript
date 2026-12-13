@@ -1,0 +1,1 @@
+exports.readMessage = () => ({ title: "ready" });

@@ -1,0 +1,5 @@
+export interface Position { line: number }
+export interface Span { start: Position }
+export interface Edit { range: Span; text: string }
+export type DocumentKey = string
+export interface Change { changes?: { [uri: DocumentKey]: Edit[] } }

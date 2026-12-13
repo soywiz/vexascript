@@ -1,0 +1,7 @@
+import { Row, Space, Word, type FormatOptions } from "./model.ts"
+val options: FormatOptions = { caption: "line", appendPeriod: true }
+val row = new Row()
+for (const value of row.items) {
+  if (value instanceof Space) console.log(value.width)
+  else console.log(value.text.toFixed())
+}

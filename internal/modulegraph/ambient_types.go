@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/project"
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -18,6 +20,7 @@ type ambientDeclarations struct {
 	globals []syntax.Node
 	modules map[string]*syntax.Program
 	origins map[syntax.Node]string
+	scopes  map[syntax.Node]*syntax.Program
 }
 
 func (declarations ambientDeclarations) module(name string) *syntax.Program {
@@ -49,7 +52,15 @@ func (declarations ambientDeclarations) namedExport(path, specifier, name string
 	defer delete(visiting, key)
 	for _, statement := range program.Body {
 		exported, ok := statement.(*syntax.Export)
-		if !ok || exported.From == nil {
+		if !ok {
+			continue
+		}
+		if exported.Assignment {
+			if found := ambientExportAssignmentMember(path, program, exported, name); found.exists() {
+				return found
+			}
+		}
+		if exported.From == nil {
 			continue
 		}
 		if exported.ExportAll {
@@ -63,6 +74,30 @@ func (declarations ambientDeclarations) namedExport(path, specifier, name string
 					return declarations.namedExport(path, exported.Path(), binding.LocalName(), visiting)
 				}
 			}
+		}
+	}
+	return exportedDeclaration{}
+}
+
+func ambientExportAssignmentMember(path string, program *syntax.Program, exported *syntax.Export, name string) exportedDeclaration {
+	expression, ok := exported.Declaration.(*syntax.Expression)
+	if !ok {
+		return exportedDeclaration{}
+	}
+	target, ok := expression.Expression.(*syntax.Identifier)
+	if !ok {
+		return exportedDeclaration{}
+	}
+	for _, sibling := range program.Body {
+		namespace, ok := sibling.(*syntax.Namespace)
+		if !ok || len(namespace.Names) != 1 || namespace.Names[0].Name != target.Name {
+			continue
+		}
+		nested := &syntax.Program{Body: namespace.Body.Body}
+		found := nestedDeclaration(exportedDeclaration{path: path, program: nested}, name)
+		if found.exists() {
+			found.program = &syntax.Program{Body: slices.Concat(nested.Body, program.Body)}
+			return found
 		}
 	}
 	return exportedDeclaration{}
@@ -99,16 +134,12 @@ func (declarations *ambientDeclarations) addModule(name string, body []syntax.No
 	}
 }
 
-func (sources *declarationSources) projectAmbient(importer string) []syntax.Node {
-	return sources.projectAmbientTypes(importer).globals
-}
-
 func (sources *declarationSources) projectAmbientTypes(importer string) ambientDeclarations {
 	directory := filepath.Dir(importer)
 	if declarations, found := sources.projectTypes[directory]; found {
 		return declarations
 	}
-	declarations := ambientDeclarations{origins: make(map[syntax.Node]string)}
+	declarations := ambientDeclarations{origins: make(map[syntax.Node]string), scopes: make(map[syntax.Node]*syntax.Program)}
 	seen := make(map[string]bool)
 	for _, entry := range project.TypePackages(directory) {
 		path := ambientEntry(importer, entry)
@@ -123,11 +154,13 @@ func (sources *declarationSources) projectAmbientTypes(importer string) ambientD
 		loaded, known := sources.ambient[key]
 		if !known {
 			loaded.origins = make(map[syntax.Node]string)
+			loaded.scopes = make(map[syntax.Node]*syntax.Program)
 			loaded.collect(path, make(map[string]bool))
 			sources.ambient[key] = loaded
 		}
 		declarations.globals = append(declarations.globals, loaded.globals...)
 		maps.Copy(declarations.origins, loaded.origins)
+		maps.Copy(declarations.scopes, loaded.scopes)
 		for name, program := range loaded.modules {
 			declarations.addModule(name, program.Body)
 		}
@@ -174,17 +207,65 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 		for _, statement := range program.Body {
 			if namespace, ok := statement.(*syntax.Namespace); ok && namespace.ExternalModule != nil {
 				name := namespace.ExternalModule.Value.(lexer.Text).String()
-				declarations.addModule(name, namespace.Body.Body)
-				for _, member := range namespace.Body.Body {
+				body := &syntax.Program{Body: namespace.Body.Body}
+				declarations.addModule(name, body.Body)
+				for _, member := range body.Body {
 					declarations.origins[member] = file
-					declarations.addGlobals(file, globalStatements(member))
+					declarations.addScopedGlobals(file, body, globalStatements(member))
 				}
 			} else if global := globalStatements(statement); global != nil {
-				declarations.addGlobals(file, global)
+				declarations.addScopedGlobals(file, program, global)
 			} else if _, imported := statement.(*syntax.Import); !imported {
-				declarations.addGlobals(file, []syntax.Node{statement})
+				declarations.addScopedGlobals(file, program, []syntax.Node{statement})
 			}
 		}
+	}
+}
+
+func (declarations *ambientDeclarations) addScopedGlobals(file string, program *syntax.Program, statements []syntax.Node) {
+	declarations.addGlobals(file, statements)
+	for _, statement := range statements {
+		declarations.recordGlobalScope(file, program, statement)
+	}
+}
+
+func (declarations *ambientDeclarations) recordGlobalScope(file string, program *syntax.Program, statement syntax.Node) {
+	declarations.scopes[statement] = program
+	switch statement := statement.(type) {
+	case *syntax.Variable:
+		for _, declarator := range statement.Declarators() {
+			declarations.scopes[declarator] = program
+			declarations.origins[declarator] = file
+		}
+	case *syntax.Namespace:
+		for _, member := range statement.Body.Body {
+			declarations.recordGlobalScope(file, program, member)
+		}
+	case *syntax.Export:
+		if statement.Declaration != nil {
+			declarations.recordGlobalScope(file, program, statement.Declaration)
+		}
+	}
+}
+
+func (sources *declarationSources) ambientTypeImports(declarations ambientDeclarations) func(syntax.Node) map[string]analysis.TypeImport {
+	byScope := make(map[*syntax.Program]map[string]analysis.TypeImport)
+	return func(node syntax.Node) map[string]analysis.TypeImport {
+		program := declarations.scopes[node]
+		if program == nil {
+			return nil
+		}
+		if types, loaded := byScope[program]; loaded {
+			return types
+		}
+		types := make(map[string]analysis.TypeImport)
+		for _, statement := range program.Body {
+			if imported, ok := statement.(*syntax.Import); ok {
+				sources.addAmbientImports(declarations.origins[node], declarations, imported, nil, types, false)
+			}
+		}
+		byScope[program] = types
+		return types
 	}
 }
 

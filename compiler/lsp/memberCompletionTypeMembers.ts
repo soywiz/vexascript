@@ -33,8 +33,9 @@ export async function resolveInterfaceCompletionMembers(
     resolverOptions,
     resolverCache
   ))?.interfaceStatement;
-  const interfaceMembers: InterfaceCompletionMember[] = interfaceStatement
-    ? (await Promise.all(
+  const interfaceMembers: InterfaceCompletionMember[] = [];
+  if (interfaceStatement) {
+    const resolved = await Promise.all(
       (await resolveInterfaceMemberNames(
         interfaceStatement,
         resolvedClassName,
@@ -60,8 +61,11 @@ export async function resolveInterfaceCompletionMembers(
             : `Interface method: ${member.typeName}`
         };
       })
-    )).filter((member): member is InterfaceCompletionMember => member !== null)
-    : [];
+    );
+    for (const member of resolved) {
+      if (member !== null) interfaceMembers.push(member);
+    }
+  }
   return {
     interfaceMembers,
     hasInterfaceStatement: interfaceStatement !== null && interfaceStatement !== undefined

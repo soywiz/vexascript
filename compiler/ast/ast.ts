@@ -558,7 +558,7 @@ export class ArrayHole extends Expr {
     }
 }
 
-export type ArrayLiteralElement = Expr | ArrayHole;
+export type ArrayLiteralElement = Expr;
 export class ArrayLiteral extends Expr {
     declare kind: NodeKind.ArrayLiteral
 

@@ -161,7 +161,8 @@ func readonlySequence(receiver typeMember) bool {
 
 func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, origin *scope) {
 	expected := r.expressionType(assignment.Left, origin)
-	if identifier, ok := assignment.Left.(*syntax.Identifier); ok && assignment.Operator == "=" {
+	_, literal := literalPrimitive(expected.name)
+	if identifier, ok := assignment.Left.(*syntax.Identifier); ok && (assignment.Operator == "=" || literal) {
 		if binding := r.Bindings[identifier]; binding != nil {
 			if binding.member.scope != nil {
 				expected = binding.member

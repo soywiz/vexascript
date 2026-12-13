@@ -1,0 +1,6 @@
+type Source = string | null
+type OptionalSource = Source | undefined
+fun describe(value: OptionalSource): string {
+  if (value === null) { return "null" }
+  return value.trim()
+}

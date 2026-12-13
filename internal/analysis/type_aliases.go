@@ -223,6 +223,12 @@ func (member typeMember) comparisonType() typeMember {
 	if member.scope == nil || member.shape != nil {
 		return member
 	}
+	if element, readonly, array := arrayType(member.name); array {
+		item := (typeMember{name: element, scope: member.scope}).comparisonType()
+		member.name = arrayTypeName(item.name, readonly)
+		member.scope = item.scope
+		return member
+	}
 	base, arguments := typeReference(member.name)
 	if _, _, inline := inlineImportType(base); inline {
 		if _, isInterface := member.scope.importedType(base).Declaration.(*syntax.Interface); isInterface {
@@ -263,10 +269,7 @@ func (member typeMember) namespaceAliasLabel() (string, bool) {
 		if !found {
 			return "", false
 		}
-		if readOnly {
-			label = "readonly " + label
-		}
-		return label + "[]", true
+		return arrayTypeName(label, readOnly), true
 	}
 	if element, optional := strings.CutSuffix(name, "?"); optional {
 		if label, found := (typeMember{name: element, scope: member.scope}).namespaceAliasLabel(); found {
@@ -378,14 +381,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return name
 	}
 	if element, readOnly, array := arrayType(name); array {
-		element = s.resolveAlias(element, seen)
-		if len(splitTypeList(element, '|')) > 1 || len(splitTypeList(element, '&')) > 1 {
-			element = "(" + element + ")"
-		}
-		if readOnly {
-			return "readonly " + element + "[]"
-		}
-		return element + "[]"
+		return arrayTypeName(s.resolveAlias(element, seen), readOnly)
 	}
 	if member, exists := s.indexedTypeMember(name, seen); exists {
 		return member.resolvedName(seen)
@@ -407,6 +403,11 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return (typeMember{scope: s, shape: shape}).resolvedName(seen)
 	}
 	base, args := typeReference(name)
+	if len(args) == 0 {
+		if owner := s.enumMemberOwner(base); owner != "" {
+			return owner
+		}
+	}
 	localAlias := false
 	for current := s; current != nil; current = current.parent {
 		alias, exists := current.aliasAt(base)
@@ -492,6 +493,23 @@ func (s *scope) typeParameter(name string) (typeMember, bool) {
 		}
 	}
 	return typeMember{}, false
+}
+
+func (s *scope) lexicalTypeParameter(name string) (*syntax.TypeParameter, *scope) {
+	if !typeIdentifier(name) {
+		return nil, nil
+	}
+	for current := s; current != nil; current = current.parent {
+		for _, parameter := range current.declaredTypeParameters {
+			if parameter.Name.Name == name {
+				return parameter, current
+			}
+		}
+		if _, shadowed := current.aliases[name]; shadowed || current.classDeclarations[name] != nil {
+			break
+		}
+	}
+	return nil, nil
 }
 
 func (s *scope) substituteArguments(name string, seen map[aliasReference]bool) string {

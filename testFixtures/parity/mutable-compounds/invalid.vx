@@ -1,0 +1,5 @@
+fun label(text: string): string {
+  var buffer: "" | "fixed" = ""
+  if (buffer === "") { buffer += text }
+  return buffer
+}

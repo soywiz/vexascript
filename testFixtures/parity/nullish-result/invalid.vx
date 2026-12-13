@@ -1,0 +1,4 @@
+fun acceptText(text: string) {}
+fun check(value: number | null) {
+  acceptText(value ?? 5)
+}

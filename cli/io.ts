@@ -50,13 +50,13 @@ export async function isDirectModuleExecution(): Promise<boolean> {
 
 export async function executeJavaScriptModule(code: string, sourceMap: string | undefined, sourcePath: string): Promise<void> {
   const inlineSourceMap = sourceMap
-    ? `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(sourceMap, "utf8").toString("base64")}`
+    ? `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(sourceMap).toString("base64")}`
     : "";
   const jsToExecute = `${code}${inlineSourceMap}\n//# sourceURL=${sourcePath}`;
   const tmpPath = resolve(dirname(sourcePath), `.vexa-run-${runtimePid()}-${Date.now()}.mjs`);
   try {
     await vfs().writeFile(tmpPath, jsToExecute);
-    await import(pathToFileURL(tmpPath).href);
+    await import(String(pathToFileURL(tmpPath)));
   } finally {
     await vfs().unlink(tmpPath).catch(() => undefined);
   }
@@ -75,7 +75,11 @@ export async function runTestFiles(
   const cwd = process.cwd();
   const roots = paths.length > 0 ? paths : [cwd];
   const discovered = await Promise.all(roots.map((path) => discoverVexaScriptTestFiles(path, cwd)));
-  const testFiles = [...new Set(discovered.flat())].sort();
+  const uniqueFiles = new Set<string>();
+  for (const files of discovered) {
+    for (const file of files) uniqueFiles.add(file);
+  }
+  const testFiles = [...uniqueFiles].sort();
   if (testFiles.length === 0) {
     throw new Error("No .test.vx files found");
   }
@@ -193,7 +197,7 @@ export async function runCommandCapture(
   args: string[],
   options: CommandCaptureOptions = {}
 ): Promise<CommandOutput> {
-  return await new Promise((resolvePromise, reject) => {
+  return await new Promise<CommandOutput>((resolvePromise, reject) => {
     const child = spawn(command, args, {
       cwd: options.cwd,
       env: options.env,

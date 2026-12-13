@@ -1,0 +1,4 @@
+import { Kind, Value } from "./model"
+enum Unrelated { Value }
+fun show(kind: Kind): void {}
+show(Unrelated.Value)

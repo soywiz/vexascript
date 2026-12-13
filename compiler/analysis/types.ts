@@ -1,3 +1,5 @@
+import type { InterfaceStatement } from "compiler/ast/ast";
+
 export type BuiltinTypeName =
   | "int"
   | "number"
@@ -99,7 +101,11 @@ export class BuiltinType extends NamedAnalysisType {
 export class NamedType extends NamedAnalysisType {
   declare kind: AnalysisTypeKind.Named;
 
-  constructor(name: string, public typeArguments?: AnalysisType[]) {
+  constructor(
+    name: string,
+    public typeArguments?: AnalysisType[],
+    public interfaceDeclaration?: InterfaceStatement
+  ) {
     super(AnalysisTypeKind.Named, name);
   }
 }
@@ -215,8 +221,8 @@ export function builtinType(name: BuiltinTypeName): BuiltinType {
   return BUILTIN_TYPES[name];
 }
 
-export function namedType(name: string, typeArguments?: AnalysisType[]): NamedType {
-  return new NamedType(name, typeArguments && typeArguments.length > 0 ? typeArguments : undefined);
+export function namedType(name: string, typeArguments?: AnalysisType[], interfaceDeclaration?: InterfaceStatement): NamedType {
+  return new NamedType(name, typeArguments && typeArguments.length > 0 ? typeArguments : undefined, interfaceDeclaration);
 }
 
 export function namedTypeArgument(type: NamedType, index: number): AnalysisType | undefined {
@@ -248,8 +254,7 @@ function optionalAnalysisTypeMap(
   values: Record<string, AnalysisType> | ReadonlyMap<string, AnalysisType> | undefined
 ): ReadonlyMap<string, AnalysisType> | undefined {
   if (!values) return undefined;
-  if (values instanceof Map) return values.size > 0 ? values : undefined;
-  const map = new Map(Object.entries(values));
+  const map: ReadonlyMap<string, AnalysisType> = values instanceof Map ? values : new Map(Object.entries(values));
   return map.size > 0 ? map : undefined;
 }
 
@@ -558,7 +563,7 @@ function isSameTypeInternal(
   }
 
   if (a instanceof NamedType && b instanceof NamedType) {
-    if (a.name !== b.name) {
+    if (a.name !== b.name || a.interfaceDeclaration !== b.interfaceDeclaration) {
       return false;
     }
     const aArgs = a.typeArguments ?? [];

@@ -1,0 +1,3 @@
+import { readMessage } from "typed-protocol"
+val title: string = readMessage().title
+console.log(title)

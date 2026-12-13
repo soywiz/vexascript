@@ -1,0 +1,4 @@
+class Entry(val label: string) {}
+fun flatten(values: Entry[]): number[] {
+  return values.flatMap(entry => [entry.label])
+}

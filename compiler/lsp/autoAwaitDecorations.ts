@@ -4,6 +4,7 @@ import type { Analysis } from "compiler/analysis/Analysis";
 
 import { walkAst } from "compiler/ast/traversal";
 import type { Range } from "vscode-languageserver/node.js";
+import type { Token } from "compiler/parser/tokenizer";
 
 /**
  * A gutter/margin marker for a line that contains an `await` — either an explicit `await` inside an
@@ -46,7 +47,7 @@ function nodeRange(node: Node): AutoAwaitDecoration["range"] | null {
   };
 }
 
-function autoAwaitAnchorToken(node: Node) {
+function autoAwaitAnchorToken(node: Node): Token {
   if (
     node instanceof CallExpression &&
     (node as CallExpression).callee instanceof MemberExpression

@@ -225,7 +225,9 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 	member.declaration = name
 	member.declarationPath = origin.filePath()
 	member.displayName = displayName
-	if field, ok := declaration.(*syntax.Field); ok && field.Optional {
+	field, fieldMember := declaration.(*syntax.Field)
+	parameter, parameterMember := declaration.(*syntax.Parameter)
+	if fieldMember && field.Optional || parameterMember && parameter.Optional {
 		member.name = joinedTypeUnion([]string{member.name, "undefined"})
 	}
 	return member, true

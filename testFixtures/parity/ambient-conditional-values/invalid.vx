@@ -1,0 +1,2 @@
+val controller = new AbortController()
+console.log(controller.signal.aborted.trim())

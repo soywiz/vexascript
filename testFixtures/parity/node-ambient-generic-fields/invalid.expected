@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:36 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'value' of type 'string'
+4 console.log(stats.isFile(), format(stats.mtimeMs))
+                                     ~~~~~
+@WORK@/invalid.vx:4:36 - error MYL2000: Nested type mismatch: expression 'stats ... mtimeMs' is 'number' but expected 'string'
+4 console.log(stats.isFile(), format(stats.mtimeMs))
+                                     ~~~~~
+Compilation failed for @WORK@/invalid.vx

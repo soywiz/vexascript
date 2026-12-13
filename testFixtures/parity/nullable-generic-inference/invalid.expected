@@ -1,0 +1,4 @@
+@WORK@/invalid.ts:9:41 - error MYL2004: Property 'toFixed' does not exist on type 'string'
+9   if (value !== null) console.log(value.toFixed());
+                                          ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

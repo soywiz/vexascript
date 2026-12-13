@@ -677,6 +677,8 @@ Test() < Test()   // error: Operator '<' is not defined for types 'Test' and 'Te
 Equality (`==`, `!=`, `===`, `!==`) and the logical operators are not restricted
 this way.
 
+A numeric index on a string has type `string`. It uses JavaScript string indexing, so a valid index reads one UTF-16 code unit and an out-of-range index returns `undefined` at runtime.
+
 Classes and extension methods can overload computed indexing with `operator[]` and `operator[]=`. Getter index operators receive the bracket dimensions in order. Setter index operators receive the assigned value first, followed by the bracket dimensions, so multidimensional setters keep a stable leading value parameter:
 
 ```vexa
@@ -1441,6 +1443,8 @@ interface PairStore<K, V> extends Iterable<K> {
 
 VexaScript supports TypeScript-style `enum` and `const enum` declarations, including exported `export const enum` forms, with numeric auto-increment members, numeric initializers, and string initializers. Enum declarations create a named semantic type, enum member access is checked as a known member, and non-ambient enums emit JavaScript runtime enum objects. Ambient `declare enum` declarations participate in analysis but are omitted from emitted JavaScript.
 
+A qualified enum member annotation such as `Direction.Up` resolves to the declaring enum type `Direction`.
+
 Examples:
 
 ```vexa
@@ -1487,6 +1491,12 @@ Indexed access may follow a type query, including chained forms such as
 arguments before their members are indexed, so declarations such as
 `Application<R = Renderer>` with `canvas: R["canvas"]` retain the concrete
 canvas type through imported `.d.ts` graphs.
+
+An `Iterable<T>` generator return annotation checks each `yield` against `T`. An array can be passed where `Iterable<T>` is expected when its element type is compatible.
+
+A mapped type can use a constant numeric enum as its keys. A tuple satisfies the map when it provides a compatible element at each required index.
+
+A `typeof value === "object"` check narrows an unknown value to `object | null`. To use it as a non-null object, also guard against `null`.
 
 ### Type annotation forms
 
@@ -1661,6 +1671,8 @@ val badge = Graphics()
 This is equivalent to creating the `Graphics()` value, assigning `point`, calling the listed methods on that value, and using the configured value as the initializer for `badge`. Cascade operations currently support member assignments and member calls.
 
 ### Conditional and comma operators
+
+An empty array literal branch preserves the array element type inferred from the other branch.
 
 VexaScript supports ternary conditional expressions:
 
@@ -1928,6 +1940,10 @@ Within `if`, `else`, and ordered `match` branches, stable identifier and
 member-expression types are narrowed by `is`, `instanceof`, and
 range-membership (`in`) checks. The false branch excludes definitely matched
 members from union types, and negated checks reverse the branch narrowing.
+
+The object property check `"body" in value` narrows a union on both branches. A known shape without `body` is excluded from the true branch, and a shape that guarantees `body` is excluded from the false branch. A shape with optional `body` can remain on both branches.
+
+A local nullable variable can narrow after a single guarded initialization such as `if (!value) { value = fallback }` or `value ??= fallback`. Statements directly after the initialization in the same block can use the initialized type. The check after the whole `if` requires both continuing paths to establish a non-nullish value for the same binding.
 
 Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
 `"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
@@ -2474,9 +2490,14 @@ try {
 - Assignments are validated against the declared target type rather than a temporary flow-narrowed read type. A mutable `let resetPending = false` therefore infers `boolean` and accepts both `true` and `false`; assignments to a literal-union field accept every declared member. The editor offers those literal members as value completions at assignment sites and on the right side of equality comparisons. Inside a quoted literal, these contextual values are returned exclusively instead of being mixed with unrelated visible symbols.
 - A value is assignable to a union if it is assignable to at least one union member.
 - A value is assignable to an intersection if it satisfies every intersection member.
+- An intersection value can be used as any of its constituent types. An interface with no additional members accepts values that satisfy all of its bases, including promises for compatible `PromiseLike<T>` contracts.
 - Tuple values are assignable to tuple targets with the same length and compatible element types, and tuple values are assignable to arrays when each tuple element is assignable to the array element type.
+- An instance with a `Symbol.asyncIterator` that yields `T` can satisfy `AsyncIterable<T>`. The yielded type is checked against the target element type.
 - Function type annotations are checked structurally by parameter and return types.
+- The `object` type accepts records, arrays, tuples, class instances, and functions. An intersection can be assigned to `object` when a constituent type is assignable to `object`.
 - Object type literal annotations are checked structurally by their property names and types; optional properties include `undefined` in their semantic type.
+- Classes composed of public data fields can be initialized with a compatible object literal. The checker includes public fields inherited from data-only base classes.
+- A successful literal-key `in` guard on an object value makes a previously undeclared property available as `unknown` inside the guarded path. Its other property types are still available.
 - Other assignability checks are strict by type identity in the current version.
 
 ### Expression typing
@@ -2512,6 +2533,7 @@ try {
 - When an array literal is checked against an expected array type, that element type is used as context for nested generic calls.
 - When an array literal is checked against an expected tuple type, each tuple element type is used as context for the corresponding array element.
 - Array literals returned from functions infer tuple return types, so generic helpers such as `useState<T>(value: T) { return [value, (newValue: T) => {}] }` preserve each destructured element type at call sites.
+- An array returned with a spread of an array of variable length keeps an array type. For example, `return ["first", ...values]` with `values: string[]` infers `string[]`.
 - Homogeneous arrays infer typed arrays; for example, `[1, 2]` is `number[]` and `[1i, 2i]` is `int[]`.
 - Mixed element types unify to their common supertype. Members of the numeric tower unify to `numeric`, so `[10i, 10L]` (an `int` and a `long`) infers `numeric[]`.
 - Mixed incompatible arrays (with no common supertype, for example `[10, "string"]`) fall back to `any[]`.

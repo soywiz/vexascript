@@ -170,6 +170,16 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 		}
 		return "Array", []string{element}
 	}
+	if _, tuple := tupleElements(textualType); tuple {
+		element, found := indexedMember(textualType, "number")
+		if !found {
+			element = "never"
+		}
+		if strings.HasPrefix(textualType, "readonly ") {
+			return "ReadonlyArray", []string{element}
+		}
+		return "Array", []string{element}
+	}
 	if member, ok := receiver.(*syntax.Member); ok && !member.Computed {
 		if property, ok := member.Property.(*syntax.Identifier); ok && property.Name == "constructor" {
 			class, _ := typeReference(r.TextualType(member.Object))

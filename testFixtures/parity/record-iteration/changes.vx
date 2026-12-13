@@ -1,0 +1,4 @@
+export interface Position { line: number }
+export interface Span { start: Position }
+export interface Edit { range: Span; text: string }
+export interface Change { changes?: Record<string, Edit[]> }

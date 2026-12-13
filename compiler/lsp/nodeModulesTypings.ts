@@ -6,7 +6,7 @@ import {
   resolveNodeModulesTypingsPath,
   type ModuleResolutionOptions
 } from "compiler/moduleResolution";
-import { vfs } from "compiler/vfs";
+import { vfs, type Vfs } from "compiler/vfs";
 import { nodeRange, offsetToPosition, positionToOffset } from "./ranges";
 import {
   clearDtsModuleGraphCache,
@@ -202,7 +202,7 @@ async function getTypingsFileIndex(
       ast,
       directEntries: ast.body.map((statement) => ({ statement, typingsPath })),
       supportSpecifiers,
-      targetPathBySpecifier: new Map(edgeSpecifiers.map((specifier, index) => [
+      targetPathBySpecifier: new Map<string, string | null>(edgeSpecifiers.map((specifier, index) => [
         specifier,
         resolvedTargets[index] ?? null
       ]))
@@ -215,6 +215,29 @@ async function getTypingsFileIndex(
     typingsFileIndexCache.delete(typingsPath);
     throw error;
   }
+}
+
+export async function collectDeclarationNamespaceInterfaces(
+  filePath: string,
+  options: ModuleResolutionOptions
+): Promise<ReadonlyMap<string, InterfaceStatement>> {
+  const interfaces = new Map<string, InterfaceStatement>();
+  const owner = await getTypingsFileIndex(filePath, options);
+  if (!owner) return interfaces;
+  for (const statement of owner.ast.body) {
+    if (!(statement instanceof ImportStatement) || !statement.namespaceImport) continue;
+    const targetPath = owner.targetPathBySpecifier.get(statement.from.value);
+    if (!targetPath) continue;
+    const declarations = await getTypingsFileIndex(targetPath, options);
+    for (const entry of declarations?.directEntries ?? []) {
+      if (!(entry.statement instanceof ExportStatement)) continue;
+      const declaration = entry.statement.declaration;
+      if (declaration instanceof InterfaceStatement) {
+        interfaces.set(`${statement.namespaceImport.name}.${declaration.name.name}`, declaration);
+      }
+    }
+  }
+  return interfaces;
 }
 
 function extractImportedTypingsSpecifiers(ast: Program): string[] {
@@ -832,7 +855,7 @@ export async function getNodeModulePublicExports(
   const typingsStat = await activeVfs.stat(typingsPath);
   if (!typingsStat || typingsStat.isFile === false) return [];
   const cached = publicExportsCache.get(typingsPath);
-  if (cached?.mtimeMs === typingsStat.mtimeMs) return cached.result;
+  if (cached && cached.mtimeMs === typingsStat.mtimeMs) return cached.result;
   const result = await collectNodeModulePublicExports(
     typingsPath,
     { vfs: activeVfs },
@@ -929,7 +952,7 @@ export async function getNodeModuleTypingsForImportNames(
 
   const cachedSuperset = selectiveSupersetCache.get(typingsPath);
   if (
-    cachedSuperset?.mtimeMs === mtimeMs &&
+    cachedSuperset && cachedSuperset.mtimeMs === mtimeMs &&
     [...wantedNames].every((name) => cachedSuperset.wantedNames.has(name))
   ) {
     if (workCounters) {
@@ -944,8 +967,8 @@ export async function getNodeModuleTypingsForImportNames(
     });
     return cachedSuperset.result;
   }
-  const accumulatedWantedNames = new Set([
-    ...(cachedSuperset?.mtimeMs === mtimeMs ? cachedSuperset.wantedNames : []),
+  const accumulatedWantedNames = new Set<string>([
+    ...(cachedSuperset && cachedSuperset.mtimeMs === mtimeMs ? cachedSuperset.wantedNames : []),
     ...wantedNames
   ]);
   if (workCounters) {
@@ -1364,7 +1387,7 @@ function findStructuralMemberLocationInDeclarationEntries(
 async function findStructuralTypeAliasMemberLocation(
   declarationEntries: readonly NodeModuleDeclarationEntry[],
   memberName: string,
-  activeVfs: ReturnType<typeof vfs>,
+  activeVfs: Vfs,
   sourceCache = new Map<string, string>(),
   visitedNamespaces = new Set<Statement>()
 ): Promise<NodeModuleMemberLocation | null> {
@@ -1754,7 +1777,7 @@ function findMemberInNamespaceBody(
         : child;
 
     const nameNode = declarationNameNode(decl);
-    if (nameNode?.name === memberName) {
+    if (nameNode && nameNode.name === memberName) {
       const range = nodeRange(nameNode);
       if (range) return range;
     }
@@ -1771,7 +1794,7 @@ function findDeclarationLocationInEntries(
       ? entry.statement.declaration ?? entry.statement
       : entry.statement;
     const nameNode = declarationNameNode(declaration);
-    if (nameNode?.name !== declarationName) {
+    if (!nameNode || nameNode.name !== declarationName) {
       continue;
     }
     const range = nodeRange(nameNode);

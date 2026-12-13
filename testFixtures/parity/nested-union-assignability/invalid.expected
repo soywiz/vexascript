@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:4:72 - error MYL2008: Argument 1 of type '"?" | "+?" | "-?" | "other"' is not assignable to parameter 'value' of type '"?" | "+?" | "-?" | undefined'
+4 fun describeModifier(value: InvalidModifier): string { return describe(value) }
+                                                                         ~~~~~
+Compilation failed for @WORK@/invalid.vx

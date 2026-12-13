@@ -2,6 +2,7 @@ import { CallExpression, EnumStatement, Identifier, MemberExpression } from "com
 import type { Expr } from "compiler/ast/ast";
 import { baseTypeName } from "compiler/analysis/typeNames";
 import {
+  type AnalysisType,
   ArrayType,
   BuiltinType,
   NamedType,
@@ -72,7 +73,7 @@ export function resetCrossFileMemberDiagnosticWorkMetrics(): void {
   workMetrics = emptyCrossFileMemberDiagnosticWorkMetrics();
 }
 
-function isCrossFileClassReceiverType(type: ReturnType<NonNullable<AnalysisSession["analysis"]>["getExpressionType"]>): boolean {
+function isCrossFileClassReceiverType(type: AnalysisType | undefined): boolean {
   return type instanceof NamedType || type instanceof ArrayType || type instanceof BuiltinType;
 }
 

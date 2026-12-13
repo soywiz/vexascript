@@ -1,0 +1,10 @@
+interface Member { name: string }
+const members = new Map<string, Member>()
+members.set("zed", { name: "Zed" })
+members.set("ada", { name: "Ada" })
+const sorted = [...members.values()].sort((left, right) => left.name.localeCompare(right.name))
+console.log(sorted[0]!.name)
+const keys = [...members.keys()].filter((name) => name.endsWith("a"))
+console.log(keys)
+
+val invalid: number = sorted[0]!.name

@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:8:16 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+8   return packet.name
+                 ~
+@WORK@/invalid.vx:14:17 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+14   return pending.name
+                   ~
+Compilation failed for @WORK@/invalid.vx

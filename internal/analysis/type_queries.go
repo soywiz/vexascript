@@ -68,14 +68,39 @@ func (s *scope) importedQueryValue(module TypeImport, export string) typeMember 
 	if value.member.scope != nil || value.Type == "" {
 		return value.member
 	}
-	return typeMember{name: value.Type, scope: s.importScope(item)}
+	origin := s.importScope(item)
+	if function, ok := item.Declaration.(*syntax.Function); ok {
+		return functionTypeQuery(function, value.Type, origin)
+	}
+	return typeMember{name: value.Type, scope: origin}
 }
 
 func (s *scope) queryValueType(name string) typeMember {
 	for current := s; current != nil; current = current.parent {
-		if binding := current.names[name]; binding != nil {
+		binding := current.names[name]
+		var imported bool
+		if binding != nil {
+			_, imported = binding.Declaration.(*syntax.Import)
+		}
+		if binding == nil || imported {
+			item := current.importedType(name)
+			if function, callable := item.Declaration.(*syntax.Function); callable {
+				origin := current.importScope(item)
+				result := "any"
+				if function.ReturnType != nil {
+					result = callableResult(function.ReturnType.Name, function.Async || function.Sync, function.Generator)
+				} else if binding != nil {
+					result = binding.Type
+				}
+				return functionTypeQuery(function, result, origin)
+			}
+		}
+		if binding != nil {
 			if binding.member.scope != nil {
 				return binding.member
+			}
+			if function, callable := binding.Declaration.(*syntax.Function); callable {
+				return functionTypeQuery(function, binding.Type, current)
 			}
 			if binding.Type == "object" {
 				var annotation *syntax.Identifier
@@ -101,6 +126,12 @@ func (s *scope) queryValueType(name string) typeMember {
 		}
 	}
 	return typeMember{}
+}
+
+func functionTypeQuery(function *syntax.Function, result string, origin *scope) typeMember {
+	returned := typeMember{name: result, scope: origin}
+	contract := contractMember{method: true, parameters: function.Parameters, typeRef: returned}
+	return typeMember{name: contract.label(), scope: origin, method: function, declaration: function.Name}
 }
 
 type typeMember struct {
@@ -170,6 +201,14 @@ func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
 		return s.queryValueType(name.Name)
 	}
 	return typeMember{name: valueType, scope: s}
+}
+
+func sharesDeclarationFile(left, right *scope) bool {
+	if left == right {
+		return true
+	}
+	path := left.filePath()
+	return path != "" && path == right.filePath()
 }
 
 func (r *Result) expressionScope(source syntax.Node, fallback *scope) *scope {
@@ -257,7 +296,22 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if argument, exists := member.scope.typeParameter(member.name); exists {
 		return argument.at(index, seen)
 	}
+	if parameter, origin := member.scope.lexicalTypeParameter(member.name); parameter != nil && parameter.Constraint != nil {
+		reference := aliasReference{definition: parameter}
+		if reference.active(seen) {
+			return typeMember{}, false
+		}
+		seen[reference] = true
+		defer delete(seen, reference)
+		return (typeMember{name: parameter.Constraint.Name, scope: origin}).at(index, seen)
+	}
 	if reference, query := strings.CutPrefix(member.name, "typeof "); query {
+		if module, members, inline := inlineImportType(reference); inline && len(members) == 0 {
+			value := member.scope.importedQueryValue(member.scope.typeModule(module), propertyKey(index))
+			if value.scope != nil {
+				return value, true
+			}
+		}
 		if resolved, exists := member.scope.queriedType(reference, seen); exists {
 			return resolved.at(index, seen)
 		}
@@ -269,6 +323,8 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		var names []string
 		var locationPath string
 		var location syntax.Node
+		var origin *scope
+		sameOrigin := true
 		for _, branch := range branches {
 			result, found := branch.at(index, seen)
 			if !found {
@@ -277,13 +333,21 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			if location == nil {
 				locationPath, location = result.source()
 			}
+			if len(names) == 0 {
+				origin = result.scope
+			} else if !sharesDeclarationFile(origin, result.scope) {
+				sameOrigin = false
+			}
 			name := result.resolvedName(seen)
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
+		if !sameOrigin || origin == nil {
+			origin = member.scope
+		}
 		return typeMember{
-			name: strings.Join(names, " | "), scope: member.scope,
+			name: strings.Join(names, " | "), scope: origin,
 			declarationPath: locationPath, declaration: location,
 		}, true
 	}
@@ -298,8 +362,12 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if shape, mapped := member.scope.mappedShape(member.name, seen); mapped {
 		return shape.at(index)
 	}
-	if record, known := recordTypeOf(member); known && record.open {
-		if _, err := strconv.Unquote(index); index == "string" || err == nil {
+	if record, known := recordTypeOf(member); known {
+		if record.open {
+			if _, err := strconv.Unquote(index); index == "string" || err == nil {
+				return record.value, true
+			}
+		} else if slices.Contains(record.keys, propertyKey(index)) {
 			return record.value, true
 		}
 	}
@@ -619,6 +687,9 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return name, false
 	}
 	positive, negative := branches[:separator], branches[separator+len(" : "):]
+	if left == "typeof globalThis" && s.hasMissingGlobalField(constraint) {
+		return s.resolveAlias(negative, seen), true
+	}
 	source := s.scopedArgument(left, seen)
 	if _, named := s.typeParameter(left); named {
 		if branches := source.unionAlternatives(seen); len(branches) > 1 {
@@ -681,6 +752,27 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return s.resolveAlias(negative, seen), true
 	}
 	return s.substituteArguments(name, seen), true
+}
+
+func (s *scope) hasMissingGlobalField(constraint string) bool {
+	shape, known := objectShape(constraint, s)
+	if !known {
+		return false
+	}
+	globals := s
+	for owner := s; owner != nil; owner = owner.parent {
+		if owner.sourceProgram != nil {
+			globals = owner.parent
+			break
+		}
+	}
+	for _, field := range shape.fields {
+		name := propertyKey(field.name)
+		if !field.optional && typeIdentifier(name) && (globals == nil || globals.lookup(name) == nil) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *scope) conditionalConstraint(name string, seen map[aliasReference]bool) string {

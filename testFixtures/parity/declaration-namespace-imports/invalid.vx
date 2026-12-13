@@ -1,0 +1,3 @@
+import type { Config } from "scope-kit"
+val config: Config = { name: "ready" }
+console.log(config.name.toFixed())

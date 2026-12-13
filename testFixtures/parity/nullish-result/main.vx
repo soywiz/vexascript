@@ -1,0 +1,13 @@
+class Item(val name: string) {}
+fun fallback(value: number | null): number {
+  return value ?? 5
+}
+fun title(value: Item | undefined): string {
+  return (value ?? Item("missing")).name
+}
+fun mixed(value: string | null): string | number {
+  return value ?? 5
+}
+console.log(fallback(null), fallback(7))
+console.log(title(undefined), title(Item("ready")))
+console.log(mixed("found"), mixed(null))

@@ -6,10 +6,6 @@ import { CodeActionKind } from "./codeActionKinds";
 import { nodeRange, offsetToPosition, positionToOffset, type Position } from "./ranges";
 import { findNodeAtPosition } from "./nodeSearch";
 
-function editRange(node: Parameters<typeof nodeRange>[0]): Range | null {
-  return nodeRange(node);
-}
-
 function escapeTemplateText(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
@@ -207,7 +203,7 @@ export function createStringTemplateCodeActions(params: {
   }
 
   const newText = buildTemplateLiteral(text, expression);
-  const range = editRange(expression);
+  const range = nodeRange(expression);
   if (!newText || !range) {
     return [];
   }

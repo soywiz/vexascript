@@ -1,0 +1,3 @@
+enum Position { Start, End }
+val labels = ["start", "end"] as const satisfies { readonly [Key in Position]: string }
+console.log(labels[Position.Start], labels[Position.End])

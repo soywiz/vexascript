@@ -1,0 +1,7 @@
+async fun choice(flag: boolean): Promise<string> {
+  return flag ? "local" : Promise.resolve("promise")
+}
+async fun main(): Promise<void> {
+  console.log(await choice(true), await choice(false))
+}
+main()

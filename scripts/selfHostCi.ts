@@ -60,8 +60,8 @@ export function renderSelfHostSummary(
     "VexaScript uses `--transpile-only` for unchecked builds and its own checker for checked builds. It emits a single JavaScript bundle.",
     "The official TypeScript compilers use `--noCheck` for unchecked builds and emit JavaScript per file. Both use the same compiler sources as the VexaScript checked build. The Collections and Hello World rows time VexaScript on `.vx` inputs.",
     ...(officialVersions.length > 0 ? ["Official versions measured: " + officialVersions.join(", ") + "."] : []),
-    "Compiler cells time one fresh process. VexaScript's TypeScript CLI starts via tsx. Its transpile-only benchmark uses the normal compiler entrypoint, and its checked benchmark uses an entrypoint that statically imports the bundled sources, including modules the normal entrypoint loads dynamically.",
-    "A diagnostic count marks a timed rejection before emission.",
+    "Compiler cells time one fresh process. VexaScript's TypeScript CLI starts via tsx. The VexaScript compiler rows use the same entrypoint, including modules the normal entrypoint loads dynamically.",
+    "A diagnostic count means the checked compilation failed its CI requirement.",
     "Collections and Hello World cells use the median of five fresh processes per mode and implementation. VexaScript's TypeScript CLI runs as bundled JavaScript for these workloads.",
     "Successful VexaScript benchmark bundles for the same entrypoint are compared byte for byte across implementations and modes.",
     "",
@@ -87,7 +87,7 @@ async function benchmarkBundle(
     reportDiagnostics?: boolean;
     expected?: Buffer;
   },
-): Promise<{ measurements: BackendMeasurements; bundle: Buffer | undefined }> {
+): Promise<{ measurements: BackendMeasurements; bundle: Buffer | undefined; differentBundles: Set<string> }> {
   if (usesExternalTypeScriptCheck(input, !options.transpileOnly)) {
     throw new Error("Checked benchmarks require an entrypoint that uses the VexaScript checker");
   }
@@ -96,6 +96,7 @@ async function benchmarkBundle(
   const args = ["bundle", input, "--platform", "node", "--out", output];
   if (options.transpileOnly) args.push("--transpile-only");
   const times = compilers.map(() => [] as CompilationMeasurement[]);
+  const differentBundles = new Set<string>();
   let bundle = options.expected;
   for (let iteration = 0; iteration < (options.runs ?? 5); iteration += 1) {
     for (let offset = 0; offset < compilers.length; offset += 1) {
@@ -105,28 +106,36 @@ async function benchmarkBundle(
       const started = performance.now();
       const command = await runCommandCapture(seed.command, [...(seed.args ?? []), ...args], { cwd: options.cwd ?? directory });
       const milliseconds = performance.now() - started;
+      const codes = options.reportDiagnostics
+        ? [...command.stderr.matchAll(/^.+ - (?:error|warning) (MYL\d{4}):/gm)].map((match) => match[1]!)
+        : [];
       if (command.code !== 0) {
-        const codes = [...command.stderr.matchAll(/^.+ - error (MYL\d{4}):/gm)].map((match) => match[1]!);
         if (options.reportDiagnostics && command.code === 1 && codes.length > 0 &&
             codes.every((code) => code.startsWith("MYL2")) && /\nCompilation failed for [^\n]+\s*$/.test(command.stderr)) {
           times[index]!.push({ milliseconds, diagnostics: codes.length });
+          process.stderr.write(command.stderr);
           continue;
         }
         throw new Error(backend + " failed to compile " + input + "\n" + (command.stderr || command.stdout));
       }
       const bytes = await readFile(output);
       bundle ??= bytes;
-      if (!bytes.equals(bundle)) {
-        throw new Error(backend + " emitted a different benchmark bundle for " + input);
-      }
-      times[index]!.push({ milliseconds });
+      if (!bytes.equals(bundle)) differentBundles.add(backend);
+      if (codes.length > 0) process.stderr.write(command.stderr);
+      times[index]!.push({ milliseconds, diagnostics: codes.length });
     }
   }
   const measurements = Object.fromEntries(compilers.map(({ backend }, index) => {
     const sorted = times[index]!.sort((a, b) => a.milliseconds - b.milliseconds);
     return [backend, sorted[Math.floor(sorted.length / 2)]!];
   }));
-  return { measurements, bundle };
+  return { measurements, bundle, differentBundles };
+}
+
+function requireMatchingBenchmarkBundles(differentBundles: ReadonlySet<string>, input: string): void {
+  if (differentBundles.size > 0) {
+    throw new Error("Different benchmark bundles for " + input + " (" + [...differentBundles].join(", ") + ")");
+  }
 }
 
 async function verifySample(compiler: string, cwd: string): Promise<void> {
@@ -170,9 +179,20 @@ async function compilerBenchmarkSources(): Promise<string[]> {
 }
 
 async function writeCheckedCompilerEntry(directory: string, sources: readonly string[]): Promise<string> {
-  const imports = sources.map((file) => `import ${JSON.stringify(relative(directory, file).split(sep).join("/"))}\n`);
+  const bootstrap = resolve("cli", "cli-bin.ts");
+  const sourceSpecifier = (file: string): string => JSON.stringify(relative(directory, file).split(sep).join("/"));
+  // Include all compiler sources in semantic analysis without starting their
+  // modules early. In particular, cli.ts must run through cli-bin.ts.
+  const imports = sources.filter((file) => file !== bootstrap)
+    .map((file) => `  await import(${sourceSpecifier(file)})`);
   const entry = join(directory, "checked-compiler.vx");
-  await writeFile(entry, imports.join(""));
+  await writeFile(entry, [
+    `import ${sourceSpecifier(bootstrap)}`,
+    "async fun checkedCompilerSources(): Promise<void> {",
+    ...imports,
+    "}",
+    "",
+  ].join("\n"));
   return entry;
 }
 
@@ -299,10 +319,6 @@ async function main(): Promise<void> {
           outputDir: cwd,
           roundTrips: 3,
           seed,
-          onFirstCompilation(elapsedMilliseconds) {
-            if (name === "typescript") compilerTiming.typescript = { milliseconds: elapsedMilliseconds };
-            if (name === "native-go") compilerTiming.go = { milliseconds: elapsedMilliseconds };
-          },
         });
         if (typeScriptHash && generated.sha256 !== typeScriptHash) {
           throw new Error("The bootstrap chains reached different fixed points");
@@ -374,13 +390,35 @@ async function main(): Promise<void> {
       const sourceCompilers: BenchmarkCompiler[] = [{ backend: "typescript", seed: typeScriptSeed }];
       if (nativeGo) sourceCompilers.push({ backend: "go", seed: { command: resolve(nativeGo) } });
       if (sources) {
-        const checked = await record(checkedCompiler.workload + " benchmark", async () => {
-          const entry = await writeCheckedCompilerEntry(temporary, sources);
-          return benchmarkBundle(entry, join(temporary, "checked-compiler"), sourceCompilers, {
-            transpileOnly: false, cwd: process.cwd(), runs: 1, reportDiagnostics: true,
+        const entry = await record("Compiler benchmark entrypoint", () => writeCheckedCompilerEntry(temporary, sources), () => "");
+        const unchecked = entry && await record("Compiler bundles without semantic checks", async () => {
+          const result = await benchmarkBundle(entry, join(temporary, "unchecked-compiler"), sourceCompilers, {
+            transpileOnly: true, cwd: process.cwd(), runs: 1,
           });
+          Object.assign(compilerTiming, result.measurements);
+          requireMatchingBenchmarkBundles(result.differentBundles, entry);
+          return result;
         }, () => "");
-        if (checked) Object.assign(checkedCompiler, checked.measurements);
+        if (entry) await record("Checked compiler bundles", async () => {
+          const directory = join(temporary, "checked-compiler");
+          const checked = await benchmarkBundle(entry, directory, sourceCompilers, {
+            transpileOnly: false, cwd: process.cwd(), runs: 1, reportDiagnostics: true, expected: unchecked?.bundle,
+          });
+          Object.assign(checkedCompiler, checked.measurements);
+          const failures = sourceCompilers.flatMap(({ backend }) => {
+            const diagnostics = checked.measurements[backend]?.diagnostics ?? 0;
+            return diagnostics > 0 ? [backend + ": " + diagnostics] : [];
+          });
+          if (failures.length > 0) {
+            throw new Error("VexaScript compiler checks reported diagnostics (" + failures.join(", ") + ")");
+          }
+          requireMatchingBenchmarkBundles(checked.differentBundles, entry);
+          const compiler = join(directory, "benchmark.mjs");
+          await verifySample(compiler, directory);
+          await verifySyntax(compiler, directory);
+        }, () => sourceCompilers.length > 1
+          ? "Both VexaScript checkers reported zero diagnostics, emitted byte-identical bundles, and passed the sample and Monaco syntax checks."
+          : "The TypeScript implementation reported zero diagnostics, emitted the compiler bundle, and passed the sample and Monaco syntax checks.");
       }
 
       const compilers: BenchmarkCompiler[] = [{
@@ -391,13 +429,14 @@ async function main(): Promise<void> {
       for (const [index, workload] of workloads.entries()) {
         let expected: Buffer | undefined;
         for (const { transpileOnly, timing } of workload.modes) {
-          const results = await record(timing.workload + " benchmark", () =>
-            benchmarkBundle(workload.path, join(temporary, "benchmark-" + index), compilers, { transpileOnly, expected }),
-          () => "");
-          if (results) {
-            Object.assign(timing, results.measurements);
-            expected ??= results.bundle;
-          }
+          await record(timing.workload + " benchmark", async () => {
+            const result = await benchmarkBundle(
+              workload.path, join(temporary, "benchmark-" + index), compilers, { transpileOnly, expected }
+            );
+            Object.assign(timing, result.measurements);
+            requireMatchingBenchmarkBundles(result.differentBundles, workload.path);
+            expected ??= result.bundle;
+          }, () => "");
         }
       }
     }

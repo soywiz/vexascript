@@ -1,0 +1,4 @@
+fun bytes(buffer: ArrayBuffer | SharedArrayBuffer): Uint8Array {
+  return new Uint8Array(buffer, 1, 2)
+}
+bytes("bad")

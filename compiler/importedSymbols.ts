@@ -1,8 +1,33 @@
 import { Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
-import type { Program, Statement } from "compiler/ast/ast";
+import type { ClassStatement, InterfaceStatement, Node, Program, Statement } from "compiler/ast/ast";
 import { walkAst } from "compiler/ast/traversal";
 import { inlineTypeReferences } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
+
+export interface AmbientClassImport {
+  moduleName: string;
+  declaration: ClassStatement;
+}
+
+const ambientClassImportsByNode = new WeakMap<Node, ReadonlyMap<string, AmbientClassImport>>();
+
+export function setAmbientClassImports(statement: Statement, imports: ReadonlyMap<string, AmbientClassImport>): void {
+  walkAst(statement, (node) => ambientClassImportsByNode.set(node, imports));
+}
+
+export function getAmbientClassImport(node: Node, name: string): AmbientClassImport | undefined {
+  return ambientClassImportsByNode.get(node)?.get(name);
+}
+
+const declarationNamespaceInterfacesByNode = new WeakMap<Node, ReadonlyMap<string, InterfaceStatement>>();
+
+export function setDeclarationNamespaceInterfaces(statement: Statement, interfaces: ReadonlyMap<string, InterfaceStatement>): void {
+  walkAst(statement, (node) => declarationNamespaceInterfacesByNode.set(node, interfaces));
+}
+
+export function getDeclarationNamespaceInterface(node: Node, name: string): InterfaceStatement | undefined {
+  return declarationNamespaceInterfacesByNode.get(node)?.get(name);
+}
 
 export interface ImportedSymbolDeclarationOrigin {
   statement: Statement;
@@ -71,6 +96,10 @@ export function normalizeImportedSymbolSources(sources: ImportedSymbolSources = 
     importedSymbols,
     invalidImportedBindings: collectInvalidImportedBindings(importedSymbols)
   };
+}
+
+export function dynamicImportSymbolName(specifier: string): string {
+  return `typeof import(${JSON.stringify(specifier)})`;
 }
 
 export function inlineTypeImports(ast: Program): ImportStatement[] {

@@ -1,0 +1,9 @@
+class InputError extends Error {
+  constructor(message: string) { super(message) }
+}
+fun describe(error: unknown): string {
+  if (error instanceof Error) { return error.message }
+  return "unknown"
+}
+console.log(describe(new InputError("missing")))
+console.log(describe(10))

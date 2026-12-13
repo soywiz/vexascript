@@ -1,0 +1,8 @@
+interface State {
+  dependencies: Record<string, string | null>
+}
+fun copy(state: State | undefined): Record<string, string | null> {
+  val result: Record<string, string | null> = state ? { ...state.dependencies } : {}
+  return result
+}
+console.log(copy({ dependencies: { name: "module" } })["name"])

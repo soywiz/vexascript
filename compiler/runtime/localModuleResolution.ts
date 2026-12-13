@@ -93,13 +93,18 @@ export async function localReexportSpecifiers(
   return reexports;
 }
 
-export async function localDynamicImportTargets(
+export interface LocalDynamicImport {
+  specifier: string;
+  targetPath: string;
+}
+
+export async function localDynamicImportSpecifiers(
   ast: Program,
   importerFilePath: string,
   vfs: Vfs,
   importMappings: Readonly<Record<string, string>>,
   baseUrl?: string
-): Promise<string[]> {
+): Promise<LocalDynamicImport[]> {
   const specifiers = new Set<string>();
   walkAst(ast, (node) => {
     if (!(node instanceof CallExpression) || !(node.callee instanceof Identifier)
@@ -111,8 +116,9 @@ export async function localDynamicImportTargets(
       specifiers.add(argument.value);
     }
   });
-  const targets = await Promise.all([...specifiers].map((specifier) =>
-    resolveLocalModulePath(importerFilePath, specifier, vfs, importMappings, baseUrl)
-  ));
-  return targets.filter((target): target is string => target !== null);
+  const targets = await Promise.all([...specifiers].map(async (specifier) => ({
+    specifier,
+    targetPath: await resolveLocalModulePath(importerFilePath, specifier, vfs, importMappings, baseUrl)
+  })));
+  return targets.filter((target): target is LocalDynamicImport => target.targetPath !== null);
 }

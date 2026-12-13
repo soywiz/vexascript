@@ -187,20 +187,24 @@ export interface TranspileOptions {
 }
 
 const BASE64_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-let cachedEcmaScriptRuntimeEmitSeed: ReturnType<typeof createEmitProgramRuntimeSeed> | null = null;
+let cachedEcmaScriptRuntimeEmitSeed: EmitProgramRuntimeSeed | null = null;
+
+function ecmaScriptRuntimeEmitSeed(): EmitProgramRuntimeSeed {
+  if (cachedEcmaScriptRuntimeEmitSeed) return cachedEcmaScriptRuntimeEmitSeed;
+  const seed = createEmitProgramRuntimeSeed(getEcmaScriptRuntimeProgram());
+  cachedEcmaScriptRuntimeEmitSeed = seed;
+  return seed;
+}
 
 export function createTranspileRuntimeSeed(
   declarations: readonly Statement[],
-  baseSeed?: EmitProgramRuntimeSeed
+  baseSeed?: EmitProgramRuntimeSeed,
+  includeOverload?: (statement: Statement) => boolean
 ): EmitProgramRuntimeSeed {
-  if (baseSeed) {
-    return createEmitProgramRuntimeSeed(new Program([...declarations]), baseSeed);
-  }
-  const runtimeProgram = getEcmaScriptRuntimeProgram();
-  cachedEcmaScriptRuntimeEmitSeed ??= createEmitProgramRuntimeSeed(runtimeProgram);
   return createEmitProgramRuntimeSeed(
     new Program([...declarations]),
-    cachedEcmaScriptRuntimeEmitSeed
+    baseSeed ?? ecmaScriptRuntimeEmitSeed(),
+    includeOverload
   );
 }
 
@@ -503,11 +507,9 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
   // ambient and imported declarations. Keeping external declarations in the
   // seed preserves their import provenance instead of treating local
   // same-name extensions as additional bindings from the imported module.
-  const runtimeProgram = getEcmaScriptRuntimeProgram();
-  cachedEcmaScriptRuntimeEmitSeed ??= createEmitProgramRuntimeSeed(runtimeProgram);
   const runtimeSeed = options.emitRuntimeSeed ?? createEmitProgramRuntimeSeed(
     new Program([...ambientDeclarations, ...externalDeclarations]),
-    cachedEcmaScriptRuntimeEmitSeed
+    ecmaScriptRuntimeEmitSeed()
   );
   const contextProgram = programForEmission;
   const implicitReceiverIdentifiers = artifacts.analysis.getImplicitReceiverIdentifiers();
@@ -523,6 +525,9 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     contextProgram,
     {
       sourceLanguage: parserOptions.language ?? "vexa",
+      ...(parserOptions.language !== "typescript" && externalDeclarations.length === 0 &&
+          !options.importedSymbols?.size
+        ? { allowUnresolvedExtensionProperties: true } : {}),
       ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
       ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
       ...(options.moduleFormat ? { moduleFormat: options.moduleFormat } : {}),

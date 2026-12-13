@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Not all code paths return a value",
+    "line": 18,
+    "column": 9
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 22,
+    "column": 9
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 28,
+    "column": 9
+  }
+]

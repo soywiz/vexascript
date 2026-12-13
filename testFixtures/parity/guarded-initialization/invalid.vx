@@ -1,0 +1,15 @@
+class Packet(val name: string) {}
+fun check(input: Packet?): string {
+  let packet: Packet? = input
+  if (!packet) {
+    let packet: Packet? = input
+    packet = Packet("local")
+  }
+  return packet.name
+}
+fun reset(input: Packet?): string {
+  let pending: Packet? = input
+  pending ??= Packet("temporary")
+  pending = undefined
+  return pending.name
+}

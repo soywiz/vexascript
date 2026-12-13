@@ -62,7 +62,7 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	ambient = ambient.withGlobals(sources.projectGlobals(path))
 	return analysis.Options{
 		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
-		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
+		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
 		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
 	}
 }
@@ -176,22 +176,7 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	vexa := strings.EqualFold(filepath.Ext(path), ".vx")
 	specifier := decl.Path()
 	ambient := sources.projectAmbientTypes(path)
-	if program := ambient.module(specifier); program != nil && paths.Mappings[specifier] == "" {
-		module := exportedDeclaration{path: path, program: program}
-		for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
-			if id != nil {
-				types[id.Name] = sources.namespaceTypeImport(module)
-			}
-		}
-		for _, item := range decl.Specifiers {
-			name := item.BoundName().Name
-			found := ambient.namedExport(path, specifier, item.Imported.Name, make(map[declarationKey]bool))
-			if found.exists() {
-				sources.installTypeImport(types, name, found)
-			} else if vexa && !decl.TypeOnly && !item.TypeOnly {
-				values[name] = analysis.ImportedType{Type: "unknown"}
-			}
-		}
+	if paths.Mappings[specifier] == "" && sources.addAmbientImports(path, ambient, decl, values, types, vexa) {
 		return
 	}
 	if IsNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
@@ -240,6 +225,35 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 }
 
+func (sources *declarationSources) addAmbientImports(path string, ambient ambientDeclarations, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport, vexa bool) bool {
+	specifier := decl.Path()
+	program := ambient.module(specifier)
+	if program == nil {
+		return false
+	}
+	for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
+		if id != nil {
+			types[id.Name] = sources.ambientNamespaceTypeImport(path, specifier, ambient)
+		}
+	}
+	for _, item := range decl.Specifiers {
+		name := item.BoundName().Name
+		found := ambient.namedExport(path, specifier, item.Imported.Name, make(map[declarationKey]bool))
+		if found.exists() {
+			sources.installTypeImport(types, name, found)
+		} else if vexa && !decl.TypeOnly && !item.TypeOnly {
+			values[name] = analysis.ImportedType{Type: "unknown"}
+		}
+	}
+	return true
+}
+
+func (sources *declarationSources) ambientNamespaceTypeImport(path, specifier string, ambient ambientDeclarations) analysis.TypeImport {
+	return analysis.TypeImport{NamespaceProgram: ambient.module(specifier), Namespace: func(name string) analysis.TypeImport {
+		return sources.typeImport(ambient.namedExport(path, specifier, name, make(map[declarationKey]bool)))
+	}}
+}
+
 func (sources *declarationSources) typeModules(path string) func(string) analysis.TypeImport {
 	return func(specifier string) analysis.TypeImport {
 		if module := sources.projectAmbientTypes(path).module(specifier); module != nil && sources.importPaths(path).Mappings[specifier] == "" {
@@ -269,9 +283,19 @@ func declarationImportEntry(path, specifier string, paths project.ImportPaths) (
 
 func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
 	if found.namespace != "" {
-		return analysis.TypeImport{NamespaceProgram: sources.program(found.namespace), Namespace: func(name string) analysis.TypeImport {
-			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
-		}}
+		return analysis.TypeImport{
+			SourcePath: found.namespace, NamespaceProgram: sources.program(found.namespace),
+			PackageDependency: strings.Contains(filepath.ToSlash(found.namespace), "/node_modules/"),
+			Namespace: func(name string) analysis.TypeImport {
+				return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
+			},
+		}
+	}
+	if found.node == nil && found.namespaceBody != nil {
+		if found.ambientModule != "" {
+			return sources.ambientNamespaceTypeImport(found.path, found.ambientModule, sources.projectAmbientTypes(found.path))
+		}
+		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
 	}
 	if namespace, ok := found.node.(*syntax.Namespace); ok {
 		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})
@@ -409,7 +433,11 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 	// and mark the in-progress entry before following any type queries they make.
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
-	result := analysis.Analyze(program, analysis.Options{SourcePath: path, Imports: values, Types: types, TypeModules: sources.typeModules(path), AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
+	ambient := sources.projectAmbientTypes(path)
+	result := analysis.Analyze(program, analysis.Options{
+		SourcePath: path, Imports: values, Types: types, TypeModules: sources.typeModules(path), SkipTypeChecks: true,
+		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
+	})
 	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values, extensions: result.ExportedExtensions}
 	return sources.values[program]
 }

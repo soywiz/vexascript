@@ -1,0 +1,4 @@
+fun describe(error: unknown): number {
+  if (error instanceof Error) { return error.message }
+  return 0
+}

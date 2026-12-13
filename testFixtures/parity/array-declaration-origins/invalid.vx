@@ -1,0 +1,5 @@
+import { Choices } from "./model.ts"
+val choices = new Choices()
+choices.items.forEach((value) => {
+  console.log(value.label.toFixed())
+})

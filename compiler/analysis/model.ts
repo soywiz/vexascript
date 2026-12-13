@@ -68,19 +68,22 @@ export function resolveScopeSymbol(
   name: string,
   scope: Scope,
   usageOffset: number | undefined,
-  allowForwardCaptures = false,
+  typeScriptSource = false,
 ): AnalysisSymbol | null {
   let current: Scope | undefined = scope;
   let crossedFunctionBoundary = false;
   while (current) {
-    const symbol = current.symbols.get(name);
+    const implicitClassMember = typeScriptSource &&
+      (current.node.kind === NodeKind.ClassStatement || current.node.kind === NodeKind.ClassExpression) &&
+      name !== "this" && name !== "super";
+    const symbol = implicitClassMember ? undefined : current.symbols.get(name);
     if (symbol) {
       if (!current.parent || crossedFunctionBoundary || symbol.kind === "function" || symbol.implicitReceiver === true ||
           usageOffset === undefined || symbol.declaredOffset < 0 || symbol.declaredOffset <= usageOffset) {
         return symbol;
       }
     }
-    if (allowForwardCaptures && !crossedFunctionBoundary) {
+    if (typeScriptSource && !crossedFunctionBoundary) {
       switch (current.node.kind) {
         case NodeKind.ArrowFunctionExpression:
         case NodeKind.FunctionExpression:

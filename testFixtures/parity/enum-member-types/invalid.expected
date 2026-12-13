@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:6 - error MYL2008: Argument 1 of type 'Unrelated' is not assignable to parameter 'kind' of type 'Kind'
+4 show(Unrelated.Value)
+       ~~~~~~~~~
+@WORK@/invalid.vx:4:6 - error MYL2000: Nested type mismatch: expression 'Unrelated ... Value' is 'Unrelated' but expected 'Kind'
+4 show(Unrelated.Value)
+       ~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

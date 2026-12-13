@@ -1,0 +1,11 @@
+async fun load(): Promise<string> { return "ready" }
+val block = async () => { return load() }
+val concise = async () => load()
+val optional = async (choice: boolean) => {
+  if (choice) return load()
+  return "fallback"
+}
+val first: Promise<string> = block()
+val second: Promise<string> = concise()
+val third: Promise<string> = optional(false)
+console.log(await first, await second, await third)

@@ -1,0 +1,6 @@
+enum Kind { First, Second }
+fun result(values: ReadonlySet<Kind>): boolean {
+  return values.has(Kind.Second)
+}
+val values = new Set<string>(["second"])
+console.log(result(values))

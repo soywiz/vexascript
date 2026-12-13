@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:42 - error MYL2015: Type 'string' is not assignable to return type 'number'
+2 fun describeChild(value: Node): number { return value.label }
+                                           ~~~~~~
+@WORK@/invalid.vx:4:22 - error MYL2015: Type 'number' is not assignable to return type 'string'
+4   if (value.child) { return describeChild(value.child) }
+                       ~~~~~~
+Compilation failed for @WORK@/invalid.vx

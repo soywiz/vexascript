@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:23 - error MYL2004: Property 'toFixed' does not exist on type 'string'
+2   return value[index].toFixed()
+                        ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

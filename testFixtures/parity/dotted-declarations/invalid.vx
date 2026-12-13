@@ -1,0 +1,3 @@
+import { readMessage } from "typed-protocol"
+fun acceptCount(count: number) {}
+acceptCount(readMessage().title)

@@ -1,0 +1,31 @@
+type Route = "compiler" | "lsp" | "mcp"
+
+function service(route: Route): number {
+  switch (route) {
+    case "compiler": return 1
+    case "lsp":
+    case "mcp": return 2
+  }
+}
+
+function option(value: boolean?): number {
+  switch (value) {
+    case true: return 1
+    case false: return 0
+    case undefined: return -1
+  }
+}
+
+function missingBranch(route: Route): number {
+  switch (route) {
+    case "compiler": return 1
+    case "lsp": return 2
+  }
+}
+
+function breaksOut(value: boolean): number {
+  switch (value) {
+    case true: return 1
+    case false: break
+  }
+}

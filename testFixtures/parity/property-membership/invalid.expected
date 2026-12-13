@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:39 - error MYL2004: Property 'missing' does not exist on type 'Program'
+3   if ("body" in source) return source.missing
+                                        ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

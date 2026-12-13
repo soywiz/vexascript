@@ -268,7 +268,7 @@ function globalSymbolsFromConfig(configDir: string, config: VexaScriptConfigJson
   }
   const record = globalSymbols as Record<string, unknown>;
   const paths = stringArray(record["paths"] ?? record["files"] ?? record["include"]).map((entry) => resolve(configDir, entry));
-  const emit = record["emit"] === "assume" ? "assume" : "globalThis";
+  const emit: VexaGlobalSymbols["emit"] = record["emit"] === "assume" ? "assume" : "globalThis";
   return { paths, emit };
 }
 

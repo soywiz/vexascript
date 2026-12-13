@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:3 - error MYL2015: Type 'string[]' is not assignable to return type 'number[]'
+2   return [...new Set([...left, ...right])]
+    ~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,4 @@
+class Position { x: number = 0 }
+class Span { start: Position = new Position() }
+val span: Span = { start: { x: 7 } }
+console.log(span.start.x)

@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:21 - error MYL2004: Property 'toUpperCase' does not exist on type 'number'
+3 console.log(point.x.toUpperCase())
+                      ~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

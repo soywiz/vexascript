@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -171,15 +172,13 @@ func inferCallParameter(pattern string, value typeMember, arguments map[string]t
 		if required.returnType != nil {
 			expected := field.member.scope.resolveType(required.returnType.Name)
 			actual := typeMember{name: supplied.returnType.Name, scope: actual.member.scope}
-			for _, branch := range splitTypeList(expected, '|') {
-				inferCallArgument(branch, actual, arguments)
-			}
+			inferCallArgument(expected, actual, arguments)
 		}
-
 	}
 }
 
 func inferCallArgument(pattern string, value typeMember, arguments map[string]typeMember) {
+	pattern = unparenthesizedType(pattern)
 	if prior, parameter := arguments[pattern]; parameter {
 		if prior.name == "" {
 			arguments[pattern] = value
@@ -198,6 +197,21 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		}
 		return
 	}
+	if alternatives := splitTypeList(pattern, '|'); len(alternatives) > 1 {
+		// Infer from structured alternatives before considering a bare parameter.
+		// Promise<T> | T should infer T from the fulfillment type of a promise.
+		for _, alternative := range alternatives {
+			if _, parameter := arguments[unparenthesizedType(alternative)]; !parameter {
+				inferCallArgument(alternative, value, arguments)
+			}
+		}
+		for _, alternative := range alternatives {
+			if _, parameter := arguments[unparenthesizedType(alternative)]; parameter {
+				inferCallArgument(alternative, value, arguments)
+			}
+		}
+		return
+	}
 	if element, _, array := arrayType(pattern); array {
 		if actual, _, array := arrayType(value.name); array {
 			inferCallArgument(element, typeMember{name: actual, scope: value.scope}, arguments)
@@ -205,6 +219,12 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		return
 	}
 	base, nested, generic := strings.Cut(pattern, "<")
+	if generic && (base == "ReadonlyArray" || base == "Array") {
+		if element, array := inferenceArrayElement(value.name, base == "ReadonlyArray"); array {
+			inferCallArgument(strings.TrimSuffix(nested, ">"), typeMember{name: element, scope: value.scope}, arguments)
+			return
+		}
+	}
 	actualBase, actual, actualGeneric := strings.Cut(value.name, "<")
 	if generic && actualGeneric && (base == actualBase || readonlyCollectionMatches(base, actualBase, value.scope)) && strings.HasSuffix(nested, ">") && strings.HasSuffix(actual, ">") {
 		expected := splitTypeList(strings.TrimSuffix(nested, ">"), ',')
@@ -213,6 +233,24 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 			inferCallArgument(expected[i], typeMember{name: provided[i], scope: value.scope}, arguments)
 		}
 	}
+}
+
+func inferenceArrayElement(name string, acceptsReadOnly bool) (string, bool) {
+	var elements []string
+	for _, part := range splitTypeList(name, '|') {
+		part = unparenthesizedType(part)
+		if element, readOnly, array := arrayType(part); array && (acceptsReadOnly || !readOnly) {
+			elements = append(elements, element)
+		} else if tuple, known := tupleElements(part); known && (acceptsReadOnly || !strings.HasPrefix(part, "readonly ")) {
+			elements = append(elements, tuple...)
+		} else {
+			return "", false
+		}
+	}
+	if len(elements) == 0 {
+		return "never", true
+	}
+	return joinedTypeUnion(elements), true
 }
 
 func readonlyCollectionMatches(expected, actual string, origin *scope) bool {
@@ -289,7 +327,7 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 					return member
 				}
 			}
-			if shape, known := member.record(make(map[aliasReference]bool)); known {
+			if shape := member.spreadShape(); shape != nil {
 				fields = append(fields, shape.fields...)
 				continue
 			}
@@ -304,11 +342,7 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 		}
 		member := r.inferenceType(field.Value, caller)
 		if preserveLiterals {
-			if object, nested := field.Value.(*syntax.Object); nested {
-				member = r.inferObjectType(object, caller, true)
-			} else {
-				member.name = argumentLiteralName(field.Value, member.name)
-			}
+			member = r.inferConstType(field.Value, caller)
 		}
 		if member.name == "" {
 			member = typeMember{name: "any", scope: caller}
@@ -320,6 +354,93 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
 	}
 	return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
+}
+
+func (member typeMember) spreadFields() (*typeShape, bool) {
+	if fields, known := member.record(make(map[aliasReference]bool)); known {
+		return fields, true
+	}
+	member = member.comparisonType()
+	class, owner := member.scope.classType(member.name)
+	return classFieldAssignmentShape(class, owner, nil)
+}
+
+// A spread member is optional when one of the source alternatives has no such key.
+func (member typeMember) spreadShape() *typeShape {
+	if shape, known := member.spreadFields(); known {
+		return shape
+	}
+	alternatives := member.comparisonType().unionAlternatives(make(map[aliasReference]bool))
+	if len(alternatives) < 2 {
+		return nil
+	}
+	shapes := make([]*typeShape, len(alternatives))
+	keys := make(map[string]bool)
+	var names []string
+	for index, option := range alternatives {
+		shape, _ := option.spreadFields()
+		shapes[index] = shape
+		if shape == nil {
+			continue
+		}
+		for _, field := range shape.fields {
+			name := propertyKey(field.name)
+			if !keys[name] {
+				names = append(names, name)
+				keys[name] = true
+			}
+		}
+	}
+	merged := &typeShape{}
+	for _, name := range names {
+		var parts []string
+		optional := false
+		for _, shape := range shapes {
+			if shape == nil {
+				optional = true
+				continue
+			}
+			field, present := shape.field(strconv.Quote(name))
+			optional = optional || !present || field.optional
+			if present {
+				parts = append(parts, field.member.resolvedName(make(map[aliasReference]bool)))
+			}
+		}
+		merged.fields = append(merged.fields, typeField{
+			name: name, optional: optional, member: typeMember{name: joinedTypeUnion(parts), scope: member.scope},
+		})
+	}
+	return merged
+}
+
+func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMember {
+	switch node := expression.(type) {
+	case *syntax.Object:
+		return r.inferObjectType(node, caller, true)
+	case *syntax.Array:
+		parts := make([]string, 0, len(node.Elements))
+		for _, element := range node.Elements {
+			if spread, ok := element.(*syntax.Spread); ok {
+				source := r.inferenceType(spread.Argument, caller).resolvedName(make(map[aliasReference]bool))
+				if items, tuple := tupleElements(source); tuple {
+					parts = append(parts, items...)
+					continue
+				}
+				parts = append(parts, "..."+arrayTypeName(r.arraySpreadElement(spread, caller), false))
+				continue
+			}
+			parts = append(parts, r.inferConstType(element, caller).resolvedName(make(map[aliasReference]bool)))
+		}
+		return typeMember{name: "readonly [" + strings.Join(parts, ", ") + "]", scope: caller}
+	default:
+		member := r.inferenceType(expression, caller)
+		if value, numeric := numberLiteralValue(expression); numeric {
+			member.name = strconv.FormatFloat(value, 'f', -1, 64)
+		} else {
+			member.name = argumentLiteralName(expression, member.name)
+		}
+		return member
+	}
 }
 
 func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *scope) {
@@ -340,6 +461,15 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			}
 			if signature, origin := r.runtimeArraySignature(node, name, s, false); origin != nil {
 				return signature, origin
+			}
+			if _, extension := r.extensionMembers[node]; name != nil && !extension {
+				member := primitiveMember(r.Types[node.Object], name.Name)
+				if member.method != nil {
+					return genericSignatureOf(member.method), standardGlobals()
+				}
+				if member.returnType != nil {
+					return genericSignature{returnType: member.returnType}, standardGlobals()
+				}
 			}
 		}
 	}
@@ -433,10 +563,17 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 				continue
 			}
 			origin := caller.child()
+			value := r.expressionType(member.Object, caller)
 			if len(declaration.TypeParameters) > 0 {
-				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: {name: element, scope: caller}}
+				item := typeMember{name: element, scope: caller}
+				if declared, _, known := arrayType(value.name); known && value.scope != nil {
+					item = typeMember{name: declared, scope: value.scope}
+				}
+				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: item}
 			}
-			return genericSignatureOf(method), origin
+			signature := genericSignatureOf(method)
+			signature.receiver = value
+			return signature, origin
 		}
 	}
 	return genericSignature{}, nil

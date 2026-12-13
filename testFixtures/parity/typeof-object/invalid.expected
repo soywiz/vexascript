@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:4:22 - error MYL2008: Argument 1 of type 'object | null' is not assignable to parameter 'value' of type 'object'
+4   return takesObject(value)
+                       ~~~~~
+Compilation failed for @WORK@/invalid.vx

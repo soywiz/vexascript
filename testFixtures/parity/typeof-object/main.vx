@@ -1,0 +1,7 @@
+fun takesObject(value: object): string { return "object" }
+fun describe(value: unknown): string {
+  if (typeof value !== "object") { return "other" }
+  if (value === null) { return "null" }
+  return takesObject(value)
+}
+console.log(describe({}), describe(null), describe(7), describe(() => 7))

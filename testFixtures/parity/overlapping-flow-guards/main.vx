@@ -1,0 +1,5 @@
+class Item { label: string = "item" }
+fun describe(value: Item | null | undefined): string {
+  return value !== null && value !== undefined ? value.label : "absent"
+}
+console.log(describe(new Item()), describe(null), describe(undefined))

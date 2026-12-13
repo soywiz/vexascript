@@ -1,0 +1,9 @@
+class Token(val value: string) {}
+fun operator(text: "++" | "--"): string {
+  return text
+}
+fun render(token: Token?): string {
+  if (token?.value === "++" || token?.value === "--") return operator(token.value)
+  return "none"
+}
+console.log(render(Token("++")), render(Token("--")), render(Token("x")), render(undefined))

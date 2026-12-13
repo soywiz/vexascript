@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:4:26 - error MYL2004: Property 'trim' does not exist on type 'number'
+4 console.log(span.start.x.trim())
+                           ~~~~
+Compilation failed for @WORK@/invalid.vx

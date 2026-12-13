@@ -1,0 +1,2 @@
+val location: URL = new URL("https://example.test/a")
+console.log(location.href.toFixed())

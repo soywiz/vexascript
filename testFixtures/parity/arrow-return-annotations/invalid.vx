@@ -1,0 +1,4 @@
+val letter = (): number => "wrong"
+val result = async (): Promise<string> => {
+  return 7
+}

@@ -55,13 +55,22 @@ var domBindings = sync.OnceValue(func() map[string]*Binding {
 	return bindings
 })
 
-func (r *Result) domInterfaceMember(receiver syntax.Node, property string, caller *scope) (typeMember, bool) {
-	if !r.domLibrary {
-		return typeMember{}, false
-	}
+func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, caller *scope) (typeMember, bool) {
 	name, arguments := typeReference(assertedNonNullType(r.receiverTypeWithArguments(receiver)))
-	if !domTypeNames()[name] {
-		return typeMember{}, false
+	switch name {
+	case "Map", "ReadonlyMap", "Set", "ReadonlySet", "WeakMap", "WeakSet":
+		if class, _ := caller.classType(name); class != nil || r.Interface(name) != nil || caller.importedType(name).Declaration != nil {
+			return typeMember{}, false
+		}
+	default:
+		constructor := caller.lookup(name)
+		if constructor == nil || !constructor.runtimeInstance {
+			if !r.domLibrary || !domTypeNames()[name] {
+				return typeMember{}, false
+			}
+		} else if class, _ := caller.classType(name); class != nil || r.Interface(name) != nil || caller.importedType(name).Declaration != nil {
+			return typeMember{}, false
+		}
 	}
 	var result typeMember
 	walkRuntimeMembers(name, arguments, func(node syntax.Node, replacements map[string]string) bool {

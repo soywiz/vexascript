@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:6:11 - error MYL2008: Argument 1 of type 'Slot<string>' is not assignable to parameter 'slot' of type 'Slot<number>'
+6   consume(slot)
+            ~~~~
+Compilation failed for @WORK@/invalid.vx

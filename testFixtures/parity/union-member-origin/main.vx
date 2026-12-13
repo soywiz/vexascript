@@ -1,0 +1,7 @@
+import { First, Second, type Node } from "./nodes"
+fun describeChild(value: Node): string { return value.label }
+fun describe(value: First | Second): string {
+  if (value.child) { return describeChild(value.child) }
+  return "none"
+}
+console.log(describe(new First()), describe(new Second()))

@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:5 - error MYL2002: Type '{ point: { x: string, y: number } }' is not assignable to type 'Box'
+4 val box: Box = { point: { x: "bad", y: 8 } }
+      ~~~
+@WORK@/invalid.vx:4:16 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ point: { x: string, y: number } }' but expected 'Box'
+4 val box: Box = { point: { x: "bad", y: 8 } }
+                 ~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,11 @@
+fun first(values: string[], ready: boolean): string {
+  const available = collect(values, ready)
+  if (available) {
+    for (const value of available) return value.trim()
+  }
+  return "none"
+}
+fun collect(values: string[], ready: boolean): string[] | null {
+  return ready ? values : null
+}
+console.log(first([" first "], true), first([], false))

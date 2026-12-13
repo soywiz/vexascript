@@ -1,0 +1,6 @@
+import { first, second, type Result } from "./construct"
+fun choose(flag: boolean): number {
+  val selected: Result = flag ? first() : second()
+  return selected
+}
+console.log(choose(true).label, choose(false).label)

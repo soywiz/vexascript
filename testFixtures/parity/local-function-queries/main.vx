@@ -1,0 +1,4 @@
+fun parse(text: string): string { return text.trim() }
+val parsed: ReturnType<typeof parse> = parse(" value ")
+val args: Parameters<typeof parse> = [" value "]
+console.log(parsed, parse(args[0]))

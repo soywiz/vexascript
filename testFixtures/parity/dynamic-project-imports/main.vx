@@ -1,0 +1,6 @@
+async fun readTitle(): string {
+  val { open, format } = await import("./model")
+  val options = undefined as Parameters<typeof format>[0]
+  return open("ready").title + format(options)
+}
+console.log(await readTitle())

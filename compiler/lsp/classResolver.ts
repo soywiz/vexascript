@@ -1,5 +1,6 @@
 import { FunctionType, UnionType } from "../analysis/types";
 import { AsExpression, AssignmentExpression, BinaryExpression, CallExpression, ClassFieldMember, ClassMethodMember, ClassStatement, ConditionalExpression, ExportStatement, Expr, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, MemberExpression, NamespaceStatement, NewExpression, NonNullExpression, Program, RangeExpression, SatisfiesExpression, Statement, UnaryExpression, UpdateExpression } from "compiler/ast/ast";
+import type { ClassPrimaryConstructorParameter } from "compiler/ast/ast";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 import type { Analysis } from "compiler/analysis/Analysis";
 import {
@@ -379,24 +380,23 @@ function mergeInterfaceStatements(interfaceStatements: InterfaceStatement[]): In
   if (!first) {
     return null;
   }
-  return rest.reduce<InterfaceStatement>((merged, current) => {
-    const next: InterfaceStatement = {
-      ...merged,
-      members: [...merged.members, ...current.members],
-    };
-    const mergedTypeParameters = merged.typeParameters ?? current.typeParameters;
-    if (mergedTypeParameters) {
-      next.typeParameters = mergedTypeParameters;
-    }
-    const mergedExtendsTypes = [
-      ...(merged.extendsTypes ?? []),
-      ...(current.extendsTypes ?? [])
-    ];
-    if (mergedExtendsTypes.length > 0) {
-      next.extendsTypes = mergedExtendsTypes;
-    }
-    return next;
-  }, first);
+  let merged = first;
+  for (const current of rest) {
+    const extendsTypes = [...(merged.extendsTypes ?? []), ...(current.extendsTypes ?? [])];
+    const next = new InterfaceStatement(
+      merged.name,
+      [...merged.members, ...current.members],
+      merged.declared,
+      merged.typeParameters ?? current.typeParameters,
+      extendsTypes.length > 0 ? extendsTypes : merged.extendsTypes,
+      merged.annotations,
+      merged.jsName
+    );
+    if (merged.firstToken) next.firstToken = merged.firstToken;
+    if (merged.lastToken) next.lastToken = merged.lastToken;
+    merged = next;
+  }
+  return merged;
 }
 
 function findMergedInterfaceStatementInProgram(ast: Program, interfaceName: string): InterfaceStatement | null {
@@ -751,7 +751,9 @@ export function constructorParameterProperties(classStatement: ClassStatement): 
     .filter((parameter) => parameter.accessModifier !== undefined || parameter.isReadonly === true);
 }
 
-export function classPropertyParameters(classStatement: ClassStatement) {
+export function classPropertyParameters(
+  classStatement: ClassStatement
+): (ClassPrimaryConstructorParameter | FunctionParameter)[] {
   return [...(classStatement.primaryConstructorParameters ?? []), ...constructorParameterProperties(classStatement)];
 }
 

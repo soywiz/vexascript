@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:5:15 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+5   return value.trim()
+                ~
+Compilation failed for @WORK@/invalid.vx

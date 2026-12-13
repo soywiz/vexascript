@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:5 - error MYL2002: Type '{ add: { assoc: "left" }, multiply: { assoc: string } }' is not assignable to type '{ add: { assoc: "left" | "right" }, multiply: { assoc: "left" | "right" } }'
+3 val rules: Record<Operator, Rule> = { add: { assoc: "left" }, multiply: { assoc: "neither" } }
+      ~~~~~
+@WORK@/invalid.vx:3:37 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ add: { assoc: "left" }, multiply: { assoc: string } }' but expected '{ add: { assoc: "left" | "right" }, multiply: { assoc: "left" | "right" } }'
+3 val rules: Record<Operator, Rule> = { add: { assoc: "left" }, multiply: { assoc: "neither" } }
+                                      ~
+Compilation failed for @WORK@/invalid.vx

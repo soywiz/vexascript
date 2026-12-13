@@ -233,10 +233,10 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	for checked := 0; checked < len(r.classes) && name != ""; checked++ {
 		info := r.classes[name]
 		for key, binding := range info.Members {
-			if local.names[key] == nil {
+			if !class.TypeScript && local.names[key] == nil {
 				local.names[key] = binding
-				r.Bindings[binding.Name] = binding
 			}
+			r.Bindings[binding.Name] = binding
 		}
 		name = info.Parent
 	}
@@ -259,7 +259,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				}
 				r.checkWriteType(field.Name, field.Initializer, inferred, typeMember{name: name, scope: local}, local)
 			}
-			local.names[field.Name.Name].Type = typeName(field.TypeAnnotation, inferred)
+			if binding := r.Bindings[field.Name]; binding != nil {
+				binding.Type = typeName(field.TypeAnnotation, inferred)
+			}
 		}
 	}
 	for _, init := range class.InitBlocks {

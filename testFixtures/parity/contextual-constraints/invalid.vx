@@ -1,0 +1,10 @@
+class Item {
+  text: string = "item"
+}
+class Name extends Item {}
+fun identity<T extends Item>(value: T): T {
+  return value
+}
+fun wrong(value: string): void {
+  identity(value)
+}

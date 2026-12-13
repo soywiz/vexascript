@@ -1,0 +1,6 @@
+fun fields(enabled: boolean): { label: string } | number {
+  return enabled ? { label: "value" } : 1
+}
+fun describe(enabled: boolean): void {
+  console.log({ ...fields(enabled) })
+}

@@ -1,0 +1,10 @@
+class Open(val name: string, val opening: number) {}
+class Close(val name: string, val closing: number) {}
+fun tokens(open: boolean): (Open | Close)[] {
+  return [open ? Open("open", 1) : Close("close", 2)]
+}
+fun at(items: (Open | Close)[]): string {
+  val first = items[0]!
+  return first.name
+}
+console.log(at(tokens(true)), at(tokens(false)))

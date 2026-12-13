@@ -17,6 +17,7 @@ type Enum struct {
 	Name       *Identifier   `json:"name"`
 	Members    []*Enumerator `json:"members"`
 	Const      bool          `json:"isConst,omitempty"`
+	Declared   bool          `json:"declared,omitempty"`
 	TypeScript bool          `json:"-"`
 }
 
@@ -51,8 +52,7 @@ func (p *parser) namespaceStatement(start lexer.Position, declared bool) *Namesp
 	return decl
 }
 
-func (p *parser) enumStatement() *Enum {
-	start := p.position()
+func (p *parser) enumStatement(start lexer.Position, declared bool) *Enum {
 	constant := p.take("const")
 	p.expect("enum")
 	name := p.identifier()
@@ -71,5 +71,8 @@ func (p *parser) enumStatement() *Enum {
 			break
 		}
 	}
-	return &Enum{p.location(EnumStatement, start), name, members, constant, p.typeScript}
+	return &Enum{
+		Base: p.location(EnumStatement, start), Name: name, Members: members,
+		Const: constant, Declared: declared, TypeScript: p.typeScript,
+	}
 }

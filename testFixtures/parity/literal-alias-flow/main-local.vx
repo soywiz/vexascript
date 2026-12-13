@@ -1,0 +1,12 @@
+import type { BinaryOperator, InfixOperator } from "./lexer.ts"
+class LocalParser {
+  fun parseOperator(input: InfixOperator | null): InfixOperator | null { return input }
+}
+fun calculate(value: BinaryOperator): string { return value }
+fun describe(input: InfixOperator): string {
+  val current = new LocalParser().parseOperator(input)
+  if (!current) { return "missing" }
+  if (current === "start" || current === "end") { return "range" }
+  return calculate(current)
+}
+console.log(describe("add"), describe("start"))

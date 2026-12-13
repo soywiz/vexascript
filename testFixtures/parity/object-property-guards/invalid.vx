@@ -1,0 +1,5 @@
+class Base { label: string = "item" }
+fun describe(value: Base): string {
+  if ("flag" in value && value.flag === true) return value.label.toFixed()
+  return "off"
+}

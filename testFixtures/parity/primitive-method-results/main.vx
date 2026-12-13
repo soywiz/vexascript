@@ -1,0 +1,6 @@
+fun fields(value: string): string[] {
+  let cached: string[] | null = null
+  cached ??= value.trim().split(",")
+  return cached
+}
+console.log(fields(" a,b ").join(";"))

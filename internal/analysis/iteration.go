@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -40,7 +41,8 @@ func iterableElement(name string) (string, bool) {
 			return arguments[0], true
 		}
 		return "unknown", true
-	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable", "Array", "ReadonlyArray", "Set", "ReadonlySet":
+	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable", "Array", "ReadonlyArray", "Set", "ReadonlySet",
+		"ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator":
 		if len(arguments) > 0 {
 			return arguments[0], false
 		}
@@ -57,16 +59,31 @@ func iterableElement(name string) (string, bool) {
 }
 
 func (r *Result) arraySpreadElement(spread *syntax.Spread, scope *scope) string {
+	return r.arraySpreadElementType(spread, scope).name
+}
+
+func (r *Result) arraySpreadElementType(spread *syntax.Spread, scope *scope) typeMember {
 	value := r.expressionType(spread.Argument, scope)
 	if element, _ := iterableElement(value.name); element != "" {
-		return element
+		if parameter, known := value.scope.typeParameter(element); known {
+			parameter.name = runtimeTypeArgument(parameter)
+			return parameter
+		}
+		resolved := rewriteTypeNames(element, func(name string) (string, bool) {
+			argument, found := value.scope.typeParameter(name)
+			if !found {
+				return "", false
+			}
+			return runtimeTypeArgument(argument), true
+		})
+		return typeMember{name: resolved, scope: value.scope}
 	}
 	if value.scope != nil {
 		if element, async := r.iteratorProtocol(value); element != "" && !async {
-			return element
+			return typeMember{name: element, scope: value.scope}
 		}
 	}
-	return "unknown"
+	return typeMember{name: "unknown", scope: scope}
 }
 
 func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
@@ -81,13 +98,31 @@ func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
 		if !exists || !member.method {
 			continue
 		}
-		returned := member.typeRef.resolvedName(make(map[aliasReference]bool))
-		if element, _ := iterableElement(returned); element != "" {
+		if element := iteratorResultElement(member.typeRef, make(map[*syntax.Interface]bool)); element != "" {
 			return element, protocol == "[Symbol.asyncIterator]"
 		}
 		return "unknown", protocol == "[Symbol.asyncIterator]"
 	}
 	return "", false
+}
+
+func iteratorResultElement(result typeMember, visited map[*syntax.Interface]bool) string {
+	result = result.comparisonType()
+	if element, _ := iterableElement(result.name); element != "" {
+		return element
+	}
+	declaration, origin := resolveInterfaceContract(result.name, result.scope)
+	if declaration == nil || visited[declaration] {
+		return ""
+	}
+	visited[declaration] = true
+	defer delete(visited, declaration)
+	for _, base := range declaration.ExtendsTypes {
+		if element := iteratorResultElement(typeMember{name: base.Name, scope: origin}, visited); element != "" {
+			return element
+		}
+	}
+	return ""
 }
 
 func (r *Result) rangeElementType(interval *syntax.Range) string {
@@ -118,6 +153,11 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 	local := parent.child()
 	name, declarationKind := iterator, "const"
 	member := typeMember{name: valueType, scope: r.expressionScope(iterable, parent)}
+	if original := r.expressionType(iterable, parent); original.scope != nil {
+		if element, _ := iterableElement(original.name); element != "" {
+			member = typeMember{name: element, scope: original.scope}
+		}
+	}
 	switch variable := iterator.(type) {
 	case *syntax.LoopVariable:
 		name, declarationKind = variable.Name, variable.DeclarationKind
@@ -131,6 +171,20 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 	r.bindPattern(name, iterator, local, declarationKind, valueType)
 	if identifier, ok := name.(*syntax.Identifier); ok && member.scope != parent {
 		r.Bindings[identifier].member = member
+	} else if pattern, ok := name.(*syntax.ArrayBinding); ok && member.scope != nil {
+		for index, element := range pattern.Elements {
+			item, bound := element.(*syntax.BindingItem)
+			if !bound || item.Rest || item.TypeAnnotation != nil || item.Initializer != nil {
+				continue
+			}
+			identifier, named := item.Name.(*syntax.Identifier)
+			if !named {
+				continue
+			}
+			if field, found := member.at(strconv.Itoa(index), make(map[aliasReference]bool)); found {
+				r.Bindings[identifier].member = field.scope.scopedArgument(field.name, make(map[aliasReference]bool))
+			}
+		}
 	}
 	return local, async
 }

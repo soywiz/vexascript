@@ -1,5 +1,5 @@
 import { describe, expect, it, join, readFile } from "./test/expect";
-import { createUnconfiguredVfs } from "./vfs";
+import { createUnconfiguredVfs, fileWriteData } from "./vfs";
 
 describe("vfs layering", () => {
   it("keeps compiler/vfs.ts free of Node-specific imports", async () => {
@@ -15,6 +15,13 @@ describe("vfs layering", () => {
     expect(source.includes('from "node:fs/promises"')).toBe(true);
     expect(source.includes("export class LocalVfs")).toBe(true);
     expect(source.includes("export const localVfs")).toBe(true);
+  });
+
+  it("passes through text and keeps only the bytes in an array buffer view", () => {
+    const bytes = new Uint8Array([0, 7, 8, 0]);
+    const view = new DataView(bytes.buffer, 1, 2);
+    expect(fileWriteData("text")).toBe("text");
+    expect(fileWriteData(view)).toEqual(new Uint8Array([7, 8]));
   });
 
   it("returns a placeholder VFS object when no global VFS has been configured", async () => {

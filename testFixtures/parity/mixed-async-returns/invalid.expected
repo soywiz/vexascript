@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:3 - error MYL2015: Type 'string | Promise<number>' is not assignable to return type 'Promise<string>'
+3   return flag ? "local" : Promise.resolve(count())
+    ~~~~~~
+Compilation failed for @WORK@/invalid.vx

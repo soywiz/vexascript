@@ -1,0 +1,3 @@
+import { currentItem, type CurrentName } from "./second"
+val name: CurrentName = currentItem().name
+console.log(name)

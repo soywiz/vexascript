@@ -1,0 +1,4 @@
+import { spawn } from "node:child_process"
+val child = spawn("node", ["-e", ""])
+fun acceptText(status: string) {}
+child.on("exit", (code) => acceptText(code!))

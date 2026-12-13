@@ -1,0 +1,7 @@
+import { readFile } from "./reader.vx"
+class Store {
+  fun readFile(path: string): string { return "stored:" + path }
+}
+fun report(store: Store): string { return store.readFile("item") }
+console.log(report(new Store()))
+console.log(readFile("item"))

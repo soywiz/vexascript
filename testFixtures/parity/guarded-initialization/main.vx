@@ -1,0 +1,14 @@
+class Packet(val name: string) {}
+fun guarded(input: Packet?): string {
+  let packet: Packet? = input
+  if (!packet) {
+    packet = Packet("guarded")
+  }
+  return packet.name
+}
+fun coalesced(input: Packet?): string {
+  let current: Packet? = input
+  current ??= Packet("coalesced")
+  return current.name
+}
+console.log(guarded(undefined), coalesced(undefined), guarded(Packet("given")))

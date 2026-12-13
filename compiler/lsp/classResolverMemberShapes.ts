@@ -2,6 +2,7 @@ import { ClassFieldMember, InterfacePropertyMember, ReturnStatement } from "comp
 import type { ClassPrimaryConstructorParameter, ClassStatement, FunctionParameter, InterfaceStatement } from "compiler/ast/ast";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 
+import type { Analysis } from "compiler/analysis/Analysis";
 import { substituteTypeNameText } from "compiler/analysis/typeNames";
 import { readDocumentationInfoFromNamedNode, readDocumentationInfoFromParameterLike } from "./documentation";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
@@ -58,6 +59,8 @@ export function resolveClassOwnMember(
     }
   }
 
+  const analysis: Analysis | undefined = context?.analysis;
+  const expressionTypes = analysis ? analysis.getExpressionTypes() : undefined;
   for (const member of classStatement.members) {
     if (member.name.name !== memberName) {
       continue;
@@ -71,8 +74,8 @@ export function resolveClassOwnMember(
       }
     }
     if (member instanceof ClassFieldMember) {
-      const inferredTypeName = !member.typeAnnotation && member.initializer && context?.analysis
-        ? typeNameFromAnalysisType(context.analysis.getExpressionTypes().get(member.initializer))
+      const inferredTypeName = !member.typeAnnotation && member.initializer && expressionTypes
+        ? typeNameFromAnalysisType(expressionTypes.get(member.initializer))
         : null;
       const documentation = readDocumentationInfoFromNamedNode(member);
       const result: ResolvedClassMember = {
@@ -90,8 +93,8 @@ export function resolveClassOwnMember(
       const getterExpression = getterStatement instanceof ReturnStatement
         ? (getterStatement as ReturnStatement).expression
         : null;
-      const inferredTypeName = !member.returnType && getterExpression && context?.analysis
-        ? typeNameFromAnalysisType(context.analysis.getExpressionTypes().get(getterExpression))
+      const inferredTypeName = !member.returnType && getterExpression && expressionTypes
+        ? typeNameFromAnalysisType(expressionTypes.get(getterExpression))
         : null;
       const documentation = readDocumentationInfoFromNamedNode(member);
       const result: ResolvedClassMember = {

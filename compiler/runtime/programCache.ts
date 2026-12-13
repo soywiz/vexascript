@@ -20,7 +20,7 @@ function isNodeRuntime(): boolean {
 }
 
 function isBrowserRuntime(): boolean {
-  return typeof window !== "undefined" && typeof document !== "undefined";
+  return typeof globalThis.window !== "undefined" && typeof globalThis.document !== "undefined";
 }
 
 function getBrowserStorage(): CacheStorageLike | null {
@@ -126,9 +126,10 @@ function reviveProgram(serialized: string): Program {
       return;
     }
     const record = value as Record<string, unknown>;
-    if (ast.isNodeKind(record["kind"])) {
-      const constructor = constructors[ast.nodeKindName(record["kind"] as ast.NodeKind)];
-      if (!constructor) throw new Error(`No AST constructor for kind ${String(record["kind"])}`);
+    const kind = record["kind"];
+    if (ast.isNodeKind(kind)) {
+      const constructor = constructors[ast.nodeKindName(kind)];
+      if (!constructor) throw new Error(`No AST constructor for kind ${String(kind)}`);
       Object.setPrototypeOf(record, constructor.prototype);
     }
     for (const child of Object.values(record)) visit(child);
@@ -137,8 +138,18 @@ function reviveProgram(serialized: string): Program {
   return root as Program;
 }
 
+interface ProgramCacheHashHost {
+  crypto: {
+    subtle: {
+      digest(algorithm: "SHA-1", data: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer>;
+    };
+  };
+  TextEncoder: new () => { encode(source: string): Uint8Array<ArrayBuffer> };
+}
+
 async function hashText(source: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest("SHA-1", new TextEncoder().encode(source));
+  const host = globalThis as ProgramCacheHashHost;
+  const digest = await host.crypto.subtle.digest("SHA-1", new host.TextEncoder().encode(source));
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 

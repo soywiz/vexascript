@@ -1,0 +1,6 @@
+interface Deferred<T> extends PromiseLike<T> {}
+interface Deferred<T> extends PromiseLike<T> {}
+fun inspect(value: Deferred<string>): void {
+  console.log("scheduled")
+}
+inspect(Promise.resolve(3))

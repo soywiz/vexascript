@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -91,6 +92,15 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		for _, argument := range node.Args {
 			r.expression(argument, s)
 		}
+		if specifier, static := node.StaticImportPath(); static {
+			module := s.typeModule(specifier)
+			if module.NamespaceProgram != nil && !module.PackageDependency &&
+				(strings.HasSuffix(module.SourcePath, ".vx") || strings.HasSuffix(module.SourcePath, ".ts") || strings.HasSuffix(module.SourcePath, ".tsx")) {
+				name := "Promise<typeof import(" + strconv.Quote(specifier) + ")>"
+				r.typeMembers[node] = typeMember{name: name, scope: s}
+				return name
+			}
+		}
 		return "Promise<any>"
 	}
 	calleeType := r.expressionWithAwait(node.Callee, s, true)
@@ -108,9 +118,6 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 					r.ImplicitConstructors[node] = binding.Kind == "class"
 					if binding.Kind == "class" {
 						r.checkAbstractConstruction(callee)
-						if constructor := binding.constructor; constructor != nil && len(node.Args) == 0 && len(node.TypeArguments) > len(constructor.TypeParameters) {
-							r.addIssue(callee, "MYL2000", "Expected at most %d type argument(s), but got %d", len(constructor.TypeParameters), len(node.TypeArguments))
-						}
 					}
 				}
 				if implicit, ok := r.implicitExtensions[binding]; ok {
@@ -220,6 +227,9 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		signature, origin = genericSignatureOf(selected), owner
 	}
 	if result := r.domIndexedReturn(node); result != "" {
+		return result
+	}
+	if result, known := r.runtimeRecordCall(node, s); known {
 		return result
 	}
 	if result, known := r.standardPromiseCall(node, s); known {

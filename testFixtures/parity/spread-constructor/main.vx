@@ -1,0 +1,4 @@
+fun distinct(left: string[], right: string[]): string[] {
+  return [...new Set([...left, ...right])]
+}
+console.log(distinct(["a", "b"], ["a", "c"]).join())

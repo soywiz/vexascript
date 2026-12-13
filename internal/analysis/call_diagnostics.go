@@ -268,6 +268,15 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 		r.checkPrimitiveInvocation(callee, r.Types[callee], "constructable")
 		return
 	}
+	if constructor := binding.constructor; constructor != nil {
+		limit := len(constructor.TypeParameters)
+		if alternative := binding.valueConstructor; alternative != nil {
+			limit = max(limit, len(alternative.TypeParameters))
+		}
+		if len(explicit) > limit {
+			r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", limit, len(explicit))
+		}
+	}
 	class, origin := caller.classType(name.Name)
 	if class == nil || class.Abstract {
 		return

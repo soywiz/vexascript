@@ -9,7 +9,7 @@ import {
 } from "../analysis/types";
 import { ClassFieldMember, ClassStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement } from "compiler/ast/ast";
 import type { FunctionParameter, NodeKind, Program, Statement } from "compiler/ast/ast";
-import { TokenType } from "compiler/parser/tokenizer";
+import { SourcePosition, SourceRange, Token, TokenType } from "compiler/parser/tokenizer";
 /**
  * Shared cross-file member/type resolution helpers: class/interface/type-alias
  * member shape extraction, cross-file type-declaration resolution, and
@@ -26,7 +26,7 @@ import {
 } from "./crossFileContext";
 import type { ResolveContext } from "./crossFileContext";
 import { findTopLevelDeclarationInProgram, resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
-import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
+import { resolveInScopeExtensionMemberDeclarationAcrossFiles, type ResolvedExtensionMemberDeclaration } from "./crossFileMemberDefinitionSources";
 import { uriToFilePath } from "./importFixes";
 import { findBestMatchAtPosition } from "./nodeSearch";
 import { getNodeModuleTypings } from "./nodeModulesTypings";
@@ -799,15 +799,15 @@ function makeSyntheticTypeIdentifier(
   const start = positionAtTypeTextOffset(source.name, sourceRange, startOffset);
   const end = positionAtTypeTextOffset(source.name, sourceRange, endOffset);
   const baseOffset = nodeStartOffset(source) ?? 0;
-  const token: NonNullable<Identifier["firstToken"]> = {
-    type: TokenType.IDENTIFIER,
-    value: name,
-    index: source.firstToken?.index ?? 0,
-    range: {
-      start: { line: start.line, column: start.character, offset: baseOffset + startOffset },
-      end: { line: end.line, column: end.character, offset: baseOffset + endOffset }
-    }
-  };
+  const token = new Token(
+    TokenType.IDENTIFIER,
+    name,
+    source.firstToken?.index ?? 0,
+    new SourceRange(
+      new SourcePosition(baseOffset + startOffset, start.line, start.character),
+      new SourcePosition(baseOffset + endOffset, end.line, end.character)
+    )
+  );
   return {
     ...source,
     name,
@@ -1149,7 +1149,7 @@ export async function resolveCanonicalMemberSymbol(context: ResolveContext): Pro
   // the extension declaration too — keeping every resolving surface (diagnostics,
   // hover, definition, completion, references/rename) consistent about which
   // member is in effect.
-  const inScopeExtension = await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, objectType, memberName);
+  const inScopeExtension: ResolvedExtensionMemberDeclaration | null = await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, objectType, memberName);
   if (inScopeExtension) {
     const extensionRange = nodeRange(inScopeExtension.declaration.name);
     if (extensionRange) {

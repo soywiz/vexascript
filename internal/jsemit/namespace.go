@@ -57,6 +57,9 @@ func indentLines(body string) string {
 }
 
 func (e emitter) enum(node *syntax.Enum) string {
+	if node.Declared {
+		return ""
+	}
 	name := node.Name.Name
 	function, indent := "(function (", "  "
 	if e.compactEnumWrapper {

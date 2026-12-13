@@ -84,8 +84,8 @@ async function resolveDeclaredMemberDefinitionForReceiverType(
         resolvedReceiverTypeName,
         NodeKind.ClassStatement,
         primaryResolution.filePath
-      ).then((resolved) => resolved
-        ? { classStatement: resolved.declaration as ClassStatement, filePath: resolved.filePath }
+      ).then((resolved) => resolved?.declaration instanceof ClassStatement
+        ? { classStatement: resolved.declaration, filePath: resolved.filePath }
         : null);
     const fallbackInterfaceResolution = primaryResolution.declaration instanceof InterfaceStatement
       ? null
@@ -99,8 +99,8 @@ async function resolveDeclaredMemberDefinitionForReceiverType(
         resolvedReceiverTypeName,
         NodeKind.InterfaceStatement,
         primaryResolution.filePath
-      ).then((resolved) => resolved
-        ? { interfaceStatement: resolved.declaration as InterfaceStatement, filePath: resolved.filePath }
+      ).then((resolved) => resolved?.declaration instanceof InterfaceStatement
+        ? { interfaceStatement: resolved.declaration, filePath: resolved.filePath }
         : null);
     const classMemberDeclaration = primaryResolution.declaration instanceof ClassStatement
       ? await resolveClassMemberDeclaration(

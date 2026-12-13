@@ -1,0 +1,6 @@
+class Payload(val label: string) {}
+async fun timed<T>(run: () => T | Promise<T>): Promise<T> { return await run() }
+async fun describe(): Promise<number> {
+  val payload = await timed(async () => new Payload("async"))
+  return payload.label
+}

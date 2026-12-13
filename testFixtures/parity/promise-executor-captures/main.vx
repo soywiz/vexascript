@@ -1,0 +1,23 @@
+interface Output {
+  code: number
+  signal: string
+  stdout: string
+  stderr: string
+}
+class Child {
+  fun on(event: "error", listener: (error: Error) => void): void {}
+  fun on(event: "close", listener: (code: number, signal: string) => void): void {}
+  fun on(event: string, listener: any): void {
+    if (event === "close") listener(0, "done")
+  }
+}
+async fun run(): Promise<Output> {
+  return await new Promise((resolvePromise, reject) => {
+    val child = Child()
+    let stdout = ""
+    let stderr = ""
+    child.on("error", reject)
+    child.on("close", (code, signal) => resolvePromise({ code, signal, stdout, stderr }))
+  })
+}
+console.log((await run()).signal)

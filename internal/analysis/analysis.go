@@ -28,6 +28,7 @@ type Options struct {
 	TypeModules         func(string) TypeImport
 	AmbientDeclarations []syntax.Node
 	AmbientOrigins      map[syntax.Node]string
+	AmbientTypeImports  func(syntax.Node) map[string]TypeImport
 	DOMLibrary          bool
 	JSXIntrinsicTypes   []TypeImport
 	TrackScopes         bool
@@ -49,6 +50,7 @@ type Binding struct {
 	constructor      *syntax.InterfaceMethod
 	valueConstructor *syntax.InterfaceMethod
 	runtimeType      string
+	runtimeInstance  bool
 }
 
 type Issue struct {
@@ -62,6 +64,7 @@ type Issue struct {
 }
 
 type Result struct {
+	assignmentCounts        map[string]int
 	integerDivisionWarnings map[*syntax.Binary]Issue
 	program                 *syntax.Program
 	skipTypeChecks          bool
@@ -144,6 +147,7 @@ type scope struct {
 	declaredTypeParameters []*syntax.TypeParameter
 	annotations            map[string]*syntax.AnnotationStatement
 	ambientOrigins         map[syntax.Node]string
+	ambientTypeImports     func(syntax.Node) map[string]TypeImport
 	sourceProgram          *syntax.Program
 }
 
@@ -228,6 +232,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	if len(options.AmbientDeclarations) > 0 {
 		globals.namedInterfaces = true
 		globals.ambientOrigins = options.AmbientOrigins
+		globals.ambientTypeImports = options.AmbientTypeImports
 		result.statements(options.AmbientDeclarations, globals)
 		result.Issues = nil
 		clear(result.integerDivisionWarnings)
@@ -357,7 +362,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 						if s.names[name.Name] != nil || s.futureBindings[name.Name] != nil {
 							continue
 						}
-						valueType := s.annotationType(declarator.TypeAnnotation, "any")
+						valueType := s.ambientDeclarationScope(declarator).annotationType(declarator.TypeAnnotation, "any")
 						if s.global {
 							r.bind(s, name, declarator, declarator.DeclarationKind, valueType)
 							continue
@@ -479,7 +484,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.analyzeExtensionProperty(node, s)
 			return
 		}
-		unknownType := r.reportUnknownTypes(node.TypeAnnotation, s)
+		typeScope := s.ambientDeclarationScope(node)
+		unknownType := r.reportUnknownTypes(node.TypeAnnotation, typeScope)
 		if node.Delegate != nil {
 			r.expression(node.Delegate, s)
 			r.Delegates[node] = r.delegateKind(node.Delegate)
@@ -512,7 +518,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if !r.skipTypeChecks {
 			r.checkPrimitiveDestructuring(node.Name, node.Initializer, inferred)
 		}
-		chosen := s.annotationType(node.TypeAnnotation, inferred)
+		chosen := typeScope.annotationType(node.TypeAnnotation, inferred)
 		if contextual := r.contextualClassInstance(node.Initializer, chosen, s); contextual != "" {
 			inferred = contextual
 		}
@@ -522,7 +528,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 		if name, ok := node.Name.(*syntax.Identifier); ok {
 			if node.TypeAnnotation != nil {
-				r.Bindings[name].member = typeMember{name: node.TypeAnnotation.Name, scope: s}
+				r.Bindings[name].member = typeMember{name: node.TypeAnnotation.Name, scope: typeScope}
 			} else {
 				r.Bindings[name].member = r.typeMembers[node.Initializer]
 			}
@@ -597,8 +603,15 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.checkReturn(node, actual, s.returns)
 		} else if call, ok := node.Expression.(*syntax.Call); ok && node.Kind == syntax.ExpressionStatement {
 			r.narrowAssertionCall(call, s)
-		} else if guard, ok := node.Expression.(*syntax.Binary); ok && r.Types[guard.Right] == "never" {
-			r.narrowAfterLogicalGuard(guard, s)
+		} else if binary, ok := node.Expression.(*syntax.Binary); ok {
+			if binary.Operator == "=" {
+				r.narrowAfterInitialization(binary, s, typeMember{})
+			} else if binary.Operator == "??=" {
+				left := assertedNonNullType(r.Types[binary.Left])
+				r.narrowAfterInitialization(binary, s, typeMember{name: left, scope: s})
+			} else if r.Types[binary.Right] == "never" {
+				r.narrowAfterLogicalGuard(binary, s)
+			}
 		}
 	case *syntax.If:
 		r.expression(node.Condition, s)
@@ -607,6 +620,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		thenExits, elseExits := r.statementStopsFlow(node.ThenBranch), r.statementStopsFlow(node.ElseBranch)
 		if thenExits != elseExits {
 			r.narrowCondition(node.Condition, s, elseExits)
+		} else if node.ElseBranch == nil {
+			r.narrowAfterGuardInitialization(node, s)
 		}
 	case *syntax.While:
 		r.expression(node.Condition, s)
@@ -866,7 +881,26 @@ func binaryType(node *syntax.Binary, left, right string) string {
 		if left == "string" || right == "string" {
 			return "string"
 		}
-	case "||", "&&", "??":
+	case "??":
+		switch left {
+		case "unknown", "null", "undefined", "void":
+			return right
+		}
+		if !nullishUnion(left) {
+			return left
+		}
+		retained := assertedNonNullType(left)
+		if retained == "never" {
+			return right
+		}
+		if right == "never" || assignable(right, retained) {
+			return retained
+		}
+		if assignable(retained, right) {
+			return right
+		}
+		return optionalTypeLabel(joinedTypeUnion([]string{retained, right}))
+	case "||", "&&":
 		if right == "never" {
 			if node.Operator != "&&" {
 				var retained []string
@@ -907,6 +941,15 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		return valueType
 	case *syntax.Literal:
 		valueType = literalType(node)
+		if expected.scope != nil {
+			target := expected.comparisonType()
+			if dependsOnLiteral(target.name) {
+				literal := argumentLiteralName(node, valueType)
+				if slices.Contains(splitTypeList(target.name, '|'), literal) {
+					valueType = literal
+				}
+			}
+		}
 	case syntax.Base:
 		switch node.Kind {
 		case syntax.NullLiteral:
@@ -1002,6 +1045,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		rightScope := s
 		if node.Operator == "&&" || node.Operator == "||" {
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
+		} else if node.Operator == "??" {
+			rightScope = s.child()
+			r.narrowReference(node.Left, rightScope, func(member string) bool { return !keepsNonNullish(member) })
 		}
 		var target typeMember
 		if assignment && node.Operator == "=" {
@@ -1045,6 +1091,17 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			}
 		} else {
 			valueType = binaryType(node, left, right)
+			if node.Operator == "??" {
+				if _, literal := node.Right.(*syntax.Literal); literal && dependsOnLiteral(left) {
+					valueType = binaryType(node, left, argumentLiteralName(node.Right, right))
+				}
+				if member := r.expressionType(node.Left, s); member.scope != nil && valueType == assertedNonNullType(left) {
+					member.name = assertedNonNullType(member.name)
+					r.typeMembers[node] = member
+				} else if member := r.expressionType(node.Right, rightScope); member.scope != nil && valueType == right {
+					r.typeMembers[node] = member
+				}
+			}
 			if assignment && node.Operator == "=" && optionalReceiver(node.Left) && nullishUnion(left) {
 				valueType = optionalTypeLabel(joinedTypeUnion([]string{right, "undefined"}))
 			}
@@ -1135,6 +1192,29 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
+		if reference, query := strings.CutPrefix(valueType, "typeof "); query {
+			constructorScope := r.expressionScope(node.Callee, s)
+			if class, origin := constructorScope.classType(reference); class != nil {
+				if parameters, known := classConstructorParameters(class); known && !r.skipTypeChecks {
+					r.validateCallArguments(node.Args, node.Callee, parameters, origin, s)
+				}
+				valueType = reference
+				r.typeMembers[node] = typeMember{name: reference, scope: constructorScope}
+			}
+		}
+		if strings.HasPrefix(valueType, "{") {
+			constructor := r.expressionType(node.Callee, s).comparisonType()
+			if signature, found := constructor.at("new", make(map[aliasReference]bool)); found {
+				if callable, known := callableValueSignature(signature); known && callable.returnType != nil {
+					if !r.skipTypeChecks {
+						r.validateCallArguments(node.Args, node.Callee, callable.parameters, signature.scope, s)
+					}
+					result := typeMember{name: callable.returnType.Name, scope: signature.scope}
+					valueType = result.resolvedName(make(map[aliasReference]bool))
+					r.typeMembers[node] = result
+				}
+			}
+		}
 		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, expected, valueType)
 	case *syntax.PropertyReference:
 		owner := r.expression(node.Object, s)
@@ -1170,6 +1250,14 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 				if element, _, array := arrayType(of); array {
 					valueType = element
+					if receiver := r.typeMembers[node.Object]; receiver.scope != nil {
+						if member, found := receiver.at("number", make(map[aliasReference]bool)); found {
+							r.typeMembers[node] = member
+							valueType = member.resolvedName(make(map[aliasReference]bool))
+						}
+					}
+				} else if primitiveType(of) == "string" && (r.Types[node.Property] == "int" || r.Types[node.Property] == "number") {
+					valueType = "string"
 				} else if name := writePropertyName(node); name != "" {
 					if binding := r.member(of, name); binding != nil {
 						valueType = binding.Type
@@ -1220,7 +1308,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node) || node.NonNullAsserted || nullishUnion(of)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
-			} else if member, found := r.domInterfaceMember(node.Object, name.Name, s); found {
+			} else if member, found := r.declaredRuntimeMember(node.Object, name.Name, s); found {
 				valueType = member.name
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
@@ -1236,7 +1324,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		if node.Optional || optionalReceiver(node.Object) && nullishUnion(of) {
 			valueType = r.optionalExpressionType(node, valueType)
 		}
-		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" {
+		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" && node != r.pureWriteTarget {
 			valueType = narrowed.name
 			if narrowed.scope != nil {
 				r.typeMembers[node] = narrowed
@@ -1335,24 +1423,44 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		valueType = r.expressionInContext(node.Value, s, false, expected)
 	case *syntax.ObjectSpread:
 		valueType = r.expression(node.Argument, s)
-		switch primitiveType(valueType) {
-		case "int", "number", "boolean", "bigint", "long", "string":
+		if slices.ContainsFunc(splitTypeList(valueType, '|'), func(alternative string) bool {
+			switch primitiveType(alternative) {
+			case "int", "number", "boolean", "bigint", "long", "string":
+				return true
+			default:
+				return false
+			}
+		}) {
 			r.addIssue(node, "MYL2000", "Spread types may only be created from object types; got '%s'", valueType)
 		}
 	case *syntax.Assertion:
+		if node.Kind == syntax.SatisfiesExpression {
+			target := typeMember{name: typeName(node.TypeAnnotation, "unknown"), scope: s}
+			valueType = r.expressionInContext(node.Expression, s, false, target)
+			source := r.inferenceType(node.Expression, s)
+			r.typeMembers[node] = source
+			if !r.skipTypeChecks && !r.recordValueAssignable(source, target, nil) {
+				from, to := structuralAssignmentDiagnostic(source), structuralAssignmentDiagnostic(target.comparisonType())
+				if shape, mapped := target.scope.mappedShape(target.name, make(map[aliasReference]bool)); mapped {
+					for index, field := range shape.fields {
+						if field.readonly {
+							shape.fields[index].name = "readonly " + field.name
+						}
+					}
+					to = shape.render(func(field typeMember) string { return field.resolvedName(make(map[aliasReference]bool)) })
+				}
+				if to == "object" && target.name != "object" {
+					to = target.name
+				}
+				r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", from, to)
+				r.nestedTypeMismatch(node.Expression, from, to)
+			}
+			break
+		}
 		valueType = r.expression(node.Expression, s)
 		asserted := s.annotationType(node.TypeAnnotation, valueType)
-		if node.Kind == syntax.SatisfiesExpression {
-			switch asserted {
-			case "int", "number", "bigint", "boolean", "string", "null", "undefined":
-				if !r.expressionAssignable(node.Expression, valueType, asserted) {
-					r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", valueType, asserted)
-				}
-			}
-		} else if asserted == "const" {
-			if object, ok := node.Expression.(*syntax.Object); ok {
-				r.typeMembers[node] = r.inferObjectType(object, s, true)
-			}
+		if asserted == "const" {
+			r.typeMembers[node] = r.inferConstType(node.Expression, s)
 		} else {
 			if !r.skipTypeChecks && valueType != "any" {
 				from := r.expressionType(node.Expression, s).comparisonType()
@@ -1373,15 +1481,30 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 	case *syntax.Conditional:
 		r.expression(node.Test, s)
-		thenType := r.expressionInContext(node.Consequent, r.conditionScope(node.Test, s, true), false, expected)
-		elseType := r.expressionInContext(node.Alternate, r.conditionScope(node.Test, s, false), false, expected)
+		thenScope := r.conditionScope(node.Test, s, true)
+		elseScope := r.conditionScope(node.Test, s, false)
+		thenType := r.expressionInContext(node.Consequent, thenScope, false, expected)
+		elseType := r.expressionInContext(node.Alternate, elseScope, false, expected)
+		thenArray, _ := node.Consequent.(*syntax.Array)
+		elseArray, _ := node.Alternate.(*syntax.Array)
+		_, _, thenArrayType := r.assignmentArrayType(thenType, thenScope, false)
+		_, _, elseArrayType := r.assignmentArrayType(elseType, elseScope, false)
 		switch {
+		case elseArray != nil && len(elseArray.Elements) == 0 && thenArrayType:
+			valueType = thenType
+		case thenArray != nil && len(thenArray.Elements) == 0 && elseArrayType:
+			valueType = elseType
 		case thenType == elseType || r.expressionAssignable(node.Consequent, thenType, elseType):
 			valueType = elseType
 		case r.expressionAssignable(node.Alternate, elseType, thenType):
 			valueType = thenType
 		default:
 			valueType = joinedTypeUnion([]string{thenType, elseType})
+		}
+		thenMember := r.expressionType(node.Consequent, thenScope)
+		elseMember := r.expressionType(node.Alternate, elseScope)
+		if thenMember.scope != nil && sharesDeclarationFile(thenMember.scope, elseMember.scope) {
+			r.typeMembers[node] = typeMember{name: valueType, scope: thenMember.scope}
 		}
 	case *syntax.Comma:
 		for _, child := range node.Expressions {
@@ -1391,7 +1514,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		valueType = r.expression(node.Argument, s)
 	case *syntax.Comprehension:
 		local, _ := r.iterationScope(node.Iterator, node.Iterable, s, "")
-		valueType = r.expression(node.Body, local) + "[]"
+		valueType = arrayTypeName(r.expression(node.Body, local), false)
 	case *syntax.If:
 		r.expression(node.Condition, s)
 		thenType := r.valueBranch(node.ThenBranch, r.conditionScope(node.Condition, s, true))
@@ -1424,13 +1547,17 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			if i == 0 {
 				elementType = childType
 			} else if childType != elementType {
-				elementType = "any"
+				if primitive := primitiveType(elementType); primitive != "" && primitive == primitiveType(childType) {
+					elementType = primitive
+				} else {
+					elementType = "any"
+				}
 			}
 		}
 		if elementType == "" {
 			elementType = "any"
 		}
-		valueType = elementType + "[]"
+		valueType = arrayTypeName(elementType, false)
 	case *syntax.Range:
 		r.expression(node.Start, s)
 		r.expression(node.End, s)

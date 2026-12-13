@@ -1,0 +1,8 @@
+fun bytes(buffer: ArrayBuffer | SharedArrayBuffer): Uint8Array {
+  return new Uint8Array(buffer, 1, 2)
+}
+val data = new ArrayBuffer(4)
+val selected = bytes(data)
+selected[0] = 7
+selected[1] = 8
+console.log([...selected].join(","))

@@ -792,19 +792,7 @@ async function resolveTypeAliasTargetTypeText(
       : {})
   });
   if (resolved) {
-    const substitutions = new Map<string, string>();
-    for (let index = 0; index < (resolved.declaration.typeParameters?.length ?? 0); index += 1) {
-      const parameter = resolved.declaration.typeParameters?.[index];
-      const parameterName = parameter?.name.name;
-      if (!parameterName) {
-        continue;
-      }
-      substitutions.set(
-        parameterName,
-        parsedType.typeArguments[index] ?? parameter.defaultType?.name ?? parameterName
-      );
-    }
-    return substituteTypeNameText(resolved.declaration.targetType.name, substitutions);
+    return substituteTypeAliasArguments(resolved.declaration, parsedType.typeArguments);
   }
 
   const packageName = nodeModulePackageNameForFilePath(currentFilePath);
@@ -825,18 +813,18 @@ async function resolveTypeAliasTargetTypeText(
   if (!isTypeAliasStatement(declarationCandidate)) {
     return null;
   }
-  const declaration = declarationCandidate;
+  return substituteTypeAliasArguments(declarationCandidate, parsedType.typeArguments);
+}
+
+function substituteTypeAliasArguments(declaration: TypeAliasStatement, argumentsByIndex: readonly string[]): string {
   const substitutions = new Map<string, string>();
-  for (let index = 0; index < (declaration.typeParameters?.length ?? 0); index += 1) {
-    const parameter = declaration.typeParameters?.[index];
-    const parameterName = parameter?.name.name;
-    if (!parameterName) {
-      continue;
+  const parameters = declaration.typeParameters ?? [];
+  for (let index = 0; index < parameters.length; index += 1) {
+    const parameter = parameters[index]!;
+    const name = parameter.name.name;
+    if (name) {
+      substitutions.set(name, argumentsByIndex[index] ?? parameter.defaultType?.name ?? name);
     }
-    substitutions.set(
-      parameterName,
-      parsedType.typeArguments[index] ?? parameter.defaultType?.name ?? parameterName
-    );
   }
   return substituteTypeNameText(declaration.targetType.name, substitutions);
 }

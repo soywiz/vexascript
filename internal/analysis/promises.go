@@ -17,19 +17,19 @@ func callableResult(result string, async, generator bool) string {
 		name, _ := typeReference(result)
 		if async {
 			switch name {
-			case "AsyncGenerator", "AsyncIterator", "AsyncIteratorObject":
+			case "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject":
 				return result
 			}
 			return "AsyncGenerator<" + result + ">"
 		}
 		switch name {
-		case "Generator", "Iterator", "IteratorObject", "IterableIterator":
+		case "Generator", "Iterable", "Iterator", "IteratorObject", "IterableIterator":
 			return result
 		}
 		return "Generator<" + result + ">"
 	}
-	if async && result == awaitedType(result) {
-		return "Promise<" + result + ">"
+	if async {
+		return "Promise<" + awaitedUtilityType(result) + ">"
 	}
 	return result
 }
@@ -116,7 +116,7 @@ func (r *Result) promiseMethodSignature(member *syntax.Member, caller *scope) (g
 		if receiver != "Promise" || len(params) != 1 {
 			return genericSignature{}, nil
 		}
-	case "allSettled":
+	case "all", "allSettled":
 		id, ok := member.Object.(*syntax.Identifier)
 		if !ok || r.Bindings[id] != standardGlobals().names["Promise"] {
 			return genericSignature{}, nil
@@ -154,19 +154,31 @@ func (r *Result) promiseMethodResult(call *syntax.Call, caller *scope) (string, 
 		return "", false
 	}
 	name := member.Property.(*syntax.Identifier).Name
-	if name == "allSettled" {
+	if name == "all" || name == "allSettled" {
 		if len(call.Args) == 0 {
 			return "", false
 		}
-		if tuple, ok := call.Args[0].(*syntax.Array); ok {
-			entries := make([]string, len(tuple.Elements))
-			for index, value := range tuple.Elements {
-				entries[index] = promiseSettledType(awaitedUtilityType(r.Types[value]))
+		valueType := awaitedUtilityType
+		if name == "allSettled" {
+			valueType = func(value string) string { return promiseSettledType(awaitedUtilityType(value)) }
+		}
+		argument := r.Types[call.Args[0]]
+		entries, tuple := tupleElements(argument)
+		if literal, ok := call.Args[0].(*syntax.Array); ok {
+			entries = make([]string, len(literal.Elements))
+			for index, value := range literal.Elements {
+				entries[index] = r.Types[value]
+			}
+			tuple = true
+		}
+		if tuple {
+			for index, value := range entries {
+				entries[index] = valueType(value)
 			}
 			return "Promise<[" + strings.Join(entries, ", ") + "]>", true
 		}
-		if element, _ := iterableElement(r.Types[call.Args[0]]); element != "" {
-			return "Promise<(" + promiseSettledType(awaitedUtilityType(element)) + ")[]>", true
+		if element, _ := iterableElement(argument); element != "" {
+			return "Promise<" + arrayTypeName(valueType(element), false) + ">", true
 		}
 		return "", false
 	}

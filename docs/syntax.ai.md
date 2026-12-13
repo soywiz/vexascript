@@ -106,6 +106,7 @@ function tsStyle(): void {}                              // supported alias
 - Preserve matching literal arguments during constrained generic inference. Infer unseen constructor type arguments from the actual array elements. An expected instance type supplies the constructor argument types when it refers to the same class.
 - When a class identifier is passed to an `abstract new (...) => T` or
   `new (...) => T` parameter, infer `T` as that class's instance type.
+- A numeric index on `string` uses JavaScript string indexing and has static type `string`.
 - Apply generic alias defaults before indexed access and preserve chained type
   queries such as `typeof DIRECTIONS[number][2]`. Imported getters such as
   `Application<R = Renderer>.canvas: R["canvas"]` keep their concrete type.
@@ -132,6 +133,15 @@ Canonical spelling configuration (editor normalization and generated fixes):
 `"func"`). All aliases remain parseable regardless of this setting.
 
 `sync` (auto-await): like `async` but every Promise used as a value is automatically awaited; return type is `T`, not `Promise<T>`.
+
+For a generator declared as `Iterable<T>`, validate the yielded values against `T`. Accept arrays with compatible elements wherever `Iterable<T>` is required.
+
+A constant numeric enum can supply numeric keys in a mapped type. A tuple must provide a compatible value at each required index.
+
+`typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.
+
+In a ternary with an empty array literal branch, preserve the array element type from the other branch.
+An array returned with a variable-length spread infers an array type from its elements.
 
 An inline array passed to `Promise.all` or `Promise.allSettled` produces a
 positional tuple result after awaiting each element. A value already typed as a
@@ -411,6 +421,18 @@ Narrow stable values in primitive `typeof` comparisons, including negated
 and short-circuit conditions. Match `int` with `"number"` and `long` with
 `"bigint"`, preserving the original subtype. Apply the left-hand guard to
 right-hand enum comparisons in `&&` and `||`.
+
+Accept records, arrays, tuples, instances, and functions as `object`. An intersection qualifies when a constituent qualifies.
+Inside a successful `"key" in value` guard for an object, read a previously undeclared `key` as `unknown`.
+Object literals assigned to data-only classes must satisfy their inherited public fields.
+An intersection can be used as any constituent. A `Promise<T>` satisfies `PromiseLike<T>` and interfaces that simply extend that contract.
+`AsyncIterable<T>` accepts instances whose `Symbol.asyncIterator` yields values assignable to `T`.
+
+Resolve a qualified enum member annotation such as `Direction.Up` to the declaring enum type `Direction`.
+
+For `"key" in value`, narrow a union by the presence of the literal property. Keep optional properties possible in both branches.
+
+A single nullable local initialization with `if (!x) { x = fallback }` or `x ??= fallback` narrows `x` when `fallback` is non-nullish. Use the initialized type within the assigning block. Narrow after the `if` only when both paths establish a non-nullish value. A write to a shadowing binding does not narrow the outer binding.
 
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;

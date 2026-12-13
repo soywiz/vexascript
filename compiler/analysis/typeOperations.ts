@@ -13,6 +13,7 @@ import {
   unionType
 } from "./types";
 import { isNullishType } from "./typeClassifiers";
+import { TokenizeError, tokenize } from "compiler/parser/tokenizer";
 
 const ASYNC_ITERATOR_TYPE_NAMES = new Set([
   "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject"
@@ -21,7 +22,8 @@ const ASYNC_ITERATOR_TYPE_NAMES = new Set([
 const ITERABLE_TYPE_NAMES = new Set([
   "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject",
   "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable",
-  "Array", "ReadonlyArray", "Set", "ReadonlySet"
+  "Array", "ReadonlyArray", "Set", "ReadonlySet",
+  "ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator"
 ]);
 
 const TYPED_ARRAY_ELEMENT_TYPES = new Map<string, "number" | "bigint">([
@@ -144,7 +146,17 @@ export function isAsyncIteratorType(type: AnalysisType): boolean {
  */
 export function resolveLiteralTypeName(typeName: string): AnalysisType | null {
   if (isQuotedLiteralTypeName(typeName)) {
-    return literalType("string", typeName.slice(1, -1));
+    if (!typeName.includes("\\")) {
+      return literalType("string", typeName.slice(1, -1));
+    }
+    try {
+      // The annotation keeps the source spelling. Compare its decoded value
+      // with the same string the lexer gives to a literal expression.
+      return literalType("string", tokenize(typeName)[0]!.value);
+    } catch (error) {
+      if (error instanceof TokenizeError) return null;
+      throw error;
+    }
   }
   if (typeName === "true") {
     return literalType("boolean", true);

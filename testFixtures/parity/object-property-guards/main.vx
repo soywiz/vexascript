@@ -1,0 +1,7 @@
+class Base { label: string = "item" }
+class Marked extends Base { flag: boolean = true }
+fun describe(value: Base): string {
+  if ("flag" in value && value.flag === true) return value.label
+  return "off"
+}
+console.log(describe(new Marked()), describe(new Base()))

@@ -1,0 +1,4 @@
+fun describe(value: object): string { return typeof value }
+fun record(value: Record<"label", string>): string { return describe(value) }
+fun decorated(value: object & { label: string }): string { return describe(value) }
+console.log(record({ label: "record" }), decorated({ label: "decorated" }), describe([1, 2]))

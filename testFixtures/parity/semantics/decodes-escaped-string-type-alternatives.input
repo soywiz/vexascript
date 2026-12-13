@@ -1,0 +1,7 @@
+type Escape = "\\" | "\"" | "done"
+function display(value: Escape): void { console.log(value) }
+display("\\")
+display("\"")
+display("done")
+
+val invalid: Escape = "bad"

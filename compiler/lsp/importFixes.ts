@@ -25,9 +25,7 @@ export interface SymbolExport {
   memberKind?: "property" | "method";
 }
 
-export interface SymbolExportProvider {
-  (): Promise<SymbolExport[]> | SymbolExport[];
-}
+export type SymbolExportProvider = () => Promise<SymbolExport[]> | SymbolExport[];
 
 const CODE_ACTION_KIND_QUICK_FIX = "quickfix";
 

@@ -1,0 +1,13 @@
+import { Choices, Value, type Item } from "./model.ts"
+fun accept(values: readonly Value[]): void {
+  console.log(values.length)
+}
+fun inspect(values: Item[]): void {
+  accept(values)
+}
+val choices = new Choices()
+inspect(choices.items)
+choices.items.forEach((value) => {
+  val item = value as Value
+  console.log(item.label)
+})

@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:5 - error MYL2002: Type 'string' is not assignable to type '"ready"'
+3 val value: Status = "waiting"
+      ~~~~~
+@WORK@/invalid.vx:3:21 - error MYL2000: Nested type mismatch: expression 'waiting' is 'string' but expected '"ready"'
+3 val value: Status = "waiting"
+                      ~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

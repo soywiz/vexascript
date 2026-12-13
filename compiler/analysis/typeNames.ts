@@ -105,6 +105,15 @@ function cacheMissingConditionalTypeText(key: string): void {
   conditionalTypeTextMissCache.add(key);
 }
 
+function quoteIsEscaped(text: string, index: number): boolean {
+  let backslashes = 0;
+  while (index > 0 && text.charAt(index - 1) === "\\") {
+    backslashes += 1;
+    index -= 1;
+  }
+  return backslashes % 2 !== 0;
+}
+
 function scanTypeText(
   text: string,
   visit: (character: string, index: number, isTopLevel: boolean) => boolean | void
@@ -117,7 +126,7 @@ function scanTypeText(
     const previous = index > 0 ? text.charAt(index - 1) : "";
 
     if (quote) {
-      if (character === quote && previous !== "\\") {
+      if (character === quote && !quoteIsEscaped(text, index)) {
         quote = null;
       }
       continue;
@@ -212,9 +221,8 @@ export function findMatchingTypeDelimiter(
   let quote: string | null = null;
   for (let index = openIndex; index < text.length; index += 1) {
     const character = text.charAt(index);
-    const previous = index > 0 ? text.charAt(index - 1) : "";
     if (quote) {
-      if (character === quote && previous !== "\\") quote = null;
+      if (character === quote && !quoteIsEscaped(text, index)) quote = null;
       continue;
     }
     if (character === '"' || character === "'") {
@@ -235,8 +243,13 @@ export function splitTypeArgumentText(argumentBody: string): string[] {
 }
 
 export function parseTypePredicateTarget(typeName: string): string | null {
+  return parseTypePredicateText(typeName)?.typeText ?? null;
+}
+
+export function parseTypePredicateText(typeName: string): { parameter: string; typeText: string } | null {
   if (!typeName.includes(" is ")) return null;
-  return /^(?:[A-Za-z_$][\w$]*|this)\s+is\s+(.+)$/.exec(typeName.trim())?.[1] ?? null;
+  const match = /^([A-Za-z_$][\w$]*)\s+is\s+(.+)$/.exec(typeName.trim());
+  return match ? { parameter: match[1]!, typeText: match[2]! } : null;
 }
 
 export function parseAssertionTypePredicateText(typeName: string): AssertionTypePredicateText | null {
@@ -374,11 +387,10 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
 
     while (index < text.length) {
       const character = text.charAt(index);
-      const previous = index > 0 ? text.charAt(index - 1) : "";
 
       if (quote) {
         result += character;
-        if (character === quote && previous !== "\\") {
+        if (character === quote && !quoteIsEscaped(text, index)) {
           quote = null;
         }
         index += 1;
@@ -400,10 +412,9 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
         const replacement = substitutions.get(identifier);
         const previousSignificant = previousNonWhitespaceCharacter(index);
         const nextSignificant = nextNonWhitespaceCharacter(end);
-        const canReplace = replacement
-          && previousSignificant !== "."
-          && nextSignificant !== ":";
-        result += canReplace ? replacement : identifier;
+        result += replacement && previousSignificant !== "." && nextSignificant !== ":"
+          ? replacement
+          : identifier;
         index = end;
         continue;
       }
@@ -523,7 +534,10 @@ export function parseTemplateLiteralTypeText(typeName: string): TemplateLiteralT
     segments.push({ kind: "text", value: body.slice(textStart) });
   }
 
-  return segments.length > 0 ? segments : [{ kind: "text", value: "" }];
+  if (segments.length === 0) {
+    segments.push({ kind: "text", value: "" });
+  }
+  return segments;
 }
 
 export function parseConditionalTypeText(typeName: string): ConditionalTypeText | null {
@@ -624,8 +638,9 @@ export function parseMappedTypeMemberText(typeName: string): MappedTypeMemberTex
   let readonlyModifier: MappedTypeMemberText["readonlyModifier"];
 
   const readonlyMatch = /^([+-]?readonly)\s+/.exec(rest);
-  if (readonlyMatch?.[1]) {
-    readonlyModifier = readonlyMatch[1] as MappedTypeMemberText["readonlyModifier"];
+  const modifier = readonlyMatch?.[1];
+  if (readonlyMatch && (modifier === "readonly" || modifier === "+readonly" || modifier === "-readonly")) {
+    readonlyModifier = modifier;
     const readonlyPrefix: string = readonlyMatch[0];
     rest = rest.slice(readonlyPrefix.length).trimStart();
   }
@@ -1056,9 +1071,8 @@ export function splitIndexedAccessTypeName(typeName: string): { objectTypeName: 
   let bracketDepth = 0;
   for (let index = trimmed.length - 1; index >= 0; index -= 1) {
     const ch = trimmed.charAt(index);
-    const previous = index > 0 ? trimmed.charAt(index - 1) : "";
     if (quote) {
-      if (ch === quote && previous !== "\\") quote = null;
+      if (ch === quote && !quoteIsEscaped(trimmed, index)) quote = null;
       continue;
     }
     if (ch === '"' || ch === "'") {

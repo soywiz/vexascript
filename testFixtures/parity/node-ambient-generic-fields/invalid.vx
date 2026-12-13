@@ -1,0 +1,4 @@
+import { statSync } from "node:fs"
+fun format(value: string): string { return typeof value }
+val stats = statSync("main.vx")
+console.log(stats.isFile(), format(stats.mtimeMs))

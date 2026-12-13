@@ -1,0 +1,4 @@
+async fun readTitle(): string {
+  val { open } = await import("./model")
+  return open(12).title
+}

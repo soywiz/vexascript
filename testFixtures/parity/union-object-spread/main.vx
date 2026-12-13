@@ -1,0 +1,8 @@
+fun fields(enabled: boolean): { label: string } | object {
+  return enabled ? { label: "value" } : {}
+}
+fun describe(enabled: boolean): string {
+  val item = { ...fields(enabled), ready: true }
+  return item.label ?? "missing"
+}
+console.log(describe(true), describe(false))

@@ -1,0 +1,6 @@
+import { Choices, Value } from "./model.ts"
+fun inspect(values: readonly Value[]): void {
+  console.log(values[0].label.toFixed())
+}
+val choices = new Choices()
+inspect([...choices.items, new Value("third")])

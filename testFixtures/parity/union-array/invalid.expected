@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:5:12 - error MYL2008: Argument 1 of type '(Open | Close)[]' is not assignable to parameter 'tokens' of type 'Open[]'
+5   onlyOpen([open ? Open("open", 1) : Close("close", 2)])
+             ~
+@WORK@/invalid.vx:5:12 - error MYL2000: Nested type mismatch: expression '[ ... ]' is '(Open | Close)[]' but expected 'Open[]'
+5   onlyOpen([open ? Open("open", 1) : Close("close", 2)])
+             ~
+Compilation failed for @WORK@/invalid.vx

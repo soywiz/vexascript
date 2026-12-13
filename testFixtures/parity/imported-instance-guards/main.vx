@@ -1,0 +1,11 @@
+import { Row, Space, Word, type FormatOptions } from "./model.ts"
+val options: FormatOptions = { caption: "line", appendPeriod: true }
+fun display(value: Word): string {
+  return value.text + (options.appendPeriod ? "." : "")
+}
+console.log(options.caption)
+val row = new Row()
+for (const value of row.items) {
+  if (value instanceof Space) console.log(value.width)
+  else console.log(display(value))
+}

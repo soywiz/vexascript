@@ -761,7 +761,7 @@ function createProgram(): Command {
   runCommand.option("--target <mode>", "Transpile target mode: conservative|optimized", "conservative");
   runCommand.option("-deno, --deno", "Run with Deno and grant all permissions (-A)");
   runCommand.actionInput(async (input: string, opts: { target?: string; deno?: boolean }): Promise<void> => {
-    const target = opts.target === "conservative" ? "conservative" : "optimized";
+    const target: TranspileTarget = opts.target === "conservative" ? "conservative" : "optimized";
     await runFile(input, target, opts.deno === true ? "deno" : "node");
   });
 

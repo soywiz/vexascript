@@ -24,7 +24,7 @@ interface ToolDefinition {
   name: string;
   description: string;
   inputSchema: {
-    type: "object";
+    type: string;
     properties: Record<string, unknown>;
     required?: string[];
   };
@@ -32,7 +32,7 @@ interface ToolDefinition {
 
 type ToolArguments = Record<string, unknown>;
 
-const TOOL_DEFINITIONS = toolDefinitions as ToolDefinition[];
+const TOOL_DEFINITIONS: ToolDefinition[] = toolDefinitions;
 
 function asObject(value: unknown): ToolArguments {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as ToolArguments : {};
@@ -262,7 +262,7 @@ export async function runMcpServer(options: { input?: Readable; output?: Writabl
   const input = options.input ?? process.stdin;
   const output = options.output ?? process.stdout;
   const server = new VexaMcpCodebaseServer(options.cwd ?? process.cwd());
-  const lines = createInterface({ input, crlfDelay: Infinity });
+  const lines: AsyncIterable<string> = createInterface({ input, crlfDelay: Infinity });
   for await (const line of lines) {
     const trimmed = line.trim();
     if (trimmed.length === 0) {

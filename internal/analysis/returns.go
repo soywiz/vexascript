@@ -158,8 +158,10 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 		return
 	}
 	if actual == "never" || actual == "unknown" || assignable(actual, contract.declared) ||
-		r.expressionAssignable(expression, actual, contract.value) ||
-		contract.async && assignable(awaitedType(actual), contract.value) {
+		r.expressionAssignable(expression, actual, contract.value) {
+		return
+	}
+	if contract.async && r.expressionAssignable(nil, awaitedUtilityType(actual), contract.value) {
 		return
 	}
 	if _, tuple := tupleElements(strings.TrimSuffix(contract.value, "?")); tuple {
@@ -167,7 +169,7 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 			actual = r.returnValueType(expression, actual)
 		}
 	}
-	for _, member := range splitTypeList(awaitedType(actual), '|') {
+	for _, member := range splitTypeList(awaitedUtilityType(actual), '|') {
 		if !checkedReturnType(member) && member != "object" && member != "null" &&
 			r.classes[member].Declaration == nil && r.Interfaces[member] == nil {
 			return
@@ -191,6 +193,64 @@ func (r *Result) statementsExit(nodes []syntax.Node, followedByExit bool) bool {
 		}
 	}
 	return followedByExit
+}
+
+func literalTrue(node syntax.Node) bool {
+	literal, known := node.(*syntax.Literal)
+	return known && literal.Kind == syntax.BooleanLiteral && literal.Value == true
+}
+
+func loopHasEscapingBranch(body syntax.Node) bool {
+	escaping := false
+	nestedTargets := 0
+	var labels []string
+	syntax.WalkNodes(body, func(node syntax.Node) bool {
+		if escaping {
+			return false
+		}
+		switch node := node.(type) {
+		case *syntax.Arrow, *syntax.FunctionValue, *syntax.Function, *syntax.Class:
+			return false
+		case *syntax.BranchStatement:
+			if node.Label != nil {
+				escaping = !slices.Contains(labels, node.Label.Name)
+			} else {
+				escaping = node.Kind == syntax.BreakStatement && nestedTargets == 0
+			}
+			return false
+		case *syntax.Label:
+			labels = append(labels, node.Label.Name)
+		case *syntax.ForEach, *syntax.ForLoop, *syntax.While, *syntax.DoWhile, *syntax.Switch:
+			nestedTargets++
+		}
+		return true
+	}, func(node syntax.Node) {
+		switch node.(type) {
+		case *syntax.Label:
+			labels = labels[:len(labels)-1]
+		case *syntax.ForEach, *syntax.ForLoop, *syntax.While, *syntax.DoWhile, *syntax.Switch:
+			nestedTargets--
+		}
+	})
+	return escaping
+}
+
+func (r *Result) switchCoversLiteralType(statement *syntax.Switch) bool {
+	cases := make(map[string]bool)
+	for _, branch := range statement.Cases {
+		if literal := r.comparedFlowType(branch.Test); literal != "" {
+			cases[literal] = true
+		}
+	}
+	name := r.Types[statement.Discriminant]
+	if member := r.typeMembers[statement.Discriminant]; member.scope != nil && member.name != "" {
+		name = member.resolvedName(make(map[aliasReference]bool))
+	}
+	if optional, present := strings.CutSuffix(name, "?"); present {
+		name = unparenthesizedType(optional) + " | undefined"
+	}
+	cases["boolean"] = cases["true"] && cases["false"]
+	return !slices.ContainsFunc(splitTypeList(name, '|'), func(value string) bool { return !cases[value] })
 }
 
 func (r *Result) statementExits(node syntax.Node) bool {
@@ -218,8 +278,12 @@ func (r *Result) statementExits(node syntax.Node) bool {
 			hasFallback = hasFallback || arm.Condition == nil && arm.Pattern == nil
 		}
 		return hasFallback
+	case *syntax.While:
+		return literalTrue(node.Condition) && !loopHasEscapingBranch(node.Body)
 	case *syntax.DoWhile:
-		return r.statementExits(node.Body)
+		return r.statementExits(node.Body) || literalTrue(node.Condition) && !loopHasEscapingBranch(node.Body)
+	case *syntax.ForLoop:
+		return (node.Condition == nil || literalTrue(node.Condition)) && !loopHasEscapingBranch(node.Body)
 	case *syntax.Switch:
 		hasFallback := false
 		nextCaseExits := false
@@ -230,7 +294,7 @@ func (r *Result) statementExits(node syntax.Node) bool {
 				return false
 			}
 		}
-		return hasFallback
+		return hasFallback || r.switchCoversLiteralType(node)
 	case *syntax.Try:
 		return r.statementExits(node.FinallyBlock) ||
 			r.statementExits(node.TryBlock) && (node.CatchClause == nil || r.statementExits(node.CatchClause.Body))

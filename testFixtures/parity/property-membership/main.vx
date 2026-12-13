@@ -1,0 +1,6 @@
+class Program(val body: string[]) {}
+fun count(source: readonly string[] | Program): number {
+  val items = "body" in source ? source.body : source
+  return items.length
+}
+console.log(count(Program(["first", "second"])), count(["third"]))

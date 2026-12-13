@@ -98,12 +98,13 @@ export async function resolveRelativeDtsPath(
     : importerFilePath.endsWith(".d.mts")
       ? ".d.mts"
       : ".d.ts";
+  const appendExtension = declarationSiblingCandidates.length === 0 && ![".ts", ".tsx", ".mts", ".cts"].includes(baseExt);
   const candidates = [
     ...declarationSiblingCandidates,
     basePath,
-    extname(basePath) === "" ? `${basePath}${importerDeclarationExtension}` : "",
-    extname(basePath) === "" && importerDeclarationExtension !== ".d.ts" ? `${basePath}.d.ts` : "",
-    extname(basePath) === "" ? `${basePath}.ts` : "",
+    appendExtension ? `${basePath}${importerDeclarationExtension}` : "",
+    appendExtension && importerDeclarationExtension !== ".d.ts" ? `${basePath}.d.ts` : "",
+    appendExtension ? `${basePath}.ts` : "",
     resolve(basePath, `index${importerDeclarationExtension}`),
     importerDeclarationExtension !== ".d.ts" ? resolve(basePath, "index.d.ts") : "",
     resolve(basePath, "index.ts")
