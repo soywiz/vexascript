@@ -654,6 +654,21 @@
   {"name": "local-type-and-value-exported-binding", "args": ["bundle", "reject-exported-binding.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source": "local-type-and-value", "destination": "."}
   ]},
+  {"name": "nullable-callback-result-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "nullable-callback-result-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nullable-callback-result-bundle.run.expected"}, "setup": [
+    {"source": "nullable-callback-result", "destination": "."}
+  ]},
+  {"name": "nullable-callback-result-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "nullable-callback-result", "destination": "."}
+  ]},
+  {"name": "scoped-loop-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "scoped-loop-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "scoped-loop-types-bundle.run.expected"}, "setup": [
+    {"source": "scoped-loop-types", "destination": "."}
+  ]},
+  {"name": "inherited-instance-shapes-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inherited-instance-shapes-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inherited-instance-shapes-bundle.run.expected"}, "setup": [
+    {"source": "inherited-instance-shapes", "destination": "."}
+  ]},
+  {"name": "inherited-instance-shapes-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "inherited-instance-shapes", "destination": "."}
+  ]},
   {"name": "inherited-constructors-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inherited-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inherited-constructors-bundle.run.expected"}, "setup": [
     {"source": "inherited-constructors", "destination": "."}
   ]},

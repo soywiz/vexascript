@@ -1704,6 +1704,10 @@ if (value is /^ready-[0-9]+$/i) {
 
 ### Type assertions
 
+Assertions in a loop retain the declaration scope of the iterator's inferred element type. For example, a union element from an imported collection can be asserted to one of its alternatives without importing the union's name. An instance matches an anonymous object annotation through its public instance properties, including properties inherited from a generic base class.
+
+A callback annotation such as `() => string | null | undefined` permits `null` and `undefined` as return values. The union is the result of the callable.
+
 VexaScript supports TypeScript-style `value as TypeName` assertions in expressions. Assertions are erased during JavaScript emission and the semantic checker treats the expression as the asserted target type. The checker reports an unsafe assertion when neither the source type nor target type is assignable to the other.
 
 ```vexa

@@ -1,0 +1,2 @@
+import { showOptions } from "./invalid-candidate"
+console.log(showOptions())

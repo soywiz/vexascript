@@ -103,13 +103,21 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 		valueType = "any"
 	}
 	local := parent.child()
+	name, declarationKind := iterator, "const"
+	member := typeMember{name: valueType, scope: r.expressionScope(iterable, parent)}
 	switch variable := iterator.(type) {
 	case *syntax.LoopVariable:
-		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, valueType)
+		name, declarationKind = variable.Name, variable.DeclarationKind
 	case *syntax.Variable:
-		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, local.annotationType(variable.TypeAnnotation, valueType))
-	default:
-		r.bindPattern(iterator, iterator, local, "const", valueType)
+		name, declarationKind = variable.Name, variable.DeclarationKind
+		if variable.TypeAnnotation != nil {
+			valueType = local.annotationType(variable.TypeAnnotation, valueType)
+			member = typeMember{name: variable.TypeAnnotation.Name, scope: local}
+		}
+	}
+	r.bindPattern(name, iterator, local, declarationKind, valueType)
+	if identifier, ok := name.(*syntax.Identifier); ok && member.scope != parent {
+		r.Bindings[identifier].member = member
 	}
 	return local, async
 }

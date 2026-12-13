@@ -1,0 +1,4 @@
+@WORK@/invalid-candidate.ts:7:5 - error MYL2015: Type 'number' is not assignable to return type 'string | null | undefined'
+7     return 7;
+      ~~~~~~
+Compilation failed for @WORK@/invalid.vx

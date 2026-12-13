@@ -1360,10 +1360,14 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				r.typeMembers[node] = r.inferObjectType(object, s, true)
 			}
 		} else {
-			resolved := s.resolveType(valueType)
-			if !r.expressionAssignable(node.Expression, resolved, asserted) && !r.expressionAssignable(nil, asserted, resolved) &&
-				!relatedClasses(resolved, r.expressionScope(node.Expression, s), asserted, s) {
-				r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
+			if !r.skipTypeChecks && valueType != "any" {
+				from := r.expressionType(node.Expression, s).comparisonType()
+				to := (typeMember{name: typeName(node.TypeAnnotation, valueType), scope: s}).comparisonType()
+				if !r.expressionAssignableIn(node.Expression, from.name, to.name, from.scope, to.scope) &&
+					!r.expressionAssignableIn(nil, to.name, from.name, to.scope, from.scope) &&
+					!relatedClasses(from.name, from.scope, to.name, to.scope) {
+					r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
+				}
 			}
 			valueType = asserted
 		}

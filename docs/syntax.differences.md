@@ -669,6 +669,8 @@ TypeScript has no direct property-reference expression. The closest equivalent i
 
 ## Nullable types
 
+Like TypeScript, VexaScript treats the union in `() => string | null | undefined` as the callback's return type. A class instance supplies public, inherited, and generic-specialized instance properties when checked against an anonymous object annotation.
+
 VexaScript accepts both `User?` and `(User)?` in parameter annotations. In TypeScript sources, `(User) | undefined` accepts the same argument values.
 
 VexaScript accepts `T?` as shorthand for `T | undefined` in every type position,

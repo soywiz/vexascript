@@ -54,6 +54,11 @@ func joinedTypeUnion(values []string) string {
 }
 
 func assertedNonNullType(value string) string {
+	// A union after the arrow belongs to the return type, not to the callable.
+	_, function := splitReceiverFunctionType(value)
+	if _, _, callable := functionTypeParts(function); callable {
+		return value
+	}
 	value = strings.TrimSuffix(value, "?")
 	if members := splitTypeList(value, '|'); len(members) > 1 {
 		members = slices.DeleteFunc(members, func(member string) bool { return !keepsNonNullish(member) })

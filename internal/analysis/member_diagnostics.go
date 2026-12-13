@@ -149,18 +149,7 @@ func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.
 	if declaration == nil {
 		return
 	}
-	var access string
-	var static bool
-	switch declaration := declaration.(type) {
-	case *syntax.PrimaryParameter:
-		access = declaration.AccessModifier
-	case *syntax.Parameter:
-		access = declaration.AccessModifier
-	case *syntax.Field:
-		access, static = declaration.AccessModifier, declaration.Static
-	case *syntax.Method:
-		access, static = declaration.AccessModifier, declaration.Static
-	}
+	access, static := classMemberAccess(declaration)
 	if id, ok := expression.Object.(*syntax.Identifier); ok {
 		if binding := r.Bindings[id]; binding != nil && binding.Kind == "class" && !static {
 			r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
@@ -183,6 +172,20 @@ func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.
 	} else {
 		r.addIssue(name, "MYL2000", "Member '%s' is protected and can only be accessed within class '%s' or its subclasses", name.Name, owner.Name.Name)
 	}
+}
+
+func classMemberAccess(declaration syntax.Node) (access string, static bool) {
+	switch declaration := declaration.(type) {
+	case *syntax.PrimaryParameter:
+		access = declaration.AccessModifier
+	case *syntax.Parameter:
+		access = declaration.AccessModifier
+	case *syntax.Field:
+		access, static = declaration.AccessModifier, declaration.Static
+	case *syntax.Method:
+		access, static = declaration.AccessModifier, declaration.Static
+	}
+	return access, static
 }
 
 func declaredClassMember(class *syntax.Class, origin *scope, name string) (syntax.Node, *syntax.Class) {

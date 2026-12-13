@@ -6461,7 +6461,10 @@ export class TypeChecker {
       if (!sourceMembers) {
         return false;
       }
-      return this.objectPropertiesAreAssignable(sourceMembers, (targetType as ObjectType).properties);
+      return this.objectPropertiesAreAssignable(
+        this.publicInstanceProperties(sourceType, sourceMembers),
+        (targetType as ObjectType).properties
+      );
     }
 
     if (sourceType instanceof ObjectType && targetType instanceof NamedType) {
@@ -6844,6 +6847,26 @@ export class TypeChecker {
       }
     }
     return null;
+  }
+
+  private publicInstanceProperties(
+    type: NamedType,
+    members: ReadonlyMap<string, AnalysisType>
+  ): ReadonlyMap<string, AnalysisType> {
+    if (!this.classStatementsByName.has(type.name)) {
+      return members;
+    }
+    const properties = new Map<string, AnalysisType>();
+    for (const [name, memberType] of members) {
+      const declaration = this.findClassMember(type.name, normalizePropertyName(name))?.member;
+      if (!declaration || (
+        (!("isStatic" in declaration) || declaration.isStatic !== true)
+        && (!declaration.accessModifier || declaration.accessModifier === "public")
+      )) {
+        properties.set(name, memberType);
+      }
+    }
+    return properties;
   }
 
   private objectPropertiesAreAssignable(
@@ -16063,11 +16086,16 @@ export class TypeChecker {
     });
   }
 
-  private findClassMember(className: string, memberName: string): { member: ClassFieldMember | ClassMethodMember | ClassPrimaryConstructorParameter | FunctionParameter; declaringClassName: string } | null {
+  private findClassMember(
+    className: string,
+    memberName: string,
+    visited = new Set<string>()
+  ): { member: ClassFieldMember | ClassMethodMember | ClassPrimaryConstructorParameter | FunctionParameter; declaringClassName: string } | null {
     const classStatement = this.classStatementsByName.get(className);
-    if (!classStatement) {
+    if (!classStatement || visited.has(className)) {
       return null;
     }
+    visited.add(className);
     for (const parameter of classStatement.primaryConstructorParameters ?? []) {
       if (bindingNameText(parameter.name) === memberName) {
         return { member: parameter, declaringClassName: className };
@@ -16098,7 +16126,7 @@ export class TypeChecker {
     if (!(extendsType instanceof NamedType)) {
       return null;
     }
-    return this.findClassMember(extendsType.name, memberName);
+    return this.findClassMember(extendsType.name, memberName, visited);
   }
 
   private enclosingClassName(scope: Scope): string | null {

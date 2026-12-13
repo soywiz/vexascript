@@ -122,6 +122,32 @@ func specializeClass(class *syntax.Class, origin *scope, arguments []string, cal
 	return local
 }
 
+func (instance typeMember) classFieldsForAssignment(target *typeShape) (*typeShape, bool) {
+	base, _ := typeReference(instance.name)
+	class, origin := instance.scope.classType(base)
+	if class == nil {
+		return nil, false
+	}
+	shape := &typeShape{}
+	seen := make(map[aliasReference]bool)
+	for _, field := range target.fields {
+		declaration, owner := declaredClassMember(class, origin, field.name)
+		if declaration == nil {
+			continue
+		}
+		visibility, static := classMemberAccess(declaration)
+		if static || visibility == "private" || visibility == "protected" {
+			continue
+		}
+		projected, known := instance.projectClassMember(declaration, owner, origin, seen)
+		if !known {
+			return nil, false
+		}
+		shape.fields = append(shape.fields, typeField{name: field.name, member: projected})
+	}
+	return shape, true
+}
+
 func (instance typeMember) classProjection(base, index string, seen map[aliasReference]bool) (typeMember, bool) {
 	class, origin := instance.scope.classType(base)
 	if class == nil {
@@ -131,6 +157,10 @@ func (instance typeMember) classProjection(base, index string, seen map[aliasRef
 	if declaration == nil {
 		return typeMember{}, false
 	}
+	return instance.projectClassMember(declaration, owner, origin, seen)
+}
+
+func (instance typeMember) projectClassMember(declaration syntax.Node, owner *syntax.Class, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {
 	origin = classInstanceScope(instance, owner, origin)
 	var annotation *syntax.Identifier
 	switch node := declaration.(type) {

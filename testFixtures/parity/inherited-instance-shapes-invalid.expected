@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:13:9 - error MYL2008: Argument 1 of type 'Tag' is not assignable to parameter 'box' of type '{ item: number }'
+13 numeric(new Tag("label"))
+           ~~~
+@WORK@/invalid.vx:13:9 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'Tag' but expected '{ item: number }'
+13 numeric(new Tag("label"))
+           ~~~
+@WORK@/invalid.vx:14:7 - error MYL2008: Argument 1 of type 'PrivateTag' is not assignable to parameter 'box' of type '{ item: string }'
+14 named(new PrivateTag("hidden"))
+         ~~~
+@WORK@/invalid.vx:14:7 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'PrivateTag' but expected '{ item: string }'
+14 named(new PrivateTag("hidden"))
+         ~~~
+@WORK@/invalid.vx:15:7 - error MYL2008: Argument 1 of type 'StaticTag' is not assignable to parameter 'box' of type '{ item: string }'
+15 named(new StaticTag())
+         ~~~
+@WORK@/invalid.vx:15:7 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'StaticTag' but expected '{ item: string }'
+15 named(new StaticTag())
+         ~~~
+Compilation failed for @WORK@/invalid.vx

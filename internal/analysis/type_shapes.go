@@ -295,20 +295,23 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 		return true
 	}
-	if strings.HasPrefix(from, "{") && strings.HasPrefix(to, "{") {
-		if left, leftShape := objectShape(from, source); leftShape {
-			if right, rightShape := objectShape(to, target); rightShape {
-				if records == nil {
-					records = make(map[recordComparison]bool)
-				}
-				comparison := recordComparison{typeMember{name: from, scope: source}, typeMember{name: to, scope: target}}
-				if records[comparison] {
-					return true
-				}
-				records[comparison] = true
-				defer delete(records, comparison)
-				return r.assignableObjectFields(left, right, records)
+	if right, known := objectShape(to, target); known {
+		instance := typeMember{name: from, scope: source}
+		left, object := objectShape(from, source)
+		if !object {
+			left, object = instance.classFieldsForAssignment(right)
+		}
+		if object {
+			if records == nil {
+				records = make(map[recordComparison]bool)
 			}
+			comparison := recordComparison{instance, typeMember{name: to, scope: target}}
+			if records[comparison] {
+				return true
+			}
+			records[comparison] = true
+			defer delete(records, comparison)
+			return r.assignableObjectFields(left, right, records)
 		}
 	}
 	if element, readonly, array := r.assignmentArrayType(from, source, false); array {

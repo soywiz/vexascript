@@ -330,6 +330,9 @@ Must be imported before use.
 
 ## Nullable types
 
+- A callback type `() => T | null | undefined` has a nullable return type.
+- Compare a class instance to an anonymous object type using public instance properties and the inherited members' specialized types.
+
 - `User?` and `(User)?` accept a `User` value or `undefined`.
 
 `T?` in a type position means exactly `T | undefined`; it is valid in nested

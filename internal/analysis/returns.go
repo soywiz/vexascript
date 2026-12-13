@@ -56,12 +56,15 @@ func (r *Result) returnValueType(expression syntax.Node, actual string) string {
 }
 
 func checkedReturnType(name string) bool {
-	switch name {
-	case "void", "undefined", "never", "int", "number", "bigint", "long", "string", "boolean":
-		return true
-	default:
-		return false
+	name = unparenthesizedType(strings.TrimSuffix(name, "?"))
+	for _, member := range splitTypeList(name, '|') {
+		switch unparenthesizedType(member) {
+		case "void", "undefined", "null", "never", "int", "number", "bigint", "long", "string", "boolean":
+		default:
+			return false
+		}
 	}
+	return true
 }
 
 func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *syntax.Identifier, local *scope, async, generator, declared bool) {
@@ -103,7 +106,15 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 }
 
 func (contract returnContract) required() bool {
-	return contract.value != "" && contract.value != "void" && contract.value != "undefined"
+	if contract.value == "" || strings.HasSuffix(contract.value, "?") {
+		return false
+	}
+	for _, member := range splitTypeList(contract.value, '|') {
+		if member == "void" || member == "undefined" {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *Result) checkReturn(statement *syntax.Expression, actual string, contract returnContract) {

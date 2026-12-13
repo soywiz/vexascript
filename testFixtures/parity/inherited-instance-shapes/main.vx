@@ -1,0 +1,7 @@
+class Box<T>(val item: T)
+
+class Tag extends Box<string>
+
+fun show(box: { item: string }): string => box.item
+
+console.log(show(new Tag("label")))

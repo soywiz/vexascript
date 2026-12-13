@@ -1,0 +1,15 @@
+class Box<T>(val item: T)
+class Tag extends Box<string>
+
+class PrivateTag(private val item: string)
+
+class StaticTag {
+  static val item: string = "label"
+}
+
+fun numeric(box: { item: number }): number => box.item
+fun named(box: { item: string }): string => box.item
+
+numeric(new Tag("label"))
+named(new PrivateTag("hidden"))
+named(new StaticTag())
