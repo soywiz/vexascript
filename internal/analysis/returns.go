@@ -233,6 +233,24 @@ func loopHasEscapingBranch(body syntax.Node) bool {
 	return escaping
 }
 
+func (r *Result) switchCoversLiteralType(statement *syntax.Switch) bool {
+	cases := make(map[string]bool)
+	for _, branch := range statement.Cases {
+		if literal := r.comparedFlowType(branch.Test); literal != "" {
+			cases[literal] = true
+		}
+	}
+	name := r.Types[statement.Discriminant]
+	if member := r.typeMembers[statement.Discriminant]; member.scope != nil && member.name != "" {
+		name = member.resolvedName(make(map[aliasReference]bool))
+	}
+	if optional, present := strings.CutSuffix(name, "?"); present {
+		name = unparenthesizedType(optional) + " | undefined"
+	}
+	cases["boolean"] = cases["true"] && cases["false"]
+	return !slices.ContainsFunc(splitTypeList(name, '|'), func(value string) bool { return !cases[value] })
+}
+
 func (r *Result) statementExits(node syntax.Node) bool {
 	switch node := node.(type) {
 	case *syntax.Expression:
@@ -274,7 +292,7 @@ func (r *Result) statementExits(node syntax.Node) bool {
 				return false
 			}
 		}
-		return hasFallback
+		return hasFallback || r.switchCoversLiteralType(node)
 	case *syntax.Try:
 		return r.statementExits(node.FinallyBlock) ||
 			r.statementExits(node.TryBlock) && (node.CatchClause == nil || r.statementExits(node.CatchClause.Body))

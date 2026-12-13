@@ -2613,6 +2613,26 @@ export class TypeChecker {
     return result instanceof BuiltinType && result.name === "never";
   };
 
+  private readonly switchCoversLiteralType = (statement: SwitchStatement): boolean => {
+    const discriminant = this.expressionTypes.get(statement.discriminant);
+    if (!discriminant) return false;
+    const type = this.expandTypeAliases(discriminant);
+    const values = type instanceof UnionType ? type.types : [type];
+    const cases: AnalysisType[] = [];
+    for (const branch of statement.cases) {
+      if (branch.test) {
+        cases.push(this.literalArgumentType(branch.test, this.expressionTypes.get(branch.test) ?? UNKNOWN_TYPE));
+      }
+    }
+    const covered = (value: AnalysisType): boolean => cases.some((candidate) => isSameType(candidate, value));
+    return values.length > 0 && values.every((value) => {
+      if (value instanceof BuiltinType && value.name === "boolean") {
+        return covered(literalType("boolean", true)) && covered(literalType("boolean", false));
+      }
+      return (value instanceof LiteralType || isNullishType(value)) && covered(value);
+    });
+  };
+
   private visitIfStatement(statement: IfStatement, scope: Scope, flow: FlowContext): void {
     this.visitExpression(statement.condition, scope);
     const truthyNarrowings = this.conditionNarrowings(statement.condition, scope, true);
@@ -11535,7 +11555,7 @@ export class TypeChecker {
       (inAsync
         ? this.asyncReturnValueIsOptional(returnType, asyncReturnValueType)
         : this.returnValueIsOptional(returnType)) ||
-      statementListAlwaysExits(body.body, this.callDoesNotReturn)
+      statementListAlwaysExits(body.body, this.callDoesNotReturn, this.switchCoversLiteralType)
     ) {
       return;
     }

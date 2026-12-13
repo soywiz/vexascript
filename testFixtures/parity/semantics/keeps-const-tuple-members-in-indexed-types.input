@@ -1,0 +1,12 @@
+const targets = ["compiler", "lsp"] as const
+type Target = (typeof targets)[number]
+
+function render(target: Target): number {
+  switch (target) {
+    case "compiler": return 1
+    case "lsp": return 2
+  }
+}
+
+console.log(targets.join(","), render("lsp"))
+val invalid: Target = "mcp"

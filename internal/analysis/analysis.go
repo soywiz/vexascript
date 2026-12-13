@@ -1350,9 +1350,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 			}
 		} else if asserted == "const" {
-			if object, ok := node.Expression.(*syntax.Object); ok {
-				r.typeMembers[node] = r.inferObjectType(object, s, true)
-			}
+			r.typeMembers[node] = r.inferConstType(node.Expression, s)
 		} else {
 			if !r.skipTypeChecks && valueType != "any" {
 				from := r.expressionType(node.Expression, s).comparisonType()

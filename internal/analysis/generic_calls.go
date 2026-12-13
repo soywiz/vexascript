@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -304,11 +305,7 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 		}
 		member := r.inferenceType(field.Value, caller)
 		if preserveLiterals {
-			if object, nested := field.Value.(*syntax.Object); nested {
-				member = r.inferObjectType(object, caller, true)
-			} else {
-				member.name = argumentLiteralName(field.Value, member.name)
-			}
+			member = r.inferConstType(field.Value, caller)
 		}
 		if member.name == "" {
 			member = typeMember{name: "any", scope: caller}
@@ -320,6 +317,36 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
 	}
 	return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
+}
+
+func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMember {
+	switch node := expression.(type) {
+	case *syntax.Object:
+		return r.inferObjectType(node, caller, true)
+	case *syntax.Array:
+		parts := make([]string, 0, len(node.Elements))
+		for _, element := range node.Elements {
+			if spread, ok := element.(*syntax.Spread); ok {
+				source := r.inferenceType(spread.Argument, caller).resolvedName(make(map[aliasReference]bool))
+				if items, tuple := tupleElements(source); tuple {
+					parts = append(parts, items...)
+					continue
+				}
+				parts = append(parts, "..."+r.arraySpreadElement(spread, caller)+"[]")
+				continue
+			}
+			parts = append(parts, r.inferConstType(element, caller).resolvedName(make(map[aliasReference]bool)))
+		}
+		return typeMember{name: "readonly [" + strings.Join(parts, ", ") + "]", scope: caller}
+	default:
+		member := r.inferenceType(expression, caller)
+		if value, numeric := numberLiteralValue(expression); numeric {
+			member.name = strconv.FormatFloat(value, 'f', -1, 64)
+		} else {
+			member.name = argumentLiteralName(expression, member.name)
+		}
+		return member
+	}
 }
 
 func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *scope) {
