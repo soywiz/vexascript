@@ -1,9 +1,14 @@
 package syntax
 
-func (p *parser) extensionPropertyAccessors(name, annotation *Identifier) []*Method {
+import "github.com/soywiz/vexascript/internal/lexer"
+
+func (p *parser) propertyAccessors(name, annotation *Identifier, context string) []*Method {
 	p.expect("{")
 	var accessors []*Method
-	for !p.take("}") {
+	for !p.is("}") {
+		if p.peek().Kind == lexer.EndOfFile {
+			p.fail("Expected '}' to close " + context)
+		}
 		if p.take(";") {
 			continue
 		}
@@ -16,19 +21,23 @@ func (p *parser) extensionPropertyAccessors(name, annotation *Identifier) []*Met
 				Name: name, Parameters: []*Parameter{}, ReturnType: annotation, Body: body, Accessor: "get"})
 		case "set":
 			p.advance()
-			parameter := p.extensionSetterParameter(annotation)
+			parameter := p.setterParameter(annotation)
 			body := p.block()
 			accessors = append(accessors, &Method{Base: p.location(ClassMethodMember, keyword.Range.Start),
 				Name: name, Parameters: []*Parameter{parameter}, Body: body, Accessor: "set"})
 		default:
-			p.fail("Expected 'get' or 'set' inside extension property accessor block")
+			p.fail("Expected 'get' or 'set' inside " + context)
 		}
 		p.endStatement()
 	}
+	if len(accessors) == 0 {
+		p.fail("Accessor block must contain at least one 'get' or 'set'")
+	}
+	p.advance()
 	return accessors
 }
 
-func (p *parser) extensionSetterParameter(annotation *Identifier) *Parameter {
+func (p *parser) setterParameter(annotation *Identifier) *Parameter {
 	if p.take("(") {
 		name := p.identifier()
 		if explicit := p.annotation(); explicit != nil {

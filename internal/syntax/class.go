@@ -213,7 +213,7 @@ func (p *parser) classStatement(declared bool) *Class {
 				p.endStatement()
 				continue
 			}
-			class.Members = append(class.Members, p.classMember(declared))
+			class.Members = append(class.Members, p.classMembers(declared)...)
 		}
 	} else if p.typeScript && class.PrimaryParameters == nil {
 		p.fail("Expected class body")
@@ -277,9 +277,19 @@ func (p *parser) primaryParameters() []*PrimaryParameter {
 	return parameters
 }
 
-func (p *parser) classMember(declared bool) Node {
+func (p *parser) classMembers(declared bool) []Node {
 	if p.is("@") {
-		return p.annotated(func() Node { return p.classMember(declared) })
+		annotationStart := p.position()
+		annotations := p.annotationApplications()
+		members := p.classMembers(declared)
+		for index, member := range members {
+			start := member.Location().Start
+			if index == 0 {
+				start = annotationStart
+			}
+			members[index] = p.applyAnnotations(member, annotations, start)
+		}
+		return members
 	}
 	comments := p.peek().LeadingComments
 	start := p.position()
@@ -339,17 +349,32 @@ func (p *parser) classMember(declared bool) Node {
 		if signatureOnly || declared || modifiers.abstract {
 			p.endStatement()
 		}
-		return method
+		return []Node{method}
 	}
 	definite := !optional && p.take("!")
 	annotation := p.annotation()
 	if p.is("=>") {
 		body := p.callableBody()
-		return &Method{
+		return []Node{&Method{
 			Base: p.location(ClassMethodMember, start), Name: name, Parameters: []*Parameter{}, ReturnType: annotation,
 			Body: body, Accessor: "get", Override: modifiers.override, AccessModifier: modifiers.access,
 			Static: modifiers.static, Abstract: modifiers.abstract,
+		}}
+	}
+	if p.is("{") {
+		accessors := p.propertyAccessors(name, annotation, "accessor block")
+		getters := make([]Node, 0, len(accessors))
+		setters := make([]Node, 0, len(accessors))
+		for _, method := range accessors {
+			method.Override, method.AccessModifier = modifiers.override, modifiers.access
+			method.Readonly, method.Static, method.Abstract = modifiers.readonly, modifiers.static, modifiers.abstract
+			if method.Accessor == "get" {
+				getters = append(getters, method)
+			} else {
+				setters = append(setters, method)
+			}
 		}
+		return append(getters, setters...)
 	}
 	var value Node
 	if p.take("=") {
@@ -363,7 +388,7 @@ func (p *parser) classMember(declared bool) Node {
 		Abstract: modifiers.abstract, Declared: modifiers.declared,
 	}
 	p.endStatement()
-	return field
+	return []Node{field}
 }
 
 func (p *parser) newExpression(start lexer.Position) *New {

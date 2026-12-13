@@ -323,6 +323,9 @@
     {"source": "workspace-diagnostics/definition.vx", "destination": "definition.vx"}
   ]},
   {"name": "lsp-document-feature-corpus", "args": ["lsp", "--stdio"], "input": "lsp-document-feature-corpus.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-document-and-workspace-symbols", "args": ["lsp", "--stdio"], "input": "lsp-document-and-workspace-symbols.input", "protocol": "lsp", "setup": [
+    {"source": "document-and-workspace-symbols/workspace", "destination": "."}
+  ]},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-code-actions", "args": ["lsp", "--stdio"], "input": "lsp-code-actions.input", "protocol": "lsp", "setup": [], "capabilities": ["codeActionProvider"]},
   {"name": "lsp-nullable-actions", "args": ["lsp", "--stdio"], "input": "lsp-nullable-actions.input", "protocol": "lsp", "setup": []},
@@ -927,6 +930,15 @@
   {"name": "constructor-arguments-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "constructor-arguments/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "compound-class-accessors-ast", "args": ["ast", "run.vx"], "setup": [
+    {"source": "document-and-workspace-symbols/run.vx", "destination": "run.vx"}
+  ]},
+  {"name": "compound-class-accessors-bundle", "args": ["bundle", "run.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "compound-class-accessors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "compound-class-accessors-bundle.run.expected"}, "setup": [
+    {"source": "document-and-workspace-symbols/run.vx", "destination": "run.vx"}
+  ]},
+  {"name": "compound-class-accessors-invalid", "args": ["ast", "invalid.vx"], "exitCode": 1, "setup": [
+    {"source": "document-and-workspace-symbols/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "extension-accessors-ast", "args": ["ast", "main.vx"], "setup": [
     {"source": "extension-accessors/main.vx", "destination": "main.vx"}
   ]},

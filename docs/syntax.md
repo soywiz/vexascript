@@ -1114,7 +1114,7 @@ class Box<T extends Entity> extends Base<T> {
 
 Class bodies support TypeScript-style property accessors. Getter accessors must not declare parameters, and setter accessors must declare exactly one parameter. Accessor type annotations participate in member type analysis as property types. When a getter and setter intentionally use different types, reading the property uses the getter return type while direct assignment is checked against the setter parameter type. This also applies to imported TypeScript declarations such as a readable `ObservablePoint` whose setter accepts the wider `PointData` shape. Getters also support a shorthand form that omits `get` and the empty parameter list when the body is a single returned expression.
 
-VexaScript also supports a compound accessor block where the property name is written once and `get`/`set` sub-blocks are nested inside `{ }`. The setter parameter defaults to the implicit name `newValue` typed to the declared property type; it can be overridden by writing `set(name)` or `set(name: Type)`. Either `get`/`set` order is accepted.
+VexaScript also supports a compound accessor block where the property name is written once and `get`/`set` sub-blocks are nested inside `{ }`. The setter parameter defaults to the implicit name `newValue` typed to the declared property type; it can be overridden by writing `set(name)` or `set(name: Type)`. Either `get`/`set` order is accepted. A block must declare at least one accessor. A getter may use `get => expression`, with a line break before a following setter.
 
 Example:
 

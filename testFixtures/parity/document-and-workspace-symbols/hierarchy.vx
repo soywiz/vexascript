@@ -1,0 +1,13 @@
+class Point(val x: int, val y: int) {
+  move(dx: int, dy: int) {
+    return dx + dy
+  }
+  get label(): string {
+    return "point"
+  }
+}
+interface Drawable {}
+type PointTuple = string
+fun demo() {}
+let a = 1
+let b = 2, c = 3

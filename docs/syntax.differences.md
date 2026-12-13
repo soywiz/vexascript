@@ -515,7 +515,7 @@ class Counter {
 }
 ```
 
-The form lowers through the shared JavaScript property-accessor path.
+Both VexaScript implementations emit the matching JavaScript accessors. The editor uses the property name as the selection range for each accessor.
 
 As in TypeScript, paired accessors may expose asymmetric types. A property read
 uses the getter return type, while a direct write uses the setter parameter

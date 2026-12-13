@@ -1,0 +1,4 @@
+class MyPoint
+interface PointLike {}
+type PointName = string
+fun buildPoint() {}

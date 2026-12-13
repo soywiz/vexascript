@@ -1,0 +1,292 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Demo"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "_x"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "initializer": {
+            "kind": 0,
+            "value": 0,
+            "explicitInt": true
+          },
+          "accessModifier": "private"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "x"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "int"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 8,
+                  "name": "_x"
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "x"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "newValue"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "_x"
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "newValue"
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "set"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "label"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "int"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 8,
+                  "name": "_x"
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "label"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "next"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "_x"
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "next"
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "set"
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "demo"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "Demo"
+        },
+        "args": []
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "demo"
+          },
+          "property": {
+            "kind": 8,
+            "name": "x"
+          },
+          "computed": false
+        },
+        "right": {
+          "kind": 0,
+          "value": 3,
+          "explicitInt": true
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "demo"
+            },
+            "property": {
+              "kind": 8,
+              "name": "label"
+            },
+            "computed": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "demo"
+          },
+          "property": {
+            "kind": 8,
+            "name": "label"
+          },
+          "computed": false
+        },
+        "right": {
+          "kind": 0,
+          "value": 7,
+          "explicitInt": true
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "demo"
+            },
+            "property": {
+              "kind": 8,
+              "name": "x"
+            },
+            "computed": false
+          }
+        ]
+      }
+    }
+  ]
+}

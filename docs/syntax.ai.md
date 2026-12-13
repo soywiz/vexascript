@@ -270,7 +270,7 @@ class Rect(const w: number, const h: number) {
 ```
 
 Annotations can precede class fields, accessors, and methods as well as top-level
-declarations. Compound accessors write the property once:
+declarations. A compound accessor block has at least one `get` or `set`. Write the property name once and use a newline between an expression getter and the next accessor:
 
 ```vexa
 class Counter {

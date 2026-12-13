@@ -203,7 +203,14 @@ func (d *Document) Symbols() []DocumentSymbol {
 					if m.Accessor != "" {
 						kind = 7
 					}
-					children = append(children, DocumentSymbol{m.Name.Name, kind, LSPRange(m), LSPRange(m.Name), nil})
+					span, selection := LSPRange(m), LSPRange(m.Name)
+					if compare(selection.Start, span.Start) < 0 {
+						span.Start = selection.Start
+					}
+					if compare(selection.End, span.End) > 0 {
+						span.End = selection.End
+					}
+					children = append(children, DocumentSymbol{m.Name.Name, kind, span, selection, nil})
 				}
 			}
 			symbols = append(symbols, DocumentSymbol{n.Name.Name, 5, LSPRange(n), LSPRange(n.Name), &children})
