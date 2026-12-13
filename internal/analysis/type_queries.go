@@ -502,7 +502,7 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		if typeIdentifier(variable) {
 			matches, known := true, true
 			if constrained {
-				matches, known = s.extendsType(source, s.resolveAlias(bound, seen), seen, make(map[typeComparison]bool))
+				matches, known = s.extendsType(source, s.conditionalConstraint(bound, seen), seen, make(map[typeComparison]bool))
 			}
 			if !known {
 				return s.substituteArguments(name, seen), true
@@ -518,14 +518,23 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 	if bindings := conditionalInference(source.resolvedName(seen), constraint); len(bindings) > 0 {
 		return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
 	}
-	constraint = s.resolveAlias(constraint, seen)
-	if matches, known := s.extendsType(source, constraint, seen, make(map[typeComparison]bool)); known {
+	if matches, known := s.extendsType(source, s.conditionalConstraint(constraint, seen), seen, make(map[typeComparison]bool)); known {
 		if matches {
 			return s.resolveAlias(positive, seen), true
 		}
 		return s.resolveAlias(negative, seen), true
 	}
 	return s.substituteArguments(name, seen), true
+}
+
+func (s *scope) conditionalConstraint(name string, seen map[aliasReference]bool) string {
+	resolved := s.resolveAlias(name, seen)
+	if resolved == "object" && name != "object" {
+		if shape, known := (typeMember{name: name, scope: s}).record(seen); known {
+			return (typeMember{shape: shape, scope: s}).resolvedName(seen)
+		}
+	}
+	return resolved
 }
 
 // conditionalInference extracts simple bindings from named wrappers and unconstrained function signatures.

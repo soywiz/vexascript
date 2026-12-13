@@ -77,7 +77,7 @@ func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
 	return receiver, !strings.HasPrefix(inner, ")")
 }
 
-func (r *Result) call(node *syntax.Call, s *scope) string {
+func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	r.Calls = append(r.Calls, node)
 	if node.DynamicImport() {
 		for _, argument := range node.Args {
@@ -151,7 +151,7 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 		if selected, found := r.resolveOverload(r.Bindings[callee], node.Args); found {
 			r.OverloadedCalls[node] = selected
 			if signature := genericSignatureOf(selected.Function); len(signature.typeParameters) > 0 {
-				if result, specialized := r.typedCallResult(node, signature, s, s); specialized {
+				if result, specialized := r.typedCallResult(node, signature, s, s, expected); specialized {
 					return result
 				}
 			}
@@ -159,7 +159,7 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 		}
 	}
 	signature, origin := r.callSignature(node.Callee, s)
-	if result, specialized := r.typedCallResult(node, signature, origin, s); specialized {
+	if result, specialized := r.typedCallResult(node, signature, origin, s, expected); specialized {
 		return result
 	}
 	return valueType

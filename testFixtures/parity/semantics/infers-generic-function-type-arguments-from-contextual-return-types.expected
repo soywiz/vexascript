@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Not all code paths return a value",
+    "line": 2,
+    "column": 4
+  },
+  {
+    "message": "Type 'number' is not assignable to type 'string'",
+    "line": 6,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'make ... )' is 'number' but expected 'string'",
+    "line": 6,
+    "column": 26
+  },
+  {
+    "message": "Type 'string[]' is not assignable to type 'int[]'",
+    "line": 7,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'empty ... )' is 'string[]' but expected 'int[]'",
+    "line": 7,
+    "column": 22
+  }
+]

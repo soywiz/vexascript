@@ -139,10 +139,9 @@ func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, 
 	if member := r.typeMembers[expression]; member.shape != nil {
 		if shape, known := closedAssignmentShape(target); known {
 			if !r.assignableObjectFields(member.shape, shape, nil) {
-				if len(splitTypeList(target.name, '&')) > 1 {
-					expected = target.name
-				} else {
-					expected = structuralAssignmentDiagnostic(target.comparisonType())
+				expected = target.name
+				if compared := target.comparisonType(); strings.HasPrefix(compared.name, "{") {
+					expected = structuralAssignmentDiagnostic(compared)
 				}
 				r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(member), expected)
 			}

@@ -734,6 +734,10 @@ func (r *Result) expression(node syntax.Node, s *scope) string {
 }
 
 func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise bool) string {
+	return r.expressionInContext(node, s, preservePromise, typeMember{})
+}
+
+func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise bool, expected typeMember) string {
 	valueType := "any"
 	switch node := node.(type) {
 	case nil:
@@ -797,9 +801,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
 	case *syntax.FunctionValue:
-		r.functionValueBody(node, s, callableContext{})
+		r.functionValueBody(node, s, callableContextFor(expected))
 	case *syntax.Arrow:
-		r.arrowBody(node, s, callableContext{})
+		r.arrowBody(node, s, callableContextFor(expected))
 	case *syntax.Binary:
 		if r.scopedBindings != nil {
 			switch node.Operator {
@@ -822,7 +826,11 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		if node.Operator == "&&" || node.Operator == "||" {
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
 		}
-		right := r.expression(node.Right, rightScope)
+		var target typeMember
+		if assignment && node.Operator == "=" {
+			target = r.expressionType(node.Left, s)
+		}
+		right := r.expressionInContext(node.Right, rightScope, false, target)
 		missingSetter := false
 		if member, ok := node.Left.(*syntax.Member); ok && member.Computed && !member.Optional && node.Operator == "=" {
 			receiver := r.TextualType(member.Object)
@@ -921,7 +929,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.NamedArgument:
 		valueType = r.expression(node.Value, s)
 	case *syntax.Call:
-		valueType = r.call(node, s)
+		valueType = r.call(node, s, expected)
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
 		r.checkAbstractConstruction(node.Callee)
@@ -1085,7 +1093,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		r.expression(node.Value, s)
 	case *syntax.Object:
 		for _, property := range node.Properties {
-			r.expression(property, s)
+			var field typeMember
+			if entry, ok := property.(*syntax.ObjectEntry); ok && !entry.Computed && expected.scope != nil {
+				if name := objectPropertyName(entry.Key); name != "" {
+					field, _ = expected.at(name, make(map[aliasReference]bool))
+				}
+			}
+			r.expressionInContext(property, s, false, field)
 		}
 		valueType = "object"
 		if shape := r.inferenceType(node, s); shape.scope != nil {
@@ -1095,7 +1109,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		if node.Computed {
 			r.expression(node.Key, s)
 		}
-		valueType = r.expression(node.Value, s)
+		valueType = r.expressionInContext(node.Value, s, false, expected)
 	case *syntax.ObjectSpread:
 		valueType = r.expression(node.Argument, s)
 		switch primitiveType(valueType) {
@@ -1162,9 +1176,10 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		r.checkControlBranch(node, s.control)
 		valueType = "never"
 	case *syntax.Array:
+		expected = expected.comparisonType()
 		var elementType string
 		for i, child := range node.Elements {
-			childType := r.expression(child, s)
+			childType := r.expressionInContext(child, s, false, expectedArrayElement(expected, i))
 			if i == 0 {
 				elementType = childType
 			} else if childType != elementType {

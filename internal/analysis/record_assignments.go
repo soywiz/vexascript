@@ -95,7 +95,13 @@ func (r *Result) assignableToRecord(source, targetMember typeMember, target reco
 }
 
 func (r *Result) recordValueAssignable(source, target typeMember, records map[recordComparison]bool) bool {
-	source, target = source.comparisonType(), target.comparisonType()
+	source = source.comparisonType()
+	if source.shape != nil {
+		if structural, known := closedAssignmentShape(target); known {
+			return r.assignableObjectFields(source.shape, structural, records)
+		}
+	}
+	target = target.comparisonType()
 	if source.shape != nil {
 		if record, known := recordTypeOf(target); known {
 			return r.assignableToRecord(source, target, record, records)
@@ -108,14 +114,14 @@ func (r *Result) recordValueAssignable(source, target typeMember, records map[re
 			}
 			return false
 		}
-		if structural, known := closedAssignmentShape(target); known {
-			return r.assignableObjectFields(source.shape, structural, records)
-		}
 	}
 	return r.expressionAssignableGuarded(nil, source.name, target.name, source.scope, target.scope, records)
 }
 
 func closedAssignmentShape(target typeMember) (*typeShape, bool) {
+	if declaration, origin := resolveInterfaceContract(target.name, target.scope); declaration != nil && origin.global {
+		return target.record(make(map[aliasReference]bool))
+	}
 	if len(splitTypeList(target.name, '&')) > 1 {
 		return target.record(make(map[aliasReference]bool))
 	}

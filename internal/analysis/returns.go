@@ -47,7 +47,8 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 		if async {
 			value = awaitedType(result)
 		}
-		if checkedReturnType(value) {
+		_, _, array := arrayType(value)
+		if checkedReturnType(value) || array {
 			local.returns = returnContract{declared: result, value: value, async: async}
 		}
 	}

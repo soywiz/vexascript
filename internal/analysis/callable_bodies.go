@@ -12,24 +12,22 @@ type callableContext struct {
 }
 
 func (r *Result) variableInitializer(node syntax.Node, annotation *syntax.Identifier, origin *scope) string {
-	switch node.(type) {
-	case *syntax.Arrow, *syntax.FunctionValue:
-		if annotation != nil {
-			parameters, result, callable := functionTypeParts(origin.resolveType(annotation.Name))
-			if callable {
-				context := callableContext{parameters, result}
-				switch expression := node.(type) {
-				case *syntax.Arrow:
-					r.arrowBody(expression, origin, context)
-				case *syntax.FunctionValue:
-					r.functionValueBody(expression, origin, context)
-				}
-				r.Types[node] = "any"
-				return "any"
-			}
-		}
+	var expected typeMember
+	if annotation != nil {
+		expected = typeMember{name: annotation.Name, scope: origin}
 	}
-	return r.expression(node, origin)
+	return r.expressionInContext(node, origin, false, expected)
+}
+
+func callableContextFor(expected typeMember) callableContext {
+	if expected.scope == nil {
+		return callableContext{}
+	}
+	if expected.method != nil {
+		expected.name = fieldContractMember(typeField{member: expected}).label()
+	}
+	parameters, result, _ := functionTypeParts(expected.scope.resolveType(expected.name))
+	return callableContext{parameters, result}
 }
 
 func (context callableContext) bindParameters(r *Result, local *scope, parameters []*syntax.Parameter) {

@@ -1,0 +1,22 @@
+interface Box { value: string }
+fun make<T>(): T {
+  return "ready" as any
+}
+fun empty<T>(): T[] {
+  return []
+}
+fun first<T>(values: ReadonlySet<T>): T | undefined {
+  for (value of values) {
+    return value
+  }
+  return undefined
+}
+val direct: string = make()
+val array: string[] = [make()]
+val boxed: Box = { value: make() }
+val numbers: int[] = empty()
+let assigned: string
+assigned = make()
+val values = new Set<string>([direct])
+val picked: string | undefined = first(values)
+console.log(direct, array[0], boxed.value, numbers.length, assigned, picked)

@@ -1,0 +1,22 @@
+@WORK@/invalid.vx:3:5 - error MYL2013: Not all code paths return a value
+3 fun empty<T>(): T[] {}
+      ~~~~~
+@WORK@/invalid.vx:4:5 - error MYL2002: Type 'number' is not assignable to type 'string'
+4 val badDirect: string = make<number>()
+      ~~~~~~~~~
+@WORK@/invalid.vx:4:25 - error MYL2000: Nested type mismatch: expression 'make ... )' is 'number' but expected 'string'
+4 val badDirect: string = make<number>()
+                          ~~~~
+@WORK@/invalid.vx:5:5 - error MYL2002: Type 'string[]' is not assignable to type 'int[]'
+5 val badArray: int[] = empty<string>()
+      ~~~~~~~~
+@WORK@/invalid.vx:5:23 - error MYL2000: Nested type mismatch: expression 'empty ... )' is 'string[]' but expected 'int[]'
+5 val badArray: int[] = empty<string>()
+                        ~~~~~
+@WORK@/invalid.vx:6:5 - error MYL2002: Type '{ value: number }' is not assignable to type 'Box'
+6 val badBox: Box = { value: make<number>() }
+      ~~~~~~
+@WORK@/invalid.vx:6:19 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ value: number }' but expected 'Box'
+6 val badBox: Box = { value: make<number>() }
+                    ~
+Compilation failed for @WORK@/invalid.vx

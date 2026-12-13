@@ -30,7 +30,7 @@ func genericSignatureOf(node syntax.Node) genericSignature {
 	return genericSignature{}
 }
 
-func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, origin, caller *scope) (string, bool) {
+func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, origin, caller *scope, expected typeMember) (string, bool) {
 	if signature.returnType == nil {
 		return "", false
 	}
@@ -56,6 +56,9 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 			}
 			inferCallArgument(expected, r.inferenceType(arg, caller), arguments)
 		}
+	}
+	if len(arguments) > 0 && expected.scope != nil {
+		inferCallArgument(signature.returnType.Name, expected.comparisonType(), arguments)
 	}
 	for _, parameter := range signature.typeParameters {
 		name := parameter.Name.Name
@@ -112,13 +115,48 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 	}
 	base, nested, generic := strings.Cut(pattern, "<")
 	actualBase, actual, actualGeneric := strings.Cut(value.name, "<")
-	if generic && actualGeneric && base == actualBase && strings.HasSuffix(nested, ">") && strings.HasSuffix(actual, ">") {
+	if generic && actualGeneric && (base == actualBase || readonlyCollectionMatches(base, actualBase, value.scope)) && strings.HasSuffix(nested, ">") && strings.HasSuffix(actual, ">") {
 		expected := splitTypeList(strings.TrimSuffix(nested, ">"), ',')
 		provided := splitTypeList(strings.TrimSuffix(actual, ">"), ',')
 		for i := 0; i < min(len(expected), len(provided)); i++ {
 			inferCallArgument(expected[i], typeMember{name: provided[i], scope: value.scope}, arguments)
 		}
 	}
+}
+
+func readonlyCollectionMatches(expected, actual string, origin *scope) bool {
+	if (actual == "Set" || actual == "Map") && expected == "Readonly"+actual {
+		declared, _ := origin.classType(actual)
+		return declared == nil
+	}
+	return false
+}
+
+func expectedArrayElement(expected typeMember, index int) typeMember {
+	if expected.scope == nil {
+		return typeMember{}
+	}
+	element, _, array := arrayType(expected.name)
+	if array {
+		return typeMember{name: element, scope: expected.scope}
+	}
+	if elements, tuple := tupleElements(expected.name); tuple && index < len(elements) {
+		return typeMember{name: elements[index], scope: expected.scope}
+	}
+	return typeMember{}
+}
+
+func objectPropertyName(key syntax.Node) string {
+	switch name := key.(type) {
+	case *syntax.Identifier:
+		return name.Name
+	case *syntax.Literal:
+		if text, ok := name.Value.(lexer.Text); ok {
+			quoted, _ := text.MarshalJSON()
+			return string(quoted)
+		}
+	}
+	return ""
 }
 
 func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
@@ -147,16 +185,7 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 			if !ok || field.Computed {
 				return r.expressionType(argument, caller)
 			}
-			var key string
-			switch name := field.Key.(type) {
-			case *syntax.Identifier:
-				key = name.Name
-			case *syntax.Literal:
-				if text, ok := name.Value.(lexer.Text); ok {
-					quoted, _ := text.MarshalJSON()
-					key = string(quoted)
-				}
-			}
+			key := objectPropertyName(field.Key)
 			if key == "" {
 				return r.expressionType(argument, caller)
 			}

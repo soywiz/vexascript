@@ -237,19 +237,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("infers generic function type arguments from contextual return types", () => {
-    const source = dedent`
-      fun make<T>(): T {
-      }
-      fun empty<T>(): T[] {
-      }
-      let text: string = make()
-      let numbers: int[] = empty()
-      let badExplicit: string = make<number>()
-      let badArray: int[] = empty<string>()
-      let assigned: string
-      assigned = make()
-    `;
+  it("infers generic function type arguments from contextual return types", async () => {
+    const source = await readSemanticFixtureSource("infers-generic-function-type-arguments-from-contextual-return-types");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -314,18 +303,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("uses array and object literal context for nested generic call return inference", () => {
-    const source = dedent`
-      interface Box {
-        value: string
-      }
-      fun make<T>(): T {
-      }
-      let values: string[] = [make()]
-      let boxed: Box = { value: make() }
-      let badValues: int[] = [make<string>()]
-      let badBox: Box = { value: make<number>() }
-    `;
+  it("uses array and object literal context for nested generic call return inference", async () => {
+    const source = await readSemanticFixtureSource("uses-array-and-object-literal-context-for-nested-generic-call-return-inference");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1826,12 +1805,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("infers through mutable and readonly collection interfaces without constructor recursion", () => {
-    const source = dedent`
-      declare function first<T>(values: ReadonlySet<T>): T | undefined
-      const values = new Set<string>()
-      const result: string | undefined = first(values)
-    `;
+  it("infers through mutable and readonly collection interfaces without constructor recursion", async () => {
+    const source = await readSemanticFixtureSource("infers-through-mutable-and-readonly-collection-interfaces-without-constructor-recursion");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
