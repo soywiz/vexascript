@@ -1,0 +1,10 @@
+@WORK@/optional-invalid.vx:9:42 - error MYL2004: Property 'firstChild2' does not exist on type 'NodeLike | null | undefined'
+9 root.querySelector(".demo")?.firstChild?.firstChild2?.test?.lol
+                                           ~~~~~~~~~~~
+@WORK@/optional-invalid.vx:9:55 - error MYL2004: Property 'test' does not exist on type 'unknown'
+9 root.querySelector(".demo")?.firstChild?.firstChild2?.test?.lol
+                                                        ~~~~
+@WORK@/optional-invalid.vx:9:61 - error MYL2004: Property 'lol' does not exist on type 'unknown'
+9 root.querySelector(".demo")?.firstChild?.firstChild2?.test?.lol
+                                                              ~~~
+Compilation failed for @WORK@/optional-invalid.vx

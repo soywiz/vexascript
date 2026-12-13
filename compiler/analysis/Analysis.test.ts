@@ -2264,7 +2264,7 @@ let bad = "Ada" satisfies number
       "Invalid assignment target: left side must be an identifier or member access"
     );
 
-    const validSource = "let a = 1\na.b[10].c = 20\n";
+    const validSource = await readSemanticFixtureSource("reports-unknown-members-in-indexed-assignment-targets");
     const validAst = parseFile(tokenizeReader(validSource));
     const validAnalysis = new Analysis(validAst);
     const validMessages = validAnalysis.getIssues().map((issue) => issue.message);

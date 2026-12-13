@@ -47,6 +47,7 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 		}
 		arguments[parameter.Name.Name] = argument
 	}
+	indexedReceiver, projected := indexedType(signature.returnType.Name)
 	for i, arg := range call.Args {
 		parameter := callParameter(signature.parameters, arg, i)
 		if parameter != nil && parameter.TypeAnnotation != nil {
@@ -54,7 +55,16 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 			if parameter.Rest {
 				expected = strings.TrimSuffix(expected, "[]")
 			}
-			inferCallArgument(expected, r.inferenceType(arg, caller), arguments)
+			actual := r.inferenceType(arg, caller)
+			if len(projected) > 0 && indexedReceiver == expected {
+				for _, typeParameter := range signature.typeParameters {
+					if typeParameter.Name.Name == expected && typeParameter.Constraint != nil {
+						actual = r.constrainedArrayArgument(arg, typeParameter.Constraint.Name, actual, origin, caller)
+						break
+					}
+				}
+			}
+			inferCallArgument(expected, actual, arguments)
 		}
 	}
 	if len(arguments) > 0 && expected.scope != nil {
@@ -80,6 +90,34 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 	}
 	r.typeMembers[call] = typeMember{name: target, scope: origin}
 	return result, true
+}
+
+func (r *Result) constrainedArrayArgument(argument syntax.Node, constraint string, fallback typeMember, origin, caller *scope) typeMember {
+	if named, ok := argument.(*syntax.NamedArgument); ok {
+		argument = named.Value
+	}
+	array, literal := argument.(*syntax.Array)
+	if !literal {
+		return fallback
+	}
+	resolved := origin.resolveType(constraint)
+	_, readonly, homogeneous := arrayType(resolved)
+	_, tuple := tupleElements(resolved)
+	if !tuple && (!homogeneous || !readonly) {
+		return fallback
+	}
+	elements := make([]string, len(array.Elements))
+	for i, element := range array.Elements {
+		if _, spread := element.(*syntax.Spread); spread {
+			return fallback
+		}
+		value := r.inferenceType(element, caller).name
+		if value == "" {
+			value = "any"
+		}
+		elements[i] = value
+	}
+	return typeMember{name: "[" + strings.Join(elements, ", ") + "]", scope: caller}
 }
 
 func callParameter(parameters []*syntax.Parameter, argument syntax.Node, index int) *syntax.Parameter {

@@ -225,6 +225,11 @@ func (shape *typeShape) at(index string) (typeMember, bool) {
 	if field, found := shape.field(index); found {
 		return field.readType(), true
 	}
+	if _, err := strconv.Unquote(index); index == "string" || err == nil {
+		if field, found := shape.field("[string]"); found {
+			return field.readType(), true
+		}
+	}
 	return typeMember{}, false
 }
 
@@ -358,11 +363,22 @@ func (member typeMember) indexedBy(index string, seen map[aliasReference]bool, m
 
 func indexedMember(source, index string) (string, bool) {
 	if element, _, array := arrayType(source); array {
+		if index == `"length"` {
+			return "number", true
+		}
 		if _, err := strconv.Atoi(index); index == "number" || err == nil {
 			return element, true
 		}
 	}
 	if elements, tuple := tupleElements(source); tuple {
+		if index == `"length"` {
+			for _, element := range elements {
+				if strings.HasPrefix(element, "...") {
+					return "number", true
+				}
+			}
+			return strconv.Itoa(len(elements)), true
+		}
 		if index == "number" && len(elements) > 0 {
 			for i, element := range elements {
 				if rest, variadic := strings.CutPrefix(element, "..."); variadic {

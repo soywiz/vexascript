@@ -250,7 +250,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		}
 	}
 	if target, keys := strings.CutPrefix(name, "keyof "); keys {
-		if shape, found := (typeMember{name: target, scope: s}).record(seen); found {
+		if shape, found := (typeMember{name: target, scope: s}).recordShape(seen, true); found {
 			return shape.keys()
 		}
 		return name

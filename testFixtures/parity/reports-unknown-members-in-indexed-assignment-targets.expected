@@ -1,0 +1,7 @@
+@WORK@/indexed-invalid.vx:2:3 - error MYL2004: Property 'b' does not exist on type 'number'
+2 a.b[10].c = 20
+    ~
+@WORK@/indexed-invalid.vx:2:9 - error MYL2004: Property 'c' does not exist on type 'unknown'
+2 a.b[10].c = 20
+          ~
+Compilation failed for @WORK@/indexed-invalid.vx

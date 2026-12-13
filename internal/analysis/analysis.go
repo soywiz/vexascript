@@ -991,6 +991,8 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 				if element, _, array := arrayType(of); array {
 					valueType = element
+				} else if of == "unknown" {
+					valueType = "unknown"
 				}
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
@@ -1016,7 +1018,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			} else if member, known := r.namespaceValue(node.Object, name); known {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
-			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node)); found {
+			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node) || node.NonNullAsserted || nullishUnion(of)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
@@ -1026,8 +1028,8 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 			} else if enumType := r.enumMemberType(of, name); enumType != "" {
 				valueType = enumType
-			} else {
-				r.checkMissingMember(node, name, of, s)
+			} else if r.checkMissingMember(node, name, of, s) {
+				valueType = "unknown"
 			}
 		}
 		if node.Optional || optionalReceiver(node.Object) && nullishUnion(of) {

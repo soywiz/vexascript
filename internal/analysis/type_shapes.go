@@ -279,6 +279,9 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 		return false
 	}
+	if primitive, literal := literalPrimitive(from); literal && assignable(primitive, to) {
+		return true
+	}
 	if parts := splitTypeList(to, '&'); len(parts) > 1 {
 		for _, part := range parts {
 			if !r.expressionAssignableGuarded(expression, from, part, source, target, records) {

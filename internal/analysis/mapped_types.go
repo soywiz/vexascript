@@ -18,7 +18,11 @@ func unparenthesizedType(name string) string {
 func (shape *typeShape) keys() string {
 	keys := make([]string, len(shape.fields))
 	for i, field := range shape.fields {
-		keys[i] = strconv.Quote(propertyKey(field.name))
+		if field.name == "[string]" {
+			keys[i] = "string"
+		} else {
+			keys[i] = strconv.Quote(propertyKey(field.name))
+		}
 	}
 	if len(keys) == 0 {
 		return "never"
@@ -28,17 +32,21 @@ func (shape *typeShape) keys() string {
 }
 
 func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool) {
+	return member.recordShape(seen, false)
+}
+
+func (member typeMember) recordShape(seen map[aliasReference]bool, includeStringIndex bool) (*typeShape, bool) {
 	if member.shape != nil {
 		return member.shape, true
 	}
 	member.name = unparenthesizedType(member.name)
 	if argument := member.scope.scopedArgument(member.name, seen); argument != member {
-		return argument.record(seen)
+		return argument.recordShape(seen, includeStringIndex)
 	}
 	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
 		shape := &typeShape{}
 		for _, part := range parts {
-			fields, known := (typeMember{name: part, scope: member.scope}).record(seen)
+			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, includeStringIndex)
 			if !known {
 				return nil, false
 			}
@@ -46,12 +54,18 @@ func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool)
 		}
 		return shape, true
 	}
-	if record, known := recordTypeOf(member); known && !record.open {
+	if record, known := recordTypeOf(member); known {
 		shape := &typeShape{}
-		for _, key := range record.keys {
-			shape.fields = append(shape.fields, typeField{name: key, member: record.value})
+		if record.open && includeStringIndex {
+			shape.fields = append(shape.fields, typeField{name: "[string]", member: record.value})
+			return shape, true
 		}
-		return shape, true
+		if !record.open {
+			for _, key := range record.keys {
+				shape.fields = append(shape.fields, typeField{name: key, member: record.value})
+			}
+			return shape, true
+		}
 	}
 	if shape, known := member.scope.mappedShape(member.name, seen); known {
 		return shape, true
@@ -83,7 +97,7 @@ func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool)
 		if alias.object != nil {
 			return interfaceShape(alias.object, origin, seen)
 		}
-		return (typeMember{name: alias.target, scope: origin}).record(seen)
+		return (typeMember{name: alias.target, scope: origin}).recordShape(seen, includeStringIndex)
 	}
 	return nil, false
 }
@@ -146,6 +160,14 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	}
 	keys := s.resolveAlias(domain, seen)
 	if keys == "never" {
+		return shape, true
+	}
+	if keys == "string" && remapping == "" && modifier == "" {
+		origin := s.child()
+		origin.arguments = map[string]typeMember{parameter: {name: "string", scope: s}}
+		shape.fields = append(shape.fields, typeField{
+			name: "[string]", member: typeMember{name: value, scope: origin}, readonly: readonly,
+		})
 		return shape, true
 	}
 	for _, key := range splitTypeList(keys, '|') {

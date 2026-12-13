@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:5:5 - error MYL2002: Type 'boolean' is not assignable to type 'string'
+5 val role: Role = false
+      ~~~~
+@WORK@/invalid.vx:5:18 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'string'
+5 val role: Role = false
+                   ~~~~~
+@WORK@/invalid.vx:6:5 - error MYL2002: Type '1' is not assignable to type '2'
+6 val length: 2 = tupleLength(["value"])
+      ~~~~~~
+@WORK@/invalid.vx:6:17 - error MYL2000: Nested type mismatch: expression 'tupleLength ... )' is '1' but expected '2'
+6 val length: 2 = tupleLength(["value"])
+                  ~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

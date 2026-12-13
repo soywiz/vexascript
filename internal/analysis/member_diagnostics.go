@@ -59,30 +59,41 @@ func nullishUnion(name string) bool {
 	return false
 }
 
-func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.Identifier, receiver string, scope *scope) {
+func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.Identifier, receiver string, scope *scope) bool {
 	if r.skipTypeChecks {
-		return
+		return false
 	}
 	base, _ := typeReference(receiver)
 	class := r.classes[base].Declaration
 	if receiver == "unknown" || property.Name != "constructor" && class != nil && class.ExtendsType == nil &&
 		len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 && !class.Declared {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
-		return
+		return true
 	}
 	if binding := scope.lookup(property.Name); binding != nil {
 		if _, imported := binding.Declaration.(*syntax.Import); imported {
-			return
+			return false
 		}
 	}
 	if missingPrimitiveMember(receiver, property.Name) {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
-		return
+		return true
 	}
 	if member := r.expressionType(expression.Object, scope); member.shape != nil && len(member.shape.fields) != 0 {
 		actual := member.resolvedName(make(map[aliasReference]bool))
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+		return true
 	}
+	actual := r.TextualType(expression.Object)
+	narrowed := assertedNonNullType(actual)
+	if !strings.Contains(narrowed, "|") && narrowed != actual {
+		base, _ := typeReference(narrowed)
+		if r.Interface(base) != nil {
+			r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.Identifier, receiver string, scope *scope) {

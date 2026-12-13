@@ -1,0 +1,34 @@
+type EnumValue = string | number
+type EnumLike = Readonly<Record<string, EnumValue>>
+type ToEnum<T extends EnumValue> = { [K in T]: K }
+type EnumOutput<T extends EnumLike> = T[keyof T] & {}
+type DirectEntries = ToEnum<"admin" | "editor" | "user">
+type DirectOutput = EnumOutput<DirectEntries>
+const directRole: DirectOutput = "admin"
+type BroadEntries = ToEnum<string>
+const broadEntries: BroadEntries = { admin: "admin" }
+type InlineBroadOutput = { [K: string]: string }[keyof { [K: string]: string }]
+const inlineBroadRole: InlineBroadOutput = "admin"
+type EnumOutputRaw<T extends EnumLike> = T[keyof T]
+type BroadRawOutput = EnumOutputRaw<BroadEntries>
+const broadRawRole: BroadRawOutput = "admin"
+type BroadOutput = EnumOutput<BroadEntries>
+const broadRole: BroadOutput = "admin"
+namespace util {
+  export type NamespacedToEnum<T extends EnumValue> = { [K in T]: K }
+}
+interface Internals<Output = unknown> { output: Output }
+interface Schema<Output = unknown> { _zod: Internals<Output> }
+interface EnumSchema<T extends EnumLike> extends Schema<EnumOutput<T>> {}
+declare fun enumSchema<T extends readonly string[]>(values: T): EnumSchema<ToEnum<T[number]>>
+type output<T> = T extends { _zod: { output: any } }
+  ? T["_zod"]["output"]
+  : unknown
+type ViaSchema = output<EnumSchema<ToEnum<string>>>
+const viaSchemaRole: ViaSchema = "admin"
+type ViaQualifiedSchema = output<EnumSchema<util.NamespacedToEnum<string>>>
+const viaQualifiedSchemaRole: ViaQualifiedSchema = "admin"
+const RoleSchema = enumSchema(["admin", "editor", "user"])
+type Role = output<typeof RoleSchema>
+const role: Role = "admin"
+const upper: string = role.toUpperCase()

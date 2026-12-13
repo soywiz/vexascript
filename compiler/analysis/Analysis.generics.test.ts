@@ -1,11 +1,11 @@
 import { readSemanticFixtureSource } from "../test/semanticFixtures";
-import { NodeKind } from "compiler/ast/ast";
+import { NodeKind, type VarStatement } from "compiler/ast/ast";
 import { describe, expect, it } from "../test/expect";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import { Analysis } from "./Analysis";
 import type { AnalysisSymbol } from "./Analysis";
-import { getTypeRenderMetrics, namedType, resetTypeRenderMetrics } from "./types";
+import { getTypeRenderMetrics, namedType, resetTypeRenderMetrics, typeToString } from "./types";
 import dedent from "compiler/utils/dedent";
 import { parseSource } from "compiler/pipeline/parse";
 
@@ -1362,18 +1362,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("reports unknown members inside optional chains after a nullable access narrows to unknown", () => {
-    const source = dedent`
-      interface NodeLike {
-        firstChild: unknown
-      }
-      interface ElementLike {
-        querySelector(value: string): ElementLike | null
-        firstChild: NodeLike | null
-      }
-      let root: ElementLike
-      root.querySelector(".demo")?.firstChild?.firstChild2?.test?.lol
-    `;
+  it("reports unknown members inside optional chains after a nullable access narrows to unknown", async () => {
+    const source = await readSemanticFixtureSource("reports-unknown-members-inside-optional-chains");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1523,43 +1513,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("preserves literal unions through mapped enum schema outputs", () => {
-    const source = dedent`
-      type EnumValue = string | number
-      type EnumLike = Readonly<Record<string, EnumValue>>
-      type ToEnum<T extends EnumValue> = { [K in T]: K }
-      type EnumOutput<T extends EnumLike> = T[keyof T] & {}
-      type DirectEntries = ToEnum<"admin" | "editor" | "user">
-      type DirectOutput = EnumOutput<DirectEntries>
-      const directRole: DirectOutput = "admin"
-      type BroadEntries = ToEnum<string>
-      const broadEntries: BroadEntries = { admin: "admin" }
-      type InlineBroadOutput = { [K: string]: string }[keyof { [K: string]: string }]
-      const inlineBroadRole: InlineBroadOutput = "admin"
-      type EnumOutputRaw<T extends EnumLike> = T[keyof T]
-      type BroadRawOutput = EnumOutputRaw<BroadEntries>
-      const broadRawRole: BroadRawOutput = "admin"
-      type BroadOutput = EnumOutput<BroadEntries>
-      const broadRole: BroadOutput = "admin"
-      namespace util {
-        export type NamespacedToEnum<T extends EnumValue> = { [K in T]: K }
-      }
-      interface Internals<Output = unknown> { output: Output }
-      interface Schema<Output = unknown> { _zod: Internals<Output> }
-      interface EnumSchema<T extends EnumLike> extends Schema<EnumOutput<T>> {}
-      declare fun enumSchema<T extends readonly string[]>(values: T): EnumSchema<ToEnum<T[number]>>
-      type output<T> = T extends { _zod: { output: any } }
-        ? T["_zod"]["output"]
-        : unknown
-      type ViaSchema = output<EnumSchema<ToEnum<string>>>
-      const viaSchemaRole: ViaSchema = "admin"
-      type ViaQualifiedSchema = output<EnumSchema<util.NamespacedToEnum<string>>>
-      const viaQualifiedSchemaRole: ViaQualifiedSchema = "admin"
-      const RoleSchema = enumSchema(["admin", "editor", "user"])
-      type Role = output<typeof RoleSchema>
-      const role: Role = "admin"
-      const upper: string = role.toUpperCase()
-    `;
+  it("preserves literal unions through mapped enum schema outputs", async () => {
+    const source = await readSemanticFixtureSource("resolves-mapped-enum-indexes-over-literals-and-broad-strings");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
     const symbols = symbolsOfVisibleSymbolsAt(source, 20, 6);
@@ -1631,13 +1586,13 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves tuple length indexed access to a numeric literal", () => {
-    const source = dedent`
-      declare function tupleLength<T extends readonly unknown[]>(value: T): T["length"]
-      const length: 1 = tupleLength(["value"])
-    `;
-    const analysis = new Analysis(parseFile(tokenizeReader(source)));
+  it("resolves tuple length indexed access to a numeric literal", async () => {
+    const source = await readSemanticFixtureSource("resolves-tuple-length-indexed-access-to-a-numeric-literal");
+    const ast = parseFile(tokenizeReader(source));
+    const analysis = new Analysis(ast);
 
+    const length = ast.body[1] as VarStatement;
+    expect(typeToString(analysis.getExpressionTypes().get(length.initializer!)!)).toBe("1");
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 

@@ -4006,13 +4006,12 @@ export class TypeChecker {
             node: assignment.left
           });
         }
-        const readonlyTarget = this.validateTypes
-          ? this.validateReadonlyAssignmentTarget(assignment.left, scope)
-          : false;
         if (assignment.operator === "=" && assignment.left instanceof MemberExpression) {
           this.pureWriteTargetNodes.add(assignment.left);
         }
         const resolvedLeftType = this.visitExpression(assignment.left, scope);
+        const readonlyTarget = this.validateTypes
+          && this.validateReadonlyAssignmentTarget(assignment.left, scope);
         const leftType = assignment.operator === "=" && assignment.left instanceof Identifier
           ? this.declaredIdentifierAssignmentType(assignment.left, scope) ?? resolvedLeftType
           : resolvedLeftType;
@@ -4954,8 +4953,8 @@ export class TypeChecker {
             node: updateExpr.argument
           });
         }
-        const readonlyTarget = this.validateReadonlyAssignmentTarget(updateExpr.argument, scope);
         const updateOperandType = this.visitExpression(updateExpr.argument, scope);
+        const readonlyTarget = this.validateReadonlyAssignmentTarget(updateExpr.argument, scope);
         if (
           !readonlyTarget &&
           !isUnknownType(updateOperandType) &&
@@ -12239,6 +12238,14 @@ export class TypeChecker {
       }
       return this.memberTypeFromProperties(namedMembers, propertyName);
     }
+    if (propertyName === "length") {
+      if (type instanceof TupleType) {
+        return literalType("number", type.elements.length);
+      }
+      if (type instanceof ArrayType) {
+        return builtinType("number");
+      }
+    }
     if (type instanceof TupleType && /^\d+$/.test(propertyName)) {
       return type.elements[Number(propertyName)] ?? null;
     }
@@ -13936,8 +13943,8 @@ export class TypeChecker {
 
     const member = expression as MemberExpression;
     if (member.computed) {
-      const objectType = this.visitExpression(member.object, scope);
-      const propertyType = this.visitExpression(member.property, scope);
+      const objectType = this.expressionTypes.get(member.object) ?? UNKNOWN_TYPE;
+      const propertyType = this.expressionTypes.get(member.property) ?? UNKNOWN_TYPE;
       if (this.isReadonlyIndexedAccess(objectType, propertyType)) {
         this.issues.push({
           message: "Cannot assign through readonly index access",
@@ -13971,7 +13978,7 @@ export class TypeChecker {
     }
 
     const propertyName = (member.property as Identifier).name;
-    const receiverType = this.visitExpression(member.object, scope);
+    const receiverType = this.expressionTypes.get(member.object) ?? UNKNOWN_TYPE;
     if (this.hasReadonlyProperty(receiverType, propertyName)) {
       this.issues.push({
         message: `Cannot assign to readonly member '${propertyName}'`,

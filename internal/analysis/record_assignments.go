@@ -18,6 +18,17 @@ type recordComparison struct {
 }
 
 func recordTypeOf(member typeMember) (recordType, bool) {
+	if body, object := strings.CutPrefix(member.name, "{"); object && strings.HasPrefix(strings.TrimSpace(body), "[") {
+		if shape, found := objectShape(member.name, member.scope); found && len(shape.fields) == 1 {
+			field := shape.fields[0]
+			if index, bracketed := strings.CutPrefix(strings.TrimSuffix(field.name, "]"), "["); bracketed {
+				_, key, named := strings.Cut(index, ":")
+				if index == "string" || named && strings.TrimSpace(key) == "string" {
+					return recordType{value: field.readType(), open: true}, true
+				}
+			}
+		}
+	}
 	base, arguments := typeReference(member.name)
 	if base == "Readonly" && len(arguments) == 1 {
 		base, arguments = typeReference(arguments[0])
