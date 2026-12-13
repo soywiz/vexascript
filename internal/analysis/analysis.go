@@ -816,7 +816,7 @@ func numeric(t string) bool { return t == "int" || t == "number" }
 
 func assignable(from, to string) bool {
 	if required, optional := strings.CutSuffix(to, "?"); optional && from != to {
-		return from == "undefined" || from == "null" || assignable(from, required)
+		return from == "undefined" || assignable(from, required)
 	}
 	if fromElement, fromReadOnly, fromArray := arrayType(from); fromArray {
 		if toElement, toReadOnly, toArray := arrayType(to); toArray {

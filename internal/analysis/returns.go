@@ -61,7 +61,22 @@ func (r *Result) returnValueType(expression syntax.Node, actual string) string {
 func checkedReturnType(name string) bool {
 	name = unparenthesizedType(strings.TrimSuffix(name, "?"))
 	for _, member := range splitTypeList(name, '|') {
-		switch unparenthesizedType(member) {
+		member = unparenthesizedType(member)
+		if element, _, array := arrayType(member); array {
+			if !checkedReturnType(element) {
+				return false
+			}
+			continue
+		}
+		if elements, tuple := tupleElements(member); tuple {
+			for _, element := range elements {
+				if !checkedReturnType(element) {
+					return false
+				}
+			}
+			continue
+		}
+		switch member {
 		case "void", "undefined", "null", "never", "int", "number", "bigint", "long", "string", "boolean":
 		default:
 			return false
@@ -141,6 +156,11 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 		r.expressionAssignable(expression, actual, contract.value) ||
 		contract.async && assignable(awaitedType(actual), contract.value) {
 		return
+	}
+	if _, tuple := tupleElements(strings.TrimSuffix(contract.value, "?")); tuple {
+		if _, literal := expression.(*syntax.Array); literal {
+			actual = r.returnValueType(expression, actual)
+		}
 	}
 	for _, member := range splitTypeList(awaitedType(actual), '|') {
 		if !checkedReturnType(member) && member != "object" && member != "null" &&

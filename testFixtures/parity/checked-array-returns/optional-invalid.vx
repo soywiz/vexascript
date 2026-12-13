@@ -1,0 +1,3 @@
+val optionalText: string? = null
+fun takesText(message: string?): string => message ?? "empty"
+console.log(takesText(null))

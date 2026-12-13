@@ -800,6 +800,15 @@
   {"name": "ffi-name-argument-ast", "args": ["ast", "name-argument.vx"], "exitCode": 1, "setup": [
     {"source": "foreign-interface/name-argument.vx", "destination": "name-argument.vx"}
   ]},
+  {"name": "checked-array-returns-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "checked-array-returns-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "checked-array-returns-bundle.run.expected"}, "setup": [
+    {"source": "checked-array-returns", "destination": "."}
+  ]},
+  {"name": "checked-array-returns-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "checked-array-returns", "destination": "."}
+  ]},
+  {"name": "checked-array-returns-optional-invalid", "args": ["bundle", "optional-invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "checked-array-returns", "destination": "."}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},

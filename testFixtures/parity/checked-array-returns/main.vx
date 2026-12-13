@@ -1,0 +1,5 @@
+fun names(): string[] => ["a", "b"]
+fun optionalList(): number[]? => undefined
+fun readOnly(values: string[]): readonly string[] => values
+fun tupleResult(): [string, number] => ["ready", 4]
+console.log(names().join(","), optionalList(), readOnly(["c"])[0], tupleResult()[0])
