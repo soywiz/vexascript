@@ -1,0 +1,2 @@
+import { readId } from "./reader"
+console.log(readId({ id: "ready" }))

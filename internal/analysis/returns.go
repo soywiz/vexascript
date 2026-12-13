@@ -41,6 +41,9 @@ func (r *Result) returnValueType(expression syntax.Node, actual string) string {
 	case *syntax.Array:
 		values := make([]string, len(expression.Elements))
 		for i, element := range expression.Elements {
+			if _, spread := element.(*syntax.Spread); spread {
+				return actual
+			}
 			values[i] = r.returnValueType(element, r.Types[element])
 		}
 		return "[" + strings.Join(values, ", ") + "]"

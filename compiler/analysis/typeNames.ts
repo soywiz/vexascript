@@ -143,6 +143,26 @@ function scanTypeText(
   }
 }
 
+interface InlineTypeReference {
+  moduleName: string;
+  exportedName: string;
+  bindingName: string;
+}
+
+export function inlineTypeReferences(text: string): InlineTypeReference[] {
+  const references: InlineTypeReference[] = [];
+  const pattern = /import\(("(?:[^"\\]|\\.)*")\)\.([A-Za-z_$][\w$]*)/y;
+  scanTypeText(text, (character, index) => {
+    if (character !== "i" || (index > 0 && /[\w$]/.test(text.charAt(index - 1)))) return;
+    pattern.lastIndex = index;
+    const match = pattern.exec(text);
+    if (match) {
+      references.push({ moduleName: JSON.parse(match[1]!), exportedName: match[2]!, bindingName: match[0] });
+    }
+  });
+  return references;
+}
+
 /** Splits type text at delimiters that are outside all nested type structures. */
 export function splitTopLevelDelimitedTypeText(
   text: string,
@@ -411,7 +431,7 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
   return substituteIdentifierTokens(substituted);
 }
 
-export function splitTopLevelTypeText(typeName: string, separator: "|" | "&" | ","): string[] {
+export function splitTopLevelTypeText(typeName: string, separator: "|" | "&" | "," | "."): string[] {
   const key = `${separator}:${typeName}`;
   const cached = topLevelTypePartsCache.get(key);
   if (cached) return [...cached];

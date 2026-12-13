@@ -167,7 +167,17 @@ func structuralAssignmentDiagnostic(member typeMember) string {
 
 func (r *Result) recordDiagnosticLabels(expression syntax.Node, actual, expected string, target *scope) (string, string) {
 	record, ok := recordTypeOf(typeMember{name: expected, scope: target})
-	if !ok {
+	var interfaceName string
+	base, arguments := typeReference(expected)
+	if _, _, inline := inlineImportType(base); inline && target != nil {
+		if declaration, found := target.importedType(base).Declaration.(*syntax.Interface); found {
+			interfaceName = declaration.Name.Name
+			if len(arguments) > 0 {
+				interfaceName += "<" + strings.Join(arguments, ", ") + ">"
+			}
+		}
+	}
+	if !ok && interfaceName == "" {
 		return actual, expected
 	}
 	member := r.typeMembers[expression]
@@ -175,6 +185,9 @@ func (r *Result) recordDiagnosticLabels(expression syntax.Node, actual, expected
 		actual = member.shape.render(func(field typeMember) string { return field.resolvedName(make(map[aliasReference]bool)) })
 	} else if source, ok := recordTypeOf(member.comparisonType()); ok {
 		actual = source.display()
+	}
+	if interfaceName != "" {
+		return actual, interfaceName
 	}
 	return actual, record.display()
 }

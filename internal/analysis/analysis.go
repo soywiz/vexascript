@@ -25,6 +25,7 @@ type Options struct {
 	Imports             map[string]ImportedType
 	Extensions          []Extension
 	Types               map[string]TypeImport
+	TypeModules         func(string) TypeImport
 	AmbientDeclarations []syntax.Node
 	AmbientOrigins      map[syntax.Node]string
 	DOMLibrary          bool
@@ -126,6 +127,7 @@ type scope struct {
 	arguments              map[string]typeMember
 	imports                map[string]TypeImport
 	lookupImport           func(string) TypeImport
+	lookupTypeModule       func(string) TypeImport
 	lookupValue            func(string) ImportedType
 	namedInterfaces        bool
 	packageDependency      bool
@@ -243,6 +245,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		result.objectTypes = make(map[*syntax.Object]typeMember)
 	}
 	result.installTypeImports(file, options.Types)
+	file.lookupTypeModule = options.TypeModules
 	for _, intrinsic := range options.JSXIntrinsicTypes {
 		if declaration, ok := intrinsic.Declaration.(*syntax.Interface); ok {
 			result.addJSXIntrinsicElements(declaration, file.importScope(intrinsic))
@@ -1424,6 +1427,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		var elementType string
 		for i, child := range node.Elements {
 			childType := r.expressionInContext(child, s, false, expectedArrayElement(expected, i))
+			if spread, ok := child.(*syntax.Spread); ok {
+				childType = r.arraySpreadElement(spread, s)
+			}
 			if i == 0 {
 				elementType = childType
 			} else if childType != elementType {

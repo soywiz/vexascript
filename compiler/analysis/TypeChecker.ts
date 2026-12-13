@@ -536,6 +536,21 @@ export class TypeChecker {
     return currentType;
   }
 
+  private resolveInlineModuleType(name: string, arguments_: AnalysisType[], valueQuery = false): AnalysisType | null {
+    const path = splitTopLevelTypeText(name, ".");
+    if (path.length < 2) return null;
+    const imported = this.importedSymbols.get(path.slice(0, 2).join("."));
+    const importedType = valueQuery ? imported?.type : imported?.typeAlias ?? imported?.type;
+    let type = importedType ?? null;
+    for (const member of path.slice(2)) {
+      if (!type) return null;
+      type = valueQuery ? this.memberTypeFromObjectType(type, member) : this.resolveQualifiedTypeMemberType(type, member);
+    }
+    return type instanceof NamedType && arguments_.length > 0
+      ? this.expandTypeAliases(namedType(type.name, arguments_))
+      : type;
+  }
+
   private uniqueQualifiedTypeAliasName(unqualifiedName: string): string | null {
     const candidates = [...this.typeAliasStatementsByName.keys()].filter((name) =>
       name.endsWith(`.${unqualifiedName}`)
@@ -11648,6 +11663,14 @@ export class TypeChecker {
     const resolvedTypeArguments = parsed.typeArguments.map((typeArgument): AnalysisType =>
       this.resolveTypeNameText(typeArgument, node, scope, false)
     );
+
+    if (parsed.baseName.startsWith("import(")) {
+      let type = this.resolveInlineModuleType(parsed.baseName, resolvedTypeArguments);
+      if (type) {
+        for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
+        return type;
+      }
+    }
     const specialResolved = this.resolveSpecialNamedType(parsed.baseName, resolvedTypeArguments);
 
     if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
@@ -11804,7 +11827,12 @@ export class TypeChecker {
       return this.indexedAccessType(objectType, indexType, node);
     }
 
-    const path = typeName.slice("typeof ".length).trim().split(".").filter((part) => part.length > 0);
+    const reference = typeName.slice("typeof ".length).trim();
+    if (reference.startsWith("import(")) {
+      return this.resolveInlineModuleType(reference, [], true) ?? UNKNOWN_TYPE;
+    }
+
+    const path = reference.split(".").filter((part) => part.length > 0);
     const baseName = path.shift();
     if (!baseName) {
       return UNKNOWN_TYPE;
@@ -18391,6 +18419,14 @@ export class TypeChecker {
     }
 
     const parsed = parseTypeNameShape(normalizedTypeName);
+    if (parsed.baseName.startsWith("import(")) {
+      const arguments_ = parsed.typeArguments.map((argument) => this.typeFromTypeNameLoose(argument));
+      let type = this.resolveInlineModuleType(parsed.baseName, arguments_);
+      if (type) {
+        for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
+        return type;
+      }
+    }
     let resolved: AnalysisType;
     const specialResolved = this.resolveSpecialNamedTypeLoose(parsed.baseName, parsed.typeArguments);
     if (specialResolved) {
@@ -18426,7 +18462,12 @@ export class TypeChecker {
       return this.indexedAccessType(objectType, indexType);
     }
 
-    const path = normalizedTypeName.slice("typeof ".length).trim().split(".").filter((part) => part.length > 0);
+    const reference = normalizedTypeName.slice("typeof ".length).trim();
+    if (reference.startsWith("import(")) {
+      return this.resolveInlineModuleType(reference, [], true) ?? UNKNOWN_TYPE;
+    }
+
+    const path = reference.split(".").filter((part) => part.length > 0);
     const baseName = path.shift();
     if (!baseName) {
       return UNKNOWN_TYPE;

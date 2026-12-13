@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -106,6 +107,9 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		}
 	}
 	if hasPath && binding == nil {
+		if target, _, _ := w.inlineImportTypeReference(path, doc, pos); target != nil {
+			return target
+		}
 		if target := w.importedTypeQueryDefinition(path, doc, pos); target != nil {
 			return target
 		}
@@ -230,6 +234,32 @@ func sourcePosition(source []byte, offset int) Position {
 	prefix := source[:offset]
 	lineStart := bytes.LastIndexByte(prefix, '\n') + 1
 	return Position{bytes.Count(prefix, []byte{'\n'}), len(utf16.Encode([]rune(string(prefix[lineStart:]))))}
+}
+
+func (w Workspace) inlineImportTypeReference(path string, doc *Document, pos Position) (*Location, string, Range) {
+	var target *Location
+	var label string
+	var selected Range
+	offset := byteOffset(doc.Source, pos)
+	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
+		if target != nil || !LSPRange(node).contains(pos) {
+			return false
+		}
+		if identifier, ok := node.(*syntax.Identifier); ok && strings.Contains(identifier.Name, "import(") {
+			specifier, members, span := doc.Program.ImportTypeMemberAt(identifier.Range, offset)
+			if specifier == "" || strings.HasPrefix(specifier, ".") || strings.HasPrefix(specifier, "/") {
+				return false
+			}
+			if source, declaration := modulegraph.ImportedTypeMemberDefinition(path, specifier, members, w.openProgram); declaration != nil {
+				target = &Location{URI(source), LSPRange(declaration)}
+				quoted, _ := json.Marshal(specifier)
+				label = "type import(" + string(quoted) + ")." + strings.Join(members, ".")
+				selected = FromSourceRange(span)
+			}
+		}
+		return target == nil
+	}, nil)
+	return target, label, selected
 }
 
 func (w Workspace) importedTypeQueryDefinition(path string, doc *Document, pos Position) *Location {

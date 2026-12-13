@@ -1,3 +1,4 @@
+import { inlineTypeImports } from "compiler/importedSymbols";
 import { ImportStatement, Program, type Statement } from "compiler/ast/ast";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
 import type { Vfs } from "compiler/vfs";
@@ -34,21 +35,15 @@ export function createNodeModuleImportResolutionCache(): NodeModuleImportResolut
 }
 
 async function resolveNodeModuleImportsForRuntimeUncached(
-  ast: Program,
+  imports: ImportStatement[],
   importerFilePath: string,
   vfs: Vfs,
   ambientGlobalDeclarations: readonly Statement[] = [],
   workCounters?: NodeModuleImportResolutionWorkCounters
 ): Promise<ResolvedNodeModuleImports> {
-  // Local modules are visited and typed by the module graph itself. Feeding
-  // them into the npm declaration collector recursively re-walked the whole
-  // project once per module (quadratic on real applications) and mixed local
-  // context into a cache intended for package declarations.
-  const nodeModuleAst = new Program(ast.body.filter((statement): statement is ImportStatement =>
-    statement instanceof ImportStatement &&
-      !statement.from.value.startsWith(".") &&
-      !statement.from.value.startsWith("/")
-  ));
+  // Local dependencies are typed by the module graph. Only package imports
+  // run through the declaration collector here.
+  const nodeModuleAst = new Program(imports);
   let needsNodeAmbientTypes = nodeModuleAst.body.some((statement) =>
     (statement as ImportStatement).from.value.startsWith("node:")
   );
@@ -87,15 +82,10 @@ async function resolveNodeModuleImportsForRuntimeUncached(
 }
 
 async function nodeModuleImportResolutionKey(
-  ast: Program,
+  imports: ImportStatement[],
   importerFilePath: string,
   vfs: Vfs
 ): Promise<string> {
-  const imports = ast.body.filter((statement): statement is ImportStatement =>
-    statement instanceof ImportStatement &&
-      !statement.from.value.startsWith(".") &&
-      !statement.from.value.startsWith("/")
-  );
   const typingsPaths = await Promise.all(imports.map((statement) =>
     resolveNodeModulesTypingsPath(importerFilePath, statement.from.value, { vfs })
   ));
@@ -120,17 +110,22 @@ export async function resolveNodeModuleImportsForRuntime(
   cache?: NodeModuleImportResolutionCache,
   workCounters?: NodeModuleImportResolutionWorkCounters
 ): Promise<ResolvedNodeModuleImports> {
+  const imports = [...ast.body, ...inlineTypeImports(ast)].filter((statement): statement is ImportStatement =>
+    statement instanceof ImportStatement &&
+    !statement.from.value.startsWith(".") &&
+    !statement.from.value.startsWith("/")
+  );
   if (!cache) {
     if (workCounters) workCounters.nodeModuleImportResolutionCount += 1;
     return resolveNodeModuleImportsForRuntimeUncached(
-      ast,
+      imports,
       importerFilePath,
       vfs,
       ambientGlobalDeclarations,
       workCounters
     );
   }
-  const key = await nodeModuleImportResolutionKey(ast, importerFilePath, vfs);
+  const key = await nodeModuleImportResolutionKey(imports, importerFilePath, vfs);
   const cached = cache.entries.get(key);
   if (cached) {
     if (workCounters) workCounters.nodeModuleImportCacheHitCount += 1;
@@ -138,7 +133,7 @@ export async function resolveNodeModuleImportsForRuntime(
   }
   if (workCounters) workCounters.nodeModuleImportResolutionCount += 1;
   const pending = resolveNodeModuleImportsForRuntimeUncached(
-    ast,
+    imports,
     importerFilePath,
     vfs,
     ambientGlobalDeclarations,

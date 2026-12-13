@@ -344,7 +344,7 @@ func (g *Graph) Analyze(checkTypes bool) {
 		}
 		module.ImportedExtensions = extensions
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
-			Imports: imports, Extensions: allExtensions, Types: types, AmbientDeclarations: sources.projectAmbient(module.Path),
+			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path), AmbientDeclarations: sources.projectAmbient(module.Path),
 			SkipTypeChecks: !checkTypes, DOMLibrary: checkTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
 		})
 		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}

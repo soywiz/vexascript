@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:23 - error MYL2008: Argument 1 of type 'number[]' is not assignable to parameter 'values' of type 'string[]'
+3 console.log(useValues([...original]))
+                        ~
+@WORK@/invalid.vx:3:23 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'number[]' but expected 'string[]'
+3 console.log(useValues([...original]))
+                        ~
+Compilation failed for @WORK@/invalid.vx

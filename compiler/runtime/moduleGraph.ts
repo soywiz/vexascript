@@ -689,7 +689,7 @@ export async function bundleModuleGraph(
           errors.push(`Unable to load asset module '${targetPath}': ${message}`);
         }
       }
-      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
+      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)) {
         bundledSpecifiers.add(statement.from.value);
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
           continue;
@@ -1048,7 +1048,7 @@ export async function bundleModuleGraphAsModules(
           errors.push(`Unable to load asset module '${targetPath}': ${message}`);
         }
       }
-      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
+      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)) {
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
           continue;
         }

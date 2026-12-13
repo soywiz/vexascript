@@ -323,6 +323,15 @@
     {"source": "workspace-diagnostics/definition.vx", "destination": "definition.vx"}
   ]},
   {"name": "lsp-document-feature-corpus", "args": ["lsp", "--stdio"], "input": "lsp-document-feature-corpus.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-inline-package-navigation", "args": ["lsp", "--stdio"], "input": "lsp-inline-package-navigation.input", "protocol": "lsp", "setup": [
+    {"source": "inline-package-navigation/shape-kit", "destination": "node_modules/shape-kit"}
+  ]},
+  {"name": "lsp-inline-namespace-navigation", "args": ["lsp", "--stdio"], "input": "lsp-inline-namespace-navigation.input", "protocol": "lsp", "setup": [
+    {"source": "inline-namespace-navigation/shape-kit", "destination": "node_modules/shape-kit"}
+  ]},
+  {"name": "lsp-inline-default-navigation", "args": ["lsp", "--stdio"], "input": "lsp-inline-default-navigation.input", "protocol": "lsp", "setup": [
+    {"source": "inline-default-navigation/shape-kit", "destination": "node_modules/shape-kit"}
+  ]},
   {"name": "lsp-document-and-workspace-symbols", "args": ["lsp", "--stdio"], "input": "lsp-document-and-workspace-symbols.input", "protocol": "lsp", "setup": [
     {"source": "document-and-workspace-symbols/workspace", "destination": "."}
   ]},
@@ -692,6 +701,36 @@
   ]},
   {"name": "contextual-generic-construction-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source": "contextual-generic-construction", "destination": "."}
+  ]},
+  {"name": "inline-workspace-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inline-workspace-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inline-workspace-types-bundle.run.expected"}, "setup": [
+    {"source": "inline-workspace-types", "destination": "."}
+  ]},
+  {"name": "inline-workspace-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "inline-workspace-types", "destination": "."}
+  ]},
+  {"name": "inline-package-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inline-package-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inline-package-types-bundle.run.expected"}, "setup": [
+    {"source": "inline-package-types/main.vx", "destination": "main.vx"},
+    {"source": "inline-package-types/invalid.vx", "destination": "invalid.vx"},
+    {"source": "inline-package-types/reader.ts", "destination": "reader.ts"},
+    {"source": "inline-package-types/package", "destination": "node_modules/fixture-options"}
+  ]},
+  {"name": "inline-package-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "inline-package-types/main.vx", "destination": "main.vx"},
+    {"source": "inline-package-types/invalid.vx", "destination": "invalid.vx"},
+    {"source": "inline-package-types/reader.ts", "destination": "reader.ts"},
+    {"source": "inline-package-types/package", "destination": "node_modules/fixture-options"}
+  ]},
+  {"name": "inline-value-queries-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inline-value-queries-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inline-value-queries-bundle.run.expected"}, "setup": [
+    {"source": "inline-value-queries", "destination": "."}
+  ]},
+  {"name": "inline-value-queries-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "inline-value-queries", "destination": "."}
+  ]},
+  {"name": "array-spread-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "array-spread-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-spread-types-bundle.run.expected"}, "setup": [
+    {"source": "array-spread-types", "destination": "."}
+  ]},
+  {"name": "array-spread-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "array-spread-types", "destination": "."}
   ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}

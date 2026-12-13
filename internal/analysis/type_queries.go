@@ -24,7 +24,16 @@ func (s *scope) queriedType(reference string, seen map[aliasReference]bool) (typ
 		}
 	}
 	parts := strings.Split(reference, ".")
-	member := s.queryValueType(parts[0])
+	member := typeMember{}
+	if module, members, inline := inlineImportType(reference); inline {
+		if len(members) == 0 {
+			return typeMember{}, false
+		}
+		member = s.importedQueryValue(s.typeModule(module), members[0])
+		parts = members
+	} else {
+		member = s.queryValueType(parts[0])
+	}
 	if member.name == "" || member.name == "any" || strings.HasPrefix(member.name, "typeof ") {
 		return typeMember{}, false
 	}
@@ -36,6 +45,30 @@ func (s *scope) queriedType(reference string, seen map[aliasReference]bool) (typ
 		}
 	}
 	return member, true
+}
+
+func (s *scope) importedQueryValue(module TypeImport, export string) typeMember {
+	item := importedTypeMembers(module, []string{export})
+	if item.LookupValueType == nil {
+		return typeMember{}
+	}
+	name := export
+	switch declaration := item.Declaration.(type) {
+	case *syntax.Function:
+		name = declaration.Name.Name
+	case *syntax.Class:
+		name = declaration.Name.Name
+	}
+	if item.ValueDeclaration != nil {
+		if identifier, ok := item.ValueDeclaration.Name.(*syntax.Identifier); ok {
+			name = identifier.Name
+		}
+	}
+	value := item.LookupValueType(name)
+	if value.member.scope != nil || value.Type == "" {
+		return value.member
+	}
+	return typeMember{name: value.Type, scope: s.importScope(item)}
 }
 
 func (s *scope) queryValueType(name string) typeMember {

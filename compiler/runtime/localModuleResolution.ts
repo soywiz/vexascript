@@ -1,5 +1,6 @@
 import { CallExpression, ExportStatement, Identifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
 import { walkAst } from "compiler/ast/traversal";
+import { inlineTypeImports } from "compiler/importedSymbols";
 import type { Program } from "compiler/ast/ast";
 
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
@@ -57,10 +58,11 @@ export async function localImportSpecifiers(
   vfs: Vfs,
   importMappings: Readonly<Record<string, string>>,
   baseUrl?: string,
-  includeAssets = false
+  includeTypeReferences = false
 ): Promise<LocalImportDependency[]> {
   const imports: LocalImportDependency[] = [];
-  for (const statement of ast.body) {
+  const statements = includeTypeReferences ? [...ast.body, ...inlineTypeImports(ast)] : ast.body;
+  for (const statement of statements) {
     if (!(statement instanceof ImportStatement)) continue;
     const importStatement = statement as ImportStatement;
     const targetPath = await resolveLocalModulePath(
@@ -68,8 +70,7 @@ export async function localImportSpecifiers(
       importStatement.from.value,
       vfs,
       importMappings,
-      baseUrl,
-      includeAssets
+      baseUrl
     );
     if (targetPath) imports.push({ statement: importStatement, targetPath });
   }

@@ -67,6 +67,7 @@ import {
 import {
   collectInvalidImportedBindings,
   getImportedSymbolResolution,
+  inlineTypeImports,
   type ImportedSymbolDeclarationOrigin,
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
@@ -3494,7 +3495,7 @@ async function collectAllImportedDeclarationsUncached(
   const resolvingFilePaths = new Set(context.resolvingFilePaths ?? []);
   resolvingFilePaths.add(currentFilePath);
 
-  for (const statement of ast.body) {
+  for (const statement of [...ast.body, ...inlineTypeImports(ast)]) {
     if (!(statement instanceof ImportStatement)) {
       continue;
     }

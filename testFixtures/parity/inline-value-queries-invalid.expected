@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:20 - error MYL2008: Argument 1 of type '"wrong"' is not assignable to parameter 'id' of type '"ready"'
+2 console.log(report("wrong"))
+                     ~~~~~~~
+@WORK@/invalid.vx:2:20 - error MYL2000: Nested type mismatch: expression 'wrong' is '"wrong"' but expected '"ready"'
+2 console.log(report("wrong"))
+                     ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

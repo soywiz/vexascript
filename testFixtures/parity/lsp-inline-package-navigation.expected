@@ -1,0 +1,12 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":23,"line":0},"start":{"character":17,"line":0}},"uri":"file://@WORK@/node_modules/shape-kit/index.d.ts"}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype import(\"shape-kit\").Schema\n```"},"range":{"end":{"character":48,"line":0},"start":{"character":42,"line":0}}}}
+{"id":4,"result":{"range":{"end":{"character":34,"line":4},"start":{"character":21,"line":4}},"uri":"file://@WORK@/node_modules/shape-kit/index.d.ts"}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype import(\"shape-kit\").defaultSchema\n```"},"range":{"end":{"character":61,"line":1},"start":{"character":48,"line":1}}}}
+{"id":6,"result":{"range":{"end":{"character":36,"line":5},"start":{"character":24,"line":5}},"uri":"file://@WORK@/node_modules/shape-kit/index.d.ts"}}
+{"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype import(\"shape-kit\").default\n```"},"range":{"end":{"character":62,"line":2},"start":{"character":55,"line":2}}}}
+{"id":8,"result":{"range":{"end":{"character":23,"line":6},"start":{"character":17,"line":6}},"uri":"file://@WORK@/node_modules/shape-kit/index.d.ts"}}
+{"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype import(\"shape-kit\").Models\n```"},"range":{"end":{"character":46,"line":3},"start":{"character":40,"line":3}}}}
+{"id":10,"result":{"range":{"end":{"character":23,"line":7},"start":{"character":19,"line":7}},"uri":"file://@WORK@/node_modules/shape-kit/index.d.ts"}}
+{"id":11,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype import(\"shape-kit\").Models.User\n```"},"range":{"end":{"character":51,"line":3},"start":{"character":47,"line":3}}}}
+{"id":12,"result":null}

@@ -321,9 +321,14 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 	}
 	if from == "object" {
-		if classShape, found := r.classAssignmentShape(to, target); found {
-			if member := r.typeMembers[expression]; member.shape != nil {
+		if member := r.typeMembers[expression]; member.shape != nil {
+			if classShape, found := r.classAssignmentShape(to, target); found {
 				return r.assignableObjectFields(member.shape, classShape, records)
+			}
+			if _, _, inline := inlineImportType(to); inline && target != nil {
+				if shape, known := (typeMember{name: to, scope: target}).recordShape(make(map[aliasReference]bool), true); known {
+					return r.assignableObjectFields(member.shape, shape, records)
+				}
 			}
 		}
 	}
@@ -385,7 +390,11 @@ func (r *Result) arrayLiteralAssignable(array *syntax.Array, expected string, so
 		if !homogeneous {
 			elementType = elements[i]
 		}
-		if !r.expressionAssignableGuarded(element, r.Types[element], elementType, source, target, records) {
+		actual := r.Types[element]
+		if spread, ok := element.(*syntax.Spread); ok && homogeneous {
+			actual = r.arraySpreadElement(spread, source)
+		}
+		if !r.expressionAssignableGuarded(element, actual, elementType, source, target, records) {
 			return false
 		}
 	}

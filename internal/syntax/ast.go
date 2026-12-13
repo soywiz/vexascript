@@ -215,6 +215,32 @@ func (p *Program) IdentifierRange(span lexer.Range, name string) (lexer.Range, b
 	return lexer.Range{}, false
 }
 
+// ImportTypeMemberAt identifies the import type path up to the member at offset.
+func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []string, lexer.Range) {
+	start := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	})
+	end := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.End.Offset
+	})
+	tokens := p.tokens[start:end]
+	for i := 0; i+5 < len(tokens) && tokens[i].Range.Start.Offset < offset; i++ {
+		if tokens[i].Value.String() != "import" || tokens[i+1].Value.String() != "(" ||
+			tokens[i+2].Kind != lexer.String || tokens[i+3].Value.String() != ")" {
+			continue
+		}
+		var members []string
+		for member := i + 5; member < len(tokens) && tokens[member-1].Value.String() == "." && tokens[member].Kind == lexer.Identifier; member += 2 {
+			token := tokens[member]
+			members = append(members, token.Value.String())
+			if offset >= token.Range.Start.Offset && offset <= token.Range.End.Offset {
+				return tokens[i+2].Value.String(), members, token.Range
+			}
+		}
+	}
+	return "", nil, lexer.Range{}
+}
+
 // ObjectTypePropertyRange locates an unambiguous property in a type annotation.
 func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
 	var location lexer.Range

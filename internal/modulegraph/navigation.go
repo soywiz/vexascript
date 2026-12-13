@@ -39,6 +39,39 @@ func importedDefinition(importer, specifier, name string, namespace bool, openPr
 	return found.path, found.location
 }
 
+// ImportedTypeMemberDefinition resolves a possibly nested export in a type annotation.
+func ImportedTypeMemberDefinition(importer, specifier string, members []string, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
+	if len(members) == 0 {
+		return "", nil
+	}
+	sources := newDeclarationSources()
+	sources.navigation = true
+	sources.openProgram = openProgram
+	entry := sources.declarationEntry(importer, specifier)
+	visiting := make(map[declarationKey]bool)
+	found := sources.exportedDeclaration(entry, members[0], visiting)
+	for _, member := range members[1:] {
+		if found.namespace != "" {
+			found = sources.exportedDeclaration(found.namespace, member, visiting)
+			continue
+		}
+		program := found.namespaceBody
+		if namespace, ok := found.node.(*syntax.Namespace); ok {
+			program = &syntax.Program{Body: namespace.Body.Body}
+		}
+		if program == nil {
+			return "", nil
+		}
+		found = nestedDeclaration(exportedDeclaration{path: found.path, program: program}, member)
+	}
+	if found.location == found.node {
+		if name := declarationIdentifier(found.node); name != nil {
+			found.location = name
+		}
+	}
+	return found.path, found.location
+}
+
 func (sources *declarationSources) navigationEntry(importer, specifier string) string {
 	if strings.HasPrefix(specifier, ".") {
 		if declared := declarationFile(importerPath(importer, specifier)); declared != "" {

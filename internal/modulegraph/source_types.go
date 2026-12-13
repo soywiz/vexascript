@@ -60,7 +60,7 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	imports, types := sources.imports(path, program)
 	ambient := sources.projectAmbientTypes(path)
 	return analysis.Options{
-		SourcePath: path, Imports: imports, Types: types, Extensions: sources.editorExtensionImports(path, program),
+		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
 		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
 		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
 	}
@@ -239,6 +239,15 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	}
 }
 
+func (sources *declarationSources) typeModules(path string) func(string) analysis.TypeImport {
+	return func(specifier string) analysis.TypeImport {
+		if module := sources.projectAmbientTypes(path).module(specifier); module != nil && sources.importPaths(path).Mappings[specifier] == "" {
+			return sources.namespaceTypeImport(exportedDeclaration{path: path, program: module})
+		}
+		return sources.typeImport(exportedDeclaration{namespace: sources.declarationEntry(path, specifier)})
+	}
+}
+
 func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration) {
 	if declared := sources.typeImport(found); declared.Declaration != nil || declared.ValueDeclaration != nil || declared.Namespace != nil {
 		types[name] = declared
@@ -277,6 +286,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			Declaration:       found.node,
 			SourcePath:        found.path,
 			SourceProgram:     sources.program(found.path),
+			LookupTypeModule:  sources.typeModules(found.path),
 			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,
 			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
@@ -398,7 +408,7 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 	// and mark the in-progress entry before following any type queries they make.
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
-	result := analysis.Analyze(program, analysis.Options{SourcePath: path, Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
+	result := analysis.Analyze(program, analysis.Options{SourcePath: path, Imports: values, Types: types, TypeModules: sources.typeModules(path), AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
 	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values, extensions: result.ExportedExtensions}
 	return sources.values[program]
 }

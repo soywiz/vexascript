@@ -56,6 +56,19 @@ func iterableElement(name string) (string, bool) {
 	return "", false
 }
 
+func (r *Result) arraySpreadElement(spread *syntax.Spread, scope *scope) string {
+	value := r.expressionType(spread.Argument, scope)
+	if element, _ := iterableElement(value.name); element != "" {
+		return element
+	}
+	if value.scope != nil {
+		if element, async := r.iteratorProtocol(value); element != "" && !async {
+			return element
+		}
+	}
+	return "unknown"
+}
+
 func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
 	base, arguments := typeReference(value.name)
 	class, origin := value.scope.classType(base)

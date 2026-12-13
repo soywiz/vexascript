@@ -23,7 +23,7 @@ The shared local navigation corpus verifies hover, definitions, references, and 
 
 The document-symbol fixture covers exported declarations and both accessors of a compound property. Workspace symbols use the same source files as the TypeScript tests.
 
-Cross-file navigation fixtures compare imported class properties, renamed uses, definition locations in ambient modules and hover text from documented fields and instantiated interface methods.
+Cross-file navigation fixtures compare imported class properties, renamed uses, definition locations in ambient modules and hover text from documented fields and instantiated interface methods. Both language servers resolve inline package types to their declarations and show the selected member path on hover. Shared transcripts cover namespace members, default declarations, and re-exports through declaration barrels.
 
 Both language servers highlight JSX component names, recover highlighting after a missing JSX closing tag, and classify constructor properties and destructured binding keys. Shared semantic-token transcripts check full and range results, TypeScript ambient declarations, and deprecated methods from the current file, base interfaces, and package declaration files.
 
@@ -100,6 +100,10 @@ In `--transpile-only` mode, Go skips semantic validation while collecting the ty
 The native Go CLI parses and emits TypeScript inputs with the Go compiler. The esbuild seed uses its own executable. CI requires the Go-generated compiler to rebuild itself, checks the regenerated output against the TypeScript fixed point, and compares the first Go bundle with the TypeScript bundle byte for byte.
 
 The Go bundle graph follows literal dynamic imports and resolves bare local modules relative to the configured `compilerOptions.baseUrl`. The shared TypeScript project fixture covers both import forms, an asynchronous class override, explicit TypeScript exports and execution of the resulting bundle.
+
+Checked bundles resolve inline generic import annotations such as `import("./model.types").Options<string>` and types from installed packages. Shared fixtures compare compatible and incompatible arguments, and the workspace fixture confirms that the import does not execute its type-only module. A separate `typeof import(...)` fixture checks that both compilers retain the literal type of a nested property and erase the value query.
+
+Array literal spreads use the types of the iterable elements. Shared checked bundle cases cover array and set spreads and compare diagnostics for incompatible array arguments.
 
 Both CLIs bundle literal dynamic imports of local VexaScript files and check the imported source in checked mode. Shared fixtures compare the emitted bundle and lazy execution, reject a type error in a lazily loaded dependency, and cover `import.meta.url` and hoisted function declarations.
 

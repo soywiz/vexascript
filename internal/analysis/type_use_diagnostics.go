@@ -75,7 +75,7 @@ func annotationTypeNames(name string) []string {
 		return annotationTypeNames(element)
 	}
 	base, arguments := typeReference(name)
-	if !typeIdentifier(base) {
+	if _, _, inline := inlineImportType(base); !inline && !typeIdentifier(base) {
 		return nil
 	}
 	names := []string{base}

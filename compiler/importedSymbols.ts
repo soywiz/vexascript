@@ -1,4 +1,7 @@
-import type { Statement } from "compiler/ast/ast";
+import { Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
+import type { Program, Statement } from "compiler/ast/ast";
+import { walkAst } from "compiler/ast/traversal";
+import { inlineTypeReferences } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
 
 export interface ImportedSymbolDeclarationOrigin {
@@ -68,4 +71,22 @@ export function normalizeImportedSymbolSources(sources: ImportedSymbolSources = 
     importedSymbols,
     invalidImportedBindings: collectInvalidImportedBindings(importedSymbols)
   };
+}
+
+export function inlineTypeImports(ast: Program): ImportStatement[] {
+  const byModule = new Map<string, Map<string, ImportSpecifier>>();
+  for (const statement of ast.body) {
+    if (statement instanceof ImportStatement) continue;
+    walkAst(statement, (node) => {
+      if (!(node instanceof Identifier) || !node.name.includes("import(")) return;
+      for (const { moduleName, exportedName, bindingName } of inlineTypeReferences(node.name)) {
+        const specifiers = byModule.get(moduleName) ?? new Map<string, ImportSpecifier>();
+        specifiers.set(exportedName, new ImportSpecifier(new Identifier(exportedName), new Identifier(bindingName), true));
+        byModule.set(moduleName, specifiers);
+      }
+    });
+  }
+  return [...byModule].map(([moduleName, specifiers]) =>
+    new ImportStatement([...specifiers.values()], new StringLiteral(moduleName), undefined, undefined, true)
+  );
 }

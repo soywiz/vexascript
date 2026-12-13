@@ -37,6 +37,12 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			if binding.Type == "unknown" {
 				r.addIssue(call.Callee, "MYL2000", "Type 'unknown' is not callable")
 			}
+			if item, owner := r.importedCalleeType(call.Callee, caller); owner != nil && !item.PackageDependency {
+				if function, ok := item.Declaration.(*syntax.Function); ok && slices.ContainsFunc(function.Parameters, hasInlineImportAnnotation) {
+					// Inline annotations need the declaration's module resolver.
+					signature, origin = genericSignatureOf(function), owner.importScope(item)
+				}
+			}
 		case *syntax.Function, *syntax.Method:
 			signature = genericSignatureOf(binding.Declaration)
 			origin = binding.declaredIn
@@ -100,6 +106,10 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		location = call
 	}
 	r.validateCallArguments(call.Args, location, signature.parameters, origin, caller)
+}
+
+func hasInlineImportAnnotation(parameter *syntax.Parameter) bool {
+	return parameter.TypeAnnotation != nil && strings.Contains(parameter.TypeAnnotation.Name, "import(")
 }
 
 func (r *Result) checkArrayFromCallback(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {

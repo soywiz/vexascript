@@ -175,6 +175,11 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 	if result != nil {
 		return result
 	}
+	if path, ok := FilePath(doc.URI); ok {
+		if target, label, span := w.inlineImportTypeReference(path, doc, pos); target != nil {
+			return markdownHover(label, "", span)
+		}
+	}
 	return doc.Hover(pos)
 }
 

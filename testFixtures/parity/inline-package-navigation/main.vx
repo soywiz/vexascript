@@ -1,0 +1,4 @@
+type ExternalSchema = import("shape-kit").Schema
+type SchemaFactory = typeof import("shape-kit").defaultSchema
+type DefaultSchemaFactory = typeof import("shape-kit").default
+type ImportedUser = import("shape-kit").Models.User

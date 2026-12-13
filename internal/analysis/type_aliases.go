@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -18,6 +19,7 @@ type TypeImport struct {
 	Namespace         func(string) TypeImport
 	NamespaceProgram  *syntax.Program
 	Lookup            func(string) TypeImport
+	LookupTypeModule  func(string) TypeImport
 	LookupValueType   func(string) ImportedType
 }
 
@@ -43,6 +45,9 @@ func (r *Result) installTypeImports(file *scope, imports map[string]TypeImport) 
 }
 
 func (s *scope) importedType(name string) TypeImport {
+	if module, members, inline := inlineImportType(name); inline {
+		return importedTypeMembers(s.typeModule(module), members)
+	}
 	if len(s.imports) == 0 && s.lookupImport == nil {
 		return TypeImport{}
 	}
@@ -51,7 +56,33 @@ func (s *scope) importedType(name string) TypeImport {
 	if !found && s.lookupImport != nil {
 		item = s.lookupImport(parts[0])
 	}
-	for _, part := range parts[1:] {
+	return importedTypeMembers(item, parts[1:])
+}
+
+func (s *scope) typeModule(specifier string) TypeImport {
+	for current := s; current != nil; current = current.parent {
+		if current.lookupTypeModule != nil {
+			return current.lookupTypeModule(specifier)
+		}
+	}
+	return TypeImport{}
+}
+
+func inlineImportType(name string) (module string, members []string, valid bool) {
+	if !strings.HasPrefix(name, "import(") {
+		return "", nil, false
+	}
+	parts := splitTypeList(name, '.')
+	literal, closing := strings.CutSuffix(strings.TrimPrefix(parts[0], "import("), ")")
+	if !closing {
+		return "", nil, false
+	}
+	module, err := strconv.Unquote(literal)
+	return module, parts[1:], err == nil
+}
+
+func importedTypeMembers(item TypeImport, members []string) TypeImport {
+	for _, part := range members {
 		if item.Namespace == nil {
 			return TypeImport{}
 		}
@@ -65,6 +96,7 @@ func (s *scope) importScope(item TypeImport) *scope {
 	origin.sourcePath = item.SourcePath
 	origin.sourceProgram = item.SourceProgram
 	origin.lookupImport = item.Lookup
+	origin.lookupTypeModule = item.LookupTypeModule
 	origin.packageDependency = item.PackageDependency
 	origin.lookupValue = item.LookupValueType
 	for _, sibling := range item.Siblings {
@@ -188,6 +220,11 @@ func (member typeMember) comparisonType() typeMember {
 		return member
 	}
 	base, arguments := typeReference(member.name)
+	if _, _, inline := inlineImportType(base); inline {
+		if _, isInterface := member.scope.importedType(base).Declaration.(*syntax.Interface); isInterface {
+			return member
+		}
+	}
 	seen := make(map[aliasReference]bool)
 	if argument, found := member.scope.typeParameter(member.name); found && argument.scope != nil {
 		argument.name = argument.resolvedName(seen)

@@ -1,0 +1,5 @@
+fun useValues(values: number[]): string => values.join(",")
+val original: number[] = [1, 2]
+val copied: number[] = [...original, ...Set([3])]
+val mixed: number[] = [...copied, 4]
+console.log(useValues([...mixed]))

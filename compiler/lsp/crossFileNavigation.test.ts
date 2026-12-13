@@ -1734,12 +1734,7 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-import-type-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      type ExternalSchema = import("shape-kit").Schema
-      type SchemaFactory = typeof import("shape-kit").defaultSchema
-      type DefaultSchemaFactory = typeof import("shape-kit").default
-      type ImportedUser = import("shape-kit").Models.User
-    `;
+    const source = await readParitySource("inline-package-navigation/main.vx");
     const schemaMarked = sourceWithCursor(source.replace(".Schema", ".Sch^^^ema"));
     const defaultSchemaMarked = sourceWithCursor(source.replace(".defaultSchema", ".defaultSc^^^hema"));
     const defaultExportMarked = sourceWithCursor(source.replace(
@@ -1748,27 +1743,12 @@ describe("cross-file navigation", () => {
     ));
     const namespaceMarked = sourceWithCursor(source.replace(".Models", ".Mod^^^els"));
     const nestedUserMarked = sourceWithCursor(source.replace(".User", ".Us^^^er"));
-    const packageSource = dedent`
-      export interface Schema {
-        title: string;
-      }
-
-      export declare const defaultSchema: () => Schema;
-      export default function createSchema(): Schema;
-      export namespace Models {
-        export interface User {
-          name: string;
-        }
-      }
-    `;
+    const packageSource = await readParitySource("inline-package-navigation/shape-kit/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("inline-package-navigation/shape-kit/package.json"),
       "utf8"
     );
     await writeFile(join(pkgDir, "index.d.ts"), packageSource, "utf8");
@@ -1885,24 +1865,17 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-import-namespace-reexport-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = 'type ImportedUser = import("shape-kit").Models.Us^^^er\n';
+    const source = await readParitySource("inline-namespace-navigation/main.input");
     const marked = sourceWithCursor(source);
-    const modelsSource = dedent`
-      export interface User {
-        name: string;
-      }
-    `;
+    const modelsSource = await readParitySource("inline-namespace-navigation/shape-kit/src/models.d.ts");
 
     await mkdir(join(pkgDir, "src"), { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("inline-namespace-navigation/shape-kit/package.json"),
       "utf8"
     );
-    await writeFile(join(pkgDir, "index.d.ts"), 'export * as Models from "./src/models";\n', "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("inline-namespace-navigation/shape-kit/index.d.ts"), "utf8");
     await writeFile(join(pkgDir, "src", "models.d.ts"), modelsSource, "utf8");
     await writeFile(mainPath, marked.source, "utf8");
 
@@ -1937,26 +1910,17 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-import-default-reexport-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = 'type SchemaFactory = typeof import("shape-kit").def^^^ault\n';
+    const source = await readParitySource("inline-default-navigation/main.input");
     const marked = sourceWithCursor(source);
-    const factorySource = dedent`
-      export interface Schema {
-        title: string;
-      }
-
-      export function createSchema(): Schema;
-    `;
+    const factorySource = await readParitySource("inline-default-navigation/shape-kit/factory.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("inline-default-navigation/shape-kit/package.json"),
       "utf8"
     );
-    await writeFile(join(pkgDir, "index.d.ts"), 'export { createSchema as default } from "./factory";\n', "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("inline-default-navigation/shape-kit/index.d.ts"), "utf8");
     await writeFile(join(pkgDir, "factory.d.ts"), factorySource, "utf8");
     await writeFile(mainPath, marked.source, "utf8");
 
