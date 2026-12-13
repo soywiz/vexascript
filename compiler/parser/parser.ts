@@ -3574,16 +3574,14 @@ export class Parser {
                 (expression ?? fallback)?.lastToken ?? this.getLastReadToken() ?? loweredCondition.lastToken
             );
         }
-        if (!expression) {
-            expression = new IfStatement(new BooleanLiteral(true), fallback!);
-        }
+        const loweredExpression = expression ?? new IfStatement(new BooleanLiteral(true), fallback!);
         if (!subject) {
-            const lowered = this.attachNodeBounds(expression, matchKeyword, closeBrace);
+            const lowered = this.attachNodeBounds(loweredExpression, matchKeyword, closeBrace);
             lowered.matchSyntax = { arms };
             return lowered;
         }
         if (subject instanceof Identifier) {
-            const lowered = this.attachNodeBounds(expression, matchKeyword, closeBrace);
+            const lowered = this.attachNodeBounds(loweredExpression, matchKeyword, closeBrace);
             lowered.matchSyntax = { subject, arms };
             return lowered;
         }
@@ -3591,7 +3589,7 @@ export class Parser {
         const parameterName = this.attachNodeBounds(subjectIdentifier(), matchKeyword, matchKeyword);
         const parameter = this.attachNodeBounds(new FunctionParameter(parameterName), matchKeyword, matchKeyword);
         const arrow = this.attachNodeBounds(
-            new ArrowFunctionExpression(expression, [parameter]),
+            new ArrowFunctionExpression(loweredExpression, [parameter]),
             matchKeyword,
             closeBrace
         );

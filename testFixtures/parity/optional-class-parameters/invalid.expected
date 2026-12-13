@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:5 - error MYL2002: Type '{ order: number }' is not assignable to type 'FormatOptions'
+2 val invalid: FormatOptions = { order: 2 }
+      ~~~~~~~
+@WORK@/invalid.vx:2:30 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ order: number }' but expected 'FormatOptions'
+2 val invalid: FormatOptions = { order: 2 }
+                               ~
+Compilation failed for @WORK@/invalid.vx

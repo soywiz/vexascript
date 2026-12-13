@@ -1,0 +1,10 @@
+@WORK@/invalid.vx:4:3 - error MYL2015: Type 'Result' is not assignable to return type 'number'
+4   return selected
+    ~~~~~~
+@WORK@/invalid.vx:6:26 - error MYL2004: Property 'label' does not exist on type 'number'
+6 console.log(choose(true).label, choose(false).label)
+                           ~~~~~
+@WORK@/invalid.vx:6:47 - error MYL2004: Property 'label' does not exist on type 'number'
+6 console.log(choose(true).label, choose(false).label)
+                                                ~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -3330,10 +3330,13 @@ export class TypeChecker {
       if (type instanceof LiteralType && comparedType instanceof LiteralType && type.base === comparedType.base) {
         const left = type.value;
         const right = comparedType.value;
-        const matches = pattern.operator === "<" ? left < right
-          : pattern.operator === ">" ? left > right
-            : pattern.operator === "<=" ? left <= right
-              : left >= right;
+        const order = left === right ? 0
+          : typeof left === "string" && typeof right === "string" ? (left < right ? -1 : 1)
+            : Number(left) - Number(right);
+        const matches = pattern.operator === "<" ? order < 0
+          : pattern.operator === ">" ? order > 0
+            : pattern.operator === "<=" ? order <= 0
+              : order >= 0;
         return matches ? "always" : "never";
       }
       const patternType = this.matcherPatternType(pattern);
@@ -6668,10 +6671,13 @@ export class TypeChecker {
       if (!namedMembers) {
         return false;
       }
-      return this.objectPropertiesAreAssignable(
-        (sourceType as ObjectType).properties,
-        this.withOptionalInterfaceMembers(namedTarget, namedMembers)
-      );
+      let instanceProperties = this.withOptionalInterfaceMembers(namedTarget, namedMembers);
+      if (this.classStatementsByName.has(namedTarget.name) && instanceProperties.has("constructor")) {
+        const members = new Map(instanceProperties);
+        members.delete("constructor");
+        instanceProperties = members;
+      }
+      return this.objectPropertiesAreAssignable((sourceType as ObjectType).properties, instanceProperties);
     }
 
     if (sourceType instanceof ArrayType && targetType instanceof NamedType) {
@@ -17573,7 +17579,8 @@ export class TypeChecker {
         const constructor = candidate as ClassMethodMember;
         for (const parameter of constructor.parameters) {
           if (parameter.accessModifier === undefined && parameter.isReadonly !== true) continue;
-          const parameterType = this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE;
+          const declaredType = this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE;
+          const parameterType = parameter.optional ? unionType([declaredType, builtinType("undefined")]) : declaredType;
           members.set(bindingNameText(parameter.name), this.substituteTypeParameters(parameterType, substitutions));
         }
       }

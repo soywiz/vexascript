@@ -176,7 +176,11 @@ func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, 
 		}
 	}
 	if member := r.typeMembers[expression]; member.shape != nil {
-		if shape, known := closedAssignmentShape(target); known {
+		shape, known := closedAssignmentShape(target)
+		if !known {
+			shape, known = r.classAssignmentShape(target.name, target.scope)
+		}
+		if known {
 			if !r.assignableObjectFields(member.shape, shape, nil) {
 				expected = target.name
 				if compared := target.comparisonType(); strings.HasPrefix(compared.name, "{") {
@@ -490,8 +494,23 @@ func (r *Result) classAssignmentShape(name string, origin *scope) (*typeShape, b
 			member := typeMember{name: typeName(declaration.TypeAnnotation, "any"), scope: declaredIn}
 			shape.fields = append(shape.fields, typeField{name: declaration.Name.Name, member: member, optional: declaration.Optional})
 		case *syntax.Method:
-			if !declaration.Static && declaration.Name.Name != "constructor" {
+			if declaration.Static {
+				continue
+			}
+			if declaration.Name.Name != "constructor" {
 				return nil, false
+			}
+			for _, parameter := range declaration.Parameters {
+				if parameter.AccessModifier == "" && !parameter.Readonly {
+					continue
+				}
+				if parameter.AccessModifier == "private" || parameter.AccessModifier == "protected" {
+					return nil, false
+				}
+				if identifier, ok := parameter.Name.(*syntax.Identifier); ok {
+					member := typeMember{name: typeName(parameter.TypeAnnotation, "any"), scope: declaredIn}
+					shape.fields = append(shape.fields, typeField{name: identifier.Name, member: member, optional: parameter.Optional})
+				}
 			}
 		}
 	}

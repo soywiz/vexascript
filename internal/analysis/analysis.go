@@ -1438,8 +1438,10 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 	case *syntax.Conditional:
 		r.expression(node.Test, s)
-		thenType := r.expressionInContext(node.Consequent, r.conditionScope(node.Test, s, true), false, expected)
-		elseType := r.expressionInContext(node.Alternate, r.conditionScope(node.Test, s, false), false, expected)
+		thenScope := r.conditionScope(node.Test, s, true)
+		elseScope := r.conditionScope(node.Test, s, false)
+		thenType := r.expressionInContext(node.Consequent, thenScope, false, expected)
+		elseType := r.expressionInContext(node.Alternate, elseScope, false, expected)
 		switch {
 		case thenType == elseType || r.expressionAssignable(node.Consequent, thenType, elseType):
 			valueType = elseType
@@ -1447,6 +1449,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			valueType = thenType
 		default:
 			valueType = joinedTypeUnion([]string{thenType, elseType})
+		}
+		thenMember := r.expressionType(node.Consequent, thenScope)
+		elseMember := r.expressionType(node.Alternate, elseScope)
+		if thenMember.scope != nil && sharesDeclarationFile(thenMember.scope, elseMember.scope) {
+			r.typeMembers[node] = typeMember{name: valueType, scope: thenMember.scope}
 		}
 	case *syntax.Comma:
 		for _, child := range node.Expressions {

@@ -1754,6 +1754,30 @@
     {"source": "member-identity/invalid.vx", "destination": "invalid.vx"},
     {"source": "member-identity/reader.vx", "destination": "reader.vx"}
   ]},
+  {"name": "union-member-origin-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "union-member-origin/bundle.expected", "files": {"checked.mjs": "union-member-origin/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "union-member-origin/run.expected"}, "setup": [
+    {"source": "union-member-origin/main.vx", "destination": "main.vx"},
+    {"source": "union-member-origin/nodes.ts", "destination": "nodes.ts"}
+  ]},
+  {"name": "union-member-origin-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "expected": "union-member-origin/invalid.expected", "exitCode": 1, "setup": [
+    {"source": "union-member-origin/invalid.vx", "destination": "invalid.vx"},
+    {"source": "union-member-origin/nodes.ts", "destination": "nodes.ts"}
+  ]},
+  {"name": "conditional-origin-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "conditional-origin/bundle.expected", "files": {"checked.mjs": "conditional-origin/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "conditional-origin/run.expected"}, "setup": [
+    {"source": "conditional-origin/main.vx", "destination": "main.vx"},
+    {"source": "conditional-origin/construct.ts", "destination": "construct.ts"}
+  ]},
+  {"name": "conditional-origin-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "expected": "conditional-origin/invalid.expected", "exitCode": 1, "setup": [
+    {"source": "conditional-origin/invalid.vx", "destination": "invalid.vx"},
+    {"source": "conditional-origin/construct.ts", "destination": "construct.ts"}
+  ]},
+  {"name": "optional-class-parameters-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "optional-class-parameters/bundle.expected", "files": {"checked.mjs": "optional-class-parameters/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-class-parameters/run.expected"}, "setup": [
+    {"source": "optional-class-parameters/main.vx", "destination": "main.vx"},
+    {"source": "optional-class-parameters/options.ts", "destination": "options.ts"}
+  ]},
+  {"name": "optional-class-parameters-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "expected": "optional-class-parameters/invalid.expected", "exitCode": 1, "setup": [
+    {"source": "optional-class-parameters/invalid.vx", "destination": "invalid.vx"},
+    {"source": "optional-class-parameters/options.ts", "destination": "options.ts"}
+  ]},
   {"name": "runtime-inheritance-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "runtime-inheritance/bundle.expected", "files": {"checked.mjs": "runtime-inheritance/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "runtime-inheritance/run.expected"}, "setup": [
     {"source": "runtime-inheritance/main.vx", "destination": "main.vx"}
   ]},

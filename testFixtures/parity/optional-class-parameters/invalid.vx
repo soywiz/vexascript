@@ -1,0 +1,2 @@
+import type { FormatOptions } from "./options"
+val invalid: FormatOptions = { order: 2 }

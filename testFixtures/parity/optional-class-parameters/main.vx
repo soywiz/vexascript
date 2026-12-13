@@ -1,0 +1,6 @@
+import type { FormatOptions } from "./options"
+fun format(options: FormatOptions): string {
+  return options.label + (options.order ?? 0)
+}
+val implicit: FormatOptions = { label: "default" }
+console.log(format(implicit), format({ label: "given", order: 2 }))

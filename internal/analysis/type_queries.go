@@ -178,6 +178,14 @@ func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
 	return typeMember{name: valueType, scope: s}
 }
 
+func sharesDeclarationFile(left, right *scope) bool {
+	if left == right {
+		return true
+	}
+	path := left.filePath()
+	return path != "" && path == right.filePath()
+}
+
 func (r *Result) expressionScope(source syntax.Node, fallback *scope) *scope {
 	if member := r.typeMembers[source]; member.scope != nil {
 		return member.scope
@@ -281,6 +289,8 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		var names []string
 		var locationPath string
 		var location syntax.Node
+		var origin *scope
+		sameOrigin := true
 		for _, branch := range branches {
 			result, found := branch.at(index, seen)
 			if !found {
@@ -289,13 +299,21 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			if location == nil {
 				locationPath, location = result.source()
 			}
+			if len(names) == 0 {
+				origin = result.scope
+			} else if !sharesDeclarationFile(origin, result.scope) {
+				sameOrigin = false
+			}
 			name := result.resolvedName(seen)
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
+		if !sameOrigin || origin == nil {
+			origin = member.scope
+		}
 		return typeMember{
-			name: strings.Join(names, " | "), scope: member.scope,
+			name: strings.Join(names, " | "), scope: origin,
 			declarationPath: locationPath, declaration: location,
 		}, true
 	}
