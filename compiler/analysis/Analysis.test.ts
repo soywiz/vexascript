@@ -1326,20 +1326,8 @@ let bad = "Ada" satisfies number
     expect(messages).not.toContain("Type 'number' is not assignable to type 'string'");
   });
 
-  it("resolves keyof, typeof type queries, and indexed access types semantically", () => {
-    const source = dedent`
-      interface Person {
-        name: string
-        age: int
-      }
-      let person: Person = { name: "Ada", age: 36i }
-      let key: keyof Person = "name"
-      let copiedName: typeof person.name = "Ada"
-      let indexedName: Person["name"] = "Grace"
-      let indexedNames: Person["name"][] = ["Grace"]
-      let indexedValue: Person[keyof Person] = 1i
-      
-`;
+  it("resolves keyof, typeof type queries, and indexed access types semantically", async () => {
+    const source = await readSemanticFixtureSource("resolves-keyof-typeof-type-queries-and-indexed-access-types-semantically");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1359,12 +1347,8 @@ let bad = "Ada" satisfies number
     expect(new Analysis(parseFile(tokenizeReader(source))).getIssues()).toEqual([]);
   });
 
-  it("reports missing properties in indexed access type annotations", () => {
-    const source = dedent`
-      interface Person { name: string }
-      let value: Person["missing"] = "Ada"
-      
-`;
+  it("reports missing properties in indexed access type annotations", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-properties-in-indexed-access-type-annotations");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

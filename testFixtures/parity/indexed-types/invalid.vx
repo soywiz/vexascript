@@ -1,0 +1,2 @@
+interface Person { name: string }
+val missing: Person["missing"] = "Ada"

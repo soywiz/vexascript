@@ -1,0 +1,2 @@
+interface Person { name: string }
+let value: Person["missing"] = "Ada"

@@ -295,6 +295,10 @@ func indexedType(name string) (string, []string) {
 }
 
 func (s *scope) indexedTypeMember(name string, seen map[aliasReference]bool) (typeMember, bool) {
+	return s.projectIndexedType(name, seen, nil)
+}
+
+func (s *scope) projectIndexedType(name string, seen map[aliasReference]bool, missing func(typeMember, string)) (typeMember, bool) {
 	source, indexes := indexedType(name)
 	if len(indexes) == 0 {
 		return typeMember{}, false
@@ -302,12 +306,41 @@ func (s *scope) indexedTypeMember(name string, seen map[aliasReference]bool) (ty
 	member := typeMember{name: source, scope: s}
 	for _, index := range indexes {
 		var exists bool
-		member, exists = member.at(s.resolveAlias(index, seen), seen)
+		member, exists = member.indexedBy(s.resolveAlias(index, seen), seen, missing)
 		if !exists {
 			return typeMember{}, false
 		}
 	}
 	return member, true
+}
+
+func (member typeMember) indexedBy(index string, seen map[aliasReference]bool, missing func(typeMember, string)) (typeMember, bool) {
+	if index == "never" {
+		return typeMember{name: "never", scope: member.scope}, true
+	}
+	keys := splitTypeList(index, '|')
+	if len(keys) == 1 {
+		value, found := member.at(keys[0], seen)
+		if !found && missing != nil {
+			missing(member, keys[0])
+		}
+		return value, found
+	}
+	names := make([]string, 0, len(keys))
+	for _, key := range keys {
+		value, found := member.at(key, seen)
+		if !found {
+			if missing != nil {
+				missing(member, key)
+			}
+			continue
+		}
+		names = append(names, value.resolvedName(seen))
+	}
+	if len(names) != len(keys) {
+		return typeMember{}, false
+	}
+	return typeMember{name: joinedTypeUnion(names), scope: member.scope}, true
 }
 
 func indexedMember(source, index string) (string, bool) {
@@ -317,7 +350,17 @@ func indexedMember(source, index string) (string, bool) {
 		}
 	}
 	if elements, tuple := tupleElements(source); tuple {
-		if position, err := strconv.Atoi(index); err == nil && position >= 0 && position < len(elements) {
+		if index == "number" && len(elements) > 0 {
+			for i, element := range elements {
+				if rest, variadic := strings.CutPrefix(element, "..."); variadic {
+					if item, _, array := arrayType(rest); array {
+						elements[i] = item
+					}
+				}
+			}
+			return joinedTypeUnion(elements), true
+		}
+		if position, err := strconv.Atoi(propertyKey(index)); err == nil && position >= 0 && position < len(elements) {
 			return elements[position], true
 		}
 	}
@@ -449,6 +492,24 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 				return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
 			}
 			return s.resolveAlias(negative, seen), true
+		}
+	}
+	if inference, inferred := strings.CutPrefix(constraint, "infer "); inferred {
+		variable, bound, constrained := strings.Cut(inference, " extends ")
+		if typeIdentifier(variable) {
+			matches, known := true, true
+			if constrained {
+				matches, known = s.extendsType(source, s.resolveAlias(bound, seen), seen, make(map[typeComparison]bool))
+			}
+			if !known {
+				return s.substituteArguments(name, seen), true
+			}
+			if !matches {
+				return s.resolveAlias(negative, seen), true
+			}
+			origin := s.child()
+			origin.arguments = map[string]typeMember{variable: source}
+			return origin.resolveAlias(positive, seen), true
 		}
 	}
 	if bindings := conditionalInference(source.resolvedName(seen), constraint); len(bindings) > 0 {

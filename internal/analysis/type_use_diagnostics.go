@@ -3,6 +3,7 @@ package analysis
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -28,8 +29,29 @@ func (r *Result) reportUnknownTypes(annotation *syntax.Identifier, scope *scope)
 	}
 	if !unknown {
 		r.checkNamedTypeConstraints(annotation, scope)
+		unknown = r.reportMissingIndexedProperties(annotation, scope)
 	}
 	return unknown
+}
+
+func (r *Result) reportMissingIndexedProperties(annotation *syntax.Identifier, scope *scope) bool {
+	name := unparenthesizedType(annotation.Name)
+	if !strings.HasSuffix(name, "]") {
+		return false
+	}
+	reported := false
+	seen := make(map[aliasReference]bool)
+	scope.projectIndexedType(name, seen, func(object typeMember, key string) {
+		property, err := strconv.Unquote(key)
+		if err != nil {
+			return
+		}
+		if _, known := object.record(seen); known {
+			r.addIssue(annotation, "MYL2000", "Type '%s' has no property '%s'", object.name, property)
+			reported = true
+		}
+	})
+	return reported
 }
 
 func annotationTypeNames(name string) []string {

@@ -496,18 +496,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves constrained infer, nested conditional branches, and distributive conditional aliases", () => {
-    const source = dedent`
-      type Constrained<T> = T extends infer U extends string ? U : never
-      type Recursive<T> = T extends string ? true : T extends number ? false : never
-      type Dist<T> = T extends string ? "text" : "other"
-
-      let constrained: Constrained<"Ada"> = "Ada"
-      let recursiveString: Recursive<string> = true
-      let recursiveNumber: Recursive<int> = false
-      let distributiveText: Dist<string | int> = "text"
-      let distributiveOther: Dist<string | int> = "other"
-    `;
+  it("resolves constrained infer, nested conditional branches, and distributive conditional aliases", async () => {
+    const source = await readSemanticFixtureSource("resolves-constrained-infer-nested-conditional-branches-and-distributive-conditional-aliases");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -693,13 +683,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Type argument 'User' does not satisfy"))).toBe(false);
   });
 
-  it("accepts tuple type arguments that satisfy collapsed rest constraints", () => {
-    const source = dedent`
-      type NonEmptyStrings<T extends readonly [string, ...string[]]> = T
-      type Pair = NonEmptyStrings<[string, string]>
-      type Element<T extends readonly [string, ...string[]]> = T[number]
-      const value: Element<Pair> = "ok"
-    `;
+  it("accepts tuple type arguments that satisfy collapsed rest constraints", async () => {
+    const source = await readSemanticFixtureSource("accepts-tuple-type-arguments-that-satisfy-collapsed-rest-constraints");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

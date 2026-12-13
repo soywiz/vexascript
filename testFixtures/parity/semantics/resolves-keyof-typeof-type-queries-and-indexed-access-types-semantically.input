@@ -1,0 +1,10 @@
+interface Person {
+  name: string
+  age: int
+}
+let person: Person = { name: "Ada", age: 36i }
+let key: keyof Person = "name"
+let copiedName: typeof person.name = "Ada"
+let indexedName: Person["name"] = "Grace"
+let indexedNames: Person["name"][] = ["Grace"]
+let indexedValue: Person[keyof Person] = 1i
