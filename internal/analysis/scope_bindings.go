@@ -202,6 +202,12 @@ func (s *scope) ambientDeclarationScope(declaration syntax.Node) *scope {
 	if path := s.ambientOrigin(declaration); path != "" {
 		origin := s.child()
 		origin.sourcePath = path
+		for current := s; current != nil; current = current.parent {
+			if current.ambientTypeImports != nil {
+				origin.imports = current.ambientTypeImports(declaration)
+				break
+			}
+		}
 		return origin
 	}
 	return s

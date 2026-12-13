@@ -2,6 +2,7 @@ import { ClassFieldMember, InterfacePropertyMember, ReturnStatement } from "comp
 import type { ClassPrimaryConstructorParameter, ClassStatement, FunctionParameter, InterfaceStatement } from "compiler/ast/ast";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 
+import type { Analysis } from "compiler/analysis/Analysis";
 import { substituteTypeNameText } from "compiler/analysis/typeNames";
 import { readDocumentationInfoFromNamedNode, readDocumentationInfoFromParameterLike } from "./documentation";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
@@ -58,7 +59,8 @@ export function resolveClassOwnMember(
     }
   }
 
-  const expressionTypes = context?.analysis?.getExpressionTypes();
+  const analysis: Analysis | undefined = context?.analysis;
+  const expressionTypes = analysis ? analysis.getExpressionTypes() : undefined;
   for (const member of classStatement.members) {
     if (member.name.name !== memberName) {
       continue;

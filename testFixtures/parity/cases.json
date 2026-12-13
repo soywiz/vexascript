@@ -1920,6 +1920,24 @@
   {"name": "nullable-array-returns-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "nullable-array-returns/invalid.expected", "setup": [
     {"source": "nullable-array-returns/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "ambient-imported-classes-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "ambient-imported-classes/bundle.expected", "files": {"checked.mjs": "ambient-imported-classes/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ambient-imported-classes/run.expected"}, "setup": [
+    {"source": "ambient-imported-classes/main.vx", "destination": "main.vx"},
+    {"source": "ambient-imported-classes/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-imported-classes/package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "ambient-imported-classes/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "ambient-imported-classes-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "ambient-imported-classes/invalid.expected", "setup": [
+    {"source": "ambient-imported-classes/invalid.vx", "destination": "invalid.vx"},
+    {"source": "ambient-imported-classes/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-imported-classes/package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "ambient-imported-classes/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "ambient-imported-classes-invalid-arg", "args": ["bundle", "invalid-arg.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "ambient-imported-classes/invalid-arg.expected", "setup": [
+    {"source": "ambient-imported-classes/invalid-arg.vx", "destination": "invalid-arg.vx"},
+    {"source": "ambient-imported-classes/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-imported-classes/package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "ambient-imported-classes/vexascript.json", "destination": "vexascript.json"}
+  ]},
   {"name": "declaration-query-scopes-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "declaration-query-scopes/bundle.expected", "files": {"checked.mjs": "declaration-query-scopes/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "declaration-query-scopes/run.expected"}, "setup": [
     {"source": "declaration-query-scopes/main.vx", "destination": "main.vx"},
     {"source": "declaration-query-scopes/model.d.ts", "destination": "model.d.ts"}

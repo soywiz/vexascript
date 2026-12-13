@@ -28,6 +28,7 @@ type Options struct {
 	TypeModules         func(string) TypeImport
 	AmbientDeclarations []syntax.Node
 	AmbientOrigins      map[syntax.Node]string
+	AmbientTypeImports  func(syntax.Node) map[string]TypeImport
 	DOMLibrary          bool
 	JSXIntrinsicTypes   []TypeImport
 	TrackScopes         bool
@@ -146,6 +147,7 @@ type scope struct {
 	declaredTypeParameters []*syntax.TypeParameter
 	annotations            map[string]*syntax.AnnotationStatement
 	ambientOrigins         map[syntax.Node]string
+	ambientTypeImports     func(syntax.Node) map[string]TypeImport
 	sourceProgram          *syntax.Program
 }
 
@@ -230,6 +232,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	if len(options.AmbientDeclarations) > 0 {
 		globals.namedInterfaces = true
 		globals.ambientOrigins = options.AmbientOrigins
+		globals.ambientTypeImports = options.AmbientTypeImports
 		result.statements(options.AmbientDeclarations, globals)
 		result.Issues = nil
 		clear(result.integerDivisionWarnings)
@@ -359,7 +362,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 						if s.names[name.Name] != nil || s.futureBindings[name.Name] != nil {
 							continue
 						}
-						valueType := s.annotationType(declarator.TypeAnnotation, "any")
+						valueType := s.ambientDeclarationScope(declarator).annotationType(declarator.TypeAnnotation, "any")
 						if s.global {
 							r.bind(s, name, declarator, declarator.DeclarationKind, valueType)
 							continue
@@ -481,7 +484,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.analyzeExtensionProperty(node, s)
 			return
 		}
-		unknownType := r.reportUnknownTypes(node.TypeAnnotation, s)
+		typeScope := s.ambientDeclarationScope(node)
+		unknownType := r.reportUnknownTypes(node.TypeAnnotation, typeScope)
 		if node.Delegate != nil {
 			r.expression(node.Delegate, s)
 			r.Delegates[node] = r.delegateKind(node.Delegate)
@@ -514,7 +518,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if !r.skipTypeChecks {
 			r.checkPrimitiveDestructuring(node.Name, node.Initializer, inferred)
 		}
-		chosen := s.annotationType(node.TypeAnnotation, inferred)
+		chosen := typeScope.annotationType(node.TypeAnnotation, inferred)
 		if contextual := r.contextualClassInstance(node.Initializer, chosen, s); contextual != "" {
 			inferred = contextual
 		}
@@ -524,7 +528,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 		if name, ok := node.Name.(*syntax.Identifier); ok {
 			if node.TypeAnnotation != nil {
-				r.Bindings[name].member = typeMember{name: node.TypeAnnotation.Name, scope: s}
+				r.Bindings[name].member = typeMember{name: node.TypeAnnotation.Name, scope: typeScope}
 			} else {
 				r.Bindings[name].member = r.typeMembers[node.Initializer]
 			}
@@ -1187,6 +1191,16 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			valueType = known
 		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
+		}
+		if reference, query := strings.CutPrefix(valueType, "typeof "); query {
+			constructorScope := r.expressionScope(node.Callee, s)
+			if class, origin := constructorScope.classType(reference); class != nil {
+				if parameters, known := classConstructorParameters(class); known && !r.skipTypeChecks {
+					r.validateCallArguments(node.Args, node.Callee, parameters, origin, s)
+				}
+				valueType = reference
+				r.typeMembers[node] = typeMember{name: reference, scope: constructorScope}
+			}
 		}
 		if strings.HasPrefix(valueType, "{") {
 			constructor := r.expressionType(node.Callee, s).comparisonType()

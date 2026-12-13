@@ -1257,7 +1257,7 @@ export async function bundleModuleGraphAsModules(
           prioritizedExternalDeclarations,
           moduleAmbientEmitRuntimeSeed
         );
-        incrementalState.typeContextByPath.set(filePath, {
+        const typeContext: CachedModuleTypeContext = {
           importKey,
           externalDeclarations,
           externalDeclarationLocations,
@@ -1265,7 +1265,8 @@ export async function bundleModuleGraphAsModules(
           localExternalDeclarations,
           localExternalDeclarationLocations,
           emitRuntimeSeed
-        });
+        };
+        incrementalState.typeContextByPath.set(filePath, typeContext);
       }
     }
 

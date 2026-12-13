@@ -1,8 +1,23 @@
 import { Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
-import type { Program, Statement } from "compiler/ast/ast";
+import type { ClassStatement, Node, Program, Statement } from "compiler/ast/ast";
 import { walkAst } from "compiler/ast/traversal";
 import { inlineTypeReferences } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
+
+export interface AmbientClassImport {
+  moduleName: string;
+  declaration: ClassStatement;
+}
+
+const ambientClassImportsByNode = new WeakMap<Node, ReadonlyMap<string, AmbientClassImport>>();
+
+export function setAmbientClassImports(statement: Statement, imports: ReadonlyMap<string, AmbientClassImport>): void {
+  walkAst(statement, (node) => ambientClassImportsByNode.set(node, imports));
+}
+
+export function getAmbientClassImport(node: Node, name: string): AmbientClassImport | undefined {
+  return ambientClassImportsByNode.get(node)?.get(name);
+}
 
 export interface ImportedSymbolDeclarationOrigin {
   statement: Statement;

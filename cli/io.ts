@@ -56,7 +56,8 @@ export async function executeJavaScriptModule(code: string, sourceMap: string | 
   const tmpPath = resolve(dirname(sourcePath), `.vexa-run-${runtimePid()}-${Date.now()}.mjs`);
   try {
     await vfs().writeFile(tmpPath, jsToExecute);
-    await import(pathToFileURL(tmpPath).href);
+    const temporaryUrl: URL = pathToFileURL(tmpPath);
+    await import(temporaryUrl.href);
   } finally {
     await vfs().unlink(tmpPath).catch(() => undefined);
   }
@@ -75,7 +76,11 @@ export async function runTestFiles(
   const cwd = process.cwd();
   const roots = paths.length > 0 ? paths : [cwd];
   const discovered = await Promise.all(roots.map((path) => discoverVexaScriptTestFiles(path, cwd)));
-  const testFiles = [...new Set(discovered.flat())].sort();
+  const uniqueFiles = new Set<string>();
+  for (const files of discovered) {
+    for (const file of files) uniqueFiles.add(file);
+  }
+  const testFiles = [...uniqueFiles].sort();
   if (testFiles.length === 0) {
     throw new Error("No .test.vx files found");
   }
@@ -193,7 +198,7 @@ export async function runCommandCapture(
   args: string[],
   options: CommandCaptureOptions = {}
 ): Promise<CommandOutput> {
-  return await new Promise((resolvePromise, reject) => {
+  return await new Promise<CommandOutput>((resolvePromise, reject) => {
     const child = spawn(command, args, {
       cwd: options.cwd,
       env: options.env,

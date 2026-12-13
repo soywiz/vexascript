@@ -158,9 +158,14 @@ function collectDeprecatedDeclarationCandidates(
     ast,
     getEcmaScriptRuntimeProgram(),
     ...(context.session.externalDeclarations ?? []),
-    ...(context.session.ambientDeclarations ?? []),
-    ...[...(context.session.ambientModuleDeclarations?.values() ?? [])].flatMap((declarations) => declarations)
+    ...(context.session.ambientDeclarations ?? [])
   ];
+  const ambientModules = context.session.ambientModuleDeclarations;
+  if (ambientModules) {
+    for (const declarations of ambientModules.values()) {
+      roots.push(...declarations);
+    }
+  }
   for (const root of roots) {
     const rootIndex = deprecatedDeclarationsForRoot(root);
     for (const owner of rootIndex.declaredOwners) {

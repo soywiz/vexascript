@@ -1,0 +1,7 @@
+@WORK@/invalid-arg.vx:1:9 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'input' of type 'string'
+1 new URL(42)
+          ~~
+@WORK@/invalid-arg.vx:1:9 - error MYL2000: Nested type mismatch: expression '42' is 'number' but expected 'string'
+1 new URL(42)
+          ~~
+Compilation failed for @WORK@/invalid-arg.vx

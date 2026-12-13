@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:27 - error MYL2004: Property 'toFixed' does not exist on type 'string'
+2 console.log(location.href.toFixed())
+                            ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

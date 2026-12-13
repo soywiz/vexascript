@@ -66,7 +66,7 @@ function diagnosticCodeToString(diagnostic: Diagnostic): string | null {
     return String(value);
   }
   if (value !== null && typeof value === "object" && "value" in value) {
-    const codeValue = value?.value;
+    const codeValue: unknown = Reflect.get(value, "value");
     if (typeof codeValue === "string" || typeof codeValue === "number") {
       return String(codeValue);
     }

@@ -1,5 +1,6 @@
-import { ArrowFunctionExpression, BlockStatement, CallExpression, ExprStatement, Identifier, NamespaceStatement } from "compiler/ast/ast";
+import { ArrowFunctionExpression, BlockStatement, CallExpression, ClassStatement, ExportStatement, ExprStatement, Identifier, ImportStatement, NamespaceStatement } from "compiler/ast/ast";
 import type { Statement } from "compiler/ast/ast";
+import { setAmbientClassImports, type AmbientClassImport } from "compiler/importedSymbols";
 
 import {
   clearDtsModuleGraphCache,
@@ -46,6 +47,7 @@ async function parseAndCollect(
   globalDeclarationLocations: Map<Statement, AmbientModuleLocation>,
   moduleDeclarations: Map<string, Statement[]>,
   moduleDeclarationLocations: Map<string, AmbientModuleLocation>,
+  lexicalScopes: Map<Statement, readonly Statement[]>,
   vfs: Vfs
 ): Promise<void> {
   if (visited.has(filePath)) {
@@ -68,6 +70,7 @@ async function parseAndCollect(
       globalDeclarationLocations,
       moduleDeclarations,
       moduleDeclarationLocations,
+      lexicalScopes,
       vfs
     );
   }
@@ -88,6 +91,7 @@ async function parseAndCollect(
           if (globalBlockStatements) {
             for (const globalStatement of globalBlockStatements) {
               globalDeclarations.push(globalStatement);
+              lexicalScopes.set(globalStatement, ns.body.body);
               if (!globalDeclarationLocations.has(globalStatement)) {
                 globalDeclarationLocations.set(globalStatement, {
                   filePath,
@@ -120,6 +124,7 @@ async function parseAndCollect(
     if (globalBlockStatements) {
       for (const globalStatement of globalBlockStatements) {
         globalDeclarations.push(globalStatement);
+        lexicalScopes.set(globalStatement, ast.body);
         if (!globalDeclarationLocations.has(globalStatement)) {
           globalDeclarationLocations.set(globalStatement, {
             filePath,
@@ -168,11 +173,39 @@ function extractGlobalBlockStatements(statement: Statement): Statement[] | null 
   return [...(block as BlockStatement).body];
 }
 
+function ambientClassImports(
+  scope: readonly Statement[],
+  moduleDeclarations: ReadonlyMap<string, Statement[]>
+): ReadonlyMap<string, AmbientClassImport> {
+  const imports = new Map<string, AmbientClassImport>();
+  for (const statement of scope) {
+    if (!(statement instanceof ImportStatement)) continue;
+    const moduleName = statement.from.value;
+    const alternateName = moduleName.startsWith("node:") ? moduleName.slice(5) : `node:${moduleName}`;
+    for (const specifier of statement.specifiers) {
+      for (const name of [moduleName, alternateName]) {
+        const declarations = moduleDeclarations.get(name) ?? [];
+        const target = declarations.find((candidate) => {
+          const declaration = candidate instanceof ExportStatement ? candidate.declaration : candidate;
+          return declaration instanceof ClassStatement && declaration.name.name === specifier.imported.name;
+        });
+        const declaration = target instanceof ExportStatement ? target.declaration : target;
+        if (declaration instanceof ClassStatement) {
+          imports.set((specifier.local ?? specifier.imported).name, { moduleName: name, declaration });
+          break;
+        }
+      }
+    }
+  }
+  return imports;
+}
+
 async function loadFromEntry(entryPath: string, vfs: Vfs): Promise<AmbientTypesResult> {
   const globalDeclarations: Statement[] = [];
   const globalDeclarationLocations = new Map<Statement, AmbientModuleLocation>();
   const moduleDeclarations = new Map<string, Statement[]>();
   const moduleDeclarationLocations = new Map<string, AmbientModuleLocation>();
+  const lexicalScopes = new Map<Statement, readonly Statement[]>();
   await parseAndCollect(
     entryPath,
     new Set(),
@@ -180,8 +213,18 @@ async function loadFromEntry(entryPath: string, vfs: Vfs): Promise<AmbientTypesR
     globalDeclarationLocations,
     moduleDeclarations,
     moduleDeclarationLocations,
+    lexicalScopes,
     vfs
   );
+  const importsByScope = new Map<readonly Statement[], ReadonlyMap<string, AmbientClassImport>>();
+  for (const [statement, scope] of lexicalScopes) {
+    let imports = importsByScope.get(scope);
+    if (!imports) {
+      imports = ambientClassImports(scope, moduleDeclarations);
+      importsByScope.set(scope, imports);
+    }
+    if (imports.size > 0) setAmbientClassImports(statement, imports);
+  }
   return { globalDeclarations, globalDeclarationLocations, moduleDeclarations, moduleDeclarationLocations };
 }
 

@@ -730,15 +730,21 @@ function resolveImportedOperatorDefinition(context: ResolveContext): Location | 
   const name = match.symbol.node;
   const range = nodeRange(name);
   if (!range) return null;
-  for (const [statement, origin] of context.session.externalDeclarationLocations ?? []) {
-    if (operatorDeclarationIncludes(statement, name)) {
-      return { uri: pathToUri(origin.filePath), range };
+  const externalLocations = context.session.externalDeclarationLocations;
+  if (externalLocations) {
+    for (const [statement, origin] of externalLocations) {
+      if (operatorDeclarationIncludes(statement, name)) {
+        return { uri: pathToUri(origin.filePath), range };
+      }
     }
   }
-  for (const imported of context.session.importedSymbols?.values() ?? []) {
-    const origin = imported.declarationOrigin;
-    if (origin && operatorDeclarationIncludes(origin.statement, name)) {
-      return { uri: pathToUri(origin.filePath), range };
+  const importedSymbols = context.session.importedSymbols;
+  if (importedSymbols) {
+    for (const imported of importedSymbols.values()) {
+      const origin = imported.declarationOrigin;
+      if (origin && operatorDeclarationIncludes(origin.statement, name)) {
+        return { uri: pathToUri(origin.filePath), range };
+      }
     }
   }
   return null;

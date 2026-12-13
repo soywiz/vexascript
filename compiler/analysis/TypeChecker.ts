@@ -4,7 +4,7 @@ import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
 import { TokenType } from "compiler/parser/tokenizer";
 import { dynamicImportSymbolName } from "compiler/importedSymbols";
-import type { ImportedSymbolResolution } from "compiler/importedSymbols";
+import { getAmbientClassImport, type ImportedSymbolResolution } from "compiler/importedSymbols";
 
 
 import { bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
@@ -14742,7 +14742,7 @@ export class TypeChecker {
       this.identifierResolutions.push(new IdentifierResolution(identifier, symbol));
       const type = symbol.type ?? UNKNOWN_TYPE;
       if (symbol.declaredOffset < 0 && type instanceof NamedType && type.name.startsWith("typeof globalThis extends ")) {
-        return this.ambientConditionalFallback(type.name) ?? type;
+        return this.ambientConditionalFallback(type.name, symbol.node) ?? type;
       }
       return type;
     }
@@ -14753,7 +14753,15 @@ export class TypeChecker {
     return UNKNOWN_TYPE;
   }
 
-  private ambientConditionalFallback(typeName: string): AnalysisType | null {
+  private ambientImportedClassType(name: string, node: Node): NamedType | null {
+    const imported = getAmbientClassImport(node, name);
+    if (!imported) return null;
+    const qualifiedName = `import(${JSON.stringify(imported.moduleName)}).${imported.declaration.name.name}`;
+    this.classStatementsByName.set(qualifiedName, imported.declaration);
+    return namedType(qualifiedName);
+  }
+
+  private ambientConditionalFallback(typeName: string, declaration: Node): AnalysisType | null {
     const conditional = parseConditionalTypeText(typeName);
     if (!conditional || conditional.checkTypeText.trim() !== "typeof globalThis") return null;
     const members = parseObjectTypeAnnotation(conditional.extendsTypeText);
@@ -14763,7 +14771,11 @@ export class TypeChecker {
       return !global || global.declaredOffset >= 0;
     });
     if (!missingRequiredMember) return null;
-    const fallback = this.typeFromTypeNameLoose(conditional.falseTypeText);
+    const reference = conditional.falseTypeText.trim();
+    const importedClass = reference.startsWith("typeof ")
+      ? this.ambientImportedClassType(reference.slice("typeof ".length).trim(), declaration)
+      : null;
+    const fallback = importedClass ?? this.typeFromTypeNameLoose(reference);
     return isUnknownType(fallback) ? null : fallback;
   }
 
@@ -17780,7 +17792,8 @@ export class TypeChecker {
 
     for (const parentType of interfaceStatement.extendsTypes ?? []) {
       const resolvedParentType = qualifyMemberType(
-        this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)
+        this.ambientImportedClassType(parentType.name, parentType)
+        ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)
       );
       const parentMembers = resolvedParentType instanceof NamedType
         ? this.resolveNamedTypeMembersInternal(resolvedParentType, visited)

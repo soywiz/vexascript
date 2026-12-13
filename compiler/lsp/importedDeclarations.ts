@@ -882,12 +882,12 @@ function parseAmbientObjectTypeAnnotation(
     return null;
   }
   const body = trimmed.slice(1, -1).trim();
+  const parsedMembers: Array<{ name: string; typeName: string; optional: boolean }> = [];
   if (body.length === 0) {
-    return [];
+    return parsedMembers;
   }
 
   const members = splitTopLevelDelimitedTypeText(body, new Set([",", ";"]));
-  const parsedMembers: Array<{ name: string; typeName: string; optional: boolean }> = [];
   for (const member of members) {
     const separatorIndex = findTopLevelTypeCharacter(member, ":");
     if (separatorIndex < 0) {
