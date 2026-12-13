@@ -212,3 +212,5 @@ Shared checked builds compare declared package subpaths with adjacent declaratio
 Shared JSX editor requests compare intrinsic tag and attribute navigation, event parameter member definitions, opening and closing component names, and property completion and navigation for mapped style types. Both editors use declarations from the project and its dependencies.
 
 The shared control-flow fixtures compare type narrowing after calls that return never, required return paths and nested switch statements. A guard that calls a regular function still leaves the nullable branch reachable.
+
+Shared compiler and LSP fixtures verify transitive declaration lookup through the project base URL. Both implementations also check forward calls with readonly array parameters, nested array dimensions and parenthesized optional annotations.

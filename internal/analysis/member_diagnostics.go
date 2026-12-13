@@ -81,10 +81,14 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 			}
 		}
 	}
+	member := r.expressionType(expression.Object, scope)
 	base, _ := typeReference(receiver)
-	class := r.classes[base].Declaration
-	if receiver == "unknown" || property.Name != "constructor" && class != nil && class.ExtendsType == nil &&
-		len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 && !class.Declared {
+	class, origin := member.scope.classType(base)
+	if class == nil {
+		class = r.classes[base].Declaration
+	}
+	if receiver == "unknown" || property.Name != "constructor" && class != nil && !origin.isPackageDependency() &&
+		class.ExtendsType == nil && len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 && !class.Declared {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
@@ -97,7 +101,6 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
-	member := r.expressionType(expression.Object, scope)
 	if member.shape != nil && len(member.shape.fields) != 0 {
 		actual := member.resolvedName(make(map[aliasReference]bool))
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)

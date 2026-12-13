@@ -49,15 +49,21 @@ func (sources *declarationSources) navigationEntry(importer, specifier string) s
 }
 
 func (sources *declarationSources) moduleSource(importer, specifier string) string {
-	if mapped := sources.importPaths(importer).Mappings[specifier]; mapped != "" {
+	paths := sources.importPaths(importer)
+	relative := strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../")
+	if mapped := paths.Mappings[specifier]; mapped != "" {
 		if path := sources.editorSourceFile(mapped); path != "" {
+			return path
+		}
+	} else if paths.BaseURL != "" && !relative && !filepath.IsAbs(specifier) {
+		if path := sources.editorSourceFile(filepath.Join(paths.BaseURL, filepath.FromSlash(specifier))); path != "" {
 			return path
 		}
 	}
 	if path := sources.editorSourceFile(importerPath(importer, specifier)); path != "" {
 		return path
 	}
-	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
+	if relative {
 		return ""
 	}
 	return findPackageEntry(importer, specifier, resolvePackageDeclaration)

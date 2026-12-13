@@ -404,25 +404,24 @@ func (sources *declarationSources) declarationEntry(importer, specifier string) 
 	if entry, found := sources.entries[key]; found {
 		return entry
 	}
-	entry := ""
+	var entry string
 	if sources.navigation {
 		entry = sources.navigationEntry(importer, specifier)
 	} else {
-		entry = resolveDeclarationEntry(importer, specifier)
+		paths := sources.importPaths(importer)
+		relative := strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../")
+		if relative && paths.Mappings[specifier] == "" {
+			entry = declarationFile(importerPath(importer, specifier))
+		}
+		if entry == "" {
+			entry, _ = declarationImportEntry(importer, specifier, paths)
+		}
+		if entry == "" && relative {
+			entry = asModulePath(importerPath(importer, specifier))
+		}
 	}
 	sources.entries[key] = entry
 	return entry
-}
-
-func resolveDeclarationEntry(importer, specifier string) string {
-	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
-		target := filepath.Join(filepath.Dir(importer), filepath.FromSlash(specifier))
-		if declaration := declarationFile(target); declaration != "" {
-			return declaration
-		}
-		return asModulePath(target)
-	}
-	return findPackageEntry(importer, specifier, resolvePackageDeclaration)
 }
 
 func isPublicClass(class *syntax.Class) bool {

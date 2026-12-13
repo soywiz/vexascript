@@ -203,6 +203,27 @@
     {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/package.json", "destination": "ambient-namespace-definition/node_modules/@types/node/package.json"},
     {"source": "navigation-corpus/projects/ambient-namespace-definition/tsconfig.json", "destination": "ambient-namespace-definition/tsconfig.json"}
   ]},
+  {"name": "lsp-transitive-type-alias", "args": ["lsp", "--stdio"], "input": "lsp-transitive-type-alias.input", "protocol": "lsp", "setup": [
+    {"source":"transitive-type-alias/main.vx","destination":"main.vx"},
+    {"source":"transitive-type-alias/binder.ts","destination":"binder.ts"},
+    {"source":"transitive-type-alias/model.ts","destination":"model.ts"},
+    {"source":"transitive-type-alias/tsconfig.json","destination":"tsconfig.json"},
+    {"source":"transitive-type-alias/types/ast.ts","destination":"types/ast.ts"}
+  ]},
+  {"name": "transitive-type-alias-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "transitive-type-alias-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "transitive-type-alias-bundle.run.expected"}, "setup": [
+    {"source":"transitive-type-alias/main.vx","destination":"main.vx"},
+    {"source":"transitive-type-alias/binder.ts","destination":"binder.ts"},
+    {"source":"transitive-type-alias/model.ts","destination":"model.ts"},
+    {"source":"transitive-type-alias/tsconfig.json","destination":"tsconfig.json"},
+    {"source":"transitive-type-alias/types/ast.ts","destination":"types/ast.ts"}
+  ]},
+  {"name": "transitive-type-alias-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source":"transitive-type-alias/invalid.vx","destination":"invalid.vx"},
+    {"source":"transitive-type-alias/binder.ts","destination":"binder.ts"},
+    {"source":"transitive-type-alias/model.ts","destination":"model.ts"},
+    {"source":"transitive-type-alias/tsconfig.json","destination":"tsconfig.json"},
+    {"source":"transitive-type-alias/types/ast.ts","destination":"types/ast.ts"}
+  ]},
   {"name": "lsp-transitive-package-members", "args": ["lsp", "--stdio"], "input": "lsp-transitive-package-members.input", "protocol": "lsp", "setup": [
     {"source": "navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/index.d.ts", "destination": "re-exported-schema-member/node_modules/schema-lib/index.d.ts"},
     {"source": "navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/package.json", "destination": "re-exported-schema-member/node_modules/schema-lib/package.json"},
@@ -621,6 +642,9 @@
   {"name": "forward-bindings-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "forward-bindings/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "readonly-forward-annotations-bundle", "args": ["bundle", "forward.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source":"readonly-arrays/forward.vx","destination":"forward.vx"}
+  ], "files": {"checked.mjs":"readonly-forward-annotations-bundle.output.expected"}, "execute": {"file":"checked.mjs","expected":"readonly-forward-annotations-bundle.run.expected"}},
   {"name": "readonly-arrays-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "readonly-arrays/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "readonly-arrays-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "readonly-arrays-bundle.run.expected"}},

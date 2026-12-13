@@ -241,6 +241,7 @@ func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string,
 }
 
 func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to string, source, target *scope, records map[recordComparison]bool) bool {
+	from, to = unparenthesizedType(from), unparenthesizedType(to)
 	if array, literal := expression.(*syntax.Array); literal && checksTupleElements(to) {
 		return r.arrayLiteralAssignable(array, to, source, target, records)
 	}
@@ -278,6 +279,10 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			}
 		}
 		return false
+	}
+	if required, optional := strings.CutSuffix(to, "?"); optional {
+		from = strings.TrimSuffix(from, "?")
+		return r.expressionAssignableGuarded(expression, from, required, source, target, records)
 	}
 	if primitive, literal := literalPrimitive(from); literal && assignable(primitive, to) {
 		return true

@@ -586,7 +586,7 @@ export function parseReadonlyContainerTypeText(typeName: string): ReadonlyContai
   if (arraySuffix) {
     return {
       kind: "array",
-      elementTypeText: arraySuffix.elementTypeName
+      elementTypeText: arraySuffix.elementTypeName + "[]".repeat(arraySuffix.arrayDepth - 1)
     };
   }
 

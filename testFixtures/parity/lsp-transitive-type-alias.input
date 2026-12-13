@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/model.ts","languageId":"typescript","version":1}},"sourceFixture":"transitive-type-alias/model.ts"}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/model.ts"},"position":{"line":0,"character":15}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"sourceFixture":"transitive-type-alias/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":49}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":49}}}
+{"jsonrpc":"2.0","method":"shutdown","id":5}
+{"jsonrpc":"2.0","method":"exit"}

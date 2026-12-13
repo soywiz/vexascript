@@ -16,7 +16,16 @@ import {
   unionType,
   BUILTIN_TYPE_NAMES, UnionType, FunctionType, FunctionTypeParameter, NamedType
 } from "./types";
-import { parseFunctionTypeAnnotation, parseTypeNameShape, splitArraySuffixTypeName, splitOptionalTypeSuffix, splitTopLevelDelimitedTypeText, tupleElementTypeText } from "./typeNames";
+import {
+  parseFunctionTypeAnnotation,
+  parseReadonlyContainerTypeText,
+  parseTypeNameShape,
+  splitArraySuffixTypeName,
+  splitOptionalTypeSuffix,
+  splitTopLevelDelimitedTypeText,
+  stripEnclosingTypeParens,
+  tupleElementTypeText
+} from "./typeNames";
 import type { AnalysisType, BuiltinTypeName } from "./types";
 import { AnalysisSymbol, Scope } from "./model";
 import type { AnalysisSymbolKind, BoundAnalysis } from "./model";
@@ -1292,18 +1301,31 @@ export class Binder {
   }
 
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
-    const functionAnnotation = this.functionTypeFromAnnotationText(typeName);
+    const normalizedTypeName = stripEnclosingTypeParens(typeName.trim());
+    const functionAnnotation = this.functionTypeFromAnnotationText(normalizedTypeName);
     if (functionAnnotation) {
       return functionAnnotation;
     }
-    const optionalSuffix = splitOptionalTypeSuffix(typeName);
+    const optionalSuffix = splitOptionalTypeSuffix(normalizedTypeName);
     if (optionalSuffix.optional) {
       return unionType([
         this.typeFromTypeNameLoose(optionalSuffix.typeName),
         builtinType("undefined")
       ]);
     }
-    const arraySuffix = splitArraySuffixTypeName(typeName);
+    const readonlyContainer = parseReadonlyContainerTypeText(normalizedTypeName);
+    if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
+      return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
+    }
+    if (readonlyContainer?.kind === "tuple") {
+      return tupleType(
+        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType =>
+          this.typeFromTypeNameLoose(tupleElementTypeText(part))
+        ),
+        true
+      );
+    }
+    const arraySuffix = splitArraySuffixTypeName(normalizedTypeName);
     if (arraySuffix) {
       let elementType = this.typeFromTypeNameLoose(arraySuffix.elementTypeName);
       for (let i = 0; i < arraySuffix.arrayDepth; i += 1) {
@@ -1311,7 +1333,6 @@ export class Binder {
       }
       return elementType;
     }
-    const normalizedTypeName = typeName.trim();
     if (normalizedTypeName.startsWith("[") && normalizedTypeName.endsWith("]")) {
       const tupleBody = normalizedTypeName.slice(1, -1).trim();
       return tupleType(
@@ -1322,7 +1343,7 @@ export class Binder {
           )
       );
     }
-    const parsed = parseTypeNameShape(typeName);
+    const parsed = parseTypeNameShape(normalizedTypeName);
     let resolved: AnalysisType = BUILTIN_TYPE_NAMES.has(parsed.baseName)
       ? builtinType(parsed.baseName as BuiltinTypeName)
       : namedType(
