@@ -32,6 +32,36 @@ type OperatorCall struct {
 	Negate     bool
 }
 
+// SourcePath identifies the file that declares the extension.
+func (extension Extension) SourcePath() string {
+	return extension.scope.filePath()
+}
+
+func (r *Result) MemberExtension(member *syntax.Member) (Extension, bool) {
+	extension, found := r.extensionMembers[member]
+	return extension, found
+}
+
+func (r *Result) resolveExtensionMember(node *syntax.Member, extension Extension, caller *scope) string {
+	r.extensionMembers[node] = extension
+	origin := extension.scope
+	if origin == nil {
+		origin = caller
+	}
+	member := typeMember{name: extension.Type, scope: origin}
+	switch declaration := extension.Declaration.(type) {
+	case *syntax.Variable:
+		member.declaration = declaration.Name
+		if extension.Getter {
+			r.GetterCalls[node] = extension.RuntimeName
+		}
+	case *syntax.Function:
+		member.declaration, member.method = declaration.Name, declaration
+	}
+	r.typeMembers[node] = member
+	return origin.resolveType(extension.Type)
+}
+
 func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bool) {
 	return r.findExtension(receiver, name, argument, false)
 }

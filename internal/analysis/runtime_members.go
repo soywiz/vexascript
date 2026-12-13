@@ -3,31 +3,53 @@ package analysis
 import (
 	"strings"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
 var runtimeInterfaces sync.Map
+var runtimeDeclarationLocations sync.Map
+
+type RuntimeDeclarationLocation struct {
+	FileName string
+	Range    lexer.Range
+	Comments []lexer.Comment
+}
 
 func runtimeInterfaceDeclarations(name string) []*syntax.Interface {
 	if cached, found := runtimeInterfaces.Load(name); found {
 		return cached.([]*syntax.Interface)
 	}
+	sources := []struct{ fileName, text string }{
+		{"es2025.d.ts", vexascript.ECMAScriptDeclarations},
+		{"dom.d.ts", vexascript.DOMDeclarations},
+	}
 	var interfaces []*syntax.Interface
-	for _, source := range []string{vexascript.ECMAScriptDeclarations, vexascript.DOMDeclarations} {
-		for _, part := range strings.Split(source, "\ninterface "+name)[1:] {
+	prefix := "\ninterface " + name
+	for _, source := range sources {
+		for cursor := 0; cursor < len(source.text); {
+			index := strings.Index(source.text[cursor:], prefix)
+			if index < 0 {
+				break
+			}
+			start := cursor + index + 1
+			cursor += index + len(prefix)
+			part := source.text[cursor:]
 			if !strings.HasPrefix(part, " ") && !strings.HasPrefix(part, "<") {
 				continue
 			}
-			body, _, found := strings.Cut(part, "\n}")
-			if !found {
+			end := strings.Index(part, "\n}")
+			if end < 0 {
 				continue
 			}
-			program := syntax.ParseDeclarations("interface " + name + body + "\n}")
+			program := syntax.ParseDeclarations(source.text[start : cursor+end+2])
 			if program != nil && len(program.Body) == 1 {
 				if declaration, ok := program.Body[0].(*syntax.Interface); ok {
 					interfaces = append(interfaces, declaration)
+					registerRuntimeMemberLocations(source.fileName, source.text[:start], declaration)
 				}
 			}
 		}
@@ -36,6 +58,80 @@ func runtimeInterfaceDeclarations(name string) []*syntax.Interface {
 		runtimeInterfaces.Store(name, interfaces)
 	}
 	return interfaces
+}
+
+func registerRuntimeMemberLocations(fileName, prefix string, declaration *syntax.Interface) {
+	line := strings.Count(prefix, "\n")
+	offset := 0
+	for _, character := range prefix {
+		offset += utf16.RuneLen(character)
+	}
+	register := func(name *syntax.Identifier, comments []lexer.Comment) {
+		span := name.Range
+		span.Start.Line += line
+		span.End.Line += line
+		span.Start.Offset += offset
+		span.End.Offset += offset
+		runtimeDeclarationLocations.Store(name, RuntimeDeclarationLocation{FileName: fileName, Range: span, Comments: comments})
+	}
+	register(declaration.Name, nil)
+	for _, member := range declaration.Members {
+		switch member := member.(type) {
+		case *syntax.InterfaceMethod:
+			register(member.Name, member.Comments)
+		case *syntax.InterfaceProperty:
+			register(member.Name, member.Comments)
+		}
+	}
+}
+
+// RuntimeTypeDeclaration finds a standard interface used in a type reference.
+func (r *Result) RuntimeTypeDeclaration(name string, offset int) (RuntimeDeclarationLocation, bool) {
+	for scope := r.lexicalScope(offset); scope != nil; scope = scope.parent {
+		if _, exists := scope.aliases[name]; exists || scope.classDeclarations[name] != nil || scope.importedType(name).Declaration != nil {
+			return RuntimeDeclarationLocation{}, false
+		}
+	}
+	if !r.domLibrary && !standardTypeNames()[name] {
+		return RuntimeDeclarationLocation{}, false
+	}
+	for _, declaration := range runtimeInterfaceDeclarations(name) {
+		if span, known := runtimeDeclarationLocations.Load(declaration.Name); known {
+			return span.(RuntimeDeclarationLocation), true
+		}
+	}
+	return RuntimeDeclarationLocation{}, false
+}
+
+// RuntimeMemberDeclaration locates a member in the embedded runtime declarations.
+func (r *Result) RuntimeMemberDeclaration(member *syntax.Member) (RuntimeDeclarationLocation, bool) {
+	property, ok := member.Property.(*syntax.Identifier)
+	if !ok || member.Computed {
+		return RuntimeDeclarationLocation{}, false
+	}
+	receiver, arguments := r.runtimeReceiver(member.Object)
+	if r.classes[receiver].Declaration != nil {
+		return RuntimeDeclarationLocation{}, false
+	}
+	var location RuntimeDeclarationLocation
+	var found bool
+	walkRuntimeMembers(receiver, arguments, func(node syntax.Node, _ map[string]string) bool {
+		var name *syntax.Identifier
+		switch node := node.(type) {
+		case *syntax.InterfaceMethod:
+			name = node.Name
+		case *syntax.InterfaceProperty:
+			name = node.Name
+		}
+		if name == nil || name.Name != property.Name {
+			return true
+		}
+		if span, known := runtimeDeclarationLocations.Load(name); known {
+			location, found = span.(RuntimeDeclarationLocation), true
+		}
+		return !found
+	})
+	return location, found
 }
 
 type RuntimeMember struct {

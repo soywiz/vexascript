@@ -290,7 +290,8 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 					methodScope.returns.yield = &yieldInference{binding: binding, async: async}
 				}
 			}
-			if r.scopedBindings != nil && method.Name.Name != "constructor" && method.ReturnType == nil && !method.Generator && !method.MissingBody {
+			if (r.scopedBindings != nil || method.Accessor == "get") && method.Name.Name != "constructor" &&
+				method.ReturnType == nil && !method.Generator && !method.MissingBody {
 				methodScope.returns.inferred = &returnInference{}
 			}
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, async, method.Generator,
@@ -299,7 +300,13 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				if r.methodResults == nil {
 					r.methodResults = make(map[*syntax.Method]string)
 				}
-				r.methodResults[method] = inference.result(async)
+				inferred := inference.result(async)
+				r.methodResults[method] = inferred
+				if method.Accessor == "get" {
+					if binding := r.Bindings[method.Name]; binding != nil && binding.Declaration == method {
+						binding.Type = inferred
+					}
+				}
 			}
 			if inference := methodScope.returns.yield; inference != nil {
 				inference.update()

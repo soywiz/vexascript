@@ -201,7 +201,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.
 - Method implementation and override navigation are handled by `compiler/lsp/memberHierarchyNavigation.ts` and `internal/editor/method_navigation.go`. Both are exercised with shared LSP transcripts for local and imported methods.
 - Go on-type indentation and JSX tag closing live in `internal/editor/on_type_formatting.go`. The Go LSP serves the standard request and the custom form that accepts unsaved source text.
-- Go LSP and MCP navigate import specifiers through `internal/editor/import_navigation.go` and the export graph in `internal/modulegraph/navigation.go`.
+- Go LSP and MCP navigate import specifiers through `internal/editor/import_navigation.go` and the export graph in `internal/modulegraph/navigation.go`. `internal/editor/call_navigation.go` resolves named arguments and base constructors. `internal/editor/runtime_navigation.go` locates embedded runtime declarations for standard constructors, members and types.
 - Go LSP and MCP share cross-file reference and rename resolution in `internal/editor/workspace_references.go`. MCP writes the requested edits through `internal/mcp/workspace_edit.go`.
 - Go named import formatting uses declaration spans in `internal/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
 - Go uses parsed expression spans to choose spacing in `internal/formatting/spacing.go`, including ranges, comprehensions and match arms.

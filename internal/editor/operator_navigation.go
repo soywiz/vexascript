@@ -11,6 +11,7 @@ type operatorTarget struct {
 	declaration syntax.Node
 	name        *syntax.Identifier
 	owner       *syntax.Class
+	source      string
 	result      string
 	parameters  []*syntax.Parameter
 }
@@ -36,7 +37,7 @@ func (d *Document) operatorAt(pos Position) *operatorTarget {
 		if !found || !location.contains(pos) {
 			continue
 		}
-		target := &operatorTarget{location: location, declaration: operator.Declaration, owner: operator.Owner, result: operator.Type}
+		target := &operatorTarget{location: location, declaration: operator.Declaration, owner: operator.Owner, source: operator.SourcePath(), result: operator.Type}
 		switch declaration := operator.Declaration.(type) {
 		case *syntax.Function:
 			target.name, target.parameters = declaration.Name, declaration.Parameters
@@ -72,6 +73,9 @@ func (w Workspace) operatorDefinition(doc *Document, pos Position) *Location {
 	}, nil)
 	if local {
 		return &Location{doc.URI, LSPRange(target.name)}
+	}
+	if target.source != "" {
+		return &Location{URI(target.source), LSPRange(target.name)}
 	}
 	path, hasPath := FilePath(doc.URI)
 	if !hasPath || target.owner == nil {

@@ -1,0 +1,7 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":{"uri":"file://@WORK@/operators/other.vx","range":{"start":{"line":1,"character":10},"end":{"line":1,"character":19}}}}
+{"id":3,"result":{"uri":"file://@WORK@/extension/main.vx","range":{"start":{"line":5,"character":9},"end":{"line":5,"character":14}}}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\npoint: Vec2\n```\n\nWorld-space point."},"range":{"start":{"line":10,"character":6},"end":{"line":10,"character":11}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nx: number\n```"},"range":{"start":{"line":0,"character":20},"end":{"line":0,"character":21}}}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nvalue: int\n```"},"range":{"start":{"line":5,"character":6},"end":{"line":5,"character":11}}}}
+{"id":7,"result":null}

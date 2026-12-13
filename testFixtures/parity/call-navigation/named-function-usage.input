@@ -1,0 +1,3 @@
+import { SDLRect } from "./geometry.vx"
+
+const rectangle = SDLRect(x: 368, y: 193, wid^^^th: 64, height: 64)

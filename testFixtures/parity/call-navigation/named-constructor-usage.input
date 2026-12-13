@@ -1,0 +1,9 @@
+class SDLRect(
+  val x: int,
+  val y: int,
+  val width: int,
+  val height: int
+)
+
+const rectangle = SDLRect(x: 368, y: 193, wid^^^th: 64, height: 64)
+const bytes = ArrayBuffer(4)

@@ -21,10 +21,11 @@ type Interface struct {
 
 type InterfaceProperty struct {
 	Base
-	Name            *Identifier `json:"name"`
-	TypeAnnotation  *Identifier `json:"typeAnnotation"`
-	DeclarationKind string      `json:"declarationKind,omitempty"`
-	Optional        bool        `json:"optional,omitempty"`
+	Comments        []lexer.Comment `json:"-"`
+	Name            *Identifier     `json:"name"`
+	TypeAnnotation  *Identifier     `json:"typeAnnotation"`
+	DeclarationKind string          `json:"declarationKind,omitempty"`
+	Optional        bool            `json:"optional,omitempty"`
 }
 
 type InterfaceMethod struct {
@@ -147,7 +148,7 @@ func (p *parser) interfaceMember() Node {
 	if key != nil {
 		return nil
 	}
-	return &InterfaceProperty{p.location(InterfacePropertyMember, start), name, annotation, variableKind, optional}
+	return &InterfaceProperty{p.location(InterfacePropertyMember, start), comments, name, annotation, variableKind, optional}
 }
 
 func (p *parser) propertyName() *Identifier {

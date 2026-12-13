@@ -241,6 +241,24 @@ func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []st
 	return "", nil, lexer.Range{}
 }
 
+// TypeIdentifierAt returns the name token at a position inside a type annotation.
+func (p *Program) TypeIdentifierAt(span lexer.Range, line, column int) (lexer.Token, bool) {
+	start := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	})
+	for _, token := range p.tokens[start:] {
+		location := token.Range
+		if location.Start.Offset >= span.End.Offset || location.Start.Line > line {
+			break
+		}
+		if token.Kind == lexer.Identifier && location.Start.Line == line &&
+			location.Start.Column <= column && column <= location.End.Column {
+			return token, true
+		}
+	}
+	return lexer.Token{}, false
+}
+
 // ObjectTypePropertyRange locates an unambiguous property in a type annotation.
 func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
 	var location lexer.Range

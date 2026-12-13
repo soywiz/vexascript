@@ -1192,23 +1192,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			}
 			propertyType, property := strings.CutPrefix(of, "Property<")
 			if imported {
-				r.extensionMembers[node] = extension
-				source := extension.scope
-				if source == nil {
-					source = s
-				}
-				member := typeMember{name: extension.Type, scope: source}
-				switch declaration := extension.Declaration.(type) {
-				case *syntax.Variable:
-					member.declaration = declaration.Name
-					if extension.Getter {
-						r.GetterCalls[node] = extension.RuntimeName
-					}
-				case *syntax.Function:
-					member.declaration, member.method = declaration.Name, declaration
-				}
-				r.typeMembers[node] = member
-				valueType = source.resolveType(extension.Type)
+				valueType = r.resolveExtensionMember(node, extension, s)
 			} else if property && name.Name == "value" {
 				valueType = strings.TrimSuffix(propertyType, ">")
 			} else if property && name.Name == "name" {
@@ -1238,8 +1222,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
 				if extension.Getter {
-					r.GetterCalls[node] = extension.RuntimeName
-					valueType = extension.Type
+					valueType = r.resolveExtensionMember(node, extension, s)
 				}
 			} else if enumType := r.enumMemberType(of, name); enumType != "" {
 				valueType = enumType

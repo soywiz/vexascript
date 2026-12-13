@@ -87,6 +87,45 @@ func (r *Result) RuntimeConstructorSignature(callee syntax.Node) *InvocationSign
 	return nil
 }
 
+// RuntimeConstructorDeclaration finds the standard constructor selected by arity.
+func (r *Result) RuntimeConstructorDeclaration(
+	callee syntax.Node,
+	argumentCount int,
+) (InvocationSignature, RuntimeDeclarationLocation, bool) {
+	identifier, ok := callee.(*syntax.Identifier)
+	if !ok {
+		return InvocationSignature{}, RuntimeDeclarationLocation{}, false
+	}
+	binding := r.Bindings[identifier]
+	if binding == nil || binding.Kind != "class" || binding.runtimeType == "" {
+		return InvocationSignature{}, RuntimeDeclarationLocation{}, false
+	}
+	for _, declaration := range runtimeInterfaceDeclarations(binding.runtimeType) {
+		for _, node := range declaration.Members {
+			method, ok := node.(*syntax.InterfaceMethod)
+			if !ok || method.Name.Name != "new" {
+				continue
+			}
+			required, variadic := 0, false
+			for _, parameter := range method.Parameters {
+				if parameter.Rest {
+					variadic = true
+				} else if !parameter.Optional && parameter.DefaultValue == nil {
+					required++
+				}
+			}
+			if argumentCount < required || !variadic && argumentCount > len(method.Parameters) {
+				continue
+			}
+			if span, known := runtimeDeclarationLocations.Load(method.Name); known {
+				return invocationSignature(identifier.Name, genericSignatureOf(method), nil, method.Comments),
+					span.(RuntimeDeclarationLocation), true
+			}
+		}
+	}
+	return InvocationSignature{}, RuntimeDeclarationLocation{}, false
+}
+
 func invocationSignature(name string, signature genericSignature, origin *scope, comments []lexer.Comment) InvocationSignature {
 	result := InvocationSignature{Name: name, Comments: comments}
 	for _, parameter := range signature.parameters {

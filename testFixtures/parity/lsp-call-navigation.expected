@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":{"uri":"file://@WORK@/base/GameObject.vx","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":13}}}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nGameObject(scene: string, name: string): GameObject\n```"},"range":{"start":{"line":1,"character":25},"end":{"line":1,"character":35}}}}
+{"id":4,"result":{"uri":"file://@WORK@/function/geometry.vx","range":{"start":{"line":0,"character":40},"end":{"line":0,"character":45}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter width: int\n```"},"range":{"start":{"line":2,"character":42},"end":{"line":2,"character":47}}}}
+{"id":6,"result":{"uri":"file://@WORK@/primary/main.vx","range":{"start":{"line":3,"character":6},"end":{"line":3,"character":11}}}}
+{"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter width: int\n```"},"range":{"start":{"line":7,"character":42},"end":{"line":7,"character":47}}}}
+{"id":8,"result":null}

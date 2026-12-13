@@ -1,8 +1,7 @@
-import { readParitySource } from "../test/parityProtocol";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
-import { readLspFixtureDocument } from "../test/parityProtocol";
+import { readLspFixtureDocument, readParitySource } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
@@ -204,17 +203,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-base-constructor-navigation-"));
     const baseFile = join(root, "GameObject.vx");
     const derivedFile = join(root, "BlockEnemy.vx");
-    const declared = sourceWithCursor(dedent`
-      export class GameObject {
-        constr^^^uctor(scene: string, name: string) {
-        }
-      }
-    `);
-    const usage = sourceWithCursor(dedent`
-      import { GameObject } from "./GameObject.vx"
-      class BlockEnemy extends GameO^^^bject() {
-      }
-    `);
+    const declared = sourceWithCursor((await readParitySource("call-navigation/GameObject.vx")).replace("constructor", "constr^^^uctor"));
+    const usage = sourceWithCursor(await readParitySource("call-navigation/base-constructor-usage.input"));
     await writeFile(baseFile, declared.source, "utf8");
     await writeFile(derivedFile, usage.source, "utf8");
 
@@ -257,16 +247,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-named-argument-navigation-"));
     const geometryFile = join(root, "geometry.vx");
     const mainFile = join(root, "main.vx");
-    const declared = sourceWithCursor(dedent`
-      export function SDLRect(x: int, y: int, wid^^^th: int, height: int): int {
-        return width
-      }
-    `);
-    const marked = sourceWithCursor(dedent`
-      import { SDLRect } from "./geometry.vx"
-
-      const rectangle = SDLRect(x: 368, y: 193, wid^^^th: 64, height: 64)
-    `);
+    const declared = sourceWithCursor((await readParitySource("call-navigation/geometry.vx")).replace("width: int", "wid^^^th: int"));
+    const marked = sourceWithCursor(await readParitySource("call-navigation/named-function-usage.input"));
     await writeFile(geometryFile, declared.source, "utf8");
     await writeFile(mainFile, marked.source, "utf8");
 
@@ -319,18 +301,8 @@ describe("cross-file navigation", () => {
   });
 
   it("resolves named arguments to primary constructor parameters", async () => {
-    const declaration = sourceWithCursor(dedent`
-      class SDLRect(
-        val x: int,
-        val y: int,
-        val wid^^^th: int,
-        val height: int
-      )
-
-      const rectangle = SDLRect(x: 368, y: 193, width: 64, height: 64)
-      const bytes = ArrayBuffer(4)
-    `);
-    const usage = sourceWithCursor(declaration.source.replace("width: 64", "wid^^^th: 64"));
+    const usage = sourceWithCursor(await readParitySource("call-navigation/named-constructor-usage.input"));
+    const declaration = sourceWithCursor(usage.source.replace("width: int", "wid^^^th: int"));
     const session = createAnalysisSession(usage.source);
     const context = {
       uri: "file:///workspace/main.vx",
@@ -2821,7 +2793,7 @@ describe("cross-file navigation", () => {
     expect(memberDefinition?.uri).toBe(pathToFileURL(getDomDeclarationFilePath()).toString());
     expect(memberHover?.contents).toEqual({
       kind: "markdown",
-      value: "```typescript\nclassName: string\n```\n\nThe **string** property of the of the specified element.\n\n[MDN Reference](https://developer.mozilla.org/docs/Web/API/Element/className)"
+      value: "```typescript\nclassName: string\n```\n\nThe **`className`** property of the of the specified element.\n\n[MDN Reference](https://developer.mozilla.org/docs/Web/API/Element/className)"
     });
   });
 

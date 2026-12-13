@@ -1,0 +1,11 @@
+import { View, Graphics } from "./lib"
+
+class Vec2(val x: number, val y: number)
+
+/// World-space point.
+var View.point: Vec2 {
+  get => Vec2(x, y)
+}
+
+val badge = Graphics(1, 2)
+badge.point

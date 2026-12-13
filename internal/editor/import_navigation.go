@@ -63,6 +63,15 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		}
 		return &Location{doc.URI, LSPRange(property.Declaration)}
 	}
+	if navigation := w.namedArgumentNavigation(doc, pos); navigation != nil {
+		return &navigation.location
+	}
+	if navigation := w.baseConstructorNavigation(doc, pos); navigation != nil {
+		return &navigation.location
+	}
+	if navigation := doc.runtimeConstructorNavigation(pos); navigation != nil {
+		return &navigation.location
+	}
 	if _, target := doc.contextualObjectProperty(pos); target != nil {
 		return target
 	}
@@ -115,6 +124,12 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		}
 	}
 	if binding == nil {
+		if target := doc.runtimeTypeDefinition(pos); target != nil {
+			return target
+		}
+		if target := doc.runtimeMemberDefinition(pos); target != nil {
+			return target
+		}
 		return w.operatorDefinition(doc, pos)
 	}
 	return &Location{doc.URI, LSPRange(binding.Name)}
@@ -169,8 +184,12 @@ func (doc *Document) sourcedMember(member *syntax.Member) *Location {
 	if doc.Analysis == nil || member == nil {
 		return nil
 	}
-	if file, declaration := doc.Analysis.MemberSource(member); declaration != nil && URI(file) != doc.URI {
-		return &Location{URI(file), LSPRange(declaration)}
+	if file, declaration := doc.Analysis.MemberSource(member); declaration != nil && file != "" {
+		location := URI(file)
+		_, extension := doc.Analysis.MemberExtension(member)
+		if location != doc.URI || extension {
+			return &Location{location, LSPRange(declaration)}
+		}
 	}
 	return nil
 }

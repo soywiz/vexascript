@@ -9,14 +9,17 @@ import {
 import { getRuntimeDeclarationsHost } from "./declarationHost";
 
 export const TYPESCRIPT_DOM_DECLARATION_FILE_NAME = "dom.d.ts";
-const DOM_CACHE_SALT = "dom-runtime-v1";
+const DOM_CACHE_SALT = "dom-runtime-v2";
 
 interface CachedDomProgram extends CachedDeclarationProgram {
   filePath: string;
 }
 
 function normalizeDomSourceForParser(source: string): string {
-  return source.replace(/`[^`]*`/g, "string");
+  return source.replace(
+    /\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`/g,
+    (token) => token.startsWith("`") ? "string" : token
+  );
 }
 
 const domProgramCache = new DeclarationProgramCache<CachedDomProgram>(async () => {

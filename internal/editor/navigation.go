@@ -101,8 +101,13 @@ func (d *Document) Hover(p Position) *Hover {
 		text = "function " + node.Name.Name + ": (" + strings.Join(d.parameterLabels(node.Parameters), ", ") + ") => " + binding.Type
 		documentation = readDocumentation(node.Comments)
 	case *syntax.Method:
-		text = "method " + d.methodHoverLabel(node, binding.Type)
+		text = d.methodHoverLabel(node, binding.Type)
+		if node.Accessor != "get" {
+			text = "method " + text
+		}
 		documentation = readDocumentation(node.Comments)
+	case *syntax.PrimaryParameter:
+		text = binding.Name.Name + ": " + valueType
 	case *syntax.Class:
 		documentation = readDocumentation(node.Comments)
 	}
@@ -132,6 +137,15 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 		}
 		return nil
 	}
+	if navigation := w.namedArgumentNavigation(doc, pos); navigation != nil {
+		return navigation.hover()
+	}
+	if navigation := w.baseConstructorNavigation(doc, pos); navigation != nil {
+		return navigation.hover()
+	}
+	if navigation := doc.runtimeConstructorNavigation(pos); navigation != nil {
+		return navigation.hover()
+	}
 	var result *Hover
 	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
 		if result != nil || !LSPRange(node).contains(pos) {
@@ -157,6 +171,21 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 						}
 					}
 				} else {
+					if extension, ok := doc.Analysis.MemberExtension(member); ok && extension.Getter {
+						if property, ok := extension.Declaration.(*syntax.Variable); ok {
+							owner := doc
+							if path := extension.SourcePath(); path != "" && URI(path) != doc.URI {
+								owner = w.document(path)
+							}
+							documentation := ""
+							if owner != nil && owner.Program != nil {
+								first, _, _ := owner.Program.BoundaryTokens(property.Location())
+								documentation = readDocumentation(first.LeadingComments)
+							}
+							result = markdownHover(name.Name+": "+doc.Analysis.MemberHoverType(member), documentation, LSPRange(name))
+							return false
+						}
+					}
 					signature := doc.Analysis.ResolvedMemberInvocation(member)
 					if signature == nil {
 						signature = doc.Analysis.RuntimeMemberInvocation(member)
@@ -165,7 +194,11 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 						label := signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
 						result = markdownHover(label, readDocumentation(signature.Comments), LSPRange(name))
 					} else if value := doc.Analysis.MemberHoverType(member); value != "" && value != "unknown" {
-						result = markdownHover(name.Name+": "+value, "", LSPRange(name))
+						var documentation string
+						if definition, known := doc.Analysis.RuntimeMemberDeclaration(member); known {
+							documentation = readDocumentation(definition.Comments)
+						}
+						result = markdownHover(name.Name+": "+value, documentation, LSPRange(name))
 					}
 				}
 			}
@@ -184,6 +217,9 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 }
 
 func (d *Document) methodHoverLabel(method *syntax.Method, valueType string) string {
+	if method.Accessor == "get" {
+		return method.Name.Name + ": " + valueType
+	}
 	return method.Name.Name + ": (" + strings.Join(d.parameterLabels(method.Parameters), ", ") + ") => " + valueType
 }
 
@@ -469,17 +505,12 @@ func constructorParameterLabels(class *syntax.Class) []string {
 		labels = append(labels, constructorParameterLabel(parameter.Name.Name, parameter.TypeAnnotation, parameter.DefaultValue != nil, false))
 	}
 	if class.PrimaryParameters == nil {
-		for _, node := range class.Members {
-			method, ok := node.(*syntax.Method)
-			if !ok || method.Name.Name != "constructor" {
-				continue
-			}
+		if method := classConstructor(class); method != nil {
 			for _, parameter := range method.Parameters {
 				if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name != "this" {
 					labels = append(labels, constructorParameterLabel(identifier.Name, parameter.TypeAnnotation, parameter.Optional || parameter.DefaultValue != nil, parameter.Rest))
 				}
 			}
-			break
 		}
 	}
 	return labels

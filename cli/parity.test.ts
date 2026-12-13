@@ -357,7 +357,9 @@ async function executeFixture(
 }
 
 async function expectedText(path: string): Promise<string> {
-  return (await readFile(resolve(fixtures, path), "utf8")).replace(/@VERSION@/g, COMPILER_VERSION);
+  return (await readFile(resolve(fixtures, path), "utf8"))
+    .replace(/@VERSION@/g, COMPILER_VERSION)
+    .replace(/@RUNTIME_URI@/g, pathToFileURL(resolve(root, "compiler", "runtime")).href);
 }
 
 async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
