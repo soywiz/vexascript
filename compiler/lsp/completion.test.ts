@@ -444,7 +444,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes auto-import completion items with additional text edits", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  return ^^^Poi\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/before-identifier-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -509,7 +509,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("computes auto-import completion items from exported-symbol callbacks", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  return Poi^^^\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/local-class-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -622,7 +622,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("computes auto-import completion items for ambient module exports", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  return gre^^^\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/ambient-function-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -649,12 +649,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("reuses an existing import from the same module when auto-import completion inserts another symbol", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { readFile } from "fs/promises"
-      fun demo() {
-        return rea^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/merge-ambient-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -682,12 +677,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("adds a separate named import when the module is already imported as a namespace", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import * as THREE from "three"
-      fun demo() {
-        return WebGL^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-namespace-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -1322,22 +1312,8 @@ describe("createCompletionItemsForPosition", () => {
   it("resolves imported class member completions through the configured VFS", async () => {
     const mainPath = "/workspace/main.vx";
     const stagePath = "/workspace/stage.vx";
-    const source = dedent`
-      import { Stage } from "./stage"
-
-      fun demo() {
-        val stage = Stage()
-        stage.addc
-      }
-    `;
-    const cursorCharacter = source.lastIndexOf("addc") + "addc".length;
-    const cursorLine = source.split("\n").findIndex((line) => line.includes("stage.addc"));
-    const stageSource = dedent`
-      export class Stage {
-        addChild() {}
-        addChildAt(index: int) {}
-      }
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-class-method"));
+    const stageSource = await readMemberCompletionFile("project/imported-class-method/stage.vx");
 
     class TestVfs extends Vfs {
       override async readFile(filePath: string): Promise<string> {
@@ -1381,8 +1357,8 @@ describe("createCompletionItemsForPosition", () => {
 
     const items = await createCompletionItemsForPosition(
       session.ast!,
-      cursorLine,
-      cursorCharacter,
+      line,
+      character,
       session.analysis!,
       [],
       {
@@ -1404,15 +1380,8 @@ describe("createCompletionItemsForPosition", () => {
   it("resolves imported class member completions for property references", async () => {
     const mainPath = "/workspace/main.vx";
     const vectorPath = "/workspace/vector.vx";
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Vec2 } from "./vector"
-
-      const center = Vec2(1, 2)
-      center::^^^x
-    `);
-    const vectorSource = dedent`
-      export class Vec2(val x: number, val y: number)
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-property-reference"));
+    const vectorSource = await readMemberCompletionFile("project/imported-property-reference/vector.vx");
 
     class TestVfs extends Vfs {
       override async readFile(filePath: string): Promise<string> {
@@ -1479,15 +1448,8 @@ describe("createCompletionItemsForPosition", () => {
   it("resolves imported class member completions after a bare property-reference operator", async () => {
     const mainPath = "/workspace/main.vx";
     const vectorPath = "/workspace/vector.vx";
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Vec2 } from "./vector"
-
-      const center = Vec2(1, 2)
-      center::^^^
-    `);
-    const vectorSource = dedent`
-      export class Vec2(val x: number, val y: number)
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/bare-imported-property-reference"));
+    const vectorSource = await readMemberCompletionFile("project/imported-property-reference/vector.vx");
 
     class TestVfs extends Vfs {
       override async readFile(filePath: string): Promise<string> {

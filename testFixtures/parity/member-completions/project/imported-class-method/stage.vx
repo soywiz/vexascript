@@ -1,0 +1,4 @@
+export class Stage {
+  addChild() {}
+  addChildAt(index: int) {}
+}

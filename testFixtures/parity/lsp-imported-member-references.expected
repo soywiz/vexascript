@@ -1,0 +1,5 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: () => void","insertText":"addChild($1)","insertTextFormat":2,"kind":2,"label":"addChild","sortText":"2-addChild"},{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: (index: int) => void","insertText":"addChildAt($1)","insertTextFormat":2,"kind":2,"label":"addChildAt","sortText":"2-addChildAt"}]}
+{"id":3,"result":[{"detail":"Class property: number","kind":5,"label":"x","sortText":"0-x"},{"detail":"Class property: number","kind":5,"label":"y","sortText":"0-y"},{"detail":"Class property: Function","kind":5,"label":"constructor","sortText":"2-constructor"}]}
+{"id":4,"result":[{"detail":"Class property: number","kind":5,"label":"x","sortText":"0-x"},{"detail":"Class property: number","kind":5,"label":"y","sortText":"0-y"},{"detail":"Class property: Function","kind":5,"label":"constructor","sortText":"2-constructor"}]}
+{"id":5,"result":null}

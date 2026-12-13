@@ -218,6 +218,9 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 			documentation = readDocumentation(signature.Comments)
 		} else {
 			kind = "variable"
+			if annotation := binding.ImportedNamespaceType(); annotation != "" {
+				valueType = annotation
+			}
 		}
 	default:
 		if kind != "parameter" && kind != "method" {

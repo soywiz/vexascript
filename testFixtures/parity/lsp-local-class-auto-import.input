@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/local-class-auto-import/consumer.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/project/local-class-auto-import.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/local-class-auto-import/consumer.vx"}},"useFixtureCursor":true}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/local-class-auto-import/consumer.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"shutdown","id":3,"params":{}}
+{"jsonrpc":"2.0","method":"exit","params":{}}

@@ -187,6 +187,27 @@
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
   {"name": "lsp-contextual-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-contextual-completions-corpus.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-before-prefix-auto-import", "args": ["lsp", "--stdio"], "input": "lsp-before-prefix-auto-import.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/before-identifier-auto-import/a.vx", "destination": "before-identifier-auto-import/a.vx"}
+  ]},
+  {"name": "lsp-local-class-auto-import", "args": ["lsp", "--stdio"], "input": "lsp-local-class-auto-import.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/local-class-auto-import/models/point.vx", "destination": "local-class-auto-import/models/point.vx"}
+  ]},
+  {"name": "lsp-ambient-auto-imports", "args": ["lsp", "--stdio"], "input": "lsp-ambient-auto-imports.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/ambient-function-auto-import/packages/@types/fixture/index.d.ts", "destination": "ambient-function-auto-import/node_modules/@types/fixture/index.d.ts"},
+    {"source": "member-completions/project/ambient-function-auto-import/packages/@types/fixture/package.json", "destination": "ambient-function-auto-import/node_modules/@types/fixture/package.json"},
+    {"source": "member-completions/project/ambient-function-auto-import/tsconfig.json", "destination": "ambient-function-auto-import/tsconfig.json"},
+    {"source": "member-completions/project/merge-ambient-import/packages/@types/fixture/index.d.ts", "destination": "merge-ambient-import/node_modules/@types/fixture/index.d.ts"},
+    {"source": "member-completions/project/merge-ambient-import/packages/@types/fixture/package.json", "destination": "merge-ambient-import/node_modules/@types/fixture/package.json"},
+    {"source": "member-completions/project/merge-ambient-import/tsconfig.json", "destination": "merge-ambient-import/tsconfig.json"},
+    {"source": "member-completions/project/package-namespace-auto-import/packages/three/index.d.ts", "destination": "package-namespace-auto-import/node_modules/three/index.d.ts"},
+    {"source": "member-completions/project/package-namespace-auto-import/packages/three/package.json", "destination": "package-namespace-auto-import/node_modules/three/package.json"}
+  ]},
+  {"name": "lsp-imported-member-references", "args": ["lsp", "--stdio"], "input": "lsp-imported-member-references.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/imported-class-method/stage.vx", "destination": "imported-class-method/stage.vx"},
+    {"source": "member-completions/project/imported-property-reference/vector.vx", "destination": "imported-property-reference/vector.vx"},
+    {"source": "member-completions/project/imported-property-reference/vector.vx", "destination": "bare-imported-property-reference/vector.vx"}
+  ]},
   {"name": "lsp-object-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-object-completions-corpus.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/ambient-import-completion/fixture.d.ts", "destination": "ambient-import-completion/node_modules/@types/fixture/index.d.ts"},
     {"source": "member-completions/project/ambient-completions/packages/@types/fixture/package.json", "destination": "ambient-import-completion/node_modules/@types/fixture/package.json"},

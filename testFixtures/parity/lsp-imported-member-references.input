@@ -1,0 +1,13 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imported-class-method/main.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/project/imported-class-method.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/imported-class-method/main.vx"}},"useFixtureCursor":true}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/imported-class-method/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imported-property-reference/main.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/project/imported-property-reference.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/imported-property-reference/main.vx"}},"useFixtureCursor":true}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/imported-property-reference/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/bare-imported-property-reference/main.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/project/bare-imported-property-reference.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/bare-imported-property-reference/main.vx"}},"useFixtureCursor":true}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/bare-imported-property-reference/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"shutdown","id":5,"params":{}}
+{"jsonrpc":"2.0","method":"exit","params":{}}

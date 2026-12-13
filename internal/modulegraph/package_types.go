@@ -1,9 +1,11 @@
 package modulegraph
 
 import (
+	"iter"
 	"path/filepath"
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/project"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -14,8 +16,47 @@ type PackageExport struct {
 	TypeOnly    bool
 }
 
-func PackageExports(importer, specifier string, matches func(string) bool) []PackageExport {
-	sources := newDeclarationSources()
+// DependencyExports finds importable symbols in installed and ambient modules
+// configured for the current source file.
+func DependencyExports(importer string, imports map[string]bool, matches func(string) bool) iter.Seq2[string, PackageExport] {
+	return func(yield func(string, PackageExport) bool) {
+		sources := newDeclarationSources()
+		packages := make(map[string]bool)
+		for specifier := range imports {
+			if !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier) {
+				packages[specifier] = true
+			}
+		}
+		_, dependencies := project.RuntimeDependencies(filepath.Dir(importer))
+		for _, dependency := range dependencies {
+			if !strings.HasPrefix(dependency.Name, "@types/") {
+				packages[dependency.Name] = true
+			}
+		}
+		for specifier := range packages {
+			for _, entry := range sources.packageExports(importer, specifier, matches) {
+				if !yield(specifier, entry) {
+					return
+				}
+			}
+		}
+		for specifier, program := range sources.projectAmbientTypes(importer).modules {
+			for _, statement := range program.Body {
+				node := statement
+				if exported, ok := statement.(*syntax.Export); ok {
+					node = exported.Declaration
+				}
+				for _, name := range declaredNames(node) {
+					if matches(name.Name) && !yield(specifier, PackageExport{Name: name.Name, Declaration: node}) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
+func (sources *declarationSources) packageExports(importer, specifier string, matches func(string) bool) []PackageExport {
 	entry := sources.declarationEntry(importer, specifier)
 	if entry == "" {
 		return nil
@@ -33,6 +74,16 @@ func PackageExports(importer, specifier string, matches func(string) bool) []Pac
 		}
 	}
 	return exports
+}
+
+func declaredNames(node syntax.Node) []*syntax.Identifier {
+	if variable, ok := node.(*syntax.Variable); ok {
+		return variable.BindingIdentifiers()
+	}
+	if name := declarationIdentifier(node); name != nil {
+		return []*syntax.Identifier{name}
+	}
+	return nil
 }
 
 func (sources *declarationSources) exportNames(path string, names, visited map[string]bool) {
@@ -54,15 +105,8 @@ func (sources *declarationSources) exportNames(path string, names, visited map[s
 				names[item.Exported.Name] = true
 			}
 		}
-		switch decl := exported.Declaration.(type) {
-		case *syntax.Variable:
-			for _, name := range decl.BindingIdentifiers() {
-				names[name.Name] = true
-			}
-		default:
-			if name := declarationIdentifier(decl); name != nil {
-				names[name.Name] = true
-			}
+		for _, name := range declaredNames(exported.Declaration) {
+			names[name.Name] = true
 		}
 		if exported.ExportAll && exported.NamespaceExport == nil {
 			sources.exportNames(sources.declarationEntry(path, exported.Path()), names, visited)

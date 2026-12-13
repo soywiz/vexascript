@@ -106,6 +106,51 @@ func (b Binding) ImportedFunctionSignature() *InvocationSignature {
 	return &signature
 }
 
+// ImportedNamespaceType describes the public values of a namespace import.
+func (b Binding) ImportedNamespaceType() string {
+	imported, ok := b.Declaration.(*syntax.Import)
+	if !ok || imported.NamespaceImport != b.Name {
+		return ""
+	}
+	item := b.declaredIn.importedType(b.Name.Name)
+	if item.NamespaceProgram == nil {
+		return ""
+	}
+	var fields []string
+	seen := make(map[string]bool)
+	for _, entry := range item.NamespaceProgram.Body {
+		exported, public := entry.(*syntax.Export)
+		if !public || exported.TypeOnly || exported.Default {
+			continue
+		}
+		declared := exported.Declaration
+		var annotation string
+		switch value := declared.(type) {
+		case *syntax.Class:
+			annotation = value.Name.Name
+		case *syntax.Enum:
+			annotation = value.Name.Name
+		case *syntax.Variable:
+			annotation = typeName(value.TypeAnnotation, "unknown")
+		case *syntax.Function:
+			signature := invocationSignature(value.Name.Name, genericSignatureOf(value), nil, nil)
+			annotation = "(" + strings.Join(signature.Parameters, ", ") + ") => " + typeName(value.ReturnType, "unknown")
+		default:
+			continue
+		}
+		for _, name := range declarationNames(declared) {
+			if !seen[name.Name] {
+				seen[name.Name] = true
+				fields = append(fields, name.Name+": "+annotation)
+			}
+		}
+	}
+	if len(fields) == 0 {
+		return ""
+	}
+	return "{ " + strings.Join(fields, ", ") + " }"
+}
+
 // CompletionParameterType renders unresolved parts of structural annotations.
 func (b Binding) CompletionParameterType() string {
 	if !strings.HasPrefix(b.Type, "{") {

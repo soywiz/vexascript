@@ -141,38 +141,24 @@ func (w Workspace) importCandidates(path string, imported map[string]bool, match
 			}
 		}
 	}
-	packages := make(map[string]bool)
-	for specifier := range imported {
-		if !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier) {
-			packages[specifier] = true
+	for specifier, exported := range modulegraph.DependencyExports(path, imported, matches) {
+		candidate := importCandidate{name: exported.Name, path: specifier, typeOnly: exported.TypeOnly, preferred: imported[specifier]}
+		switch exported.Declaration.(type) {
+		case *syntax.Class:
+			candidate.kind = 5
+		case *syntax.Interface, *syntax.TypeAlias:
+			candidate.kind, candidate.typeOnly = 11, true
+		case *syntax.Function:
+			candidate.kind = 12
+		case *syntax.Variable:
+			candidate.kind = 13
+		default:
+			continue
 		}
-	}
-	_, dependencies := project.RuntimeDependencies(filepath.Dir(path))
-	for _, dependency := range dependencies {
-		if !strings.HasPrefix(dependency.Name, "@types/") {
-			packages[dependency.Name] = true
-		}
-	}
-	for specifier := range packages {
-		for _, exported := range modulegraph.PackageExports(path, specifier, matches) {
-			candidate := importCandidate{name: exported.Name, path: specifier, typeOnly: exported.TypeOnly, preferred: imported[specifier]}
-			switch exported.Declaration.(type) {
-			case *syntax.Class:
-				candidate.kind = 5
-			case *syntax.Interface, *syntax.TypeAlias:
-				candidate.kind, candidate.typeOnly = 11, true
-			case *syntax.Function:
-				candidate.kind = 12
-			case *syntax.Variable:
-				candidate.kind = 13
-			default:
-				continue
-			}
-			if !slices.ContainsFunc(candidates[exported.Name], func(existing importCandidate) bool {
-				return existing.path == specifier
-			}) {
-				candidates[exported.Name] = append(candidates[exported.Name], candidate)
-			}
+		if !slices.ContainsFunc(candidates[exported.Name], func(existing importCandidate) bool {
+			return existing.path == specifier
+		}) {
+			candidates[exported.Name] = append(candidates[exported.Name], candidate)
 		}
 	}
 
