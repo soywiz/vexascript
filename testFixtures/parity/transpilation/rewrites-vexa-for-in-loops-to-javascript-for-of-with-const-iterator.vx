@@ -1,0 +1,7 @@
+declare class Console {
+  log(a: number)
+}
+declare var console: Console
+for (n in [1,2, 3]) {
+  console.log(n)
+}

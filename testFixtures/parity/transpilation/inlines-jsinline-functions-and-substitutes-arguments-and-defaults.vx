@@ -1,0 +1,5 @@
+@JsInline("((function test() { call() })())")
+fun test(call: any)
+@JsInline("if (!cond) throw new Error(message)")
+fun assert(cond: boolean, message: string = "assert failed")
+test(() => { assert(1 == 1) })

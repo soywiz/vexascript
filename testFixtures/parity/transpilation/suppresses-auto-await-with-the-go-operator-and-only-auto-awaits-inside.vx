@@ -1,0 +1,8 @@
+declare function use(p: Promise<number>): void
+sync fun fetchValue(): number { return 1 }
+sync fun main(): void {
+  let p: Promise<number> = go fetchValue()
+  go fetchValue()
+  use(go fetchValue())
+  let nested = () => { let r = fetchValue() }
+}

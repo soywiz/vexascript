@@ -1,0 +1,2 @@
+class Point(val x: number, val y: number)
+val p = new Point(y: 2, x: 1)

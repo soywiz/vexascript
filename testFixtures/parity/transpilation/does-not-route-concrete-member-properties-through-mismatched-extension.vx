@@ -1,0 +1,5 @@
+class Duration(val ms: number) {
+  val seconds => ms / 1000
+}
+val number.seconds => Duration(this * 1000)
+fun scale(delta: Duration): number => delta.seconds

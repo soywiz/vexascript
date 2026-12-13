@@ -1,0 +1,5 @@
+class Money(val cents: int) {
+  operator<=>(other: Money): int => cents <=> other.cents
+}
+let lt = Money(1i) < Money(2i)
+let eq = Money(1i) == Money(2i)

@@ -1,0 +1,10 @@
+class Badge {
+  var point: int = 0i
+  beginFill(color: int): Badge { return this }
+  endFill(): Badge { return this }
+}
+val badge = Badge()
+  ..point = 7i
+  ..beginFill(1i)
+  ..endFill()
+console.log(badge.point)

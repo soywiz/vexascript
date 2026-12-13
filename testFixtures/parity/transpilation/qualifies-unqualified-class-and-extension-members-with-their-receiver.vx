@@ -1,0 +1,6 @@
+class Counter(val value: int) {
+  increment(amount: int): int { return value + amount }
+  identity(value: int): int { return value }
+}
+fun Counter.doubled(): int { return value + value }
+val Counter.next => increment(1i)

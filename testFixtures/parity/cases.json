@@ -809,6 +809,153 @@
   {"name": "checked-array-returns-optional-invalid", "args": ["bundle", "optional-invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source": "checked-array-returns", "destination": "."}
   ]},
+  {"name":"transpilation-rewrites-vexa-for-in-loops-to-javascript-for-of-with-const-iterator","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-rewrites-vexa-for-in-loops-to-javascript-for-of-with-const-iterator.mjs.expected"}, "setup": [
+    {"source":"transpilation/rewrites-vexa-for-in-loops-to-javascript-for-of-with-const-iterator.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-optimizes-inclusive-range-iteration-inside-for-loops-to-a-classic-for-","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-optimizes-inclusive-range-iteration-inside-for-loops-to-a-classic-for-.mjs.expected"}, "setup": [
+    {"source":"transpilation/optimizes-inclusive-range-iteration-inside-for-loops-to-a-classic-for-.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-optimizes-exclusive-range-iteration-inside-for-loops-to-a-classic-for-","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-optimizes-exclusive-range-iteration-inside-for-loops-to-a-classic-for-.mjs.expected"}, "setup": [
+    {"source":"transpilation/optimizes-exclusive-range-iteration-inside-for-loops-to-a-classic-for-.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-generator-based-inclusive-range-expression-outside-for-loops","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-generator-based-inclusive-range-expression-outside-for-loops.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-generator-based-inclusive-range-expression-outside-for-loops.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-generator-based-exclusive-range-expression-outside-for-loops","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-generator-based-exclusive-range-expression-outside-for-loops.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-generator-based-exclusive-range-expression-outside-for-loops.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-wraps-long-arithmetic-with-bigint-asintn-64","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-wraps-long-arithmetic-with-bigint-asintn-64.mjs.expected"}, "setup": [
+    {"source":"transpilation/wraps-long-arithmetic-with-bigint-asintn-64.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-supports-template-literals-with-interpolation","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-supports-template-literals-with-interpolation.mjs.expected"}, "setup": [
+    {"source":"transpilation/supports-template-literals-with-interpolation.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-supports-vexascript-shorthand-template-interpolation","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-supports-vexascript-shorthand-template-interpolation.mjs.expected"}, "setup": [
+    {"source":"transpilation/supports-vexascript-shorthand-template-interpolation.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-preserves-callable-runtime-constructors-without-forced-new","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-preserves-callable-runtime-constructors-without-forced-new.mjs.expected"}, "setup": [
+    {"source":"transpilation/preserves-callable-runtime-constructors-without-forced-new.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-defer-to-try-finally-over-the-rest-of-the-block","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-defer-to-try-finally-over-the-rest-of-the-block.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-defer-to-try-finally-over-the-rest-of-the-block.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-runs-multiple-defers-in-reverse-order","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-runs-multiple-defers-in-reverse-order.mjs.expected"}, "setup": [
+    {"source":"transpilation/runs-multiple-defers-in-reverse-order.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-auto-awaits-promise-typed-statements-inside-sync-functions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-auto-awaits-promise-typed-statements-inside-sync-functions.mjs.expected"}, "setup": [
+    {"source":"transpilation/auto-awaits-promise-typed-statements-inside-sync-functions.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-auto-awaits-promise-typed-subexpressions-anywhere-inside-sync-function","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-auto-awaits-promise-typed-subexpressions-anywhere-inside-sync-function.mjs.expected"}, "setup": [
+    {"source":"transpilation/auto-awaits-promise-typed-subexpressions-anywhere-inside-sync-function.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-auto-awaits-a-promise-receiver-before-a-member-call-but-not-for-then-c","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-auto-awaits-a-promise-receiver-before-a-member-call-but-not-for-then-c.mjs.expected"}, "setup": [
+    {"source":"transpilation/auto-awaits-a-promise-receiver-before-a-member-call-but-not-for-then-c.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-suppresses-auto-await-with-the-go-operator-and-only-auto-awaits-inside","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-suppresses-auto-await-with-the-go-operator-and-only-auto-awaits-inside.mjs.expected"}, "setup": [
+    {"source":"transpilation/suppresses-auto-await-with-the-go-operator-and-only-auto-awaits-inside.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-does-not-auto-await-inside-async-functions-async-behaves-like-typescri","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-does-not-auto-await-inside-async-functions-async-behaves-like-typescri.mjs.expected"}, "setup": [
+    {"source":"transpilation/does-not-auto-await-inside-async-functions-async-behaves-like-typescri.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-applies-sync-and-async-semantics-inside-modified-tail-lambdas","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-applies-sync-and-async-semantics-inside-modified-tail-lambdas.mjs.expected"}, "setup": [
+    {"source":"transpilation/applies-sync-and-async-semantics-inside-modified-tail-lambdas.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-does-not-auto-await-bare-local-variable-or-parameter-references","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-does-not-auto-await-bare-local-variable-or-parameter-references.mjs.expected"}, "setup": [
+    {"source":"transpilation/does-not-auto-await-bare-local-variable-or-parameter-references.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-mangles-overloaded-function-implementations-and-rewrites-typed-calls","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-mangles-overloaded-function-implementations-and-rewrites-typed-calls.mjs.expected"}, "setup": [
+    {"source":"transpilation/mangles-overloaded-function-implementations-and-rewrites-typed-calls.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-operator-overload-methods-and-lowers-matching-binary-expressions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-operator-overload-methods-and-lowers-matching-binary-expressions.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-operator-overload-methods-and-lowers-matching-binary-expressions.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-does-not-route-concrete-member-properties-through-mismatched-extension","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-does-not-route-concrete-member-properties-through-mismatched-extension.mjs.expected"}, "setup": [
+    {"source":"transpilation/does-not-route-concrete-member-properties-through-mismatched-extension.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-unary-operator-overloads-before-surrounding-binary-expressions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-unary-operator-overloads-before-surrounding-binary-expressions.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-unary-operator-overloads-before-surrounding-binary-expressions.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-extension-operator-methods-and-lowers-matching-binary-expression","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-extension-operator-methods-and-lowers-matching-binary-expression.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-extension-operator-methods-and-lowers-matching-binary-expression.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-qualifies-inherited-interface-methods-without-this-in-extension-functi","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-qualifies-inherited-interface-methods-without-this-in-extension-functi.mjs.expected"}, "setup": [
+    {"source":"transpilation/qualifies-inherited-interface-methods-without-this-in-extension-functi.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-qualifies-unqualified-class-and-extension-members-with-their-receiver","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-qualifies-unqualified-class-and-extension-members-with-their-receiver.mjs.expected"}, "setup": [
+    {"source":"transpilation/qualifies-unqualified-class-and-extension-members-with-their-receiver.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-named-extension-method-calls-to-standalone-receiver-mangled-fun","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-named-extension-method-calls-to-standalone-receiver-mangled-fun.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-named-extension-method-calls-to-standalone-receiver-mangled-fun.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-chain-expressions-to-statements-that-return-the-receiver","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-chain-expressions-to-statements-that-return-the-receiver.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-chain-expressions-to-statements-that-return-the-receiver.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-code-with-a-warning-when-an-override-modifier-is-missing","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-code-with-a-warning-when-an-override-modifier-is-missing.mjs.expected"},"stderrExpected":"transpilation-emits-code-with-a-warning-when-an-override-modifier-is-missing.stderr.expected", "setup": [
+    {"source":"transpilation/emits-code-with-a-warning-when-an-override-modifier-is-missing.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-mangles-and-lowers-extension-properties","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-mangles-and-lowers-extension-properties.mjs.expected"}, "setup": [
+    {"source":"transpilation/mangles-and-lowers-extension-properties.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-contextually-resolved-brace-arguments-and-equivalent-type-checks","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-contextually-resolved-brace-arguments-and-equivalent-type-checks.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-contextually-resolved-brace-arguments-and-equivalent-type-checks.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-inlines-jsinline-functions-and-substitutes-arguments-and-defaults","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-inlines-jsinline-functions-and-substitutes-arguments-and-defaults.mjs.expected"}, "setup": [
+    {"source":"transpilation/inlines-jsinline-functions-and-substitutes-arguments-and-defaults.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-renames-classes-with-jsname-without-touching-member-access","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-renames-classes-with-jsname-without-touching-member-access.mjs.expected"}, "setup": [
+    {"source":"transpilation/renames-classes-with-jsname-without-touching-member-access.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-named-call-arguments-in-the-callee-s-positional-order","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-named-call-arguments-in-the-callee-s-positional-order.mjs.expected"}, "setup": [
+    {"source":"semantics/accepts-named-arguments-matched-to-their-parameters.input","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-supports-mixing-positional-and-named-call-arguments","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-supports-mixing-positional-and-named-call-arguments.mjs.expected"}, "setup": [
+    {"source":"transpilation/supports-mixing-positional-and-named-call-arguments.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-reorders-named-constructor-arguments-for-new-expressions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-reorders-named-constructor-arguments-for-new-expressions.mjs.expected"}, "setup": [
+    {"source":"transpilation/reorders-named-constructor-arguments-for-new-expressions.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-transpiles-embedded-xml-jsx-to-the-default-react-runtime","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-transpiles-embedded-xml-jsx-to-the-default-react-runtime.mjs.expected"}, "setup": [
+    {"source":"transpilation/transpiles-embedded-xml-jsx-to-the-default-react-runtime.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-delegated-variables-through-type-directed-getter-and-setter-sha","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-delegated-variables-through-type-directed-getter-and-setter-sha.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-delegated-variables-through-type-directed-getter-and-setter-sha.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-does-not-report-duplicate-declaration-for-a-class-with-both-get-and-se","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-does-not-report-duplicate-declaration-for-a-class-with-both-get-and-se.mjs.expected"}, "setup": [
+    {"source":"transpilation/does-not-report-duplicate-declaration-for-a-class-with-both-get-and-se.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-delegates-a-variable-to-a-class-instance-via-its-value-getter-setter","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-delegates-a-variable-to-a-class-instance-via-its-value-getter-setter.mjs.expected"}, "setup": [
+    {"source":"transpilation/delegates-a-variable-to-a-class-instance-via-its-value-getter-setter.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-supports-delegated-variables-backed-by-getter-functions-and-value-obje","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-supports-delegated-variables-backed-by-getter-functions-and-value-obje.mjs.expected"}, "setup": [
+    {"source":"transpilation/supports-delegated-variables-backed-by-getter-functions-and-value-obje.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-property-references-to-delegate-compatible-value-objects","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-property-references-to-delegate-compatible-value-objects.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-property-references-to-delegate-compatible-value-objects.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-lowers-property-reference-index-operator-extensions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-property-reference-index-operator-extensions.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-property-reference-index-operator-extensions.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-for-await-when-iterating-a-sync-generator-result-through-the-ful","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-for-await-when-iterating-a-sync-generator-result-through-the-ful.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-for-await-when-iterating-a-sync-generator-result-through-the-ful.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-for-await-for-a-class-that-implements-symbol-asynciterator","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-for-await-for-a-class-that-implements-symbol-asynciterator.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-for-await-for-a-class-that-implements-symbol-asynciterator.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-ranges-non-iterable-for-of-diagnostics-over-the-source-expression","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"exitCode":1, "setup": [
+    {"source":"semantics/reports-a-non-iterable-for-of-source-on-the-source-expression.input","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-emits-the-three-way-comparison-spaceship-operator-for-primitive-operan","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-emits-the-three-way-comparison-spaceship-operator-for-primitive-operan.mjs.expected"}, "setup": [
+    {"source":"transpilation/emits-the-three-way-comparison-spaceship-operator-for-primitive-operan.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-dispatches-an-overloaded-spaceship-operator-to-its-method","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-dispatches-an-overloaded-spaceship-operator-to-its-method.mjs.expected"}, "setup": [
+    {"source":"transpilation/dispatches-an-overloaded-spaceship-operator-to-its-method.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-derives-comparison-operators-from-a-spaceship-overload","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-derives-comparison-operators-from-a-spaceship-overload.mjs.expected"}, "setup": [
+    {"source":"transpilation/derives-comparison-operators-from-a-spaceship-overload.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-derives-from-an-equality-overload","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-derives-from-an-equality-overload.mjs.expected"}, "setup": [
+    {"source":"transpilation/derives-from-an-equality-overload.vx","destination":"input.vx"}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},

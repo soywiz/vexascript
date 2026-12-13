@@ -1,0 +1,3 @@
+let a: long = 10L
+let b: long = 20L
+let c = a + b

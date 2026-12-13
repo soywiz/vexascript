@@ -1,0 +1,4 @@
+function describe(value: int): string { return "int" }
+function describe(value: string): string { return value }
+let a = describe(1i)
+let b = describe("x")

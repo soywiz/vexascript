@@ -1,0 +1,4 @@
+class Tag(val name: string) {
+  operator==(other: Tag): boolean => name == other.name
+}
+let ne = Tag("a") != Tag("b")

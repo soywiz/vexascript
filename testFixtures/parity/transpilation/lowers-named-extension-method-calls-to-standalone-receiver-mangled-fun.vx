@@ -1,0 +1,4 @@
+class Counter(val value: int) {}
+fun Counter.plus(amount: int): int { return value + amount }
+let counter = new Counter(5i)
+let total = counter.plus(2i)

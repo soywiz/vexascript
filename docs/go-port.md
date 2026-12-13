@@ -93,6 +93,8 @@ The shared parser corpus contains 230 inputs with complete AST snapshots. It cov
 
 The standalone semantic corpus uses cases from the existing analysis tests. Both analyzers check the same source with the JSX options in `testFixtures/parity/semantics/jsx.json` and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
+The shared transpilation cases reuse 49 original emitter tests. They compare checked bundles or diagnostics for control flow, templates, operators, annotations, named arguments, delegated variables and receiver calls.
+
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
 The [local timing report](compilation-timings.md) compares VexaScript's TypeScript and Go implementations with the official TypeScript 6 and 7 compilers. The VexaScript rows use `--transpile-only` or the VexaScript checker. The checked compiler uses a VexaScript entrypoint importing the TypeScript compiler sources. A diagnostic count marks a timed rejection before emission. CI publishes the table in the job summary and the `self-host-timings` artifact. The Collections and Hello World rows use the median of five fresh CLI processes and compare bundles byte for byte across implementations and modes. The self-hosting section records the fixed-point checks.

@@ -1,0 +1,4 @@
+class Vec(val n: number) {
+  operator<=>(other: Vec): int => n <=> other.n
+}
+let order = Vec(1) <=> Vec(2)

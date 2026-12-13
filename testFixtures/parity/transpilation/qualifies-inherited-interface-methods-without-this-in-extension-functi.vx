@@ -1,0 +1,12 @@
+interface Base {
+  baseMethod(): void
+  baseProp: number
+}
+interface Child extends Base {
+  childMethod(): void
+}
+fun Child.myExtension(): void {
+  baseMethod()
+  childMethod()
+  val x = baseProp
+}

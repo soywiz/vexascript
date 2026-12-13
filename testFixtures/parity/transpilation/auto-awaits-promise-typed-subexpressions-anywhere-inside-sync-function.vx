@@ -1,0 +1,8 @@
+declare function use(a: number, b: number): void
+declare function add(a: number, b: number): number
+sync fun fetchValue(): number { return 1 }
+sync fun main(): void {
+  use(fetchValue(), fetchValue())
+  let total = fetchValue() + add(fetchValue(), 2)
+  let arr = [fetchValue(), 3]
+}

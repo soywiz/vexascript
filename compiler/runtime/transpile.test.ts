@@ -138,16 +138,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let value = 1;");
   });
 
-  it("rewrites vexa for-in loops to JavaScript for-of with const iterator", () => {
-    const source = [
-      "declare class Console {",
-      "  log(a: number)",
-      "}",
-      "declare var console: Console",
-      "for (n in [1,2, 3]) {",
-      "  console.log(n)",
-      "}"
-    ].join("\n");
+  it("rewrites vexa for-in loops to JavaScript for-of with const iterator", async () => {
+    const source = await readParitySource("transpilation/rewrites-vexa-for-in-loops-to-javascript-for-of-with-const-iterator.vx");
 
     const result = transpile(source);
 
@@ -156,8 +148,8 @@ describe("transpile", () => {
     expect(result.code).toContain("console.log(n)");
   });
 
-  it("optimizes inclusive range iteration inside for loops to a classic for loop", () => {
-    const source = "for (a of 0 ... 10) console.log(a)";
+  it("optimizes inclusive range iteration inside for loops to a classic for loop", async () => {
+    const source = await readParitySource("transpilation/optimizes-inclusive-range-iteration-inside-for-loops-to-a-classic-for-.vx");
 
     const result = transpile(source);
 
@@ -165,8 +157,8 @@ describe("transpile", () => {
     expect(result.code).toContain("for (let a = 0; a <= 10; a++) console.log(a)");
   });
 
-  it("optimizes exclusive range iteration inside for loops to a classic for loop", () => {
-    const source = "for (a of 0 ..< 10) console.log(a)";
+  it("optimizes exclusive range iteration inside for loops to a classic for loop", async () => {
+    const source = await readParitySource("transpilation/optimizes-exclusive-range-iteration-inside-for-loops-to-a-classic-for-.vx");
 
     const result = transpile(source);
 
@@ -188,8 +180,8 @@ describe("transpile", () => {
     expect(optimized.code).toContain("for (let a = 0; a < 3; a++) console.log(a);");
   });
 
-  it("emits generator-based inclusive range expression outside for loops", () => {
-    const source = "let values = 0 ... 10";
+  it("emits generator-based inclusive range expression outside for loops", async () => {
+    const source = await readParitySource("transpilation/emits-generator-based-inclusive-range-expression-outside-for-loops.vx");
 
     const result = transpile(source);
 
@@ -199,8 +191,8 @@ describe("transpile", () => {
     );
   });
 
-  it("emits generator-based exclusive range expression outside for loops", () => {
-    const source = "let values = 0 ..< 10";
+  it("emits generator-based exclusive range expression outside for loops", async () => {
+    const source = await readParitySource("transpilation/emits-generator-based-exclusive-range-expression-outside-for-loops.vx");
 
     const result = transpile(source);
 
@@ -210,8 +202,8 @@ describe("transpile", () => {
     );
   });
 
-  it("wraps long arithmetic with BigInt.asIntN(64, ...)", () => {
-    const source = "let a: long = 10L\nlet b: long = 20L\nlet c = a + b";
+  it("wraps long arithmetic with BigInt.asIntN(64, ...)", async () => {
+    const source = await readParitySource("transpilation/wraps-long-arithmetic-with-bigint-asintn-64.vx");
 
     const result = transpile(source);
 
@@ -221,8 +213,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let c = BigInt.asIntN(64, a + b);");
   });
 
-  it("supports template literals with interpolation", () => {
-    const source = "let name = \"world\"\nlet msg = `hello ${name}`";
+  it("supports template literals with interpolation", async () => {
+    const source = await readParitySource("transpilation/supports-template-literals-with-interpolation.vx");
 
     const result = transpile(source);
 
@@ -230,8 +222,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let msg = \"hello \" + name + \"\";");
   });
 
-  it("supports VexaScript shorthand template interpolation", () => {
-    const source = "let x = 10\nlet y = 20\nlet msg = `$x, $y`";
+  it("supports VexaScript shorthand template interpolation", async () => {
+    const source = await readParitySource("transpilation/supports-vexascript-shorthand-template-interpolation.vx");
 
     const result = transpile(source);
 
@@ -268,8 +260,8 @@ describe("transpile", () => {
     expect(result.code).toContain('const sound = new Audio("sound.mp3");');
   });
 
-  it("preserves callable runtime constructors without forced new", () => {
-    const source = "const flag = Boolean(0)";
+  it("preserves callable runtime constructors without forced new", async () => {
+    const source = await readParitySource("transpilation/preserves-callable-runtime-constructors-without-forced-new.vx");
 
     const result = transpile(source);
 
@@ -373,19 +365,8 @@ describe("transpile", () => {
     expect(throwLine).toBe(11); // 0-based line alignment with source
   });
 
-  it("lowers defer to try/finally over the rest of the block", () => {
-    const source = [
-      "declare function open(): File",
-      "declare class File {",
-      "  close()",
-      "  read(): string",
-      "}",
-      "fun readFile(): string {",
-      "  val file = open()",
-      "  defer file.close()",
-      "  return file.read()",
-      "}"
-    ].join("\n");
+  it("lowers defer to try/finally over the rest of the block", async () => {
+    const source = await readParitySource("transpilation/lowers-defer-to-try-finally-over-the-rest-of-the-block.vx");
 
     const result = transpile(source);
 
@@ -397,18 +378,8 @@ describe("transpile", () => {
     expect(result.code).toContain("file.close();");
   });
 
-  it("runs multiple defers in reverse order", () => {
-    const source = [
-      "declare class Console {",
-      "  log(value: string)",
-      "}",
-      "declare var console: Console",
-      "fun demo(): void {",
-      "  defer console.log(\"first\")",
-      "  defer console.log(\"second\")",
-      "  return",
-      "}"
-    ].join("\n");
+  it("runs multiple defers in reverse order", async () => {
+    const source = await readParitySource("transpilation/runs-multiple-defers-in-reverse-order.vx");
 
     const result = transpile(source);
 
@@ -421,16 +392,8 @@ describe("transpile", () => {
   });
 
 
-  it("auto-awaits Promise-typed statements inside sync functions", () => {
-    const source = [
-      "sync fun fetchValue(): number { return 1 }",
-      "sync fun main(): number {",
-      "  let x = fetchValue()",
-      "  x = fetchValue()",
-      "  fetchValue()",
-      "  return x + 10",
-      "}"
-    ].join("\n");
+  it("auto-awaits Promise-typed statements inside sync functions", async () => {
+    const source = await readParitySource("transpilation/auto-awaits-promise-typed-statements-inside-sync-functions.vx");
 
     const result = transpile(source);
 
@@ -446,17 +409,8 @@ describe("transpile", () => {
     expect(result.code).toContain("return x + 10;");
   });
 
-  it("auto-awaits Promise-typed subexpressions anywhere inside sync functions", () => {
-    const source = [
-      "declare function use(a: number, b: number): void",
-      "declare function add(a: number, b: number): number",
-      "sync fun fetchValue(): number { return 1 }",
-      "sync fun main(): void {",
-      "  use(fetchValue(), fetchValue())",
-      "  let total = fetchValue() + add(fetchValue(), 2)",
-      "  let arr = [fetchValue(), 3]",
-      "}"
-    ].join("\n");
+  it("auto-awaits Promise-typed subexpressions anywhere inside sync functions", async () => {
+    const source = await readParitySource("transpilation/auto-awaits-promise-typed-subexpressions-anywhere-inside-sync-function.vx");
 
     const result = transpile(source);
 
@@ -467,17 +421,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let arr = [await fetchValue(), 3];");
   });
 
-  it("auto-awaits a Promise receiver before a member call but not for then/catch/finally", () => {
-    const source = [
-      "class Box { value(): number { return 1 } }",
-      "sync fun fetchBox(): Box { return Box() }",
-      "sync fun fetchValue(): number { return 1 }",
-      "declare function use(v: number): void",
-      "sync fun main(): void {",
-      "  let v = fetchBox().value()",
-      "  fetchValue().then(use)",
-      "}"
-    ].join("\n");
+  it("auto-awaits a Promise receiver before a member call but not for then/catch/finally", async () => {
+    const source = await readParitySource("transpilation/auto-awaits-a-promise-receiver-before-a-member-call-but-not-for-then-c.vx");
 
     const result = transpile(source);
 
@@ -488,17 +433,8 @@ describe("transpile", () => {
     expect(result.code).toContain("fetchValue().then(use);");
   });
 
-  it("suppresses auto-await with the go operator and only auto-awaits inside sync functions", () => {
-    const source = [
-      "declare function use(p: Promise<number>): void",
-      "sync fun fetchValue(): number { return 1 }",
-      "sync fun main(): void {",
-      "  let p: Promise<number> = go fetchValue()",
-      "  go fetchValue()",
-      "  use(go fetchValue())",
-      "  let nested = () => { let r = fetchValue() }",
-      "}"
-    ].join("\n");
+  it("suppresses auto-await with the go operator and only auto-awaits inside sync functions", async () => {
+    const source = await readParitySource("transpilation/suppresses-auto-await-with-the-go-operator-and-only-auto-awaits-inside.vx");
 
     const result = transpile(source);
 
@@ -511,14 +447,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let r = fetchValue();");
   });
 
-  it("does not auto-await inside async functions (async behaves like TypeScript)", () => {
-    const source = [
-      "async fun fetchValue(): Promise<number> { return 1 }",
-      "async fun main(): Promise<void> {",
-      "  let x = fetchValue()",
-      "  fetchValue()",
-      "}"
-    ].join("\n");
+  it("does not auto-await inside async functions (async behaves like TypeScript)", async () => {
+    const source = await readParitySource("transpilation/does-not-auto-await-inside-async-functions-async-behaves-like-typescri.vx");
 
     const result = transpile(source);
 
@@ -529,14 +459,8 @@ describe("transpile", () => {
     expect(result.code).not.toContain("await fetchValue()");
   });
 
-  it("applies sync and async semantics inside modified tail lambdas", () => {
-    const source = [
-      "declare function testSync(name: string, callback: (value: number) => number): void",
-      "declare function testAsync(name: string, callback: (value: number) => Promise<number>): void",
-      "sync fun fetchValue(): number { return 1 }",
-      'testSync("sync", sync { fetchValue() })',
-      'testAsync("async", async { fetchValue() })'
-    ].join("\n");
+  it("applies sync and async semantics inside modified tail lambdas", async () => {
+    const source = await readParitySource("transpilation/applies-sync-and-async-semantics-inside-modified-tail-lambdas.vx");
 
     const result = transpile(source);
 
@@ -557,15 +481,8 @@ describe("transpile", () => {
     expect(result.code).not.toContain("await document.querySelector");
   });
 
-  it("does not auto-await bare local variable or parameter references", () => {
-    const source = [
-      "async fun demo2(): Promise<number> { return 10 }",
-      "sync fun demo(): void {",
-      "  let stored = go demo2()",
-      "  let alias = stored",
-      "  let inline = demo2()",
-      "}"
-    ].join("\n");
+  it("does not auto-await bare local variable or parameter references", async () => {
+    const source = await readParitySource("transpilation/does-not-auto-await-bare-local-variable-or-parameter-references.vx");
 
     const result = transpile(source);
 
@@ -577,13 +494,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let alias = stored;");
   });
 
-  it("mangles overloaded function implementations and rewrites typed calls", () => {
-    const source = [
-      "function describe(value: int): string { return \"int\" }",
-      "function describe(value: string): string { return value }",
-      "let a = describe(1i)",
-      "let b = describe(\"x\")"
-    ].join("\n");
+  it("mangles overloaded function implementations and rewrites typed calls", async () => {
+    const source = await readParitySource("transpilation/mangles-overloaded-function-implementations-and-rewrites-typed-calls.vx");
 
     const result = transpile(source);
 
@@ -594,15 +506,8 @@ describe("transpile", () => {
     expect(result.code).toContain('let b = describe$$string("x");');
   });
 
-  it("emits operator overload methods and lowers matching binary expressions", () => {
-    const source = [
-      "class Point(val x: number, val y: number) {",
-      "  operator+(other: Point): Point { return new Point(this.x + other.x, this.y + other.y) }",
-      "}",
-      "let a = new Point(1, 2)",
-      "let b = new Point(3, 4)",
-      "let c = a + b"
-    ].join("\n");
+  it("emits operator overload methods and lowers matching binary expressions", async () => {
+    const source = await readParitySource("transpilation/emits-operator-overload-methods-and-lowers-matching-binary-expressions.vx");
 
     const result = transpile(source);
 
@@ -627,14 +532,8 @@ describe("transpile", () => {
     expect(result.code).toContain("view.position = view.position.operator$plus$$Point(new Point(3, 4));");
   });
 
-  it("does not route concrete member properties through mismatched extension properties", () => {
-    const source = [
-      "class Duration(val ms: number) {",
-      "  val seconds => ms / 1000",
-      "}",
-      "val number.seconds => Duration(this * 1000)",
-      "fun scale(delta: Duration): number => delta.seconds"
-    ].join("\n");
+  it("does not route concrete member properties through mismatched extension properties", async () => {
+    const source = await readParitySource("transpilation/does-not-route-concrete-member-properties-through-mismatched-extension.vx");
 
     const result = transpile(source);
 
@@ -643,16 +542,8 @@ describe("transpile", () => {
     expect(result.code).toContain("const number$$seconds = ($this) => new Duration($this * 1000);");
   });
 
-  it("lowers unary operator overloads before surrounding binary expressions", () => {
-    const source = [
-      "class Point(val x: number, val y: number) {",
-      "  operator+(): Point { return this }",
-      "  operator-(): Point { return new Point(-this.x, -this.y) }",
-      "  operator+(other: Point): Point { return new Point(this.x + other.x, this.y + other.y) }",
-      "  operator*(scale: number): Point { return new Point(this.x * scale, this.y * scale) }",
-      "}",
-      "console.log(-Point(1, 2) + (Point(3, 4) * 2))"
-    ].join("\n");
+  it("lowers unary operator overloads before surrounding binary expressions", async () => {
+    const source = await readParitySource("transpilation/lowers-unary-operator-overloads-before-surrounding-binary-expressions.vx");
 
     const result = transpile(source);
 
@@ -662,14 +553,8 @@ describe("transpile", () => {
     );
   });
 
-  it("emits extension operator methods and lowers matching binary expressions", () => {
-    const source = [
-      "class Point(val x: number, val y: number) {}",
-      "fun Point.operator+(other: Point): Point { return new Point(this.x + other.x, this.y + other.y) }",
-      "let a = new Point(1, 2)",
-      "let b = new Point(3, 4)",
-      "let c: Point = a + b"
-    ].join("\n");
+  it("emits extension operator methods and lowers matching binary expressions", async () => {
+    const source = await readParitySource("transpilation/emits-extension-operator-methods-and-lowers-matching-binary-expression.vx");
 
     const result = transpile(source);
 
@@ -803,19 +688,8 @@ fun Counter.tripled(): int { return doubled() + value }`;
     expect(result.code).toContain("Counter$$doubled$$void($this)");
   });
 
-  it("qualifies inherited interface methods without this. in extension functions", () => {
-    const source = `interface Base {
-  baseMethod(): void
-  baseProp: number
-}
-interface Child extends Base {
-  childMethod(): void
-}
-fun Child.myExtension(): void {
-  baseMethod()
-  childMethod()
-  val x = baseProp
-}`;
+  it("qualifies inherited interface methods without this. in extension functions", async () => {
+    const source = await readParitySource("transpilation/qualifies-inherited-interface-methods-without-this-in-extension-functi.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -824,13 +698,8 @@ fun Child.myExtension(): void {
     expect(result.code).toContain("this.baseProp");
   });
 
-  it("qualifies unqualified class and extension members with their receiver", () => {
-    const source = `class Counter(val value: int) {
-  increment(amount: int): int { return value + amount }
-  identity(value: int): int { return value }
-}
-fun Counter.doubled(): int { return value + value }
-val Counter.next => increment(1i)`;
+  it("qualifies unqualified class and extension members with their receiver", async () => {
+    const source = await readParitySource("transpilation/qualifies-unqualified-class-and-extension-members-with-their-receiver.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -843,11 +712,8 @@ val Counter.next => increment(1i)`;
     expect(result.code).toContain("const Counter$$next = ($this) => $this.increment(1);");
   });
 
-  it("lowers named extension method calls to standalone receiver-mangled functions", () => {
-    const source = `class Counter(val value: int) {}
-fun Counter.plus(amount: int): int { return value + amount }
-let counter = new Counter(5i)
-let total = counter.plus(2i)`;
+  it("lowers named extension method calls to standalone receiver-mangled functions", async () => {
+    const source = await readParitySource("transpilation/lowers-named-extension-method-calls-to-standalone-receiver-mangled-fun.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -856,17 +722,8 @@ let total = counter.plus(2i)`;
     expect(result.code).toContain("let total = Counter$$plus$$int(counter, 2);");
   });
 
-  it("lowers chain expressions to statements that return the receiver", () => {
-    const source = `class Badge {
-  var point: int = 0i
-  beginFill(color: int): Badge { return this }
-  endFill(): Badge { return this }
-}
-val badge = Badge()
-  ..point = 7i
-  ..beginFill(1i)
-  ..endFill()
-console.log(badge.point)`;
+  it("lowers chain expressions to statements that return the receiver", async () => {
+    const source = await readParitySource("transpilation/lowers-chain-expressions-to-statements-that-return-the-receiver.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -940,13 +797,8 @@ const converted = int(4.9)`;
     expect(result.warnings[1]).toContain("Integer literal division 1i / 60i truncates to 0");
   });
 
-  it("emits code with a warning when an override modifier is missing", () => {
-    const result = transpile(`class Base {
-  fun run(): void {}
-}
-class Demo extends Base {
-  fun run(): void {}
-}`);
+  it("emits code with a warning when an override modifier is missing", async () => {
+    const result = transpile(await readParitySource("transpilation/emits-code-with-a-warning-when-an-override-modifier-is-missing.vx"));
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("class Demo extends Base");
@@ -956,10 +808,8 @@ class Demo extends Base {
     );
   });
 
-  it("mangles and lowers extension properties", () => {
-    const source = `class Duration(val value: number)
-export val number.milliseconds => Duration(this)
-val duration = 10.milliseconds`;
+  it("mangles and lowers extension properties", async () => {
+    const source = await readParitySource("transpilation/mangles-and-lowers-extension-properties.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -989,21 +839,8 @@ if (true) {
     expect(result.code).toContain("const duration = number$$milliseconds(10);");
   });
 
-  it("emits contextually resolved brace arguments and equivalent type checks", () => {
-    const source = `interface Options { it: int }
-fun transform(fn: (value: int) => int): int { return fn(1i) }
-fun consume(options: Options): int { return options.it }
-class Cat {}
-let it = 4i
-let a = transform({ it })
-let b = transform({ value -> value + 1i })
-let c = consume({ it })
-let cat: Cat | string = new Cat()
-if (cat is Cat) { transform({ it }) }
-if (cat instanceof Cat) { transform({ it }) }
-let primitive: any = "cat"
-if (primitive is string) { transform({ it }) }
-`;
+  it("emits contextually resolved brace arguments and equivalent type checks", async () => {
+    const source = await readParitySource("transpilation/emits-contextually-resolved-brace-arguments-and-equivalent-type-checks.vx");
     const result = transpile(source);
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("transform((it) => it)");
@@ -1015,12 +852,8 @@ if (primitive is string) { transform({ it }) }
     expect(result.code).not.toContain("primitive instanceof string");
   });
 
-  it("inlines @JsInline functions and substitutes arguments and defaults", () => {
-    const source = `@JsInline("((function test() { call() })())")
-fun test(call: any)
-@JsInline("if (!cond) throw new Error(message)")
-fun assert(cond: boolean, message: string = "assert failed")
-test(() => { assert(1 == 1) })`;
+  it("inlines @JsInline functions and substitutes arguments and defaults", async () => {
+    const source = await readParitySource("transpilation/inlines-jsinline-functions-and-substitutes-arguments-and-defaults.vx");
 
     const result = transpile(source);
 
@@ -1041,11 +874,8 @@ clampUnit(2)`;
     expect(result.code).not.toContain("clampUnit");
   });
 
-  it("renames classes with @JsName without touching member access", () => {
-    const source = `@JsName("rgba")
-class Color(val value: int)
-val c = new Color(1i)
-c.value`;
+  it("renames classes with @JsName without touching member access", async () => {
+    const source = await readParitySource("transpilation/renames-classes-with-jsname-without-touching-member-access.vx");
 
     const result = transpile(source);
 
@@ -1056,11 +886,8 @@ c.value`;
     expect(result.code).not.toContain("Color");
   });
 
-  it("emits named call arguments in the callee's positional order", () => {
-    const source = [
-      "fun connect(host: string, port: number) {}",
-      'connect(port: 8080, host: "localhost")'
-    ].join("\n");
+  it("emits named call arguments in the callee's positional order", async () => {
+    const source = await readParitySource("semantics/accepts-named-arguments-matched-to-their-parameters.input");
 
     const result = transpile(source);
 
@@ -1068,11 +895,8 @@ c.value`;
     expect(result.code).toContain('connect("localhost", 8080)');
   });
 
-  it("supports mixing positional and named call arguments", () => {
-    const source = [
-      "fun connect(host: string, port: number) {}",
-      'connect("localhost", port: 8080)'
-    ].join("\n");
+  it("supports mixing positional and named call arguments", async () => {
+    const source = await readParitySource("transpilation/supports-mixing-positional-and-named-call-arguments.vx");
 
     const result = transpile(source);
 
@@ -1080,11 +904,8 @@ c.value`;
     expect(result.code).toContain('connect("localhost", 8080)');
   });
 
-  it("reorders named constructor arguments for new expressions", () => {
-    const source = [
-      "class Point(val x: number, val y: number)",
-      "val p = new Point(y: 2, x: 1)"
-    ].join("\n");
+  it("reorders named constructor arguments for new expressions", async () => {
+    const source = await readParitySource("transpilation/reorders-named-constructor-arguments-for-new-expressions.vx");
 
     const result = transpile(source);
 
@@ -1092,8 +913,8 @@ c.value`;
     expect(result.code).toContain("new Point(1, 2)");
   });
 
-  it("transpiles embedded XML/JSX to the default React runtime", () => {
-    const result = transpile("const view = <div>hi</div>\n");
+  it("transpiles embedded XML/JSX to the default React runtime", async () => {
+    const result = transpile(await readParitySource("transpilation/transpiles-embedded-xml-jsx-to-the-default-react-runtime.vx"));
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('React.createElement("div", null, "hi")');
   });
@@ -1123,19 +944,8 @@ c.value`;
   });
 
 
-  it("lowers delegated variables through type-directed getter and setter shapes", () => {
-    const source = [
-      "fun useState(value: number) {",
-      "  return [value, (newValue: number) => { value = newValue }]",
-      "}",
-      "var nvalue by useState(0)",
-      "nvalue = nvalue + 1",
-      "nvalue += 1",
-      "nvalue++",
-      "var value by useState(10)",
-      "value++",
-      "let result = nvalue"
-    ].join("\n");
+  it("lowers delegated variables through type-directed getter and setter shapes", async () => {
+    const source = await readParitySource("transpilation/lowers-delegated-variables-through-type-directed-getter-and-setter-sha.vx");
 
     const result = transpile(source);
 
@@ -1184,23 +994,14 @@ f++`;
     expect(result.errors[0]).toContain("Operator '++' cannot be applied to type 'Foo'");
   });
 
-  it("does not report duplicate declaration for a class with both get and set accessors", () => {
-    const source = `class Box<T>(var current: T) {
-  get value(): T => current
-  set value(newValue: T) { current = newValue }
-}`;
+  it("does not report duplicate declaration for a class with both get and set accessors", async () => {
+    const source = await readParitySource("transpilation/does-not-report-duplicate-declaration-for-a-class-with-both-get-and-se.vx");
     const result = transpile(source);
     expect(result.errors).toEqual([]);
   });
 
-  it("delegates a variable to a class instance via its value getter/setter", () => {
-    const source = `class Counter(var current: int) {
-  get value(): int => current
-  set value(n: int) { current = n }
-}
-let c by Counter(0i)
-c++
-c += 5i`;
+  it("delegates a variable to a class instance via its value getter/setter", async () => {
+    const source = await readParitySource("transpilation/delegates-a-variable-to-a-class-instance-via-its-value-getter-setter.vx");
     const result = transpile(source);
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("const __$delegate_c = new Counter(0);");
@@ -1208,15 +1009,8 @@ c += 5i`;
     expect(result.code).toContain("__$delegate_c.value = __$delegate_c.value + 5;");
   });
 
-  it("supports delegated variables backed by getter functions and value objects", () => {
-    const source = [
-      "var stored = 1",
-      "var fromFunction by () => stored",
-      "var fromObject by { value: 2 }",
-      "fromObject += fromFunction",
-      "fromObject++",
-      "let result = fromObject"
-    ].join("\n");
+  it("supports delegated variables backed by getter functions and value objects", async () => {
+    const source = await readParitySource("transpilation/supports-delegated-variables-backed-by-getter-functions-and-value-obje.vx");
 
     const result = transpile(source);
 
@@ -1228,16 +1022,8 @@ c += 5i`;
     expect(result.code).toContain("let result = __$delegate_fromObject.value;");
   });
 
-  it("lowers property references to delegate-compatible value objects", () => {
-    const source = [
-      "class View(var x: number)",
-      "val view = View(1)",
-      "val property = view::x",
-      "var x by property",
-      "x += 2",
-      "let result = x",
-      "let direct = property.value"
-    ].join("\n");
+  it("lowers property references to delegate-compatible value objects", async () => {
+    const source = await readParitySource("transpilation/lowers-property-references-to-delegate-compatible-value-objects.vx");
 
     const result = transpile(source);
 
@@ -1251,13 +1037,8 @@ c += 5i`;
     expect(result.code).toContain("let direct = property.value;");
   });
 
-  it("lowers property reference index operator extensions", () => {
-    const source = [
-      "class View(var x: number)",
-      "fun Property<number>.operator[](src: number, dst: number): string => \"tween\"",
-      "val view = View(1)",
-      "val result = view::x[0, 100]"
-    ].join("\n");
+  it("lowers property reference index operator extensions", async () => {
+    const source = await readParitySource("transpilation/lowers-property-reference-index-operator-extensions.vx");
 
     const result = transpile(source);
 
@@ -1265,18 +1046,8 @@ c += 5i`;
     expect(result.code).toContain("Property$$operator$get$$number$$number(");
   });
 
-  it("emits for await when iterating a sync generator result through the full pipeline", () => {
-    const source = [
-      "sync fun * produce() {",
-      "  yield 1",
-      "}",
-      "sync fun consume() {",
-      "  val gen = produce()",
-      "  for (v in gen) {",
-      "    console.log(v)",
-      "  }",
-      "}"
-    ].join("\n");
+  it("emits for await when iterating a sync generator result through the full pipeline", async () => {
+    const source = await readParitySource("transpilation/emits-for-await-when-iterating-a-sync-generator-result-through-the-ful.vx");
 
     const result = transpile(source);
 
@@ -1284,20 +1055,8 @@ c += 5i`;
     expect(result.code).toContain("for await (const v of gen)");
   });
 
-  it("emits for await for a class that implements Symbol.asyncIterator", () => {
-    const source = [
-      "class Stream {",
-      "  async *[Symbol.asyncIterator](): AsyncGenerator<number> {",
-      "    yield 1",
-      "  }",
-      "}",
-      "sync fun demo() {",
-      "  val stream: Stream = Stream()",
-      "  for (item of stream) {",
-      "    console.log(item)",
-      "  }",
-      "}"
-    ].join("\n");
+  it("emits for await for a class that implements Symbol.asyncIterator", async () => {
+    const source = await readParitySource("transpilation/emits-for-await-for-a-class-that-implements-symbol-asynciterator.vx");
 
     const result = transpile(source);
 
@@ -1305,8 +1064,8 @@ c += 5i`;
     expect(result.code).toContain("for await (const item of stream)");
   });
 
-  it("ranges non-iterable for-of diagnostics over the source expression", () => {
-    const result = transpile("for (item of 42) { console.log(item) }");
+  it("ranges non-iterable for-of diagnostics over the source expression", async () => {
+    const result = transpile(await readParitySource("semantics/reports-a-non-iterable-for-of-source-on-the-source-expression.input"));
 
     expect(result.errors).toEqual(["Type 'number' is not iterable at 1:14"]);
     expect(result.diagnostics).toEqual([
@@ -1319,20 +1078,15 @@ c += 5i`;
     ]);
   });
 
-  it("emits the three-way comparison (spaceship) operator for primitive operands", () => {
-    const result = transpile("let order = 1 <=> 2\n");
+  it("emits the three-way comparison (spaceship) operator for primitive operands", async () => {
+    const result = transpile(await readParitySource("transpilation/emits-the-three-way-comparison-spaceship-operator-for-primitive-operan.vx"));
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("let order = (($l, $r) => $l < $r ? -1 : $l > $r ? 1 : 0)(1, 2);");
   });
 
-  it("dispatches an overloaded spaceship operator to its method", () => {
-    const source = [
-      "class Vec(val n: number) {",
-      "  operator<=>(other: Vec): int => n <=> other.n",
-      "}",
-      "let order = Vec(1) <=> Vec(2)"
-    ].join("\n");
+  it("dispatches an overloaded spaceship operator to its method", async () => {
+    const source = await readParitySource("transpilation/dispatches-an-overloaded-spaceship-operator-to-its-method.vx");
 
     const result = transpile(source);
 
@@ -1341,14 +1095,8 @@ c += 5i`;
     expect(result.code).toContain("let order = new Vec(1).operator$spaceship$$Vec(new Vec(2));");
   });
 
-  it("derives comparison operators from a spaceship overload", () => {
-    const source = [
-      "class Money(val cents: int) {",
-      "  operator<=>(other: Money): int => cents <=> other.cents",
-      "}",
-      "let lt = Money(1i) < Money(2i)",
-      "let eq = Money(1i) == Money(2i)"
-    ].join("\n");
+  it("derives comparison operators from a spaceship overload", async () => {
+    const source = await readParitySource("transpilation/derives-comparison-operators-from-a-spaceship-overload.vx");
 
     const result = transpile(source);
 
@@ -1357,13 +1105,8 @@ c += 5i`;
     expect(result.code).toContain("let eq = (new Money(1).operator$spaceship$$Money(new Money(2)) == 0);");
   });
 
-  it("derives != from an equality overload", () => {
-    const source = [
-      "class Tag(val name: string) {",
-      "  operator==(other: Tag): boolean => name == other.name",
-      "}",
-      "let ne = Tag(\"a\") != Tag(\"b\")"
-    ].join("\n");
+  it("derives != from an equality overload", async () => {
+    const source = await readParitySource("transpilation/derives-from-an-equality-overload.vx");
 
     const result = transpile(source);
 

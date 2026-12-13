@@ -1,0 +1,7 @@
+class View(var x: number)
+val view = View(1)
+val property = view::x
+var x by property
+x += 2
+let result = x
+let direct = property.value

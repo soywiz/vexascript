@@ -1,0 +1,10 @@
+fun useState(value: number) {
+  return [value, (newValue: number) => { value = newValue }]
+}
+var nvalue by useState(0)
+nvalue = nvalue + 1
+nvalue += 1
+nvalue++
+var value by useState(10)
+value++
+let result = nvalue

@@ -1,0 +1,10 @@
+declare function open(): File
+declare class File {
+  close()
+  read(): string
+}
+fun readFile(): string {
+  val file = open()
+  defer file.close()
+  return file.read()
+}
