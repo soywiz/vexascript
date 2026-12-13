@@ -1822,6 +1822,24 @@
   {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
     {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "nested-class-fields-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "nested-class-fields/bundle.expected", "files": {"checked.mjs": "nested-class-fields/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nested-class-fields/run.expected"}, "setup": [
+    {"source": "nested-class-fields/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "nested-class-fields-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "nested-class-fields/invalid.expected", "setup": [
+    {"source": "nested-class-fields/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "source-intersection-members-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "source-intersection-members/bundle.expected", "files": {"checked.mjs": "source-intersection-members/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "source-intersection-members/run.expected"}, "setup": [
+    {"source": "source-intersection-members/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "source-intersection-members-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "source-intersection-members/invalid.expected", "setup": [
+    {"source": "source-intersection-members/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "inherited-promise-contracts-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "inherited-promise-contracts/bundle.expected", "files": {"checked.mjs": "inherited-promise-contracts/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inherited-promise-contracts/run.expected"}, "setup": [
+    {"source": "inherited-promise-contracts/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "inherited-promise-contracts-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "inherited-promise-contracts/invalid.expected", "setup": [
+    {"source": "inherited-promise-contracts/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "imported-function-utilities-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "imported-function-utilities/bundle.expected", "files": {"checked.mjs": "imported-function-utilities/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "imported-function-utilities/run.expected"}, "setup": [
     {"source": "imported-function-utilities/main.vx", "destination": "main.vx"},
     {"source": "imported-function-utilities/model.ts", "destination": "model.ts"}

@@ -6991,6 +6991,15 @@ export class TypeChecker {
     sourceType: NamedType,
     targetType: NamedType
   ): boolean {
+    const declaration = targetType.interfaceDeclaration ?? this.interfaceStatementsByName.get(targetType.name);
+    if (declaration?.members.length === 0 && declaration.extendsTypes?.length === 1 &&
+      !this.classStatementsByName.has(targetType.name)) {
+      const substitutions = this.typeParameterSubstitutions(declaration.typeParameters, targetType);
+      const parent = this.typeFromTypeNameLooseWithSubstitutions(declaration.extendsTypes[0]!.name, substitutions);
+      if (!isSameType(parent, targetType) && this.isTypeAssignable(sourceType, parent)) {
+        return true;
+      }
+    }
     const resolvedTargetMembers = this.resolveNamedTypeMembers(targetType);
     if (!resolvedTargetMembers) {
       return false;

@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:5:9 - error MYL2008: Argument 1 of type 'Promise<number>' is not assignable to parameter 'value' of type 'Deferred<string>'
+5 inspect(Promise.resolve(3))
+          ~~~~~~~
+@WORK@/invalid.vx:5:9 - error MYL2000: Nested type mismatch: expression 'Promise ... )' is 'Promise<number>' but expected 'Deferred<string>'
+5 inspect(Promise.resolve(3))
+          ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

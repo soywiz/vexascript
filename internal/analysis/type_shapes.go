@@ -2,7 +2,6 @@ package analysis
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -321,6 +320,15 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	if assignable(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
 		return true
 	}
+	if strings.ContainsRune(from, '&') {
+		if members := splitTypeList(from, '&'); len(members) > 1 {
+			for _, member := range members {
+				if r.expressionAssignableGuarded(nil, member, to, source, target, records) {
+					return true
+				}
+			}
+		}
+	}
 	if receiver, arguments := typeReference(to); receiver == "Iterable" && len(arguments) > 0 {
 		if element, async := iterableElement(from); element != "" && !async &&
 			r.expressionAssignableGuarded(nil, element, arguments[0], source, target, records) {
@@ -335,11 +343,6 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		_, _, callable := functionTypeParts(from)
 		_, record := recordTypeOf(typeMember{name: from, scope: source})
 		if class != nil || r.classes[base].Declaration != nil || array || tuple || callable || record {
-			return true
-		}
-		if parts := splitTypeList(from, '&'); len(parts) > 1 && slices.ContainsFunc(parts, func(part string) bool {
-			return r.expressionAssignableGuarded(nil, part, to, source, target, records)
-		}) {
 			return true
 		}
 	}
@@ -419,7 +422,8 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		base, arguments := typeReference(from)
 		targetBase, expected := typeReference(to)
 		mutableToReadonly := (base == "Map" || base == "Set") && targetBase == "Readonly"+base && r.Interfaces[targetBase] == nil
-		if (base == targetBase || mutableToReadonly) && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
+		promiseToPromiseLike := base == "Promise" && targetBase == "PromiseLike" && r.Interfaces[targetBase] == nil
+		if (base == targetBase || mutableToReadonly || promiseToPromiseLike) && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
 			binding := standardGlobals().names[base]
 			if binding == nil && (base == "ReadonlyMap" || base == "ReadonlySet") && r.Interfaces[base] == nil {
 				binding = standardGlobals().names[strings.TrimPrefix(base, "Readonly")]
@@ -430,6 +434,21 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 						return false
 					}
 				}
+				return true
+			}
+		}
+	}
+	if inherited, origin := resolveInterfaceContract(to, target); inherited != nil &&
+		len(inherited.Members) == 0 && len(inherited.ExtendsTypes) == 1 {
+		comparison := recordComparison{typeMember{name: from, scope: source}, typeMember{name: to, scope: target}}
+		if !records[comparison] {
+			if records == nil {
+				records = make(map[recordComparison]bool)
+			}
+			records[comparison] = true
+			defer delete(records, comparison)
+			parent := (typeMember{name: inherited.ExtendsTypes[0].Name, scope: origin}).comparisonType()
+			if r.expressionAssignableGuarded(expression, from, parent.name, source, parent.scope, records) {
 				return true
 			}
 		}

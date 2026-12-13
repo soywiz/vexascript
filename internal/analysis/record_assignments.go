@@ -175,6 +175,9 @@ func (r *Result) recordValueAssignable(source, target typeMember, records map[re
 		if structural, known := closedAssignmentShape(target); known {
 			return r.assignableObjectFields(source.shape, structural, records)
 		}
+		if classFields, known := r.classAssignmentShape(target.name, target.scope); known {
+			return r.assignableObjectFields(source.shape, classFields, records)
+		}
 	}
 	target = target.comparisonType()
 	if source.shape != nil {

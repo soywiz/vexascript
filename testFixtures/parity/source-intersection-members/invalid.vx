@@ -1,0 +1,5 @@
+class Start { label: string = "first" }
+class Finish { label: string = "last" }
+fun inspect(value: (Start | Finish) & { offset: number }): void {
+  console.log(value as boolean)
+}

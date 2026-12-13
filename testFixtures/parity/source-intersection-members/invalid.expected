@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:4:24 - error MYL2000: Type assertion from 'Start | Finish & { offset: number }' to 'boolean' may be unsafe because neither type is assignable to the other
+4   console.log(value as boolean)
+                         ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

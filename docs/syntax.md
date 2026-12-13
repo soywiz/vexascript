@@ -2488,6 +2488,7 @@ try {
 - Assignments are validated against the declared target type rather than a temporary flow-narrowed read type. A mutable `let resetPending = false` therefore infers `boolean` and accepts both `true` and `false`; assignments to a literal-union field accept every declared member. The editor offers those literal members as value completions at assignment sites and on the right side of equality comparisons. Inside a quoted literal, these contextual values are returned exclusively instead of being mixed with unrelated visible symbols.
 - A value is assignable to a union if it is assignable to at least one union member.
 - A value is assignable to an intersection if it satisfies every intersection member.
+- An intersection value can be used as any of its constituent types. An interface with a single base and no additional members accepts values that satisfy that base, including promises for compatible `PromiseLike<T>` contracts.
 - Tuple values are assignable to tuple targets with the same length and compatible element types, and tuple values are assignable to arrays when each tuple element is assignable to the array element type.
 - Function type annotations are checked structurally by parameter and return types.
 - The `object` type accepts records, arrays, tuples, class instances, and functions. An intersection can be assigned to `object` when a constituent type is assignable to `object`.
