@@ -39,7 +39,10 @@ func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bo
 				extension = r.specializeIndexOperator(extension, original)
 			}
 			if extension.Argument == "any" || extension.Argument == argument || argument == "any" {
-				if receiver == "Array" && extension.Type == "T" {
+				switch {
+				case extension.Type == "this":
+					extension.Type = original
+				case receiver == "Array" && extension.Type == "T":
 					extension.Type = strings.TrimSuffix(original, "[]")
 				}
 				return extension, true

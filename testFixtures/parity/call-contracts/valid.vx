@@ -1,0 +1,19 @@
+fun optional(value: void | unknown): string {
+  return "ready"
+}
+fun scale(value = 0.5): number {
+  return value
+}
+fun record(limit: bigint): bigint {
+  return limit
+}
+class Builder {
+  fun next(): this {
+    return this
+  }
+}
+fun Builder.wrap(): this {
+  return this.next()
+}
+val result: Builder = Builder().wrap()
+console.log(optional(), scale(), record(10L), 10.toFixed(2), result instanceof Builder)

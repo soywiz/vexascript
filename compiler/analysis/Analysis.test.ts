@@ -255,11 +255,8 @@ describe("Analysis", () => {
     ]);
   });
 
-  it("allows omitting a function parameter whose type includes void", () => {
-    const source = dedent`
-      declare function invoke(input: void | unknown): void
-      invoke()
-    `;
+  it("allows omitting a function parameter whose type includes void", async () => {
+    const source = await readSemanticFixtureSource("allows-omitting-a-function-parameter-whose-type-includes-void");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
 
@@ -642,15 +639,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Parameter 'props' must declare an explicit type annotation");
   });
 
-  it("infers unannotated parameter types from default values", () => {
-    const source = dedent`
-      fun scale(value = 0.5): number {
-        const typed: number = value
-        return typed
-      }
-      scale()
-      scale("invalid")
-    `;
+  it("infers unannotated parameter types from default values", async () => {
+    const source = await readSemanticFixtureSource("infers-unannotated-parameter-types-from-default-values");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -676,20 +666,8 @@ describe("Analysis", () => {
     expect(new Analysis(parseFile(tokenizeReader(source))).getIssues()).toEqual([]);
   });
 
-  it("accepts 'this' return types in VexaScript classes and extension methods", () => {
-    const source = dedent`
-      class Builder {
-        fun next(): this {
-          return this
-        }
-      }
-
-      fun Builder.wrap(): this {
-        return this.next()
-      }
-
-      val builder: Builder = Builder().wrap()
-    `;
+  it("accepts 'this' return types in VexaScript classes and extension methods", async () => {
+    const source = await readSemanticFixtureSource("accepts-this-return-types-in-vexascript-classes-and-extension-methods");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
@@ -2285,19 +2263,8 @@ let bad = "Ada" satisfies number
     expect(messages.some((message) => message.includes("'err'"))).toBe(false);
   });
 
-  it("resolves class/function symbols declared later in the same scope", () => {
-    const source = dedent`
-      fun demo() {
-        const a = new Point(1, 2)
-        return makePoint(a)
-      }
-      class Point {
-      }
-      fun makePoint(value) {
-        return value
-      }
-      
-`;
+  it("resolves class/function symbols declared later in the same scope", async () => {
+    const source = await readSemanticFixtureSource("resolves-class-function-symbols-declared-later-in-the-same-scope");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3055,20 +3022,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("infers defaulted primary constructor parameter types in field initializers and calls", () => {
-    const source = dedent`
-      interface BodyDefinition {
-        gravityScale: number
-      }
-      class RigidBody {
-        constructor(definition: BodyDefinition) {}
-      }
-      const valid = new Enemy()
-      const invalid = new Enemy("heavy")
-      class Enemy(gravityScale = 1) {
-        readonly rigidbody: RigidBody = new RigidBody({ gravityScale })
-      }
-    `;
+  it("infers defaulted primary constructor parameter types in field initializers and calls", async () => {
+    const source = await readSemanticFixtureSource("infers-defaulted-primary-constructor-parameter-types-in-field-initializers-and-calls");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const messages = analysis.getIssues().map((issue) => issue.message);
 
@@ -3422,17 +3377,8 @@ let bad = "Ada" satisfies number
     expect(callType instanceof BuiltinType && callType.name).toBe("any");
   });
 
-  it("reports call argument type and arity mismatches, with int->number and long->bigint assignability", () => {
-    const source = dedent`
-      fun test2(a: number, b: bigint, c: string) {
-      }
-      fun demo() {
-        test2(1i, 10L, "ok")
-        test2("hello", 10i, "ok")
-        test2(1i, 10L)
-        test2(1i, 10L, "ok", 42i)
-      }
-    `;
+  it("reports call argument type and arity mismatches, with int->number and long->bigint assignability", async () => {
+    const source = await readSemanticFixtureSource("reports-call-argument-type-and-arity-mismatches-with-int-number-and-long-bigint-assignability");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3449,12 +3395,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Unexpected argument 4; function expects at most 3 argument(s)");
   });
 
-  it("reports boxed builtin member-call arity mismatches", () => {
-    const source = dedent`
-      fun demo() {
-        10.toFixed(1, 2, 3)
-      }
-    `;
+  it("reports boxed builtin member-call arity mismatches", async () => {
+    const source = await readSemanticFixtureSource("reports-boxed-builtin-member-call-arity-mismatches");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

@@ -1,0 +1,37 @@
+[
+  {
+    "message": "Argument 1 of type 'string' is not assignable to parameter 'a' of type 'number'",
+    "line": 4,
+    "column": 8
+  },
+  {
+    "message": "Nested type mismatch: expression 'hello' is 'string' but expected 'number'",
+    "line": 4,
+    "column": 8
+  },
+  {
+    "message": "Argument 2 of type 'int' is not assignable to parameter 'b' of type 'bigint'",
+    "line": 4,
+    "column": 17
+  },
+  {
+    "message": "Nested type mismatch: expression '10i' is 'int' but expected 'bigint'",
+    "line": 4,
+    "column": 17
+  },
+  {
+    "message": "Expected at least 3 argument(s), but got 2",
+    "line": 5,
+    "column": 2
+  },
+  {
+    "message": "Expected at most 3 argument(s), but got 4",
+    "line": 6,
+    "column": 2
+  },
+  {
+    "message": "Unexpected argument 4; function expects at most 3 argument(s)",
+    "line": 6,
+    "column": 23
+  }
+]

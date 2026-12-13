@@ -50,6 +50,12 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		if method, objectMethod := member.method.(*syntax.FunctionValue); objectMethod {
 			signature = genericSignatureOf(method)
 			origin = member.scope
+		} else if selection, ok := call.Callee.(*syntax.Member); ok {
+			_, extension := r.ExtensionCalls[call]
+			if method := primitiveMethod(r.Types[selection.Object], name.Name); !extension && method != nil {
+				signature = genericSignatureOf(method)
+				origin = standardGlobals()
+			}
 		}
 	}
 	if origin == nil {
@@ -137,7 +143,7 @@ func classConstructorParameters(class *syntax.Class) ([]*syntax.Parameter, bool)
 	if constructor != nil {
 		return constructor.Parameters, true
 	}
-	return nil, false
+	return nil, !class.Declared && class.ExtendsType == nil
 }
 
 func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin, caller *scope) *scope {
@@ -162,7 +168,7 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, name *syntax.Ide
 	}
 	required := 0
 	for _, parameter := range parameters[:fixed] {
-		if !parameter.Optional && parameter.DefaultValue == nil {
+		if !omittableParameter(parameter, origin) {
 			required++
 		}
 	}
@@ -209,10 +215,15 @@ func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name *synta
 		r.validateArgument(value, parameter, 0, origin, caller, false)
 	}
 	for _, parameter := range parameters {
-		if !parameter.Optional && parameter.DefaultValue == nil && !parameter.Rest && !provided[parameter] {
+		if !omittableParameter(parameter, origin) && !parameter.Rest && !provided[parameter] {
 			r.addIssue(name, "MYL2000", "Missing required argument for parameter '%s'", parameterDisplayName(parameter))
 		}
 	}
+}
+
+func omittableParameter(parameter *syntax.Parameter, origin *scope) bool {
+	return parameter.Optional || parameter.DefaultValue != nil || parameter.TypeAnnotation != nil &&
+		slices.Contains(splitTypeList(origin.resolveType(parameter.TypeAnnotation.Name), '|'), "void")
 }
 
 func parameterDisplayName(parameter *syntax.Parameter) string {
@@ -224,10 +235,19 @@ func parameterDisplayName(parameter *syntax.Parameter) string {
 
 func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parameter, position int, origin, caller *scope, restElement bool) {
 	name := parameterDisplayName(parameter)
-	if parameter.TypeAnnotation == nil || name == "" {
+	annotation := typeName(parameter.TypeAnnotation, "")
+	if annotation == "" && parameter.DefaultValue != nil {
+		annotation = r.Types[parameter.DefaultValue]
+		if annotation == "" {
+			if literal, ok := parameter.DefaultValue.(*syntax.Literal); ok {
+				annotation = literalType(literal)
+			}
+		}
+	}
+	if name == "" || annotation == "" {
 		return
 	}
-	target := (typeMember{name: parameter.TypeAnnotation.Name, scope: origin}).comparisonType()
+	target := (typeMember{name: annotation, scope: origin}).comparisonType()
 	expected := target.name
 	if restElement {
 		if element, _, array := arrayType(expected); array {
@@ -248,7 +268,8 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		location.End.Column += 3
 	}
 	accepted := expected
-	if parameter.Optional {
+	optional := parameter.Optional || parameter.DefaultValue != nil
+	if optional {
 		accepted += " | undefined"
 	}
 	target.name = accepted
@@ -261,7 +282,7 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	}
 	actual, expected = r.recordDiagnosticLabels(argument, actual, expected, target.scope)
 	actual = optionalTypeLabel(actual)
-	if parameter.Optional {
+	if optional {
 		alternatives := splitTypeList(expected, '|')
 		if !slices.Contains(alternatives, "undefined") {
 			alternatives = append(alternatives, "undefined")

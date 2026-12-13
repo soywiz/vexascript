@@ -1,0 +1,11 @@
+interface BodyDefinition {
+  gravityScale: number
+}
+class RigidBody {
+  constructor(definition: BodyDefinition) {}
+}
+const valid = new Enemy()
+const invalid = new Enemy("heavy")
+class Enemy(gravityScale = 1) {
+  readonly rigidbody: RigidBody = new RigidBody({ gravityScale })
+}

@@ -1,0 +1,8 @@
+fun test2(a: number, b: bigint, c: string) {
+}
+fun demo() {
+  test2(1i, 10L, "ok")
+  test2("hello", 10i, "ok")
+  test2(1i, 10L)
+  test2(1i, 10L, "ok", 42i)
+}

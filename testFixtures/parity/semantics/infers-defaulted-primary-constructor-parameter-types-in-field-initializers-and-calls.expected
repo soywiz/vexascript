@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Argument 1 of type 'string' is not assignable to parameter 'gravityScale' of type 'number?'",
+    "line": 7,
+    "column": 26
+  },
+  {
+    "message": "Nested type mismatch: expression 'heavy' is 'string' but expected 'number?'",
+    "line": 7,
+    "column": 26
+  }
+]

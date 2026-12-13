@@ -394,6 +394,12 @@
   {"name": "generator-semantics-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "generator-semantics/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "call-contracts-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "call-contracts/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "call-contracts-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "call-contracts-bundle.run.expected"}},
+  {"name": "call-contracts-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "call-contracts/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "class-generics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-generics/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "class-generics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-generics-bundle.run.expected"}},

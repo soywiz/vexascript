@@ -1,0 +1,9 @@
+fun demo() {
+  const a = new Point(1, 2)
+  return makePoint(a)
+}
+class Point {
+}
+fun makePoint(value) {
+  return value
+}

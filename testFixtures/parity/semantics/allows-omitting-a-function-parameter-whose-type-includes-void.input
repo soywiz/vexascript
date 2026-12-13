@@ -1,0 +1,2 @@
+declare function invoke(input: void | unknown): void
+invoke()

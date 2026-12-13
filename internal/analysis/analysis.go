@@ -669,7 +669,7 @@ func assignable(from, to string) bool {
 		}
 	}
 	return from == "any" || to == "any" || to == "unknown" || from == to ||
-		from == "int" && to == "number" || from == "object" && strings.HasPrefix(to, "{") ||
+		from == "int" && to == "number" || from == "long" && to == "bigint" || from == "object" && strings.HasPrefix(to, "{") ||
 		to == "object" && strings.HasPrefix(from, "{") || to == "boolean" && (from == "true" || from == "false")
 }
 
