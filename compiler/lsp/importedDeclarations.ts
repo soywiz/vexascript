@@ -3664,7 +3664,29 @@ async function collectAllImportedDeclarationsUncached(
             : null;
           const namespaceImportType = importStatement.namespaceImport
             ? (() => {
-              const namespaceExportProperties = collectNodeModuleNamespaceExportedProperties(nodeModuleTypings.declarations);
+              const namespaceExportProperties = {
+                ...collectNodeModuleNamespaceExportedProperties(nodeModuleTypings.declarations)
+              };
+              // An export list can forward a local namespace import without
+              // providing a direct value declaration in the package barrel.
+              for (const entry of nodeModuleTypings.declarationEntries) {
+                const statement = entry.statement;
+                if (!(statement instanceof ExportStatement) || statement.from || statement.declaration ||
+                    (entry.typingsPath !== nodeModuleTypings.typingsPath &&
+                      !entry.reexportedFrom?.includes(nodeModuleTypings.typingsPath))) {
+                  continue;
+                }
+                for (const specifier of statement.specifiers ?? []) {
+                  const name = specifier.exported.name;
+                  if (Object.prototype.hasOwnProperty.call(namespaceExportProperties, name)) {
+                    continue;
+                  }
+                  const type = resolveNodeModuleNamedImportType(declarationsForExport(name), name);
+                  if (type) {
+                    namespaceExportProperties[name] = type;
+                  }
+                }
+              }
               return Object.keys(namespaceExportProperties).length > 0
                 ? objectTypeWithProperties(namespaceExportProperties)
                 : null;

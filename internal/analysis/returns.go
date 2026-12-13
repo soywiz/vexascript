@@ -10,6 +10,7 @@ import (
 type returnContract struct {
 	declared  string
 	value     string
+	label     string
 	async     bool
 	inferred  *returnInference
 	yield     *yieldInference
@@ -112,8 +113,9 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 			value = awaitedType(result)
 		}
 		_, _, array := arrayType(value)
-		if checkedReturnType(value) || array {
-			local.returns = returnContract{declared: result, value: value, async: async}
+		label, named := (typeMember{name: annotation.Name, scope: local}).namespaceAliasLabel()
+		if checkedReturnType(value) || array || named && primitiveAssignmentType(value) {
+			local.returns = returnContract{declared: result, value: value, label: label, async: async}
 		}
 	}
 	if body == nil {
@@ -171,7 +173,12 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 			return
 		}
 	}
-	r.addIssue(location, "MYL2015", "Type '%s' is not assignable to return type '%s'", actual, contract.declared)
+	label := contract.declared
+	if contract.label != "" {
+		label = contract.label
+	}
+	actual = r.typeMembers[expression].diagnosticLabel(actual)
+	r.addIssue(location, "MYL2015", "Type '%s' is not assignable to return type '%s'", actual, label)
 }
 
 func (r *Result) statementsExit(nodes []syntax.Node, followedByExit bool) bool {

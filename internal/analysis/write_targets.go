@@ -217,6 +217,9 @@ func (r *Result) checkWriteType(target, expression syntax.Node, actual string, e
 	if array, literal := expression.(*syntax.Array); literal && checksTupleElements(resolved) {
 		if !r.arrayLiteralAssignable(array, resolved, origin, expected.scope, nil) {
 			actual := r.tupleLiteralLabel(array)
+			if label, named := expected.namespaceAliasLabel(); named {
+				actual, resolved = r.Types[array], label
+			}
 			r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, resolved)
 			r.nestedTypeMismatch(expression, actual, resolved)
 		}
@@ -226,7 +229,8 @@ func (r *Result) checkWriteType(target, expression syntax.Node, actual string, e
 		r.expressionAssignable(expression, actual, resolved) || r.annotatedAssignable(expression, actual, origin, expected) {
 		return
 	}
-	actual, resolved = optionalTypeLabel(actual), optionalTypeLabel(resolved)
+	actual = optionalTypeLabel(r.typeMembers[expression].diagnosticLabel(actual))
+	resolved = optionalTypeLabel(expected.diagnosticLabel(resolved))
 	r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, resolved)
 	r.nestedTypeMismatch(expression, actual, resolved)
 }

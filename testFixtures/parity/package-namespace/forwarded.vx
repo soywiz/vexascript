@@ -1,0 +1,6 @@
+import * as other from "fixture-namespace"
+
+val status: other.model.Status = "ready"
+val title: other.model.Title = "entry"
+val pair: other.model.Pair = [3, title]
+console.log(status, pair[0], pair[1], other.model != null)

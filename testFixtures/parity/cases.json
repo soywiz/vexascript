@@ -1744,6 +1744,14 @@
     {"source": "package-namespace/error.vx", "destination": "package-namespace/error.vx"},
     {"source": "package-namespace/package", "destination": "package-namespace/node_modules/fixture-namespace"}
   ], "exitCode": 1},
+  {"name": "package-namespace-qualified-errors", "args": ["bundle", "package-namespace/qualified-errors.vx", "--platform", "node", "--out", "namespace.mjs"], "setup": [
+    {"source": "package-namespace/qualified-errors.vx", "destination": "package-namespace/qualified-errors.vx"},
+    {"source": "package-namespace/package", "destination": "package-namespace/node_modules/fixture-namespace"}
+  ], "exitCode": 1},
+  {"name": "package-namespace-forwarded-bundle", "args": ["bundle", "package-namespace/forwarded.vx", "--platform", "node", "--out", "namespace.mjs"], "setup": [
+    {"source": "package-namespace/forwarded.vx", "destination": "package-namespace/forwarded.vx"},
+    {"source": "package-namespace/package", "destination": "package-namespace/node_modules/fixture-namespace"}
+  ], "files": {"namespace.mjs": "package-namespace-forwarded-bundle.output.expected"}, "execute": {"file": "namespace.mjs", "expected": "package-namespace-forwarded-bundle.run.expected"}},
   {"name": "package-bundle", "args": ["bundle", "app/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": [
     {"source": "package-run/app", "destination": "app"},
     {"source": "package-run/packages/fixture-cjs", "destination": "app/nested/node_modules/fixture-cjs"},

@@ -247,6 +247,51 @@ func (member typeMember) comparisonType() typeMember {
 	return member
 }
 
+// Package namespace aliases keep their declared name in diagnostics. Their
+// expanded type still determines assignability.
+func (member typeMember) diagnosticLabel(fallback string) string {
+	if label, named := member.namespaceAliasLabel(); named {
+		return label
+	}
+	return fallback
+}
+
+func (member typeMember) namespaceAliasLabel() (string, bool) {
+	name := unparenthesizedType(member.name)
+	if element, readOnly, array := arrayType(name); array {
+		label, found := (typeMember{name: element, scope: member.scope}).namespaceAliasLabel()
+		if !found {
+			return "", false
+		}
+		if readOnly {
+			label = "readonly " + label
+		}
+		return label + "[]", true
+	}
+	if element, optional := strings.CutSuffix(name, "?"); optional {
+		if label, found := (typeMember{name: element, scope: member.scope}).namespaceAliasLabel(); found {
+			return label + "?", true
+		}
+		return "", false
+	}
+	base, arguments := typeReference(name)
+	if len(arguments) > 0 || !strings.Contains(base, ".") {
+		return "", false
+	}
+	if _, members, inline := inlineImportType(base); inline && len(members) < 2 {
+		return "", false
+	}
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		if alias, found := owner.aliasAt(base); found {
+			if declaration, ok := alias.definition.(*syntax.TypeAlias); ok && declarationModule(alias.scope.sourcePath) {
+				return declaration.Name.Name, true
+			}
+			break
+		}
+	}
+	return "", false
+}
+
 func (member typeMember) unionAlternatives(seen map[aliasReference]bool) []typeMember {
 	if member.shape != nil || member.name == "" || member.name == "any" {
 		return []typeMember{member}

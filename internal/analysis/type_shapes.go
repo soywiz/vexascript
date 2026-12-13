@@ -136,7 +136,8 @@ func tupleElements(name string) ([]string, bool) {
 func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, expected string, origin *scope) {
 	expression := declaration.Initializer
 	target := typeMember{name: declaration.TypeAnnotation.Name, scope: origin}
-	if source := r.typeMembers[expression]; source.scope != nil {
+	source := r.typeMembers[expression]
+	if source.scope != nil {
 		if compatible, checked := r.callableAssignments(source, target); checked {
 			if !compatible {
 				r.assignmentMismatch(declaration, callableAssignmentLabel(source), callableAssignmentLabel(target))
@@ -151,15 +152,15 @@ func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, 
 				if compared := target.comparisonType(); strings.HasPrefix(compared.name, "{") {
 					expected = structuralAssignmentDiagnostic(compared)
 				}
-				r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(member), expected)
+				r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(member), target.diagnosticLabel(expected))
 			}
 			return
 		}
 	}
-	target = target.comparisonType()
-	if !r.expressionAssignable(expression, actual, expected) && !r.annotatedAssignable(expression, actual, origin, target) {
-		actual, expected = r.recordDiagnosticLabels(expression, actual, expected, target.scope)
-		r.assignmentMismatch(declaration, actual, expected)
+	compared := target.comparisonType()
+	if !r.expressionAssignable(expression, actual, expected) && !r.annotatedAssignable(expression, actual, origin, compared) {
+		actual, expected = r.recordDiagnosticLabels(expression, actual, expected, compared.scope)
+		r.assignmentMismatch(declaration, source.diagnosticLabel(actual), target.diagnosticLabel(expected))
 	}
 }
 

@@ -438,7 +438,8 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	if name == "" || annotation == "" {
 		return
 	}
-	target := (typeMember{name: annotation, scope: origin}).comparisonType()
+	declared := typeMember{name: annotation, scope: origin}
+	target := declared.comparisonType()
 	expected := target.name
 	if restElement {
 		if element, _, array := arrayType(expected); array {
@@ -473,11 +474,15 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		r.annotatedAssignable(argument, actual, source, target) {
 		return
 	}
-	if dependsOnLiteral(expected) {
+	label, named := declared.namespaceAliasLabel()
+	if dependsOnLiteral(expected) || named && dependsOnLiteral(origin.resolveType(strings.TrimSuffix(annotation, "?"))) {
 		actual = argumentLiteralName(argument, actual)
 	}
 	actual, expected = r.recordDiagnosticLabels(argument, actual, expected, target.scope)
-	actual = optionalTypeLabel(actual)
+	actual = optionalTypeLabel(r.typeMembers[argument].diagnosticLabel(actual))
+	if named && !restElement {
+		expected = label
+	}
 	if optional {
 		alternatives := splitTypeList(expected, '|')
 		if !slices.Contains(alternatives, "undefined") {
