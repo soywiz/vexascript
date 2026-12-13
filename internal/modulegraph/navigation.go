@@ -1,0 +1,85 @@
+package modulegraph
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+// ModuleSource identifies the source or declaration entry shown by editor
+// navigation. The open program lookup includes documents not yet saved to disk.
+func ModuleSource(importer, specifier string, openProgram func(string) (*syntax.Program, bool)) string {
+	sources := newDeclarationSources()
+	sources.openProgram = openProgram
+	return sources.moduleSource(importer, specifier)
+}
+
+// ImportedDefinition follows the project declaration graph to the defining name.
+func ImportedDefinition(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
+	sources := newDeclarationSources()
+	sources.navigation = true
+	sources.openProgram = openProgram
+	entry := sources.declarationEntry(importer, specifier)
+	found := sources.exportedDeclaration(entry, name, make(map[declarationKey]bool))
+	return found.path, found.location
+}
+
+func (sources *declarationSources) navigationEntry(importer, specifier string) string {
+	if strings.HasPrefix(specifier, ".") {
+		if declared := declarationFile(importerPath(importer, specifier)); declared != "" {
+			return declared
+		}
+	}
+	return sources.moduleSource(importer, specifier)
+}
+
+func (sources *declarationSources) moduleSource(importer, specifier string) string {
+	if mapped := sources.importPaths(importer).Mappings[specifier]; mapped != "" {
+		if path := sources.editorSourceFile(mapped); path != "" {
+			return path
+		}
+	}
+	if path := sources.editorSourceFile(importerPath(importer, specifier)); path != "" {
+		return path
+	}
+	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
+		return ""
+	}
+	return findPackageEntry(importer, specifier, resolvePackageDeclaration)
+}
+
+func importerPath(importer, specifier string) string {
+	path := filepath.FromSlash(specifier)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(filepath.Dir(importer), path)
+	}
+	return filepath.Clean(path)
+}
+
+func (sources *declarationSources) editorSourceFile(path string) string {
+	sourceSuffixes := []string{".vx", ".ts", ".tsx", ".json", ".txt"}
+	candidates := []string{path}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".vx", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".txt":
+	default:
+		candidates = candidates[:0]
+		for _, suffix := range sourceSuffixes {
+			candidates = append(candidates, path+suffix)
+		}
+		candidates = append(candidates, path)
+	}
+	for _, candidate := range candidates {
+		if regularFile(candidate) {
+			return candidate
+		}
+	}
+	if sources.openProgram != nil {
+		for _, candidate := range candidates {
+			if program, open := sources.openProgram(candidate); open && program != nil {
+				return candidate
+			}
+		}
+	}
+	return ""
+}

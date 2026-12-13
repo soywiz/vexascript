@@ -160,7 +160,7 @@ func callTool(root, name string, args map[string]json.RawMessage) (any, error) {
 	case "vexa_hover":
 		return doc.Hover(p), nil
 	case "vexa_definition":
-		return doc.Definition(p), nil
+		return workspace.SymbolDefinition(doc, p), nil
 	case "vexa_references":
 		return workspace.References(doc, p, option(args, "includeDeclaration", true)), nil
 	case "vexa_signature_help":

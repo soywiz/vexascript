@@ -1,0 +1,14 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":0,"line":0},"start":{"character":0,"line":0}},"uri":"file://@WORK@/barrel.vx"}}
+{"id":3,"result":{"range":{"end":{"character":23,"line":0},"start":{"character":18,"line":0}},"uri":"file://@WORK@/value.vx"}}
+{"id":4,"result":{"range":{"end":{"character":23,"line":0},"start":{"character":18,"line":0}},"uri":"file://@WORK@/value.vx"}}
+{"id":5,"result":{"range":{"end":{"character":23,"line":0},"start":{"character":18,"line":0}},"uri":"file://@WORK@/value.vx"}}
+{"id":6,"result":{"range":{"end":{"character":11,"line":0},"start":{"character":4,"line":0}},"uri":"file://@WORK@/default.vx"}}
+{"id":7,"result":{"range":{"end":{"character":11,"line":0},"start":{"character":4,"line":0}},"uri":"file://@WORK@/default.vx"}}
+{"id":8,"result":{"range":{"end":{"character":0,"line":0},"start":{"character":0,"line":0}},"uri":"file://@WORK@/node_modules/fixture-navigation/index.d.ts"}}
+{"id":9,"result":{"range":{"end":{"character":26,"line":0},"start":{"character":21,"line":0}},"uri":"file://@WORK@/node_modules/fixture-navigation/index.d.ts"}}
+{"id":10,"result":null}
+{"id":11,"result":{"contents":{"kind":"plaintext","value":"module: @WORK@/barrel.vx"},"range":{"end":{"character":43,"line":0},"start":{"character":33,"line":0}}}}
+{"id":12,"result":{"contents":{"kind":"plaintext","value":"module: @WORK@/node_modules/fixture-navigation/index.d.ts"},"range":{"end":{"character":42,"line":2},"start":{"character":22,"line":2}}}}
+{"id":13,"result":{"contents":{"kind":"plaintext","value":"module: ./missing (unresolved)"},"range":{"end":{"character":18,"line":3},"start":{"character":7,"line":3}}}}
+{"id":14,"result":null}

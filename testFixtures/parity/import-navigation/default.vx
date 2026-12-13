@@ -1,0 +1,2 @@
+fun compute(): int => 1i
+export default compute

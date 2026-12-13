@@ -10,14 +10,15 @@ import (
 )
 
 type CodeActionCommand struct {
-	Title   string `json:"title"`
-	Command string `json:"command"`
+	Title     string                    `json:"title"`
+	Command   string                    `json:"command"`
+	Arguments []DependencyInstallTarget `json:"arguments,omitempty"`
 }
 
 type CodeAction struct {
 	Title       string             `json:"title"`
 	Kind        string             `json:"kind"`
-	Edit        WorkspaceEdit      `json:"edit"`
+	Edit        WorkspaceEdit      `json:"edit,omitzero"`
 	Diagnostics []json.RawMessage  `json:"diagnostics,omitempty"`
 	Command     *CodeActionCommand `json:"command,omitempty"`
 }

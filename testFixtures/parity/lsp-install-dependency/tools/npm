@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 1 ] && [ "$1" = install ]
+mkdir -p node_modules/fixture-library
+printf '%s\n' '{"types":"index.d.ts"}' >node_modules/fixture-library/package.json
+printf '%s\n' 'export declare class Scene {}' >node_modules/fixture-library/index.d.ts

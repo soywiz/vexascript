@@ -47,6 +47,13 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
     {"source": "workspace-references/second.vx", "destination": "second.vx"}
   ]},
+  {"name": "mcp-import-navigation", "args": ["mcp", "--root", "."], "input": "mcp-import-navigation.input", "setup": [
+    {"source": "import-navigation/mcp-main.vx", "destination": "mcp-main.vx"},
+    {"source": "import-navigation/barrel.vx", "destination": "barrel.vx"},
+    {"source": "import-navigation/forward.vx", "destination": "forward.vx"},
+    {"source": "import-navigation/value.vx", "destination": "value.vx"},
+    {"source": "import-navigation/default.vx", "destination": "default.vx"}
+  ]},
   {"name": "mcp-constructor-signatures", "args": ["mcp", "--root", "."], "input": "mcp-constructor-signatures.input", "setup": [
     {"source": "constructor-signatures", "destination": "."}
   ]},
@@ -55,6 +62,12 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
   ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
+  {"name": "lsp-import-navigation", "args": ["lsp", "--stdio"], "input": "lsp-import-navigation.input", "protocol": "lsp", "setup": [
+    {"source": "import-navigation", "destination": "."},
+    {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}
+  ]},
+  {"name": "lsp-install-dependency", "args": ["lsp", "--stdio"], "input": "lsp-install-dependency.input", "protocol": "lsp",
+    "setup": [{"source": "lsp-install-dependency", "destination": "."}], "prependPath": "tools", "capabilities": ["executeCommandProvider"]},
   {"name": "lsp-workspace-references", "args": ["lsp", "--stdio"], "input": "lsp-workspace-references.input", "protocol": "lsp", "capabilities": ["referencesProvider"], "setup": [
     {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},

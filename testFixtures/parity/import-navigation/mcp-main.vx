@@ -1,0 +1,3 @@
+import { answer as result } from "./barrel"
+import tool from "./default"
+val text = result + tool() + 1i

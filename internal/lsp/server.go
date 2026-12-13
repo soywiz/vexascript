@@ -205,7 +205,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		"renameProvider":          map[string]bool{"prepareProvider": true},
 		"signatureHelpProvider":   map[string][]string{"triggerCharacters": {"(", ","}, "retriggerCharacters": {","}},
 		"workspaceSymbolProvider": true,
-		"executeCommandProvider":  map[string][]string{"commands": {editor.RefreshDiagnosticsCommand}},
+		"executeCommandProvider":  map[string][]string{"commands": {editor.RefreshDiagnosticsCommand, editor.InstallDependenciesCommand}},
 	}
 	if s.referenceCodeLens {
 		capabilities["codeLensProvider"] = map[string]bool{"resolveProvider": false}
@@ -229,20 +229,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "workspace/diagnostic":
 		return request.Reply(s.workspaceDiagnostics())
 	case "workspace/executeCommand":
-		var params struct{ Command string }
-		if err := json.Unmarshal(request.Params, &params); err != nil {
-			return request.Fail(-32602, err.Error())
-		}
-		if params.Command == editor.RefreshDiagnosticsCommand {
-			for _, uri := range s.documentURIs {
-				doc := s.docs[uri]
-				updated := editor.OpenWithImports(uri, doc.Source, s.openProgram)
-				if err := s.updateOpenDocument(uri, openDocument{updated, doc.version}); err != nil {
-					return request.Fail(-32603, err.Error())
-				}
-			}
-		}
-		return request.Reply(nil)
+		return s.executeCommand(request)
 	case "codeAction/resolve":
 		return request.Reply(request.Params)
 	case "vexa/autoAwaitDecorations":
@@ -304,6 +291,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		actions := open.InitializationActions(params.Context.Diagnostics)
 		actions = append(actions, open.CodeActions(params.Range.Start)...)
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
+		actions = append(actions, open.DependencyActions(params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...)
 		actions = append(actions, open.DuplicateFieldActions(params.Range.Start, params.Context.Diagnostics)...)
@@ -369,6 +357,9 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/documentSymbol":
 		return request.Reply(doc.Symbols())
 	case "textDocument/hover":
+		if hover := s.workspace().ImportPathHover(doc, params.Position); hover != nil {
+			return request.Reply(hover)
+		}
 		return request.Reply(doc.Hover(params.Position))
 	case "textDocument/formatting":
 		edits, err := doc.Format()

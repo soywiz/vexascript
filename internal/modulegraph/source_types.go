@@ -15,6 +15,7 @@ type declarationSources struct {
 	programs       map[string]*syntax.Program
 	values         map[*syntax.Program]declarationValues
 	openProgram    func(string) (*syntax.Program, bool)
+	navigation     bool
 	identities     map[string]string
 	entries        map[declarationKey]string
 	lookupTypes    map[declarationKey]analysis.TypeImport

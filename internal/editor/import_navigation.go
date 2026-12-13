@@ -1,0 +1,108 @@
+package editor
+
+import (
+	"path/filepath"
+
+	"github.com/soywiz/vexascript/internal/modulegraph"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func (w Workspace) openProgram(path string) (*syntax.Program, bool) {
+	if w.OpenDocument != nil {
+		if doc := w.OpenDocument(URI(path)); doc != nil {
+			return doc.Program, true
+		}
+	}
+	return nil, false
+}
+
+func (w Workspace) ImportPathHover(doc *Document, pos Position) *Hover {
+	path, ok := FilePath(doc.URI)
+	if !ok {
+		return nil
+	}
+	decl := importAt(doc, pos)
+	if decl == nil || !LSPRange(decl.From).contains(pos) {
+		return nil
+	}
+	specifier := decl.Path()
+	target := modulegraph.ModuleSource(path, specifier, w.openProgram)
+	if target == "" {
+		target = specifier + " (unresolved)"
+	} else {
+		target = filepath.ToSlash(target)
+	}
+	return &Hover{Markup{"plaintext", "module: " + target}, LSPRange(decl.From)}
+}
+
+// SymbolDefinition resolves both import specifiers and usages of local bindings.
+func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
+	if doc == nil {
+		return nil
+	}
+	path, hasPath := FilePath(doc.URI)
+	binding, _ := doc.bindingAt(pos)
+	if hasPath {
+		if decl := importAt(doc, pos); decl != nil {
+			if LSPRange(decl.From).contains(pos) {
+				if target := modulegraph.ModuleSource(path, decl.Path(), w.openProgram); target != "" {
+					return &Location{URI(target), Range{}}
+				}
+				return nil
+			}
+			if name := importNameAt(decl, pos); name != "" {
+				if target := w.importedDefinition(path, decl, name); target != nil {
+					return target
+				}
+			}
+		} else if binding != nil {
+			if decl, imported := binding.Declaration.(*syntax.Import); imported {
+				name := ""
+				if decl.DefaultImport == binding.Name {
+					name = "default"
+				} else if _, specifier := namedImport(binding); specifier != nil {
+					name = specifier.Imported.Name
+				}
+				if name != "" {
+					if target := w.importedDefinition(path, decl, name); target != nil {
+						return target
+					}
+				}
+			}
+		}
+	}
+	if binding == nil {
+		return nil
+	}
+	return &Location{doc.URI, LSPRange(binding.Name)}
+}
+
+func importAt(doc *Document, pos Position) *syntax.Import {
+	if doc.Program != nil {
+		for _, statement := range doc.Program.Body {
+			if decl, ok := statement.(*syntax.Import); ok && LSPRange(decl).contains(pos) {
+				return decl
+			}
+		}
+	}
+	return nil
+}
+
+func importNameAt(decl *syntax.Import, pos Position) string {
+	if decl.DefaultImport != nil && LSPRange(decl.DefaultImport).contains(pos) {
+		return "default"
+	}
+	for _, specifier := range decl.Specifiers {
+		if LSPRange(specifier.Imported).contains(pos) || LSPRange(specifier.BoundName()).contains(pos) {
+			return specifier.Imported.Name
+		}
+	}
+	return ""
+}
+
+func (w Workspace) importedDefinition(path string, decl *syntax.Import, name string) *Location {
+	if target, node := modulegraph.ImportedDefinition(path, decl.Path(), name, w.openProgram); node != nil {
+		return &Location{URI(target), LSPRange(node)}
+	}
+	return nil
+}

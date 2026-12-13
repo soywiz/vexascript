@@ -1,0 +1,5 @@
+import { answer as result } from "./barrel"
+import tool from "./default"
+import { label } from "fixture-navigation"
+import "./missing"
+val text = result + tool() + label

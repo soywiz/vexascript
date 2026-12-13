@@ -69,3 +69,24 @@ func RuntimeDependencies(sourceDir string) (string, []Dependency) {
 		}
 	}
 }
+
+// DeclaresDependency checks all dependency sections a workspace can install.
+func DeclaresDependency(root, name string) (bool, error) {
+	contents, err := os.ReadFile(filepath.Join(root, "package.json"))
+	if err != nil {
+		return false, err
+	}
+	var manifest map[string]json.RawMessage
+	if err := json.Unmarshal(contents, &manifest); err != nil {
+		return false, err
+	}
+	for _, section := range []string{"dependencies", "devDependencies", "optionalDependencies", "peerDependencies"} {
+		var dependencies map[string]json.RawMessage
+		if json.Unmarshal(manifest[section], &dependencies) == nil {
+			if _, present := dependencies[name]; present {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}

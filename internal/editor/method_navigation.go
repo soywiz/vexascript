@@ -61,7 +61,7 @@ func (w Workspace) Definition(doc *Document, pos Position, overridingTargets boo
 	if selected := hierarchy.memberAccess(doc, pos); selected.name != nil {
 		return selected.location()
 	}
-	return doc.Definition(pos)
+	return w.SymbolDefinition(doc, pos)
 }
 
 func (w Workspace) Implementations(doc *Document, pos Position) []Location {
@@ -78,7 +78,7 @@ func (w Workspace) Implementations(doc *Document, pos Position) []Location {
 	if selected := hierarchy.memberAccess(doc, pos); selected.name != nil {
 		return hierarchy.implementations(selected)
 	}
-	if definition := doc.Definition(pos); definition != nil {
+	if definition := w.SymbolDefinition(doc, pos); definition != nil {
 		return []Location{*definition}
 	}
 	return []Location{}

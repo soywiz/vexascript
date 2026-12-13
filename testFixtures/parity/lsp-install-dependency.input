@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1,"text":"import { Scene } from \"fixture-library\"\nval scene = new Scene()\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":0,"character":22},"end":{"line":0,"character":39}},"context":{"diagnostics":[{"range":{"start":{"line":0,"character":22},"end":{"line":0,"character":39}},"severity":1,"code":"MYL2022","source":"vexa-sema","message":"Cannot find module 'fixture-library'"}]}},"id":3}
+{"jsonrpc":"2.0","method":"workspace/executeCommand","params":{"command":"vexa.installDependencies","arguments":[{"packageRoot":".","packageName":"fixture-library"}]},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":5}
+{"jsonrpc":"2.0","method":"workspace/executeCommand","params":{"command":"vexa.installDependencies","arguments":[{"packageRoot":"..","packageName":"fixture-library"}]},"id":6}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":7}
+{"jsonrpc":"2.0","method":"exit","params":null}

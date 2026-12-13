@@ -80,6 +80,7 @@ type declarationKey struct {
 
 type exportedDeclaration struct {
 	node      syntax.Node
+	location  syntax.Node
 	program   *syntax.Program
 	path      string
 	namespace string
@@ -106,29 +107,47 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 	defer delete(visiting, key)
 
 	var reexports []*syntax.Export
+	var local exportedDeclaration
+	implicitExports := strings.EqualFold(filepath.Ext(path), ".vx")
 	for _, statement := range program.Body {
 		decl, ok := statement.(*syntax.Export)
 		if !ok {
-			if strings.EqualFold(filepath.Ext(path), ".vx") && declaresName(statement, name) {
-				return exportedDeclaration{node: statement, program: program, path: path}
+			if !sources.navigation && !implicitExports {
+				continue
+			}
+			if identifier := declaredIdentifier(statement, name); identifier != nil {
+				if sources.navigation {
+					if !local.exists() {
+						local = exportedDeclaration{node: statement, location: identifier, program: program, path: path}
+					}
+				} else {
+					return exportedDeclaration{node: statement, program: program, path: path}
+				}
 			}
 			continue
 		}
 		source := decl.Path()
 		if decl.NamespaceExport != nil {
 			if decl.ExportAll && name == decl.NamespaceExport.Name {
-				return exportedDeclaration{namespace: sources.declarationEntry(path, source), typeOnly: decl.TypeOnly}
+				return exportedDeclaration{namespace: sources.declarationEntry(path, source), location: decl.NamespaceExport, path: path, typeOnly: decl.TypeOnly}
 			}
 			continue
 		}
-		if decl.Default && name == "default" && declarationName(decl.Declaration) != "" ||
-			!decl.Default && declaresName(decl.Declaration, name) {
-			return exportedDeclaration{node: decl.Declaration, program: program, path: path, typeOnly: decl.TypeOnly}
-		}
-		if expression, ok := decl.Declaration.(*syntax.Expression); ok && decl.Default && name == "default" {
-			if local, ok := expression.Expression.(*syntax.Identifier); ok {
-				return sources.localDeclaration(path, program, local.Name, visiting)
+		if name == "default" && decl.Default {
+			if expression, ok := decl.Declaration.(*syntax.Expression); ok {
+				if localName, ok := expression.Expression.(*syntax.Identifier); ok {
+					found := sources.localDeclaration(path, program, localName.Name, visiting)
+					if found.exists() || !sources.navigation {
+						return found
+					}
+				}
 			}
+			if declarationIdentifier(decl.Declaration) != nil || sources.navigation {
+				return exportedDeclaration{node: decl.Declaration, location: decl.Declaration, program: program, path: path, typeOnly: decl.TypeOnly}
+			}
+		}
+		if identifier := declaredIdentifier(decl.Declaration, name); identifier != nil && (!decl.Default || sources.navigation) {
+			return exportedDeclaration{node: decl.Declaration, location: identifier, program: program, path: path, typeOnly: decl.TypeOnly}
 		}
 		if decl.ExportAll && name != "default" {
 			reexports = append(reexports, decl)
@@ -146,13 +165,23 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 			} else {
 				found = sources.localDeclaration(path, program, binding.LocalName(), visiting)
 			}
+			if sources.navigation && !found.exists() && found.location == nil {
+				identifier := binding.Local
+				if identifier == nil {
+					identifier = binding.Exported
+				}
+				return exportedDeclaration{location: identifier, path: path}
+			}
 			found.typeOnly = found.typeOnly || decl.TypeOnly || binding.TypeOnly
 			return found
 		}
 	}
 	var exported exportedDeclaration
 	for _, decl := range reexports {
-		if other := sources.exportedDeclaration(sources.declarationEntry(path, decl.Path()), name, visiting); other.exists() {
+		if other := sources.exportedDeclaration(sources.declarationEntry(path, decl.Path()), name, visiting); other.exists() || (sources.navigation && other.location != nil) {
+			if sources.navigation {
+				return other
+			}
 			other.typeOnly = other.typeOnly || decl.TypeOnly
 			if exported.exists() {
 				if other.node != exported.node || other.namespace != exported.namespace {
@@ -163,6 +192,9 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 			exported = other
 		}
 	}
+	if sources.navigation {
+		return local
+	}
 	return exported
 }
 
@@ -171,12 +203,12 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 		if declared, ok := statement.(*syntax.Export); ok {
 			statement = declared.Declaration
 		}
-		if declaresName(statement, name) {
-			return exportedDeclaration{node: statement, program: program, path: path}
+		if identifier := declaredIdentifier(statement, name); identifier != nil {
+			return exportedDeclaration{node: statement, location: identifier, program: program, path: path}
 		}
 		if imported, ok := statement.(*syntax.Import); ok {
 			if imported.NamespaceImport != nil && imported.NamespaceImport.Name == name {
-				return exportedDeclaration{namespace: sources.declarationEntry(path, imported.Path()), typeOnly: imported.TypeOnly}
+				return exportedDeclaration{namespace: sources.declarationEntry(path, imported.Path()), location: imported.NamespaceImport, path: path, typeOnly: imported.TypeOnly}
 			}
 			if imported.DefaultImport != nil && imported.DefaultImport.Name == name {
 				found := sources.exportedDeclaration(sources.declarationEntry(path, imported.Path()), "default", visiting)
@@ -196,35 +228,42 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 }
 
 func declaresName(node syntax.Node, name string) bool {
+	return declaredIdentifier(node, name) != nil
+}
+
+func declaredIdentifier(node syntax.Node, name string) *syntax.Identifier {
 	if variable, ok := node.(*syntax.Variable); ok {
 		for _, binding := range variable.BindingIdentifiers() {
 			if binding.Name == name {
-				return true
+				return binding
 			}
 		}
-		return false
+		return nil
 	}
-	return declarationName(node) == name
+	if identifier := declarationIdentifier(node); identifier != nil && identifier.Name == name {
+		return identifier
+	}
+	return nil
 }
 
-func declarationName(node syntax.Node) string {
+func declarationIdentifier(node syntax.Node) *syntax.Identifier {
 	switch declaration := node.(type) {
 	case *syntax.Class:
-		return declaration.Name.Name
+		return declaration.Name
 	case *syntax.Function:
-		return declaration.Name.Name
+		return declaration.Name
 	case *syntax.TypeAlias:
-		return declaration.Name.Name
+		return declaration.Name
 	case *syntax.Interface:
-		return declaration.Name.Name
+		return declaration.Name
 	case *syntax.Enum:
-		return declaration.Name.Name
+		return declaration.Name
 	case *syntax.Namespace:
 		if len(declaration.Names) != 0 {
-			return declaration.Names[0].Name
+			return declaration.Names[0]
 		}
 	}
-	return ""
+	return nil
 }
 
 func (sources *declarationSources) declarationEntry(importer, specifier string) string {
@@ -232,7 +271,12 @@ func (sources *declarationSources) declarationEntry(importer, specifier string) 
 	if entry, found := sources.entries[key]; found {
 		return entry
 	}
-	entry := resolveDeclarationEntry(importer, specifier)
+	entry := ""
+	if sources.navigation {
+		entry = sources.navigationEntry(importer, specifier)
+	} else {
+		entry = resolveDeclarationEntry(importer, specifier)
+	}
 	sources.entries[key] = entry
 	return entry
 }
