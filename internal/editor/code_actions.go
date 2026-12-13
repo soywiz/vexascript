@@ -49,6 +49,7 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 	if d == nil || d.Program == nil || d.lexerOptions().TypeScript {
 		return actions
 	}
+	actions = append(actions, d.declarationKeywordActions(position)...)
 	source := utf16.Encode([]rune(d.Source))
 	var shorthand, returns, trailing, empty, removeThis *CodeAction
 	var templateExpression *syntax.Binary

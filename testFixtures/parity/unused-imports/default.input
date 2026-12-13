@@ -1,0 +1,2 @@
+import util, { format } from "node:util"
+format("%d", 1)

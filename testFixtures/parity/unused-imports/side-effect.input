@@ -1,0 +1,2 @@
+import "./source.vx"
+val value = 1

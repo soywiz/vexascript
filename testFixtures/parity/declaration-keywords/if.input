@@ -1,0 +1,1 @@
+if (ok) { let a = 1 } else { let b = 2 }

@@ -1,0 +1,48 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":[{"edit":{"changes":{"file://@WORK@/case-0/main.vx":[{"newText":"const","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'val' with 'const'"}]}
+{"id":4,"result":null}
+{"id":5,"result":[{"edit":{"changes":{"file://@WORK@/case-1/main.vx":[{"newText":"val","range":{"end":{"character":5,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'const' with 'val'"}]}
+{"id":6,"result":null}
+{"id":7,"result":[{"edit":{"changes":{"file://@WORK@/case-2/main.vx":[{"newText":"func","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'fun' with 'func'"}]}
+{"id":8,"result":null}
+{"id":9,"result":[{"edit":{"changes":{"file://@WORK@/case-3/main.vx":[{"newText":"func","range":{"end":{"character":2,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'fn' with 'func'"}]}
+{"id":10,"result":null}
+{"id":11,"result":[{"edit":{"changes":{"file://@WORK@/case-4/main.vx":[{"newText":"func","range":{"end":{"character":8,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'function' with 'func'"}]}
+{"id":12,"result":null}
+{"id":13,"result":[{"edit":{"changes":{"file://@WORK@/case-5/main.vx":[{"newText":"fn","range":{"end":{"character":4,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'func' with 'fn'"}]}
+{"id":14,"result":null}
+{"id":15,"result":[{"edit":{"changes":{"file://@WORK@/case-6/main.vx":[{"newText":"func","range":{"end":{"character":5,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Replace 'fun' with 'func'"}]}
+{"id":16,"result":null}
+{"id":17,"result":[{"edit":{"changes":{"file://@WORK@/case-7/main.vx":[{"newText":"func","range":{"end":{"character":4,"line":4},"start":{"character":2,"line":4}}}]}},"kind":"quickfix","title":"Replace 'fn' with 'func'"}]}
+{"id":18,"result":null}
+{"id":19,"result":[{"edit":{"changes":{"file://@WORK@/case-8/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"},{"edit":{"changes":{"file://@WORK@/case-8/main.vx":[{"newText":"const","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'const'"}]}
+{"id":20,"result":null}
+{"id":21,"result":[{"edit":{"changes":{"file://@WORK@/case-9/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"}]}
+{"id":22,"result":null}
+{"id":23,"result":[{"edit":{"changes":{"file://@WORK@/case-10/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"}]}
+{"id":24,"result":null}
+{"id":25,"result":[{"edit":{"changes":{"file://@WORK@/case-11/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"}]}
+{"id":26,"result":null}
+{"id":27,"result":[{"edit":{"changes":{"file://@WORK@/case-12/main.vx":[{"newText":"const","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'var' with 'const'"}]}
+{"id":28,"result":null}
+{"id":29,"result":[]}
+{"id":30,"result":null}
+{"id":31,"result":[{"edit":{"changes":{"file://@WORK@/case-14/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'val' with 'var'"}]}
+{"id":32,"result":null}
+{"id":33,"result":[]}
+{"id":34,"result":null}
+{"id":35,"result":[{"edit":{"changes":{"file://@WORK@/case-16/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":1},"start":{"character":0,"line":1}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"},{"edit":{"changes":{"file://@WORK@/case-16/main.vx":[{"newText":"const","range":{"end":{"character":3,"line":1},"start":{"character":0,"line":1}}}]}},"kind":"quickfix","title":"Replace 'let' with 'const'"}]}
+{"id":36,"result":null}
+{"id":37,"result":[{"edit":{"changes":{"file://@WORK@/case-17/main.vx":[{"newText":"var","range":{"end":{"character":8,"line":0},"start":{"character":5,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"}]}
+{"id":38,"result":null}
+{"id":39,"result":[{"edit":{"changes":{"file://@WORK@/case-18/main.vx":[{"newText":"var","range":{"end":{"character":13,"line":0},"start":{"character":10,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"},{"edit":{"changes":{"file://@WORK@/case-18/main.vx":[{"newText":"const","range":{"end":{"character":13,"line":0},"start":{"character":10,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'const'"}]}
+{"id":40,"result":null}
+{"id":41,"result":[{"edit":{"changes":{"file://@WORK@/case-19/main.vx":[{"newText":"var","range":{"end":{"character":24,"line":0},"start":{"character":21,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"},{"edit":{"changes":{"file://@WORK@/case-19/main.vx":[{"newText":"const","range":{"end":{"character":24,"line":0},"start":{"character":21,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'const'"}]}
+{"id":42,"result":null}
+{"id":43,"result":[{"edit":{"changes":{"file://@WORK@/case-20/main.vx":[{"newText":"var","range":{"end":{"character":5,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"},{"edit":{"changes":{"file://@WORK@/case-20/main.vx":[{"newText":"const","range":{"end":{"character":5,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Replace 'let' with 'const'"}]}
+{"id":44,"result":null}
+{"id":45,"result":[{"edit":{"changes":{"file://@WORK@/case-21/main.vx":[{"newText":"const","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'val' with 'const'"}]}
+{"id":46,"result":null}
+{"id":47,"result":[{"edit":{"changes":{"file://@WORK@/case-22/main.vx":[{"newText":"var","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'let' with 'var'"}]}
+{"id":48,"result":null}

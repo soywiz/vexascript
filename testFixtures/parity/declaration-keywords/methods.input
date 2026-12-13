@@ -1,0 +1,6 @@
+class Demo {
+  fun save() {}
+}
+interface Contract {
+  fn load(): void
+}

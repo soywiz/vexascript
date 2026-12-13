@@ -335,9 +335,10 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/codeAction":
 		actions := open.CharacterLiteralActions(params.Context.Diagnostics)
 		actions = append(actions, open.InitializationActions(params.Context.Diagnostics)...)
+		actions = append(actions, open.DependencyActions(params.Context.Diagnostics)...)
 		actions = append(actions, open.CodeActions(params.Range.Start)...)
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
-		actions = append(actions, open.DependencyActions(params.Context.Diagnostics)...)
+		actions = append(actions, open.UnusedImportActions(params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...)
 		actions = append(actions, open.DuplicateFieldActions(params.Range.Start, params.Context.Diagnostics)...)

@@ -1,0 +1,2 @@
+import { readFile, utimes } from "fs/promises"
+await readFile("demo.txt")

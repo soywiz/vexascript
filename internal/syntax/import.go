@@ -26,6 +26,20 @@ type Import struct {
 	SideEffectOnly  bool             `json:"sideEffectOnly,omitempty"`
 }
 
+func (i *Import) BindingIdentifiers() []*Identifier {
+	names := make([]*Identifier, 0, len(i.Specifiers)+2)
+	if i.DefaultImport != nil {
+		names = append(names, i.DefaultImport)
+	}
+	if i.NamespaceImport != nil {
+		names = append(names, i.NamespaceImport)
+	}
+	for _, specifier := range i.Specifiers {
+		names = append(names, specifier.BoundName())
+	}
+	return names
+}
+
 func (i *Import) Path() string {
 	return i.From.Value.(lexer.Text).String()
 }

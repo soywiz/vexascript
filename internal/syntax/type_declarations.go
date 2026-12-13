@@ -104,6 +104,7 @@ func (p *parser) interfaceMember() Node {
 		p.advance()
 	}
 	variableKind := p.declarationKind()
+	functionStart := p.position()
 	var functionKind string
 	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
 		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.typeScript && (p.is("get") || p.is("set"))) {
@@ -137,7 +138,7 @@ func (p *parser) interfaceMember() Node {
 		values := p.parameters()
 		returnType := p.returnAnnotation()
 		return &InterfaceMethod{
-			Base: p.location(InterfaceMethodMember, start), Name: name, Parameters: values, ReturnType: returnType, Comments: comments,
+			Base: p.location(InterfaceMethodMember, functionStart), Name: name, Parameters: values, ReturnType: returnType, Comments: comments,
 			TypeParameters: parameters, Optional: optional, DeclarationKind: functionKind, Computed: key != nil, ComputedKey: key,
 		}
 	}

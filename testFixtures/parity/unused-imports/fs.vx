@@ -1,0 +1,2 @@
+export func readFile(name: string): string => ""
+export func utimes(): void {}

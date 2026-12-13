@@ -137,6 +137,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go LSP handles workspace settings changes, file watchers and client responses in `internal/lsp/client_settings.go`.
 - Go LSP dependency installation actions live in `internal/editor/dependency_actions.go` and execute from `internal/lsp/dependency_commands.go`.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
+- Declaration spelling fixes live in `internal/editor/declaration_keyword_actions.go`. Unused-import diagnostics use binding and type resolution from `internal/analysis/unused_imports.go`, and their fixes live in `internal/editor/unused_import_actions.go`.
 - Template edits live in `internal/editor/template_actions.go`. Character literal repairs use recovered parser ranges in `internal/editor/character_actions.go`.
 - Go LSP fixes for legacy member keywords live in `internal/editor/member_keyword_actions.go` and use the project's canonical declaration settings.
 - Override checks live in `internal/analysis/overrides.go`. The LSP adds missing modifiers in `internal/editor/override_actions.go` and fixes inherited signatures in `internal/editor/interface_actions.go`.

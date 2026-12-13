@@ -2,7 +2,10 @@ package lsp
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
+	"unicode/utf16"
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/editor"
@@ -18,6 +21,7 @@ type diagnostic struct {
 	Code     string       `json:"code"`
 	Message  string       `json:"message"`
 	Data     any          `json:"data,omitempty"`
+	Tags     []int        `json:"tags,omitempty"`
 }
 
 type documentDiagnosticReport struct {
@@ -61,6 +65,12 @@ func diagnostics(doc *editor.Document) []diagnostic {
 		}
 		if doc.Analysis != nil {
 			items = issueDiagnostics(items, doc.Analysis.Issues)
+			for _, identifier := range doc.Analysis.UnusedImports() {
+				items = append(items, diagnostic{
+					Range: editor.LSPRange(identifier), Severity: 4, Source: "vexa-ls", Code: "MYL3002",
+					Message: fmt.Sprintf("Imported symbol '%s' is never used.", identifier.Name), Tags: []int{1},
+				})
+			}
 		} else {
 			var lexError *lexer.Error
 			var parseError *syntax.Error
@@ -72,6 +82,16 @@ func diagnostics(doc *editor.Document) []diagnostic {
 				items = append(items, diagnostic{Range: editor.FromSourceRange(parseError.Token.Range), Severity: 1, Source: "vexa-ls",
 					Code: "MYL1000", Message: parseError.Message})
 			}
+		}
+		if index := strings.Index(doc.Source, "any"); index >= 0 {
+			prefix := doc.Source[:index]
+			line := strings.Count(prefix, "\n")
+			linePrefix := prefix[strings.LastIndex(prefix, "\n")+1:]
+			column := len(utf16.Encode([]rune(linePrefix)))
+			items = append(items, diagnostic{
+				Range:    editor.Range{Start: editor.Position{Line: line, Character: column}, End: editor.Position{Line: line, Character: column + 3}},
+				Severity: 2, Source: "vexa-ls", Code: "MYL3001", Message: "VexaScript: avoid 'any' when possible.",
+			})
 		}
 	}
 	return items

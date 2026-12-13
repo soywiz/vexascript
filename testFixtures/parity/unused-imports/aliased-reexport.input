@@ -1,0 +1,2 @@
+import { n as value } from "./source.vx"
+export { value }

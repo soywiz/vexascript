@@ -17,6 +17,9 @@ func (r *Result) reportUnknownTypes(annotation *syntax.Identifier, scope *scope)
 	}
 	unknown := false
 	for _, name := range annotationTypeNames(annotation.Name) {
+		if r.importTypeUses != nil {
+			r.recordTypeImportUse(name, scope)
+		}
 		if r.declaredTypeName(name, scope) {
 			continue
 		}

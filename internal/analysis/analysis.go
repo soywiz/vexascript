@@ -72,6 +72,8 @@ type Result struct {
 	Delegates            map[*syntax.Variable]DelegateKind
 	Issues               []Issue
 	imports              map[string]ImportedType
+	importedExtensions   []Extension
+	importTypeUses       map[*Binding]bool
 	Calls                []*syntax.Call
 	ImplicitConstructors map[*syntax.Call]bool
 	AutoAwaited          map[syntax.Node]bool
@@ -216,6 +218,8 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	file.global = true
 	file.sourcePath = options.SourcePath
 	if options.TrackScopes {
+		result.importedExtensions = options.Extensions
+		result.importTypeUses = make(map[*Binding]bool)
 		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
 		result.objectValueTypes = make(map[*syntax.ObjectEntry]typeMember)
 		result.objectTypes = make(map[*syntax.Object]typeMember)
@@ -409,6 +413,10 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.BranchStatement:
 		r.checkControlBranch(node, s.control)
 	case *syntax.Class:
+		r.recordImportTypes(s, node.ExtendsType)
+		r.recordImportTypes(s, node.ImplementsTypes...)
+		r.recordImportTypes(s, node.ExtraExtendsTypes...)
+		r.recordImportTypes(s, node.ExtraImplementsTypes...)
 		r.analyzeClass(node, s)
 	case *syntax.TypeAlias:
 		if !r.skipTypeChecks {
@@ -417,6 +425,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.reportUnknownTypes(node.TargetType, local)
 		}
 	case *syntax.Interface:
+		r.recordImportTypes(s, node.ExtendsTypes...)
 		r.checkInterfaceTypes(node, s)
 	case *syntax.Namespace:
 		r.analyzeNamespace(node, s)

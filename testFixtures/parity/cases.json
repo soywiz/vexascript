@@ -74,6 +74,27 @@
   {"name": "lsp-return-type-actions", "args": ["lsp", "--stdio"], "input": "lsp-return-type-actions.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-string-template-actions", "args": ["lsp", "--stdio"], "input": "lsp-string-template-actions.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-character-literal-actions", "args": ["lsp", "--stdio"], "input": "lsp-character-literal-actions.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-declaration-keywords", "args": ["lsp", "--stdio"], "input": "lsp-declaration-keywords.input", "protocol": "lsp", "setup": [
+    {"source": "declaration-keywords/configured-immutable.json","destination": "case-1/vexascript.json"},
+    {"source": "declaration-keywords/configured-function.json","destination": "case-5/vexascript.json"},
+    {"source": "declaration-keywords/configured-val.json","destination": "case-14/vexascript.json"}
+  ]},
+  {"name": "lsp-unused-imports", "args": ["lsp", "--stdio"], "input": "lsp-unused-imports.input", "protocol": "lsp", "setup": [
+    {"source": "unused-imports/fs.vx","destination": "imports-0/fs.vx"},
+    {"source": "unused-imports/util.vx","destination": "imports-0/util.vx"},
+    {"source": "unused-imports/vexascript.json","destination": "imports-0/vexascript.json"},
+    {"source": "unused-imports/fs.vx","destination": "imports-1/fs.vx"},
+    {"source": "unused-imports/util.vx","destination": "imports-1/util.vx"},
+    {"source": "unused-imports/vexascript.json","destination": "imports-1/vexascript.json"},
+    {"source": "unused-imports/fs.vx","destination": "imports-2/fs.vx"},
+    {"source": "unused-imports/util.vx","destination": "imports-2/util.vx"},
+    {"source": "unused-imports/vexascript.json","destination": "imports-2/vexascript.json"},
+    {"source": "unused-imports/source.vx","destination": "imports-3/source.vx"},
+    {"source": "unused-imports/source.vx","destination": "imports-4/source.vx"},
+    {"source": "unused-imports/source.vx","destination": "imports-5/source.vx"},
+    {"source": "unused-imports/source.vx","destination": "imports-6/source.vx"},
+    {"source": "unused-imports/source.vx","destination": "imports-7/source.vx"}
+  ]},
   {"name": "lsp-invalid-rename", "args": ["lsp", "--stdio"], "input": "lsp-invalid-rename.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
   {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},

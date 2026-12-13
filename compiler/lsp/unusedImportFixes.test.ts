@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
@@ -48,11 +49,8 @@ function diagnosticsFor(source: string) {
 }
 
 describe("unused import quick fixes", () => {
-  it("removes a single unused named import from a multi-specifier import", () => {
-    const source = dedent`
-      import { readFile, utimes } from "fs/promises"
-      await readFile("demo.txt")
-      `;
+  it("removes a single unused named import from a multi-specifier import", async () => {
+    const source = await readParitySource("unused-imports/named.input");
     const diagnostics = diagnosticsFor(source);
     const session = createAnalysisSession(source);
     const actions = createUnusedImportCodeActions({
@@ -70,11 +68,8 @@ describe("unused import quick fixes", () => {
       `);
   });
 
-  it("removes the whole import statement when the last binding is unused", () => {
-    const source = dedent`
-      import { utimes } from "fs/promises"
-      const value = 1
-      `;
+  it("removes the whole import statement when the last binding is unused", async () => {
+    const source = await readParitySource("unused-imports/last.input");
     const diagnostics = diagnosticsFor(source);
     const session = createAnalysisSession(source);
     const actions = createUnusedImportCodeActions({
@@ -88,11 +83,8 @@ describe("unused import quick fixes", () => {
     expect(applyFirstEdit(source, actions[0]!)).toBe("const value = 1");
   });
 
-  it("removes an unused default import while keeping named imports", () => {
-    const source = dedent`
-      import util, { format } from "node:util"
-      format("%d", 1)
-      `;
+  it("removes an unused default import while keeping named imports", async () => {
+    const source = await readParitySource("unused-imports/default.input");
     const diagnostics = diagnosticsFor(source);
     const session = createAnalysisSession(source);
     const actions = createUnusedImportCodeActions({
