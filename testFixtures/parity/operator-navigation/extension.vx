@@ -1,0 +1,9 @@
+class Point(val x: number, val y: number)
+fun Point.operator+(other: Point): Point {
+  return new Point(this.x + other.x, this.y + other.y)
+}
+fun demo() {
+  let p = new Point(1, 2)
+  let q = new Point(3, 4)
+  let r = p + q
+}

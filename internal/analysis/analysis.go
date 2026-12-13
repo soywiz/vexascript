@@ -234,6 +234,14 @@ func declaration(statement syntax.Node) syntax.Node {
 	return statement
 }
 
+// ImportedClass returns the bound class declaration for a local import name.
+func (r *Result) ImportedClass(name string) *syntax.Class {
+	if info := r.imports[name].classInfo; info != nil {
+		return info.Declaration
+	}
+	return nil
+}
+
 func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 	result := make(map[string]ImportedType)
 	for _, statement := range program.Body {

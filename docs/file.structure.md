@@ -164,6 +164,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go narrows literal unions in numeric and regular-expression match patterns in `internal/analysis/match_flow.go`. Assertion-signature calls narrow their arguments in `internal/analysis/assertion_flow.go`.
 - Go tracks narrowed bindings and properties across null checks, short-circuit conditions, loop conditions, match arms and early exits in `internal/analysis/flow.go`. Literal discriminants can identify a union branch while retaining its declaration scope.
 - Go checks nullable member access, class member visibility, and missing properties on explicitly unknown values and local classes in `internal/analysis/member_diagnostics.go`.
+- Go presents overloaded operator hover and definitions in `internal/editor/operator_navigation.go` using the declarations selected by semantic analysis.
 - Go resolves annotation hover, definition and signature help in `internal/editor/annotation_navigation.go` and uses the same declarations for completion.
 - Go LSP and MCP share constructor signature help in `internal/editor/navigation.go`, using the project declaration resolver for imported classes.
 - Go offers explicit parameter annotations and field type corrections in `internal/editor/type_actions.go`. Field edits use the declaration’s file, including for imported classes.

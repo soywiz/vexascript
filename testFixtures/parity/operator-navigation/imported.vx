@@ -1,0 +1,4 @@
+import { Point } from "./instance"
+val a = Point(1, 2)
+val b = Point(3, 4)
+val result = a + b

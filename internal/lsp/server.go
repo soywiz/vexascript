@@ -387,14 +387,10 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/signatureHelp":
 		return request.Reply(s.workspace().SignatureHelp(doc, params.Position))
 	case "textDocument/prepareRename":
-		refs := doc.References(params.Position, true)
-		for _, match := range refs {
-			if match.Range.Start.Line == params.Position.Line && match.Range.Start.Character <= params.Position.Character &&
-				match.Range.End.Line == params.Position.Line && match.Range.End.Character >= params.Position.Character {
-				return request.Reply(match.Range)
-			}
+		if open.Document == nil {
+			return request.Reply(nil)
 		}
-		return request.Reply(nil)
+		return request.Reply(doc.PrepareRename(params.Position))
 	case "textDocument/rename":
 		edit, err := s.workspace().Rename(doc, params.Position, params.NewName)
 		if err != nil {

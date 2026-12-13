@@ -9,6 +9,8 @@ import (
 )
 
 type Extension struct {
+	Declaration syntax.Node
+	Owner       *syntax.Class
 	Name        string
 	Receiver    string
 	RuntimeName string
@@ -123,7 +125,7 @@ func (r *Result) registerFunctionExtension(node *syntax.Function) {
 		}
 	}
 	r.installExtension(Extension{
-		Name: name, Receiver: receiver, RuntimeName: node.RuntimeName(),
+		Declaration: node, Name: name, Receiver: receiver, RuntimeName: node.RuntimeName(),
 		Argument: firstParameterType(node.Parameters), Type: result, Callback: callback, Visible: visible, Generic: generic,
 	}, true)
 }
@@ -132,7 +134,7 @@ func (r *Result) registerClassOperators(node *syntax.Class) {
 	for _, member := range node.Members {
 		if method, ok := member.(*syntax.Method); ok && method.Operator != "" {
 			r.installExtension(Extension{
-				Name: method.Name.Name, Receiver: node.Name.Name,
+				Declaration: method, Owner: node, Name: method.Name.Name, Receiver: node.Name.Name,
 				RuntimeName: syntax.OperatorRuntimeName(method.Operator, method.Parameters),
 				Argument:    firstParameterType(method.Parameters),
 				Type:        typeName(method.ReturnType, "any"), Instance: true,

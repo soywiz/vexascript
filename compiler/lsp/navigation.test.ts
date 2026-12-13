@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 import dedent from "compiler/utils/dedent";
@@ -391,19 +392,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover and definition for operator uses that resolve to class overloads", () => {
-    const source = dedent`
-      class Point(val x: number, val y: number) {
-        operator+(other: Point): Point {
-          return new Point(this.x + other.x, this.y + other.y)
-        }
-      }
-      fun demo() {
-        let p = new Point(1, 2)
-        let q = new Point(3, 4)
-        let r = p + q
-      }
-      `;
+  it("provides hover and definition for operator uses that resolve to class overloads", async () => {
+    const source = await readFile(new URL("../../testFixtures/parity/operator-navigation/instance.vx", import.meta.url), "utf8");
     const analysis = analysisOf(source);
 
     const hover = createHover(analysis, 8, 12);
@@ -426,18 +416,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover and definition for extension operator uses", () => {
-    const source = dedent`
-      class Point(val x: number, val y: number)
-      fun Point.operator+(other: Point): Point {
-        return new Point(this.x + other.x, this.y + other.y)
-      }
-      fun demo() {
-        let p = new Point(1, 2)
-        let q = new Point(3, 4)
-        let r = p + q
-      }
-      `;
+  it("provides hover and definition for extension operator uses", async () => {
+    const source = await readFile(new URL("../../testFixtures/parity/operator-navigation/extension.vx", import.meta.url), "utf8");
     const analysis = analysisOf(source);
 
     const hover = createHover(analysis, 7, 12);

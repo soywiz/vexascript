@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":"vexa_hover","arguments":{"file":"instance.vx","line":8,"character":12}}}
+{"jsonrpc":"2.0","method":"tools/call","id":2,"params":{"name":"vexa_definition","arguments":{"file":"instance.vx","line":8,"character":12}}}
+{"jsonrpc":"2.0","method":"tools/call","id":3,"params":{"name":"vexa_hover","arguments":{"file":"extension.vx","line":7,"character":12}}}
+{"jsonrpc":"2.0","method":"tools/call","id":4,"params":{"name":"vexa_definition","arguments":{"file":"extension.vx","line":7,"character":12}}}
+{"jsonrpc":"2.0","method":"tools/call","id":5,"params":{"name":"vexa_hover","arguments":{"file":"imported.vx","line":3,"character":15}}}
+{"jsonrpc":"2.0","method":"tools/call","id":6,"params":{"name":"vexa_definition","arguments":{"file":"imported.vx","line":3,"character":15}}}

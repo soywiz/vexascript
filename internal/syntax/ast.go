@@ -155,6 +155,23 @@ func (p *Program) BoundaryTokens(span lexer.Range) (first, last lexer.Token, ok 
 	return p.tokens[firstIndex], p.tokens[max(firstIndex, lastIndex)], true
 }
 
+// BinaryOperatorRange identifies the source token between two operands.
+func (p *Program) BinaryOperatorRange(binary *Binary) (lexer.Range, bool) {
+	start, end := binary.Left.Location().End.Offset, binary.Right.Location().Start.Offset
+	first := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= start
+	})
+	for _, token := range p.tokens[first:] {
+		if token.Range.Start.Offset >= end {
+			break
+		}
+		if (token.Kind == lexer.Symbol || token.Kind == lexer.Identifier) && token.Value.String() == binary.Operator {
+			return token.Range, true
+		}
+	}
+	return lexer.Range{}, false
+}
+
 // IdentifierRange finds a bare type name within a parsed annotation.
 func (p *Program) IdentifierRange(span lexer.Range, name string) (lexer.Range, bool) {
 	start := sort.Search(len(p.tokens), func(index int) bool {

@@ -246,6 +246,19 @@ func (d *Document) bindingAt(p Position) (*analysis.Binding, *syntax.Identifier)
 	return d.Analysis.Bindings[selected], selected
 }
 
+type RenamePreparation struct {
+	Range       Range  `json:"range"`
+	Placeholder string `json:"placeholder"`
+}
+
+func (d *Document) PrepareRename(position Position) *RenamePreparation {
+	binding, identifier := d.bindingAt(position)
+	if binding == nil {
+		return nil
+	}
+	return &RenamePreparation{Range: LSPRange(identifier), Placeholder: binding.Name.Name}
+}
+
 func (d *Document) References(p Position, includeDeclaration bool) []Location {
 	target, _ := d.bindingAt(p)
 	return d.referencesTo(target, includeDeclaration)

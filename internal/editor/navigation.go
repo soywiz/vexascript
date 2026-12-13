@@ -41,6 +41,9 @@ func (d *Document) Hover(p Position) *Hover {
 	}
 	binding, id := d.bindingAt(p)
 	if binding == nil {
+		if target := d.operatorAt(p); target != nil {
+			return d.operatorHover(target)
+		}
 		return d.expressionHover(p)
 	}
 	kind := binding.Kind
@@ -126,7 +129,13 @@ func (d *Document) parameterLabels(parameters []*syntax.Parameter) []string {
 	labels := make([]string, len(parameters))
 	for i, parameter := range parameters {
 		if name, ok := parameter.Name.(*syntax.Identifier); ok {
-			labels[i] = name.Name + ": " + d.Analysis.Bindings[name].Type
+			valueType := "any"
+			if binding := d.Analysis.Bindings[name]; binding != nil {
+				valueType = binding.Type
+			} else if parameter.TypeAnnotation != nil {
+				valueType = parameter.TypeAnnotation.Name
+			}
+			labels[i] = name.Name + ": " + valueType
 		} else {
 			span := LSPRange(parameter.Name)
 			label := d.Source[byteOffset(d.Source, span.Start):byteOffset(d.Source, span.End)]

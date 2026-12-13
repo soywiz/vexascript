@@ -1,6 +1,6 @@
 import { ObjectType, UnionType, IntersectionType } from "../analysis/types";
-import { ClassStatement, Identifier, MemberExpression, NodeKind } from "compiler/ast/ast";
-import type { TypeAliasStatement } from "compiler/ast/ast";
+import { ClassMethodMember, ClassStatement, Identifier, MemberExpression, NodeKind } from "compiler/ast/ast";
+import type { Node, Statement, TypeAliasStatement } from "compiler/ast/ast";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 export { resolveMemberHoverAcrossFiles } from "./crossFileMemberHover";
 
@@ -18,6 +18,7 @@ import type { Hover, Location } from "vscode-languageserver/node.js";
 import { pathToUri, uriToFilePath } from "./importFixes";
 import { nodeRange } from "./ranges";
 import {
+  declarationDeclaresNode,
   declarationRangeForName,
   findModuleReceiverImport,
   findImportForSymbolNode,
@@ -716,7 +717,37 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
   return null;
 }
 
+function operatorDeclarationIncludes(statement: Statement, name: Node): boolean {
+  return declarationDeclaresNode(statement, name) ||
+    (statement instanceof ClassStatement && statement.members.some(
+      (member) => member instanceof ClassMethodMember && member.name === name
+    ));
+}
+
+function resolveImportedOperatorDefinition(context: ResolveContext): Location | null {
+  const match = context.session.analysis?.getOperatorSymbolAt(context.line, context.character);
+  if (!match) return null;
+  const name = match.symbol.node;
+  const range = nodeRange(name);
+  if (!range) return null;
+  for (const [statement, origin] of context.session.externalDeclarationLocations ?? []) {
+    if (operatorDeclarationIncludes(statement, name)) {
+      return { uri: pathToUri(origin.filePath), range };
+    }
+  }
+  for (const imported of context.session.importedSymbols?.values() ?? []) {
+    const origin = imported.declarationOrigin;
+    if (origin && operatorDeclarationIncludes(origin.statement, name)) {
+      return { uri: pathToUri(origin.filePath), range };
+    }
+  }
+  return null;
+}
+
 export async function resolveDefinitionAcrossFiles(context: ResolveContext): Promise<Location | null> {
+  const operatorDefinition = resolveImportedOperatorDefinition(context);
+  if (operatorDefinition) return operatorDefinition;
+
   const importPathDefinition = await resolveImportPathDefinition(context);
   if (importPathDefinition) {
     return importPathDefinition;

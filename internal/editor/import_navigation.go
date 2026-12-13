@@ -75,7 +75,7 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		}
 	}
 	if binding == nil {
-		return nil
+		return w.operatorDefinition(doc, pos)
 	}
 	return &Location{doc.URI, LSPRange(binding.Name)}
 }

@@ -47,6 +47,7 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"},
     {"source": "workspace-references/second.vx", "destination": "second.vx"}
   ]},
+  {"name": "mcp-operator-navigation", "args": ["mcp", "--root", "."], "input": "mcp-operator-navigation.input", "setup": [{"source": "operator-navigation", "destination": "."}]},
   {"name": "mcp-editor-hover", "args": ["mcp", "--root", "."], "input": "mcp-editor-hover.input", "setup": [
     {"source": "editor-hover", "destination": "."}
   ]},
@@ -69,6 +70,7 @@
     {"source": "import-navigation", "destination": "."},
     {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}
   ]},
+  {"name": "lsp-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "operator-navigation", "destination": "."}]},
   {"name": "lsp-editor-hover", "args": ["lsp", "--stdio"], "input": "lsp-editor-hover.input", "protocol": "lsp", "setup": [
     {"source": "editor-hover", "destination": "."}
   ]},
