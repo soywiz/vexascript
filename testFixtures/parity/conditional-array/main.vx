@@ -1,0 +1,6 @@
+class Entry(val label: string) {}
+fun describe(enabled: boolean, found: Entry[]): string {
+  val entries = enabled ? found : []
+  return entries.map(entry => entry.label).join()
+}
+console.log([describe(true, [new Entry("value")]), describe(false, [])].join("|"))

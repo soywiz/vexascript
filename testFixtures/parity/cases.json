@@ -1778,6 +1778,36 @@
     {"source": "optional-class-parameters/invalid.vx", "destination": "invalid.vx"},
     {"source": "optional-class-parameters/options.ts", "destination": "options.ts"}
   ]},
+  {"name": "flat-map-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "flat-map/bundle.expected", "files": {"checked.mjs": "flat-map/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flat-map/run.expected"}, "setup": [
+    {"source": "flat-map/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
+    {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "conditional-array-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "conditional-array/bundle.expected", "files": {"checked.mjs": "conditional-array/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "conditional-array/run.expected"}, "setup": [
+    {"source": "conditional-array/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "conditional-array-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "conditional-array/invalid.expected", "setup": [
+    {"source": "conditional-array/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "promise-all-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "promise-all/bundle.expected", "files": {"checked.mjs": "promise-all/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "promise-all/run.expected"}, "setup": [
+    {"source": "promise-all/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "promise-all-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "promise-all/invalid.expected", "setup": [
+    {"source": "promise-all/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "nested-union-flow-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "nested-union-flow/bundle.expected", "files": {"checked.mjs": "nested-union-flow/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nested-union-flow/run.expected"}, "setup": [
+    {"source": "nested-union-flow/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "nested-union-flow-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "nested-union-flow/invalid.expected", "setup": [
+    {"source": "nested-union-flow/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "generic-async-callback-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "generic-async-callback/bundle.expected", "files": {"checked.mjs": "generic-async-callback/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-async-callback/run.expected"}, "setup": [
+    {"source": "generic-async-callback/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "generic-async-callback-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "generic-async-callback/invalid.expected", "setup": [
+    {"source": "generic-async-callback/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "nested-union-assignability-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "nested-union-assignability/bundle.expected", "files": {"checked.mjs": "nested-union-assignability/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nested-union-assignability/run.expected"}, "setup": [
     {"source": "nested-union-assignability/main.vx", "destination": "main.vx"}
   ]},

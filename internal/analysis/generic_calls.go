@@ -172,15 +172,13 @@ func inferCallParameter(pattern string, value typeMember, arguments map[string]t
 		if required.returnType != nil {
 			expected := field.member.scope.resolveType(required.returnType.Name)
 			actual := typeMember{name: supplied.returnType.Name, scope: actual.member.scope}
-			for _, branch := range splitTypeList(expected, '|') {
-				inferCallArgument(branch, actual, arguments)
-			}
+			inferCallArgument(expected, actual, arguments)
 		}
-
 	}
 }
 
 func inferCallArgument(pattern string, value typeMember, arguments map[string]typeMember) {
+	pattern = unparenthesizedType(pattern)
 	if prior, parameter := arguments[pattern]; parameter {
 		if prior.name == "" {
 			arguments[pattern] = value
@@ -199,6 +197,21 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		}
 		return
 	}
+	if alternatives := splitTypeList(pattern, '|'); len(alternatives) > 1 {
+		// Infer from structured alternatives before considering a bare parameter.
+		// Promise<T> | T should infer T from the fulfillment type of a promise.
+		for _, alternative := range alternatives {
+			if _, parameter := arguments[unparenthesizedType(alternative)]; !parameter {
+				inferCallArgument(alternative, value, arguments)
+			}
+		}
+		for _, alternative := range alternatives {
+			if _, parameter := arguments[unparenthesizedType(alternative)]; parameter {
+				inferCallArgument(alternative, value, arguments)
+			}
+		}
+		return
+	}
 	if element, _, array := arrayType(pattern); array {
 		if actual, _, array := arrayType(value.name); array {
 			inferCallArgument(element, typeMember{name: actual, scope: value.scope}, arguments)
@@ -206,6 +219,11 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		return
 	}
 	base, nested, generic := strings.Cut(pattern, "<")
+	if element, readOnly, array := arrayType(value.name); array && generic &&
+		(base == "ReadonlyArray" || base == "Array" && !readOnly) {
+		inferCallArgument(strings.TrimSuffix(nested, ">"), typeMember{name: element, scope: value.scope}, arguments)
+		return
+	}
 	actualBase, actual, actualGeneric := strings.Cut(value.name, "<")
 	if generic && actualGeneric && (base == actualBase || readonlyCollectionMatches(base, actualBase, value.scope)) && strings.HasSuffix(nested, ">") && strings.HasSuffix(actual, ">") {
 		expected := splitTypeList(strings.TrimSuffix(nested, ">"), ',')

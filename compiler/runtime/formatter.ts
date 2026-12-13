@@ -974,7 +974,7 @@ function collectImportStatementLegacy(tokens: FormatTokenLegacy[], start: number
 }
 
 function renderImportItemLegacy(itemTokens: FormatTokenLegacy[]): string {
-  let text = "";
+  let text: string = "";
   let sawOperatorKeyword = false;
   for (let index = 0; index < itemTokens.length; index += 1) {
     const token = itemTokens[index];
@@ -1365,8 +1365,9 @@ export function formatSourceLegacy(source: string): string {
       result += " ";
     }
 
-    if (genericEmittedOverrides[index]) {
-      result += genericEmittedOverrides[index];
+    const emittedOverride = genericEmittedOverrides[index];
+    if (emittedOverride) {
+      result += emittedOverride;
     } else if (genericRole === "splitClose" && token.type === "symbol") {
       result += ">".repeat(genericCloseCountLegacy(token.value, 3));
     } else {
@@ -3135,10 +3136,11 @@ export function formatSource(source: string): string {
     // that contains backticks.
     if (source.includes('`')) return formatSourceLegacy(source);
     const { ast, tokenizeError, fatalError, parserIssues } = parseSource(source);
-    const hasIssues = tokenizeError || fatalError || !ast
+    if (tokenizeError || fatalError || !ast
       || (parserIssues?.length ?? 0) > 0
-      || (ast.body.length === 0 && source.trim().length > 0);
-    if (hasIssues) return formatSourceLegacy(source);
+      || (ast.body.length === 0 && source.trim().length > 0)) {
+      return formatSourceLegacy(source);
+    }
     return new AstFormatter(source).format(ast);
   } catch {
     return formatSourceLegacy(source);

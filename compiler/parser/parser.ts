@@ -4256,7 +4256,7 @@ export class Parser {
 
     // --- Embedded XML / JSX ---------------------------------------------------
 
-    private parseJsxElementOrFragment(): Expr {
+    private parseJsxElementOrFragment(): JsxElement | JsxFragment {
         const open = this.tokens.read(); // '<'
 
         const next = this.tokens.peek();
@@ -4686,7 +4686,7 @@ export class Parser {
                 if (after?.type === TokenType.SYMBOL && after.value === "/") {
                     break;
                 }
-                children.push(this.parseJsxElementOrFragment() as JsxChild);
+                children.push(this.parseJsxElementOrFragment());
                 continue;
             }
             this.fail("Unexpected token in JSX children", this.tokenAt(token));
@@ -5098,7 +5098,7 @@ export class Parser {
 
             const nextToken = this.tokens.peek();
             if (nextToken?.type === TokenType.SYMBOL && nextToken.value === "=>") {
-                const initializer: ReturnStatement | undefined = this.parseExpressionBodyAsBlock().body[0] as ReturnStatement | undefined;
+                const initializer = this.parseExpressionBodyAsBlock().body[0];
                 if (!(initializer instanceof ReturnStatement) || !initializer.expression) {
                     this.fail("Expected expression body after '=>'", this.tokenAt(nextToken));
                 }
@@ -5375,7 +5375,7 @@ export class Parser {
         if (!typeOnly && this.tokens.peek()?.type === TokenType.IDENTIFIER && this.tokens.peek()?.value === "default") {
             this.tokens.skip();
             const next = this.tokens.peek();
-            let declaration: Statement | undefined;
+            let declaration: Statement;
             if (
                 next?.type === TokenType.IDENTIFIER &&
                 (this.isFunctionDeclarationKeyword(next.value) || this.isAsyncFunctionDeclarationStart() || this.isSyncFunctionDeclarationStart()) &&
@@ -6195,9 +6195,8 @@ export class Parser {
         const bodyTokens: Token[] = this.tokens.items.slice(bodyStartOffset, this.tokens.offset);
         const nestedParser = new Parser(new ListReader(bodyTokens), { language: this.language });
         const parsed = nestedParser.parseStatement();
-        const parsedBlock: BlockStatement | undefined = parsed as BlockStatement | undefined;
-        if (parsedBlock instanceof BlockStatement) {
-            return parsedBlock;
+        if (parsed instanceof BlockStatement) {
+            return parsed;
         }
         return this.attachNodeBounds(new BlockStatement([]), openBrace, closeBrace);
     }
@@ -6287,7 +6286,8 @@ export class Parser {
                 const modifier = this.tokens.peek()!.value;
                 if (modifier === "public" || modifier === "private" || modifier === "protected") {
                     propertyModifierToken ??= this.tokens.peek();
-                    parameterAccessModifier = this.tokens.read()!.value as FunctionParameter["accessModifier"];
+                    this.tokens.skip();
+                    parameterAccessModifier = modifier;
                     continue;
                 }
                 if (modifier === "readonly") {
@@ -6521,9 +6521,10 @@ export class Parser {
 
         let accessorKind: ClassMethodMember["accessorKind"] | undefined;
         let accessorKeywordToken: Token | undefined;
+        const possibleAccessor = this.tokens.peek();
         if (
-            this.tokens.peek()?.type === TokenType.IDENTIFIER &&
-            (this.tokens.peek()?.value === "get" || this.tokens.peek()?.value === "set") &&
+            possibleAccessor?.type === TokenType.IDENTIFIER &&
+            (possibleAccessor.value === "get" || possibleAccessor.value === "set") &&
             (
                 this.tokens.items[this.tokens.offset + 1]?.type === TokenType.IDENTIFIER ||
                 (
@@ -6533,7 +6534,7 @@ export class Parser {
             )
         ) {
             accessorKeywordToken = this.tokens.read()!;
-            accessorKind = accessorKeywordToken.value as ClassMethodMember["accessorKind"];
+            accessorKind = possibleAccessor.value;
         }
 
         let isGeneratorMember = false;
@@ -6989,7 +6990,8 @@ export class Parser {
             while (this.tokens.peek()?.type === TokenType.IDENTIFIER) {
                 const modifier = this.tokens.peek()!.value;
                 if (modifier === "public" || modifier === "private" || modifier === "protected") {
-                    parameterAccessModifier = this.tokens.read()!.value as ClassPrimaryConstructorParameter["accessModifier"];
+                    this.tokens.skip();
+                    parameterAccessModifier = modifier;
                     continue;
                 }
                 if (modifier === "readonly") {

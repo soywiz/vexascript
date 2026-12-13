@@ -108,6 +108,9 @@ VexaScript follows TypeScript for several call inference details. Class construc
 - class values satisfy constructor-signature parameters and infer their
   instance type;
 - optional parameters accept an explicit `T | undefined` argument;
+- a ternary with an empty array literal branch retains the type of the other
+  branch when it is an array.
+
 - inline arrays passed to `Promise.all` or `Promise.allSettled` produce
   positional tuples, while array-typed iterables produce arrays; and
 - a numeric literal is accepted by a matching literal union such as `-1 | 1`,

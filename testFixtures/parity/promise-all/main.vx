@@ -1,0 +1,6 @@
+class Payload(val label: string) {}
+async fun describe(): Promise<string> {
+  val [payload, index] = await Promise.all([Promise.resolve(new Payload("result")), Promise.resolve(7)])
+  return payload.label + index.toString()
+}
+console.log(await describe())

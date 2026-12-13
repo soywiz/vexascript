@@ -3170,8 +3170,13 @@ export class TypeChecker {
       return checkedType;
     }
     if (!(originalType instanceof UnionType)) return null;
-    const remaining = originalType.types.filter((member) => !this.isTypeAssignable(member, checkedType));
-    return remaining.length === 1 ? remaining[0]! : unionType(remaining);
+    const remaining = originalType.types.map((member): AnalysisType => {
+      if (member instanceof UnionType) {
+        return this.narrowedTypeForCheck(member, checkedType, false) ?? member;
+      }
+      return this.isTypeAssignable(member, checkedType) ? builtinType("never") : member;
+    });
+    return this.combineReachableTypes(remaining);
   }
 
   private isStructuralMatcherPattern(pattern: Expr): boolean {
@@ -4441,6 +4446,14 @@ export class TypeChecker {
         );
         const consequentType = this.visitExpression(conditional.consequent, consequentScope, expectedType);
         const alternateType = this.visitExpression(conditional.alternate, alternateScope, expectedType);
+        if (consequentType instanceof ArrayType && conditional.alternate instanceof ArrayLiteral && conditional.alternate.elements.length === 0) {
+          result = consequentType;
+          break;
+        }
+        if (alternateType instanceof ArrayType && conditional.consequent instanceof ArrayLiteral && conditional.consequent.elements.length === 0) {
+          result = alternateType;
+          break;
+        }
         if (this.isTypeAssignable(consequentType, alternateType)) {
           result = alternateType;
           break;

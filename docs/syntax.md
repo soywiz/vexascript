@@ -1664,6 +1664,8 @@ This is equivalent to creating the `Graphics()` value, assigning `point`, callin
 
 ### Conditional and comma operators
 
+An empty array literal branch preserves the array element type inferred from the other branch.
+
 VexaScript supports ternary conditional expressions:
 
 ```vexa

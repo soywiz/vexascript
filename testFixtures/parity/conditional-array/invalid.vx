@@ -1,0 +1,5 @@
+class Entry(val label: string) {}
+fun describe(enabled: boolean, found: Entry[]): number[] {
+  val entries = enabled ? found : []
+  return entries.map(entry => entry.label)
+}

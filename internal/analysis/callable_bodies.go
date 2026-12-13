@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -42,10 +43,13 @@ func callableContextFor(expected typeMember) callableContext {
 			return callableContextFor(signature)
 		}
 	}
-	if awaited := awaitedUtilityType(result); awaited == "unknown" || awaited == "any" {
+	if slices.ContainsFunc(splitTypeList(awaitedUtilityType(result), '|'), func(member string) bool {
+		return member == "unknown" || member == "any"
+	}) {
 		result = ""
 	}
 	context := callableContext{result: result, receiver: receiver, callable: callable, unknownParameters: expected.name == "unknown"}
+	parameters = valueParameters(parameters)
 	if len(parameters) == 0 {
 		return context
 	}
@@ -53,13 +57,25 @@ func callableContextFor(expected typeMember) callableContext {
 	for index, parameter := range parameters {
 		context.parameters[index].valueType = contextualParameterType(parameter)
 	}
-	if declared, origin := expected.callableParameters(make(map[aliasReference]bool)); len(declared) == len(parameters) {
+	declared, origin := expected.callableParameters(make(map[aliasReference]bool))
+	if declared = valueParameters(declared); len(declared) == len(parameters) {
 		for index, parameter := range declared {
 			annotation := contextualParameterType(parameter)
 			context.parameters[index].member = origin.scopedArgument(annotation, make(map[aliasReference]bool))
 		}
 	}
 	return context
+}
+
+// A TypeScript-style leading this parameter describes the receiver and is not passed positionally.
+func valueParameters(parameters []string) []string {
+	if len(parameters) > 0 {
+		name, _, _ := strings.Cut(parameters[0], ":")
+		if strings.TrimSpace(name) == "this" {
+			return parameters[1:]
+		}
+	}
+	return parameters
 }
 
 func contextualParameterType(parameter string) string {

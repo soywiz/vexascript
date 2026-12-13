@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:4:3 - error MYL2015: Type 'string[]' is not assignable to return type 'number[]'
+4   return entries.map(entry => entry.label)
+    ~~~~~~
+Compilation failed for @WORK@/invalid.vx

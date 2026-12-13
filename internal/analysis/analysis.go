@@ -1442,7 +1442,15 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		elseScope := r.conditionScope(node.Test, s, false)
 		thenType := r.expressionInContext(node.Consequent, thenScope, false, expected)
 		elseType := r.expressionInContext(node.Alternate, elseScope, false, expected)
+		thenArray, _ := node.Consequent.(*syntax.Array)
+		elseArray, _ := node.Alternate.(*syntax.Array)
+		_, _, thenArrayType := r.assignmentArrayType(thenType, thenScope, false)
+		_, _, elseArrayType := r.assignmentArrayType(elseType, elseScope, false)
 		switch {
+		case elseArray != nil && len(elseArray.Elements) == 0 && thenArrayType:
+			valueType = thenType
+		case thenArray != nil && len(thenArray.Elements) == 0 && elseArrayType:
+			valueType = elseType
 		case thenType == elseType || r.expressionAssignable(node.Consequent, thenType, elseType):
 			valueType = elseType
 		case r.expressionAssignable(node.Alternate, elseType, thenType):
