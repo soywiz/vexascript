@@ -79,7 +79,20 @@ func (w Workspace) referenceTarget(doc *Document, binding *analysis.Binding) ref
 	return referenceTarget{}
 }
 
+func (d *Document) specialReferences(position Position, includeDeclaration bool) ([]Location, bool) {
+	if parameter, _ := d.documentationParameterAt(position); parameter != nil {
+		return d.referencesTo(d.Analysis.Bindings[parameter], includeDeclaration), true
+	}
+	if annotation, _ := d.localAnnotationAt(position); annotation != nil {
+		return d.annotationReferences(annotation, includeDeclaration), true
+	}
+	return nil, false
+}
+
 func (w Workspace) References(doc *Document, position Position, includeDeclaration bool) []Location {
+	if references, found := doc.specialReferences(position, includeDeclaration); found {
+		return references
+	}
 	binding, _ := doc.bindingAt(position)
 	return w.referencesTo(doc, binding, w.referenceTarget(doc, binding), includeDeclaration)
 }
@@ -142,17 +155,24 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 	if _, err := syntax.Parse("let "+newName+" = 0", lexer.Options{}); err != nil {
 		return nil, fmt.Errorf("Invalid identifier %q", newName)
 	}
+	if references, found := doc.specialReferences(position, true); found {
+		return workspaceRenameEdit(references, newName), nil
+	}
 	binding, _ := doc.bindingAt(position)
 	target := w.referenceTarget(doc, binding)
 	if _, specifier := namedImport(binding); target.binding == nil && specifier != nil && specifier.Local == nil {
 		return nil, fmt.Errorf("Cannot rename %q without its source declaration", specifier.Imported.Name)
 	}
 	references := w.referencesTo(doc, binding, target, true)
-	if len(references) == 0 {
-		return nil, nil
-	}
 	if target.binding != nil && !slices.Contains(references, Location{target.doc.URI, LSPRange(target.binding.Name)}) {
 		return nil, nil
+	}
+	return workspaceRenameEdit(references, newName), nil
+}
+
+func workspaceRenameEdit(references []Location, newName string) *WorkspaceEdit {
+	if len(references) == 0 {
+		return nil
 	}
 	edit := &WorkspaceEdit{Changes: make(map[string][]Edit)}
 	for _, ref := range references {
@@ -161,5 +181,5 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 		}
 		edit.Changes[ref.URI] = append(edit.Changes[ref.URI], Edit{Range: ref.Range, NewText: newName})
 	}
-	return edit, nil
+	return edit
 }

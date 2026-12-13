@@ -982,6 +982,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		target := "any"
 		if member := r.member(owner, node.Property.Name); member != nil {
 			target = member.Type
+			r.Bindings[node.Property] = member
 		}
 		valueType = "Property<" + target + ">"
 	case *syntax.Member:

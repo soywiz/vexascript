@@ -40,6 +40,12 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	if doc == nil {
 		return nil
 	}
+	if parameter, _ := doc.documentationParameterAt(pos); parameter != nil {
+		return &Location{doc.URI, LSPRange(parameter)}
+	}
+	if property, _ := doc.jsxAttributeAt(pos); property.Declaration != nil {
+		return &Location{doc.URI, LSPRange(property.Declaration)}
+	}
 	if declaration, _ := doc.annotationAt(pos); declaration != nil {
 		return &Location{doc.URI, LSPRange(declaration.Name)}
 	}

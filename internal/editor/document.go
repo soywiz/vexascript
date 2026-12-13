@@ -253,6 +253,12 @@ type RenamePreparation struct {
 }
 
 func (d *Document) PrepareRename(position Position) *RenamePreparation {
+	if parameter, location := d.documentationParameterAt(position); parameter != nil {
+		return &RenamePreparation{Range: location, Placeholder: parameter.Name}
+	}
+	if annotation, name := d.localAnnotationAt(position); annotation != nil {
+		return &RenamePreparation{Range: LSPRange(name), Placeholder: annotation.Name.Name}
+	}
 	binding, identifier := d.bindingAt(position)
 	if binding == nil {
 		return nil
@@ -261,6 +267,9 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 }
 
 func (d *Document) References(p Position, includeDeclaration bool) []Location {
+	if references, found := d.specialReferences(p, includeDeclaration); found {
+		return references
+	}
 	target, _ := d.bindingAt(p)
 	return d.referencesTo(target, includeDeclaration)
 }
@@ -276,6 +285,11 @@ func (d *Document) referencesTo(target *analysis.Binding, includeDeclaration boo
 		}
 	}
 	slices.SortFunc(locations, func(a, b Location) int { return compare(a.Range.Start, b.Range.Start) })
+	if target.Kind == "parameter" {
+		for _, span := range d.documentationParameterReferences(target.Name) {
+			locations = append(locations, Location{d.URI, span})
+		}
+	}
 	return locations
 }
 

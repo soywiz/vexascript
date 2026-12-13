@@ -1,0 +1,3 @@
+class View(var x: number)
+val view = View(1)
+val ref = view::^^^x

@@ -66,6 +66,7 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
   ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
+  {"name": "lsp-navigation-corpus", "args": ["lsp", "--stdio"], "input": "lsp-navigation-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-import-navigation", "args": ["lsp", "--stdio"], "input": "lsp-import-navigation.input", "protocol": "lsp", "setup": [
     {"source": "import-navigation", "destination": "."},
     {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}

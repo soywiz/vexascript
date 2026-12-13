@@ -1,0 +1,2 @@
+/// Greets a person by name.
+fun ^^^greet(name: string): string => "Hello, " + name

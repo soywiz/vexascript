@@ -1,0 +1,4 @@
+annotation JsName(val name: string)
+
+@^^^JsName("renamed")
+fun demo() {}

@@ -3,8 +3,9 @@ package analysis
 import "github.com/soywiz/vexascript/internal/syntax"
 
 type JSXProperty struct {
-	Name string
-	Type string
+	Name        string
+	Type        string
+	Declaration *syntax.Identifier
 }
 
 func (r *Result) collectJSXIntrinsicElements(namespace *syntax.Namespace, origin *scope) {
@@ -41,22 +42,12 @@ func (r *Result) jsxAttributeShape(element *syntax.JSX, caller *scope) (*typeSha
 		}
 		return nil, false
 	}
-	var identifier *syntax.Identifier
-	switch reference := element.Reference.(type) {
-	case *syntax.Identifier:
-		identifier = reference
-	case *syntax.Member:
-		identifier, _ = reference.Property.(*syntax.Identifier)
-	}
+	function, origin := r.localJSXComponent(element)
 	var parameters []*syntax.Parameter
-	origin := caller
-	if binding := r.Bindings[identifier]; binding != nil {
-		if function, ok := binding.Declaration.(*syntax.Function); ok {
-			parameters = function.Parameters
-			if binding.declaredIn != nil {
-				origin = binding.declaredIn
-			}
-		}
+	if function != nil {
+		parameters = function.Parameters
+	} else {
+		origin = caller
 	}
 	if len(parameters) == 0 && caller != nil {
 		signature, declaredIn := r.callSignature(element.Reference, caller)
@@ -77,11 +68,7 @@ func (r *Result) jsxAttributeShape(element *syntax.JSX, caller *scope) (*typeSha
 			if !ok || field.Rest {
 				continue
 			}
-			key := field.PropertyName
-			if key == nil {
-				key = field.Name
-			}
-			if name := objectPropertyName(key); name != "" {
+			if name := objectPropertyName(jsxBindingKey(field)); name != "" {
 				prop := typeMember{name: typeName(field.TypeAnnotation, "unknown"), scope: origin}
 				shape.fields = append(shape.fields, typeField{name: name, member: prop, optional: field.Initializer != nil})
 			}
@@ -89,6 +76,50 @@ func (r *Result) jsxAttributeShape(element *syntax.JSX, caller *scope) (*typeSha
 		return shape, true
 	}
 	return nil, false
+}
+
+func (r *Result) localJSXComponent(element *syntax.JSX) (*syntax.Function, *scope) {
+	var identifier *syntax.Identifier
+	switch reference := element.Reference.(type) {
+	case *syntax.Identifier:
+		identifier = reference
+	case *syntax.Member:
+		identifier, _ = reference.Property.(*syntax.Identifier)
+	}
+	if binding := r.Bindings[identifier]; binding != nil {
+		if function, ok := binding.Declaration.(*syntax.Function); ok {
+			return function, binding.declaredIn
+		}
+	}
+	return nil, nil
+}
+
+func jsxBindingKey(field *syntax.BindingItem) syntax.Node {
+	if field.PropertyName != nil {
+		return field.PropertyName
+	}
+	return field.Name
+}
+
+// JSXAttributeDeclaration identifies the bound key in a local component's props.
+func (r *Result) JSXAttributeDeclaration(element *syntax.JSX, name string) JSXProperty {
+	function, origin := r.localJSXComponent(element)
+	if function == nil || len(function.Parameters) == 0 {
+		return JSXProperty{}
+	}
+	binding, ok := function.Parameters[0].Name.(*syntax.ObjectBinding)
+	if !ok {
+		return JSXProperty{}
+	}
+	for _, element := range binding.Elements {
+		if field, ok := element.(*syntax.BindingItem); ok && !field.Rest {
+			if key, named := jsxBindingKey(field).(*syntax.Identifier); named && key.Name == name {
+				valueType := origin.annotationType(field.TypeAnnotation, "unknown")
+				return JSXProperty{Name: name, Type: valueType, Declaration: key}
+			}
+		}
+	}
+	return JSXProperty{}
 }
 
 func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
@@ -160,7 +191,7 @@ func jsxPropertyLabels(fields []typeField) []JSXProperty {
 	var result []JSXProperty
 	for _, field := range fields {
 		typeName := field.readType().resolvedName(make(map[aliasReference]bool))
-		result = append(result, JSXProperty{propertyKey(field.name), optionalTypeLabel(typeName)})
+		result = append(result, JSXProperty{Name: propertyKey(field.name), Type: optionalTypeLabel(typeName)})
 	}
 	return result
 }

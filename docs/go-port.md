@@ -18,6 +18,8 @@ The shared development server fixtures check bundle timing logs, the explicit bu
 
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
+The shared local navigation corpus verifies hover, definitions, references, and rename edits in open files. It covers documentation parameter links, JSX props with destructured bindings, annotation and enum names, and explicit property references.
+
 Both language servers highlight JSX component names, recover highlighting after a missing JSX closing tag, and classify constructor properties and destructured binding keys. Shared semantic-token transcripts check full and range results, TypeScript ambient declarations, and deprecated methods from the current file, base interfaces, and package declaration files.
 
 Shared LSP requests compare JSX opening and attribute completions. They cover unfinished tags, local components and intrinsic elements from ambient declarations, prefix filtering, and attribute insertion snippets.

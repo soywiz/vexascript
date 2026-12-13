@@ -1,0 +1,6 @@
+fun scan<T>(array: T?[]) {
+  for (item of array) {
+    val it = item ?? continue
+    ^^^it
+  }
+}

@@ -48,6 +48,9 @@ func (r *Result) enumMemberType(receiver string, key *syntax.Identifier) string 
 		if namespace {
 			for _, member := range declaration.Members {
 				if member.Name.Name == key.Name {
+					if binding := r.Bindings[member.Name]; binding != nil {
+						r.Bindings[key] = binding
+					}
 					return name
 				}
 			}

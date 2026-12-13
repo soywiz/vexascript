@@ -8,6 +8,9 @@ import (
 
 func declaredAnnotations(program *syntax.Program) []*syntax.AnnotationStatement {
 	var declarations []*syntax.AnnotationStatement
+	if program == nil {
+		return declarations
+	}
 	for _, statement := range program.Body {
 		if exported, ok := statement.(*syntax.Export); ok {
 			statement = exported.Declaration
@@ -56,6 +59,39 @@ func (d *Document) annotationAt(position Position) (*syntax.AnnotationStatement,
 		return d.annotationDeclaration(application.Name.Name), application.Name
 	}
 	return nil, nil
+}
+
+func (d *Document) localAnnotationAt(position Position) (*syntax.AnnotationStatement, *syntax.Identifier) {
+	application := d.annotationApplicationAt(position)
+	for _, declaration := range declaredAnnotations(d.Program) {
+		if LSPRange(declaration.Name).contains(position) {
+			return declaration, declaration.Name
+		}
+		if application != nil && application.Name.Name == declaration.Name.Name && LSPRange(application.Name).contains(position) {
+			return declaration, application.Name
+		}
+	}
+	return nil, nil
+}
+
+func (d *Document) annotationReferences(declaration *syntax.AnnotationStatement, includeDeclaration bool) []Location {
+	references := make([]Location, 0)
+	if includeDeclaration {
+		references = append(references, Location{d.URI, LSPRange(declaration.Name)})
+	}
+	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
+		if annotated, ok := node.(interface{ Metadata() *syntax.Base }); ok {
+			if metadata := annotated.Metadata().AnnotationMetadata; metadata != nil {
+				for _, application := range metadata.Annotations {
+					if application.Name.Name == declaration.Name.Name {
+						references = append(references, Location{d.URI, LSPRange(application.Name)})
+					}
+				}
+			}
+		}
+		return true
+	}, nil)
+	return references
 }
 
 func annotationParameterLabels(annotation *syntax.AnnotationStatement) []string {

@@ -1,0 +1,5 @@
+function Page({ name :: displayName: string }) {
+  return <h1>{displayName}</h1>
+}
+
+const html = <Page ^^^name="Carlos" />

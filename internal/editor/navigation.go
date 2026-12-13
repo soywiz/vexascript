@@ -36,6 +36,18 @@ type SignatureHelp struct {
 }
 
 func (d *Document) Hover(p Position) *Hover {
+	if parameter, location := d.documentationParameterAt(p); parameter != nil {
+		if binding := d.Analysis.Bindings[parameter]; binding != nil {
+			valueType := binding.Type
+			if declaration, ok := binding.Declaration.(*syntax.Parameter); ok && declaration.TypeAnnotation != nil {
+				valueType = declaration.TypeAnnotation.Name
+			}
+			return markdownHover("parameter "+parameter.Name+": "+valueType, "", location)
+		}
+	}
+	if property, location := d.jsxAttributeAt(p); property.Declaration != nil {
+		return markdownHover("parameter "+property.Name+": "+property.Type, "", location)
+	}
 	if declaration, name := d.annotationAt(p); declaration != nil {
 		return markdownHover(annotationLabel(declaration), "", LSPRange(name))
 	}
@@ -47,6 +59,9 @@ func (d *Document) Hover(p Position) *Hover {
 		return d.expressionHover(p)
 	}
 	kind := binding.Kind
+	if kind == "const" && binding.Declaration == binding.Name {
+		kind = "let"
+	}
 	switch kind {
 	case "val":
 		kind = "const"
@@ -57,14 +72,19 @@ func (d *Document) Hover(p Position) *Hover {
 	if inferred := d.Analysis.Types[id]; inferred != "" && inferred != "any" {
 		valueType = inferred
 	}
-	text := kind + " " + binding.Name.Name + ": " + valueType
+	name := binding.Name.Name
+	if kind != "field" || id == binding.Name {
+		name = kind + " " + name
+	}
+	text := name + ": " + valueType
 	documentation := ""
 	switch node := binding.Declaration.(type) {
 	case *syntax.Function:
 		text = "function " + node.Name.Name + ": (" + strings.Join(d.parameterLabels(node.Parameters), ", ") + ") => " + binding.Type
 		documentation = readDocumentation(node.Comments)
 	case *syntax.Method:
-		text = "method " + node.Name.Name + ": (" + strings.Join(d.parameterLabels(node.Parameters), ", ") + ") => " + binding.Type
+		text = "method " + d.methodHoverLabel(node, binding.Type)
+		documentation = readDocumentation(node.Comments)
 	case *syntax.Class:
 		documentation = readDocumentation(node.Comments)
 	}
@@ -94,8 +114,11 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 		}
 		if member, ok := node.(*syntax.Member); ok && !member.Computed {
 			if name, ok := member.Property.(*syntax.Identifier); ok && LSPRange(name).contains(pos) {
-				if value := doc.Analysis.Types[member]; value != "" && value != "unknown" &&
-					doc.Analysis.Bindings[name] == nil {
+				if binding := doc.Analysis.Bindings[name]; binding != nil {
+					if method, ok := binding.Declaration.(*syntax.Method); ok {
+						result = markdownHover(doc.methodHoverLabel(method, binding.Type), readDocumentation(method.Comments), LSPRange(name))
+					}
+				} else if value := doc.Analysis.Types[member]; value != "" && value != "unknown" {
 					result = markdownHover(name.Name+": "+value, "", LSPRange(name))
 				}
 			}
@@ -106,6 +129,10 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 		return result
 	}
 	return doc.Hover(pos)
+}
+
+func (d *Document) methodHoverLabel(method *syntax.Method, valueType string) string {
+	return method.Name.Name + ": (" + strings.Join(d.parameterLabels(method.Parameters), ", ") + ") => " + valueType
 }
 
 func (d *Document) expressionHover(p Position) *Hover {

@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
-import dedent from "compiler/utils/dedent";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import { Analysis } from "compiler/analysis/Analysis";
@@ -16,26 +15,18 @@ import {
 
 const URI = "file:///demo.vx";
 
+function readNavigationFixture(name: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/navigation/" + name + ".input", import.meta.url), "utf8");
+}
+
 function analysisOf(source: string): Analysis {
   const ast = parseFile(tokenizeReader(source));
   return new Analysis(ast);
 }
 
 describe("lsp navigation", () => {
-  it("hovers yield-inferred async iterator variables with their element type", () => {
-    const marked = sourceWithCursor(dedent`
-      class Stream {
-        sync *[Symbol.asyncIterator]() {
-          yield 1
-          yield 2
-        }
-      }
-      sync fun demo() {
-        for (item of Stream()) {
-          ^^^item
-        }
-      }
-    `);
+  it("hovers yield-inferred async iterator variables with their element type", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("async-iterator"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -46,15 +37,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("hovers the generic value produced by a nullish continue guard", () => {
-    const marked = sourceWithCursor(dedent`
-      fun scan<T>(array: T?[]) {
-        for (item of array) {
-          val it = item ?? continue
-          ^^^it
-        }
-      }
-    `);
+  it("hovers the generic value produced by a nullish continue guard", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("nullish-guard"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -65,8 +49,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("resolves go-to-definition for variable usage", () => {
-    const source = "let value = 1\nfun demo() {\n  let local = value\n  return local\n}\n";
+  it("resolves go-to-definition for variable usage", async () => {
+    const source = await readNavigationFixture("definition");
     const analysis = analysisOf(source);
 
     const location = createDefinitionLocation(analysis, URI, 2, 16);
@@ -79,11 +63,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("resolves base-constructor arguments to primary-constructor parameters", () => {
-    const marked = sourceWithCursor(dedent`
-      class Base(val value: string)
-      class Child(value: string) : Base(^^^value)
-    `);
+  it("resolves base-constructor arguments to primary-constructor parameters", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("base-argument"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -97,12 +78,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover and definition for parameter references inside documentation comments", () => {
-    const marked = sourceWithCursor(dedent`
-      /// Returns the distance between two points.
-      /// [^^^a] and [b] must be in the same coordinate space.
-      fun distance(a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
-    `);
+  it("provides hover and definition for parameter references inside documentation comments", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("documentation-parameter"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -126,14 +103,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover and definition for JSX component attributes declared by destructured props", () => {
-    const marked = sourceWithCursor(dedent`
-      function Page({ name: string }) {
-        return <h1>{name}</h1>
-      }
-
-      const html = <Page ^^^name="Carlos" />
-    `);
+  it("provides hover and definition for JSX component attributes declared by destructured props", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("jsx-prop"));
     const ast = parseFile(tokenizeReader(marked.source, { jsx: true }));
     const analysis = new Analysis(ast);
 
@@ -157,14 +128,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("goes to the declared prop name for renamed JSX destructured props", () => {
-    const marked = sourceWithCursor(dedent`
-      function Page({ name :: displayName: string }) {
-        return <h1>{displayName}</h1>
-      }
-
-      const html = <Page ^^^name="Carlos" />
-    `);
+  it("goes to the declared prop name for renamed JSX destructured props", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("jsx-renamed-prop"));
     const ast = parseFile(tokenizeReader(marked.source, { jsx: true }));
     const analysis = new Analysis(ast);
 
@@ -178,8 +143,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover info for symbols and expressions", () => {
-    const source = "let value = 1 + 2\n";
+  it("provides hover info for symbols and expressions", async () => {
+    const source = await readNavigationFixture("expression-hover");
     const analysis = analysisOf(source);
 
     const symbolHover = createHover(analysis, 0, 5);
@@ -195,12 +160,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("reports member access on 'any' as expression type 'any'", () => {
-    const source = dedent`
-      fun demo(props: any) {
-        return props.style
-      }
-      `;
+  it("reports member access on 'any' as expression type 'any'", async () => {
+    const source = await readNavigationFixture("any-member");
     const analysis = analysisOf(source);
 
     const hover = createHover(analysis, 1, 18);
@@ -210,8 +171,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("normalizes cursor positions through the shared cursor target resolver", () => {
-    const source = "let value = 1\n";
+  it("normalizes cursor positions through the shared cursor target resolver", async () => {
+    const source = await readNavigationFixture("cursor-end");
     const analysis = analysisOf(source);
 
     const target = resolveCursorTarget(analysis, 0, 9);
@@ -226,13 +187,8 @@ describe("lsp navigation", () => {
   });
 
 
-  it("provides hover and definition for annotation applications", () => {
-    const marked = sourceWithCursor(dedent`
-      annotation JsName(val name: string)
-
-      @^^^JsName("renamed")
-      fun demo() {}
-    `);
+  it("provides hover and definition for annotation applications", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("annotation"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -256,15 +212,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover and definition for annotations applied to class members", () => {
-    const marked = sourceWithCursor(dedent`
-      annotation Range(val min: number, val max: number)
-
-      class Test {
-        @^^^Range(0.1, 10.0)
-        var scale: number = 1
-      }
-    `);
+  it("provides hover and definition for annotations applied to class members", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("annotation-member"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -288,13 +237,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("supports references and rename for annotation declarations and uses", () => {
-    const marked = sourceWithCursor(dedent`
-      annotation ^^^DemoTag(val label: string)
-      @DemoTag("hello")
-      @DemoTag("bye")
-      fun demo() {}
-    `);
+  it("supports references and rename for annotation declarations and uses", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("annotation-edit"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -357,8 +301,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides class type hover for new expressions", () => {
-    const source = "class Point\nlet p = new Point()\n";
+  it("provides class type hover for new expressions", async () => {
+    const source = await readNavigationFixture("constructor-hover");
     const analysis = analysisOf(source);
 
     const expressionHover = createHover(analysis, 1, 9);
@@ -368,8 +312,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover info for angle-bracket assertion expressions", () => {
-    const source = "let p = <string>value\n";
+  it("provides hover info for angle-bracket assertion expressions", async () => {
+    const source = await readNavigationFixture("assertion");
     // Angle-bracket casts are TypeScript-only (VexaScript reserves `<...>` for JSX).
     const ast = parseFile(tokenizeReader(source, { jsx: false }), { language: "typescript" });
     const analysis = new Analysis(ast);
@@ -381,8 +325,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides specialized generic type hover for inferred variables", () => {
-    const source = "class Map<K, V> { a: K }\nfun demo() {\n  const map = new Map<string, int>()\n}\n";
+  it("provides specialized generic type hover for inferred variables", async () => {
+    const source = await readNavigationFixture("generic");
     const analysis = analysisOf(source);
 
     const symbolHover = createHover(analysis, 2, 8);
@@ -440,12 +384,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("provides hover and definition for property reference fields", () => {
-    const marked = sourceWithCursor(dedent`
-      class View(var x: number)
-      val view = View(1)
-      val ref = view::^^^x
-    `);
+  it("provides hover and definition for property reference fields", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("property-reference"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -463,8 +403,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("supports prepare rename and rename workspace edits", () => {
-    const source = "fun demo() {\n  let local = 1\n  return local\n}\n";
+  it("supports prepare rename and rename workspace edits", async () => {
+    const source = await readNavigationFixture("rename");
     const analysis = analysisOf(source);
 
     const prepare = createPrepareRename(analysis, 1, 7);
@@ -499,12 +439,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("includes documentation parameter references in find references and rename", () => {
-    const marked = sourceWithCursor(dedent`
-      /// [a] is the start point.
-      /// [^^^a] must be in the same coordinate space as [b].
-      fun distance(a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
-    `);
+  it("includes documentation parameter references in find references and rename", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("documentation-edit"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -597,15 +533,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("supports rename, hover, and definition for class members", () => {
-    const source = dedent`
-      class Counter(var value: int) {
-        increment(): int => value
-      }
-
-      val counter = Counter(41)
-      counter.increment()
-    `;
+  it("supports rename, hover, and definition for class members", async () => {
+    const source = await readNavigationFixture("class-member");
     const analysis = analysisOf(source);
 
     expect(createPrepareRename(analysis, 0, 18)).toEqual({
@@ -659,12 +588,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("supports references and rename for enum members at call sites", () => {
-    const source = dedent`
-      enum Direction { Up, Down }
-      let direction = Direction.Up
-      let again = Direction.Up
-    `;
+  it("supports references and rename for enum members at call sites", async () => {
+    const source = await readNavigationFixture("enum-member");
     const analysis = analysisOf(source);
 
     expect(createReferences(analysis, URI, 1, 26, true)).toEqual([
@@ -720,9 +645,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("returns references including declaration", () => {
-    const source =
-      "let value = 1\nfun demo() {\n  let local = value\n  return value + local\n}\n";
+  it("returns references including declaration", async () => {
+    const source = await readNavigationFixture("references-all");
     const analysis = analysisOf(source);
 
     const references = createReferences(analysis, URI, 2, 16, true);
@@ -751,9 +675,8 @@ describe("lsp navigation", () => {
     ]);
   });
 
-  it("returns references without declaration when requested", () => {
-    const source =
-      "let value = 1\nfun demo() {\n  let local = value\n  return value + local\n}\n";
+  it("returns references without declaration when requested", async () => {
+    const source = await readNavigationFixture("references-all");
     const analysis = analysisOf(source);
 
     const references = createReferences(analysis, URI, 2, 16, false);
@@ -775,26 +698,23 @@ describe("lsp navigation", () => {
     ]);
   });
 
-  it("returns empty references when there is no symbol", () => {
-    const source = "let value = 1\n";
+  it("returns empty references when there is no symbol", async () => {
+    const source = await readNavigationFixture("cursor-end");
     const analysis = analysisOf(source);
 
     expect(createReferences(analysis, URI, 0, 0, true)).toEqual([]);
   });
 
-  it("does not allow rename for builtin symbols", () => {
-    const source = "let a = true\n";
+  it("does not allow rename for builtin symbols", async () => {
+    const source = await readNavigationFixture("builtin-symbol");
     const analysis = analysisOf(source);
 
     expect(createPrepareRename(analysis, 0, 9)).toBeNull();
     expect(createRenameWorkspaceEdit(analysis, URI, 0, 9, "yes")).toBeNull();
   });
 
-  it("includes triple-slash documentation in local hover", () => {
-    const marked = sourceWithCursor(dedent`
-      /// Greets a person by name.
-      fun ^^^greet(name: string): string => "Hello, " + name
-    `);
+  it("includes triple-slash documentation in local hover", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("hover-with-docs"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
@@ -805,10 +725,8 @@ describe("lsp navigation", () => {
     });
   });
 
-  it("omits documentation from local hover when none is present", () => {
-    const marked = sourceWithCursor(dedent`
-      fun ^^^greet(name: string): string => "Hello, " + name
-    `);
+  it("omits documentation from local hover when none is present", async () => {
+    const marked = sourceWithCursor(await readNavigationFixture("hover-without-docs"));
     const ast = parseFile(tokenizeReader(marked.source));
     const analysis = new Analysis(ast);
 
