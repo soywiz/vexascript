@@ -1,4 +1,4 @@
-import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { arch, cpus, platform, release } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,9 +24,12 @@ interface CompilationTiming {
   workload: string;
   typescript?: CompilationMeasurement;
   go?: CompilationMeasurement;
+  typescript6?: CompilationMeasurement;
+  typescript7?: CompilationMeasurement;
 }
 
 type CompilerBackend = "typescript" | "go";
+type OfficialTypeScriptBackend = "typescript6" | "typescript7";
 type BackendMeasurements = Partial<Record<CompilerBackend, CompilationMeasurement>>;
 type BenchmarkCompiler = { backend: CompilerBackend; seed: CompilerSeed };
 
@@ -40,6 +43,7 @@ export function renderSelfHostSummary(
   stages: readonly SelfHostCiStage[],
   runner: string,
   timings: readonly CompilationTiming[],
+  officialVersions: readonly string[] = [],
 ): string {
   const failed = stages.some((stage) => stage.status === "failed");
   const pending = stages.some((stage) => stage.status === "pending");
@@ -47,19 +51,19 @@ export function renderSelfHostSummary(
   return [
     "## Compilation times",
     "",
-    "| Workload | TypeScript time | Go time |",
-    "| --- | ---: | ---: |",
-    ...timings.map(({ workload, typescript, go }) =>
-      "| " + workload + " | " + elapsedTime(typescript) + " | " + elapsedTime(go) + " |"
+    "| Workload | VexaScript (TypeScript) | VexaScript (Go) | TypeScript 6 (TypeScript) | TypeScript 7 (Go) |",
+    "| --- | ---: | ---: | ---: | ---: |",
+    ...timings.map(({ workload, typescript, go, typescript6, typescript7 }) =>
+      "| " + [workload, ...[typescript, go, typescript6, typescript7].map(elapsedTime)].join(" | ") + " |"
     ),
     "",
-    "Transpile-only rows use `--transpile-only`. Checked rows omit that option and use each implementation's VexaScript checker.",
-    "Measurements include startup, parsing, semantic analysis, and JavaScript output on successful builds.",
-    "The compiler rows time one invocation per implementation. The TypeScript CLI starts via tsx. The transpile-only row uses the normal compiler entrypoint.",
-    "The checked row uses a shared VexaScript entrypoint that statically imports the compiler's bundled TypeScript sources, including modules the normal entrypoint loads dynamically.",
+    "VexaScript uses `--transpile-only` for unchecked builds and its own checker for checked builds. It emits a single JavaScript bundle.",
+    "The official TypeScript compilers use `--noCheck` for unchecked builds and emit JavaScript per file. Both use the same compiler sources as the VexaScript checked build. The Collections and Hello World rows time VexaScript on `.vx` inputs.",
+    ...(officialVersions.length > 0 ? ["Official versions measured: " + officialVersions.join(", ") + "."] : []),
+    "Compiler cells time one fresh process. VexaScript's TypeScript CLI starts via tsx. Its transpile-only benchmark uses the normal compiler entrypoint, and its checked benchmark uses an entrypoint that statically imports the bundled sources, including modules the normal entrypoint loads dynamically.",
     "A diagnostic count marks a timed rejection before emission.",
-    "The Collections and Hello World rows use the median of five fresh processes per mode and implementation. The TypeScript CLI runs as bundled JavaScript for these workloads.",
-    "Successful benchmark bundles for the same entrypoint are compared byte for byte across implementations and modes.",
+    "Collections and Hello World cells use the median of five fresh processes per mode and implementation. VexaScript's TypeScript CLI runs as bundled JavaScript for these workloads.",
+    "Successful VexaScript benchmark bundles for the same entrypoint are compared byte for byte across implementations and modes.",
     "",
     "## Self-hosting verification",
     "",
@@ -147,7 +151,7 @@ async function verifySyntax(compiler: string, cwd: string): Promise<void> {
   }
 }
 
-async function writeCheckedCompilerEntry(directory: string): Promise<string> {
+async function compilerBenchmarkSources(): Promise<string[]> {
   const compiler = resolve("cli", "cli-bin.ts");
   const bundle = await createBundledModuleArtifacts(compiler, "optimized", await loadProject(compiler), {}, {
     typeCheck: false, externalDependencyStrategy: "node-require",
@@ -162,10 +166,50 @@ async function writeCheckedCompilerEntry(directory: string): Promise<string> {
   if (!sources.includes(compiler)) {
     throw new Error("The compiler bundle did not report its entrypoint as a source file");
   }
+  return sources;
+}
+
+async function writeCheckedCompilerEntry(directory: string, sources: readonly string[]): Promise<string> {
   const imports = sources.map((file) => `import ${JSON.stringify(relative(directory, file).split(sep).join("/"))}\n`);
   const entry = join(directory, "checked-compiler.vx");
   await writeFile(entry, imports.join(""));
   return entry;
+}
+
+async function writeOfficialCompilerProject(directory: string, sources: readonly string[]): Promise<string> {
+  const path = join(directory, "tsconfig.typescript-benchmark.json");
+  await writeFile(path, JSON.stringify({
+    extends: resolve("tsconfig.json"),
+    files: [...sources, resolve("compiler/textModules.d.ts")],
+    include: [],
+    compilerOptions: {
+      // TypeScript 7 removes baseUrl. Both reference compilers can use paths.
+      baseUrl: null,
+      paths: { "compiler/*": [resolve("compiler", "*")] },
+      rootDir: process.cwd(),
+      rewriteRelativeImportExtensions: true,
+      noEmitOnError: true,
+    },
+  }));
+  return path;
+}
+
+async function benchmarkOfficialTypeScript(
+  executable: string,
+  project: string,
+  outDir: string,
+  transpileOnly: boolean,
+): Promise<CompilationMeasurement> {
+  const args = ["--project", project, "--outDir", outDir, "--pretty", "false"];
+  if (transpileOnly) args.push("--noCheck");
+  const started = performance.now();
+  const result = await runCommandCapture(executable, args, { cwd: process.cwd() });
+  const milliseconds = performance.now() - started;
+  if (result.code !== 0) {
+    throw new Error(result.stderr || result.stdout || "The official TypeScript compiler failed");
+  }
+  await access(join(outDir, "cli", "cli-bin.js"));
+  return { milliseconds };
 }
 
 async function main(): Promise<void> {
@@ -173,6 +217,8 @@ async function main(): Promise<void> {
     options: {
       go: { type: "string" },
       "esbuild-bootstrap": { type: "string" },
+      "typescript-6": { type: "string" },
+      "typescript-7": { type: "string" },
       "require-native-bootstrap": { type: "boolean" },
       report: { type: "string" },
     },
@@ -183,8 +229,9 @@ async function main(): Promise<void> {
   const temporary = await mkdtemp(join(resolve("node_modules"), ".vexa-self-host-ci-"));
   const stages: SelfHostCiStage[] = [];
   const failures: Error[] = [];
+  const officialVersions: string[] = [];
   const compilerTiming: CompilationTiming = { workload: "VexaScript compiler (transpile only)" };
-  const checkedCompiler: CompilationTiming = { workload: "VexaScript compiler (with VexaScript checks)" };
+  const checkedCompiler: CompilationTiming = { workload: "VexaScript compiler (with type checks)" };
   const workloads = [
     { workload: "Collections example", path: resolve("samples", "collections", "main.vx") },
     { workload: "Hello World", path: resolve("testFixtures", "hello-world.vx") },
@@ -287,16 +334,54 @@ async function main(): Promise<void> {
         }, () => "Go and TypeScript produced byte-identical bundles.", values["require-native-bootstrap"] ?? false);
       }
     }
+    const officialCompilers: readonly [OfficialTypeScriptBackend, number, string | undefined][] = [
+      ["typescript6", 6, values["typescript-6"]],
+      ["typescript7", 7, values["typescript-7"]],
+    ];
+    const hasOfficialCompiler = officialCompilers.some(([, , executable]) => executable !== undefined);
+    const sources = typeScriptCompiler || hasOfficialCompiler
+      ? await record("Compiler benchmark sources", compilerBenchmarkSources, () => "")
+      : undefined;
+    const officialProject = sources && hasOfficialCompiler
+      ? await record("Official TypeScript benchmark project", () => writeOfficialCompilerProject(temporary, sources), () => "")
+      : undefined;
+    if (officialProject) {
+      for (const [backend, major, path] of officialCompilers) {
+        if (path === undefined) continue;
+        const executable = resolve(path);
+        const version = await record("TypeScript " + major + " version", async () => {
+          const result = await runCommandCapture(executable, ["--version"], { cwd: process.cwd() });
+          const version = result.stdout.trim().replace(/^Version /, "");
+          if (result.code !== 0 || !version.startsWith(major + ".")) {
+            throw new Error("Expected TypeScript " + major + " at " + executable + "\n" + (result.stderr || result.stdout));
+          }
+          return version;
+        }, () => "");
+        if (!version) continue;
+        officialVersions.push("TypeScript " + version);
+        for (const { timing, transpileOnly } of [
+          { timing: compilerTiming, transpileOnly: true },
+          { timing: checkedCompiler, transpileOnly: false },
+        ]) {
+          const outDir = join(temporary, backend + (transpileOnly ? "-unchecked" : "-checked"));
+          const measurement = await record("TypeScript " + version + " for " + timing.workload,
+            () => benchmarkOfficialTypeScript(executable, officialProject, outDir, transpileOnly), () => "");
+          if (measurement) timing[backend] = measurement;
+        }
+      }
+    }
     if (typeScriptCompiler) {
       const sourceCompilers: BenchmarkCompiler[] = [{ backend: "typescript", seed: typeScriptSeed }];
       if (nativeGo) sourceCompilers.push({ backend: "go", seed: { command: resolve(nativeGo) } });
-      const checked = await record(checkedCompiler.workload + " benchmark", async () => {
-        const entry = await writeCheckedCompilerEntry(temporary);
-        return benchmarkBundle(entry, join(temporary, "checked-compiler"), sourceCompilers, {
-          transpileOnly: false, cwd: process.cwd(), runs: 1, reportDiagnostics: true,
-        });
-      }, () => "");
-      if (checked) Object.assign(checkedCompiler, checked.measurements);
+      if (sources) {
+        const checked = await record(checkedCompiler.workload + " benchmark", async () => {
+          const entry = await writeCheckedCompilerEntry(temporary, sources);
+          return benchmarkBundle(entry, join(temporary, "checked-compiler"), sourceCompilers, {
+            transpileOnly: false, cwd: process.cwd(), runs: 1, reportDiagnostics: true,
+          });
+        }, () => "");
+        if (checked) Object.assign(checkedCompiler, checked.measurements);
+      }
 
       const compilers: BenchmarkCompiler[] = [{
         backend: "typescript",
@@ -319,7 +404,7 @@ async function main(): Promise<void> {
   } finally {
     const runner = (process.env["RUNNER_OS"] ?? platform()) + " " + arch() + " (" + release() +
       ", " + (cpus()[0]?.model ?? "unknown CPU") + ", Node " + process.version + ")";
-    const summary = renderSelfHostSummary(stages, runner, timings);
+    const summary = renderSelfHostSummary(stages, runner, timings, officialVersions);
     console.log(summary);
     if (values.report) await writeFile(values.report, summary);
     const summaryPath = process.env["GITHUB_STEP_SUMMARY"];

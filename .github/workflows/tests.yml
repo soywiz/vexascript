@@ -141,6 +141,12 @@ jobs:
           go build -o "${RUNNER_TEMP}/vexa-go" ./cmd/vexa
           go build -o "${RUNNER_TEMP}/vexa-esbuild-bootstrap" ./cmd/vexa-esbuild-bootstrap
 
+      - name: Install official TypeScript benchmark compilers
+        run: >-
+          npm install --prefix "${RUNNER_TEMP}/typescript-baselines"
+          --no-save --no-package-lock --no-audit --no-fund
+          typescript-6@npm:typescript@6.0.3 typescript-7@npm:typescript@7.0.2
+
       - name: Run shared fixtures
         env:
           VEXA_GO: ${{ runner.temp }}/vexa-go
@@ -148,7 +154,12 @@ jobs:
 
       - name: Verify the bootstrap chains and measure native compilation
         if: always() && steps.build-go.conclusion == 'success'
-        run: pnpm self-host:ci --go "${RUNNER_TEMP}/vexa-go" --esbuild-bootstrap "${RUNNER_TEMP}/vexa-esbuild-bootstrap" --require-native-bootstrap --report self-host-timings.md
+        run: >-
+          pnpm self-host:ci --go "${RUNNER_TEMP}/vexa-go"
+          --esbuild-bootstrap "${RUNNER_TEMP}/vexa-esbuild-bootstrap"
+          --typescript-6 "${RUNNER_TEMP}/typescript-baselines/node_modules/typescript-6/bin/tsc"
+          --typescript-7 "${RUNNER_TEMP}/typescript-baselines/node_modules/@typescript/typescript-linux-x64/lib/tsc"
+          --require-native-bootstrap --report self-host-timings.md
 
       - name: Upload compilation timings
         if: always()
