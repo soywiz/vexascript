@@ -667,7 +667,7 @@ export class Analysis {
 
   getDefinitionAt(line: number, character: number): AnalysisSymbolMatch | null {
     const at = this.getSymbolAt(line, character) ?? this.getOperatorSymbolAt(line, character);
-    if (!at) {
+    if (!at || at.symbol.node === this.program) {
       return null;
     }
 

@@ -151,12 +151,16 @@ func (r *Result) namespaceValue(receiver syntax.Node, name *syntax.Identifier) (
 	}
 	if scope, local := binding.declaredIn.namespaceMember(path + "." + name.Name); scope != nil {
 		if symbol := scope.names[local]; symbol != nil {
-			if symbol.Kind == "function" {
-				if member := functionDeclarationType(symbol); member.scope != nil {
-					return member, true
+			member := scope.queryValueType(local)
+			if function, ok := symbol.Declaration.(*syntax.Function); ok {
+				if callable := functionDeclarationType(symbol); callable.scope != nil {
+					member = callable
+				} else {
+					member = typeMember{name: "function", scope: scope, method: function}
 				}
 			}
-			return scope.queryValueType(local), true
+			member.declaration, member.declarationPath = symbol.Name, symbol.SourcePath()
+			return member, true
 		}
 		if scope.namespaces[local] != nil {
 			return typeMember{name: "object", scope: scope}, true

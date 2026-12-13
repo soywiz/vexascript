@@ -21,6 +21,20 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 		out.WriteString("const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);\n")
 	}
 
+	var globalCode, globalExports []string
+	if !graph.AssumeGlobals {
+		for _, module := range graph.GlobalModules {
+			code, names, err := moduleCode(module, options, true, true)
+			if err != nil {
+				return "", err
+			}
+			globalExports = append(globalExports, names...)
+			if code != "" {
+				globalCode = append(globalCode, code)
+			}
+		}
+	}
+
 	out.WriteString("const __vexaDependencyMaps = {\n")
 	for index, module := range graph.Modules {
 		if index > 0 {
@@ -36,12 +50,18 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 			out.WriteString(",\n")
 		}
 		entry := module == graph.Entry
-		code, names, err := moduleCode(module, options, entry)
+		code, names, err := moduleCode(module, options, entry, false)
 		if err != nil {
 			return "", err
 		}
 		if entry {
-			exported = names
+			exported = append(globalExports, names...)
+			if len(globalCode) > 0 {
+				if code != "" {
+					globalCode = append(globalCode, code)
+				}
+				code = strings.Join(globalCode, "\n")
+			}
 		}
 		writeModule(&out, module, displayFilename(root, module.Path), code)
 	}
@@ -133,7 +153,7 @@ func writeExports(out *strings.Builder, names []string) {
 	}
 }
 
-func moduleCode(module *modulegraph.Module, options Options, entry bool) (string, []string, error) {
+func moduleCode(module *modulegraph.Module, options Options, entry, global bool) (string, []string, error) {
 	if module.JavaScript != nil {
 		return module.JavaScript.Code, module.JavaScript.Exports, nil
 	}
@@ -185,9 +205,15 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 			}
 		}
 	}
+	destination := "exports."
+	if global {
+		destination = "globalThis."
+	}
 	for index, name := range implicit {
-		exported = append(exported, name)
-		body = append(body, "exports."+name+" = "+implicitValues[index]+";")
+		if !global {
+			exported = append(exported, name)
+		}
+		body = append(body, destination+name+" = "+implicitValues[index]+";")
 	}
 	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
 		body = append([]string{declaration}, body...)

@@ -25,6 +25,7 @@ var nodeBuiltins = func() map[string]bool {
 	return modules
 }()
 
-func isNodeBuiltin(specifier string) bool {
+// IsNodeBuiltin reports whether the runtime recognizes a Node built-in module name.
+func IsNodeBuiltin(specifier string) bool {
 	return nodeBuiltins[specifier]
 }

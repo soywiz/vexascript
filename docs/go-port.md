@@ -43,7 +43,7 @@ Shared CLI cases compare missing entrypoints, help for unknown topics, packed ru
 
 The CLI and editor recognize supported Node built-in module names in both implementations. Editor diagnostics use configured declarations when available. The shared transcript covers bare and prefixed runtime imports without typings and an unknown prefixed module.
 
-Shared asset navigation cases verify property types and key locations in JSON imports, documented string methods on text imports, and definitions of imported values referenced by `typeof` aliases. Bundle fixtures also import the same JSON file as a parsed object and as raw text through `?text`, in checked and transpile-only builds with local TypeScript and JavaScript dependencies.
+Shared asset navigation cases verify property types and key locations in JSON imports, documented string methods on text imports, and definitions of imported values referenced by `typeof` aliases. Both implementations resolve names from project `globalSymbols` files. Shared cases check the output of `build`, `bundle` and `run`, including the `assume` setting and navigation to a global declaration. Bundle fixtures also import the same JSON file as a parsed object and as raw text through `?text`, in checked and transpile-only builds with local TypeScript and JavaScript dependencies.
 
 Shared LSP requests compare JSX opening and attribute completions. They cover unfinished tags, local components and intrinsic elements from ambient declarations, prefix filtering, and attribute insertion snippets.
 
@@ -91,7 +91,7 @@ VEXA_GO=dist/vexa-go pnpm test
 pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --report /tmp/vexa-timings.md
 ```
 
-Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. An LSP initialization fixture compares the complete advertised capabilities.
+Add a portable test to `testFixtures/parity/cases.json` with source and expected output files. The sample suite reuses console fixtures from `samples/` for the Go entries listed in `testFixtures/parity/samples.json`. Cases that write files run in a fresh directory, and the test checks the contents of the resulting files. The runner normalizes compilation timing values and temporary paths. CLI fixtures use a single isolated build of the TypeScript distribution and compare its output with the native Go executable. An LSP initialization fixture compares the complete advertised capabilities.
 
 The shared lexer corpus contains 58 inputs with exact token streams or lexical errors. Each implementation runs the corpus through its own tokenizer, including TypeScript and JSX lexer options, comment ranges, Unicode escapes and template interpolation.
 

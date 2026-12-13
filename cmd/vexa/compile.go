@@ -313,7 +313,7 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	}
 	var warnings []analysis.Issue
 	hasErrors := false
-	for _, module := range graph.Modules {
+	for _, module := range graph.CompiledModules() {
 		if file := sources[module.Path]; check && file != nil {
 			file.analysis = module.Analysis
 			hasErrors = file.printErrors(stderr) || hasErrors

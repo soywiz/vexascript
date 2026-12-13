@@ -20,16 +20,16 @@ func (r *Result) TypeDeclaration(name string, offset int) (string, syntax.Node) 
 			}
 		}
 		if class := current.classDeclarations[name]; class != nil {
-			return current.filePath(), class
+			return current.declarationPath(class), class
 		}
 		if alias, exists := current.aliases[name]; exists && alias.definition != nil {
-			return alias.scope.filePath(), alias.definition
+			return alias.scope.declarationPath(alias.definition), alias.definition
 		}
 		if imported := current.importedType(name); imported.Declaration != nil {
 			return imported.SourcePath, imported.Declaration
 		}
 		if binding := current.names[name]; binding != nil && binding.Kind == "enum" {
-			return current.filePath(), binding.Declaration
+			return binding.SourcePath(), binding.Declaration
 		}
 	}
 	return "", nil

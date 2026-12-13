@@ -85,6 +85,7 @@ type projectOptions struct {
 	ImportMappings  any
 	Imports         any
 	CanonicalSyntax any
+	GlobalSymbols   any
 }
 
 func nearestOptions(root, filename string) (projectOptions, string) {

@@ -1,0 +1,3 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":{"uri":"file://@WORK@/runtime/Color.vx","range":{"start":{"line":0,"character":6},"end":{"line":0,"character":11}}}}
+{"id":3,"result":null}

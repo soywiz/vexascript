@@ -2476,13 +2476,9 @@ describe("cross-file navigation", () => {
   });
 
   it("resolves project global type definitions to their source file before DOM declarations", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Test {
-        var color: Col^^^or
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readParitySource("global-symbols/type-usage.input"));
     const runtimeFilePath = "/runtime/myengine-runtime.vx";
-    const runtimeDeclarations = parseSource('class Color(var value: string = "#ffffff")').ast?.body ?? [];
+    const runtimeDeclarations = parseSource(await readParitySource("global-symbols/Color.vx")).ast?.body ?? [];
     const domDeclarations = (await ensureDomProgram()).body;
     const globalDeclarationLocations = new Map(runtimeDeclarations.map((statement) => [
       statement,
@@ -3504,14 +3500,8 @@ describe("cross-file navigation", () => {
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
     const dtsPath = join(nodeTypesDir, "index.d.ts");
-    const source = 'console.log("hello")\n';
-    const dtsSource = dedent`
-      interface Console {
-        log(...data: any[]): void;
-      }
-
-      declare var console: Console;
-    `;
+    const source = await readParitySource("ambient-source-navigation/console.vx");
+    const dtsSource = await readParitySource("ambient-source-navigation/global/package/index.d.ts");
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
@@ -3689,9 +3679,9 @@ describe("cross-file navigation", () => {
     const consoleDtsPath = join(nodeTypesDir, "console.d.ts");
     const globalsDtsPath = join(nodeTypesDir, "globals.d.ts");
     const indexDtsPath = join(nodeTypesDir, "index.d.ts");
-    const source = 'console.log("hello")\n';
-    const domSource = await readFile(getDomDeclarationFilePath(), "utf8");
+    const source = await readParitySource("ambient-source-navigation/console.vx");
     const domDeclarations = (await ensureDomProgram()).body;
+    const domSource = await readFile(getDomDeclarationFilePath(), "utf8");
     const domDeclarationLocations = new Map(
       domDeclarations.map((statement) => [
         statement,
@@ -3711,26 +3701,17 @@ describe("cross-file navigation", () => {
     );
     await writeFile(
       consoleDtsPath,
-      dedent`
-        interface Console {
-          log(...data: any[]): void;
-        }
-      `,
+      await readParitySource("ambient-source-navigation/duplicate-global/package/console.d.ts"),
       "utf8"
     );
     await writeFile(
       globalsDtsPath,
-      dedent`
-        declare var console: Console;
-      `,
+      await readParitySource("ambient-source-navigation/duplicate-global/package/globals.d.ts"),
       "utf8"
     );
     await writeFile(
       indexDtsPath,
-      dedent`
-        /// <reference path="./console.d.ts" />
-        /// <reference path="./globals.d.ts" />
-      `,
+      await readParitySource("ambient-source-navigation/duplicate-global/package/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -4071,18 +4052,10 @@ describe("cross-file navigation", () => {
     });
 
     it("includes documentation when hovering directly imported ambient module functions", async () => {
-      const source = dedent`
-        import { readFile } from "node:fs/promises"
-        await readFile("hello")
-      `;
+      const source = await readParitySource("ambient-source-navigation/read-file.vx");
       const ambientModuleDeclarations = new Map<string, Statement[]>([
         ["node:fs/promises", parseAmbientModule(
-          `declare module "node:fs/promises" {
-            /**
-             * Reads the entire contents of a file.
-             */
-            export function readFile(path: string): Promise<string>;
-          }`,
+          await readParitySource("signature-help/ambient-named-docs/index.d.ts"),
           "node:fs/promises"
         )]
       ]);
@@ -4675,16 +4648,9 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-react-ambient-navigation-"));
       const reactTypesDir = join(root, "node_modules", "@types", "react");
       const mainPath = join(root, "main.vx");
-      const reactMarked = sourceWithCursor(dedent`
-        fun demo() {
-          var count by Rea^^^ct.useState<number>(0)
-        }
-      `);
-      const memberMarked = sourceWithCursor(dedent`
-        fun demo() {
-          var count by React.useSt^^^ate<number>(0)
-        }
-      `);
+      const fixture = await readParitySource("ambient-source-navigation/react/main.vx");
+      const reactMarked = sourceWithCursor(fixture.replace("React.useState", "Rea^^^ct.useState"));
+      const memberMarked = sourceWithCursor(fixture.replace("React.useState", "React.useSt^^^ate"));
 
       await mkdir(reactTypesDir, { recursive: true });
       await writeFile(
@@ -4697,17 +4663,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(reactTypesDir, "index.d.ts"),
-        dedent`
-          export as namespace React
-
-          declare namespace React {
-            function useState<S>(initialState: S): [S, (value: S) => void]
-          }
-
-          declare module "react" {
-            export = React
-          }
-        `,
+        await readParitySource("ambient-source-navigation/react/package/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, reactMarked.source, "utf8");

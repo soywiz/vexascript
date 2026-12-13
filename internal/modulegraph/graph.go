@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -46,7 +47,9 @@ type Dependency struct {
 type Graph struct {
 	Entry *Module
 	// Dependencies precede their importers. IDs are assigned on discovery.
-	Modules []*Module
+	Modules       []*Module
+	GlobalModules []*Module
+	AssumeGlobals bool
 }
 
 type ReadModule func(string) (*syntax.Program, error)
@@ -70,6 +73,24 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			programs[path] = program
 		}
 		return program, err
+	}
+	globalOptions := project.ResolveGlobalSymbols(root)
+	graph.AssumeGlobals = globalOptions.Assume
+	globalPrograms := newDeclarationSources()
+	for _, path := range globalOptions.SourceFiles() {
+		var program *syntax.Program
+		if graph.AssumeGlobals {
+			program = globalPrograms.program(path)
+		} else {
+			var err error
+			program, err = readProgram(path)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if program != nil {
+			graph.GlobalModules = append(graph.GlobalModules, &Module{Path: path, Program: program, Static: true})
+		}
 	}
 	staticModules, err := prepareStaticModules(entry, paths, readProgram)
 	if err != nil {
@@ -140,7 +161,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			seenSpecifiers[specifier] = true
 			dependency := Dependency{
 				Specifier:    specifier,
-				NodeExternal: options.NodeExternals && dependencyPath == "" && !isNodeBuiltin(specifier),
+				NodeExternal: options.NodeExternals && dependencyPath == "" && !IsNodeBuiltin(specifier),
 			}
 			if dependencyPath != "" {
 				if isAsset(specifier, dependencyPath) {
@@ -201,7 +222,7 @@ func prepareStaticModules(entry string, paths project.ImportPaths, read ReadModu
 				}
 				continue
 			}
-			if isNodeBuiltin(specifier) {
+			if IsNodeBuiltin(specifier) {
 				continue
 			}
 			target := filepath.FromSlash(source)
@@ -306,17 +327,42 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 	return module, nil
 }
 
+// CompiledModules returns the source modules that can produce code for a bundle.
+func (g *Graph) CompiledModules() []*Module {
+	if g.AssumeGlobals || len(g.GlobalModules) == 0 {
+		return g.Modules
+	}
+	return slices.Concat(g.GlobalModules, g.Modules)
+}
+
 func (g *Graph) Analyze(checkTypes bool) {
 	sources := newDeclarationSources()
+	globals := ambientDeclarations{origins: make(map[syntax.Node]string)}
+	globalModules := make(map[*Module]bool, len(g.GlobalModules))
+	for _, module := range g.GlobalModules {
+		sources.programs[sources.identity(module.Path)] = module.Program
+		globals.addGlobals(module.Path, module.Program.Body)
+		globalModules[module] = true
+	}
 	for _, module := range g.Modules {
 		if module.Program != nil {
 			sources.programs[sources.identity(module.Path)] = module.Program
 		}
 	}
-	for _, module := range g.Modules {
+	for _, module := range g.CompiledModules() {
 		if module.Program == nil {
 			continue
 		}
+		visibleGlobals := globals
+		if globalModules[module] {
+			visibleGlobals = ambientDeclarations{origins: make(map[syntax.Node]string)}
+			for _, other := range g.GlobalModules {
+				if other != module {
+					visibleGlobals.addGlobals(other.Path, other.Program.Body)
+				}
+			}
+		}
+		ambient := sources.projectAmbientTypes(module.Path).withGlobals(visibleGlobals)
 		sources.values[module.Program] = declarationValues{}
 		fromPath := make(map[string]*Module, len(module.Dependencies))
 		for _, dependency := range module.Dependencies {
@@ -355,7 +401,8 @@ func (g *Graph) Analyze(checkTypes bool) {
 		}
 		module.ImportedExtensions = extensions
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
-			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path), AmbientDeclarations: sources.projectAmbient(module.Path),
+			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
+			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins,
 			SkipTypeChecks: !checkTypes, DOMLibrary: checkTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
 		})
 		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}
@@ -370,7 +417,7 @@ func resolve(importer, specifier string, paths project.ImportPaths, nodeExternal
 	if target := mappedModulePath(specifier, paths); target != "" {
 		return target, nil
 	}
-	if isNodeBuiltin(specifier) {
+	if IsNodeBuiltin(specifier) {
 		return "", nil
 	}
 	asset := strings.HasSuffix(specifier, "?text")
@@ -457,7 +504,10 @@ func readAsset(path string, text bool) (Asset, error) {
 }
 
 func (g *Graph) Files() []string {
-	files := make([]string, 0, len(g.Modules))
+	files := make([]string, 0, len(g.Modules)+len(g.GlobalModules))
+	for _, module := range g.GlobalModules {
+		files = append(files, module.Path)
+	}
 	for _, module := range g.Modules {
 		files = append(files, strings.TrimSuffix(module.Path, "?text"))
 		for _, asset := range module.Assets {

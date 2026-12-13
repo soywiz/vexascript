@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["main.vx"],"sourcesContent":["val point = Vector3(1, 2, 3)\nconsole.log(sum(point), globalThis.Vector3 === Vector3)\n"],"names":[],"mappings":"AAAA;AACA"}

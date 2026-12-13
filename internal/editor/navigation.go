@@ -6,6 +6,7 @@ import (
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -89,6 +90,16 @@ func (d *Document) Hover(p Position) *Hover {
 	if current, ok := FilePath(d.URI); ok && binding.Kind == "field" {
 		if source := binding.SourcePath(); source != "" && source != current {
 			return d.expressionHover(p)
+		}
+	}
+	if imported, ok := binding.Declaration.(*syntax.Import); ok {
+		if signatures := d.Analysis.ImportedFunctionSignatures(id); len(signatures) > 0 {
+			selected := signatures[0]
+			label := "function " + binding.Name.Name + ": (" + strings.Join(selected.Parameters, ", ") + ") => " + selected.ReturnType
+			return markdownHover(label, readDocumentation(selected.Comments), LSPRange(id))
+		}
+		if binding.Type == "any" && modulegraph.IsNodeBuiltin(imported.Path()) {
+			return markdownHover("const "+binding.Name.Name+": any", "", LSPRange(id))
 		}
 	}
 	kind := binding.Kind

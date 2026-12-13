@@ -140,8 +140,8 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 		}
 		return w.operatorDefinition(doc, pos)
 	}
-	if _, method := binding.Declaration.(*syntax.Method); method && binding.SourcePath() != "" {
-		return &Location{URI(binding.SourcePath()), LSPRange(binding.Name)}
+	if source := binding.SourcePath(); source != "" {
+		return &Location{URI(source), LSPRange(binding.Name)}
 	}
 	return &Location{doc.URI, LSPRange(binding.Name)}
 }

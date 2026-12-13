@@ -97,6 +97,51 @@
   ]},
   {"name": "lsp-extension-member-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-extension-member-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "extension-member-navigation/operators.vx", "destination": "operators/other.vx"}, {"source": "extension-member-navigation/extension-base.vx", "destination": "extension/lib.vx"}]},
   {"name": "lsp-runtime-declaration-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-runtime-declaration-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "runtime-declaration-navigation/dom.tsconfig.json", "destination": "dom/tsconfig.json"}]},
+  {"name": "project-global-symbols-build", "args": ["build", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/build.expected", "timing": true, "files": {"out.js": "global-symbols/build.js.expected", "out.js.map": "global-symbols/build.js.map.expected"}, "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/main.vx", "destination": "src/main.vx"},
+    {"source": "global-symbols/emit.vexascript.json", "destination": "vexascript.json"},
+    {"source": "global-symbols/engine.vx", "destination": "runtime/engine.vx"}
+  ]},
+  {"name": "project-global-symbols-bundle", "args": ["bundle", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/bundle.expected", "files": {"out.js": "global-symbols/bundle.js.expected"}, "execute": {"file": "out.js", "expected": "global-symbols/run.expected"}, "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/main.vx", "destination": "src/main.vx"},
+    {"source": "global-symbols/emit.vexascript.json", "destination": "vexascript.json"},
+    {"source": "global-symbols/engine.vx", "destination": "runtime/engine.vx"}
+  ]},
+  {"name": "project-global-symbols-assume", "args": ["bundle", "src/main.vx", "-o", "out.js"], "expected": "global-symbols/assumed.expected", "files": {"out.js": "global-symbols/assumed.js.expected"}, "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/main.vx", "destination": "src/main.vx"},
+    {"source": "global-symbols/assume.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "project-global-symbols-run", "args": ["run", "src/main.vx"], "expected": "global-symbols/run.expected", "setup": [
+    {"source": "global-symbols/geometry.vx", "destination": "runtime/geometry.vx"},
+    {"source": "global-symbols/main.vx", "destination": "src/main.vx"},
+    {"source": "global-symbols/emit.vexascript.json", "destination": "vexascript.json"},
+    {"source": "global-symbols/engine.vx", "destination": "runtime/engine.vx"}
+  ]},
+  {"name": "lsp-project-global-symbols", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-project-global-symbols.input", "capabilities": ["diagnosticProvider"], "setup": [
+    {"source": "global-symbols/dom.vexascript.json", "destination": "vexascript.json"},
+    {"source": "global-symbols/Color.vx", "destination": "runtime/Color.vx"}
+  ]},
+  {"name": "lsp-ambient-source-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-ambient-source-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [
+    {"source": "signature-help/node-types.vexascript.json", "destination": "global/vexascript.json"},
+    {"source": "ambient-source-navigation/global/package/index.d.ts", "destination": "global/node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-source-navigation/global/package/package.json", "destination": "global/node_modules/@types/node/package.json"},
+    {"source": "ambient-source-navigation/dom-node.vexascript.json", "destination": "duplicate-global/vexascript.json"},
+    {"source": "ambient-source-navigation/duplicate-global/package/console.d.ts", "destination": "duplicate-global/node_modules/@types/node/console.d.ts"},
+    {"source": "ambient-source-navigation/duplicate-global/package/globals.d.ts", "destination": "duplicate-global/node_modules/@types/node/globals.d.ts"},
+    {"source": "ambient-source-navigation/duplicate-global/package/index.d.ts", "destination": "duplicate-global/node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-source-navigation/duplicate-global/package/package.json", "destination": "duplicate-global/node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "documented-import/vexascript.json"},
+    {"source": "signature-help/node-types.package.json", "destination": "documented-import/node_modules/@types/node/package.json"},
+    {"source": "signature-help/ambient-named-docs/index.d.ts", "destination": "documented-import/node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-source-navigation/unconfigured/package/index.d.ts", "destination": "unconfigured/node_modules/@types/node/index.d.ts"},
+    {"source": "ambient-source-navigation/unconfigured/package/package.json", "destination": "unconfigured/node_modules/@types/node/package.json"},
+    {"source": "ambient-source-navigation/react/package/index.d.ts", "destination": "react/node_modules/@types/react/index.d.ts"},
+    {"source": "ambient-source-navigation/react/package/package.json", "destination": "react/node_modules/@types/react/package.json"},
+    {"source": "ambient-source-navigation/react/vexascript.json", "destination": "react/vexascript.json"}
+  ]},
   {"name": "lsp-type-hovers", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-type-hovers.input", "capabilities": ["diagnosticProvider"], "setup": [
     {"source": "type-hovers/local-alias/main.vx", "destination": "local-alias/main.vx"},
     {"source": "type-hovers/imported-alias/main.vx", "destination": "imported-alias/main.vx"},

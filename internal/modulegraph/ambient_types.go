@@ -24,7 +24,7 @@ func (declarations ambientDeclarations) module(name string) *syntax.Program {
 	if program := declarations.modules[name]; program != nil {
 		return program
 	}
-	if isNodeBuiltin(name) {
+	if IsNodeBuiltin(name) {
 		if short, prefixed := strings.CutPrefix(name, "node:"); prefixed {
 			return declarations.modules[short]
 		}
@@ -191,9 +191,20 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 func (declarations *ambientDeclarations) addGlobals(file string, statements []syntax.Node) {
 	declarations.globals = append(declarations.globals, statements...)
 	for _, statement := range statements {
-		declarations.origins[statement] = file
-		if exported, ok := statement.(*syntax.Export); ok && exported.Declaration != nil {
-			declarations.origins[exported.Declaration] = file
+		declarations.recordOrigin(file, statement)
+	}
+}
+
+func (declarations *ambientDeclarations) recordOrigin(file string, statement syntax.Node) {
+	declarations.origins[statement] = file
+	switch statement := statement.(type) {
+	case *syntax.Export:
+		if statement.Declaration != nil {
+			declarations.recordOrigin(file, statement.Declaration)
+		}
+	case *syntax.Namespace:
+		for _, member := range statement.Body.Body {
+			declarations.recordOrigin(file, member)
 		}
 	}
 }

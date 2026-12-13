@@ -576,6 +576,15 @@ export async function loadGlobalSymbolDeclarations(paths: readonly string[], act
   return (await loadGlobalSymbolDeclarationFiles(paths, activeVfs)).flatMap((file) => file.declarations);
 }
 
+function ambientDeclarationsForGlobalFile(
+  file: Program | null,
+  ambient: readonly Statement[],
+  globals: readonly Statement[]
+): Statement[] {
+  const local = new Set(file?.body);
+  return [...ambient, ...globals.filter((declaration) => !local.has(declaration))];
+}
+
 function globalThisAssignments(ast: Program | null, filePath: string): string {
   const plan = collectImplicitVexaExportPlan(ast, filePath);
   return plan.commonJsLines
@@ -833,17 +842,16 @@ export async function bundleModuleGraph(
       if (source === null || !parsed) {
         continue;
       }
+      const globals = ambientDeclarationsForGlobalFile(parsed.ast, ambientDeclarations, globalDeclarations);
       const result = transpile(source, {
         compilationArtifacts: compileParsedSource(parsed, {
-          externalDeclarations: globalDeclarations,
-          ambientDeclarations: [...ambientDeclarations, ...globalDeclarations]
+          ambientDeclarations: globals
         }),
         sourceFilePath: filePath,
         target,
         emitSourceMap: false,
         parserOptions: parserOptionsForModulePath(filePath),
-        externalDeclarations: globalDeclarations,
-        ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
+        ambientDeclarations: globals,
         typeCheck: options.typeCheck ?? true,
         ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
         ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
@@ -1234,10 +1242,8 @@ export async function bundleModuleGraphAsModules(
       }
       const analysisStartedAt = monotonicNow();
       workCounts.analyzedModuleCount += 1;
-      const compilationArtifacts = compileParsedSource(parsed, {
-          externalDeclarations: globalDeclarations,
-          ambientDeclarations: [...ambientDeclarations, ...globalDeclarations]
-        });
+      const globals = ambientDeclarationsForGlobalFile(parsed.ast, ambientDeclarations, globalDeclarations);
+      const compilationArtifacts = compileParsedSource(parsed, { ambientDeclarations: globals });
       phaseTimings.analysis += monotonicNow() - analysisStartedAt;
       const emitStartedAt = monotonicNow();
       workCounts.emittedModuleCount += 1;
@@ -1248,8 +1254,7 @@ export async function bundleModuleGraphAsModules(
         emitSourceMap: false,
         moduleFormat,
         parserOptions: parserOptionsForModulePath(filePath),
-        externalDeclarations: globalDeclarations,
-        ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
+        ambientDeclarations: globals,
         typeCheck: options.typeCheck ?? true,
         ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
         ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),

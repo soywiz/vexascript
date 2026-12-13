@@ -59,6 +59,7 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
 	ambient := sources.projectAmbientTypes(path)
+	ambient = ambient.withGlobals(sources.projectGlobals(path))
 	return analysis.Options{
 		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
 		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
@@ -193,7 +194,7 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 		}
 		return
 	}
-	if isNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
+	if IsNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
 		return
 	}
 	entry, packageImport := declarationImportEntry(path, specifier, paths)

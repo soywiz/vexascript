@@ -39,7 +39,7 @@ func DiagnoseImports(path string, program *syntax.Program, openProgram func(stri
 				}
 				continue
 			}
-			if isNodeBuiltin(specifier) {
+			if IsNodeBuiltin(specifier) {
 				continue
 			}
 		}

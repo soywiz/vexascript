@@ -462,6 +462,19 @@ export async function resolveTypeDefinitionAcrossFiles(
     }
   }
 
+  if (preferredAmbientFilePath) {
+    const declaration = findAmbientTypeDeclaration(
+      context.session.ambientDeclarations ?? [],
+      typeName,
+      context.session.ambientDeclarationLocations,
+      preferredAmbientFilePath
+    );
+    const location = declaration && ambientDeclarationLocationForSymbol(context.session, declaration.name, typeName);
+    if (declaration && location && preferredAmbientDeclarationScore(location.filePath, preferredAmbientFilePath) < Number.POSITIVE_INFINITY) {
+      return { declaration, filePath: await preferVirtualRuntimeDeclarationFilePath(location.filePath, context) };
+    }
+  }
+
   const roots = effectiveSourceRoots(context.sourceRoots, currentFilePath);
   const resolved = await resolveTopLevelDeclarationAcrossFiles({
     ast: context.session.ast,

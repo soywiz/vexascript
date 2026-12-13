@@ -170,7 +170,7 @@ func (b Binding) CompletionParameterType() string {
 
 // SourcePath identifies the file where this binding was declared.
 func (b Binding) SourcePath() string {
-	return b.declaredIn.filePath()
+	return b.declaredIn.declarationPath(b.Declaration)
 }
 
 func (s *scope) filePath() string {
@@ -182,13 +182,27 @@ func (s *scope) filePath() string {
 	return ""
 }
 
-func (s *scope) ambientDeclarationScope(declaration syntax.Node) *scope {
+func (s *scope) declarationPath(declaration syntax.Node) string {
+	if origin := s.ambientOrigin(declaration); origin != "" {
+		return origin
+	}
+	return s.filePath()
+}
+
+func (s *scope) ambientOrigin(declaration syntax.Node) string {
 	for current := s; current != nil; current = current.parent {
 		if path := current.ambientOrigins[declaration]; path != "" {
-			origin := s.child()
-			origin.sourcePath = path
-			return origin
+			return path
 		}
+	}
+	return ""
+}
+
+func (s *scope) ambientDeclarationScope(declaration syntax.Node) *scope {
+	if path := s.ambientOrigin(declaration); path != "" {
+		origin := s.child()
+		origin.sourcePath = path
+		return origin
 	}
 	return s
 }

@@ -288,7 +288,7 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession) 
     externalDeclarationLocations,
     importedSymbols,
     invalidImportedBindings,
-    ambientDeclarations: [...globalDeclarations, ...ambientTypes.globalDeclarations, ...domDeclarations],
+    ambientDeclarations: [...globalDeclarations, ...domDeclarations, ...ambientTypes.globalDeclarations],
     ambientDeclarationLocations: new Map([
       ...globalDeclarationLocations,
       ...domDeclarationLocations,

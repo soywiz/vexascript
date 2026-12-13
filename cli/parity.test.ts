@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { assert, describe, it } from "../compiler/test/expect";
+import { afterAll, assert, describe, it } from "../compiler/test/expect";
 import { sourceWithCursor } from "../compiler/test/sourceWithCursor";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
 import { runtimeFixtures, runJavaScriptFixture } from "../compiler/test/runtimeFixtures";
+import { buildDistribution } from "../scripts/build";
 import { runCommandCapture } from "./io";
 import { stageParityFiles, type ParitySetupFile } from "./parityFiles";
 
@@ -39,6 +40,7 @@ interface Fixture {
 interface Command {
   executable: string;
   args: string[];
+  runtimeDeclarations?: string;
 }
 
 interface Output {
@@ -356,10 +358,10 @@ async function executeFixture(
   }
 }
 
-async function expectedText(path: string): Promise<string> {
+async function expectedText(path: string, runtimeDeclarations = resolve(root, "compiler", "runtime")): Promise<string> {
   return (await readFile(resolve(fixtures, path), "utf8"))
     .replace(/@VERSION@/g, COMPILER_VERSION)
-    .replace(/@RUNTIME_URI@/g, pathToFileURL(resolve(root, "compiler", "runtime")).href);
+    .replace(/@RUNTIME_URI@/g, pathToFileURL(runtimeDeclarations).href);
 }
 
 async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
@@ -368,7 +370,7 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
     await stageParityFiles(fixtures, cwd, fixture.setup ?? []);
     const input = fixture.input ? (await readFile(resolve(fixtures, fixture.input), "utf8"))
       .replace(/@ROOT_URI@/g, pathToFileURL(cwd).href) : "";
-    const expected = await expectedText(fixture.expected ?? (fixture.name + ".expected"));
+    const expected = await expectedText(fixture.expected ?? (fixture.name + ".expected"), command.runtimeDeclarations);
     const result = await execute(command, fixture, cwd, input);
     const exitCode = fixture.exitCode ?? 0;
     const stdout = result.stdout.split(cwd).join("@WORK@");
@@ -380,7 +382,11 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
     } else {
       const stableOutput = fixture.timing ? stdout.replace(/\b\d+(?:\.\d+)?ms\b/g, "@TIME@ms") : stdout;
       const expectedOutput = fixture.stdoutExpected ? await expectedText(fixture.stdoutExpected) : exitCode === 0 ? expected : "";
-      assert.equal(stableOutput, expectedOutput);
+      if (exitCode === 0 && fixture.args[0] === "ast" && expectedOutput.startsWith("{")) {
+        assert.deepEqual(JSON.parse(stableOutput), JSON.parse(expectedOutput));
+      } else {
+        assert.equal(stableOutput, expectedOutput);
+      }
     }
     const expectedError = fixture.stderrExpected ? await expectedText(fixture.stderrExpected) : exitCode === 0 ? "" : expected;
     assert.equal(result.stderr.split(cwd).join("@WORK@"), expectedError);
@@ -400,14 +406,20 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
 
 describe("shared CLI fixtures", async () => {
   const cases = JSON.parse(await readFile(resolve(fixtures, "cases.json"), "utf8")) as Fixture[];
+  const distribution = await mkdtemp(join(root, ".vexa-parity-cli-"));
+  afterAll(() => rm(distribution, { recursive: true, force: true }));
+  await buildDistribution({
+    entryPoint: resolve(root, "cli", "cli-bin.ts"),
+    viteEntryPoint: resolve(root, "cli", "vitePlugin.ts"),
+    viteTypesPath: resolve(root, "cli", "vitePlugin.public.d.ts"),
+    outputDir: distribution,
+    runtimeDir: resolve(root, "compiler", "runtime"),
+  });
   const backends = new Map<string, Command>([
     ["TypeScript", {
       executable: process.execPath,
-      args: [
-        "--import", resolve(root, "node_modules", "tsx", "dist", "loader.mjs"),
-        "--import", resolve(root, "scripts", "registerTextModuleLoader.cjs"),
-        resolve(root, "cli", "cli-bin.ts"),
-      ],
+      args: [join(distribution, "vexa.js")],
+      runtimeDeclarations: distribution,
     }],
   ]);
   if (process.env["VEXA_GO"]) {

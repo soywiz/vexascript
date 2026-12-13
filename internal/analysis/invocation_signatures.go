@@ -73,6 +73,14 @@ func (r *Result) importedInvocationSignatures(callee syntax.Node, caller *scope)
 	return signatures
 }
 
+// ImportedFunctionSignatures returns the ambient overloads visible at a named import or use.
+func (r *Result) ImportedFunctionSignatures(identifier *syntax.Identifier) []InvocationSignature {
+	if origin := r.lexicalScope(identifier.Range.Start.Offset); origin != nil {
+		return r.importedInvocationSignatures(identifier, origin)
+	}
+	return nil
+}
+
 // RuntimeConstructorSignature returns the declaration used for a standard constructor.
 func (r *Result) RuntimeConstructorSignature(callee syntax.Node) *InvocationSignature {
 	name, ok := callee.(*syntax.Identifier)
