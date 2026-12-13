@@ -1,0 +1,6 @@
+import { Kind, Value } from "./model"
+fun show(kind: Kind): string {
+  if (kind === Kind.Value) { return "value" }
+  return "other"
+}
+console.log(show(Kind.Value), show(new Value().kind), show(Kind.Other))

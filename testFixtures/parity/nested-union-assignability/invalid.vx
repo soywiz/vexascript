@@ -1,0 +1,4 @@
+type Modifier = "?" | "+?" | "-?"
+type InvalidModifier = Modifier | "other"
+fun describe(value: "?" | "+?" | "-?" | undefined): string { return value ?? "none" }
+fun describeModifier(value: InvalidModifier): string { return describe(value) }

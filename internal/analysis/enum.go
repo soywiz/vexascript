@@ -42,6 +42,32 @@ func (r *Result) analyzeEnum(declaration *syntax.Enum, scope *scope) {
 	}
 }
 
+func (s *scope) enumMemberOwner(qualified string) string {
+	separator := strings.LastIndexByte(qualified, '.')
+	if separator < 0 {
+		return ""
+	}
+	name, member := qualified[:separator], qualified[separator+1:]
+	var enumeration *syntax.Enum
+	if binding := s.lookup(name); binding != nil {
+		enumeration, _ = binding.Declaration.(*syntax.Enum)
+		if _, imported := binding.Declaration.(*syntax.Import); enumeration == nil && !imported {
+			return ""
+		}
+	}
+	for origin := s; enumeration == nil && origin != nil; origin = origin.parent {
+		enumeration, _ = origin.importedType(name).Declaration.(*syntax.Enum)
+	}
+	if enumeration != nil {
+		for _, entry := range enumeration.Members {
+			if entry.Name.Name == member {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
 func (r *Result) enumMemberType(receiver string, key *syntax.Identifier) string {
 	name, namespace := strings.CutPrefix(receiver, "enum:")
 	if declaration := r.Enums[name]; declaration != nil {

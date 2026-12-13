@@ -1,0 +1,2 @@
+fun describe(value: object): string { return typeof value }
+console.log(describe(1))

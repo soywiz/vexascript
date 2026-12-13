@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -309,7 +310,16 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	if to == "object" {
 		base, _ := typeReference(from)
 		class, _ := source.classType(base)
-		if class != nil || r.classes[base].Declaration != nil {
+		_, _, array := r.assignmentArrayType(from, source, false)
+		_, tuple := tupleElements(from)
+		_, _, callable := functionTypeParts(from)
+		_, record := recordTypeOf(typeMember{name: from, scope: source})
+		if class != nil || r.classes[base].Declaration != nil || array || tuple || callable || record {
+			return true
+		}
+		if parts := splitTypeList(from, '&'); len(parts) > 1 && slices.ContainsFunc(parts, func(part string) bool {
+			return r.expressionAssignableGuarded(nil, part, to, source, target, records)
+		}) {
 			return true
 		}
 	}

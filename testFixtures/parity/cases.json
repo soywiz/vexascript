@@ -1778,6 +1778,26 @@
     {"source": "optional-class-parameters/invalid.vx", "destination": "invalid.vx"},
     {"source": "optional-class-parameters/options.ts", "destination": "options.ts"}
   ]},
+  {"name": "nested-union-assignability-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "nested-union-assignability/bundle.expected", "files": {"checked.mjs": "nested-union-assignability/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nested-union-assignability/run.expected"}, "setup": [
+    {"source": "nested-union-assignability/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "nested-union-assignability-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "nested-union-assignability/invalid.expected", "setup": [
+    {"source": "nested-union-assignability/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "object-assignment-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "object-assignment/bundle.expected", "files": {"checked.mjs": "object-assignment/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "object-assignment/run.expected"}, "setup": [
+    {"source": "object-assignment/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "object-assignment-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "object-assignment/invalid.expected", "setup": [
+    {"source": "object-assignment/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "enum-member-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "enum-member-types/bundle.expected", "files": {"checked.mjs": "enum-member-types/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "enum-member-types/run.expected"}, "setup": [
+    {"source": "enum-member-types/main.vx", "destination": "main.vx"},
+    {"source": "enum-member-types/model.ts", "destination": "model.ts"}
+  ]},
+  {"name": "enum-member-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "enum-member-types/invalid.expected", "setup": [
+    {"source": "enum-member-types/invalid.vx", "destination": "invalid.vx"},
+    {"source": "enum-member-types/model.ts", "destination": "model.ts"}
+  ]},
   {"name": "runtime-inheritance-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "runtime-inheritance/bundle.expected", "files": {"checked.mjs": "runtime-inheritance/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "runtime-inheritance/run.expected"}, "setup": [
     {"source": "runtime-inheritance/main.vx", "destination": "main.vx"}
   ]},

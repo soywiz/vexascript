@@ -1,0 +1,5 @@
+type Modifier = "?" | "+?" | "-?"
+type OptionalModifier = Modifier | undefined
+fun describe(value: "?" | "+?" | "-?" | undefined): string { return value ?? "none" }
+fun describeModifier(value: OptionalModifier): string { return describe(value) }
+console.log(describeModifier("+?"), describeModifier(undefined))

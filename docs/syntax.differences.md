@@ -870,6 +870,10 @@ it, including compound guards such as
 
 Like TypeScript, VexaScript uses the left-hand guard when checking the right-hand side of a short-circuit comparison, including enum comparisons.
 
+The `object` type accepts records, tuples, arrays, class instances, and functions. A value of an intersection type such as `object & { label: string }` is also assignable to `object`.
+
+VexaScript uses the declaring enum type for a qualified member annotation. For example, an imported declaration with the type annotation `Direction.Up` is checked as `Direction`.
+
 A string-literal property check such as `"body" in value` also narrows unions as in TypeScript. `in` with a VexaScript range checks numeric membership instead.
 
 With a single guarded initialization, the checker can retain a non-nullish type after a fallback assignment in an `if` or a standalone `??=`. The checker uses the initialized type for the remaining statements in the same block, and carries it past the `if` when both paths establish a non-nullish value for the same binding. It follows the initialized local binding through shadowing.

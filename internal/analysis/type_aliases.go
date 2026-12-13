@@ -397,6 +397,11 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return (typeMember{scope: s, shape: shape}).resolvedName(seen)
 	}
 	base, args := typeReference(name)
+	if len(args) == 0 {
+		if owner := s.enumMemberOwner(base); owner != "" {
+			return owner
+		}
+	}
 	localAlias := false
 	for current := s; current != nil; current = current.parent {
 		alias, exists := current.aliasAt(base)

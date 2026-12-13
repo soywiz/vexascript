@@ -1441,6 +1441,8 @@ interface PairStore<K, V> extends Iterable<K> {
 
 VexaScript supports TypeScript-style `enum` and `const enum` declarations, including exported `export const enum` forms, with numeric auto-increment members, numeric initializers, and string initializers. Enum declarations create a named semantic type, enum member access is checked as a known member, and non-ambient enums emit JavaScript runtime enum objects. Ambient `declare enum` declarations participate in analysis but are omitted from emitted JavaScript.
 
+A qualified enum member annotation such as `Direction.Up` resolves to the declaring enum type `Direction`.
+
 Examples:
 
 ```vexa
@@ -2480,6 +2482,7 @@ try {
 - A value is assignable to an intersection if it satisfies every intersection member.
 - Tuple values are assignable to tuple targets with the same length and compatible element types, and tuple values are assignable to arrays when each tuple element is assignable to the array element type.
 - Function type annotations are checked structurally by parameter and return types.
+- The `object` type accepts records, arrays, tuples, class instances, and functions. An intersection can be assigned to `object` when a constituent type is assignable to `object`.
 - Object type literal annotations are checked structurally by their property names and types; optional properties include `undefined` in their semantic type.
 - Other assignability checks are strict by type identity in the current version.
 

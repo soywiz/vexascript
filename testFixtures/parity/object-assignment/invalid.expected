@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:22 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'value' of type 'object'
+2 console.log(describe(1))
+                       ~
+@WORK@/invalid.vx:2:22 - error MYL2000: Nested type mismatch: expression '1' is 'number' but expected 'object'
+2 console.log(describe(1))
+                       ~
+Compilation failed for @WORK@/invalid.vx

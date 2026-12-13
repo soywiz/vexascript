@@ -6425,20 +6425,12 @@ export class TypeChecker {
       return true;
     }
 
-    if (sourceType instanceof UnionType && targetType instanceof UnionType) {
-      return sourceType.types.every((sourceMember) =>
-        targetType.types.some((targetMember) => this.isTypeAssignable(sourceMember, targetMember))
-      );
+    if (sourceType instanceof UnionType) {
+      return sourceType.types.every((member) => this.isTypeAssignable(member, targetType));
     }
 
     if (targetType instanceof UnionType) {
-      const union = targetType as UnionType;
-      return union.types.some((member) => this.isTypeAssignable(sourceType, member));
-    }
-
-    if (sourceType instanceof UnionType) {
-      const union = sourceType as UnionType;
-      return union.types.every((member) => this.isTypeAssignable(member, targetType));
+      return targetType.types.some((member) => this.isTypeAssignable(sourceType, member));
     }
 
     if (targetType instanceof IntersectionType) {
@@ -6544,6 +6536,7 @@ export class TypeChecker {
         sourceType instanceof ObjectType ||
         sourceType instanceof NamedType ||
         sourceType instanceof ArrayType ||
+        sourceType instanceof TupleType ||
         sourceType instanceof FunctionType
       )
     ) {
@@ -19084,8 +19077,15 @@ export class TypeChecker {
   }
 
   private normalizeLooseNamedTypeReference(baseName: string): string {
-    if (!baseName.includes(".")) {
+    const separator = baseName.lastIndexOf(".");
+    if (separator < 0) {
       return baseName;
+    }
+    const enumName = baseName.slice(0, separator);
+    const enumeration = this.enumStatementsByName.get(enumName);
+    if (enumeration) {
+      const memberName = baseName.slice(separator + 1);
+      return this.enumMemberNamed(enumeration, memberName) ? enumName : baseName;
     }
     if (
       this.classStatementsByName.has(baseName)

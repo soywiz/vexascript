@@ -412,6 +412,10 @@ and short-circuit conditions. Match `int` with `"number"` and `long` with
 `"bigint"`, preserving the original subtype. Apply the left-hand guard to
 right-hand enum comparisons in `&&` and `||`.
 
+Accept records, arrays, tuples, instances, and functions as `object`. An intersection qualifies when a constituent qualifies.
+
+Resolve a qualified enum member annotation such as `Direction.Up` to the declaring enum type `Direction`.
+
 For `"key" in value`, narrow a union by the presence of the literal property. Keep optional properties possible in both branches.
 
 A single nullable local initialization with `if (!x) { x = fallback }` or `x ??= fallback` narrows `x` when `fallback` is non-nullish. Use the initialized type within the assigning block. Narrow after the `if` only when both paths establish a non-nullish value. A write to a shadowing binding does not narrow the outer binding.
