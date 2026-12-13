@@ -33,6 +33,7 @@ type Options struct {
 	Mappings    []Mapping
 	Bundle      func() (Bundle, error)
 	OnListening func(int)
+	OnBundle    func()
 }
 
 type Bundle struct {
@@ -91,12 +92,15 @@ func Listen(ctx context.Context, options Options) error {
 
 	versions := fileVersions(bundle.Files)
 	versions[options.Entry] = entryVersion
+	options.OnListening(listener.Addr().(*net.TCPAddr).Port)
+	if options.OnBundle != nil {
+		options.OnBundle()
+	}
 	go s.watch(ctx, versions)
 	go func() {
 		<-ctx.Done()
 		_ = server.Close()
 	}()
-	options.OnListening(listener.Addr().(*net.TCPAddr).Port)
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -146,6 +150,9 @@ func (s *session) watch(ctx context.Context, versions map[string]version) {
 				}
 			}
 
+			if s.options.OnBundle != nil {
+				s.options.OnBundle()
+			}
 			s.mu.Lock()
 			close(s.current.updated)
 			s.current = publication{code: bundle.Code, version: s.current.version + 1, updated: make(chan struct{})}

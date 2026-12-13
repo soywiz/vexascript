@@ -1,0 +1,19 @@
+{
+  "browser": {"executable": "serve-site/fake-browser", "output": "opened-url.txt"},
+  "requests": [
+    {"path": "/", "expected": "serve.expected", "contentType": "text/html; charset=utf-8"},
+    {"path": "/assets.txt", "expected": "serve-site/public/assets.txt"},
+    {"path": "/mapped/client.js", "expected": "serve-site/vendor/client.js", "contentType": "text/javascript; charset=utf-8"},
+    {"path": "/from-public/assets.txt", "expected": "serve-site/public/assets.txt"},
+    {"path": "/root.txt?cache=no", "expected": "serve-site/root.txt"},
+    {"path": "/not-found.txt", "expected": "serve-not-found.expected", "status": 404},
+    {"path": "/__vexa_bundle__.js", "expected": "serve-initial.bundle.expected"}
+  ],
+  "reload": {
+    "input": "serve-updated.input",
+    "destination": "serve-site/message.vx",
+    "requests": [
+      {"path": "/__vexa_bundle__.js", "expected": "serve-updated.bundle.expected"}
+    ]
+  }
+}

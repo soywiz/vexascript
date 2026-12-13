@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { copyFile, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assert, describe, it } from "../compiler/test/expect";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
@@ -143,53 +144,86 @@ async function exchangeLsp(
   return responses.join("\n") + "\n";
 }
 
-async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string): Promise<string> {
+interface HttpRequestFixture {
+  path: string;
+  expected: string;
+  contentType?: string;
+  status?: number;
+}
+
+interface HttpFixture {
+  browser?: { executable: string; output: string };
+  requests: HttpRequestFixture[];
+  reload?: { input: string; destination: string; requests: HttpRequestFixture[] };
+}
+
+async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string, fixture: HttpFixture): Promise<string> {
+  let output = "";
   const listening = new Promise<string>((resolvePromise, reject) => {
-    let output = "";
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       output += chunk;
       const port = /Serving at http:\/\/localhost:(\d+)/.exec(output)?.[1];
-      if (port) resolvePromise("http://127.0.0.1:" + port);
+      if (port) resolvePromise(port);
     });
     child.on("error", reject);
     child.on("close", () => reject(new Error("Server did not start\n" + output)));
   });
-  const base = await listening;
+  const port = await listening;
+  const base = "http://127.0.0.1:" + port;
   const signal = AbortSignal.timeout(10_000);
-  async function get(path: string): Promise<string> {
-    const response = await fetch(base + path, { signal });
-    assert.equal(response.status, 200);
-    return response.text();
-  }
-  const html = await get("/");
-  const asset = await get("/assets.txt");
-  assert.equal(asset, await expectedText("serve-site/public/assets.txt"));
-  assert.match(await get("/__vexa_bundle__.js"), /console\.log\("hello"\)/);
-  const eventStream = await fetch(base + "/__vexa_live_reload", { signal });
-  assert.match(eventStream.headers.get("content-type") ?? "", /^text\/event-stream/);
-  const reader = eventStream.body?.getReader();
-  assert.ok(reader);
-  const decoder = new TextDecoder();
-  let events = "";
-  try {
-    async function waitFor(event: string): Promise<void> {
-      while (!events.includes(event)) {
-        const { done, value } = await reader!.read();
-        assert.equal(done, false, "Server closed the live reload stream");
-        events += decoder.decode(value, { stream: true });
-      }
+  async function checkRequests(requests: readonly HttpRequestFixture[]): Promise<string> {
+    let html = "";
+    for (const request of requests) {
+      const response = await fetch(base + request.path, { signal });
+      assert.equal(response.status, request.status ?? 200);
+      assert.equal(response.headers.get("cache-control"), "no-cache");
+      if (request.contentType) assert.equal(response.headers.get("content-type"), request.contentType);
+      const content = await response.text();
+      assert.equal(content, await expectedText(request.expected));
+      if (request.path === "/") html = content;
     }
-    await waitFor("event: ready\ndata: 1\n\n");
-    const source = resolve(cwd, "serve-site", "message.vx");
-    const replacement = source + ".tmp";
-    await writeFile(replacement, await expectedText("serve-updated.input"));
-    await rename(replacement, source);
-    await waitFor("event: reload\ndata: 2\n\n");
-    assert.equal(events, await expectedText("serve-sse.expected"));
-    assert.match(await get("/__vexa_bundle__.js"), /console\.log\("updated"\)/);
-  } finally {
-    await reader.cancel();
+    return html;
   }
+  const html = await checkRequests(fixture.requests);
+  if (fixture.browser) {
+    const file = resolve(cwd, fixture.browser.output);
+    let opened = "";
+    while (!opened.trim()) {
+      opened = await readFile(file, "utf8").catch(() => "");
+      if (!opened.trim()) await delay(20, undefined, { signal });
+    }
+    assert.equal(opened, "http://localhost:" + port + "\n");
+  }
+  if (fixture.reload) {
+    const eventStream = await fetch(base + "/__vexa_live_reload", { signal });
+    assert.match(eventStream.headers.get("content-type") ?? "", /^text\/event-stream/);
+    const reader = eventStream.body?.getReader();
+    assert.ok(reader);
+    const decoder = new TextDecoder();
+    let events = "";
+    try {
+      async function waitFor(event: string): Promise<void> {
+        while (!events.includes(event)) {
+          const { done, value } = await reader!.read();
+          assert.equal(done, false, "Server closed the live reload stream");
+          events += decoder.decode(value, { stream: true });
+        }
+      }
+      await waitFor("event: ready\ndata: 1\n\n");
+      const source = resolve(cwd, fixture.reload.destination);
+      const replacement = source + ".tmp";
+      await writeFile(replacement, await expectedText(fixture.reload.input));
+      await rename(replacement, source);
+      await waitFor("event: reload\ndata: 2\n\n");
+      assert.equal(events, await expectedText("serve-sse.expected"));
+      await checkRequests(fixture.reload.requests);
+    } finally {
+      await reader.cancel();
+    }
+  }
+  const timings = output.split("\n").filter((line) =>
+    /^Bundled in [\d.]+ms \(parse [\d.]+ms, analysis [\d.]+ms, emit [\d.]+ms\)$/.test(line));
+  assert.equal(timings.length, fixture.reload ? 2 : 1);
   return html;
 }
 
@@ -198,6 +232,8 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
   if (fixture.prependPath) {
     env["PATH"] = [resolve(cwd, fixture.prependPath), env["PATH"]].filter(Boolean).join(delimiter);
   }
+  const http = fixture.protocol === "http" ? JSON.parse(input) as HttpFixture : undefined;
+  if (http?.browser) env["BROWSER"] = resolve(cwd, http.browser.executable);
   const child = spawn(command.executable, [...command.args, ...fixture.args], {
     cwd,
     env,
@@ -215,9 +251,9 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
     if (fixture.protocol === "lsp") {
       stdout = await exchangeLsp(child, input, fixture, cwd);
       child.stdout.resume();
-    } else if (fixture.protocol === "http") {
+    } else if (http) {
       child.stdin.end();
-      stdout = await exchangeHttp(child, cwd);
+      stdout = await exchangeHttp(child, cwd, http);
       child.kill();
       await exit;
       return { code: 0, stdout, stderr };

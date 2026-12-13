@@ -14,6 +14,8 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 
 The Go CLI can format programs supported by its parser, including nested template literals, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and forty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
+The shared development server fixtures check bundle timing logs, the explicit bundle path, static and mapped routes, browser launch, and live reload. They compare the served JavaScript before and after a file update and exercise serving with and without type checking.
+
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
 Shared LSP requests compare JSX opening and attribute completions. They cover unfinished tags, local components and intrinsic elements from ambient declarations, prefix filtering, and attribute insertion snippets.

@@ -1,0 +1,6 @@
+{
+  "requests": [
+    {"path": "/", "expected": "serve.expected", "contentType": "text/html; charset=utf-8"},
+    {"path": "/__vexa_bundle__.js", "expected": "serve-unchecked.bundle.expected"}
+  ]
+}

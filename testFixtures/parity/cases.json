@@ -170,7 +170,11 @@
     {"source": "test-runner/failure.test.vx", "destination": "failure.test.vx"},
     {"source": "test-runner/failure-reporter.input", "destination": "failure-reporter.mjs"}
   ], "exitCode": 1, "stdoutExpected": "test-runtime-failure.expected"},
-  {"name": "serve", "args": ["serve", "serve-site", "--port", "0"], "setup": ["serve-site"], "protocol": "http"},
+  {"name": "serve", "args": ["serve", "serve-site", "--bundle", "serve-site/main.vx", "--port", "0", "--open"], "setup": ["serve-site"], "protocol": "http", "input": "serve.input"},
+  {"name": "serve-transpile", "args": ["serve", "serve-site", "--bundle", "serve-site/invalid.vx", "--port", "0", "--no-type-check"], "setup": ["serve-site"],
+    "protocol": "http", "input": "serve-transpile.input", "expected": "serve.expected"},
+  {"name": "serve-rejects-types", "args": ["serve", "serve-site", "--bundle", "serve-site/invalid.vx", "--port", "0"], "setup": ["serve-site"],
+    "stdoutExpected": "serve-rejects-types.stdout.expected", "exitCode": 1},
   {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
   {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},
   {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},

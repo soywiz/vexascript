@@ -257,11 +257,15 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	return err
 }
 
-func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
-	return compileGraphWithOptions(input, check, modulegraph.Options{}, stderr)
+type graphTimings struct {
+	parse, analysis time.Duration
 }
 
-func compileGraphWithOptions(input string, check bool, options modulegraph.Options, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
+func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
+	return compileGraphWithOptions(input, check, modulegraph.Options{}, stderr, nil)
+}
+
+func compileGraphWithOptions(input string, check bool, options modulegraph.Options, stderr io.Writer, timings *graphTimings) (*modulegraph.Graph, []analysis.Issue, error) {
 	externalCheck := startTypeScriptCheck(input, check)
 	var parseDiagnostics bytes.Buffer
 	diagnostics := stderr
@@ -274,11 +278,22 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		if err != nil {
 			return nil, err
 		}
+		if timings != nil {
+			for _, phase := range file.phases {
+				if phase.name == "parse" {
+					timings.parse += phase.duration
+				}
+			}
+		}
 		sources[filename] = file
 		return file.program, nil
 	})
 	if err == nil {
+		start := time.Now()
 		graph.Analyze(check && externalCheck == nil)
+		if timings != nil {
+			timings.analysis = time.Since(start)
+		}
 	}
 	if externalCheck != nil {
 		if result := <-externalCheck; result.err != nil {
@@ -335,11 +350,15 @@ func writeCompiledFile(file *compiled, output string, options jsemit.Options, st
 	}
 	parts := make([]string, 0, 9)
 	for _, name := range []string{"source-load", "project-load", "declarations", "type-check", "parse", "analysis", "emit", "write", "total"} {
-		value := math.Round(float64(times[name])/float64(10*time.Microsecond)) / 100
+		value := roundedMilliseconds(times[name])
 		parts = append(parts, fmt.Sprintf("%s %gms", name, value))
 	}
 	_, err = fmt.Fprintf(stdout, "Compiled: %s -> %s (%s)\n", filepath.ToSlash(file.path), filepath.ToSlash(output), strings.Join(parts, ", "))
 	return err
+}
+
+func roundedMilliseconds(duration time.Duration) float64 {
+	return math.Round(float64(duration)/float64(10*time.Microsecond)) / 100
 }
 
 func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
@@ -361,7 +380,7 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	if err := ensureRuntimeDependencies(path, stdout, stderr); err != nil {
 		return err
 	}
-	graph, warnings, err := compileGraphWithOptions(path, true, modulegraph.Options{NodeExternals: !deno}, stderr)
+	graph, warnings, err := compileGraphWithOptions(path, true, modulegraph.Options{NodeExternals: !deno}, stderr, nil)
 	if err != nil {
 		return err
 	}

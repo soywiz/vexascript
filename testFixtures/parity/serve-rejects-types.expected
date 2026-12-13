@@ -1,0 +1,7 @@
+@WORK@/serve-site/invalid.vx:1:7 - error MYL2002: Type 'number' is not assignable to type 'string'
+1 const value: string = 42
+        ~~~~~
+@WORK@/serve-site/invalid.vx:1:23 - error MYL2000: Nested type mismatch: expression '42' is 'number' but expected 'string'
+1 const value: string = 42
+                        ~~
+Compilation failed for @WORK@/serve-site/invalid.vx
