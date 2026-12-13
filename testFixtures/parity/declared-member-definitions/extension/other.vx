@@ -1,0 +1,2 @@
+class TimeSpan(val ms: number)
+val number.seconds: TimeSpan => TimeSpan(this * 1000.0)

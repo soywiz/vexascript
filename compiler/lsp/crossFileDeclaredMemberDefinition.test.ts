@@ -1,6 +1,7 @@
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
-import dedent from "compiler/utils/dedent";
+import { readParitySource } from "../test/parityProtocol";
+import { sourceWithCursor } from "../test/sourceWithCursor";
 import type { Identifier } from "compiler/ast/ast";
 import { createAnalysisSession } from "./analysisSession";
 import { resolveDeclaredMemberDefinitionAcrossFiles } from "./crossFileDeclaredMemberDefinition";
@@ -42,8 +43,9 @@ describe("crossFileDeclaredMemberDefinition", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = "class MyPoint(const x: number, const y: number) { }\n";
-    const sourceB = "import { MyPoint } from \"./world\"\nfun demo() {\n  const point = new MyPoint()\n  point.x\n}\n";
+    const sourceA = await readParitySource("declared-member-definitions/primary/world.vx");
+    const cursor = sourceWithCursor(await readParitySource("declared-member-definitions/primary/hello.vx.input"));
+    const sourceB = cursor.source;
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -52,8 +54,8 @@ describe("crossFileDeclaredMemberDefinition", () => {
       root,
       filePath: fileB,
       source: sourceB,
-      line: 3,
-      character: 8
+      line: cursor.line,
+      character: cursor.character
     });
 
     expect(location).toEqual({
@@ -70,20 +72,9 @@ describe("crossFileDeclaredMemberDefinition", () => {
     const scenariosPath = join(root, "scenarios.vx");
     const mainPath = join(root, "main.vx");
 
-    const scenariosSource = dedent`
-      export type Scenario = {
-        label: string,
-        source: string,
-        showTree?: boolean
-      }
-    `;
-    const mainSource = dedent`
-      import { Scenario } from "./scenarios.vx"
-      function lex(source: string) {}
-      function summarizeScenario(scenario: Scenario): string {
-        const tokens = lex(scenario.source)
-      }
-    `;
+    const scenariosSource = await readParitySource("declared-member-definitions/record/scenarios.vx");
+    const cursor = sourceWithCursor(await readParitySource("declared-member-definitions/record/main.vx.input"));
+    const mainSource = cursor.source;
 
     await writeFile(scenariosPath, scenariosSource, "utf8");
     await writeFile(mainPath, mainSource, "utf8");
@@ -92,8 +83,8 @@ describe("crossFileDeclaredMemberDefinition", () => {
       root,
       filePath: mainPath,
       source: mainSource,
-      line: 3,
-      character: mainSource.split("\n")[3]!.indexOf(".source") + 2
+      line: cursor.line,
+      character: cursor.character
     });
 
     expect(location).toEqual({
@@ -109,23 +100,9 @@ describe("crossFileDeclaredMemberDefinition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-member-core-smart-cast-"));
     const astPath = join(root, "ast.vx");
     const mainPath = join(root, "optimizer.vx");
-    const astSource = dedent`
-      export class NumberExpr(val value: number) {
-        readonly kind = "number"
-      }
-      export class UnaryExpr(val operator: string, val operand: NumberExpr | UnaryExpr) {
-        readonly kind = "unary"
-      }
-    `;
-    const mainSource = dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-      export function foldConstants(expression: NumberExpr | UnaryExpr): NumberExpr | UnaryExpr {
-        if (expression is UnaryExpr) {
-          expression.operator
-        }
-        return expression
-      }
-    `;
+    const astSource = await readParitySource("declared-member-definitions/smart-cast/ast.vx");
+    const cursor = sourceWithCursor(await readParitySource("declared-member-definitions/smart-cast/optimizer.vx.input"));
+    const mainSource = cursor.source;
 
     await writeFile(astPath, astSource, "utf8");
     await writeFile(mainPath, mainSource, "utf8");
@@ -134,8 +111,8 @@ describe("crossFileDeclaredMemberDefinition", () => {
       root,
       filePath: mainPath,
       source: mainSource,
-      line: 3,
-      character: mainSource.split("\n")[3]!.indexOf(".operator") + 2
+      line: cursor.line,
+      character: cursor.character
     });
 
     expect(location).toEqual({
@@ -152,34 +129,21 @@ describe("crossFileDeclaredMemberDefinition", () => {
     const pkgDir = join(root, "node_modules", "shapes-pkg");
     const shapesDir = join(pkgDir, "shapes");
     await mkdir(shapesDir, { recursive: true });
-    await writeFile(
-      join(pkgDir, "package.json"),
-      JSON.stringify({ name: "shapes-pkg", types: "./index.d.ts", typings: "./index.d.ts" }),
-      "utf8"
-    );
-    await writeFile(join(pkgDir, "index.d.ts"), `export * from "./shapes";\n`, "utf8");
-    await writeFile(
-      join(shapesDir, "index.d.ts"),
-      `export declare class Box {\n  width: number;\n}\n`,
-      "utf8"
-    );
+    await writeFile(join(pkgDir, "package.json"), await readParitySource("declared-member-definitions/barrel/package/package.json"), "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("declared-member-definitions/barrel/package/index.d.ts"), "utf8");
+    await writeFile(join(shapesDir, "index.d.ts"), await readParitySource("declared-member-definitions/barrel/package/shapes/index.d.ts"), "utf8");
 
     const mainPath = join(root, "main.vx");
-    const mainSource = dedent`
-      import { Box } from "shapes-pkg"
-      fun demo() {
-        const box = new Box()
-        box.width
-      }
-    `;
+    const cursor = sourceWithCursor(await readParitySource("declared-member-definitions/barrel/main.vx.input"));
+    const mainSource = cursor.source;
     await writeFile(mainPath, mainSource, "utf8");
 
     const location = await resolveDeclaredMemberDefinitionFromSource({
       root,
       filePath: mainPath,
       source: mainSource,
-      line: 3,
-      character: mainSource.split("\n")[3]!.indexOf(".width") + 2
+      line: cursor.line,
+      character: cursor.character
     });
 
     // `width` is declared in shapes/index.d.ts, reached through the package's

@@ -26,11 +26,12 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 	switch callee := call.Callee.(type) {
 	case *syntax.Identifier:
 		name = callee
-		if signature.returnType == nil {
-			value := r.expressionType(callee, caller)
+		value := r.expressionType(callee, caller).comparisonType()
+		receiver, _ := splitReceiverFunctionType(value.name)
+		if receiver != "" || signature.returnType == nil {
 			if callable, known := callableValueSignature(value); known {
 				signature, origin = callable, value.scope
-				if receiver, _ := splitReceiverFunctionType(value.name); receiver != "" && len(signature.parameters) > 0 {
+				if receiver != "" && len(signature.parameters) > 0 {
 					signature.parameters[0].Name = &syntax.Identifier{Name: "this"}
 				}
 			}

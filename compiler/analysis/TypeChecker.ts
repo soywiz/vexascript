@@ -10558,7 +10558,11 @@ export class TypeChecker {
       ?? namedType(typeParameter.name.name);
   }
 
-  private constructorFunctionType(classStatement: ClassStatement, scope: Scope): FunctionType {
+  private constructorFunctionType(
+    classStatement: ClassStatement,
+    scope: Scope,
+    derived = new Set<ClassStatement>()
+  ): FunctionType {
     const typeParameterNames = typeParameterNameList(classStatement.typeParameters ?? []);
     return this.withTypeParametersResult<FunctionType>(typeParameterNames, (): FunctionType => {
       const constructorMember = classStatement.members.find(
@@ -10591,6 +10595,20 @@ export class TypeChecker {
             parameter.defaultValue !== undefined,
             false
           ));
+        }
+      }
+      if (!constructorMember && classStatement.primaryConstructorParameters === undefined &&
+          classStatement.extendsArguments === undefined && classStatement.extendsType && !derived.has(classStatement)) {
+        derived.add(classStatement);
+        const baseType = this.typeFromTypeNameLoose(classStatement.extendsType.name);
+        if (baseType instanceof NamedType) {
+          const base = this.classStatementsByName.get(baseType.name);
+          if (base && !derived.has(base)) {
+            const baseScope = this.bound.scopeByNode.get(base)?.parent ?? scope;
+            const baseConstructor = this.constructorFunctionType(base, baseScope, derived);
+            const inherited = this.substituteTypeParameters(baseConstructor, this.typeParameterSubstitutions(base.typeParameters, baseType));
+            if (inherited instanceof FunctionType) parameters.push(...inherited.parameters);
+          }
         }
       }
       return functionType(
@@ -11623,7 +11641,7 @@ export class TypeChecker {
       const hasKnownNamedType = this.knownNamedTypeExists(parsed.baseName)
         && this.isNameVisibleFromExternalDeclarations(parsed.baseName, node);
       if ((symbol && (symbol.kind === "class" || symbol.kind === "variable")) || hasKnownNamedType) {
-        if (captureResolution && node instanceof Identifier) {
+        if (captureResolution && node instanceof Identifier && !this.externalDeclarationNodes.has(node)) {
           if (symbol) {
             this.identifierResolutions.push(new IdentifierResolution(node as Identifier, symbol));
           }

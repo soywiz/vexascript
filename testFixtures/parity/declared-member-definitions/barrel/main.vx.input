@@ -1,0 +1,5 @@
+import { Box } from "shapes-pkg"
+fun demo() {
+  const box = new Box()
+  box.w^^^idth
+}

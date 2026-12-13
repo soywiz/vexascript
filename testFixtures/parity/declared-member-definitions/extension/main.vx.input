@@ -1,0 +1,2 @@
+import { TimeSpan, seconds } from "./other"
+const span = 1.s^^^econds

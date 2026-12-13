@@ -1,0 +1,9 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":21,"line":0},"start":{"character":20,"line":0}},"uri":"file://@WORK@/primary/world.vx"}}
+{"id":3,"result":{"range":{"end":{"character":8,"line":2},"start":{"character":2,"line":2}},"uri":"file://@WORK@/record/scenarios.vx"}}
+{"id":4,"result":{"range":{"end":{"character":35,"line":3},"start":{"character":27,"line":3}},"uri":"file://@WORK@/smart-cast/ast.vx"}}
+{"id":5,"result":{"range":{"end":{"character":7,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/barrel/node_modules/shapes-pkg/shapes/index.d.ts"}}
+{"id":6,"result":{"range":{"end":{"character":18,"line":1},"start":{"character":11,"line":1}},"uri":"file://@WORK@/extension/other.vx"}}
+{"id":7,"result":{"range":{"end":{"character":7,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/package-field/node_modules/demo-pkg/src/index.d.ts"}}
+{"id":8,"result":{"range":{"end":{"character":30,"line":0},"start":{"character":13,"line":0}},"uri":"file://@WORK@/module-object/node_modules/three-like/index.d.ts"}}
+{"id":9,"result":null}

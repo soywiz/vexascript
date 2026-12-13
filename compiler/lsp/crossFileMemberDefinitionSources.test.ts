@@ -1,5 +1,6 @@
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
-import dedent from "compiler/utils/dedent";
+import { readParitySource } from "../test/parityProtocol";
+import { sourceWithCursor } from "../test/sourceWithCursor";
 import { createAnalysisSession } from "./analysisSession";
 import { collectImportedTypeDeclarations } from "./importedDeclarations";
 import {
@@ -14,13 +15,9 @@ describe("crossFileMemberDefinitionSources", () => {
     const other = join(root, "other.vx");
     const main = join(root, "main.vx");
 
-    const otherSource = dedent`
-      class TimeSpan(val ms: number)
-      val number.seconds: TimeSpan => TimeSpan(this * 1000.0)
-    `;
-    const mainSource =
-      'import { TimeSpan, seconds } from "./other"\n' +
-      "const span = 1.seconds\n";
+    const otherSource = await readParitySource("declared-member-definitions/extension/other.vx");
+    const cursor = sourceWithCursor(await readParitySource("declared-member-definitions/extension/main.vx.input"));
+    const mainSource = cursor.source;
 
     await writeFile(other, otherSource, "utf8");
     await writeFile(main, mainSource, "utf8");
@@ -35,8 +32,8 @@ describe("crossFileMemberDefinitionSources", () => {
 
     const location = await resolveExtensionMemberDefinitionAcrossFiles({
       uri,
-      line: 1,
-      character: mainSource.split("\n")[1]!.indexOf(".seconds") + 2,
+      line: cursor.line,
+      character: cursor.character,
       session,
       sourceRoots: [root]
     }, "number", "seconds");
@@ -54,23 +51,11 @@ describe("crossFileMemberDefinitionSources", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-member-def-node-"));
     const pkgDir = join(root, "node_modules", "demo-pkg");
     const main = join(root, "main.vx");
-    const source = 'import { Box } from "demo-pkg"\n';
+    const source = await readParitySource("declared-member-definitions/package-field/bare-import.vx");
 
     await mkdir(join(pkgDir, "src"), { recursive: true });
-    await writeFile(
-      join(pkgDir, "package.json"),
-      JSON.stringify({ name: "demo-pkg", types: "src/index.d.ts" }),
-      "utf8"
-    );
-    await writeFile(
-      join(pkgDir, "src", "index.d.ts"),
-      dedent`
-        export interface Box {
-          value: string;
-        }
-      `,
-      "utf8"
-    );
+    await writeFile(join(pkgDir, "package.json"), await readParitySource("declared-member-definitions/package-field/package/package.json"), "utf8");
+    await writeFile(join(pkgDir, "src", "index.d.ts"), await readParitySource("declared-member-definitions/package-field/package/src/index.d.ts"), "utf8");
     await writeFile(main, source, "utf8");
 
     const location = await resolveNodeModulesMemberDefinition({
@@ -89,28 +74,18 @@ describe("crossFileMemberDefinitionSources", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-member-def-node-module-object-"));
     const pkgDir = join(root, "node_modules", "three-like");
     const main = join(root, "main.vx");
-    const source = 'import * as THREE from "three-like"\nval camera = new THREE.PerspectiveCamera()\n';
+    const cursor = sourceWithCursor(await readParitySource("declared-member-definitions/module-object/main.vx.input"));
+    const source = cursor.source;
 
     await mkdir(pkgDir, { recursive: true });
-    await writeFile(
-      join(pkgDir, "package.json"),
-      JSON.stringify({ name: "three-like", types: "index.d.ts" }),
-      "utf8"
-    );
-    await writeFile(
-      join(pkgDir, "index.d.ts"),
-      dedent`
-        export class PerspectiveCamera {
-        }
-      `,
-      "utf8"
-    );
+    await writeFile(join(pkgDir, "package.json"), await readParitySource("declared-member-definitions/module-object/package/package.json"), "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("declared-member-definitions/module-object/package/index.d.ts"), "utf8");
     await writeFile(main, source, "utf8");
 
     const location = await resolveNodeModulesModuleObjectMemberDefinition({
       uri: pathToFileURL(main).toString(),
-      line: 1,
-      character: source.split("\n")[1]!.indexOf("PerspectiveCamera") + 2,
+      line: cursor.line,
+      character: cursor.character,
       session: createAnalysisSession(source),
       sourceRoots: [root]
     }, "THREE", "PerspectiveCamera");

@@ -789,8 +789,14 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
 				r.Bindings[name].unresolvedType = true
 			}
-		} else if binding, ok := parameter.Name.(*syntax.ObjectBinding); ok && parameter.TypeAnnotation != nil {
-			r.refineObjectBinding(binding, typeMember{name: parameter.TypeAnnotation.Name, scope: local})
+		} else if parameter.TypeAnnotation != nil {
+			member := typeMember{name: parameter.TypeAnnotation.Name, scope: local}
+			switch binding := parameter.Name.(type) {
+			case *syntax.Identifier:
+				r.Bindings[binding].member = member
+			case *syntax.ObjectBinding:
+				r.refineObjectBinding(binding, member)
+			}
 		}
 	}
 	return local

@@ -1,0 +1,4 @@
+import { Child } from "./models"
+
+val missing = new Child()
+val invalid = new Child(24)

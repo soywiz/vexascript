@@ -203,6 +203,15 @@
     {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/package.json", "destination": "ambient-namespace-definition/node_modules/@types/node/package.json"},
     {"source": "navigation-corpus/projects/ambient-namespace-definition/tsconfig.json", "destination": "ambient-namespace-definition/tsconfig.json"}
   ]},
+  {"name": "lsp-declared-member-definitions", "args": ["lsp", "--stdio"], "input": "lsp-declared-member-definitions.input", "protocol": "lsp", "setup": [
+    {"source": "declared-member-definitions/primary/world.vx", "destination": "primary/world.vx"},
+    {"source": "declared-member-definitions/record/scenarios.vx", "destination": "record/scenarios.vx"},
+    {"source": "declared-member-definitions/smart-cast/ast.vx", "destination": "smart-cast/ast.vx"},
+    {"source": "declared-member-definitions/barrel/package", "destination": "barrel/node_modules/shapes-pkg"},
+    {"source": "declared-member-definitions/extension/other.vx", "destination": "extension/other.vx"},
+    {"source": "declared-member-definitions/package-field/package", "destination": "package-field/node_modules/demo-pkg"},
+    {"source": "declared-member-definitions/module-object/package", "destination": "module-object/node_modules/three-like"}
+  ]},
   {"name": "lsp-transitive-type-alias", "args": ["lsp", "--stdio"], "input": "lsp-transitive-type-alias.input", "protocol": "lsp", "setup": [
     {"source":"transitive-type-alias/main.vx","destination":"main.vx"},
     {"source":"transitive-type-alias/binder.ts","destination":"binder.ts"},
@@ -624,6 +633,12 @@
     {"source": "ambient-types/vexascript.json", "destination": "vexascript.json"},
     {"source": "ambient-types/declarations", "destination": "node_modules/@types/fixture-env"}
   ], "exitCode": 1},
+  {"name": "inherited-constructors-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inherited-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inherited-constructors-bundle.run.expected"}, "setup": [
+    {"source": "inherited-constructors", "destination": "."}
+  ]},
+  {"name": "inherited-constructors-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "inherited-constructors", "destination": "."}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},

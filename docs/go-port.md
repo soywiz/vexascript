@@ -222,3 +222,5 @@ Shared checked bundles verify lexical captures of later declarations in imported
 Shared fixtures check inherited fields through two local type re-exports, package namespace values merged with type aliases, and contextual callback types from generic callable interfaces. Both CLIs compare the emitted JavaScript and the invalid assignments from those declarations.
 
 Shared checks verify primitive `typeof` guards and preserve declaration types when a variable or parameter destructures an imported package type. The executable fixtures cover compound conditions and callbacks reached through renamed and nested bindings.
+
+Shared constructor fixtures verify default constructor forwarding through two subclasses of a generic TypeScript base. The member definition transcript checks seven workspace and package cases, including fields declared in an imported object alias, extension members, and declarations reached through an export-star barrel.

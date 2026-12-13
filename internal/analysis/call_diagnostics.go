@@ -262,9 +262,36 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 		r.checkCallConstraints(name, arguments, explicit, parameters, class.TypeParameters, origin, caller)
 		return
 	}
+	if !known {
+		parameters, origin, known = inheritedClassConstructor(class, origin)
+	}
 	if known {
 		r.validateCallArguments(arguments, arityLocation, parameters, origin, caller)
 	}
+}
+
+func inheritedClassConstructor(class *syntax.Class, origin *scope) ([]*syntax.Parameter, *scope, bool) {
+	seen := make(map[*syntax.Class]bool)
+	for class != nil && !seen[class] && class.ExtendsType != nil && class.ExtendsArguments == nil {
+		seen[class] = true
+		if slices.ContainsFunc(class.Members, func(member syntax.Node) bool {
+			method, ok := member.(*syntax.Method)
+			return ok && method.Name.Name == "constructor"
+		}) {
+			break
+		}
+		base, arguments := typeReference(class.ExtendsType.Name)
+		parent, parentScope := origin.classType(base)
+		if parent == nil {
+			break
+		}
+		origin = specializeClass(parent, parentScope, arguments, origin)
+		class = parent
+		if parameters, known := classConstructorParameters(class); known {
+			return parameters, origin, true
+		}
+	}
+	return nil, nil, false
 }
 
 func classConstructorParameters(class *syntax.Class) ([]*syntax.Parameter, bool) {
