@@ -119,6 +119,8 @@ Both compilers parse ambient `val` declarations and normalize array shorthand re
 
 Comma-separated variable declarations share the same AST and checked bundle output. Fixtures cover multiple exported variables, destructuring, loop initializers, delegated variables, and diagnostics for a later declaration in the list.
 
+Default parameter initializers can use earlier parameters. The shared checked bundles exercise functions and methods and compare diagnostics for an incompatible argument, an undefined name, and a reference to a later parameter.
+
 Optional parameters accept values typed as a compatible union with `undefined`. A shared fixture also checks parenthesized optional annotations in calls to methods declared later in the same class. Shared fixtures also cover class inheritance, passing mutable arrays to read-only parameters, boolean literal assertions and the diagnostic labels for incompatible optional arguments.
 
 Enum fixtures verify short-circuit checks of optional receiver values, wrapper formatting for statically imported TypeScript modules, computed indexing after a named import, initializer type checks, and diagnostics for missing members. An omitted initializer is checked against the previous member's numeric constant value.

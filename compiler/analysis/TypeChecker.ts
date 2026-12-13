@@ -1936,7 +1936,7 @@ export class TypeChecker {
           this.validateAsyncReturnTypeAnnotation(declaredReturnType, statement.returnType ?? statement.name);
         }
         const returnType = declaredReturnType ?? UNKNOWN_TYPE;
-        const fnType = this.buildFunctionType(statement.parameters, returnType, scope, statement.typeParameters ?? [], statement.returnType?.name);
+        const fnType = this.buildFunctionType(statement.parameters, returnType, functionScope, statement.typeParameters ?? [], statement.returnType?.name);
         const existingSymbolType = scope.symbols.get(statement.name.name)?.type;
         if ((statement.missingBody !== true || statement.declared === true) && !(existingSymbolType instanceof UnionType)) {
           this.updateSymbolType(scope, statement.name.name, fnType);
@@ -1979,7 +1979,7 @@ export class TypeChecker {
           const resolvedFunctionType = this.buildFunctionType(
             statement.parameters,
             resolvedReturnType,
-            scope,
+            functionScope,
             statement.typeParameters ?? [],
             statement.returnType?.name
           );
@@ -2264,6 +2264,7 @@ export class TypeChecker {
             if (methodIsAsyncLike) {
               this.validateAsyncReturnTypeAnnotation(declaredMethodReturnType, method.returnType ?? method.name);
             }
+            const methodScope = this.scopeFor(method, classScope);
             const methodSymbolType = (returnType: AnalysisType): AnalysisType => {
               if (method.accessorKind === "get" || method.getterShorthand === true) {
                 return returnType;
@@ -2274,7 +2275,7 @@ export class TypeChecker {
               return this.buildFunctionType(
                 method.parameters,
                 returnType,
-                classScope,
+                methodScope,
                 method.typeParameters ?? [],
                 method.returnType?.name
               );
@@ -2292,7 +2293,6 @@ export class TypeChecker {
               this.invalidateNamedTypeMembers(statement);
             }
 
-            const methodScope = this.scopeFor(method, classScope);
             for (const parameter of method.parameters) {
               if (parameter.thisParameter === true) {
                 continue;
@@ -2736,8 +2736,9 @@ export class TypeChecker {
         if (isUnknownType(elementType)) {
           continue;
         }
-        const declarationScope = this.bound.scopeByNode.get(statement)?.parent;
-        if (!declarationScope) {
+        const functionScope = this.bound.scopeByNode.get(statement);
+        const declarationScope = functionScope?.parent;
+        if (!functionScope || !declarationScope) {
           continue;
         }
         const returnType = namedType(
@@ -2750,7 +2751,7 @@ export class TypeChecker {
           this.buildFunctionType(
             statement.parameters,
             returnType,
-            declarationScope,
+            functionScope,
             statement.typeParameters ?? [],
             statement.returnType?.name
           )

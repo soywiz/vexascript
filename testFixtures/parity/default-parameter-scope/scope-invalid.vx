@@ -1,0 +1,2 @@
+fun tooEarly(first = later, later: string = "late"): string => first
+fun missing(first = absent): string => first

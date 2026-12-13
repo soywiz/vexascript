@@ -732,6 +732,15 @@
   {"name": "array-spread-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source": "array-spread-types", "destination": "."}
   ]},
+  {"name": "default-parameter-scope-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "default-parameter-scope-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "default-parameter-scope-bundle.run.expected"}, "setup": [
+    {"source": "default-parameter-scope", "destination": "."}
+  ]},
+  {"name": "default-parameter-scope-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "default-parameter-scope", "destination": "."}
+  ]},
+  {"name": "default-parameter-scope-scope-invalid", "args": ["bundle", "scope-invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "default-parameter-scope", "destination": "."}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},
