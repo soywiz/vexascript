@@ -11681,7 +11681,7 @@ export class TypeChecker {
     sourceType: AnalysisType,
     targetType: AnalysisType,
     node: Node,
-    expressionForContext?: Expr
+    expressionForContext?: Node
   ): void {
     this.issues.push({
       message: `Type '${typeToString(sourceType)}' is not assignable to type '${typeToString(targetType)}'`,
@@ -11696,7 +11696,7 @@ export class TypeChecker {
   private reportNestedMismatchContext(
     sourceType: AnalysisType,
     targetType: AnalysisType,
-    expression: Expr
+    expression: Node
   ): void {
     const snippet = expressionSnippet(expression);
     if (!snippet) {
@@ -15333,9 +15333,9 @@ export class TypeChecker {
         return true;
       }
       const normalized = this.normalizeLooseNamedType(type);
-      return normalized !== type
-        ? this.typeAllowsAdditionalObjectProperties(normalized)
-        : false;
+      if (normalized !== type) return this.typeAllowsAdditionalObjectProperties(normalized);
+      const members = this.resolveNamedTypeMembers(type);
+      return members?.has("[string]") === true;
     }
     if (type instanceof IntersectionType || type instanceof UnionType) {
       return type.types.some((member) => this.typeAllowsAdditionalObjectProperties(member));

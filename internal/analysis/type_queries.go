@@ -333,8 +333,12 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if shape, mapped := member.scope.mappedShape(member.name, seen); mapped {
 		return shape.at(index)
 	}
-	if record, known := recordTypeOf(member); known && record.open {
-		if _, err := strconv.Unquote(index); index == "string" || err == nil {
+	if record, known := recordTypeOf(member); known {
+		if record.open {
+			if _, err := strconv.Unquote(index); index == "string" || err == nil {
+				return record.value, true
+			}
+		} else if slices.Contains(record.keys, propertyKey(index)) {
 			return record.value, true
 		}
 	}

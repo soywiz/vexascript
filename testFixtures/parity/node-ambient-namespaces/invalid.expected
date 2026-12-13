@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:18 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'data' of type 'string'
+3   response.write(7)
+                   ~
+@WORK@/invalid.vx:3:18 - error MYL2000: Nested type mismatch: expression '7' is 'number' but expected 'string'
+3   response.write(7)
+                   ~
+Compilation failed for @WORK@/invalid.vx

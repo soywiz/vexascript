@@ -1,5 +1,5 @@
 import { Identifier, nodeKindName } from "compiler/ast/ast";
-import type { Expr } from "compiler/ast/ast";
+import type { Node } from "compiler/ast/ast";
 import { type AnalysisType, FunctionType, BuiltinType, LiteralType } from "./types";
 import { typeToString } from "./types";
 
@@ -30,11 +30,11 @@ export function boxedInterfaceNameForBuiltin(name: string): string | null {
 }
 
 /**
- * Produces a short snippet label for an expression node, suitable for
+ * Produces a short snippet from a syntax node for
  * inline diagnostic context. Returns null for simple identifiers (already
  * visible in the surrounding message).
  */
-export function expressionSnippet(expression: Expr): string | null {
+export function expressionSnippet(expression: Node): string | null {
   if (expression instanceof Identifier) {
     return null;
   }

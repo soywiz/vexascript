@@ -1677,6 +1677,28 @@ function ambientModuleCandidates(
   return candidates;
 }
 
+// Declaration modules can refer to types through imports inside the module body.
+function* ambientDeclarationDependencies(
+  moduleNames: readonly string[],
+  modules: ReadonlyMap<string, Statement[]> | undefined
+): Iterable<Statement> {
+  const pending = [...moduleNames];
+  const visited = new Set<string>();
+  while (pending.length > 0) {
+    const name = pending.pop()!;
+    if (visited.has(name)) continue;
+    visited.add(name);
+    for (const declarations of ambientModuleCandidates(name, modules)) {
+      for (const declaration of declarations) {
+        yield declaration;
+        if (declaration instanceof ImportStatement) {
+          pending.push(declaration.from.value);
+        }
+      }
+    }
+  }
+}
+
 function resolveAmbientTypeReference(
   moduleName: string,
   typeName: string,
@@ -3479,7 +3501,7 @@ async function collectAllImportedDeclarationsUncached(
       character: declaration.firstToken?.range.start.column ?? 0
     });
   };
-  const seen = new Set<ImportableDeclaration>();
+  const seen = new Set<Statement>();
   const resolvingFilePaths = new Set(context.resolvingFilePaths ?? []);
   resolvingFilePaths.add(currentFilePath);
 
@@ -3782,11 +3804,21 @@ async function collectAllImportedDeclarationsUncached(
           }
           continue;
         }
-        for (const declarations of ambientModules) {
-          for (const targetStatement of declarations) {
-            if (!seen.has(targetStatement as ImportableDeclaration)) {
-              seen.add(targetStatement as ImportableDeclaration);
-              addExternalDeclaration(targetStatement);
+        const declarations = isNodeBuiltin(importPath)
+          ? ambientDeclarationDependencies([importPath], context.ambientModuleDeclarations)
+          : ambientModules.flat();
+        for (const targetStatement of declarations) {
+          if (!seen.has(targetStatement)) {
+            seen.add(targetStatement);
+            addExternalDeclaration(targetStatement);
+          }
+        }
+        if (isNodeBuiltin(importPath)) {
+          for (const declaration of context.ambientGlobalDeclarations ?? []) {
+            if (declaration instanceof NamespaceStatement && declaration.names?.[0]?.name === "NodeJS" &&
+              !seen.has(declaration)) {
+              seen.add(declaration);
+              addExternalDeclaration(declaration);
             }
           }
         }

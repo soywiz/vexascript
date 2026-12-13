@@ -1,0 +1,4 @@
+@WORK@/invalid-local.vx:10:20 - error MYL2008: Argument 1 of type '"add" | "multiply" | "end"' is not assignable to parameter 'value' of type '"add" | "multiply"'
+10   return calculate(current)
+                      ~~~~~~~
+Compilation failed for @WORK@/invalid-local.vx

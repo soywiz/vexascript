@@ -277,6 +277,9 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			},
 		}
 	}
+	if found.node == nil && found.namespaceBody != nil {
+		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
+	}
 	if namespace, ok := found.node.(*syntax.Namespace); ok {
 		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})
 	}

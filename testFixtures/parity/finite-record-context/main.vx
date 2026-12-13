@@ -1,0 +1,4 @@
+type Operator = "add" | "multiply"
+type Rule = { assoc: "left" | "right" }
+val rules: Record<Operator, Rule> = { add: { assoc: "left" }, multiply: { assoc: "right" } }
+console.log(rules.add.assoc, rules.multiply.assoc)

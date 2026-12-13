@@ -392,12 +392,15 @@ func (r *Result) narrowLiteralReference(expression syntax.Node, target *scope, k
 	if reference.binding == nil {
 		return
 	}
-	prior := target.narrowedType(reference).name
-	if prior == "" {
-		prior = r.Types[expression]
+	prior := target.narrowedType(reference)
+	if prior.name == "" {
+		prior = r.expressionType(expression, target)
+	}
+	if prior.scope == nil {
+		prior.scope = reference.binding.declaredIn
 	}
 	var selected []string
-	for _, branch := range splitTypeList(prior, '|') {
+	for _, branch := range splitTypeList(prior.resolvedName(make(map[aliasReference]bool)), '|') {
 		if _, literal := literalPrimitive(branch); !literal {
 			return
 		}

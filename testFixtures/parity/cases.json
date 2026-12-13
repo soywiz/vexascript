@@ -125,6 +125,18 @@
     {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
     {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
   ]},
+  {"name": "node-ambient-namespaces-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "node-ambient-namespaces/bundle.expected", "files": {"checked.mjs": "node-ambient-namespaces/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "node-ambient-namespaces/run.expected"}, "setup": [
+    {"source": "node-ambient-namespaces/main.vx", "destination": "main.vx"},
+    {"source": "node-ambient-namespaces/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "node-ambient-namespaces-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "node-ambient-namespaces/invalid.expected", "setup": [
+    {"source": "node-ambient-namespaces/invalid.vx", "destination": "invalid.vx"},
+    {"source": "node-ambient-namespaces/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
   {"name": "node-ambient-inherited-members", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "node-ambient-inheritance/bundle.expected", "files": {"checked.mjs": "node-ambient-inheritance/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "node-ambient-inheritance/run.expected"}, "setup": [
     {"source": "node-ambient-inheritance/main.vx", "destination": "main.vx"},
     {"source": "node-ambient-inheritance/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
@@ -1795,6 +1807,20 @@
   ]},
   {"name": "mutable-compounds-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "mutable-compounds/invalid.expected", "setup": [
     {"source": "mutable-compounds/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "literal-alias-flow-bundle", "args": ["bundle", "main-local.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "literal-alias-flow/bundle.expected", "files": {"checked.mjs": "literal-alias-flow/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "literal-alias-flow/run.expected"}, "setup": [
+    {"source": "literal-alias-flow/main-local.vx", "destination": "main-local.vx"},
+    {"source": "literal-alias-flow/lexer.ts", "destination": "lexer.ts"}
+  ]},
+  {"name": "literal-alias-flow-invalid", "args": ["bundle", "invalid-local.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "literal-alias-flow/invalid.expected", "setup": [
+    {"source": "literal-alias-flow/invalid-local.vx", "destination": "invalid-local.vx"},
+    {"source": "literal-alias-flow/lexer.ts", "destination": "lexer.ts"}
+  ]},
+  {"name": "finite-record-context-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "finite-record-context/bundle.expected", "files": {"checked.mjs": "finite-record-context/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "finite-record-context/run.expected"}, "setup": [
+    {"source": "finite-record-context/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
+    {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
   {"name": "private-module-interfaces-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "private-module-interfaces/bundle.expected", "files": {"checked.mjs": "private-module-interfaces/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "private-module-interfaces/run.expected"}, "setup": [
     {"source": "private-module-interfaces/main.vx", "destination": "main.vx"},

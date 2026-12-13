@@ -1295,7 +1295,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		if node.Optional || optionalReceiver(node.Object) && nullishUnion(of) {
 			valueType = r.optionalExpressionType(node, valueType)
 		}
-		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" {
+		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" && node != r.pureWriteTarget {
 			valueType = narrowed.name
 			if narrowed.scope != nil {
 				r.typeMembers[node] = narrowed
