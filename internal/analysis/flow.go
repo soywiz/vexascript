@@ -342,7 +342,7 @@ func (r *Result) narrowReference(expression syntax.Node, target *scope, keep fun
 func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, target *scope, truthy bool) {
 	reference := r.flowReference(left)
 	constructor := target.lookup(class.Name)
-	if reference.binding == nil || constructor == nil || constructor.Kind != "class" {
+	if reference.binding == nil || primitiveType(class.Name) == "" && (constructor == nil || constructor.Kind != "class") {
 		return
 	}
 	checked := class.Name
@@ -350,7 +350,9 @@ func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, targ
 		return r.expressionAssignable(nil, source, destination) || classAssignable(source, target, destination, target)
 	}
 	if !truthy {
-		r.narrowReference(left, target, func(member string) bool { return !assignableClass(member, checked) })
+		r.narrowReference(left, target, func(member string) bool {
+			return member == "any" || member == "unknown" || !assignableClass(member, checked)
+		})
 		return
 	}
 	prior := target.narrowedType(reference).name

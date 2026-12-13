@@ -1,0 +1,7 @@
+declare class Response {
+  arrayBuffer(): Promise<ArrayBuffer>
+}
+declare fun fetch(url: string): Promise<Response>
+sync fun demo() {
+  fetch("https://hello.world/demo.txt").^^^
+}

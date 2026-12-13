@@ -228,14 +228,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes in-scope variables and parameters inside function body", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      let top = 1
-      fun demo(a, b: int) {
-        let inner = a
-        ^^^return inner
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("visible-parameters"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(ast, line, character);
     const labels = items.map((item) => item.label);
@@ -253,15 +246,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("shows narrowed types for in-scope symbols inside smart-cast branches", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(value: any) {
-        if (value is string) {
-          value.charCodeAt(0)
-          val^^^
-        }
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("narrowed-branch"));
     const ast = parseFile(tokenizeReader(source));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(ast, line, character, session.analysis, [], { text: source });
@@ -271,15 +256,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("shows narrowed types for incomplete symbols inside subject match arms", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun classify(value: any): string {
-        return match (value) {
-          string -> va^^^
-          else -> "unknown"
-        }
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("narrowed-match-arm"));
     const ast = parseFile(tokenizeReader(source));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(ast, line, character, session.analysis, [], { text: source });
@@ -289,12 +266,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers contextually typed Promise executor parameters", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      let promise = new Promise((resolve, reject) => {
-        ^^^resolve(1)
-      })
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("promise-executor"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(ast, line, character);
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -318,11 +290,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not suggest existing symbols while typing an incomplete function declaration name", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number)
-
-      fun poin^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("incomplete-function-name"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -414,11 +382,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("suggests named arguments for new expressions", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number)
-      val p = new Point(^^^)
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("named-constructor-arguments"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(ast, line, character);
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -428,14 +392,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("suggests named arguments for a base constructor in an extends clause", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class GameObject {
-        constructor(scene: string, name: string) {
-        }
-      }
-      class BlockEnemy extends GameObject(^^^) {
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("named-base-arguments"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1263,11 +1220,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties inside template interpolation", async () => {
-    const source = dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`\${m}\`
-      }
-      `;
+    const { source } = sourceWithCursor(await readMemberCompletionFixture("template-expression"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, 1, 20, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1277,11 +1230,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties inside shorthand template interpolation", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`$m^^^\`
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("short-template-expression"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1291,11 +1240,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties after the shorthand interpolation marker", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`$^^^\`
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("short-template-empty"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1305,11 +1250,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties inside empty template interpolation", async () => {
-    const source = dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`\${}\`
-      }
-      `;
+    const { source } = sourceWithCursor(await readMemberCompletionFixture("template-empty"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, 1, 18, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1838,9 +1779,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Array<T> members after chained trailing-lambda calls", async () => {
-    const { source, line, character } = sourceWithCursor(
-      'val res = [1, 2, 3, 4, 5, 6].map { it * 2 }.filter { it % 3 == 0 }.map { "value" }.ma^^^'
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("chained-array-callbacks"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1871,16 +1810,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers members after a bare dot on an auto-awaited call receiver inside a sync function", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare class Response {
-        arrayBuffer(): Promise<ArrayBuffer>
-      }
-      declare fun fetch(url: string): Promise<Response>
-      sync fun demo() {
-        fetch("https://hello.world/demo.txt").^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("auto-awaited-response"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2579,10 +2509,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("keeps DOM property completions as plain text", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("dom-element"));
     const ambientDeclarations = (await ensureDomProgram()).body;
     const session = createAnalysisSession(source, { ambientDeclarations: ambientDeclarations });
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {

@@ -179,6 +179,12 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		}
 		return
 	}
+	if _, expected, callable := functionTypeParts(pattern); callable {
+		if _, actual, known := functionTypeParts(value.name); known && actual != "any" && actual != "unknown" {
+			inferCallArgument(expected, typeMember{name: actual, scope: value.scope}, arguments)
+		}
+		return
+	}
 	if element, _, array := arrayType(pattern); array {
 		if actual, _, array := arrayType(value.name); array {
 			inferCallArgument(element, typeMember{name: actual, scope: value.scope}, arguments)
@@ -293,6 +299,9 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 				signature.receiver = r.expressionType(node.Object, s)
 				return signature, member.scope
 			}
+			if signature, origin := r.runtimeArraySignature(node, name, s); origin != nil {
+				return signature, origin
+			}
 		}
 	}
 	if binding := r.Bindings[name]; binding != nil {
@@ -351,4 +360,36 @@ func importedCalleeName(node syntax.Node) (*syntax.Identifier, string) {
 		}
 	}
 	return nil, ""
+}
+
+func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Identifier, caller *scope) (genericSignature, *scope) {
+	if name == nil {
+		return genericSignature{}, nil
+	}
+	element, readOnly, array := arrayType(r.receiverTypeWithArguments(member.Object))
+	if !array {
+		return genericSignature{}, nil
+	}
+	receiver := "Array"
+	if readOnly {
+		receiver = "ReadonlyArray"
+	}
+	for _, declaration := range runtimeInterfaceDeclarations(receiver) {
+		for _, entry := range declaration.Members {
+			method, ok := entry.(*syntax.InterfaceMethod)
+			if !ok || method.Name.Name != name.Name || method.ReturnType == nil {
+				continue
+			}
+			if len(method.Parameters) > 0 && method.Parameters[0].TypeAnnotation != nil &&
+				strings.Contains(method.Parameters[0].TypeAnnotation.Name, " is ") {
+				continue
+			}
+			origin := caller.child()
+			if len(declaration.TypeParameters) > 0 {
+				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: {name: element, scope: caller}}
+			}
+			return genericSignatureOf(method), origin
+		}
+	}
+	return genericSignature{}, nil
 }

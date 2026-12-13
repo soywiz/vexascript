@@ -2,6 +2,7 @@ package editor
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -40,6 +41,8 @@ var keywordCompletions = sync.OnceValue(func() []CompletionItem {
 	return items
 })
 
+var incompleteFunctionName = regexp.MustCompile(`(?:^|[ \t])(?:fn|func|fun|function)[ \t]+[A-Za-z_$][A-Za-z0-9_$]*$`)
+
 func (w Workspace) Completions(d *Document, position Position, trigger string) []CompletionItem {
 	if d == nil {
 		return keywordCompletions()
@@ -67,16 +70,28 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	if trigger == "," || trigger == " " {
 		return []CompletionItem{}
 	}
-	if d.Program == nil {
-		return keywordCompletions()
-	}
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
+	prefix := symbolPrefix.FindString(d.Source[start:offset])
+	if d.Program == nil {
+		line := d.Source[byteOffset(d.Source, Position{Line: position.Line}):offset]
+		if incompleteFunctionName.MatchString(line) {
+			return appendRankedKeywords(nil, nil)
+		}
+		if prefix == "" {
+			return keywordCompletions()
+		}
+		edited := d.Source[:start] + "__vexa_completion__" + d.Source[offset:]
+		d = OpenWithImports(d.URI, edited, w.openProgram)
+		if d.Program == nil {
+			return keywordCompletions()
+		}
+	}
 	literalItems, quoted := d.literalCompletions(position)
 	if quoted && len(literalItems) != 0 {
 		return literalItems
 	}
-	return w.visibleCompletions(d, position, symbolPrefix.FindString(d.Source[start:offset]), offset, literalItems)
+	return w.visibleCompletions(d, position, prefix, offset, literalItems)
 }
 
 func (w Workspace) completeMembers(d *Document, position Position) ([]CompletionItem, bool) {

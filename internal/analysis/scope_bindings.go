@@ -41,6 +41,9 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 			if binding.Name != nil {
 				copy := *binding
 				copy.Type = selected.bindingType(binding)
+				if method, ok := binding.Declaration.(*syntax.Method); ok && r.methodResults[method] != "" {
+					copy.Type = r.methodResults[method]
+				}
 				bindings = append(bindings, copy)
 			}
 		}
@@ -57,6 +60,9 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 			}
 		}
 		slices.SortFunc(bindings, func(a, b Binding) int { return cmp.Compare(a.Name.Range.Start.Offset, b.Name.Range.Start.Offset) })
+		if receiver := current.names["this"]; receiver != nil && receiver.Name == nil && current.enclosingClass != nil {
+			bindings = append([]Binding{{Name: &syntax.Identifier{Name: "this"}, Kind: "variable", Type: receiver.Type}}, bindings...)
+		}
 		result = append(result, bindings)
 		if current.global {
 			break

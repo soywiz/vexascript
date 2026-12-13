@@ -1,0 +1,5 @@
+let top = 1
+fun demo(a, b: int) {
+  let inner = a
+  ^^^return inner
+}

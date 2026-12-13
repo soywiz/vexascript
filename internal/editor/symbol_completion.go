@@ -38,7 +38,7 @@ type rankedCompletion struct {
 }
 
 func (w Workspace) visibleCompletions(d *Document, position Position, prefix string, offset int, items []CompletionItem) []CompletionItem {
-	arguments, expected := d.argumentCompletions(position)
+	arguments, expected := w.argumentCompletions(d, position)
 	seen := make(map[string]bool)
 	for _, item := range items {
 		seen[item.Label] = true
@@ -64,6 +64,12 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 			if a.relevance != b.relevance {
 				return cmp.Compare(b.relevance, a.relevance)
 			}
+			if a.Label == "this" && b.Label != "this" {
+				return 1
+			}
+			if b.Label == "this" && a.Label != "this" {
+				return -1
+			}
 			return cmp.Compare(a.distance, b.distance)
 		})
 		for i, symbol := range ranked {
@@ -78,6 +84,10 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 		}
 		items = append(items, w.autoImportCompletions(d, prefix, seen)...)
 	}
+	return appendRankedKeywords(items, seen)
+}
+
+func appendRankedKeywords(items []CompletionItem, seen map[string]bool) []CompletionItem {
 	for i, keyword := range keywordCompletions() {
 		if !seen[keyword.Label] {
 			keyword.SortText = fmt.Sprintf("9-%04d-%s", i, keyword.Label)
@@ -155,11 +165,31 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 	switch declaration := binding.Declaration.(type) {
 	case *syntax.Function:
 		if declaration.ReturnType == nil && valueType == "any" {
-			valueType = "void"
+			valueType = "unknown"
 		}
-		valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + valueType
+		labels := d.parameterLabels(declaration.Parameters)
+		for i, label := range labels {
+			if declaration.Parameters[i].TypeAnnotation == nil && strings.HasSuffix(label, ": any") {
+				labels[i] = strings.TrimSuffix(label, "any") + "unknown"
+			}
+		}
+		valueType = "(" + strings.Join(labels, ", ") + ") => " + valueType
 		itemKind = 3
 		documentation = readDocumentation(declaration.Comments)
+	case *syntax.Method:
+		if declaration.Accessor == "" {
+			valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + completionType(valueType)
+			itemKind = 3
+		} else {
+			kind = "variable"
+		}
+	case *syntax.Parameter:
+		if declaration.TypeAnnotation == nil && valueType == "any" {
+			valueType = "unknown"
+		}
+		if strings.Contains(valueType, ") => ") {
+			itemKind = 3
+		}
 	case *syntax.Class:
 		itemKind = 7
 		documentation = readDocumentation(declaration.Comments)
@@ -167,6 +197,9 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 		itemKind = 7
 	case *syntax.Variable:
 		kind = "variable"
+		if declaration.TypeAnnotation == nil && valueType == "any" {
+			valueType = "unknown"
+		}
 		if declaration.TypeAnnotation != nil && valueType == declaration.TypeAnnotation.Name &&
 			symbolPrefix.FindString(valueType) == valueType && !binding.HasTypeName(valueType) &&
 			!slices.ContainsFunc(standardCompletionSymbols(), func(symbol symbolCompletion) bool { return symbol.Label == valueType }) {
@@ -208,35 +241,57 @@ func completionRelevance(actual, expected string) int {
 	return 0
 }
 
-func (d *Document) argumentCompletions(position Position) ([]CompletionItem, string) {
-	items := make([]CompletionItem, 0)
+func (w Workspace) argumentCompletions(d *Document, position Position) ([]CompletionItem, string) {
 	call, binding := d.callAt(position)
-	if binding == nil {
-		return items, ""
+	var labels []string
+	var arguments []syntax.Node
+	if constructor := d.constructorAt(position); constructor != nil &&
+		(call == nil || constructor.Range.Start.Offset > call.Range.Start.Offset) {
+		arguments = constructor.Args
+		if class := w.resolveConstructor(d, constructor.Callee); class != nil {
+			labels = constructorParameterLabels(class)
+		} else if signature := d.Analysis.RuntimeConstructorSignature(constructor.Callee); signature != nil {
+			labels = signature.Parameters
+		}
+	} else if base, name := d.baseConstructorAt(position); base != nil && call == nil {
+		arguments = base.ExtendsArguments
+		hierarchy := newMethodHierarchy(w, d)
+		if owner := hierarchy.resolveType(hierarchy.path, name, false); owner != nil {
+			class := hierarchy.document(owner.path).classDeclarations()[owner.name]
+			if class != nil {
+				labels = constructorParameterLabels(class)
+			}
+		}
+	} else if call != nil {
+		arguments = call.Args
+		if binding != nil {
+			switch declaration := binding.Declaration.(type) {
+			case *syntax.Function:
+				labels = d.signatureParameterLabels(declaration.Parameters)
+			case *syntax.Method:
+				labels = d.signatureParameterLabels(declaration.Parameters)
+			case *syntax.Class:
+				labels = constructorParameterLabels(declaration)
+			}
+		}
 	}
-	var parameters []*syntax.Parameter
-	switch declaration := binding.Declaration.(type) {
-	case *syntax.Function:
-		parameters = declaration.Parameters
-	case *syntax.Method:
-		parameters = declaration.Parameters
+	if len(labels) == 0 {
+		return nil, ""
 	}
-	active := d.activeArgument(call.Args, position)
+	active := d.activeArgument(arguments, position)
+	items := make([]CompletionItem, 0, len(labels))
 	var expected string
-	for i, parameter := range parameters {
-		name, named := parameter.Name.(*syntax.Identifier)
-		if !named || parameter.Rest {
+	for i, label := range labels {
+		name, valueType, typed := strings.Cut(label, ": ")
+		name = strings.TrimSuffix(name, "?")
+		if !typed || name == "" || symbolPrefix.FindString(name) != name {
 			continue
 		}
-		valueType := "unknown"
-		if parameter.TypeAnnotation != nil {
-			valueType = parameter.TypeAnnotation.Name
-		}
-		if i == active && i < len(call.Args) && LSPRange(call.Args[i]).contains(position) {
+		if i == active && i < len(arguments) && LSPRange(arguments[i]).contains(position) {
 			expected = valueType
 		}
-		items = append(items, CompletionItem{Label: name.Name + ":", Kind: 5,
-			FilterText: name.Name, Detail: "Named argument: " + valueType, InsertText: name.Name + ": ", SortText: "0-" + name.Name})
+		items = append(items, CompletionItem{Label: name + ":", Kind: 5,
+			FilterText: name, Detail: "Named argument: " + valueType, InsertText: name + ": ", SortText: "0-" + name})
 	}
 	return items, expected
 }

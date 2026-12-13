@@ -15,16 +15,17 @@ func runtimeInterfaceDeclarations(name string) []*syntax.Interface {
 		return cached.([]*syntax.Interface)
 	}
 	var interfaces []*syntax.Interface
-	for _, part := range strings.Split(vexascript.ECMAScriptDeclarations, "\ninterface "+name)[1:] {
-		if !strings.HasPrefix(part, " ") && !strings.HasPrefix(part, "<") {
-			continue
-		}
-		body, _, found := strings.Cut(part, "\n}")
-		if !found {
-			continue
-		}
-		if program := syntax.ParseDeclarations("interface " + name + body + "\n}"); program != nil {
-			if len(program.Body) == 1 {
+	for _, source := range []string{vexascript.ECMAScriptDeclarations, vexascript.DOMDeclarations} {
+		for _, part := range strings.Split(source, "\ninterface "+name)[1:] {
+			if !strings.HasPrefix(part, " ") && !strings.HasPrefix(part, "<") {
+				continue
+			}
+			body, _, found := strings.Cut(part, "\n}")
+			if !found {
+				continue
+			}
+			program := syntax.ParseDeclarations("interface " + name + body + "\n}")
+			if program != nil && len(program.Body) == 1 {
 				if declaration, ok := program.Body[0].(*syntax.Interface); ok {
 					interfaces = append(interfaces, declaration)
 				}
@@ -50,8 +51,15 @@ func (r *Result) RuntimeMembers(receiver syntax.Node) []RuntimeMember {
 	return runtimeMembers(name, arguments, r.classes[name].Declaration != nil)
 }
 
+func (r *Result) receiverTypeWithArguments(receiver syntax.Node) string {
+	if member := r.typeMembers[receiver]; member.scope != nil && member.name != "" {
+		return member.scope.substituteArguments(member.name, make(map[aliasReference]bool))
+	}
+	return r.Types[receiver]
+}
+
 func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
-	textualType := r.TextualType(receiver)
+	textualType := r.receiverTypeWithArguments(receiver)
 	if name := primitiveBox(textualType); name != "" {
 		return name, nil
 	}
@@ -83,40 +91,53 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 	}
 	var result []RuntimeMember
 	seen := make(map[string]bool)
-	for _, declaration := range runtimeInterfaceDeclarations(name) {
-		replacements := make(map[string]string)
-		for index, parameter := range declaration.TypeParameters {
-			if index < len(arguments) {
-				replacements[parameter.Name.Name] = arguments[index]
-			}
+	seenInterfaces := make(map[string]bool)
+	var collect func(string, []string)
+	collect = func(name string, arguments []string) {
+		if seenInterfaces[name] {
+			return
 		}
-		for _, node := range declaration.Members {
-			var member RuntimeMember
-			switch declaration := node.(type) {
-			case *syntax.InterfaceProperty:
-				member = RuntimeMember{Name: declaration.Name.Name, Type: declaration.TypeAnnotation.Name}
-			case *syntax.InterfaceMethod:
-				if declaration.ReturnType == nil {
+		seenInterfaces[name] = true
+		for _, declaration := range runtimeInterfaceDeclarations(name) {
+			replacements := make(map[string]string)
+			for index, parameter := range declaration.TypeParameters {
+				if index < len(arguments) {
+					replacements[parameter.Name.Name] = arguments[index]
+				}
+			}
+			for _, node := range declaration.Members {
+				var member RuntimeMember
+				switch declaration := node.(type) {
+				case *syntax.InterfaceProperty:
+					member = RuntimeMember{Name: declaration.Name.Name, Type: declaration.TypeAnnotation.Name}
+				case *syntax.InterfaceMethod:
+					if declaration.ReturnType == nil {
+						continue
+					}
+					signature := invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, nil)
+					if class {
+						for index, label := range signature.Parameters {
+							parameter, annotation, _ := strings.Cut(label, ": ")
+							signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
+						}
+					}
+					member = RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
+				default:
 					continue
 				}
-				signature := invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, nil)
-				if class {
-					for index, label := range signature.Parameters {
-						parameter, annotation, _ := strings.Cut(label, ": ")
-						signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
-					}
+				if (typeIdentifier(member.Name) || strings.HasPrefix(member.Name, "[")) && !seen[member.Name] {
+					member.Type = substituteTypeNames(member.Type, replacements)
+					member.Class = class
+					result = append(result, member)
+					seen[member.Name] = true
 				}
-				member = RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
-			default:
-				continue
 			}
-			if (typeIdentifier(member.Name) || strings.HasPrefix(member.Name, "[")) && !seen[member.Name] {
-				member.Type = substituteTypeNames(member.Type, replacements)
-				member.Class = class
-				result = append(result, member)
-				seen[member.Name] = true
+			for _, parent := range declaration.ExtendsTypes {
+				base, arguments := typeReference(substituteTypeNames(parent.Name, replacements))
+				collect(base, arguments)
 			}
 		}
 	}
+	collect(name, arguments)
 	return result
 }

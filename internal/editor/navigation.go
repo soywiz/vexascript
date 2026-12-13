@@ -402,6 +402,16 @@ func (d *Document) constructorSignature(class *syntax.Class, callee syntax.Node,
 	if class == nil {
 		return nil
 	}
+	name, result := class.Name.Name, ": "+class.Name.Name
+	if explicit {
+		name, result = "new "+name, ""
+	} else if identifier, ok := callee.(*syntax.Identifier); ok {
+		name = identifier.Name
+	}
+	return buildSignatureHelp(name, constructorParameterLabels(class), result, "", d.activeArgument(arguments, p))
+}
+
+func constructorParameterLabels(class *syntax.Class) []string {
 	var labels []string
 	for _, parameter := range class.PrimaryParameters {
 		labels = append(labels, constructorParameterLabel(parameter.Name.Name, parameter.TypeAnnotation, parameter.DefaultValue != nil, false))
@@ -420,13 +430,7 @@ func (d *Document) constructorSignature(class *syntax.Class, callee syntax.Node,
 			break
 		}
 	}
-	name, result := class.Name.Name, ": "+class.Name.Name
-	if explicit {
-		name, result = "new "+name, ""
-	} else if identifier, ok := callee.(*syntax.Identifier); ok {
-		name = identifier.Name
-	}
-	return buildSignatureHelp(name, labels, result, "", d.activeArgument(arguments, p))
+	return labels
 }
 
 func constructorParameterLabel(name string, annotation *syntax.Identifier, optional, rest bool) string {

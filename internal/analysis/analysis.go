@@ -1095,6 +1095,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			local := r.conditionScope(arm.Condition, remaining, true)
 			r.bindMatchPattern(arm.Pattern, local)
 			r.narrowMatchPattern(node.Subject, arm.Pattern, local, true)
+			r.trackScope(arm.Body, local)
 			armType := r.expression(arm.Body, local)
 			if block, ok := arm.Body.(*syntax.Block); ok {
 				armType = r.valueBranch(block, local)

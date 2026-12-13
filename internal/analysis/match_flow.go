@@ -18,6 +18,10 @@ func (r *Result) narrowMatchPattern(subject syntax.Node, pattern *syntax.Pattern
 	if subject == nil || pattern == nil {
 		return
 	}
+	if pattern.Kind == syntax.PatternType {
+		r.narrowInstance(subject, pattern.Type, scope, matched)
+		return
+	}
 	r.narrowReference(subject, scope, func(member string) bool {
 		match := matchTypePattern(pattern, member)
 		if matched {

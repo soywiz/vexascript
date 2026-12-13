@@ -106,7 +106,7 @@ func (p *parser) interfaceMember() Node {
 	variableKind := p.declarationKind()
 	var functionKind string
 	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
-		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function")) {
+		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.typeScript && (p.is("get") || p.is("set"))) {
 		functionKind = p.advance().Value.String()
 	}
 	start := p.position()

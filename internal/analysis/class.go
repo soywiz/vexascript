@@ -226,6 +226,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		}
 		name = info.Parent
 	}
+	r.trackScope(class, local)
 	for _, delegate := range class.Delegates {
 		r.expression(delegate.Expression, local)
 	}
@@ -280,7 +281,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 					methodScope.returns.yield = &yieldInference{binding: binding, async: async}
 				}
 			}
-			if r.scopedBindings != nil && method.Accessor == "get" && method.ReturnType == nil && !method.MissingBody {
+			if r.scopedBindings != nil && method.Name.Name != "constructor" && method.ReturnType == nil && !method.Generator && !method.MissingBody {
 				methodScope.returns.inferred = &returnInference{}
 			}
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, async, method.Generator,

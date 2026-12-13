@@ -72,6 +72,20 @@ func (r *Result) importedInvocationSignatures(callee syntax.Node, caller *scope)
 	return signatures
 }
 
+// RuntimeConstructorSignature returns the declaration used for a standard constructor.
+func (r *Result) RuntimeConstructorSignature(callee syntax.Node) *InvocationSignature {
+	name, ok := callee.(*syntax.Identifier)
+	if !ok {
+		return nil
+	}
+	if binding := r.Bindings[name]; binding != nil && binding.constructor != nil {
+		declaration := binding.constructor
+		signature := invocationSignature(name.Name, genericSignatureOf(declaration), nil, declaration.Comments)
+		return &signature
+	}
+	return nil
+}
+
 func invocationSignature(name string, signature genericSignature, origin *scope, comments []lexer.Comment) InvocationSignature {
 	result := InvocationSignature{Name: name, Comments: comments}
 	for _, parameter := range signature.parameters {

@@ -156,6 +156,25 @@ func (r *Result) promiseExecutorResolution(executor syntax.Node, explicit []*syn
 	if !r.skipTypeChecks {
 		r.validatePromiseResolutions(calls, explicit, scope, value)
 	}
+	if r.scopedBindings != nil {
+		expected := value
+		if len(explicit) > 0 {
+			expected = scope.annotationType(explicit[0], "unknown")
+		}
+		if expected == "" {
+			expected = "unknown"
+		}
+		if binding != nil && parameters[0].TypeAnnotation == nil {
+			binding.Type = "(arg1: " + expected + ") => void"
+		}
+		if len(parameters) > 1 && parameters[1].TypeAnnotation == nil {
+			if reject, ok := parameters[1].Name.(*syntax.Identifier); ok {
+				if binding := r.Bindings[reject]; binding != nil {
+					binding.Type = "(arg1: Error) => void"
+				}
+			}
+		}
+	}
 	if len(explicit) > 0 {
 		return ""
 	}
