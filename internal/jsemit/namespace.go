@@ -60,8 +60,8 @@ func (e emitter) enum(node *syntax.Enum) string {
 	name := node.Name.Name
 	function, indent := "(function (", "  "
 	if e.compactEnumWrapper {
-		// VexaScript dependencies are emitted as JavaScript before the module
-		// transformer formats their generated function expressions.
+		// Source dependencies emitted by VexaScript pass through the module
+		// transformer, which compacts the generated function wrapper.
 		function, indent = "(function(", ""
 	}
 	lines := []string{"var " + name + ";", function + name + ") {"}

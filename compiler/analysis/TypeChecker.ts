@@ -3007,7 +3007,7 @@ export class TypeChecker {
     if (binary.operator !== "==" && binary.operator !== "===" && binary.operator !== "!=" && binary.operator !== "!==") {
       return null;
     }
-    const leftType = this.literalArgumentType(binary.left, this.visitExpression(binary.left, scope));
+    const leftType = this.literalArgumentType(binary.left, this.expressionTypeForNarrowing(binary.left, scope));
     if (!(leftType instanceof LiteralType) && !isNullishType(leftType)) {
       return null;
     }
@@ -3019,13 +3019,13 @@ export class TypeChecker {
       return namedType(binary.right.name);
     }
     if (binary.operator === "in") {
-      const range = this.visitExpression(binary.right, scope);
+      const range = this.expressionTypeForNarrowing(binary.right, scope);
       return range instanceof RangeType ? range.elementType : null;
     }
     if (
       (binary.operator === "==" || binary.operator === "===" || binary.operator === "!=" || binary.operator === "!==")
     ) {
-      const checkedType = this.literalArgumentType(binary.right, this.visitExpression(binary.right, scope));
+      const checkedType = this.literalArgumentType(binary.right, this.expressionTypeForNarrowing(binary.right, scope));
       return checkedType instanceof LiteralType || isNullishType(checkedType) ? checkedType : null;
     }
     return null;

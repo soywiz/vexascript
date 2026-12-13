@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:6:12 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+6   if (token.kind !== Kind.Number) return "missing"
+             ~
+Compilation failed for @WORK@/invalid.vx

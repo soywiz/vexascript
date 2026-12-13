@@ -115,7 +115,7 @@ Comma-separated variable declarations share the same AST and checked bundle outp
 
 Optional parameters accept values typed as a compatible union with `undefined`. A shared fixture also checks parenthesized optional annotations in calls to methods declared later in the same class. Shared fixtures also cover class inheritance, passing mutable arrays to read-only parameters, boolean literal assertions and the diagnostic labels for incompatible optional arguments.
 
-Enum fixtures verify computed indexing after a named import, initializer type checks, and diagnostics for missing members. An omitted initializer is checked against the previous member's numeric constant value.
+Enum fixtures verify short-circuit checks of optional receiver values, wrapper formatting for statically imported TypeScript modules, computed indexing after a named import, initializer type checks, and diagnostics for missing members. An omitted initializer is checked against the previous member's numeric constant value.
 
 Both compilers use `compilerOptions.types` to load ambient global declarations, follow triple-slash path references, and respect an empty VexaScript override of the TypeScript configuration. Shared fixtures check global property types and the visibility of declarations inside an ambient module.
 

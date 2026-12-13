@@ -1930,7 +1930,9 @@ members from union types, and negated checks reverse the branch narrowing.
 Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
 `"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
 These comparisons preserve narrower numeric types such as `int` and work
-inside short-circuit conditions.
+inside short-circuit conditions. In `!token || token.kind !== Kind.Number`,
+the right-hand comparison uses the non-nullish `token` type established by
+the left-hand guard.
 
 The basic nominal form of `is` remains a shorter spelling of `instanceof`:
 `value is Cat` emits a JavaScript `instanceof` check. `is` additionally accepts matcher patterns without

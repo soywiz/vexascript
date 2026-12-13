@@ -1,0 +1,10 @@
+enum Kind { String, Number }
+
+class Token(val kind: Kind)
+
+fun describe(token: Token?): string {
+  if (!token || token.kind !== Kind.Number) return "missing"
+  return "number"
+}
+
+console.log(describe(new Token(Kind.Number)), describe(undefined))

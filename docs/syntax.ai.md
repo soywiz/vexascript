@@ -409,7 +409,8 @@ ordinary visible symbols. Respect flow narrowing when determining the members.
 
 Narrow stable values in primitive `typeof` comparisons, including negated
 and short-circuit conditions. Match `int` with `"number"` and `long` with
-`"bigint"`, preserving the original subtype.
+`"bigint"`, preserving the original subtype. Apply the left-hand guard to
+right-hand enum comparisons in `&&` and `||`.
 
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;

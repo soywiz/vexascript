@@ -618,6 +618,15 @@
   {"name": "optional-types-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "optional-types/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "enum-short-circuit-guards-main", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "enum-short-circuit-guards-main.output.expected"}, "execute": {"file": "checked.mjs", "expected": "enum-short-circuit-guards-main.run.expected"}, "setup": [
+    {"source": "enum-short-circuit-guards", "destination": "."}
+  ]},
+  {"name": "enum-short-circuit-guards-typescript", "args": ["bundle", "typescript.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "enum-short-circuit-guards-typescript.output.expected"}, "execute": {"file": "checked.mjs", "expected": "enum-short-circuit-guards-typescript.run.expected"}, "setup": [
+    {"source": "enum-short-circuit-guards", "destination": "."}
+  ]},
+  {"name": "enum-short-circuit-guards-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "enum-short-circuit-guards", "destination": "."}
+  ]},
   {"name": "enum-diagnostics-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "enum-diagnostics/positive.vx", "destination": "positive.vx"},
     {"source": "enum-diagnostics/colors.vx", "destination": "colors.vx"}

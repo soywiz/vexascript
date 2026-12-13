@@ -136,7 +136,8 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	}
 	result := module.Analysis
 	extension := strings.ToLower(filepath.Ext(module.Path))
-	if !module.Static && (extension == ".ts" || extension == ".tsx") {
+	typeScript := extension == ".ts" || extension == ".tsx"
+	if !module.Static && typeScript {
 		result = &analysis.Result{}
 	}
 	e := newEmitter(result, options).withOptionalAssignmentScope()
@@ -144,7 +145,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	e.reemitStaticDependency = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
-	e.compactEnumWrapper = implicitExports && !entry
+	e.compactEnumWrapper = !entry && (implicitExports || module.Static && typeScript)
 	if implicitExports {
 		e.prepareControlFlow(module.Program)
 	}
