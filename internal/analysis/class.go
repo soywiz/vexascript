@@ -161,6 +161,9 @@ func (r *Result) member(class, name string) *Binding {
 }
 
 func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
+	if !r.skipTypeChecks {
+		r.checkClassDeclaration(class)
+	}
 	for _, extra := range class.ExtraExtendsTypes {
 		r.addIssue(extra, "MYL2000", "A class can only extend a single class")
 	}
@@ -203,6 +206,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if field, ok := node.(*syntax.Field); ok {
+			r.checkNodeAnnotations(field, local)
 			if !class.Declared && !field.Declared && field.Initializer == nil && (field.DeclarationKind == "val" || field.DeclarationKind == "const") {
 				r.addIssue(field.Name, "MYL2000", "'%s' declarations must be initialized", field.DeclarationKind)
 			}
@@ -225,6 +229,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
+			r.checkNodeAnnotations(method, local)
 			if method.Abstract && !class.Abstract && !class.Declared {
 				r.addIssue(method.Name, "MYL2000", "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
 			}

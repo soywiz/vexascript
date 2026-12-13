@@ -1,0 +1,2 @@
+async fun demo(): Promise<int> { return 1 }
+sync fun demo(): int { return 2 }

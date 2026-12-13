@@ -332,12 +332,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("reports type errors on named annotation arguments", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      @Range(min: "bad", max: 10.0)
-      fun demo() {}
-    `;
+  it("reports type errors on named annotation arguments", async () => {
+    const source = await readSemanticFixtureSource("reports-mismatched-named-annotation-arguments");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -345,12 +341,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Argument of type 'string' is not assignable to parameter 'min' of type 'number'");
   });
 
-  it("reports unknown named annotation arguments", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      @Range(min: 0.1, oops: 5.0)
-      fun demo() {}
-    `;
+  it("reports unknown named annotation arguments", async () => {
+    const source = await readSemanticFixtureSource("reports-unknown-and-missing-named-annotation-arguments");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -359,12 +351,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Missing named argument 'max'");
   });
 
-  it("reports duplicate named annotation arguments", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      @Range(min: 0.1, min: 0.5, max: 10.0)
-      fun demo() {}
-    `;
+  it("reports duplicate named annotation arguments", async () => {
+    const source = await readSemanticFixtureSource("reports-duplicate-named-annotation-arguments");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -3387,12 +3375,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("rejects an explicit constructor when the class has a primary constructor", () => {
-    const source = dedent`
-      class Enemy(value: number) {
-        constructor(value: number) {}
-      }
-    `;
+  it("rejects an explicit constructor when the class has a primary constructor", async () => {
+    const source = await readSemanticFixtureSource("rejects-explicit-constructors-with-primary-constructors");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain(

@@ -1,0 +1,2 @@
+fun example(value: int): string { return "a" }
+fun example(value: int): string { return "b" }

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "A class with a primary constructor cannot declare an explicit constructor",
+    "line": 1,
+    "column": 2
+  }
+]

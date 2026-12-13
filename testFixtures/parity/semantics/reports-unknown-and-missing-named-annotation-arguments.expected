@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Unknown named argument 'oops'",
+    "line": 1,
+    "column": 17
+  },
+  {
+    "message": "Missing named argument 'max'",
+    "line": 1,
+    "column": 1
+  }
+]

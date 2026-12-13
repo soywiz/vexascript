@@ -306,6 +306,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().AutoImportActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.AbstractMemberActions(params.Context.Diagnostics)...)
+		actions = append(actions, open.DuplicateFieldActions(params.Range.Start, params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().TypeActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.InterfaceMemberActions(params.Context.Diagnostics)...)
 		return request.Reply(append(actions, open.OverrideModifierActions(params.Context.Diagnostics)...))

@@ -78,6 +78,7 @@
   {"name": "lsp-constructor-signatures", "args": ["lsp", "--stdio"], "input": "lsp-constructor-signatures.input", "protocol": "lsp", "setup": [
     {"source": "constructor-signatures/model.vx", "destination": "model.vx"}
   ], "capabilities": ["signatureHelpProvider"]},
+  {"name": "lsp-duplicate-fields", "args": ["lsp", "--stdio"], "input": "lsp-duplicate-fields.input", "protocol": "lsp"},
   {"name": "lsp-type-actions", "args": ["lsp", "--stdio"], "input": "lsp-type-actions.input", "protocol": "lsp", "setup": [
     {"source": "lsp-type-actions/model.vx", "destination": "model.vx"}
   ]},
@@ -316,6 +317,12 @@
   ], "files": {"checked.mjs": "class-member-access-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-member-access-bundle.run.expected"}},
   {"name": "class-member-access-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-member-access/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "duplicate-declarations-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "duplicate-declarations/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "annotation-diagnostics-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "annotation-diagnostics/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "unknown-types-error", "args": ["bundle", "varied.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "unknown-types/varied.vx", "destination": "varied.vx"}

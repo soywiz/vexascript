@@ -63,29 +63,20 @@ describe("enum semantic analysis", () => {
     expect(visible.get("stringByEnumValue")?.valueType).toBe("string");
   });
 
-  it("reports duplicate variable declarations in the same scope", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      let value = 1
-      let value = 2
-    `)));
+  it("reports duplicate variable declarations in the same scope", async () => {
+    const analysis = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("reports-duplicate-variable-declarations"))));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Duplicate declaration of 'value'");
   });
 
-  it("reports duplicate top-level function signatures in the same file", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      fun example(value: int): string { return "a" }
-      fun example(value: int): string { return "b" }
-    `)));
+  it("reports duplicate top-level function signatures in the same file", async () => {
+    const analysis = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("reports-duplicate-top-level-function-signatures"))));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Duplicate function signature for 'example'");
   });
 
-  it("reports duplicate when async and sync functions share the same effective signature", () => {
-    const analysis = new Analysis(parseFile(tokenizeReader(dedent`
-      async fun demo(): Promise<int> { return 1 }
-      sync fun demo(): int { return 2 }
-    `)));
+  it("reports duplicate when async and sync functions share the same effective signature", async () => {
+    const analysis = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("reports-duplicate-effective-async-and-sync-signatures"))));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Duplicate function signature for 'demo'");
   });

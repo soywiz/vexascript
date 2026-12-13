@@ -1,0 +1,9 @@
+annotation Limits(val minimum: number, val maximum: number)
+@Limits(minimum: "bad", unknown: 10)
+fun wrongTypes() {}
+@Limits(minimum: 1, minimum: 2, maximum: 3)
+fun duplicate() {}
+@Limits(1)
+fun missing() {}
+@NoSuchAnnotation
+fun unknownAnnotation() {}

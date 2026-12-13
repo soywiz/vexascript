@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:2:5 - error MYL2000: Duplicate declaration of 'value'
+2 let value = 2
+      ~~~~~
+@WORK@/invalid.vx:4:5 - error MYL2000: Duplicate function signature for 'example'
+4 fun example(right: int): string => "b"
+      ~~~~~~~
+@WORK@/invalid.vx:2:5 - error MYL2000: Duplicate declaration of 'value'
+2 let value = 2
+      ~~~~~
+@WORK@/invalid.vx:6:7 - error MYL2028: Duplicate class variable 'title'
+6   var title: string = "first"
+        ~~~~~
+@WORK@/invalid.vx:7:7 - error MYL2028: Duplicate class variable 'title'
+7   var title: string = "second"
+        ~~~~~
+@WORK@/invalid.vx:8:3 - error MYL2000: A class with a primary constructor cannot declare an explicit constructor
+8   constructor(value: number) {}
+    ~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

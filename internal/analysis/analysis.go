@@ -115,6 +115,7 @@ type scope struct {
 	enclosingClass         *syntax.Class
 	enclosingMethod        *syntax.Method
 	declaredTypeParameters []*syntax.TypeParameter
+	annotations            map[string]*syntax.AnnotationStatement
 }
 
 func (s *scope) child() *scope {
@@ -266,10 +267,20 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 }
 
 func (r *Result) statements(body []syntax.Node, s *scope) {
+	if !r.skipTypeChecks {
+		r.checkDuplicateDeclarations(body, s)
+	}
 	for _, statement := range body {
 		switch node := declaration(statement).(type) {
 		case *syntax.TypeAlias:
 			s.defineAlias(node.Name.Name, node)
+		case *syntax.AnnotationStatement:
+			if !r.skipTypeChecks {
+				if s.annotations == nil {
+					s.annotations = make(map[string]*syntax.AnnotationStatement)
+				}
+				s.annotations[node.Name.Name] = node
+			}
 		case *syntax.Interface:
 			r.Interfaces[node.Name.Name] = node
 			s.setAlias(node.Name.Name, interfaceAlias(node, s))
@@ -311,6 +322,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 }
 
 func (r *Result) statement(node syntax.Node, s *scope) {
+	r.checkNodeAnnotations(node, s)
 	switch node := node.(type) {
 	case *syntax.Import:
 		if node.DefaultImport != nil {

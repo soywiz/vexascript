@@ -1,0 +1,3 @@
+class Enemy(value: number) {
+  constructor(value: number) {}
+}
