@@ -65,6 +65,7 @@ import {
   looksLikeFunctionTypeAnnotation,
   parseAssertionTypePredicateText,
   parseTypePredicateTarget,
+  parseTypePredicateText,
   parseReadonlyContainerTypeText,
   parseObjectTypeAnnotation,
   parseFunctionTypeAnnotation,
@@ -234,6 +235,7 @@ export class TypeChecker {
   private readonly selectedCallResolutions: SelectedCallResolution[] = [];
   private readonly receiverLambdas: Map<Node, ReceiverLambdaInfo> = new Map();
   private readonly assertionCallEffects: WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }> = new WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }>();
+  private readonly callTypePredicates = new WeakMap<CallExpression, { expression: Expr; type: AnalysisType }>();
   private readonly topLevelTypeAliases = new Map<string, AnalysisType>();
   private readonly expressionTypes: Map<Node, AnalysisType> = new Map();
   private readonly declaredIdentifierTypesByNode = new WeakMap<Node, AnalysisType>();
@@ -2962,6 +2964,12 @@ export class TypeChecker {
       }
       return this.singleNarrowing(identifier.name, narrowedType);
     }
+    if (condition instanceof CallExpression) {
+      const narrowed = this.narrowedTypeForPredicateCall(condition, scope, truthy);
+      if (narrowed === null) return new Map();
+      const expression = narrowed.expression;
+      return expression instanceof Identifier ? this.singleNarrowing(expression.name, narrowed.type) : new Map();
+    }
     if (!(condition instanceof BinaryExpression)) return new Map();
     const binary = condition as BinaryExpression;
     if (binary.operator === "||" && truthy) {
@@ -3390,6 +3398,12 @@ export class TypeChecker {
   private conditionExpressionNarrowings(condition: Expr, scope: Scope, truthy: boolean): Map<string, AnalysisType> {
     if (condition instanceof UnaryExpression && (condition as UnaryExpression).operator === "!") {
       return this.conditionExpressionNarrowings((condition as UnaryExpression).argument, scope, !truthy);
+    }
+    if (condition instanceof CallExpression) {
+      const narrowed = this.narrowedTypeForPredicateCall(condition, scope, truthy);
+      if (narrowed) {
+        return this.expressionNarrowingWithOptionalReceivers(narrowed.expression, scope, narrowed.type);
+      }
     }
     if (condition instanceof BinaryExpression) {
       const binary = condition as BinaryExpression;
@@ -3853,7 +3867,7 @@ export class TypeChecker {
     if (!assertion) {
       return null;
     }
-    const targetExpression = this.assertionTargetExpression(call, calleeType, assertion.target);
+    const targetExpression = this.callNarrowingTarget(call, calleeType, assertion.target);
     if (!targetExpression) {
       return null;
     }
@@ -3878,7 +3892,35 @@ export class TypeChecker {
       : null;
   }
 
-  private assertionTargetExpression(
+  private narrowedTypeForPredicateCall(
+    call: CallExpression,
+    scope: Scope,
+    truthy: boolean
+  ): { expression: Expr; type: AnalysisType } | null {
+    const predicate = this.callTypePredicates.get(call);
+    if (!predicate || !truthy && this.hasOptionalAssignmentTarget(call)) return null;
+    const original = this.expandTypeAliases(this.expressionTypeForNarrowing(predicate.expression, scope));
+    const members = original instanceof UnionType ? original.types : [original];
+    const asserted = predicate.type;
+    const comparable = asserted instanceof ArrayType && asserted.elementType instanceof BuiltinType && asserted.elementType.name === "any"
+      ? arrayType(asserted.elementType, true)
+      : asserted;
+    const types: AnalysisType[] = [];
+    for (const member of members) {
+      if (isUnknownType(member) || member instanceof BuiltinType && member.name === "any") {
+        types.push(truthy ? asserted : member);
+      } else if (this.isTypeAssignable(member, comparable)) {
+        if (truthy) types.push(member);
+      } else if (!truthy) {
+        types.push(member);
+      } else if (this.isTypeAssignable(asserted, member)) {
+        types.push(asserted);
+      }
+    }
+    return { expression: predicate.expression, type: types.length ? combineTypes(types) : builtinType("never") };
+  }
+
+  private callNarrowingTarget(
     call: CallExpression,
     calleeType: FunctionType,
     targetName: string
@@ -4674,9 +4716,17 @@ export class TypeChecker {
           if (assertionEffect) {
             this.assertionCallEffects.set(call, assertionEffect);
           }
-          let resolvedReturnType: AnalysisType = this.isTypePredicateType(instantiatedCalleeType.returnType)
-            ? builtinType("boolean")
-            : instantiatedCalleeType.returnType;
+          let resolvedReturnType = instantiatedCalleeType.returnType;
+          if (resolvedReturnType instanceof NamedType) {
+            const predicate = parseTypePredicateText(typeToString(resolvedReturnType));
+            if (predicate) {
+              const expression = this.callNarrowingTarget(call, instantiatedCalleeType, predicate.parameter);
+              if (expression) {
+                this.callTypePredicates.set(call, { expression, type: this.typeFromTypeNameLoose(predicate.typeText) });
+              }
+              resolvedReturnType = builtinType("boolean");
+            }
+          }
           if (call.callee instanceof MemberExpression) {
             const memberExpression = call.callee as MemberExpression;
             const property = memberExpression.property as Expr;
@@ -17354,13 +17404,17 @@ export class TypeChecker {
             parameter.rest === true
           ));
         }
-        return functionType(
-          parameters,
-          qualifyMemberType(this.typeFromAnnotationLooseWithTypeParameters(
+        const returnTypeText = methodMember.returnType?.name;
+        const returnType = returnTypeText && parseTypePredicateTarget(returnTypeText)
+          ? namedType(returnTypeText)
+          : qualifyMemberType(this.typeFromAnnotationLooseWithTypeParameters(
               methodMember.returnType,
               availableTypeParameterNames,
               contextualThisTypeName
-          ) ?? builtinType("void")),
+            ) ?? builtinType("void"));
+        return functionType(
+          parameters,
+          returnType,
           methodTypeParameterNames,
           this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, contextualThisTypeName),
           this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, contextualThisTypeName),

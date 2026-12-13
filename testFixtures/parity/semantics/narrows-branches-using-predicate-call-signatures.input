@@ -1,0 +1,30 @@
+function arraySize(value: unknown): number {
+  if (Array.isArray(value)) return value.length
+  return 0
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string"
+}
+
+function capitalized(value: string | number): string {
+  if (!isString(value)) return value.toFixed(2)
+  return value.toUpperCase()
+}
+
+function formatted(value: number[] | string): string {
+  if (Array.isArray(value)) return value[0]!.toFixed(2)
+  return value.toUpperCase()
+}
+
+function needsString(value: unknown): void {
+  if (Array.isArray(value)) {
+    val message: string = value
+    console.log(message)
+  }
+}
+
+function formattedReadonly(value: readonly number[] | string): string {
+  if (Array.isArray(value)) return value[0]!.toFixed(2)
+  return value.toUpperCase()
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'any[]' is not assignable to type 'string'",
+    "line": 21,
+    "column": 8
+  }
+]

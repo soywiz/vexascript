@@ -243,8 +243,13 @@ export function splitTypeArgumentText(argumentBody: string): string[] {
 }
 
 export function parseTypePredicateTarget(typeName: string): string | null {
+  return parseTypePredicateText(typeName)?.typeText ?? null;
+}
+
+export function parseTypePredicateText(typeName: string): { parameter: string; typeText: string } | null {
   if (!typeName.includes(" is ")) return null;
-  return /^(?:[A-Za-z_$][\w$]*|this)\s+is\s+(.+)$/.exec(typeName.trim())?.[1] ?? null;
+  const match = /^([A-Za-z_$][\w$]*)\s+is\s+(.+)$/.exec(typeName.trim());
+  return match ? { parameter: match[1]!, typeText: match[2]! } : null;
 }
 
 export function parseAssertionTypePredicateText(typeName: string): AssertionTypePredicateText | null {

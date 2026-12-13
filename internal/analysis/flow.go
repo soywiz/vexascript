@@ -75,6 +75,8 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			r.narrowReference(condition, target, keepsNonNullish)
 			r.narrowOptionalReceivers(condition, target)
 		}
+	case *syntax.Call:
+		r.narrowPredicateCall(condition, target, truthy)
 	case *syntax.Is:
 		if condition.Right.Kind == syntax.PatternType {
 			r.narrowInstance(condition.Left, condition.Right.Type, target, truthy)
