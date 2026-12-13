@@ -882,6 +882,7 @@ it, including compound guards such as
 Like TypeScript, VexaScript uses the left-hand guard when checking the right-hand side of a short-circuit comparison, including enum comparisons.
 
 The `object` type accepts records, tuples, arrays, class instances, and functions. A value of an intersection type such as `object & { label: string }` is also assignable to `object`.
+As in TypeScript, a guard such as `"flag" in value` permits reading the undeclared property of an object as `unknown` in the matching branch.
 An intersection may be used where its constituent type is required. As in TypeScript, a promise satisfies a compatible `PromiseLike<T>` contract even when a derived interface supplies the name.
 
 VexaScript uses the declaring enum type for a qualified member annotation. For example, an imported declaration with the type annotation `Direction.Up` is checked as `Direction`.

@@ -2493,6 +2493,7 @@ try {
 - Function type annotations are checked structurally by parameter and return types.
 - The `object` type accepts records, arrays, tuples, class instances, and functions. An intersection can be assigned to `object` when a constituent type is assignable to `object`.
 - Object type literal annotations are checked structurally by their property names and types; optional properties include `undefined` in their semantic type.
+- A successful literal-key `in` guard on an object value makes a previously undeclared property available as `unknown` inside the guarded path. Its other property types are still available.
 - Other assignability checks are strict by type identity in the current version.
 
 ### Expression typing

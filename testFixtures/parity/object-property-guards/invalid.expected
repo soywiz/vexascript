@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:66 - error MYL2004: Property 'toFixed' does not exist on type 'string'
+3   if ("flag" in value && value.flag === true) return value.label.toFixed()
+                                                                   ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,9 @@
+interface Slot<T> { value: T }
+fun consume(slot: Slot<unknown>): void {
+  console.log(slot.value)
+}
+fun inspect(slot: Slot<string>): void {
+  consume(slot)
+}
+val concrete: Slot<string> = { value: "item" }
+inspect(concrete)

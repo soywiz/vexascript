@@ -241,12 +241,25 @@ func (r *Result) narrowPropertyMembership(expression syntax.Node, property strin
 		receiver = r.expressionType(expression, target)
 	}
 	branches := receiver.unionAlternatives(make(map[aliasReference]bool))
+	key := strconv.Quote(property)
 	if len(branches) < 2 {
+		if truthy && receiver.name != "any" && receiver.name != "unknown" && receiver.name != "never" &&
+			r.expressionAssignableIn(expression, receiver.name, "object", receiver.scope, target) {
+			if _, present := receiver.at(key, make(map[aliasReference]bool)); !present {
+				if receiver.shape == nil {
+					receiver.name += " & { " + key + ": unknown }"
+				} else {
+					field := typeField{name: key, member: typeMember{name: "unknown", scope: receiver.scope}}
+					receiver.shape = &typeShape{fields: slices.Concat(receiver.shape.fields, []typeField{field})}
+				}
+				target.setNarrowedType(reference, receiver)
+			}
+		}
 		return
 	}
 	var selected []typeMember
 	for _, branch := range branches {
-		field, present := branch.at(strconv.Quote(property), make(map[aliasReference]bool))
+		field, present := branch.at(key, make(map[aliasReference]bool))
 		if _, _, array := arrayType(branch.name); array && property == "length" {
 			field, present = typeMember{name: "number", scope: branch.scope}, true
 		}

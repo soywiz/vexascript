@@ -3157,8 +3157,16 @@ export class TypeChecker {
   ): AnalysisType | null {
     if (!(condition.left instanceof StringLiteral)) return null;
     const original = this.expandTypeAliases(this.expressionTypeForNarrowing(condition.right, scope));
-    if (!(original instanceof UnionType)) return null;
     const propertyName = condition.left.value;
+    if (!(original instanceof UnionType)) {
+      if (!truthy || isUnknownType(original) || this.isBuiltinTypeNamed(original, "any") ||
+        this.isBuiltinTypeNamed(original, "never") || !this.isTypeAssignable(original, builtinType("object"))) {
+        return null;
+      }
+      const members = this.membersForType(original);
+      if (members?.has(propertyName)) return null;
+      return intersectionType([original, objectTypeWithProperties(new Map([[propertyName, UNKNOWN_TYPE]]))]);
+    }
     const members = original.types.filter((member) => {
       const properties = this.membersForType(member);
       const property = properties?.get(propertyName);
@@ -3523,17 +3531,21 @@ export class TypeChecker {
     const result = new Map(left);
     for (const [key, rightType] of right) {
       const leftType = result.get(key);
-      if (!leftType) {
-        result.set(key, rightType);
-      } else if (this.isTypeAssignable(leftType, rightType)) {
-        result.set(key, leftType);
-      } else if (this.isTypeAssignable(rightType, leftType)) {
-        result.set(key, rightType);
-      } else {
-        result.set(key, builtinType("never"));
-      }
+      result.set(key, leftType ? this.intersectNarrowedTypes(leftType, rightType) : rightType);
     }
     return result;
+  }
+
+  private intersectNarrowedTypes(left: AnalysisType, right: AnalysisType): AnalysisType {
+    if (this.isTypeAssignable(left, right)) return left;
+    if (this.isTypeAssignable(right, left)) return right;
+    if (left instanceof UnionType) {
+      return this.combineReachableTypes(left.types.map((member): AnalysisType => this.intersectNarrowedTypes(member, right)));
+    }
+    if (right instanceof UnionType) {
+      return this.combineReachableTypes(right.types.map((member): AnalysisType => this.intersectNarrowedTypes(left, member)));
+    }
+    return builtinType("never");
   }
 
   private conditionExpressionNarrowings(condition: Expr, scope: Scope, truthy: boolean): Map<string, AnalysisType> {

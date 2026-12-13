@@ -404,6 +404,13 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 					return r.assignableObjectFields(member.shape, shape, records)
 				}
 			}
+			if _, parameters := typeReference(to); len(parameters) > 0 {
+				if declaration, _ := resolveInterfaceContract(to, target); declaration != nil {
+					if shape, known := (typeMember{name: to, scope: target}).record(make(map[aliasReference]bool)); known {
+						return r.assignableObjectFields(member.shape, shape, records)
+					}
+				}
+			}
 		}
 	}
 	targetMember := typeMember{name: to, scope: target}
@@ -421,6 +428,16 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	if strings.ContainsRune(from, '<') && strings.ContainsRune(to, '<') {
 		base, arguments := typeReference(from)
 		targetBase, expected := typeReference(to)
+		if base == targetBase && len(arguments) == len(expected) && len(arguments) > 0 {
+			declaration, _ := resolveInterfaceContract(from, source)
+			expectedDeclaration, _ := resolveInterfaceContract(to, target)
+			if declaration != nil && declaration == expectedDeclaration {
+				compatible, checked := r.assignInterfaceFields(typeMember{name: from, scope: source}, typeMember{name: to, scope: target}, records)
+				if checked {
+					return compatible
+				}
+			}
+		}
 		mutableToReadonly := (base == "Map" || base == "Set") && targetBase == "Readonly"+base && r.Interfaces[targetBase] == nil
 		promiseToPromiseLike := base == "Promise" && targetBase == "PromiseLike" && r.Interfaces[targetBase] == nil
 		if (base == targetBase || mutableToReadonly || promiseToPromiseLike) && len(arguments) > 0 && len(arguments) == len(expected) && r.classes[base].Declaration == nil {
@@ -583,6 +600,10 @@ func (r *Result) assignDistinctInterfaceTypes(source, target typeMember, records
 	if from == nil || to == nil || from == to {
 		return false, false
 	}
+	return r.assignInterfaceFields(source, target, records)
+}
+
+func (r *Result) assignInterfaceFields(source, target typeMember, records map[recordComparison]bool) (bool, bool) {
 	if records == nil {
 		records = make(map[recordComparison]bool)
 	}

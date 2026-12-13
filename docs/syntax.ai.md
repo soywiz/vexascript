@@ -422,6 +422,7 @@ and short-circuit conditions. Match `int` with `"number"` and `long` with
 right-hand enum comparisons in `&&` and `||`.
 
 Accept records, arrays, tuples, instances, and functions as `object`. An intersection qualifies when a constituent qualifies.
+Inside a successful `"key" in value` guard for an object, read a previously undeclared `key` as `unknown`.
 An intersection can be used as any constituent. A `Promise<T>` satisfies `PromiseLike<T>` and interfaces that simply extend that contract.
 
 Resolve a qualified enum member annotation such as `Direction.Up` to the declaring enum type `Direction`.

@@ -1,0 +1,7 @@
+interface Slot<T> { value: T }
+fun consume(slot: Slot<number>): void {
+  console.log(slot.value)
+}
+fun inspect(slot: Slot<string>): void {
+  consume(slot)
+}

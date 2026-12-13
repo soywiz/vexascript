@@ -1822,6 +1822,24 @@
   {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
     {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "generic-interface-instances-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "generic-interface-instances/bundle.expected", "files": {"checked.mjs": "generic-interface-instances/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-interface-instances/run.expected"}, "setup": [
+    {"source": "generic-interface-instances/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "generic-interface-instances-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "generic-interface-instances/invalid.expected", "setup": [
+    {"source": "generic-interface-instances/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "object-property-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "object-property-guards/bundle.expected", "files": {"checked.mjs": "object-property-guards/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "object-property-guards/run.expected"}, "setup": [
+    {"source": "object-property-guards/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "object-property-guards-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "object-property-guards/invalid.expected", "setup": [
+    {"source": "object-property-guards/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "overlapping-flow-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "overlapping-flow-guards/bundle.expected", "files": {"checked.mjs": "overlapping-flow-guards/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "overlapping-flow-guards/run.expected"}, "setup": [
+    {"source": "overlapping-flow-guards/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "overlapping-flow-guards-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "overlapping-flow-guards/invalid.expected", "setup": [
+    {"source": "overlapping-flow-guards/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "ambient-conditional-values-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "ambient-conditional-values/bundle.expected", "files": {"checked.mjs": "ambient-conditional-values/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ambient-conditional-values/run.expected"}, "setup": [
     {"source": "ambient-conditional-values/main.vx", "destination": "main.vx"},
     {"source": "ambient-conditional-values/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
