@@ -239,6 +239,11 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	if inner := unparenthesizedType(name); inner != name {
 		return s.resolveAlias(inner, seen)
 	}
+	if strings.HasPrefix(name, "`") {
+		if resolved, known := s.templateLiteralType(name, seen); known {
+			return resolved
+		}
+	}
 	if target, keys := strings.CutPrefix(name, "keyof "); keys {
 		if shape, found := (typeMember{name: target, scope: s}).record(seen); found {
 			return shape.keys()

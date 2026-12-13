@@ -443,6 +443,14 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 			return s.resolveAlias(negative, seen), true
 		}
 	}
+	if strings.HasPrefix(constraint, "`") {
+		if value, literal := strconv.Unquote(source.resolvedName(seen)); literal == nil {
+			if bindings := s.templateInference(value, constraint, seen); bindings != nil {
+				return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
+			}
+			return s.resolveAlias(negative, seen), true
+		}
+	}
 	if bindings := conditionalInference(source.resolvedName(seen), constraint); len(bindings) > 0 {
 		return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
 	}

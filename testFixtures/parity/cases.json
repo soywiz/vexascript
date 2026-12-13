@@ -66,6 +66,14 @@
     {"source": "import-navigation", "destination": "."},
     {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}
   ]},
+  {"name": "lsp-client-settings", "args": ["lsp", "--stdio"], "input": "lsp-client-settings.input", "protocol": "lsp", "setup": [
+    {"source": "lsp-client-settings/dependency.vx", "destination": "dependency.vx"},
+    {"source": "lsp-client-settings/consumer.vx", "destination": "consumer.vx"}
+  ],
+    "updateFilesAfterResponse": {"8": [{"source": "lsp-client-settings/changed-dependency.vx", "destination": "dependency.vx"}]},
+    "capabilities": ["callHierarchyProvider", "codeActionProvider", "completionProvider", "declarationProvider", "definitionProvider", "diagnosticProvider", "documentFormattingProvider", "documentHighlightProvider", "documentOnTypeFormattingProvider", "documentRangeFormattingProvider", "documentSymbolProvider", "executeCommandProvider", "foldingRangeProvider", "hoverProvider", "implementationProvider", "inlayHintProvider", "linkedEditingRangeProvider", "referencesProvider", "renameProvider", "selectionRangeProvider", "semanticTokensProvider", "signatureHelpProvider", "textDocumentSync", "typeDefinitionProvider", "workspaceSymbolProvider"],
+    "workspaceConfiguration": {"value": {"inlayHints": {"parameters": false, "types": false}, "referenceCodeLens": {"enabled": true}},
+      "refreshRequests": ["workspace/inlayHint/refresh", "workspace/codeLens/refresh"]}},
   {"name": "lsp-install-dependency", "args": ["lsp", "--stdio"], "input": "lsp-install-dependency.input", "protocol": "lsp",
     "setup": [{"source": "lsp-install-dependency", "destination": "."}], "prependPath": "tools", "capabilities": ["executeCommandProvider"]},
   {"name": "lsp-workspace-references", "args": ["lsp", "--stdio"], "input": "lsp-workspace-references.input", "protocol": "lsp", "capabilities": ["referencesProvider"], "setup": [
@@ -339,6 +347,12 @@
   ], "files": {"checked.mjs": "type-utilities-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "type-utilities-bundle.run.expected"}},
   {"name": "type-utilities-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "type-utilities/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "template-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "template-types/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "template-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "template-types-bundle.run.expected"}},
+  {"name": "template-types-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "template-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "structural-assignments-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "structural-assignments/valid.vx", "destination": "valid.vx"}

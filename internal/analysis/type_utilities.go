@@ -4,10 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -177,8 +175,7 @@ func stringUtility(name, argument string) (string, bool) {
 		} else {
 			value = transform.String(value)
 		}
-		quoted, _ := lexer.Text(utf16.Encode([]rune(value))).MarshalJSON()
-		result := string(quoted)
+		result := quoteTypeString(value)
 		if !slices.Contains(results, result) {
 			results = append(results, result)
 		}

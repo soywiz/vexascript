@@ -1,0 +1,1 @@
+fun current(): int => 1i

@@ -130,6 +130,7 @@ This section is the fast onboarding map for agents and contributors.
 - Configured ambient type packages and their triple-slash declaration references are resolved in `internal/modulegraph/ambient_types.go`.
 - Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go import diagnostics use the module graph's declaration resolver in `internal/modulegraph/import_diagnostics.go`. `internal/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
+- Go LSP handles workspace settings changes, file watchers and client responses in `internal/lsp/client_settings.go`.
 - Go LSP dependency installation actions live in `internal/editor/dependency_actions.go` and execute from `internal/lsp/dependency_commands.go`.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
 - Missing override modifiers are checked in `internal/analysis/overrides.go` and fixed by `internal/editor/override_actions.go`.
@@ -147,6 +148,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks duplicate variables, function signatures and class fields in `internal/analysis/declarations.go`. The LSP offers field removal edits in `internal/editor/duplicate_field_actions.go`.
 - Go validates annotation applications in `internal/analysis/annotation_diagnostics.go` using local, imported and shared runtime declarations.
 - Go compares array, literal and class shapes in `internal/analysis/type_shapes.go`. `internal/analysis/runtime.go` loads standard utility aliases, and `internal/analysis/type_queries.go` resolves their conditional types.
+- Go expands template literal types and infers conditional template captures in `internal/analysis/template_types.go`.
 - Go evaluates constructor, receiver and intrinsic string utility types in `internal/analysis/type_utilities.go`.
 - Go checks inferred and explicit type arguments against supported generic constraints in `internal/analysis/type_constraints.go`.
 - Go checks arithmetic operands in `internal/analysis/arithmetic.go`. `internal/analysis/index_diagnostics.go` substitutes receiver type arguments for index operators and reports missing getter and setter overloads.

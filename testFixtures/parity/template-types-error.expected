@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:3:5 - error MYL2002: Type 'string' is not assignable to type '"on-click" | "on-focus"'
+3 val event: Events = "on-load"
+      ~~~~~
+@WORK@/invalid.vx:3:21 - error MYL2000: Nested type mismatch: expression 'on-load' is 'string' but expected '"on-click" | "on-focus"'
+3 val event: Events = "on-load"
+                      ~~~~~~~~~
+@WORK@/invalid.vx:4:5 - error MYL2002: Type 'string' is not assignable to type '"target"'
+4 val key: Key<"key:target"> = "wrong"
+      ~~~
+@WORK@/invalid.vx:4:30 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected '"target"'
+4 val key: Key<"key:target"> = "wrong"
+                               ~~~~~~~
+@WORK@/invalid.vx:5:5 - error MYL2002: Type 'string' is not assignable to type '"missing"'
+5 val missing: Key<"invalid"> = "target"
+      ~~~~~~~
+@WORK@/invalid.vx:5:31 - error MYL2000: Nested type mismatch: expression 'target' is 'string' but expected '"missing"'
+5 val missing: Key<"invalid"> = "target"
+                                ~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

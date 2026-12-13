@@ -1,0 +1,8 @@
+type Prefix = "pre"
+type Event = "click" | "focus"
+type EventName = `${Prefix}:${Event}`
+type DynamicEventName = `${string}:${Event}`
+
+let click: EventName = "pre:click"
+let focus: EventName = "pre:focus"
+let dynamic: DynamicEventName = "anything:click"

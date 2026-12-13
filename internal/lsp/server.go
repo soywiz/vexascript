@@ -24,6 +24,8 @@ type server struct {
 	referenceCodeLens bool
 	inlayParameters   bool
 	inlayTypes        bool
+	nextRequest       uint64
+	configurationID   uint64
 }
 
 type openDocument struct {
@@ -58,6 +60,12 @@ func Serve(in io.Reader, out io.Writer) error {
 		if err := json.Unmarshal(message, &request); err != nil {
 			return err
 		}
+		if request.Method == "" && !request.Notification() {
+			if err := s.handleClientResponse(message); err != nil {
+				return err
+			}
+			continue
+		}
 		if request.Method == "exit" {
 			if !s.shutdown {
 				return errors.New("LSP exited before shutdown")
@@ -84,8 +92,16 @@ func (s *server) notify(request jsonrpc.Request) error {
 	if s.shutdown {
 		return nil
 	}
-	if request.Method == "initialized" {
+	switch request.Method {
+	case "initialized":
 		return s.send("window/logMessage", map[string]any{"type": 3, "message": "VexaScript compiler version: " + vexascript.Version})
+	case "workspace/didChangeConfiguration":
+		return s.requestConfiguration()
+	case "workspace/didChangeWatchedFiles":
+		if err := s.refreshDocuments(); err != nil {
+			return err
+		}
+		return s.sendClientRequest("workspace/diagnostic/refresh", nil)
 	}
 
 	var params struct {
@@ -182,7 +198,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		"implementationProvider":     true,
 		"codeActionProvider":         map[string]bool{"resolveProvider": false},
 		"declarationProvider":        true,
-		"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{".", "@", ":", "#", "/"}},
+		"completionProvider":         map[string]any{"resolveProvider": false, "triggerCharacters": []string{".", "@", ":", "$", "#", "/", " ", ",", "<"}},
 		"diagnosticProvider":         map[string]bool{"interFileDependencies": true, "workspaceDiagnostics": true},
 		"documentHighlightProvider":  true,
 		"linkedEditingRangeProvider": true,
@@ -231,7 +247,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "workspace/executeCommand":
 		return s.executeCommand(request)
 	case "codeAction/resolve":
-		return request.Reply(request.Params)
+		return request.Reply(resolveCodeAction(request.Params))
 	case "vexa/autoAwaitDecorations":
 		var params struct {
 			TextDocument textDocument

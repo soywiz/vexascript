@@ -24,6 +24,11 @@ interface Fixture {
   execute?: { file: string; expected: string };
   protocol?: "lsp" | "http";
   capabilities?: string[];
+  updateFilesAfterResponse?: Record<number, ParitySetupFile[]>;
+  workspaceConfiguration?: {
+    value: Record<string, unknown>;
+    refreshRequests: string[];
+  };
 }
 
 interface Command {
@@ -41,6 +46,7 @@ interface LspMessage {
   jsonrpc: "2.0";
   id?: number;
   method?: string;
+  params?: unknown;
   result?: unknown;
 }
 
@@ -68,9 +74,12 @@ async function* readLspMessages(child: ChildProcessWithoutNullStreams): AsyncGen
 async function exchangeLsp(
   child: ChildProcessWithoutNullStreams,
   input: string,
-  capabilities: readonly string[]
+  fixture: Fixture,
+  cwd: string
 ): Promise<string> {
   const messages = readLspMessages(child);
+  const configuration = fixture.workspaceConfiguration;
+  const capabilities = fixture.capabilities ?? [];
   const responses: string[] = [];
   function send(line: string): void {
     child.stdin.write("Content-Length: " + Buffer.byteLength(line) + "\r\n\r\n" + line);
@@ -78,17 +87,30 @@ async function exchangeLsp(
   for (const line of input.trim().split("\n")) {
     const request = JSON.parse(line) as LspMessage;
     send(line);
-    if (request.id === undefined) continue;
+    const pending = new Set(
+      request.method === "workspace/didChangeConfiguration" && configuration
+        ? ["workspace/configuration", ...configuration.refreshRequests]
+        : []
+    );
+    if (request.id === undefined && pending.size === 0) continue;
     for (;;) {
       const message = await messages.next();
       assert.ok(!message.done, "LSP exited before responding to " + request.method);
       const response = message.value;
       if (response.method) {
         if (response.id !== undefined) {
-          const result = response.method === "workspace/diagnostic/refresh"
-            ? { result: null }
-            : { error: { code: -32601, message: "Method not found" } };
-          send(JSON.stringify({ jsonrpc: "2.0", id: response.id, ...result }));
+          let reply: { result: unknown } | { error: { code: number; message: string } };
+          if (response.method === "workspace/configuration" && configuration) {
+            assert.deepEqual(response.params, { items: [{ section: "vexa" }] });
+            reply = { result: [configuration.value] };
+          } else if (response.method === "workspace/diagnostic/refresh" || pending.has(response.method)) {
+            reply = { result: null };
+          } else {
+            reply = { error: { code: -32601, message: "Method not found" } };
+          }
+          send(JSON.stringify({ jsonrpc: "2.0", id: response.id, ...reply }));
+          pending.delete(response.method);
+          if (request.id === undefined && pending.size === 0) break;
         }
         continue;
       }
@@ -110,6 +132,10 @@ async function exchangeLsp(
       }
       const { jsonrpc: _version, ...payload } = response;
       responses.push(JSON.stringify(payload));
+      if (request.id !== undefined) {
+        const updatedFiles = fixture.updateFilesAfterResponse?.[request.id];
+        if (updatedFiles) await stageParityFiles(fixtures, cwd, updatedFiles);
+      }
       break;
     }
   }
@@ -187,7 +213,7 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
   try {
     if (fixture.protocol === "lsp") {
-      stdout = await exchangeLsp(child, input, fixture.capabilities ?? []);
+      stdout = await exchangeLsp(child, input, fixture, cwd);
       child.stdout.resume();
     } else if (fixture.protocol === "http") {
       child.stdin.end();

@@ -1,0 +1,2 @@
+import { current } from "./dependency"
+val value: int = current()

@@ -36,12 +36,8 @@ func (s *server) executeCommand(request jsonrpc.Request) jsonrpc.Response {
 	default:
 		return request.Reply(nil)
 	}
-	for _, uri := range s.documentURIs {
-		doc := s.docs[uri]
-		updated := editor.OpenWithImports(uri, doc.Source, s.openProgram)
-		if err := s.updateOpenDocument(uri, openDocument{updated, doc.version}); err != nil {
-			return request.Fail(-32603, err.Error())
-		}
+	if err := s.refreshDocuments(); err != nil {
+		return request.Fail(-32603, err.Error())
 	}
 	return request.Reply(nil)
 }
