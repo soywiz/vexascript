@@ -192,6 +192,16 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	if entry == "" {
 		return
 	}
+	if !packageImport && (decl.DefaultImport != nil || decl.NamespaceImport != nil) {
+		if asset := assetImportType(entry, strings.HasSuffix(specifier, "?text")); asset.Type != "" {
+			for _, name := range []*syntax.Identifier{decl.DefaultImport, decl.NamespaceImport} {
+				if name != nil && !decl.TypeOnly {
+					values[name.Name] = asset
+				}
+			}
+			return
+		}
+	}
 	if decl.NamespaceImport != nil {
 		types[decl.NamespaceImport.Name] = sources.typeImport(exportedDeclaration{namespace: entry})
 	}

@@ -129,11 +129,17 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 							result = markdownHover(name.Name+": "+binding.Type, readDocumentation(first.LeadingComments), LSPRange(name))
 						}
 					}
-				} else if signature := doc.Analysis.ResolvedMemberInvocation(member); signature != nil {
-					label := signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
-					result = markdownHover(label, readDocumentation(signature.Comments), LSPRange(name))
-				} else if value := doc.Analysis.Types[member]; value != "" && value != "unknown" {
-					result = markdownHover(name.Name+": "+value, "", LSPRange(name))
+				} else {
+					signature := doc.Analysis.ResolvedMemberInvocation(member)
+					if signature == nil {
+						signature = doc.Analysis.RuntimeMemberInvocation(member)
+					}
+					if signature != nil {
+						label := signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
+						result = markdownHover(label, readDocumentation(signature.Comments), LSPRange(name))
+					} else if value := doc.Analysis.Types[member]; value != "" && value != "unknown" {
+						result = markdownHover(name.Name+": "+value, "", LSPRange(name))
+					}
 				}
 			}
 		}

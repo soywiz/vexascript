@@ -163,7 +163,7 @@ func configuredEntrypoint(directory string) (string, error) {
 
 func projectEntrypoint(directory string, project projectConfig) (string, error) {
 	if project.Entrypoint == "" {
-		return "", fmt.Errorf("No bundle entrypoint provided. Add \"entrypoint\" to %s", filepath.Join(directory, "vexascript.json"))
+		return "", fmt.Errorf("No input provided and no \"entrypoint\" is configured in %s", filepath.ToSlash(filepath.Join(directory, "vexascript.json")))
 	}
 	if filepath.IsAbs(project.Entrypoint) {
 		return project.Entrypoint, nil

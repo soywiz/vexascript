@@ -352,15 +352,22 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	}
 }
 
+func importedValueType(imported ImportedType) string {
+	if imported.Type == "" {
+		return "any"
+	}
+	return imported.Type
+}
+
 func (r *Result) statement(node syntax.Node, s *scope) {
 	r.checkNodeAnnotations(node, s)
 	switch node := node.(type) {
 	case *syntax.Import:
 		if node.DefaultImport != nil {
-			r.bind(s, node.DefaultImport, node, "import", "any")
+			r.bind(s, node.DefaultImport, node, "import", importedValueType(r.imports[node.DefaultImport.Name]))
 		}
 		if node.NamespaceImport != nil {
-			r.bind(s, node.NamespaceImport, node, "import", "any")
+			r.bind(s, node.NamespaceImport, node, "import", importedValueType(r.imports[node.NamespaceImport.Name]))
 		}
 		for _, specifier := range node.Specifiers {
 			name := specifier.BoundName()

@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
@@ -509,11 +510,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-imported-typeof-definition-"));
     const schemasPath = join(root, "schemas.vx");
     const modelsPath = join(root, "models.vx");
-    const schemasSource = 'export const RoleSchema = "schema"\n';
-    const marked = sourceWithCursor(dedent`
-      import { RoleSchema } from "./schemas.vx"
-      export type Role = typeof RoleSch^^^ema
-    `);
+    const schemasSource = await readParitySource("navigation-corpus/projects/imported-type-query/schemas.vx");
+    const marked = sourceWithCursor((await readParitySource("navigation-corpus/projects/imported-type-query/main.vx")).replace("typeof RoleSchema", "typeof RoleSch^^^ema"));
     await writeFile(schemasPath, schemasSource, "utf8");
     await writeFile(modelsPath, marked.source, "utf8");
 
@@ -690,8 +688,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-json-import-hover-"));
     const jsonFile = join(root, "data.json");
     const mainFile = join(root, "main.vx");
-    const source = 'import data from "./data.json"\n\ndata.title\n';
-    await writeFile(jsonFile, JSON.stringify({ title: "ready", count: 3, enabled: true }), "utf8");
+    const source = await readParitySource("navigation-corpus/projects/json-hover/main.vx");
+    await writeFile(jsonFile, await readParitySource("navigation-corpus/projects/json-hover/data.json"), "utf8");
     await writeFile(mainFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -718,8 +716,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-json-import-definition-"));
     const jsonFile = join(root, "data.json");
     const mainFile = join(root, "main.vx");
-    const source = 'import data from "./data.json"\n\ndata.title\n';
-    const jsonSource = '{\n  "title": "ready",\n  "count": 3\n}\n';
+    const source = await readParitySource("navigation-corpus/projects/json-definition/main.vx");
+    const jsonSource = await readParitySource("navigation-corpus/projects/json-definition/data.json");
     await writeFile(jsonFile, jsonSource, "utf8");
     await writeFile(mainFile, source, "utf8");
 
@@ -751,8 +749,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-text-import-hover-"));
     const textFile = join(root, "message.txt");
     const mainFile = join(root, "main.vx");
-    const source = 'import message from "./message.txt"\n\nmessage.trim()\n';
-    await writeFile(textFile, "hello from text", "utf8");
+    const source = await readParitySource("navigation-corpus/projects/text-hover/main.vx");
+    await writeFile(textFile, await readParitySource("navigation-corpus/projects/text-hover/message.txt"), "utf8");
     await writeFile(mainFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);

@@ -120,6 +120,10 @@ This section is the fast onboarding map for agents and contributors.
 - Shared CLI contract cases, input files, generated artifact snapshots, and JSON-RPC recordings live in `testFixtures/parity/` and are executed by `cli/parity.test.ts` against both backends. Runtime cases share the log-capture harness in `compiler/test/runtimeFixtures.ts`. Lexer fixtures hold full token streams and lexical diagnostics in `testFixtures/parity/lexer/`. The TypeScript and Go lexer tests read those files directly.
 - The standalone analysis suites read the sources and diagnostic snapshots in `testFixtures/parity/semantics/`. TypeScript tests reuse those sources through `compiler/test/semanticFixtures.ts`.
 - Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `compiler/syntax-assets/`.
+- CLI help for unknown topics uses the expanded command listing in `cli/help-all.txt`. The Go CLI fills in the package version when printing it.
+
+- The Go module graph reads imported JSON shapes and property locations in `internal/modulegraph/asset_types.go`. The editor uses these locations to navigate from nested member accesses to JSON keys.
+
 - The TypeScript and Go test commands share the declarations in `cli/test-declarations.txt` and use Node's test runner. Their discovery and compilation paths live in `cli/testRunner.ts`, `cli/io.ts` and `cmd/vexa/test.go`.
 - Native project compiler-option discovery is in `internal/project/options.go`. The CLI uses it for JSX options, and the module graph uses it for `baseUrl` and import mappings.
 - Native runtime dependency discovery is in `internal/project/dependencies.go`. The CLI uses `cmd/vexa/dependencies.go` to install missing packages before bundling, running or serving a project.

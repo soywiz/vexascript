@@ -36,6 +36,10 @@ Contextual object fixtures compare property suggestions, string and numeric lite
 
 Auto-import fixtures cover configured ambient modules, merging named imports and inserting separate imports alongside a namespace import. The shared requests also verify member and property-reference completions on classes imported from workspace source files.
 
+Shared CLI cases compare missing entrypoints, help for unknown topics, packed run arguments, and the language server exit status when its standard input closes.
+
+Shared asset navigation cases verify property types and key locations in JSON imports, documented string methods on text imports, and definitions of imported values referenced by `typeof` aliases.
+
 Shared LSP requests compare JSX opening and attribute completions. They cover unfinished tags, local components and intrinsic elements from ambient declarations, prefix filtering, and attribute insertion snippets.
 
 The Go LSP provides pull diagnostics with document versions, reference highlights, linked editing, folding ranges and selection ranges. Document diagnostics include missing modules and named exports. Workspace diagnostics report unresolved named imports across open documents and prefer unsaved source over disk. It also supports document range formatting and type definition through the local declaration resolver. Inlay hints cover locally inferred variable and return types, default parameter types, and parameter names for local calls and constructors. Semantic tokens support full and range requests with the shared legend, core syntax and symbol categories, and regular expression token parts. The local call hierarchy lists incoming and outgoing calls. Reference code lenses show local reference counts when enabled in the initialization options. The shared LSP fixtures verify editing and diagnostic responses before and after changes. Class member completion uses resolved local declarations, supports inheritance and recovers after an unfinished member access.

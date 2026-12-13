@@ -141,6 +141,20 @@ func (r *Result) ResolvedMemberInvocation(member *syntax.Member) *InvocationSign
 	return nil
 }
 
+// RuntimeMemberInvocation returns the first declared signature of a runtime member.
+func (r *Result) RuntimeMemberInvocation(member *syntax.Member) *InvocationSignature {
+	name, ok := member.Property.(*syntax.Identifier)
+	if !ok || member.Computed {
+		return nil
+	}
+	receiver, _ := r.runtimeReceiver(member.Object)
+	signatures := runtimeInvocationSignatures(receiver, name.Name)
+	if len(signatures) == 0 {
+		return nil
+	}
+	return &signatures[0]
+}
+
 // CallHintParameters resolves parameter names used in the editor.
 func (r *Result) CallHintParameters(call *syntax.Call) []string {
 	if local := r.ParameterNames(call.Callee); len(local) != 0 {

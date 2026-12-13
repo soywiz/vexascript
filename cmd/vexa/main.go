@@ -19,7 +19,7 @@ import (
 
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
-		if !errors.Is(err, emittedDiagnostics{}) {
+		if !errors.Is(err, emittedDiagnostics{}) && !errors.Is(err, lsp.ErrUncleanShutdown) {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		os.Exit(1)
@@ -42,7 +42,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if slices.Contains(args, "--lsp") || slices.Contains(args, "--language-server") {
 		return lsp.Serve(stdin, stdout)
 	}
+	if strings.Contains(args[0], " ") {
+		parts := strings.Fields(args[0])
+		if len(parts) != 0 && parts[0] == "run" {
+			args = append(parts, args[1:]...)
+		}
+	}
 	command, args := args[0], args[1:]
+	if command == "help" {
+		if len(args) > 0 {
+			if content, ok := vexascript.CommandHelp(args[0]); ok {
+				_, err := stdout.Write(content)
+				return err
+			}
+		}
+		_, err := io.WriteString(stdout, strings.ReplaceAll(vexascript.FullHelp, "@VERSION@", vexascript.Version))
+		return err
+	}
 	if help, ok := commandHelpRequest(command, args); ok {
 		_, err := stdout.Write(help)
 		return err
@@ -91,16 +107,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 }
 
 func commandHelpRequest(command string, args []string) ([]byte, bool) {
-	if command == "help" && len(args) == 1 {
-		return vexascript.CommandHelp(args[0])
-	}
-	for _, argument := range args {
-		if argument == "--" {
-			break
-		}
-		if argument == "--help" || argument == "-h" {
-			return vexascript.CommandHelp(command)
-		}
+	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
+		return vexascript.CommandHelp(command)
 	}
 	return nil, false
 }

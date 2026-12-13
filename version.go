@@ -54,6 +54,9 @@ var ECMAScriptDeclarations string
 //go:embed compiler/runtime/dom.d.ts
 var DOMDeclarations string
 
+//go:embed cli/help-all.txt
+var FullHelp string
+
 //go:embed cli/command-help/*.txt
 var commandHelp embed.FS
 

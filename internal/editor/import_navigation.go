@@ -1,7 +1,11 @@
 package editor
 
 import (
+	"bytes"
 	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf16"
 
 	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -86,6 +90,11 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 			}
 		}
 	}
+	if hasPath && binding == nil {
+		if target := w.importedTypeQueryDefinition(path, doc, pos); target != nil {
+			return target
+		}
+	}
 	if binding == nil {
 		return w.operatorDefinition(doc, pos)
 	}
@@ -139,19 +148,92 @@ func (w Workspace) namespaceMemberDefinition(path string, doc *Document, positio
 		if !ok || !LSPRange(name).contains(position) {
 			return true
 		}
-		receiver, ok := member.Object.(*syntax.Identifier)
-		if !ok {
+		receiver, properties := jsonMemberReceiver(member)
+		if receiver == nil {
 			return true
 		}
 		if binding := doc.Analysis.Bindings[receiver]; binding != nil {
 			if imported, ok := binding.Declaration.(*syntax.Import); ok &&
 				(imported.NamespaceImport == binding.Name || imported.DefaultImport == binding.Name) {
-				if source, declaration := modulegraph.NamespaceMemberDefinition(path, imported.Path(), name.Name, w.openProgram); declaration != nil {
-					target = &Location{URI(source), LSPRange(declaration)}
+				source := modulegraph.ModuleSource(path, imported.Path(), w.openProgram)
+				if content, start, end, found := modulegraph.JSONPropertyLocation(source, properties); found {
+					target = &Location{URI(source), Range{sourcePosition(content, start), sourcePosition(content, end)}}
+				} else if len(properties) == 1 {
+					if path, declaration := modulegraph.NamespaceMemberDefinition(path, imported.Path(), name.Name, w.openProgram); declaration != nil {
+						target = &Location{URI(path), LSPRange(declaration)}
+					}
 				}
 			}
 		}
 		return target == nil
 	}, nil)
 	return target
+}
+
+func jsonMemberReceiver(member *syntax.Member) (*syntax.Identifier, []string) {
+	var properties []string
+	for {
+		property, ok := member.Property.(*syntax.Identifier)
+		if !ok || member.Computed {
+			return nil, nil
+		}
+		properties = append(properties, property.Name)
+		if receiver, ok := member.Object.(*syntax.Identifier); ok {
+			slices.Reverse(properties)
+			return receiver, properties
+		}
+		parent, ok := member.Object.(*syntax.Member)
+		if !ok {
+			return nil, nil
+		}
+		member = parent
+	}
+}
+
+func sourcePosition(source []byte, offset int) Position {
+	prefix := source[:offset]
+	lineStart := bytes.LastIndexByte(prefix, '\n') + 1
+	return Position{bytes.Count(prefix, []byte{'\n'}), len(utf16.Encode([]rune(string(prefix[lineStart:]))))}
+}
+
+func (w Workspace) importedTypeQueryDefinition(path string, doc *Document, pos Position) *Location {
+	if doc.Program == nil {
+		return nil
+	}
+	var result *Location
+	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
+		if result != nil || !LSPRange(node).contains(pos) {
+			return false
+		}
+		alias, ok := node.(*syntax.TypeAlias)
+		if !ok {
+			return true
+		}
+		annotation := alias.TargetType
+		reference, found := strings.CutPrefix(annotation.Name, "typeof ")
+		if !found {
+			return false
+		}
+		parts := strings.Fields(reference)
+		if len(parts) == 0 {
+			return false
+		}
+		name, _, _ := strings.Cut(parts[0], ".")
+		location, known := doc.Program.IdentifierRange(annotation.Range, name)
+		if !known || !FromSourceRange(location).contains(pos) {
+			return false
+		}
+		for _, statement := range doc.Program.Body {
+			if imported, ok := statement.(*syntax.Import); ok {
+				for _, specifier := range imported.Specifiers {
+					if specifier.BoundName().Name == name {
+						result = w.importedDefinition(path, imported, specifier.Imported.Name)
+						return false
+					}
+				}
+			}
+		}
+		return false
+	}, nil)
+	return result
 }

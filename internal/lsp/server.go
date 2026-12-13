@@ -48,13 +48,19 @@ func (s *server) workspace() editor.Workspace {
 	}}
 }
 
+// ErrUncleanShutdown marks the end of a connection before an LSP shutdown request.
+var ErrUncleanShutdown = errors.New("LSP exited before shutdown")
+
 func Serve(in io.Reader, out io.Writer) error {
 	s := server{out: out, docs: make(map[string]openDocument)}
 	reader := bufio.NewReader(in)
 	for {
 		message, err := readMessage(reader)
 		if err == io.EOF {
-			return nil
+			if s.shutdown {
+				return nil
+			}
+			return ErrUncleanShutdown
 		}
 		if err != nil {
 			return err
@@ -71,7 +77,7 @@ func Serve(in io.Reader, out io.Writer) error {
 		}
 		if request.Method == "exit" {
 			if !s.shutdown {
-				return errors.New("LSP exited before shutdown")
+				return ErrUncleanShutdown
 			}
 			return nil
 		}

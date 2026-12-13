@@ -13,6 +13,8 @@
   {"name": "tokens help", "args": ["tokens", "--help"], "expected": "../../cli/command-help/tokens.txt"},
   {"name": "help subcommand", "args": ["help", "build"], "expected": "../../cli/command-help/build.txt"},
   {"name": "short command help", "args": ["bundle", "-h"], "expected": "../../cli/command-help/bundle.txt"},
+  {"name": "unknown help topic", "args": ["help", "unrecognized"], "expected": "../../cli/help-all.txt"},
+  {"name": "help topic with extra words", "args": ["help", "build", "unrecognized"], "expected": "../../cli/command-help/build.txt"},
   {"name": "version", "args": ["--version"]},
   {"name": "tokens", "args": ["tokens", "tokens.input"]},
   {"name": "invalid-number", "args": ["tokens", "invalid-number.input"], "exitCode": 1},
@@ -28,6 +30,9 @@
   {"name": "multiple syntax targets", "args": ["syntax", "--monaco", "--vscode-grammar"], "expected": "multiple-syntax-targets.expected", "exitCode": 1},
   {"name": "ast", "args": ["ast", "program.input.vx"]},
   {"name": "run", "args": ["run", "program.input.vx"]},
+  {"name": "packed run command", "args": ["run program.input.vx"], "expected": "run.expected"},
+  {"name": "build without entrypoint", "args": ["build"], "setup": [], "expected": "missing-entrypoint.expected", "exitCode": 1},
+  {"name": "bundle without entrypoint", "args": ["bundle"], "setup": [], "expected": "missing-entrypoint.expected", "exitCode": 1},
   {"name": "build", "args": ["build", "program.input.vx", "--out", "program.js"], "setup": ["program.input.vx"], "files": {"program.js": "build.js.expected", "program.js.map": "build.map.expected"}, "timing": true},
   {"name": "bundle", "args": ["bundle", "program.input.vx", "--platform", "node", "--out", "program.mjs"], "setup": ["program.input.vx"], "files": {"program.mjs": "bundle.expected"}, "expected": "bundle.log.expected"},
   {"name": "diagnostic", "args": ["build", "diagnostic.input.vx", "--out", "program.js"], "setup": ["diagnostic.input.vx"], "exitCode": 1},
@@ -65,6 +70,8 @@
     {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
   ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
+  {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
+  {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
   {"name": "lsp-cross-file-symbol-references", "args": ["lsp", "--stdio"], "input": "lsp-cross-file-symbol-references.input", "protocol": "lsp", "setup": [
     {"source": "navigation-corpus/projects/class-references/a.vx", "destination": "class-references/a.vx"},
@@ -86,6 +93,18 @@
     {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/index.d.ts", "destination": "ambient-namespace-definition/node_modules/@types/node/index.d.ts"},
     {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/package.json", "destination": "ambient-namespace-definition/node_modules/@types/node/package.json"},
     {"source": "navigation-corpus/projects/ambient-namespace-definition/tsconfig.json", "destination": "ambient-namespace-definition/tsconfig.json"}
+  ]},
+  {"name": "lsp-asset-navigation", "args": ["lsp", "--stdio"], "input": "lsp-asset-navigation.input", "protocol": "lsp", "setup": [
+    {"source": "navigation-corpus/projects/json-hover/data.json", "destination": "json-hover/data.json"},
+    {"source": "navigation-corpus/projects/json-hover/main.vx", "destination": "json-hover/main.vx"},
+    {"source": "navigation-corpus/projects/json-definition/data.json", "destination": "json-definition/data.json"},
+    {"source": "navigation-corpus/projects/json-definition/main.vx", "destination": "json-definition/main.vx"},
+    {"source": "navigation-corpus/projects/text-hover/main.vx", "destination": "text-hover/main.vx"},
+    {"source": "navigation-corpus/projects/text-hover/message.txt", "destination": "text-hover/message.txt"},
+    {"source": "navigation-corpus/projects/nested-json-member/data.json", "destination": "nested-json-member/data.json"},
+    {"source": "navigation-corpus/projects/nested-json-member/main.vx", "destination": "nested-json-member/main.vx"},
+    {"source": "navigation-corpus/projects/imported-type-query/main.vx", "destination": "imported-type-query/main.vx"},
+    {"source": "navigation-corpus/projects/imported-type-query/schemas.vx", "destination": "imported-type-query/schemas.vx"}
   ]},
   {"name": "lsp-member-hover-corpus", "args": ["lsp", "--stdio"], "input": "lsp-member-hover-corpus.input", "protocol": "lsp", "setup": [
     {"source": "navigation-corpus/projects/builtin-prepare-rename/main.vx", "destination": "builtin-prepare-rename/main.vx"},
