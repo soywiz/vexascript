@@ -1822,6 +1822,18 @@
   {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
     {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "ambient-conditional-values-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "ambient-conditional-values/bundle.expected", "files": {"checked.mjs": "ambient-conditional-values/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ambient-conditional-values/run.expected"}, "setup": [
+    {"source": "ambient-conditional-values/main.vx", "destination": "main.vx"},
+    {"source": "ambient-conditional-values/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "ambient-conditional-values-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "ambient-conditional-values/invalid.expected", "setup": [
+    {"source": "ambient-conditional-values/invalid.vx", "destination": "invalid.vx"},
+    {"source": "ambient-conditional-values/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "signature-help/node-types.package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "signature-help/node-types.vexascript.json", "destination": "vexascript.json"}
+  ]},
   {"name": "nested-class-fields-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "nested-class-fields/bundle.expected", "files": {"checked.mjs": "nested-class-fields/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nested-class-fields/run.expected"}, "setup": [
     {"source": "nested-class-fields/main.vx", "destination": "main.vx"}
   ]},

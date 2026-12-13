@@ -1188,6 +1188,19 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
+		if strings.HasPrefix(valueType, "{") {
+			constructor := r.expressionType(node.Callee, s).comparisonType()
+			if signature, found := constructor.at("new", make(map[aliasReference]bool)); found {
+				if callable, known := callableValueSignature(signature); known && callable.returnType != nil {
+					if !r.skipTypeChecks {
+						r.validateCallArguments(node.Args, node.Callee, callable.parameters, signature.scope, s)
+					}
+					result := typeMember{name: callable.returnType.Name, scope: signature.scope}
+					valueType = result.resolvedName(make(map[aliasReference]bool))
+					r.typeMembers[node] = result
+				}
+			}
+		}
 		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, expected, valueType)
 	case *syntax.PropertyReference:
 		owner := r.expression(node.Object, s)

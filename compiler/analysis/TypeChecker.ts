@@ -6992,13 +6992,14 @@ export class TypeChecker {
     targetType: NamedType
   ): boolean {
     const declaration = targetType.interfaceDeclaration ?? this.interfaceStatementsByName.get(targetType.name);
-    if (declaration?.members.length === 0 && declaration.extendsTypes?.length === 1 &&
+    if (declaration?.members.length === 0 && declaration.extendsTypes?.length &&
       !this.classStatementsByName.has(targetType.name)) {
       const substitutions = this.typeParameterSubstitutions(declaration.typeParameters, targetType);
-      const parent = this.typeFromTypeNameLooseWithSubstitutions(declaration.extendsTypes[0]!.name, substitutions);
-      if (!isSameType(parent, targetType) && this.isTypeAssignable(sourceType, parent)) {
-        return true;
-      }
+      const satisfiesParents = declaration.extendsTypes.every((parent) => {
+        const type = this.typeFromTypeNameLooseWithSubstitutions(parent.name, substitutions);
+        return !isSameType(type, targetType) && this.isTypeAssignable(sourceType, type);
+      });
+      if (satisfiesParents) return true;
     }
     const resolvedTargetMembers = this.resolveNamedTypeMembers(targetType);
     if (!resolvedTargetMembers) {
@@ -14610,13 +14611,31 @@ export class TypeChecker {
     const symbol = this.resolve(lookupName, scope, usageOffset);
     if (symbol) {
       this.identifierResolutions.push(new IdentifierResolution(identifier, symbol));
-      return symbol.type ?? UNKNOWN_TYPE;
+      const type = symbol.type ?? UNKNOWN_TYPE;
+      if (symbol.declaredOffset < 0 && type instanceof NamedType && type.name.startsWith("typeof globalThis extends ")) {
+        return this.ambientConditionalFallback(type.name) ?? type;
+      }
+      return type;
     }
     this.issues.push({
       message: `Undefined variable '${identifier.name}'`,
       node: identifier
     });
     return UNKNOWN_TYPE;
+  }
+
+  private ambientConditionalFallback(typeName: string): AnalysisType | null {
+    const conditional = parseConditionalTypeText(typeName);
+    if (!conditional || conditional.checkTypeText.trim() !== "typeof globalThis") return null;
+    const members = parseObjectTypeAnnotation(conditional.extendsTypeText);
+    const missingRequiredMember = members?.some((member) => {
+      if (member.optional || member.callSignature || !/^[A-Za-z_$][\w$]*$/.test(member.name)) return false;
+      const global = this.bound.rootScope.symbols.get(member.name);
+      return !global || global.declaredOffset >= 0;
+    });
+    if (!missingRequiredMember) return null;
+    const fallback = this.typeFromTypeNameLoose(conditional.falseTypeText);
+    return isUnknownType(fallback) ? null : fallback;
   }
 
   private declaredIdentifierAssignmentType(identifier: Identifier, scope: Scope): AnalysisType | null {

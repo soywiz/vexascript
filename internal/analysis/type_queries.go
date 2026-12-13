@@ -678,6 +678,9 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return name, false
 	}
 	positive, negative := branches[:separator], branches[separator+len(" : "):]
+	if left == "typeof globalThis" && s.hasMissingGlobalField(constraint) {
+		return s.resolveAlias(negative, seen), true
+	}
 	source := s.scopedArgument(left, seen)
 	if _, named := s.typeParameter(left); named {
 		if branches := source.unionAlternatives(seen); len(branches) > 1 {
@@ -740,6 +743,27 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return s.resolveAlias(negative, seen), true
 	}
 	return s.substituteArguments(name, seen), true
+}
+
+func (s *scope) hasMissingGlobalField(constraint string) bool {
+	shape, known := objectShape(constraint, s)
+	if !known {
+		return false
+	}
+	globals := s
+	for owner := s; owner != nil; owner = owner.parent {
+		if owner.sourceProgram != nil {
+			globals = owner.parent
+			break
+		}
+	}
+	for _, field := range shape.fields {
+		name := propertyKey(field.name)
+		if !field.optional && typeIdentifier(name) && (globals == nil || globals.lookup(name) == nil) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *scope) conditionalConstraint(name string, seen map[aliasReference]bool) string {

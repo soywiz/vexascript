@@ -439,7 +439,7 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 	}
 	if inherited, origin := resolveInterfaceContract(to, target); inherited != nil &&
-		len(inherited.Members) == 0 && len(inherited.ExtendsTypes) == 1 {
+		len(inherited.Members) == 0 && len(inherited.ExtendsTypes) > 0 {
 		comparison := recordComparison{typeMember{name: from, scope: source}, typeMember{name: to, scope: target}}
 		if !records[comparison] {
 			if records == nil {
@@ -447,8 +447,15 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			}
 			records[comparison] = true
 			defer delete(records, comparison)
-			parent := (typeMember{name: inherited.ExtendsTypes[0].Name, scope: origin}).comparisonType()
-			if r.expressionAssignableGuarded(expression, from, parent.name, source, parent.scope, records) {
+			satisfiesParents := true
+			for _, base := range inherited.ExtendsTypes {
+				parent := (typeMember{name: base.Name, scope: origin}).comparisonType()
+				if !r.expressionAssignableGuarded(expression, from, parent.name, source, parent.scope, records) {
+					satisfiesParents = false
+					break
+				}
+			}
+			if satisfiesParents {
 				return true
 			}
 		}

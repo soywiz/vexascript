@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:39 - error MYL2004: Property 'trim' does not exist on type 'boolean'
+2 console.log(controller.signal.aborted.trim())
+                                        ~~~~
+Compilation failed for @WORK@/invalid.vx
