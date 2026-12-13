@@ -3,7 +3,7 @@ import { ImportStatement, Program, type Statement } from "compiler/ast/ast";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
 import type { Vfs } from "compiler/vfs";
 import { pathToFileURL } from "compiler/utils/path";
-import { resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
+import { isNodeBuiltin, resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
 
 export interface ResolvedNodeModuleImports {
   externalDeclarations: Statement[];
@@ -45,7 +45,7 @@ async function resolveNodeModuleImportsForRuntimeUncached(
   // run through the declaration collector here.
   const nodeModuleAst = new Program(imports);
   let needsNodeAmbientTypes = nodeModuleAst.body.some((statement) =>
-    (statement as ImportStatement).from.value.startsWith("node:")
+    isNodeBuiltin((statement as ImportStatement).from.value)
   );
   const { collectAllImportedDeclarations } = await import("compiler/lsp/importedDeclarations");
   const collect = async (loadNodeAmbientTypes: boolean) => {

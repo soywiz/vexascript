@@ -11,7 +11,7 @@ import (
 )
 
 func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
-	if r.skipTypeChecks {
+	if r.skipTypeChecks || call.TemplateParts != nil {
 		return
 	}
 	var name *syntax.Identifier
@@ -76,9 +76,14 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		default:
 			if selection, ok := call.Callee.(*syntax.Member); ok {
 				_, extension := r.ExtensionCalls[call]
-				if method := primitiveMethod(r.Types[selection.Object], name.Name); !extension && method != nil {
-					signature = genericSignatureOf(method)
-					origin = standardGlobals()
+				if !extension {
+					method := primitiveMethod(r.Types[selection.Object], name.Name)
+					if method == nil {
+						method = r.runtimeGlobalMethod(selection.Object, name.Name)
+					}
+					if method != nil {
+						signature, origin = genericSignatureOf(method), standardGlobals()
+					}
 				}
 			}
 		}

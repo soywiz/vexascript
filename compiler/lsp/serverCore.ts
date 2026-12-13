@@ -32,7 +32,7 @@ import {
   LANGUAGE_AUTO_AWAIT_REQUEST
 } from "compiler/language";
 import { parseSource } from "compiler/pipeline/parse";
-import { AnalysisSessionCache, createAnalysisSession } from "./analysisSession";
+import { AnalysisSessionCache, createAnalysisSession, editorParserOptions } from "./analysisSession";
 import type { AnalysisSession } from "./analysisSession";
 import { collectCodeActions } from "./codeActionsAggregate";
 import { resolveDeferredCodeAction } from "./codeActions";
@@ -702,6 +702,7 @@ export function startLspServer(options: LspServerOptions): void {
       externalDeclarations: session.externalDeclarations,
       externalDeclarationLocations: session.externalDeclarationLocations,
       recoverAnalysisSession: (source: string) => createAnalysisSession(source, {
+        parserOptions: editorParserOptions(currentDoc.uri),
         externalDeclarations: session.externalDeclarations,
         externalDeclarationLocations: session.externalDeclarationLocations,
         ambientDeclarations: session.ambientDeclarations,
@@ -898,7 +899,9 @@ export function startLspServer(options: LspServerOptions): void {
     const pendingSession = cachedSession
       ? undefined
       : analysisSessions.peekPendingForDocument(doc);
-    const session = cachedSession ?? await pendingSession ?? createAnalysisSession(doc.getText());
+    const session = cachedSession ?? await pendingSession ?? createAnalysisSession(doc.getText(), {
+      parserOptions: editorParserOptions(doc.uri)
+    });
     if (!session) {
       return [];
     }

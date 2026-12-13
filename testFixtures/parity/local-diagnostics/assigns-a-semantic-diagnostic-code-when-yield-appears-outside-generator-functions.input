@@ -1,0 +1,3 @@
+function bad() {
+  yield 1
+}

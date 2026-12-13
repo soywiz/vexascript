@@ -19,7 +19,7 @@ import {
 } from "./classResolver";
 import { getProjectSessionForFilePath } from "./projectAnalysis";
 import { importableTopLevelDeclarationNames } from "./declarationResolver";
-import { resolveImportTargetFilePath, resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
+import { isNodeBuiltin, resolveImportTargetFilePath, resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
 import { uriToFilePath } from "./importFixes";
 import { ambientModuleHasNamedExport } from "./importedDeclarations";
 
@@ -71,7 +71,7 @@ export async function collectModuleNotFoundDiagnostics(
       await resolveImportTargetFilePath(currentFilePath, importPath, resolutionOptions)
       ?? await resolveNodeModulesTypingsPath(currentFilePath, importPath, resolutionOptions)
       ?? (hasAmbientModuleForImportPath(params.session.ambientModuleDeclarations, importPath) ? "ambient" : null);
-    if (!targetFilePath) {
+    if (!targetFilePath && !isNodeBuiltin(importPath)) {
       const diagnostic = diagnosticForNode(
         importStatement.from,
         `Cannot find module '${importPath}'`,

@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { parseFile } from "compiler/parser/parser";
@@ -13,11 +14,8 @@ function diagnosticsFor(source: string) {
 }
 
 describe("lsp diagnostics", () => {
-  it("keeps semantic analysis enabled after recoverable parser errors", () => {
-    const source = dedent`
-      let = 1
-      let ok = missing
-      `;
+  it("keeps semantic analysis enabled after recoverable parser errors", async () => {
+    const source = await readParitySource("local-diagnostics/keeps-semantic-analysis-enabled-after-recoverable-parser-errors.input");
 
     const diagnostics = diagnosticsFor(source);
     const parserMessages = diagnostics
@@ -37,16 +35,8 @@ describe("lsp diagnostics", () => {
     ).toBe(true);
   });
 
-  it("reports an unclosed nested JSX element at its opening tag", () => {
-    const source = dedent`
-      export func View() {
-        return (
-          <button>
-            <div>
-          </button>
-        )
-      }
-    `;
+  it("reports an unclosed nested JSX element at its opening tag", async () => {
+    const source = await readParitySource("local-diagnostics/reports-an-unclosed-nested-jsx-element-at-its-opening-tag.input");
     const diagnostic = diagnosticsFor(source).find((item) =>
       item.message === "JSX element <div> is missing closing tag </div>"
     );
@@ -101,28 +91,16 @@ describe("lsp diagnostics", () => {
     expect(undefinedVariableDiagnostics).toHaveLength(1);
   });
 
-  it("assigns a semantic diagnostic code to duplicate switch defaults", () => {
-    const diagnostics = diagnosticsFor(dedent`
-      switch (value) {
-        default:
-          break
-        default:
-          break
-      }
-    `);
+  it("assigns a semantic diagnostic code to duplicate switch defaults", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/assigns-a-semantic-diagnostic-code-to-duplicate-switch-defaults.input"));
 
     expect(
       diagnostics.some((diagnostic) => diagnostic.code === VEXA_DIAGNOSTIC_CODES.DUPLICATE_SWITCH_DEFAULT)
     ).toBe(true);
   });
 
-  it("marks every duplicate class variable with a semantic diagnostic code", () => {
-    const diagnostics = diagnosticsFor(dedent`
-      class Demo {
-        var title: string
-        var title: string
-      }
-      `);
+  it("marks every duplicate class variable with a semantic diagnostic code", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/marks-every-duplicate-class-variable-with-a-semantic-diagnostic-code.input"));
     const duplicateDiagnostics = diagnostics.filter(
       (diagnostic) => diagnostic.code === VEXA_DIAGNOSTIC_CODES.DUPLICATE_CLASS_VARIABLE
     );
@@ -137,30 +115,16 @@ describe("lsp diagnostics", () => {
     ]);
   });
 
-  it("assigns a semantic diagnostic code to switch case fallthrough", () => {
-    const diagnostics = diagnosticsFor(`switch (value) {
-  case 1:
-    value + 1
-  default:
-    break
-}`);
+  it("assigns a semantic diagnostic code to switch case fallthrough", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/assigns-a-semantic-diagnostic-code-to-switch-case-fallthrough.input"));
 
     expect(
       diagnostics.some((diagnostic) => diagnostic.code === VEXA_DIAGNOSTIC_CODES.SWITCH_CASE_FALLTHROUGH)
     ).toBe(true);
   });
 
-  it("assigns distinct return diagnostic codes at the nearest source locations", () => {
-    const diagnostics = diagnosticsFor(`function incomplete(flag: boolean): int {
-  if (flag) return 1i
-}
-function wrong(): int {
-  return "bad"
-}
-function empty(): int {
-  return
-}
-`);
+  it("assigns distinct return diagnostic codes at the nearest source locations", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/assigns-distinct-return-diagnostic-codes-at-the-nearest-source-locations.input"));
 
     const missingPath = diagnostics.find(
       (diagnostic) => diagnostic.code === VEXA_DIAGNOSTIC_CODES.NOT_ALL_CODE_PATHS_RETURN
@@ -177,11 +141,8 @@ function empty(): int {
     expect(missingValue?.range.start).toEqual({ line: 7, character: 2 });
   });
 
-  it("anchors return type mismatch diagnostics on the return keyword", () => {
-    const source = `async function load(): Promise<number> {
-  return "bad"
-}
-`;
+  it("anchors return type mismatch diagnostics on the return keyword", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-return-type-mismatch-diagnostics-on-the-return-keyword.input");
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
     const diagnostic = diagnostics.find(
@@ -192,12 +153,8 @@ function empty(): int {
     expect(diagnostic?.range.start).toEqual(doc.positionAt(source.indexOf("return")));
   });
 
-  it("anchors member-call arity diagnostics on the member name", () => {
-    const diagnostics = diagnosticsFor(dedent`
-      fun demo() {
-        Math.floor()
-      }
-      `
+  it("anchors member-call arity diagnostics on the member name", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/anchors-member-call-arity-diagnostics-on-the-member-name.input")
     );
 
     const missingArgument = diagnostics.find(
@@ -207,15 +164,8 @@ function empty(): int {
     expect(missingArgument?.range.start).toEqual({ line: 1, character: 7 });
   });
 
-  it("anchors call argument mismatch diagnostics on the whole argument expression", () => {
-    const source = dedent`
-      fun accepts(value: string) {
-      }
-
-      fun produce(): int => 1
-
-      accepts(produce())
-      `;
+  it("anchors call argument mismatch diagnostics on the whole argument expression", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-call-argument-mismatch-diagnostics-on-the-whole-argument-expression.input");
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
     const diagnostic = diagnostics.find(
@@ -231,12 +181,8 @@ function empty(): int {
     expect(diagnostic?.range.end).toEqual(doc.positionAt(endOffset));
   });
 
-  it("assigns a semantic diagnostic code to missing parameter type annotations", () => {
-    const source = dedent`
-      fun demo(props) {
-        return props
-      }
-      `;
+  it("assigns a semantic diagnostic code to missing parameter type annotations", async () => {
+    const source = await readParitySource("local-diagnostics/assigns-a-semantic-diagnostic-code-to-missing-parameter-type-annotations.input");
 
     const diagnostics = diagnosticsFor(source);
     const diagnostic = diagnostics.find(
@@ -307,14 +253,8 @@ function empty(): int {
     expect(diagnostic?.range.start).toEqual({ line: 1, character: 6 });
   });
 
-  it("anchors unknown extension receiver types on the receiver type name", () => {
-    const source = dedent`
-      import { Application } from "pixi.js"
-
-      fun Container.addTo(other: Container) {
-        return other
-      }
-      `;
+  it("anchors unknown extension receiver types on the receiver type name", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-unknown-extension-receiver-types-on-the-receiver-type-name.input");
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
     const unknownTypeDiagnostics = diagnostics.filter(
@@ -336,13 +276,8 @@ function empty(): int {
       && item.range.end.character === doc.positionAt(parameterOffset + "Container".length).character)).toBe(true);
   });
 
-  it("anchors unknown nested generic types on the missing type name", () => {
-    const source = dedent`
-      import { type InputHTMLAttributes } from "preact"
-
-      interface InputProperties extends InputHTMLAttributes<HTMLInputElement2> {
-      }
-      `;
+  it("anchors unknown nested generic types on the missing type name", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-unknown-nested-generic-types-on-the-missing-type-name.input");
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
     const diagnostic = diagnostics.find(
@@ -357,11 +292,8 @@ function empty(): int {
     expect(diagnostic?.range.end).toEqual(doc.positionAt(startOffset + "HTMLInputElement2".length));
   });
 
-  it("anchors unknown generic base types on the base name only", () => {
-    const source = dedent`
-      interface InputProperties extends InputHTMLAttributes2<string> {
-      }
-      `;
+  it("anchors unknown generic base types on the base name only", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-unknown-generic-base-types-on-the-base-name-only.input");
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
     const diagnostic = diagnostics.find(
@@ -376,12 +308,8 @@ function empty(): int {
     expect(diagnostic?.range.end).toEqual(doc.positionAt(startOffset + "InputHTMLAttributes2".length));
   });
 
-  it("assigns a semantic diagnostic code when yield appears outside generator functions", () => {
-    const diagnostics = diagnosticsFor(dedent`
-      function bad() {
-        yield 1
-      }
-      `
+  it("assigns a semantic diagnostic code when yield appears outside generator functions", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/assigns-a-semantic-diagnostic-code-when-yield-appears-outside-generator-functions.input")
     );
 
     expect(
@@ -389,16 +317,8 @@ function empty(): int {
     ).toBe(true);
   });
 
-  it("anchors undefined operator diagnostics on the operator token", () => {
-    const source = dedent`
-      class Point(val x: number, val y: number) {
-        operator+(other: Point): Point {
-          return new Point(this.x + other.x, this.y + other.y)
-        }
-      }
-      let b: unknown = undefined
-      let result: Point = b / Point(1, 3)
-      `;
+  it("anchors undefined operator diagnostics on the operator token", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-undefined-operator-diagnostics-on-the-operator-token.input");
 
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
@@ -410,14 +330,8 @@ function empty(): int {
     expect(diagnostic?.range.start).toEqual(doc.positionAt(source.indexOf("/")));
   });
 
-  it("anchors nullable member-access diagnostics on the access dot", () => {
-    const source = dedent`
-      interface ElementLike {
-        querySelector(value: string): ElementLike | null
-      }
-      let root: ElementLike
-      root.querySelector(".demo").querySelector("test")
-      `;
+  it("anchors nullable member-access diagnostics on the access dot", async () => {
+    const source = await readParitySource("local-diagnostics/anchors-nullable-member-access-diagnostics-on-the-access-dot.input");
 
     const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
     const diagnostics = collectDiagnostics(source, (offset) => doc.positionAt(offset));
@@ -431,8 +345,8 @@ function empty(): int {
     expect(diagnostic?.range.end).toEqual(doc.positionAt(expectedDotOffset + 1));
   });
 
-  it("creates a full document diagnostic report from a session", () => {
-    const source = "function bad() {\n  yield 1\n}\n";
+  it("creates a full document diagnostic report from a session", async () => {
+    const source = await readParitySource("local-diagnostics/creates-a-full-document-diagnostic-report-from-a-session.input");
     const session = createAnalysisSession(source);
     const doc = TextDocument.create("file:///demo.vx", "vexa", 7, source);
 
@@ -447,13 +361,8 @@ function empty(): int {
     }
   });
 
-  it("does not report missing return diagnostics for ambient class methods", () => {
-    const diagnostics = diagnosticsFor(dedent`
-      declare class MathConstructor {
-        abs(x: number): number
-        ceil(x: number): number
-      }
-      `
+  it("does not report missing return diagnostics for ambient class methods", async () => {
+    const diagnostics = diagnosticsFor(await readParitySource("local-diagnostics/does-not-report-missing-return-diagnostics-for-ambient-class-methods.input")
     );
 
     expect(
@@ -461,11 +370,8 @@ function empty(): int {
     ).toBe(false);
   });
 
-  it("assigns readonly-reassignment diagnostic code for const/val writes", () => {
-    const source = dedent`
-      const point = 1
-      point = 2
-      `;
+  it("assigns readonly-reassignment diagnostic code for const/val writes", async () => {
+    const source = await readParitySource("local-diagnostics/assigns-readonly-reassignment-diagnostic-code-for-const-val-writes.input");
 
     const diagnostics = diagnosticsFor(source);
     expect(
@@ -473,11 +379,8 @@ function empty(): int {
     ).toBe(true);
   });
 
-  it("tags unused imported bindings as unnecessary so the editor can fade them", () => {
-    const source = dedent`
-      import { readFile, readdir } from "fs/promises"
-      await readFile("demo.txt")
-      `;
+  it("tags unused imported bindings as unnecessary so the editor can fade them", async () => {
+    const source = await readParitySource("local-diagnostics/tags-unused-imported-bindings-as-unnecessary-so-the-editor-can-fade-them.input");
 
     const diagnostics = diagnosticsFor(source);
     const unusedImport = diagnostics.find(
@@ -490,28 +393,14 @@ function empty(): int {
     expect(unusedImport?.tags).toEqual([1]);
   });
 
-  it("does not report parser or semantic diagnostics for keyof, typeof, and indexed access types", () => {
-    const source = dedent`
-      interface Person { name: string; age: int }
-      let person: Person = { name: "Ada", age: 36i }
-      let key: keyof Person = "name"
-      let name: typeof person.name = "Ada"
-      let age: Person["age"] = 36i
-      `;
+  it("does not report parser or semantic diagnostics for keyof, typeof, and indexed access types", async () => {
+    const source = await readParitySource("local-diagnostics/does-not-report-parser-or-semantic-diagnostics-for-keyof-typeof-and-indexed-access-types.input");
 
     expect(diagnosticsFor(source)).toEqual([]);
   });
 
-  it("assigns typed implements diagnostic codes and metadata", () => {
-    const source = dedent`
-      interface Reader {
-        say(a: number)
-      }
-      class Map implements Reader {
-        say() {
-        }
-      }
-      `;
+  it("assigns typed implements diagnostic codes and metadata", async () => {
+    const source = await readParitySource("local-diagnostics/assigns-typed-implements-diagnostic-codes-and-metadata.input");
 
     const diagnostics = diagnosticsFor(source);
     const incompatible = diagnostics.find(

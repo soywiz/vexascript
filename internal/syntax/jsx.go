@@ -40,9 +40,10 @@ func (p *parser) jsx(start lexer.Position) Node {
 	p.enter()
 	defer func() { p.depth-- }()
 
+	opening := p.tokens[p.index-1]
 	if p.take(">") {
 		children := p.jsxChildren(false)
-		p.jsxClosingTag("")
+		p.jsxClosingTag("", opening)
 		return &Fragment{p.location(JSXFragment, start), children}
 	}
 	tag, reference := p.jsxName()
@@ -77,7 +78,7 @@ func (p *parser) jsx(start lexer.Position) Node {
 	children := make([]Node, 0)
 	if !selfClosing {
 		children = p.jsxChildren(false)
-		p.jsxClosingTag(tag)
+		p.jsxClosingTag(tag, opening)
 	}
 	return &JSX{p.location(JSXElement, start), tag, attributes, children, selfClosing, reference}
 }
@@ -94,7 +95,7 @@ func (p *parser) jsxName() (string, Node) {
 	return tag, reference
 }
 
-func (p *parser) jsxClosingTag(tag string) {
+func (p *parser) jsxClosingTag(tag string, opening lexer.Token) {
 	start := p.index
 	p.expect("<")
 	p.expect("/")
@@ -102,6 +103,10 @@ func (p *parser) jsxClosingTag(tag string) {
 		closing, _ := p.jsxName()
 		if closing != tag {
 			if p.editorRecovery {
+				p.recovered = append(p.recovered, &Error{
+					Message: "JSX element <" + tag + "> is missing closing tag </" + tag + ">",
+					Token:   opening,
+				})
 				p.index = start
 				return
 			}

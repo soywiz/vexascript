@@ -61,6 +61,9 @@ var RuntimeDeclarations string
 //go:embed cli/test-declarations.txt
 var TestDeclarations string
 
+//go:embed compiler/node-builtins.json
+var NodeBuiltins []byte
+
 //go:embed compiler/operator-names.json
 var OperatorNames []byte
 

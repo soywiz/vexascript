@@ -91,6 +91,29 @@ func primitiveMethod(receiver, name string) *syntax.InterfaceMethod {
 	return boxes["Object"][name]
 }
 
+func (r *Result) runtimeGlobalMethod(receiver syntax.Node, name string) *syntax.InterfaceMethod {
+	id, ok := receiver.(*syntax.Identifier)
+	if !ok {
+		return nil
+	}
+	binding := r.Bindings[id]
+	if binding == nil || binding != standardGlobals().names[id.Name] || binding.runtimeType == "" {
+		return nil
+	}
+	var signature *syntax.InterfaceMethod
+	for _, declaration := range runtimeInterfaceDeclarations(binding.runtimeType) {
+		for _, member := range declaration.Members {
+			if method, ok := member.(*syntax.InterfaceMethod); ok && method.Name.Name == name {
+				if signature != nil {
+					return nil
+				}
+				signature = method
+			}
+		}
+	}
+	return signature
+}
+
 func missingPrimitiveMember(receiver, name string) bool {
 	boxes := boxedMembers()
 	if _, exists := boxes["Object"][name]; exists {

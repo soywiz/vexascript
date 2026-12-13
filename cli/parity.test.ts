@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { copyFile, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -199,7 +200,12 @@ interface HttpFixture {
   reload?: { input: string; destination: string; requests: HttpRequestFixture[] };
 }
 
-async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string, fixture: HttpFixture): Promise<string> {
+async function exchangeHttp(
+  child: ChildProcessWithoutNullStreams,
+  cwd: string,
+  fixture: HttpFixture,
+  blockedPort?: number
+): Promise<string> {
   let output = "";
   const listening = new Promise<string>((resolvePromise, reject) => {
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -211,6 +217,9 @@ async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string, 
     child.on("close", () => reject(new Error("Server did not start\n" + output)));
   });
   const port = await listening;
+  if (blockedPort !== undefined) {
+    assert.ok(Number(port) > blockedPort, "The dev server should select a port after the occupied port");
+  }
   const base = "http://127.0.0.1:" + port;
   const signal = AbortSignal.timeout(10_000);
   async function checkRequests(requests: readonly HttpRequestFixture[]): Promise<string> {
@@ -270,13 +279,47 @@ async function exchangeHttp(child: ChildProcessWithoutNullStreams, cwd: string, 
 }
 
 async function execute(command: Command, fixture: Fixture, cwd: string, input: string): Promise<Output> {
+  const http = fixture.protocol === "http" ? JSON.parse(input) as HttpFixture : undefined;
+  if (!http || !fixture.args.includes("@BLOCKED_PORT@")) {
+    return await executeFixture(command, fixture, cwd, input, http);
+  }
+
+  const blocker = createNetServer();
+  await new Promise<void>((listening, reject) => {
+    blocker.once("error", reject);
+    blocker.listen(0, "127.0.0.1", () => {
+      blocker.off("error", reject);
+      listening();
+    });
+  });
+  try {
+    const address = blocker.address();
+    assert.ok(address && typeof address !== "string");
+    return await executeFixture(command, fixture, cwd, input, http, address.port);
+  } finally {
+    await new Promise<void>((closed, reject) => {
+      blocker.close((error) => error ? reject(error) : closed());
+    });
+  }
+}
+
+async function executeFixture(
+  command: Command,
+  fixture: Fixture,
+  cwd: string,
+  input: string,
+  http?: HttpFixture,
+  blockedPort?: number
+): Promise<Output> {
   const env: NodeJS.ProcessEnv = { ...process.env, TSX_TSCONFIG_PATH: resolve(root, "tsconfig.json") };
   if (fixture.prependPath) {
     env["PATH"] = [resolve(cwd, fixture.prependPath), env["PATH"]].filter(Boolean).join(delimiter);
   }
-  const http = fixture.protocol === "http" ? JSON.parse(input) as HttpFixture : undefined;
   if (http?.browser) env["BROWSER"] = resolve(cwd, http.browser.executable);
-  const child = spawn(command.executable, [...command.args, ...fixture.args], {
+  const args = blockedPort === undefined
+    ? fixture.args
+    : fixture.args.map((argument) => argument === "@BLOCKED_PORT@" ? String(blockedPort) : argument);
+  const child = spawn(command.executable, [...command.args, ...args], {
     cwd,
     env,
     signal: AbortSignal.timeout(30_000),
@@ -295,7 +338,7 @@ async function execute(command: Command, fixture: Fixture, cwd: string, input: s
       child.stdout.resume();
     } else if (http) {
       child.stdin.end();
-      stdout = await exchangeHttp(child, cwd, http);
+      stdout = await exchangeHttp(child, cwd, http, blockedPort);
       child.kill();
       await exit;
       return { code: 0, stdout, stderr };

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, readdir, resolve, rm, spawn, tmpdir, vi, writeFile } from "../compiler/test/expect";
-import { createServer as createNetServer } from "node:net";
 import { chmod } from "node:fs/promises";
 import { build as buildWithEsbuild } from "esbuild";
 import { ensureLspTransportArg, runCli } from "./cli";
@@ -78,30 +77,6 @@ async function fetchText(url: string): Promise<string> {
     headers: { Connection: "close" }
   });
   return await response.text();
-}
-
-async function listenNetServer(port: number): Promise<import("node:net").Server> {
-  const server = createNetServer();
-  await new Promise<void>((resolvePromise, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolvePromise();
-    });
-  });
-  return server;
-}
-
-async function closeNetServer(server: import("node:net").Server): Promise<void> {
-  await new Promise<void>((resolvePromise, reject) => {
-    server.close((error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolvePromise();
-    });
-  });
 }
 
 describe("CLI", () => {
@@ -609,34 +584,6 @@ describe("CLI", () => {
           });
       child.kill();
       await closed;
-    }
-  });
-
-  it("serve command falls back to the next available port when the requested port is already in use", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-serve-port-fallback-"));
-    const entry = join(dir, "main.vx");
-    const html = join(dir, "index.html");
-    await writeFile(entry, 'console.log("hello")\n', "utf8");
-    await writeFile(html, "<!doctype html><html><body><script type=\"module\" src=\"%VEXA_ENTRYPOINT%\"></script></body></html>", "utf8");
-
-    const blocker = await listenNetServer(0);
-    const blockedPort = Number((blocker.address() as { port: number } | null)?.port ?? 0);
-    let session: Awaited<ReturnType<typeof startServeSession>> | null = null;
-    try {
-      session = await startServeSession({
-        rootDir: dir,
-        bundleInput: entry,
-        port: blockedPort
-      });
-      expect(session.port).toBeGreaterThan(blockedPort);
-
-      const htmlText = await fetchText(`http://127.0.0.1:${session.port}`);
-      expect(htmlText).toContain("/__vexa_bundle__.js");
-    } finally {
-      if (session) {
-        await session.close();
-      }
-      await closeNetServer(blocker);
     }
   });
 

@@ -3,6 +3,7 @@ package analysis
 import (
 	"slices"
 
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -67,16 +68,22 @@ func (r *Result) checkSwitchCases(statement *syntax.Switch) {
 	if r.skipTypeChecks {
 		return
 	}
+	addIssue := func(clause *syntax.SwitchCase, code, message string) {
+		r.Issues = append(r.Issues, Issue{
+			Code: code, Message: message, Range: clause.Location(),
+			EditorRange: &lexer.Range{Start: clause.Location().Start, End: clause.HeaderEnd},
+		})
+	}
 	sawDefault := false
 	for i, clause := range statement.Cases {
 		if clause.Test == nil {
 			if sawDefault {
-				r.addIssue(clause, "MYL2012", "Switch statement cannot contain multiple default clauses")
+				addIssue(clause, "MYL2012", "Switch statement cannot contain multiple default clauses")
 			}
 			sawDefault = true
 		}
 		if i+1 < len(statement.Cases) && len(clause.Consequent) > 0 && !slices.ContainsFunc(clause.Consequent, r.statementStopsFlow) {
-			r.addIssue(clause, "MYL2018", "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit")
+			addIssue(clause, "MYL2018", "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit")
 		}
 	}
 }

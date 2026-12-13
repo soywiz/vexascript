@@ -46,8 +46,12 @@ func issueDiagnostics(items []diagnostic, issues []analysis.Issue) []diagnostic 
 		if issue.Warning {
 			severity = 2
 		}
+		span := issue.Range
+		if issue.EditorRange != nil {
+			span = *issue.EditorRange
+		}
 		items = append(items, diagnostic{
-			Range: editor.FromSourceRange(issue.Range), Severity: severity, Source: "vexa-sema",
+			Range: editor.FromSourceRange(span), Severity: severity, Source: "vexa-sema",
 			Code: issue.Code, Message: issue.Message, Data: issue.Data,
 		})
 	}

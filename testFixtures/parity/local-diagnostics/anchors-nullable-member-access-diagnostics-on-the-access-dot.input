@@ -1,0 +1,5 @@
+interface ElementLike {
+  querySelector(value: string): ElementLike | null
+}
+let root: ElementLike
+root.querySelector(".demo").querySelector("test")

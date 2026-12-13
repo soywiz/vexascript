@@ -53,8 +53,9 @@ type Switch struct {
 
 type SwitchCase struct {
 	Base
-	Consequent []Node `json:"consequent"`
-	Test       Node   `json:"test,omitempty"`
+	Consequent []Node         `json:"consequent"`
+	Test       Node           `json:"test,omitempty"`
+	HeaderEnd  lexer.Position `json:"-"`
 }
 
 func (p *parser) switchStatement(start lexer.Position) *Switch {
@@ -75,13 +76,14 @@ func (p *parser) switchStatement(start lexer.Position) *Switch {
 			p.expect("default")
 		}
 		p.expect(":")
+		headerEnd := p.tokens[p.index-1].Range.End
 		body := make([]Node, 0)
 		for !p.is("case") && !p.is("default") && !p.is("}") && p.peek().Kind != lexer.EndOfFile {
 			if !p.take(";") {
 				body = append(body, p.statement())
 			}
 		}
-		cases = append(cases, &SwitchCase{p.location(SwitchCaseKind, caseStart), body, test})
+		cases = append(cases, &SwitchCase{p.location(SwitchCaseKind, caseStart), body, test, headerEnd})
 	}
 	return &Switch{p.location(SwitchStatement, start), value, cases}
 }

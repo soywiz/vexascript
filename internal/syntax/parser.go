@@ -60,7 +60,7 @@ func ParseDeclarations(source string) *Program {
 	return program
 }
 
-// ParseForEditor recovers incomplete JSX and invalid character literals during editing.
+// ParseForEditor recovers incomplete statements and literals during editing.
 func ParseForEditor(source string, options lexer.Options) (*Program, error) {
 	return parse(source, options, editorSource)
 }
@@ -340,7 +340,13 @@ func (p *parser) variable(start lexer.Position, declared bool) *Variable {
 		parameters = p.typeParameters()
 	}
 	declarationStart := p.position()
-	name := p.binding()
+	var name Node
+	if p.editorRecovery && p.is("=") {
+		p.recovered = append(p.recovered, &Error{Message: "Expected identifier in variable declaration", Token: p.peek()})
+		name = &Identifier{Base: p.location(IdentifierKind, declarationStart)}
+	} else {
+		name = p.binding()
+	}
 	var receiver *Identifier
 	var arguments []*Identifier
 	if id, ok := name.(*Identifier); ok {

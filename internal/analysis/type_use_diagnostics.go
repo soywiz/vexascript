@@ -115,6 +115,30 @@ func (r *Result) checkInterfaceTypes(node *syntax.Interface, scope *scope) {
 	}
 	local := scope.child()
 	local.declaredTypeParameters = node.TypeParameters
+	for _, parent := range node.ExtendsTypes {
+		base, arguments := typeReference(parent.Name)
+		if typeIdentifier(base) && !r.declaredTypeName(base, local) {
+			span, known := r.program.IdentifierRange(parent.Location(), base)
+			if !known {
+				span = parent.Location()
+			}
+			r.Issues = append(r.Issues, Issue{
+				Code: "MYL2003", Range: span, Message: fmt.Sprintf(unknownTypeMessage, parent.Name),
+			})
+			continue
+		}
+		r.reportUnknownTypes(parent, local)
+		if len(arguments) > 0 {
+			if binding := local.lookup(base); binding != nil {
+				if _, imported := binding.Declaration.(*syntax.Import); imported {
+					item := binding.declaredIn.importedType(base)
+					if item.Declaration == nil && item.ValueDeclaration == nil {
+						r.addIssue(parent, "MYL2000", "Expected at most 0 type argument(s), but got %d", len(arguments))
+					}
+				}
+			}
+		}
+	}
 	for _, member := range node.Members {
 		switch member := member.(type) {
 		case *syntax.InterfaceProperty:

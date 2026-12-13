@@ -52,12 +52,13 @@ type Binding struct {
 }
 
 type Issue struct {
-	Code      string
-	Message   string
-	Range     lexer.Range
-	Data      any
-	Warning   bool
-	FullRange bool
+	Code        string
+	Message     string
+	Range       lexer.Range
+	EditorRange *lexer.Range
+	Data        any
+	Warning     bool
+	FullRange   bool
 }
 
 type Result struct {
@@ -1047,7 +1048,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			if assignment && node.Operator == "=" && optionalReceiver(node.Left) && nullishUnion(left) {
 				valueType = optionalTypeLabel(joinedTypeUnion([]string{right, "undefined"}))
 			}
-			if r.checkArithmetic(node, left, right) {
+			if r.checkArithmetic(node, left, right, s) && valueType != "any" {
 				valueType = "unknown"
 			}
 			r.checkOrderingComparison(node, left, right, s)

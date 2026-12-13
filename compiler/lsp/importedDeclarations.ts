@@ -4,7 +4,7 @@ import type { FunctionParameter, InterfaceMember, Program, Statement, TypeParame
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { getProjectSessionForFilePath, type ProjectContext } from "./projectAnalysis";
 import { uriToFilePath } from "./importFixes";
-import { nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/moduleResolution";
+import { isNodeBuiltin, nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/moduleResolution";
 import { extname } from "compiler/utils/path";
 import { pathToFileURL } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
@@ -3766,6 +3766,12 @@ async function collectAllImportedDeclarationsUncached(
         // from @types/node via tsconfig compilerOptions.types).
         const importPath = importStatement.from.value;
         const ambientDecls = ambientModuleDeclarationCandidates(importPath, context.ambientModuleDeclarations);
+        if (!ambientDecls && isNodeBuiltin(importPath)) {
+          for (const binding of importStatementBindings(importStatement)) {
+            setImportedSymbolType(importedSymbols, binding.localName, builtinType("any"));
+          }
+          continue;
+        }
         if (ambientDecls) {
           for (const targetStatement of ambientDecls) {
             if (!seen.has(targetStatement as ImportableDeclaration)) {

@@ -1,0 +1,7 @@
+interface Reader {
+  say(a: number)
+}
+class Map implements Reader {
+  say() {
+  }
+}

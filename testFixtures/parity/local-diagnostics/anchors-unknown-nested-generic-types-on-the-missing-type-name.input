@@ -1,0 +1,4 @@
+import { type InputHTMLAttributes } from "preact"
+
+interface InputProperties extends InputHTMLAttributes<HTMLInputElement2> {
+}

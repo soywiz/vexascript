@@ -15,7 +15,7 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 
 The Go CLI can format programs supported by its parser, including nested template literals, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and forty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
-The shared development server fixtures check bundle timing logs, the explicit bundle path, static and mapped routes, browser launch, and live reload. They compare the served JavaScript before and after a file update and exercise serving with and without type checking.
+The shared development server fixtures check bundle timing logs, the explicit bundle path, static and mapped routes, browser launch, and live reload. They compare the served JavaScript before and after a file update and exercise serving with and without type checking. The port fallback fixture reserves the requested port and checks the page and bundle on the replacement port.
 
 JSX emission supports component references, fragments, attribute spreads and JSX control blocks. The Go CLI resolves explicit factory options from project configuration and accepts command-line overrides on builds and serves.
 
@@ -25,7 +25,7 @@ The document-symbol fixture covers exported declarations and both accessors of a
 
 Cross-file navigation fixtures compare imported class properties, renamed uses, definition locations in ambient modules and hover text from documented fields and instantiated interface methods. Both language servers resolve inline package types to their declarations and show the selected member path on hover. Shared transcripts cover namespace members, default declarations, and re-exports through declaration barrels.
 
-Both language servers highlight JSX component names, recover highlighting after a missing JSX closing tag, and classify constructor properties and destructured binding keys. Shared semantic-token transcripts check full and range results, TypeScript ambient declarations, and deprecated methods from the current file, base interfaces, and package declaration files.
+Both language servers highlight JSX component names, recover highlighting after a missing JSX closing tag, and classify constructor properties and destructured binding keys. The diagnostic transcript checks that incomplete declarations and JSX retain parser ranges and subsequent semantic results. It also compares switch headers, standard global call signatures, generic base types, operator errors and unused imports. Shared semantic-token transcripts check full and range results, TypeScript ambient declarations, and deprecated methods from the current file, base interfaces, and package declaration files.
 
 Shared member completion requests cover ECMAScript interface members, arrays, enum members, namespace exports, and generic class members. They also compare callable snippets, extension shadowing, and edits that replace a member access with an operator.
 
@@ -40,6 +40,8 @@ Contextual object fixtures compare property suggestions, string and numeric lite
 Auto-import fixtures cover configured ambient modules, merging named imports and inserting separate imports alongside a namespace import. The shared requests also verify member and property-reference completions on classes imported from workspace source files.
 
 Shared CLI cases compare missing entrypoints, help for unknown topics, packed run arguments, and the language server exit status when its standard input closes.
+
+The CLI and editor recognize supported Node built-in module names in both implementations. Editor diagnostics use configured declarations when available. The shared transcript covers bare and prefixed runtime imports without typings and an unknown prefixed module.
 
 Shared asset navigation cases verify property types and key locations in JSON imports, documented string methods on text imports, and definitions of imported values referenced by `typeof` aliases. Bundle fixtures also import the same JSON file as a parsed object and as raw text through `?text`, in checked and transpile-only builds with local TypeScript and JavaScript dependencies.
 

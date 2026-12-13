@@ -1,6 +1,6 @@
+import { isNodeBuiltin } from "../compiler/moduleResolution";
 import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/ast/ast";
-import { builtinModules } from "node:module";
 import type { Program, Statement } from "../compiler/ast/ast";
 import { bindingIdentifiers } from "../compiler/ast/bindingPatterns";
 import { parseSource } from "../compiler/pipeline/parse";
@@ -86,10 +86,6 @@ interface ResolutionContext {
   resolvedDependencyByKey: Map<string, ResolvedDependency>;
 }
 
-const NODE_BUILTIN_SET = new Set([
-  ...builtinModules,
-  ...builtinModules.map((specifier) => specifier.startsWith("node:") ? specifier : `node:${specifier}`)
-]);
 
 const bundledModuleArtifactCache = new Map<string, CachedBundledModuleArtifact>();
 const incrementalBundleStates = new WeakMap<NodeModuleBundleIncrementalCache, NodeModuleBundleIncrementalState>();
@@ -195,10 +191,6 @@ async function statInVfs(path: string, vfs: Vfs, context: ResolutionContext): Pr
   }
   context.statByPath.set(path, stat);
   return stat;
-}
-
-function isBuiltinSpecifier(specifier: string): boolean {
-  return NODE_BUILTIN_SET.has(specifier) || NODE_BUILTIN_SET.has(`node:${specifier}`);
 }
 
 function isRelativeOrAbsoluteSpecifier(specifier: string): boolean {
@@ -545,7 +537,7 @@ async function resolveDependency(
   if (cached) {
     return cached;
   }
-  if (isBuiltinSpecifier(specifier)) {
+  if (isNodeBuiltin(specifier)) {
     const resolved = { kind: "external" } satisfies ResolvedDependency;
     context.resolvedDependencyByKey.set(cacheKey, resolved);
     return resolved;

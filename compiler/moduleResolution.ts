@@ -1,6 +1,14 @@
 import { hasRecognizedModuleFileExtension, LANGUAGE_FILE_EXTENSION } from "./language";
 import { dirname, resolve } from "./utils/path";
 import { vfs, type Vfs, type VfsDirEntry } from "./vfs";
+import nodeBuiltins from "./node-builtins.json";
+
+const nodeBuiltinBareNames = new Set(nodeBuiltins.bare);
+const nodeBuiltinPrefixedNames = new Set(nodeBuiltins.prefixOnly);
+
+export function isNodeBuiltin(specifier: string): boolean {
+  return nodeBuiltinBareNames.has(stripNodeBuiltinPrefix(specifier)) || nodeBuiltinPrefixedNames.has(specifier);
+}
 
 /** Returns the specifier without the Node builtin `node:` prefix (no-op otherwise). */
 export function stripNodeBuiltinPrefix(specifier: string): string {

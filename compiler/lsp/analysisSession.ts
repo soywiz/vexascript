@@ -1,6 +1,6 @@
 import type { Analysis, AnalysisIssue, AnalysisProfileEvent } from "compiler/analysis/Analysis";
 import { ExportStatement, ImportStatement, type Program, type Statement } from "compiler/ast/ast";
-import type { ParseIssue } from "compiler/parser/parser";
+import type { ParseIssue, ParserOptions } from "compiler/parser/parser";
 import type { TokenizeError } from "compiler/parser/tokenizer";
 import { compileSource } from "compiler/pipeline/compile";
 import { parseSource } from "compiler/pipeline/parse";
@@ -11,6 +11,7 @@ import {
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
 import { monotonicNow } from "compiler/utils/time";
+import { extname } from "compiler/utils/path";
 
 export interface DeclarationLocation {
   filePath: string;
@@ -36,6 +37,7 @@ export interface AnalysisSession {
 }
 
 export interface AnalysisSessionOptions {
+  parserOptions?: ParserOptions;
   externalDeclarations?: Statement[];
   externalDeclarationLocations?: ReadonlyMap<Statement, DeclarationLocation>;
   ambientDeclarations?: Statement[];
@@ -45,6 +47,13 @@ export interface AnalysisSessionOptions {
   ambientDeclarationLocations?: ReadonlyMap<Statement, AmbientModuleLocation>;
   importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
   profile?: (event: AnalysisProfileEvent) => void;
+}
+
+export function editorParserOptions(uri: string): ParserOptions {
+  const extension = extname(uri.split(/[?#]/, 1)[0] ?? "").toLowerCase();
+  if (extension === ".tsx") return { language: "typescript", jsx: true };
+  if (extension === ".ts" || extension === ".mts" || extension === ".cts") return { language: "typescript" };
+  return {};
 }
 
 export function createAnalysisSession(
@@ -64,7 +73,7 @@ export function createAnalysisSession(
     importedSymbols: options.importedSymbols,
     invalidImportedBindings: options.invalidImportedBindings
   });
-  const artifacts = compileSource(source, {}, {
+  const artifacts = compileSource(source, options.parserOptions, {
     externalDeclarations,
     externalDeclarationLocations,
     importedSymbols: normalizedImportedSymbols,
@@ -187,16 +196,18 @@ function externalResolutionKey(source: string, session: AnalysisSession): string
   return externalResolutionKeyFromProgram(source, session.ast);
 }
 
-function externalResolutionKeyFromSource(source: string): string | null {
-  return externalResolutionKeyFromProgram(source, parseSource(source).ast);
+function externalResolutionKeyFromSource(source: string, parserOptions: ParserOptions): string | null {
+  return externalResolutionKeyFromProgram(source, parseSource(source, parserOptions).ast);
 }
 
 function createSessionFromResolved(
   docText: string,
   resolved: ResolvedExternals,
+  parserOptions: ParserOptions,
   profile?: (event: AnalysisProfileEvent) => void
 ): AnalysisSession {
   return createAnalysisSession(docText, {
+    parserOptions,
     externalDeclarations: resolved.externalDeclarations ?? [],
     externalDeclarationLocations: resolved.externalDeclarationLocations ?? new Map(),
     ambientDeclarations: resolved.ambientDeclarations ?? [],
@@ -213,6 +224,7 @@ function buildSessionFromResolved(
   docText: string,
   baseSession: AnalysisSession,
   resolved: ResolvedExternals,
+  parserOptions: ParserOptions,
   profile?: (event: AnalysisProfileEvent) => void
 ): AnalysisSession {
   const externalDeclarations = resolved.externalDeclarations ?? [];
@@ -233,7 +245,7 @@ function buildSessionFromResolved(
   ) {
     return baseSession;
   }
-  return createSessionFromResolved(docText, resolved, profile);
+  return createSessionFromResolved(docText, resolved, parserOptions, profile);
 }
 
 export class AnalysisSessionCache {
@@ -301,9 +313,10 @@ export class AnalysisSessionCache {
         })
       : undefined;
     const startedAt = monotonicNow();
+    const parserOptions = editorParserOptions(document.uri);
     const session = resolved
-      ? createSessionFromResolved(source, resolved, profile)
-      : createAnalysisSession(source, profile ? { profile } : {});
+      ? createSessionFromResolved(source, resolved, parserOptions, profile)
+      : createAnalysisSession(source, { parserOptions, ...(profile ? { profile } : {}) });
     observer?.({
       uri: document.uri,
       version: document.version,
@@ -315,7 +328,7 @@ export class AnalysisSessionCache {
   }
 
   private cachedExternalsForSource(document: TextDocument, source: string): ResolvedExternals | undefined {
-    const key = externalResolutionKeyFromSource(source);
+    const key = externalResolutionKeyFromSource(source, editorParserOptions(document.uri));
     const cached = this.resolvedExternals.get(document.uri);
     if (key === null || cached?.key !== key) {
       return undefined;
@@ -405,6 +418,7 @@ export class AnalysisSessionCache {
           docText,
           baseSession,
           resolved,
+          editorParserOptions(document.uri),
           (event) => this.profileObserver?.({
             ...event,
             uri: document.uri,

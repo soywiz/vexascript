@@ -2,7 +2,7 @@ package analysis
 
 import "github.com/soywiz/vexascript/internal/syntax"
 
-func (r *Result) checkArithmetic(binary *syntax.Binary, left, right string) bool {
+func (r *Result) checkArithmetic(binary *syntax.Binary, left, right string, origin *scope) bool {
 	if r.skipTypeChecks || binary.Kind != syntax.BinaryExpression {
 		return false
 	}
@@ -35,7 +35,15 @@ func (r *Result) checkArithmetic(binary *syntax.Binary, left, right string) bool
 		return false
 	}
 	if a == "" || b == "" {
-		return false
+		other := ""
+		if a == "unknown" {
+			other, _ = typeReference(right)
+		} else if b == "unknown" {
+			other, _ = typeReference(left)
+		}
+		if class, _ := origin.classType(other); class == nil {
+			return false
+		}
 	}
 	r.addIssue(r.binaryOperatorNode(binary), "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'", binary.Operator, left, right)
 	return true
