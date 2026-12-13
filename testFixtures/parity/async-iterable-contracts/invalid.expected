@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:9:15 - error MYL2008: Argument 1 of type 'Items' is not assignable to parameter 'values' of type 'AsyncIterable<number>'
+9 await inspect(new Items())
+                ~~~
+@WORK@/invalid.vx:9:15 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'Items' but expected 'AsyncIterable<number>'
+9 await inspect(new Items())
+                ~~~
+Compilation failed for @WORK@/invalid.vx

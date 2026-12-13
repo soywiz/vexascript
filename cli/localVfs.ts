@@ -6,7 +6,7 @@ import {
   writeFile as nodeWriteFile,
   unlink as nodeUnlink,
 } from "node:fs/promises";
-import { setVfs, Vfs, VfsDirEntry, VfsStat } from "../compiler/vfs";
+import { fileWriteData, setVfs, Vfs, VfsDirEntry, VfsStat } from "../compiler/vfs";
 
 export class LocalVfs extends Vfs {
   override async realPath(path: string): Promise<string> {
@@ -18,7 +18,7 @@ export class LocalVfs extends Vfs {
   }
 
   override async writeFile(path: string, content: string | ArrayBufferView): Promise<void> {
-    await nodeWriteFile(path, content as string | NodeJS.ArrayBufferView);
+    await nodeWriteFile(path, fileWriteData(content));
   }
 
   override async unlink(path: string): Promise<void> {

@@ -6,6 +6,12 @@ export class VfsStat {
   constructor(public mtimeMs: number, public isFile: boolean = false, public isDirectory: boolean = false) {}
 }
 
+export function fileWriteData(content: string | ArrayBufferView): string | Uint8Array {
+  return typeof content === "string"
+    ? content
+    : new Uint8Array(content.buffer, content.byteOffset, content.byteLength);
+}
+
 function unconfiguredVfsError(): Error {
   return new Error("VFS has not been initialized. Call setVfs(...) before using compiler filesystem APIs.");
 }

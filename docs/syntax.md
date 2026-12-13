@@ -2490,9 +2490,11 @@ try {
 - A value is assignable to an intersection if it satisfies every intersection member.
 - An intersection value can be used as any of its constituent types. An interface with no additional members accepts values that satisfy all of its bases, including promises for compatible `PromiseLike<T>` contracts.
 - Tuple values are assignable to tuple targets with the same length and compatible element types, and tuple values are assignable to arrays when each tuple element is assignable to the array element type.
+- An instance with a `Symbol.asyncIterator` that yields `T` can satisfy `AsyncIterable<T>`. The yielded type is checked against the target element type.
 - Function type annotations are checked structurally by parameter and return types.
 - The `object` type accepts records, arrays, tuples, class instances, and functions. An intersection can be assigned to `object` when a constituent type is assignable to `object`.
 - Object type literal annotations are checked structurally by their property names and types; optional properties include `undefined` in their semantic type.
+- Classes composed of public data fields can be initialized with a compatible object literal. The checker includes public fields inherited from data-only base classes.
 - A successful literal-key `in` guard on an object value makes a previously undeclared property available as `unknown` inside the guarded path. Its other property types are still available.
 - Other assignability checks are strict by type identity in the current version.
 

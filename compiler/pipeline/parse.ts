@@ -12,7 +12,7 @@ export interface ParseArtifacts {
 }
 
 export function parseSource(source: string, options: ParserOptions = {}): ParseArtifacts {
-  const language = options.language === "typescript" ? "typescript" : "vexascript";
+  const language: ParseArtifacts["language"] = options.language === "typescript" ? "typescript" : "vexascript";
   try {
     // VexaScript always supports embedded XML; TypeScript opts in via `jsx`.
     const jsxEnabled = options.language !== "typescript" ? true : (options.jsx ?? false);

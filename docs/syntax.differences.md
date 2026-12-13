@@ -883,7 +883,9 @@ Like TypeScript, VexaScript uses the left-hand guard when checking the right-han
 
 The `object` type accepts records, tuples, arrays, class instances, and functions. A value of an intersection type such as `object & { label: string }` is also assignable to `object`.
 As in TypeScript, a guard such as `"flag" in value` permits reading the undeclared property of an object as `unknown` in the matching branch.
+A class consisting of public data fields accepts an object satisfying its shape, including fields inherited from other data-only classes.
 An intersection may be used where its constituent type is required. As in TypeScript, a promise satisfies a compatible `PromiseLike<T>` contract even when a derived interface supplies the name.
+Both languages use the `Symbol.asyncIterator` result to check `AsyncIterable<T>` compatibility.
 
 VexaScript uses the declaring enum type for a qualified member annotation. For example, an imported declaration with the type annotation `Direction.Up` is checked as `Direction`.
 

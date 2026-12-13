@@ -1822,6 +1822,24 @@
   {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
     {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "typed-array-buffer-construction-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "typed-array-buffer-construction/bundle.expected", "files": {"checked.mjs": "typed-array-buffer-construction/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "typed-array-buffer-construction/run.expected"}, "setup": [
+    {"source": "typed-array-buffer-construction/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "typed-array-buffer-construction-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "typed-array-buffer-construction/invalid.expected", "setup": [
+    {"source": "typed-array-buffer-construction/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "inherited-class-fields-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "inherited-class-fields/bundle.expected", "files": {"checked.mjs": "inherited-class-fields/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inherited-class-fields/run.expected"}, "setup": [
+    {"source": "inherited-class-fields/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "inherited-class-fields-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "inherited-class-fields/invalid.expected", "setup": [
+    {"source": "inherited-class-fields/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "async-iterable-contracts-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "async-iterable-contracts/bundle.expected", "files": {"checked.mjs": "async-iterable-contracts/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "async-iterable-contracts/run.expected"}, "setup": [
+    {"source": "async-iterable-contracts/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "async-iterable-contracts-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "async-iterable-contracts/invalid.expected", "setup": [
+    {"source": "async-iterable-contracts/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "generic-interface-instances-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "generic-interface-instances/bundle.expected", "files": {"checked.mjs": "generic-interface-instances/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-interface-instances/run.expected"}, "setup": [
     {"source": "generic-interface-instances/main.vx", "destination": "main.vx"}
   ]},

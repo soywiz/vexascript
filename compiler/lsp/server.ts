@@ -26,7 +26,7 @@ import { uriToFilePath } from "./importFixes";
 import { startLspServer } from "./serverCore";
 import { recoverSourceForJsxTagCompletion } from "./completion";
 import { relative, resolve as resolvePath } from "compiler/utils/path";
-import { setVfs, vfs, Vfs, type VfsDirEntry, type VfsStat } from "compiler/vfs";
+import { fileWriteData, setVfs, vfs, Vfs, type VfsDirEntry, type VfsStat } from "compiler/vfs";
 import { packageJsonDeclaresDependency, type DependencyInstallTarget } from "./installDependencyFixes";
 
 interface NodeDirentLike {
@@ -86,7 +86,7 @@ class NodeServerVfs extends Vfs {
   }
 
   override async writeFile(path: string, content: string | ArrayBufferView): Promise<void> {
-    await this.fsPromises.writeFile(path, content as string | NodeJS.ArrayBufferView);
+    await this.fsPromises.writeFile(path, fileWriteData(content));
   }
 
   override async unlink(path: string): Promise<void> {

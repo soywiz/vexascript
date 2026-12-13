@@ -329,8 +329,12 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			}
 		}
 	}
-	if receiver, arguments := typeReference(to); receiver == "Iterable" && len(arguments) > 0 {
-		if element, async := iterableElement(from); element != "" && !async &&
+	if receiver, arguments := typeReference(to); (receiver == "Iterable" || receiver == "AsyncIterable") && len(arguments) > 0 {
+		element, async := iterableElement(from)
+		if receiver == "AsyncIterable" && element == "" {
+			element, async = r.iteratorProtocol(typeMember{name: from, scope: source})
+		}
+		if element != "" && async == (receiver == "AsyncIterable") &&
 			r.expressionAssignableGuarded(nil, element, arguments[0], source, target, records) {
 			return true
 		}
@@ -541,7 +545,11 @@ func (r *Result) assignmentArrayType(name string, origin *scope, target bool) (s
 
 func (r *Result) classAssignmentShape(name string, origin *scope) (*typeShape, bool) {
 	class, declaredIn := origin.classType(name)
-	if class == nil || class.ExtendsType != nil || len(class.ImplementsTypes) != 0 || len(class.Delegates) != 0 || len(class.TypeParameters) != 0 {
+	return classFieldAssignmentShape(class, declaredIn, nil)
+}
+
+func classFieldAssignmentShape(class *syntax.Class, declaredIn *scope, seen map[*syntax.Class]bool) (*typeShape, bool) {
+	if class == nil || seen[class] || len(class.ImplementsTypes) != 0 || len(class.Delegates) != 0 || len(class.TypeParameters) != 0 {
 		return nil, false
 	}
 	shape := &typeShape{}
@@ -584,6 +592,22 @@ func (r *Result) classAssignmentShape(name string, origin *scope) (*typeShape, b
 					member := typeMember{name: typeName(parameter.TypeAnnotation, "any"), scope: declaredIn}
 					shape.fields = append(shape.fields, typeField{name: identifier.Name, member: member, optional: parameter.Optional})
 				}
+			}
+		}
+	}
+	if class.ExtendsType != nil {
+		if seen == nil {
+			seen = make(map[*syntax.Class]bool)
+		}
+		seen[class] = true
+		parent, parentScope := declaredIn.classType(class.BaseName())
+		ancestorFields, known := classFieldAssignmentShape(parent, parentScope, seen)
+		if !known {
+			return nil, false
+		}
+		for _, field := range ancestorFields.fields {
+			if _, overridden := shape.field(field.name); !overridden {
+				shape.fields = append(shape.fields, field)
 			}
 		}
 	}

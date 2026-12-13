@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:7 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'buffer' of type 'ArrayBuffer | SharedArrayBuffer'
+4 bytes("bad")
+        ~~~~~
+@WORK@/invalid.vx:4:7 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'ArrayBuffer | SharedArrayBuffer'
+4 bytes("bad")
+        ~~~~~
+Compilation failed for @WORK@/invalid.vx

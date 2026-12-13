@@ -412,10 +412,9 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
         const replacement = substitutions.get(identifier);
         const previousSignificant = previousNonWhitespaceCharacter(index);
         const nextSignificant = nextNonWhitespaceCharacter(end);
-        const canReplace = replacement
-          && previousSignificant !== "."
-          && nextSignificant !== ":";
-        result += canReplace ? replacement : identifier;
+        result += replacement && previousSignificant !== "." && nextSignificant !== ":"
+          ? replacement
+          : identifier;
         index = end;
         continue;
       }
@@ -535,7 +534,10 @@ export function parseTemplateLiteralTypeText(typeName: string): TemplateLiteralT
     segments.push({ kind: "text", value: body.slice(textStart) });
   }
 
-  return segments.length > 0 ? segments : [{ kind: "text", value: "" }];
+  if (segments.length === 0) {
+    segments.push({ kind: "text", value: "" });
+  }
+  return segments;
 }
 
 export function parseConditionalTypeText(typeName: string): ConditionalTypeText | null {
@@ -636,8 +638,9 @@ export function parseMappedTypeMemberText(typeName: string): MappedTypeMemberTex
   let readonlyModifier: MappedTypeMemberText["readonlyModifier"];
 
   const readonlyMatch = /^([+-]?readonly)\s+/.exec(rest);
-  if (readonlyMatch?.[1]) {
-    readonlyModifier = readonlyMatch[1] as MappedTypeMemberText["readonlyModifier"];
+  const modifier = readonlyMatch?.[1];
+  if (readonlyMatch && (modifier === "readonly" || modifier === "+readonly" || modifier === "-readonly")) {
+    readonlyModifier = modifier;
     const readonlyPrefix: string = readonlyMatch[0];
     rest = rest.slice(readonlyPrefix.length).trimStart();
   }

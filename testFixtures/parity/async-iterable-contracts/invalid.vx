@@ -1,0 +1,9 @@
+class Items {
+  async *[Symbol.asyncIterator](): AsyncGenerator<string> {
+    yield "item"
+  }
+}
+async fun inspect(values: AsyncIterable<number>): void {
+  for await (const value of values) console.log(value)
+}
+await inspect(new Items())

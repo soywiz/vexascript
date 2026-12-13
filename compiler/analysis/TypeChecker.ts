@@ -6802,6 +6802,12 @@ export class TypeChecker {
     }
 
     if (sourceType instanceof NamedType && targetType instanceof NamedType) {
+      if (targetType.name === "AsyncIterable" && targetType.typeArguments?.[0]) {
+        const iteration = this.resolveIteration(sourceType);
+        if (iteration && !isUnknownType(iteration.elementType)) {
+          return iteration.isAsync && this.isTypeAssignable(iteration.elementType, targetType.typeArguments[0]);
+        }
+      }
       if (this.isDomNodeAssignableToContainerLikeType(sourceType, targetType)) {
         return true;
       }
@@ -11212,12 +11218,20 @@ export class TypeChecker {
       (arg: Expr): AnalysisType => this.visitExpression(arg, scope)
     );
     for (const overload of overloads) {
-      const typeParamNames = typeParameterNameList(overload.typeParameters ?? []);
-      const params = overload.parameters.map((p) => ({
-        type: this.typeFromAnnotationLooseWithTypeParameters(p.typeAnnotation, typeParamNames) ?? UNKNOWN_TYPE,
-        optional: p.optional === true || p.defaultValue !== undefined || p.rest === true,
-        rest: p.rest === true
-      }));
+      const typeParameters = overload.typeParameters ?? [];
+      const typeParamNames = typeParameterNameList(typeParameters);
+      const constraints = this.typeParameterConstraintMap(typeParameters, scope);
+      const params = overload.parameters.map((parameter) => {
+        const type = this.typeFromAnnotationLooseWithTypeParameters(parameter.typeAnnotation, typeParamNames) ?? UNKNOWN_TYPE;
+        const expected = type instanceof NamedType && typeParamNames.includes(type.name)
+          ? constraints?.get(type.name) ?? UNKNOWN_TYPE
+          : type;
+        return {
+          type: expected,
+          optional: parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
+          rest: parameter.rest === true
+        };
+      });
       const restParam = params[params.length - 1]?.rest ? params[params.length - 1] : undefined;
       const fixedParams = restParam ? params.slice(0, -1) : params;
       const requiredCount = fixedParams.filter((p) => !p.optional).length;
