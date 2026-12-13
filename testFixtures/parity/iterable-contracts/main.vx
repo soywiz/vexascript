@@ -1,0 +1,8 @@
+fun* labels(): Iterable<string> {
+  yield "first"
+  yield "second"
+}
+fun describe(values: Iterable<string>): string {
+  return [...values].join()
+}
+console.log(describe(labels()), describe(["third"]))

@@ -3372,7 +3372,7 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
 
   while (queue.length > 0) {
     const next = queue.shift();
-    if (!next || typeof next !== "object") {
+    if (typeof next !== "object" || next === null) {
       continue;
     }
     if (visited.has(next)) {
@@ -3397,13 +3397,13 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
         queue.push(...value);
         continue;
       }
-      if (value && typeof value === "object") {
-        const typeName = (value as { name?: unknown }).name;
-        if (typeof typeName === "string") {
-          collectTypeQueryDependencyNamesFromText(typeName, collected);
-        }
-        queue.push(value);
+      if (typeof value !== "object" || value === null) {
+        continue;
       }
+      if ("name" in value && typeof value.name === "string") {
+        collectTypeQueryDependencyNamesFromText(value.name, collected);
+      }
+      queue.push(value);
     }
   }
 }

@@ -35,7 +35,7 @@ interface NodeDirentLike {
   isDirectory(): boolean;
 }
 
-interface NodeFsPromisesLike {
+interface NodeServerFsPromises {
   readFile(path: string, encoding: "utf8"): Promise<string>;
   readdir(path: string, options: { withFileTypes: true }): Promise<NodeDirentLike[]>;
   stat(path: string): Promise<{ mtimeMs: number; isFile(): boolean; isDirectory(): boolean }>;
@@ -64,7 +64,7 @@ interface NodeChildProcessModuleLike {
 }
 
 class NodeServerVfs extends Vfs {
-  private readonly fsPromises: NodeFsPromisesLike;
+  private readonly fsPromises: NodeServerFsPromises;
 
   constructor() {
     super();
@@ -78,7 +78,7 @@ class NodeServerVfs extends Vfs {
       throw new Error("node:fs/promises is unavailable in this runtime");
     }
 
-    this.fsPromises = builtin as NodeFsPromisesLike;
+    this.fsPromises = builtin as NodeServerFsPromises;
   }
 
   override async readFile(path: string): Promise<string> {

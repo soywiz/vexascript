@@ -202,7 +202,7 @@ async function getTypingsFileIndex(
       ast,
       directEntries: ast.body.map((statement) => ({ statement, typingsPath })),
       supportSpecifiers,
-      targetPathBySpecifier: new Map(edgeSpecifiers.map((specifier, index) => [
+      targetPathBySpecifier: new Map<string, string | null>(edgeSpecifiers.map((specifier, index) => [
         specifier,
         resolvedTargets[index] ?? null
       ]))
@@ -944,7 +944,7 @@ export async function getNodeModuleTypingsForImportNames(
     });
     return cachedSuperset.result;
   }
-  const accumulatedWantedNames = new Set([
+  const accumulatedWantedNames = new Set<string>([
     ...(cachedSuperset && cachedSuperset.mtimeMs === mtimeMs ? cachedSuperset.wantedNames : []),
     ...wantedNames
   ]);

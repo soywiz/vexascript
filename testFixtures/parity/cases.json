@@ -1784,6 +1784,26 @@
   {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
     {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "iterable-contracts-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "iterable-contracts/bundle.expected", "files": {"checked.mjs": "iterable-contracts/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "iterable-contracts/run.expected"}, "setup": [
+    {"source": "iterable-contracts/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "iterable-contracts-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "iterable-contracts/invalid.expected", "setup": [
+    {"source": "iterable-contracts/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "mutable-compounds-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "mutable-compounds/bundle.expected", "files": {"checked.mjs": "mutable-compounds/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "mutable-compounds/run.expected"}, "setup": [
+    {"source": "mutable-compounds/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "mutable-compounds-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "mutable-compounds/invalid.expected", "setup": [
+    {"source": "mutable-compounds/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "method-predicate-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "method-predicate/bundle.expected", "files": {"checked.mjs": "method-predicate/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "method-predicate/run.expected"}, "setup": [
+    {"source": "method-predicate/main.vx", "destination": "main.vx"},
+    {"source": "method-predicate/checker.ts", "destination": "checker.ts"}
+  ]},
+  {"name": "method-predicate-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "method-predicate/invalid.expected", "setup": [
+    {"source": "method-predicate/invalid.vx", "destination": "invalid.vx"},
+    {"source": "method-predicate/invalid.ts", "destination": "invalid.ts"}
+  ]},
   {"name": "enum-mapped-tuples-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "enum-mapped-tuples/bundle.expected", "files": {"checked.mjs": "enum-mapped-tuples/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "enum-mapped-tuples/run.expected"}, "setup": [
     {"source": "enum-mapped-tuples/main.vx", "destination": "main.vx"}
   ]},

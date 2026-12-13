@@ -1,0 +1,6 @@
+fun label(text: string): string {
+  var buffer: string = ""
+  if (buffer === "") { buffer += text }
+  return buffer
+}
+console.log(label("label"))

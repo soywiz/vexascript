@@ -310,6 +310,12 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 	if assignable(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
 		return true
 	}
+	if receiver, arguments := typeReference(to); receiver == "Iterable" && len(arguments) > 0 {
+		if element, async := iterableElement(from); element != "" && !async &&
+			r.expressionAssignableGuarded(nil, element, arguments[0], source, target, records) {
+			return true
+		}
+	}
 	if to == "object" {
 		base, _ := typeReference(from)
 		class, _ := source.classType(base)

@@ -262,7 +262,7 @@ export async function runMcpServer(options: { input?: Readable; output?: Writabl
   const input = options.input ?? process.stdin;
   const output = options.output ?? process.stdout;
   const server = new VexaMcpCodebaseServer(options.cwd ?? process.cwd());
-  const lines = createInterface({ input, crlfDelay: Infinity });
+  const lines: AsyncIterable<string> = createInterface({ input, crlfDelay: Infinity });
   for await (const line of lines) {
     const trimmed = line.trim();
     if (trimmed.length === 0) {

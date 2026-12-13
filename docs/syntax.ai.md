@@ -133,6 +133,8 @@ Canonical spelling configuration (editor normalization and generated fixes):
 
 `sync` (auto-await): like `async` but every Promise used as a value is automatically awaited; return type is `T`, not `Promise<T>`.
 
+For a generator declared as `Iterable<T>`, validate the yielded values against `T`. Accept arrays with compatible elements wherever `Iterable<T>` is required.
+
 A constant numeric enum can supply numeric keys in a mapped type. A tuple must provide a compatible value at each required index.
 
 `typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.

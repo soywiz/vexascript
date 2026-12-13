@@ -17,13 +17,13 @@ func callableResult(result string, async, generator bool) string {
 		name, _ := typeReference(result)
 		if async {
 			switch name {
-			case "AsyncGenerator", "AsyncIterator", "AsyncIteratorObject":
+			case "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject":
 				return result
 			}
 			return "AsyncGenerator<" + result + ">"
 		}
 		switch name {
-		case "Generator", "Iterator", "IteratorObject", "IterableIterator":
+		case "Generator", "Iterable", "Iterator", "IteratorObject", "IterableIterator":
 			return result
 		}
 		return "Generator<" + result + ">"

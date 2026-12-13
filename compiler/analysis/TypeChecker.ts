@@ -4326,7 +4326,8 @@ export class TypeChecker {
         const resolvedLeftType = this.visitExpression(assignment.left, scope);
         const readonlyTarget = this.validateTypes
           && this.validateReadonlyAssignmentTarget(assignment.left, scope);
-        const leftType = assignment.operator === "=" && assignment.left instanceof Identifier
+        const leftType = assignment.left instanceof Identifier &&
+          (assignment.operator === "=" || resolvedLeftType instanceof LiteralType)
           ? this.declaredIdentifierAssignmentType(assignment.left, scope) ?? resolvedLeftType
           : resolvedLeftType;
         const rightType = this.visitExpression(assignment.right, scope, leftType);
@@ -6710,6 +6711,14 @@ export class TypeChecker {
         instanceProperties = members;
       }
       return this.objectPropertiesAreAssignable((sourceType as ObjectType).properties, instanceProperties);
+    }
+
+    if (
+      targetType instanceof NamedType && targetType.name === "Iterable" && targetType.typeArguments?.[0] &&
+      (sourceType instanceof ArrayType || sourceType instanceof TupleType || sourceType instanceof RangeType) &&
+      this.isTypeAssignable(elementTypeFromIterable(sourceType), targetType.typeArguments[0])
+    ) {
+      return true;
     }
 
     if (sourceType instanceof ArrayType && targetType instanceof NamedType) {
@@ -11269,8 +11278,8 @@ export class TypeChecker {
 
   private static isGeneratorTypeName(name: string, inAsync: boolean): boolean {
     return inAsync
-      ? name === "AsyncGenerator" || name === "AsyncIterator" || name === "AsyncIteratorObject"
-      : name === "Generator" || name === "Iterator" || name === "IteratorObject" || name === "IterableIterator";
+      ? name === "AsyncIterable" || name === "AsyncGenerator" || name === "AsyncIterator" || name === "AsyncIteratorObject"
+      : name === "Iterable" || name === "Generator" || name === "Iterator" || name === "IteratorObject" || name === "IterableIterator";
   }
 
   private finalizeFunctionReturnType(
@@ -17676,14 +17685,17 @@ export class TypeChecker {
         const symbolType = classScope ? classScope.symbols.get(methodMember.name.name)?.type : undefined;
         const methodTypeParameterNames = typeParameterNameList(methodMember.typeParameters ?? []);
         const availableTypeParameterNames: string[] = [...substitutions.keys(), ...methodTypeParameterNames];
-        let rawReturnType = this.withTypeParametersResult<AnalysisType>(methodTypeParameterNames, (): AnalysisType =>
-          this.typeFromAnnotationLooseWithTypeParameters(
-            methodMember.returnType,
-            availableTypeParameterNames,
-            typeToString(type),
-            true
-          ) ?? UNKNOWN_TYPE
-        );
+        const returnTypeText = methodMember.returnType?.name;
+        let rawReturnType = returnTypeText && parseTypePredicateTarget(returnTypeText)
+          ? namedType(returnTypeText)
+          : this.withTypeParametersResult<AnalysisType>(methodTypeParameterNames, (): AnalysisType =>
+              this.typeFromAnnotationLooseWithTypeParameters(
+                methodMember.returnType,
+                availableTypeParameterNames,
+                typeToString(type),
+                true
+              ) ?? UNKNOWN_TYPE
+            );
         if (!methodMember.returnType && symbolType) {
           rawReturnType = classMember.accessorKind === "get" || classMember.getterShorthand === true
             ? symbolType

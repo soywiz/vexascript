@@ -17,11 +17,11 @@ export class LocalVfs extends Vfs {
     return await nodeReadFile(path, "utf8");
   }
 
-  override async writeFile(path: string, content: string | ArrayBufferView) {
+  override async writeFile(path: string, content: string | ArrayBufferView): Promise<void> {
     await nodeWriteFile(path, content as string | NodeJS.ArrayBufferView);
   }
 
-  override async unlink(path: string) {
+  override async unlink(path: string): Promise<void> {
     await nodeUnlink(path);
   }
 

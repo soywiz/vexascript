@@ -1,0 +1,4 @@
+@WORK@/invalid.ts:15:7 - error MYL2015: Type 'number' is not assignable to return type 'string'
+15       return expression.parameters.length;
+         ~~~~~~
+Compilation failed for @WORK@/invalid.vx
