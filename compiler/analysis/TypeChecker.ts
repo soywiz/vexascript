@@ -4222,6 +4222,12 @@ export class TypeChecker {
       }
       case NodeKind.MemberExpression: {
         const member = expression as MemberExpression;
+        if (!member.computed
+          && member.object instanceof Identifier && member.object.name === "import"
+          && member.property instanceof Identifier && member.property.name === "meta") {
+          result = namedType("ImportMeta");
+          break;
+        }
         // Accessing `.then`/`.catch`/`.finally` means the Promise is being consumed explicitly, so
         // the receiver keeps its Promise type instead of being auto-awaited.
         const suppressObjectAutoAwait =
@@ -4333,6 +4339,13 @@ export class TypeChecker {
       }
       case NodeKind.CallExpression: {
         const call = expression as CallExpression;
+        if (call.callee instanceof Identifier && call.callee.name === "import") {
+          for (const argument of call.args) {
+            this.visitExpression(argument, scope);
+          }
+          result = namedType("Promise", [builtinType("any")]);
+          break;
+        }
         if (call.templateParts) {
           const tagType = this.visitExpression(call.callee, scope);
           const argumentTypes = [

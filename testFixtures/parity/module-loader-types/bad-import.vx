@@ -1,0 +1,4 @@
+async fun show(): Promise<void> {
+  await import("./bad-dep.vx")
+}
+show()

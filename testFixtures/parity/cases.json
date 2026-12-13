@@ -882,6 +882,24 @@
   {"name": "optional-comparison-error", "args": ["bundle", "unknown.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "optional-comparisons/unknown.vx", "destination": "unknown.vx"}
   ], "exitCode": 1},
+  {"name": "module-loader-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "module-loader-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "module-loader-types-bundle.run.expected"}, "setup": [
+    {"source":"module-loader-types/main.vx","destination":"main.vx"},
+    {"source":"module-loader-types/dep.vx","destination":"dep.vx"}
+  ]},
+  {"name": "module-loader-types-transpile-only", "args": ["bundle", "main.vx", "--platform", "node", "--transpile-only", "--out", "checked.mjs"], "expected": "module-loader-types-bundle.expected", "files": {"checked.mjs": "module-loader-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "module-loader-types-bundle.run.expected"}, "setup": [
+    {"source":"module-loader-types/main.vx","destination":"main.vx"},
+    {"source":"module-loader-types/dep.vx","destination":"dep.vx"}
+  ]},
+  {"name": "module-loader-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source":"module-loader-types/invalid.vx","destination":"invalid.vx"}
+  ]},
+  {"name": "module-loader-types-bad-import", "args": ["bundle", "bad-import.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source":"module-loader-types/bad-import.vx","destination":"bad-import.vx"},
+    {"source":"module-loader-types/bad-dep.vx","destination":"bad-dep.vx"}
+  ]},
+  {"name": "module-loader-types-bad-meta", "args": ["bundle", "bad-meta.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source":"module-loader-types/bad-meta.vx","destination":"bad-meta.vx"}
+  ]},
   {"name": "never-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source":"never-guards/main.vx","destination":"main.vx"}
   ], "files": {"checked.mjs":"never-guards-bundle.output.expected"}, "execute": {"file":"checked.mjs","expected":"never-guards-bundle.run.expected"}},

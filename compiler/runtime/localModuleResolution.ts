@@ -1,4 +1,5 @@
-import { ImportStatement } from "compiler/ast/ast";
+import { CallExpression, Identifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
+import { walkAst } from "compiler/ast/traversal";
 import type { Program } from "compiler/ast/ast";
 
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
@@ -73,4 +74,28 @@ export async function localImportSpecifiers(
     if (targetPath) imports.push({ statement: importStatement, targetPath });
   }
   return imports;
+}
+
+export async function localDynamicImportTargets(
+  ast: Program,
+  importerFilePath: string,
+  vfs: Vfs,
+  importMappings: Readonly<Record<string, string>>,
+  baseUrl?: string
+): Promise<string[]> {
+  const specifiers = new Set<string>();
+  walkAst(ast, (node) => {
+    if (!(node instanceof CallExpression) || !(node.callee instanceof Identifier)
+      || node.callee.name !== "import" || node.args.length !== 1) {
+      return;
+    }
+    const argument = node.args[0];
+    if (argument instanceof StringLiteral) {
+      specifiers.add(argument.value);
+    }
+  });
+  const targets = await Promise.all([...specifiers].map((specifier) =>
+    resolveLocalModulePath(importerFilePath, specifier, vfs, importMappings, baseUrl)
+  ));
+  return targets.filter((target): target is string => target !== null);
 }

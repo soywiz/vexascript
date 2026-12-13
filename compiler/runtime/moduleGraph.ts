@@ -34,6 +34,7 @@ import {
 } from "./transpile";
 import {
   isBundledLocalModulePath,
+  localDynamicImportTargets,
   localImportSpecifiers,
   parserOptionsForModulePath
 } from "./localModuleResolution";
@@ -1061,6 +1062,12 @@ export async function bundleModuleGraphAsModules(
               }
             }
           }
+        }
+      }
+      for (const targetPath of await localDynamicImportTargets(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
+        if (!globalSourceFileSet.has(targetPath) && (options.typeCheck !== false || extname(targetPath).toLowerCase() === ".vx")) {
+          // In transpile-only mode the JavaScript bundler handles dynamic TypeScript targets.
+          await visit(targetPath);
         }
       }
       const prioritizedExternalDeclarations = withLocalDeclarationPriority(

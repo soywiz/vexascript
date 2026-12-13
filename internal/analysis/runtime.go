@@ -106,6 +106,9 @@ var standardGlobals = sync.OnceValue(func() *scope {
 			}
 		}
 	}
+	for _, declaration := range runtimeInterfaceDeclarations("ImportMeta") {
+		globals.setAlias(declaration.Name.Name, interfaceAlias(declaration, globals))
+	}
 	registerStandardNamespaces(globals)
 	return globals
 })

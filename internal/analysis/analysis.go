@@ -1071,11 +1071,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 		valueType = "Property<" + target + ">"
 	case *syntax.Member:
-		if object, ok := node.Object.(*syntax.Identifier); ok && object.Name == "import" && !node.Computed {
-			if property, ok := node.Property.(*syntax.Identifier); ok && property.Name == "meta" {
-				valueType = "object"
-				break
-			}
+		if node.ImportMetadata() {
+			valueType = "ImportMeta"
+			break
 		}
 		keepReceiver := false
 		if name, ok := node.Property.(*syntax.Identifier); ok && !node.Computed {

@@ -97,7 +97,8 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 			return false
 		}
 	}
-	if missingPrimitiveMember(receiver, property.Name) {
+	metadata, isMember := expression.Object.(*syntax.Member)
+	if missingPrimitiveMember(receiver, property.Name) || isMember && metadata.ImportMetadata() {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}

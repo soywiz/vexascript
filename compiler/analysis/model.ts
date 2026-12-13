@@ -72,7 +72,7 @@ export function resolveScopeSymbol(
   while (current) {
     const symbol = current.symbols.get(name);
     if (symbol) {
-      if (!current.parent || symbol.implicitReceiver === true || usageOffset === undefined ||
+      if (!current.parent || symbol.kind === "function" || symbol.implicitReceiver === true || usageOffset === undefined ||
           symbol.declaredOffset < 0 || symbol.declaredOffset <= usageOffset) {
         return symbol;
       }

@@ -99,6 +99,8 @@ The native Go CLI parses and emits TypeScript inputs with the Go compiler. The e
 
 The Go bundle graph follows literal dynamic imports and resolves bare local modules relative to the configured `compilerOptions.baseUrl`. The shared TypeScript project fixture covers both import forms, an asynchronous class override, explicit TypeScript exports and execution of the resulting bundle.
 
+Both CLIs bundle literal dynamic imports of local VexaScript files and check the imported source in checked mode. Shared fixtures compare the emitted bundle and lazy execution, reject a type error in a lazily loaded dependency, and cover `import.meta.url` and hoisted function declarations.
+
 The Go parser retains arrow return annotations, predicates and indexed access types in the AST. The shared TypeScript fixture verifies these forms alongside readonly arrays, contextual keywords and `do ... while` loops. The bundle erases the type syntax and preserves the loop's execution order.
 
 The Go parser and bundler handle named, namespace, wildcard and type-only re-exports, default expressions and `const enum` declarations. The shared module fixture exercises the emitted bundle and confirms that a type-only dependency is skipped.

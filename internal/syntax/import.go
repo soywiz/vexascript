@@ -44,6 +44,12 @@ func (i *Import) Path() string {
 	return i.From.Value.(lexer.Text).String()
 }
 
+func (m *Member) ImportMetadata() bool {
+	object, identifier := m.Object.(*Identifier)
+	property, named := m.Property.(*Identifier)
+	return !m.Computed && identifier && object.Name == "import" && named && property.Name == "meta"
+}
+
 func (c *Call) DynamicImport() bool {
 	callee, ok := c.Callee.(*Identifier)
 	return ok && callee.Name == "import"

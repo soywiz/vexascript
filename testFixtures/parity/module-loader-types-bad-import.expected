@@ -1,0 +1,4 @@
+@WORK@/bad-dep.vx:1:32 - error MYL2015: Type 'string' is not assignable to return type 'number'
+1 export fun banner(): number => "loaded"
+                                 ~~~~~~~~
+Compilation failed for @WORK@/bad-import.vx
