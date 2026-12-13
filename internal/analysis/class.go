@@ -169,7 +169,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	ctor := s.child()
 	ctor.enclosingClass = class
+	ctor.declaredTypeParameters = class.TypeParameters
 	for _, parameter := range class.PrimaryParameters {
+		r.reportUnknownTypes(parameter.TypeAnnotation, ctor)
 		inferred := r.expression(parameter.DefaultValue, ctor)
 		r.bind(ctor, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, inferred))
 	}
@@ -179,6 +181,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 
 	local := s.child()
 	local.enclosingClass = class
+	local.declaredTypeParameters = class.TypeParameters
 	name := class.Name.Name
 	local.names["this"] = &Binding{Type: name}
 	parent := r.classes[name].Parent
@@ -203,8 +206,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			if !class.Declared && !field.Declared && field.Initializer == nil && (field.DeclarationKind == "val" || field.DeclarationKind == "const") {
 				r.addIssue(field.Name, "MYL2000", "'%s' declarations must be initialized", field.DeclarationKind)
 			}
+			unknownType := r.reportUnknownTypes(field.TypeAnnotation, local)
 			inferred := r.expression(field.Initializer, local)
-			if field.TypeAnnotation != nil && field.Initializer != nil && !r.skipTypeChecks {
+			if !unknownType && field.TypeAnnotation != nil && field.Initializer != nil && !r.skipTypeChecks {
 				name := field.TypeAnnotation.Name
 				if field.Optional {
 					name += " | undefined"
@@ -227,8 +231,11 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			if method.MissingBody && !class.Declared && !method.Abstract {
 				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
 			}
+			if method.Operator != "" && !r.skipTypeChecks {
+				r.checkOperatorArity(method.Name, method.Operator, len(method.Parameters))
+			}
 			r.expression(method.ComputedKey, s)
-			methodScope := r.parameterScope(method.Parameters, local, true)
+			methodScope := r.parameterScope(method.Parameters, local, true, method.TypeParameters, method.ReturnType)
 			methodScope.enclosingMethod = method
 			methodScope.synchronous = method.Sync
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator,

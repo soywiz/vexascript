@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Expected at most 0 type argument(s), but got 1",
+    "line": 7,
+    "column": 0
+  },
+  {
+    "message": "Expected at most 1 type argument(s), but got 2",
+    "line": 8,
+    "column": 0
+  },
+  {
+    "message": "Expected at most 1 type argument(s), but got 3",
+    "line": 9,
+    "column": 0
+  }
+]

@@ -1,0 +1,55 @@
+@WORK@/varied.vx:1:15 - error MYL2003: Unknown type 'MissingAlias'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+1 type Broken = MissingAlias
+                ~~~~~~~~~~~~
+@WORK@/varied.vx:2:26 - error MYL2003: Unknown type 'MissingInterface'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 interface Some { member: MissingInterface; call(x: MissingInterfaceParameter): MissingInterfaceResult }
+                           ~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:2:52 - error MYL2003: Unknown type 'MissingInterfaceParameter'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 interface Some { member: MissingInterface; call(x: MissingInterfaceParameter): MissingInterfaceResult }
+                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:2:80 - error MYL2003: Unknown type 'MissingInterfaceResult'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 interface Some { member: MissingInterface; call(x: MissingInterfaceParameter): MissingInterfaceResult }
+                                                                                 ~~~~~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:5:44 - error MYL2003: Unknown type 'MissingMethodReturn'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+5   fun assignee(value: MissingMethodParam): MissingMethodReturn => value
+                                             ~~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:5:23 - error MYL2003: Unknown type 'MissingMethodParam'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+5   fun assignee(value: MissingMethodParam): MissingMethodReturn => value
+                        ~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:5:23 - error MYL2003: Unknown type 'MissingMethodParam'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+5   fun assignee(value: MissingMethodParam): MissingMethodReturn => value
+                        ~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:5:23 - error MYL2003: Unknown type 'MissingMethodParam'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+5   fun assignee(value: MissingMethodParam): MissingMethodReturn => value
+                        ~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:7:12 - error MYL2003: Unknown type 'MissingOptional'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+7 val typed: MissingOptional? = undefined
+             ~~~~~~~~~~~~~~~
+@WORK@/varied.vx:8:21 - error MYL2003: Unknown type 'MissingUnion'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+8 val compound: int | MissingUnion = 1i
+                      ~~~~~~~~~~~~
+@WORK@/varied.vx:9:20 - error MYL2003: Unknown type 'MissingGeneric'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+9 val generic: Array<MissingGeneric> = []
+                     ~~~~~~~~~~~~~~
+@WORK@/varied.vx:10:24 - error MYL2003: Unknown type 'MissingLambda'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+10 val callback = (value: MissingLambda) => value
+                          ~~~~~~~~~~~~~
+@WORK@/varied.vx:10:24 - error MYL2003: Unknown type 'MissingLambda'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+10 val callback = (value: MissingLambda) => value
+                          ~~~~~~~~~~~~~
+@WORK@/varied.vx:11:5 - error MYL2003: Unknown type 'Box'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+11 fun Box.nope(value: MissingExtension): MissingExtensionReturn => value
+       ~~~
+@WORK@/varied.vx:11:40 - error MYL2003: Unknown type 'MissingExtensionReturn'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+11 fun Box.nope(value: MissingExtension): MissingExtensionReturn => value
+                                          ~~~~~~~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:11:21 - error MYL2003: Unknown type 'MissingExtension'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+11 fun Box.nope(value: MissingExtension): MissingExtensionReturn => value
+                       ~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:11:21 - error MYL2003: Unknown type 'MissingExtension'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+11 fun Box.nope(value: MissingExtension): MissingExtensionReturn => value
+                       ~~~~~~~~~~~~~~~~
+@WORK@/varied.vx:11:21 - error MYL2003: Unknown type 'MissingExtension'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+11 fun Box.nope(value: MissingExtension): MissingExtensionReturn => value
+                       ~~~~~~~~~~~~~~~~
+Compilation failed for @WORK@/varied.vx

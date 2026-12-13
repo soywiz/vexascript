@@ -1,0 +1,3 @@
+class Num(val x: number) {
+  operator+(a: Num, b: Num): Num => a
+}

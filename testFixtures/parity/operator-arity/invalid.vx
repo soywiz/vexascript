@@ -1,0 +1,7 @@
+class Item {
+  operator*(): Item => this
+  operator+(a: Item, b: Item): Item => a
+  operator[](): string => "item"
+  operator[]=(index: int): void {}
+}
+fun Item.operator/(): Item => this

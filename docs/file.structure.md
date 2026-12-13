@@ -142,7 +142,8 @@ This section is the fast onboarding map for agents and contributors.
 - Go parses match patterns in `internal/syntax/match.go`, projects their lowered AST in `internal/syntax/match_preview.go`, and emits the corresponding runtime tests and bindings in `internal/jsemit/match.go`.
 - Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
 - Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
-- Go checks local function, method and class constructor arguments in `internal/analysis/call_diagnostics.go`, including named argument binding and generic class receiver context.
+- Go checks local function, method and class constructor arguments in `internal/analysis/call_diagnostics.go`, including named argument binding, explicit generic calls and generic class receiver context.
+- Go reports unresolved names in type annotations in `internal/analysis/type_use_diagnostics.go`. The declaration names for `compilerOptions.lib` DOM come from the shared runtime source. `internal/analysis/ordering.go` checks operator declaration arity.
 - Go validates assignment and increment targets in `internal/analysis/write_targets.go`. Readonly checks use resolved tuple, array, mapped type and class member declarations. Primitive assignment and class initializer checks report mismatches against declared types.
 - Go tracks definite assignment in `internal/analysis/definite_assignment.go`. The LSP uses the shared diagnostic offsets in `internal/editor/initialization_actions.go` to insert `var!`.
 - Go validates the placement of return, yield and labeled branches, and checks switch case exit paths in `internal/analysis/control_diagnostics.go`.

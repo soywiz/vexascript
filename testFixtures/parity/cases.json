@@ -317,6 +317,15 @@
   {"name": "class-member-access-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-member-access/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "unknown-types-error", "args": ["bundle", "varied.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "unknown-types/varied.vx", "destination": "varied.vx"}
+  ], "exitCode": 1},
+  {"name": "generic-call-diagnostics-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "generic-call-diagnostics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "operator-arity-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "operator-arity/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "parameter-types-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "parameter-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},

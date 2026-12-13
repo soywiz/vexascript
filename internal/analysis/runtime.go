@@ -104,6 +104,29 @@ var standardGlobals = sync.OnceValue(func() *scope {
 	return globals
 })
 
+var standardTypeNames = sync.OnceValue(func() map[string]bool {
+	return declarationTypeNames(vexascript.ECMAScriptDeclarations, vexascript.RuntimeDeclarations)
+})
+
+var domTypeNames = sync.OnceValue(func() map[string]bool {
+	return declarationTypeNames(vexascript.DOMDeclarations)
+})
+
+func declarationTypeNames(sources ...string) map[string]bool {
+	names := make(map[string]bool)
+	for _, source := range sources {
+		for line := range strings.SplitSeq(source, "\n") {
+			line = strings.TrimPrefix(line, "declare ")
+			kind, declaration, _ := strings.Cut(line, " ")
+			switch kind {
+			case "interface", "type", "class", "enum":
+				names[declarationWord(declaration)] = true
+			}
+		}
+	}
+	return names
+}
+
 func (signature *callSignatures) addConstructor(declaration string) {
 	program, err := syntax.Parse("interface Constructor { "+declaration+"\n}", lexer.Options{TypeScript: true})
 	if err != nil {

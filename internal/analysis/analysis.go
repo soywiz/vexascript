@@ -24,6 +24,7 @@ type Options struct {
 	Extensions          []Extension
 	Types               map[string]TypeImport
 	AmbientDeclarations []syntax.Node
+	DOMLibrary          bool
 	TrackScopes         bool
 	SkipTypeChecks      bool
 }
@@ -42,16 +43,18 @@ type Binding struct {
 }
 
 type Issue struct {
-	Code    string
-	Message string
-	Range   lexer.Range
-	Data    any
-	Warning bool
+	Code      string
+	Message   string
+	Range     lexer.Range
+	Data      any
+	Warning   bool
+	FullRange bool
 }
 
 type Result struct {
 	program              *syntax.Program
 	skipTypeChecks       bool
+	domLibrary           bool
 	jsxIntrinsicElements []typeField
 	JSXElements          []*syntax.JSX
 	scopedBindings       []scopedBindings
@@ -94,23 +97,24 @@ type Result struct {
 }
 
 type scope struct {
-	parent            *scope
-	names             map[string]*Binding
-	narrowed          map[flowReference]typeMember
-	classDeclarations map[string]*syntax.Class
-	aliases           map[string]typeAlias
-	arguments         map[string]typeMember
-	imports           map[string]TypeImport
-	lookupImport      func(string) TypeImport
-	lookupValue       func(string) ImportedType
-	namedInterfaces   bool
-	functionDepth     int
-	global            bool
-	synchronous       bool
-	returns           returnContract
-	control           controlFlowContext
-	enclosingClass    *syntax.Class
-	enclosingMethod   *syntax.Method
+	parent                 *scope
+	names                  map[string]*Binding
+	narrowed               map[flowReference]typeMember
+	classDeclarations      map[string]*syntax.Class
+	aliases                map[string]typeAlias
+	arguments              map[string]typeMember
+	imports                map[string]TypeImport
+	lookupImport           func(string) TypeImport
+	lookupValue            func(string) ImportedType
+	namedInterfaces        bool
+	functionDepth          int
+	global                 bool
+	synchronous            bool
+	returns                returnContract
+	control                controlFlowContext
+	enclosingClass         *syntax.Class
+	enclosingMethod        *syntax.Method
+	declaredTypeParameters []*syntax.TypeParameter
 }
 
 func (s *scope) child() *scope {
@@ -138,6 +142,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		program:              program,
 		skipTypeChecks:       true,
+		domLibrary:           options.DOMLibrary,
 		Types:                make(map[syntax.Node]string),
 		typeMembers:          make(map[syntax.Node]typeMember),
 		Bindings:             make(map[*syntax.Identifier]*Binding),
@@ -268,6 +273,8 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 		case *syntax.Interface:
 			r.Interfaces[node.Name.Name] = node
 			s.setAlias(node.Name.Name, interfaceAlias(node, s))
+		case *syntax.Enum:
+			r.Enums[node.Name.Name] = node
 		}
 	}
 	// Function declarations are visible throughout their lexical scope.
@@ -346,6 +353,14 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.checkControlBranch(node, s.control)
 	case *syntax.Class:
 		r.analyzeClass(node, s)
+	case *syntax.TypeAlias:
+		if !r.skipTypeChecks {
+			local := s.child()
+			local.declaredTypeParameters = node.TypeParameters
+			r.reportUnknownTypes(node.TargetType, local)
+		}
+	case *syntax.Interface:
+		r.checkInterfaceTypes(node, s)
 	case *syntax.Namespace:
 		if len(node.Names) != 0 {
 			r.bind(s, node.Names[0], node, "namespace", "object")
@@ -369,6 +384,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.analyzeExtensionProperty(node, s)
 			return
 		}
+		unknownType := r.reportUnknownTypes(node.TypeAnnotation, s)
 		if node.Delegate != nil {
 			r.expression(node.Delegate, s)
 			r.Delegates[node] = r.delegateKind(node.Delegate)
@@ -398,7 +414,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			delete(r.initializing, binding)
 		}
 		chosen := s.annotationType(node.TypeAnnotation, inferred)
-		if !r.skipTypeChecks && node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
+		if !r.skipTypeChecks && !unknownType && node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
 			target := (typeMember{name: node.TypeAnnotation.Name, scope: s}).comparisonType()
 			if !r.annotatedAssignable(node.Initializer, inferred, s, target) {
 				inferred, chosen := r.recordDiagnosticLabels(node.Initializer, inferred, chosen, target.scope)
@@ -414,8 +430,19 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 		}
 	case *syntax.Function:
+		if node.Operator != "" && !r.skipTypeChecks {
+			arity := len(node.Parameters)
+			for _, parameter := range node.Parameters {
+				if name, ok := parameter.Name.(*syntax.Identifier); ok && name.Name == "this" {
+					arity--
+				}
+			}
+			r.checkOperatorArity(node.Name, node.Operator, arity)
+		}
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
+			s.declaredTypeParameters = node.TypeParameters
+			r.reportUnknownTypes(node.ReceiverType, s)
 			if len(node.ReceiverTypeArguments) != 0 {
 				arguments := make([]string, len(node.ReceiverTypeArguments))
 				for i, argument := range node.ReceiverTypeArguments {
@@ -425,7 +452,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				s.names["this"].member = typeMember{name: name, scope: s}
 			}
 		}
-		local := r.parameterScope(node.Parameters, s, true)
+		local := r.parameterScope(node.Parameters, s, true, node.TypeParameters, node.ReturnType)
 		local.synchronous = node.Sync
 		binding := r.Bindings[node.Name]
 		if binding != nil && node.ReturnType == nil && !binding.overloaded {
@@ -576,12 +603,29 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 	}
 }
 
-func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, requireAnnotation bool) *scope {
+func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, requireAnnotation bool, types []*syntax.TypeParameter, result *syntax.Identifier) *scope {
 	local := parent.child()
 	local.functionDepth++
 	local.synchronous = false
 	local.returns = returnContract{}
 	local.control = controlFlowContext{}
+	local.declaredTypeParameters = types
+	if !r.skipTypeChecks {
+		r.reportUnknownTypes(result, local)
+		// The TypeScript checker resolves parameter types while building callable
+		// signatures in addition to visiting their declarations.
+		passes := 2
+		if requireAnnotation {
+			passes = 3
+		}
+		for range passes {
+			for _, parameter := range parameters {
+				if identifier, ok := parameter.Name.(*syntax.Identifier); !ok || identifier.Name != "this" {
+					r.reportUnknownTypes(parameter.TypeAnnotation, local)
+				}
+			}
+		}
+	}
 	for _, parameter := range parameters {
 		if !r.skipTypeChecks && requireAnnotation && !r.program.TypeScript && parameter.TypeAnnotation == nil && parameter.DefaultValue == nil {
 			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name != "this" {
@@ -752,7 +796,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
 	case *syntax.FunctionValue:
-		local := r.parameterScope(node.Parameters, s, false)
+		local := r.parameterScope(node.Parameters, s, false, nil, node.ReturnType)
 		if node.Name != nil {
 			r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))
 		}
@@ -762,7 +806,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		r.trackScope(node.Body, local)
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
-		local := r.parameterScope(node.Parameters, s, false)
+		local := r.parameterScope(node.Parameters, s, false, nil, nil)
 		local.synchronous = node.Sync
 		r.trackScope(node.Body, local)
 		if body, ok := node.Body.(*syntax.Block); ok {

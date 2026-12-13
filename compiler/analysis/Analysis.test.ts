@@ -1087,27 +1087,16 @@ describe("Analysis", () => {
   });
 
   describe("operator arity validation", () => {
-    it("reports an error when operator* has 0 parameters", () => {
-      const source = dedent`
-        class Num(val x: number) {
-          operator*(): Num => this
-        }
-
-`;
+    it("reports an error when operator* has 0 parameters", async () => {
+      const source = await readSemanticFixtureSource("reports-missing-binary-operator-parameter");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
       expect(messages).toContain("Operator '*' must declare exactly one parameter");
     });
 
-    it("reports arity errors for index operators", () => {
-      const source = dedent`
-        class Bag {
-          operator[](): string => "item"
-          operator[]=(index: int): void { }
-        }
-
-`;
+    it("reports arity errors for index operators", async () => {
+      const source = await readSemanticFixtureSource("reports-missing-index-operator-parameters");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1116,13 +1105,8 @@ describe("Analysis", () => {
       expect(messages).toContain("Operator '[]=' must declare at least two parameters");
     });
 
-    it("reports an error when operator+ has more than one parameter", () => {
-      const source = dedent`
-        class Num(val x: number) {
-          operator+(a: Num, b: Num): Num => a
-        }
-
-`;
+    it("reports an error when operator+ has more than one parameter", async () => {
+      const source = await readSemanticFixtureSource("reports-excess-addition-operator-parameters");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1137,12 +1121,8 @@ describe("Analysis", () => {
       expect(messages.filter((m) => m.includes("must declare"))).toEqual([]);
     });
 
-    it("reports an error for extension operator with wrong arity", () => {
-      const source = dedent`
-        class Point(val x: number, val y: number)
-        fun Point.operator*(): Point => this
-
-`;
+    it("reports an error for extension operator with wrong arity", async () => {
+      const source = await readSemanticFixtureSource("reports-missing-extension-operator-parameter");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -3385,18 +3365,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("nums")?.valueType).toBe("int[]");
   });
 
-  it("resolves builtin and declared class types in annotations and reports unknown types", () => {
-    const source = dedent`
-      function makePoint(p: Point): int {
-        return 1
-      }
-      class Point {
-      }
-      fun bad(v: MissingType) {
-        return v
-      }
-      
-`;
+  it("resolves builtin and declared class types in annotations and reports unknown types", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-type-and-accepts-forward-class-reference");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -3408,8 +3378,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("reports unknown types in primary constructor parameters", () => {
-    const source = "class Vec2(val x: number2, val y: number)\n";
+  it("reports unknown types in primary constructor parameters", async () => {
+    const source = await readSemanticFixtureSource("reports-unknown-primary-parameter-types");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain(

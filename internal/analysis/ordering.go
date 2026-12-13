@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -102,4 +103,32 @@ func (r *Result) orderingCategory(name string, scope *scope) orderingCategory {
 		return unordered
 	}
 	return uncheckedOrdering
+}
+
+func (r *Result) checkOperatorArity(name *syntax.Identifier, operator string, arity int) {
+	var requirement string
+	switch operator {
+	case "[]":
+		if arity < 1 {
+			requirement = "at least one parameter"
+		}
+	case "[]=":
+		if arity < 2 {
+			requirement = "at least two parameters"
+		}
+	case "+", "-":
+		if arity > 1 {
+			requirement = "at most one parameter"
+		}
+	default:
+		if arity != 1 {
+			requirement = "exactly one parameter"
+		}
+	}
+	if requirement != "" {
+		r.Issues = append(r.Issues, Issue{
+			Code: "MYL2000", Message: fmt.Sprintf("Operator '%s' must declare %s", operator, requirement),
+			Range: name.Range, FullRange: true,
+		})
+	}
 }

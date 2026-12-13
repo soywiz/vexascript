@@ -51,6 +51,9 @@ var OperatorNames []byte
 //go:embed compiler/runtime/es2025.d.ts
 var ECMAScriptDeclarations string
 
+//go:embed compiler/runtime/dom.d.ts
+var DOMDeclarations string
+
 //go:embed cli/command-help/*.txt
 var commandHelp embed.FS
 

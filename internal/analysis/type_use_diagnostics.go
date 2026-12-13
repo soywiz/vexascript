@@ -1,0 +1,103 @@
+package analysis
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+const unknownTypeMessage = "Unknown type '%s'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter"
+
+func (r *Result) reportUnknownTypes(annotation *syntax.Identifier, scope *scope) bool {
+	if r.skipTypeChecks || annotation == nil {
+		return false
+	}
+	unknown := false
+	for _, name := range annotationTypeNames(annotation.Name) {
+		if r.declaredTypeName(name, scope) {
+			continue
+		}
+		span, found := r.program.IdentifierRange(annotation.Location(), name)
+		if !found {
+			span = annotation.Location()
+		}
+		r.Issues = append(r.Issues, Issue{Code: "MYL2003", Range: span, Message: fmt.Sprintf(unknownTypeMessage, name)})
+		unknown = true
+	}
+	return unknown
+}
+
+func annotationTypeNames(name string) []string {
+	name = strings.TrimSuffix(unparenthesizedType(strings.TrimSpace(name)), "?")
+	if strings.Contains(name, " => ") || strings.Contains(name, " extends ") || strings.HasPrefix(name, "{") {
+		return nil
+	}
+	for _, delimiter := range []rune{'|', '&'} {
+		if parts := splitTypeList(name, delimiter); len(parts) > 1 {
+			var names []string
+			for _, part := range parts {
+				names = append(names, annotationTypeNames(part)...)
+			}
+			return names
+		}
+	}
+	if element, _, array := arrayType(name); array {
+		return annotationTypeNames(element)
+	}
+	base, arguments := typeReference(name)
+	if !typeIdentifier(base) {
+		return nil
+	}
+	names := []string{base}
+	for _, argument := range arguments {
+		names = append(names, annotationTypeNames(argument)...)
+	}
+	return names
+}
+
+func (r *Result) declaredTypeName(name string, origin *scope) bool {
+	if primitiveType(name) != "" {
+		return true
+	}
+	switch name {
+	case "any", "numeric", "object", "symbol", "this", "unique", "Property":
+		return true
+	}
+	if standardTypeNames()[name] || r.domLibrary && domTypeNames()[name] || origin.lookup(name) != nil || r.Interface(name) != nil || r.Enums[name] != nil {
+		return true
+	}
+	for scope := origin; scope != nil; scope = scope.parent {
+		if _, present := scope.aliases[name]; present || scope.classDeclarations[name] != nil {
+			return true
+		}
+		if scope.importedType(name).Declaration != nil || slices.ContainsFunc(scope.declaredTypeParameters, func(parameter *syntax.TypeParameter) bool {
+			return parameter.Name.Name == name
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Result) checkInterfaceTypes(node *syntax.Interface, scope *scope) {
+	if r.skipTypeChecks {
+		return
+	}
+	local := scope.child()
+	local.declaredTypeParameters = node.TypeParameters
+	for _, member := range node.Members {
+		switch member := member.(type) {
+		case *syntax.InterfaceProperty:
+			r.reportUnknownTypes(member.TypeAnnotation, local)
+		case *syntax.InterfaceMethod:
+			method := local.child()
+			method.declaredTypeParameters = member.TypeParameters
+			for _, parameter := range member.Parameters {
+				r.reportUnknownTypes(parameter.TypeAnnotation, method)
+			}
+			r.reportUnknownTypes(member.ReturnType, method)
+		}
+	}
+}

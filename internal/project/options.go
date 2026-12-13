@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type Options struct {
@@ -13,6 +14,7 @@ type Options struct {
 	JSXFragmentFactory *string
 	BaseURL            *string `json:"baseUrl"`
 	Types              json.RawMessage
+	Lib                json.RawMessage
 }
 
 func TypePackages(root string) []string {
@@ -31,6 +33,23 @@ func TypePackages(root string) []string {
 		}
 	}
 	return packages
+}
+
+func HasDOMLibrary(root string) bool {
+	options, _ := NearestCompilerOptions(root, "vexascript.json")
+	if options.Lib == nil {
+		options, _ = NearestCompilerOptions(root, "tsconfig.json")
+	}
+	var libraries []any
+	if json.Unmarshal(options.Lib, &libraries) != nil {
+		return false
+	}
+	for _, entry := range libraries {
+		if library, ok := entry.(string); ok && strings.EqualFold(library, "dom") {
+			return true
+		}
+	}
+	return false
 }
 
 type projectOptions struct {

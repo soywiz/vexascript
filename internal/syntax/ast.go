@@ -155,6 +155,22 @@ func (p *Program) BoundaryTokens(span lexer.Range) (first, last lexer.Token, ok 
 	return p.tokens[firstIndex], p.tokens[max(firstIndex, lastIndex)], true
 }
 
+// IdentifierRange finds a bare type name within a parsed annotation.
+func (p *Program) IdentifierRange(span lexer.Range, name string) (lexer.Range, bool) {
+	start := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	})
+	for _, token := range p.tokens[start:] {
+		if token.Range.Start.Offset >= span.End.Offset {
+			break
+		}
+		if token.Kind == lexer.Identifier && token.Value.String() == name {
+			return token.Range, true
+		}
+	}
+	return lexer.Range{}, false
+}
+
 type Identifier struct {
 	Base
 	Name string `json:"name"`

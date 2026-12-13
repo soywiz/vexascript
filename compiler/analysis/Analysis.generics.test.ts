@@ -234,15 +234,8 @@ describe("Analysis", () => {
     ).toBe(true);
   });
 
-  it("specializes explicit generic function calls", () => {
-    const source = dedent`
-      fun identity<T>(value: T): T {
-        return value
-      }
-      let ok: string = identity<string>("hello")
-      let wrongReturn: number = identity<string>("hello")
-      let wrongArgument = identity<number>("hello")
-    `;
+  it("specializes explicit generic function calls", async () => {
+    const source = await readSemanticFixtureSource("specializes-explicit-generic-function-calls");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -417,13 +410,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Type 'T' is not assignable"))).toBe(false);
   });
 
-  it("keeps explicit generic function type arguments authoritative over inference", () => {
-    const source = dedent`
-      fun identity<T>(value: T): T {
-        return value
-      }
-      let wrongArgument = identity<number>("hello")
-    `;
+  it("keeps explicit generic function type arguments authoritative over inference", async () => {
+    const source = await readSemanticFixtureSource("reports-mismatched-explicit-generic-arguments");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -432,19 +420,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'");
   });
 
-  it("rejects explicit type arguments on non-generic calls and when too many are supplied", () => {
-    const source = dedent`
-      fun App() {
-      }
-      fun useState<S>(initialState: S): S {
-        return initialState
-      }
-      fun useRef<T>() {
-      }
-      App<int>()
-      useState<number, int>(0)
-      useRef<string, number, number>()
-    `;
+  it("rejects explicit type arguments on non-generic calls and when too many are supplied", async () => {
+    const source = await readSemanticFixtureSource("limits-explicit-type-arguments-to-declared-arity");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

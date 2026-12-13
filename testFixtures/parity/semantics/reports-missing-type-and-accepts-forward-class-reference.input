@@ -1,0 +1,8 @@
+function makePoint(p: Point): int {
+  return 1
+}
+class Point {
+}
+fun bad(v: MissingType) {
+  return v
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Operator '+' must declare at most one parameter",
+    "line": 1,
+    "column": 2
+  }
+]

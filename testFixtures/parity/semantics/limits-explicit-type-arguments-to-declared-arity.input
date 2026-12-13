@@ -1,0 +1,10 @@
+fun App() {
+}
+fun useState<S>(initialState: S): S {
+  return initialState
+}
+fun useRef<T>() {
+}
+App<int>()
+useState<number, int>(0)
+useRef<string, number, number>()

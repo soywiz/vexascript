@@ -56,7 +56,7 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	sources.openProgram = openProgram
 	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
-	return analysis.Options{Imports: imports, Types: types, AmbientDeclarations: sources.projectAmbient(path)}
+	return analysis.Options{Imports: imports, Types: types, AmbientDeclarations: sources.projectAmbient(path), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path))}
 }
 
 func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {

@@ -85,7 +85,7 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 		} else {
 			extension.Setter = property.SetterRuntimeName()
 		}
-		accessorScope := r.parameterScope(accessor.Parameters, local, true)
+		accessorScope := r.parameterScope(accessor.Parameters, local, true, property.TypeParameters, accessor.ReturnType)
 		r.callableBody(accessor.Body, accessor.Name, accessor.ReturnType, accessorScope, false, false, false)
 	}
 	r.installExtension(extension, true)

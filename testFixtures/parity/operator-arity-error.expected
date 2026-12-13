@@ -1,0 +1,16 @@
+@WORK@/invalid.vx:2:3 - error MYL2000: Operator '*' must declare exactly one parameter
+2   operator*(): Item => this
+    ~~~~~~~~~
+@WORK@/invalid.vx:3:3 - error MYL2000: Operator '+' must declare at most one parameter
+3   operator+(a: Item, b: Item): Item => a
+    ~~~~~~~~~
+@WORK@/invalid.vx:4:3 - error MYL2000: Operator '[]' must declare at least one parameter
+4   operator[](): string => "item"
+    ~~~~~~~~~~
+@WORK@/invalid.vx:5:3 - error MYL2000: Operator '[]=' must declare at least two parameters
+5   operator[]=(index: int): void {}
+    ~~~~~~~~~~~
+@WORK@/invalid.vx:7:10 - error MYL2000: Operator '/' must declare exactly one parameter
+7 fun Item.operator/(): Item => this
+           ~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

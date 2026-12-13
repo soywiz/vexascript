@@ -28,9 +28,6 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		return
 	}
 	signature := genericSignatureOf(binding.Declaration)
-	if len(signature.typeParameters) != 0 {
-		return
-	}
 	switch binding.Declaration.(type) {
 	case *syntax.Function, *syntax.Method:
 		origin := binding.declaredIn
@@ -40,8 +37,27 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
 			origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
 		}
+		if len(call.TypeArguments) > len(signature.typeParameters) {
+			r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
+		}
+		if len(signature.typeParameters) != 0 {
+			if len(call.TypeArguments) != len(signature.typeParameters) {
+				return
+			}
+			origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, origin, caller)
+		}
 		r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
 	}
+}
+
+func explicitCallTypes(parameters []*syntax.TypeParameter, types []*syntax.Identifier, origin, caller *scope) *scope {
+	local := origin.child()
+	local.arguments = make(map[string]typeMember, len(parameters))
+	seen := make(map[aliasReference]bool)
+	for index, parameter := range parameters {
+		local.arguments[parameter.Name.Name] = caller.scopedArgument(types[index].Name, seen)
+	}
+	return local
 }
 
 func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, caller *scope) {
