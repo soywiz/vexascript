@@ -80,6 +80,7 @@ type Result struct {
 	OperatorCalls        map[*syntax.Binary]OperatorCall
 	IndexReads           map[*syntax.Member]Extension
 	IndexWrites          map[*syntax.Binary]Extension
+	pureWriteTarget      syntax.Node
 	OverloadedFunctions  map[*syntax.Function]string
 	OverloadedCalls      map[*syntax.Call]Overload
 	ImportedOverloads    map[*syntax.Identifier][]OverloadImport
@@ -837,16 +838,25 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		if assignment && !isAssignmentTarget(node.Left) {
 			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
 		}
+		priorWriteTarget := r.pureWriteTarget
+		if assignment && node.Operator == "=" {
+			r.pureWriteTarget = node.Left
+		}
 		left := r.expression(node.Left, s)
+		r.pureWriteTarget = priorWriteTarget
 		readonlyTarget := assignment && !r.skipTypeChecks && r.checkReadonlyWrite(node.Left, s)
 		rightScope := s
 		if node.Operator == "&&" || node.Operator == "||" {
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
 		}
 		right := r.expression(node.Right, rightScope)
+		missingSetter := false
 		if member, ok := node.Left.(*syntax.Member); ok && member.Computed && !member.Optional && node.Operator == "=" {
-			if setter, found := r.lookupExtension(r.Types[member.Object], "operator[]=", right); found {
+			receiver := r.TextualType(member.Object)
+			if setter, found := r.lookupExtension(receiver, "operator[]=", right); found {
 				r.IndexWrites[node] = setter
+			} else {
+				missingSetter = r.indexOperatorMismatch(member, receiver, "[]=", right)
 			}
 		}
 		if member, ok := node.Left.(*syntax.Member); ok && !member.Computed && !member.Optional && node.Operator == "=" {
@@ -856,7 +866,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				}
 			}
 		}
-		if assignment && !r.skipTypeChecks && !readonlyTarget && r.IndexWrites[node].Name == "" {
+		if assignment && !r.skipTypeChecks && !readonlyTarget && !missingSetter && r.IndexWrites[node].Name == "" {
 			r.checkAssignmentType(node, right, s)
 		}
 		if operator, ok := r.operator(node, left, right); ok {
@@ -867,6 +877,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 		} else {
 			valueType = binaryType(node, left, right)
+			if r.checkArithmetic(node, left, right) {
+				valueType = "unknown"
+			}
 			r.checkOrderingComparison(node, left, right, s)
 		}
 	case *syntax.Update:
@@ -874,8 +887,14 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
 		}
 		valueType = r.expression(node.Argument, s)
-		if !r.skipTypeChecks && !r.checkReadonlyWrite(node.Argument, s) && invalidUpdateType(valueType) {
-			r.addIssue(node.Argument, "MYL2021", "Operator '%s' cannot be applied to type '%s'", node.Operator, valueType)
+		if !r.skipTypeChecks && !r.checkReadonlyWrite(node.Argument, s) {
+			operand := valueType
+			if optionalReceiver(node.Argument) && primitiveType(operand) != "" {
+				operand += " | undefined"
+			}
+			if invalidUpdateType(operand) {
+				r.addIssue(node.Argument, "MYL2021", "Operator '%s' cannot be applied to type '%s'", node.Operator, optionalTypeLabel(operand))
+			}
 		}
 	case *syntax.Unary:
 		valueType = r.expressionWithAwait(node.Argument, s, node.Operator == "await" || node.Operator == "go")
@@ -935,7 +954,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}
-		r.validateClassConstruction(node.Callee, node.Args, s)
+		r.validateClassConstruction(node.Callee, node.Args, node.TypeArguments, s)
 		if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
@@ -965,11 +984,17 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 		if node.Computed {
 			r.expression(node.Property, s)
-			if getter, ok := r.lookupExtension(of, "operator[]", r.Types[node.Indices()[0]]); ok && !node.Optional {
+			receiver := r.TextualType(node.Object)
+			if getter, ok := r.lookupExtension(receiver, "operator[]", r.Types[node.Indices()[0]]); ok && !node.Optional {
 				r.IndexReads[node] = getter
 				valueType = getter.Type
-			} else if element, _, array := arrayType(of); array {
-				valueType = element
+			} else {
+				if node != r.pureWriteTarget {
+					r.indexOperatorMismatch(node, receiver, "[]", "")
+				}
+				if element, _, array := arrayType(of); array {
+					valueType = element
+				}
 			}
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
 			r.checkClassMemberAccess(node, name, of, s)

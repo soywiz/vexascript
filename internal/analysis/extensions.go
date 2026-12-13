@@ -30,13 +30,12 @@ type OperatorCall struct {
 
 func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bool) {
 	original := receiver
-	if strings.HasSuffix(receiver, "[]") {
-		receiver = "Array"
-	} else if base, _, generic := strings.Cut(receiver, "<"); generic {
-		receiver = base
-	}
+	receiver = extensionReceiverBase(receiver)
 	for checked := 0; checked <= len(r.classes) && receiver != ""; checked++ {
 		for _, extension := range r.extensions[receiver+"."+name] {
+			if extension.Instance && strings.HasPrefix(name, "operator[") {
+				extension = r.specializeIndexOperator(extension, original)
+			}
 			if extension.Argument == "any" || extension.Argument == argument || argument == "any" {
 				if receiver == "Array" && extension.Type == "T" {
 					extension.Type = strings.TrimSuffix(original, "[]")

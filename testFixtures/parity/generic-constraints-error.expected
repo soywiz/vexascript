@@ -1,0 +1,16 @@
+@WORK@/invalid.vx:2:1 - error MYL2000: Type argument 'int' does not satisfy constraint 'string' for type parameter 'T'
+2 choose<int>(1i)
+  ~~~~~~
+@WORK@/invalid.vx:3:1 - error MYL2000: Type argument 'int' does not satisfy constraint 'string' for type parameter 'T'
+3 choose(1i)
+  ~~~~~~
+@WORK@/invalid.vx:6:10 - error MYL2000: Type argument 'number' does not satisfy constraint 'string' for type parameter 'T'
+6 var box: Box<number>
+           ~~~
+@WORK@/invalid.vx:7:5 - error MYL2000: Type argument 'number' does not satisfy constraint 'string' for type parameter 'T'
+7 new Box<number>(1)
+      ~~~
+@WORK@/invalid.vx:8:1 - error MYL2000: Type argument 'number' does not satisfy constraint 'string' for type parameter 'T'
+8 Box(1)
+  ~~~
+Compilation failed for @WORK@/invalid.vx

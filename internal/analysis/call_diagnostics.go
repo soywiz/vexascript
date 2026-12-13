@@ -41,6 +41,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
 		}
 		if len(signature.typeParameters) != 0 {
+			r.checkCallConstraints(name, call.Args, call.TypeArguments, signature.parameters, signature.typeParameters, origin, caller)
 			if len(call.TypeArguments) != len(signature.typeParameters) {
 				return
 			}
@@ -60,7 +61,7 @@ func explicitCallTypes(parameters []*syntax.TypeParameter, types []*syntax.Ident
 	return local
 }
 
-func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, caller *scope) {
+func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, explicit []*syntax.Identifier, caller *scope) {
 	if r.skipTypeChecks {
 		return
 	}
@@ -72,7 +73,7 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 		return
 	}
 	class, origin := caller.classType(name.Name)
-	if class == nil || class.Abstract || len(class.TypeParameters) != 0 {
+	if class == nil || class.Abstract {
 		return
 	}
 	var constructor *syntax.Method
@@ -84,22 +85,24 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 			constructor = method
 		}
 	}
-	if constructor != nil {
-		if class.PrimaryParameters == nil {
-			r.validateCallArguments(arguments, name, constructor.Parameters, origin, caller)
-		}
-		return
-	}
-	if class.PrimaryParameters == nil {
-		return
-	}
-	parameters := make([]*syntax.Parameter, len(class.PrimaryParameters))
-	for i, parameter := range class.PrimaryParameters {
-		parameters[i] = &syntax.Parameter{
-			Base: parameter.Base, Name: parameter.Name, TypeAnnotation: parameter.TypeAnnotation, DefaultValue: parameter.DefaultValue,
+	var parameters []*syntax.Parameter
+	if constructor != nil && class.PrimaryParameters == nil {
+		parameters = constructor.Parameters
+	} else if class.PrimaryParameters != nil {
+		parameters = make([]*syntax.Parameter, len(class.PrimaryParameters))
+		for i, parameter := range class.PrimaryParameters {
+			parameters[i] = &syntax.Parameter{
+				Base: parameter.Base, Name: parameter.Name, TypeAnnotation: parameter.TypeAnnotation, DefaultValue: parameter.DefaultValue,
+			}
 		}
 	}
-	r.validateCallArguments(arguments, name, parameters, origin, caller)
+	if len(class.TypeParameters) != 0 {
+		r.checkCallConstraints(name, arguments, explicit, parameters, class.TypeParameters, origin, caller)
+		return
+	}
+	if parameters != nil || constructor != nil && class.PrimaryParameters == nil {
+		r.validateCallArguments(arguments, name, parameters, origin, caller)
+	}
 }
 
 func (r *Result) rememberClassInstance(node, callee syntax.Node, arguments []*syntax.Identifier, caller *scope) {

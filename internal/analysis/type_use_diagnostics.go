@@ -26,6 +26,9 @@ func (r *Result) reportUnknownTypes(annotation *syntax.Identifier, scope *scope)
 		r.Issues = append(r.Issues, Issue{Code: "MYL2003", Range: span, Message: fmt.Sprintf(unknownTypeMessage, name)})
 		unknown = true
 	}
+	if !unknown {
+		r.checkNamedTypeConstraints(annotation, scope)
+	}
 	return unknown
 }
 

@@ -1,0 +1,12 @@
+[
+  {
+    "message": "The left-hand side of an increment/decrement operator must be a variable or property access",
+    "line": 1,
+    "column": 2
+  },
+  {
+    "message": "Operator '++' cannot be applied to type 'number?'",
+    "line": 1,
+    "column": 2
+  }
+]

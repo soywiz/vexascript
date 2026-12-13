@@ -145,6 +145,8 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks local function, method and class constructor arguments in `internal/analysis/call_diagnostics.go`, including named argument binding, explicit generic calls and generic class receiver context.
 - Go checks duplicate variables, function signatures and class fields in `internal/analysis/declarations.go`. The LSP offers field removal edits in `internal/editor/duplicate_field_actions.go`.
 - Go validates annotation applications in `internal/analysis/annotation_diagnostics.go` using local, imported and shared runtime declarations.
+- Go checks inferred and explicit type arguments against supported generic constraints in `internal/analysis/type_constraints.go`.
+- Go checks arithmetic operands in `internal/analysis/arithmetic.go`. `internal/analysis/index_diagnostics.go` substitutes receiver type arguments for index operators and reports missing getter and setter overloads.
 - Go reports unresolved names in type annotations in `internal/analysis/type_use_diagnostics.go`. The declaration names for `compilerOptions.lib` DOM come from the shared runtime source. `internal/analysis/ordering.go` checks operator declaration arity.
 - Go validates assignment and increment targets in `internal/analysis/write_targets.go`. Readonly checks use resolved tuple, array, mapped type and class member declarations. Primitive assignment and class initializer checks report mismatches against declared types.
 - Go tracks definite assignment in `internal/analysis/definite_assignment.go`. The LSP uses the shared diagnostic offsets in `internal/editor/initialization_actions.go` to insert `var!`.

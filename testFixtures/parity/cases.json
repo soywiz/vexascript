@@ -318,6 +318,18 @@
   {"name": "class-member-access-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-member-access/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "generic-constraints-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "generic-constraints/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "arithmetic-diagnostics-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "arithmetic-diagnostics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "index-overload-diagnostics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "index-overload-diagnostics/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "index-overload-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "index-overload-diagnostics-bundle.run.expected"}},
+  {"name": "index-overload-diagnostics-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "index-overload-diagnostics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "duplicate-declarations-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "duplicate-declarations/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},

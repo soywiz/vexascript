@@ -1023,17 +1023,8 @@ describe("Analysis", () => {
       expect(itemType ? typeToString(itemType) : "unknown").toBe("string");
     });
 
-    it("reports index getter and setter argument mismatches", () => {
-      const source = dedent`
-        class Bag {
-          operator[](index: int): string => "item"
-          operator[]=(value: string, index: int): void { }
-        }
-        val bag = Bag()
-        val missing = bag["name"]
-        bag[0i] = 42i
-
-`;
+    it("reports index getter and setter argument mismatches", async () => {
+      const source = await readSemanticFixtureSource("reports-unmatched-index-operator-overloads");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1431,14 +1422,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("reports semantic errors for unresolved variables in scope", () => {
-    const source = dedent`
-      let top = 1
-      fun demo(a: int) {
-        return a + missing + obj.prop + obj[dynamic]
-      }
-      
-`;
+  it("reports semantic errors for unresolved variables in scope", async () => {
+    const source = await readSemanticFixtureSource("reports-undefined-symbols-in-arithmetic-expressions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2668,7 +2653,7 @@ let bad = "Ada" satisfies number
       expect(messages, `expected no error for: ${valid}`).not.toContain(ERROR_MSG);
     }
 
-    const optionalAst = parseFile(tokenizeReader("let obj = { x: 1 }\n++obj?.x"));
+    const optionalAst = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-updates-on-optional-member-access")));
     const optionalMessages = new Analysis(optionalAst).getIssues().map((issue) => issue.message);
     expect(optionalMessages).toContain(ERROR_MSG);
   });

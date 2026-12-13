@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Member 'id' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 9,
+    "column": 4
+  },
+  {
+    "message": "Type argument 'string' does not satisfy constraint 'Entity' for type parameter 'T'",
+    "line": 13,
+    "column": 16
+  },
+  {
+    "message": "Type argument 'string' does not satisfy constraint 'Entity' for type parameter 'T'",
+    "line": 13,
+    "column": 34
+  },
+  {
+    "message": "Type argument '\"nope\"' does not satisfy constraint 'Entity' for type parameter 'T'",
+    "line": 15,
+    "column": 14
+  }
+]

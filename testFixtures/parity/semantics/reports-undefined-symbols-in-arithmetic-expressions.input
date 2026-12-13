@@ -1,0 +1,4 @@
+let top = 1
+fun demo(a: int) {
+  return a + missing + obj.prop + obj[dynamic]
+}

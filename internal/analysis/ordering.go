@@ -33,7 +33,11 @@ func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right stri
 	if a == uncheckedOrdering || b == uncheckedOrdering || a != unordered && a == b {
 		return
 	}
-	var diagnostic syntax.Node = binary
+	r.addIssue(r.binaryOperatorNode(binary), "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'",
+		binary.Operator, optionalTypeLabel(left), optionalTypeLabel(right))
+}
+
+func (r *Result) binaryOperatorNode(binary *syntax.Binary) syntax.Node {
 	span := lexer.Range{Start: binary.Left.Location().End, End: binary.Right.Location().Start}
 	for span.Start.Offset < span.End.Offset {
 		token, _, found := r.program.BoundaryTokens(span)
@@ -41,13 +45,11 @@ func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right stri
 			break
 		}
 		if token.Value.String() == binary.Operator {
-			diagnostic = syntax.Base{Range: token.Range}
-			break
+			return syntax.Base{Range: token.Range}
 		}
 		span.Start = token.Range.End
 	}
-	r.addIssue(diagnostic, "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'",
-		binary.Operator, optionalTypeLabel(left), optionalTypeLabel(right))
+	return binary
 }
 
 func (r *Result) orderingCategory(name string, scope *scope) orderingCategory {

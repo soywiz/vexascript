@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Operator '[]' is not defined for types 'Bag' and 'string'",
+    "line": 5,
+    "column": 14
+  },
+  {
+    "message": "Operator '[]=' is not defined for types 'Bag', 'int', and 'int'",
+    "line": 6,
+    "column": 0
+  }
+]

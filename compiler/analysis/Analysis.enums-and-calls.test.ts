@@ -334,17 +334,16 @@ describe("enum semantic analysis", () => {
 });
 
 describe("destructured parameter analysis", () => {
-  it("binds every identifier introduced by nested parameter patterns", () => {
-    const source = "function unpack({ id, nested :: { value = 1 }, ...meta }, [first, , ...tail]) { return id + value + first; meta; tail }";
+  it("binds every identifier introduced by nested parameter patterns", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-types-in-destructured-parameter-arithmetic");
     const messages = new Analysis(parseFile(tokenizeReader(source))).getIssues().map((issue) => issue.message);
     for (const name of ["id", "value", "meta", "first", "tail"]) {
       expect(messages).not.toContain(`Undefined variable '${name}'`);
     }
   });
 
-  it("binds identifiers introduced by brace lambda parameter patterns", () => {
-    const source = `const objectLambda = { { amount, points } -> amount + points }
-const arrayLambda = { [left, right] -> left + right }`;
+  it("binds identifiers introduced by brace lambda parameter patterns", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-types-in-destructured-lambda-arithmetic");
     const messages = new Analysis(parseFile(tokenizeReader(source))).getIssues().map((issue) => issue.message);
 
     for (const name of ["amount", "points", "left", "right"]) {

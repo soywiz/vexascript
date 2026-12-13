@@ -918,26 +918,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'string' is not assignable to type 'int'");
   });
 
-  it("validates constrained generic type arguments on declarations and calls", () => {
-    const source = dedent`
-      interface Entity {
-        id: string
-      }
-      class User implements Entity {
-        id: string
-      }
-      class Box<T extends Entity> {
-        value: T
-      }
-      fun readId<T extends Entity>(value: T): string {
-      }
-      fun demo() {
-        const okBox: Box<User> = new Box<User>()
-        const badBox: Box<string> = new Box<string>()
-        const ok = readId(new User())
-        const bad = readId("nope")
-      }
-    `;
+  it("validates constrained generic type arguments on declarations and calls", async () => {
+    const source = await readSemanticFixtureSource("validates-constrained-generic-type-arguments");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
