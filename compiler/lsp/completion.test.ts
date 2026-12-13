@@ -932,11 +932,7 @@ describe("createCompletionItemsForPosition", () => {
     const packageDir = join(root, "node_modules", "zod");
     const libDir = join(packageDir, "lib");
     const consumerFile = join(root, "consumer.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { z } from "zod"
-
-      val schema: z.inf^^^ = z.string()
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-type-namespace"));
 
     await mkdir(libDir, { recursive: true });
     await writeFile(join(packageDir, "package.json"), JSON.stringify({ name: "zod", types: "index.d.ts" }), "utf8");
@@ -1064,11 +1060,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun createDocument(): Document => document
-      const root: HTMLElement = createDocument().createElement("main")
-      root.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-element"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -1649,14 +1641,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-merged-interface-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Container } from "pixi-like"
-
-      fun demo() {
-        val stage = Container()
-        stage.addc^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-merged-interface"));
     const pkgSource = dedent`
       export interface ChildrenHelperMixin {
         addChild(): void;
@@ -1907,10 +1892,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-child-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.firstChild.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-nullable-child"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -1928,9 +1910,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-document-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      document.crea^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-document-prefix"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -1970,9 +1950,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-document-dot-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      document.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-document"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2447,12 +2425,7 @@ describe("createCompletionItemsForPosition", () => {
     const counterFile = join(root, "counter.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
     await writeFile(counterFile, 'export fun increment(value: int): int => value + 1\n', "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { increment } from "./counter.vx"
-
-      val current = increment(41)
-      document.crea^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-imported-document"));
     await writeFile(file, source, "utf8");
 
     const baseSession = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2490,10 +2463,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-query-selector-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo").^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-query-selector"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2527,10 +2497,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-optional-query-selector-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo")?.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-optional-query-selector"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2549,10 +2516,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-non-null-query-selector-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo")!.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-non-null-query-selector"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2571,10 +2535,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-non-null-query-selector-child-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo")!.firstChild.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-non-null-child"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2911,10 +2872,7 @@ describe("createCompletionItemsForPosition", () => {
     );
 
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import pkg from "pkg"
-      pkg.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-namespace"));
     await writeFile(mainPath, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -2942,15 +2900,7 @@ describe("createCompletionItemsForPosition", () => {
         showTree?: boolean
       }
     `, "utf8");
-    const first = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function lex(source: string) {}
-
-      function summarizeScenario(scenario: Scenario): string {
-        const tokens = lex(scenario.sou^^^)
-      }
-    `);
+    const first = sourceWithCursor(await readMemberCompletionFixture("project/alias-source"));
     await writeFile(mainPath, first.source, "utf8");
 
     const session = createAnalysisSession(first.source);
@@ -2970,13 +2920,7 @@ describe("createCompletionItemsForPosition", () => {
 
     expect(labels).toContain("source");
 
-    const labelPrefix = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function summarizeScenario(scenario: Scenario): string {
-        return scenario.lab^^^
-      }
-    `);
+    const labelPrefix = sourceWithCursor(await readMemberCompletionFixture("project/alias-label"));
     await writeFile(mainPath, labelPrefix.source, "utf8");
     const labelSession = createAnalysisSession(labelPrefix.source);
     const labelItems = await createCompletionItemsForPosition(
@@ -2995,13 +2939,7 @@ describe("createCompletionItemsForPosition", () => {
 
     expect(labelLabels).toContain("label");
 
-    const second = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function summarizeScenario(scenario: Scenario): string {
-        return scenario.^^^
-      }
-    `);
+    const second = sourceWithCursor(await readMemberCompletionFixture("project/alias-all"));
     await writeFile(mainPath, second.source, "utf8");
     const secondSession = createAnalysisSession(second.source);
     const secondItems = await createCompletionItemsForPosition(
@@ -3036,15 +2974,7 @@ describe("createCompletionItemsForPosition", () => {
         readonly kind = "unary"
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-
-      export function foldConstants(expression: any): any {
-        if (expression is UnaryExpr) {
-          return expression.opera^^^
-        }
-      }
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-is-guard"));
     await writeFile(optimizerPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3091,11 +3021,7 @@ describe("createCompletionItemsForPosition", () => {
         static create(): Box3 { return new Box3() }
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { Box3 } from "./Box3.vx"
-
-      Box3.^^^
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-static-inheritance"));
     await writeFile(mainPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3158,15 +3084,7 @@ describe("createCompletionItemsForPosition", () => {
         readonly kind = "unary"
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-
-      export function foldConstants(expression: any): any {
-        if (expression instanceof UnaryExpr) {
-          return expression.opera^^^
-        }
-      }
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-instanceof-guard"));
     await writeFile(optimizerPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3210,19 +3128,7 @@ describe("createCompletionItemsForPosition", () => {
         readonly kind = "unary"
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-
-      export function foldConstants(expression: any): any {
-        if (expression is UnaryExpr) {
-          const operand = foldConstants(expression.operand)
-          if (operand is NumberExpr) {
-            return NumberExpr(expression.operat^^^)
-          }
-          return UnaryExpr(expression.operator, operand)
-        }
-      }
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-incomplete-member"));
     await writeFile(optimizerPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3264,15 +3170,7 @@ describe("createCompletionItemsForPosition", () => {
         showTree?: boolean
       }
     `, "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function lex(source: string) {}
-
-      function summarizeScenario(scenario: Scenario): string {
-        const tokens = lex(scenario.lab^^^)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-structural-member"));
     await writeFile(mainPath, source, "utf8");
 
     const baseSession = createAnalysisSession(source);

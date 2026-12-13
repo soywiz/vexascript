@@ -31,31 +31,43 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 	}
 
 	var members []ClassMember
-	seenClasses := make(map[string]bool)
+	seenClasses := make(map[*syntax.Class]bool)
 	seenNames := make(map[string]bool)
-	add := func(name string, binding *Binding, group string) {
-		if !seenNames[name] {
-			members = append(members, r.classCompletionMember(name, binding, group, value))
-			seenNames[name] = true
+	add := func(member ClassMember) {
+		if !seenNames[member.Name] {
+			members = append(members, member)
+			seenNames[member.Name] = true
 		}
 	}
-	for name := receiverClass; name != "" && !seenClasses[name]; {
+	current := value.scope
+	for name := receiverClass; name != ""; {
 		info := r.classes[name]
-		if info.Declaration == nil {
+		class, origin := current.classType(name)
+		if class == nil {
+			class, origin = info.Declaration, current
+		}
+		if class == nil || seenClasses[class] {
 			break
 		}
-		seenClasses[name] = true
+		seenClasses[class] = true
+		addDeclaration := func(name string, declaration syntax.Node, group string) {
+			binding := info.Members[name]
+			if info.Declaration != class || binding == nil {
+				binding = completionMemberBinding(declaration, class, origin)
+			}
+			add(r.classCompletionMember(name, binding, group, value))
+		}
 		propertyGroup, fieldGroup := "2", "2"
 		if name == receiverClass {
 			propertyGroup, fieldGroup = "0", "1"
 		}
 		if !static {
-			for _, parameter := range info.Declaration.PrimaryParameters {
+			for _, parameter := range class.PrimaryParameters {
 				if parameter.DeclarationKind == "val" || parameter.DeclarationKind == "var" {
-					add(parameter.Name.Name, info.Members[parameter.Name.Name], propertyGroup)
+					addDeclaration(parameter.Name.Name, parameter, propertyGroup)
 				}
 			}
-			for _, declaration := range info.Declaration.Members {
+			for _, declaration := range class.Members {
 				method, ok := declaration.(*syntax.Method)
 				if !ok || method.Name.Name != "constructor" {
 					continue
@@ -63,28 +75,55 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 				for _, parameter := range method.Parameters {
 					if parameter.AccessModifier != "" || parameter.Readonly {
 						if id, ok := parameter.Name.(*syntax.Identifier); ok {
-							add(id.Name, info.Members[id.Name], propertyGroup)
+							addDeclaration(id.Name, parameter, propertyGroup)
 						}
 					}
 				}
 			}
-			add("constructor", nil, "2")
+			add(ClassMember{Name: "constructor", Type: "Function", Group: "2"})
 		}
-		for _, node := range info.Declaration.Members {
+		for _, node := range class.Members {
 			switch member := node.(type) {
 			case *syntax.Field:
 				if member.Static == static {
-					add(member.Name.Name, info.Members[member.Name.Name], fieldGroup)
+					addDeclaration(member.Name.Name, member, fieldGroup)
 				}
 			case *syntax.Method:
 				if member.Static == static && member.Name.Name != "constructor" {
-					add(member.Name.Name, info.Members[member.Name.Name], "2")
+					addDeclaration(member.Name.Name, member, "2")
 				}
 			}
 		}
-		name = info.Parent
+		if !static && origin != nil {
+			if alias, ok := origin.aliasAt(name); ok && alias.object != nil {
+				if shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool)); known {
+					for _, field := range shape.fields {
+						contract := fieldContractMember(field)
+						add(ClassMember{Name: propertyKey(field.name), Type: contract.label(), Method: contract.method, Group: "2"})
+					}
+				}
+			}
+		}
+		name, current = class.BaseName(), origin
 	}
 	return members
+}
+
+func completionMemberBinding(declaration syntax.Node, owner *syntax.Class, origin *scope) *Binding {
+	binding := &Binding{Declaration: declaration, declaredIn: origin, methodOwner: owner}
+	var annotation *syntax.Identifier
+	switch node := declaration.(type) {
+	case *syntax.Method:
+		annotation = node.ReturnType
+	case *syntax.Field:
+		annotation = node.TypeAnnotation
+	case *syntax.PrimaryParameter:
+		annotation = node.TypeAnnotation
+	case *syntax.Parameter:
+		annotation = node.TypeAnnotation
+	}
+	binding.Type = typeName(annotation, "unknown")
+	return binding
 }
 
 func (r *Result) classCompletionMember(name string, binding *Binding, group string, receiver typeMember) ClassMember {
@@ -118,6 +157,11 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 			}
 			member.Type = "(" + strings.Join(parameters, ", ") + ") => " + specialize(value)
 			return member
+		}
+	}
+	if value == "any" {
+		if declared := completionMemberBinding(binding.Declaration, binding.methodOwner, binding.declaredIn); declared.Type == "unknown" {
+			value = "unknown"
 		}
 	}
 	member.Type = specialize(value)
@@ -167,7 +211,13 @@ type NamespaceMember struct {
 func (r *Result) CompletionNamespaceMembers(receiver syntax.Node) []NamespaceMember {
 	root, path := importedCalleeName(receiver)
 	binding := r.Bindings[root]
-	if binding == nil || binding.Kind != "namespace" {
+	if binding == nil {
+		return nil
+	}
+	if _, imported := binding.Declaration.(*syntax.Import); imported {
+		return r.completionImportedNamespace(path, receiver.Location().Start.Offset)
+	}
+	if binding.Kind != "namespace" {
 		return nil
 	}
 	if strings.Contains(path, ".") {
@@ -182,8 +232,25 @@ func (r *Result) CompletionNamespaceMembers(receiver syntax.Node) []NamespaceMem
 	if !ok {
 		return nil
 	}
+	return completionNamespaceExports(namespace.Body.Body)
+}
+
+func (r *Result) completionImportedNamespace(path string, offset int) []NamespaceMember {
+	for caller := r.lexicalScope(offset); caller != nil; caller = caller.parent {
+		if item := caller.importedType(path); item.NamespaceProgram != nil {
+			return completionNamespaceExports(item.NamespaceProgram.Body)
+		}
+	}
+	return nil
+}
+
+func (r *Result) CompletionTypeNamespace(path string, offset int) []NamespaceMember {
+	return r.completionImportedNamespace(path, offset)
+}
+
+func completionNamespaceExports(body []syntax.Node) []NamespaceMember {
 	result := make([]NamespaceMember, 0)
-	for _, statement := range namespace.Body.Body {
+	for _, statement := range body {
 		entry, explicit := statement.(*syntax.Export)
 		if !explicit {
 			continue
@@ -198,6 +265,8 @@ func (r *Result) CompletionNamespaceMembers(receiver syntax.Node) []NamespaceMem
 			kind = "class"
 		case *syntax.Namespace:
 			kind = "namespace"
+		case *syntax.TypeAlias, *syntax.Interface:
+			kind = "type"
 		}
 		if kind != "" {
 			for _, name := range declarationNames(entry.Declaration) {
@@ -211,4 +280,26 @@ func (r *Result) CompletionNamespaceMembers(receiver syntax.Node) []NamespaceMem
 		}
 	}
 	return result
+}
+
+func (r *Result) RecordCompletionMembers(receiver syntax.Node) []RuntimeMember {
+	caller := r.lexicalScope(receiver.Location().Start.Offset)
+	if caller == nil {
+		return nil
+	}
+	value := r.expressionType(receiver, caller)
+	if value.scope == nil {
+		return nil
+	}
+	shape, known := value.record(make(map[aliasReference]bool))
+	if !known {
+		return nil
+	}
+	var members []RuntimeMember
+	for _, field := range shape.fields {
+		valueType := optionalTypeLabel(field.readType().resolvedName(make(map[aliasReference]bool)))
+		_, _, callable := functionTypeParts(valueType)
+		members = append(members, RuntimeMember{Name: propertyKey(field.name), Type: valueType, Method: callable, Computed: !typeIdentifier(propertyKey(field.name))})
+	}
+	return members
 }

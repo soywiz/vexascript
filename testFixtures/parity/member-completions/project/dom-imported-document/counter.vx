@@ -1,0 +1,1 @@
+export fun increment(value: int): int => value + 1

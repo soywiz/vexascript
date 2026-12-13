@@ -190,6 +190,11 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		result.installExtension(extension, false)
 	}
 	globals := standardGlobals().child()
+	if options.DOMLibrary {
+		for name, binding := range domVariableBindings() {
+			globals.names[name] = binding
+		}
+	}
 	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
@@ -1043,6 +1048,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				r.typeMembers[node] = member
 			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node) || node.NonNullAsserted || nullishUnion(of)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
+				r.typeMembers[node] = member
+			} else if member, found := r.domInterfaceMember(node.Object, name.Name, s); found {
+				valueType = member.name
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
 				if extension.Getter {

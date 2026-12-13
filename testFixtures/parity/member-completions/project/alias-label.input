@@ -1,0 +1,5 @@
+import { Scenario } from "./scenarios.vx"
+
+function summarizeScenario(scenario: Scenario): string {
+  return scenario.lab^^^
+}

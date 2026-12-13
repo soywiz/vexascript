@@ -13,6 +13,7 @@ type TypeImport struct {
 	Siblings          []syntax.Node
 	PackageDependency bool
 	Namespace         func(string) TypeImport
+	NamespaceProgram  *syntax.Program
 	Lookup            func(string) TypeImport
 	LookupValueType   func(string) ImportedType
 }
@@ -63,6 +64,8 @@ func (s *scope) importScope(item TypeImport) *scope {
 	origin.lookupValue = item.LookupValueType
 	for _, sibling := range item.Siblings {
 		switch node := sibling.(type) {
+		case *syntax.Namespace:
+			origin.registerNamespace(node)
 		case *syntax.Class:
 			origin.declareClassType(node)
 		case *syntax.TypeAlias:

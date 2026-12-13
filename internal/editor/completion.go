@@ -127,9 +127,6 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 			receiver = reference.Object
 		}
 	})
-	if receiver == nil {
-		return results, true
-	}
 	seen := make(map[string]bool)
 	add := func(item CompletionItem) {
 		if !seen[item.Label] && strings.HasPrefix(strings.ToLower(item.Label), prefix) {
@@ -137,9 +134,22 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 			seen[item.Label] = true
 		}
 	}
+	if receiver == nil {
+		if delimiterWidth == 1 {
+			path := completionNamespacePath(d.Source[:start-1])
+			for _, member := range d.Analysis.CompletionTypeNamespace(path, start) {
+				if member.Kind == "type" {
+					add(CompletionItem{Label: member.Name, Kind: 5, Detail: "Type alias property: " + member.Name, SortText: "2-" + member.Name})
+				}
+			}
+		}
+		return results, true
+	}
 	if members := d.Analysis.CompletionNamespaceMembers(receiver); members != nil {
 		for _, member := range members {
-			add(namespaceCompletionItem(member))
+			if member.Kind != "type" {
+				add(namespaceCompletionItem(member))
+			}
 		}
 		return results, true
 	}
@@ -166,11 +176,24 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	for _, member := range d.Analysis.RuntimeMembers(receiver) {
 		add(runtimeCompletionItem(member))
 	}
+	for _, member := range d.Analysis.RecordCompletionMembers(receiver) {
+		item := runtimeCompletionItem(member)
+		item.Detail = strings.Replace(item.Detail, "Interface", "Type alias", 1)
+		add(item)
+	}
 	valueType := d.Analysis.TextualType(receiver)
 	if len(results) == 0 && (valueType == "" || valueType == "any" || valueType == "unknown") {
 		return nil, false
 	}
 	return results, true
+}
+
+func completionNamespacePath(text string) string {
+	start := len(text)
+	for start > 0 && (identifierPart(text[start-1]) || text[start-1] == '.') {
+		start--
+	}
+	return text[start:]
 }
 
 func namespaceCompletionItem(member analysis.NamespaceMember) CompletionItem {
@@ -244,7 +267,7 @@ func classCompletionItem(member analysis.ClassMember) CompletionItem {
 		}
 		return item
 	}
-	item.Detail = "Class property: " + completionType(member.Type)
+	item.Detail = "Class property: " + member.Type
 	return item
 }
 

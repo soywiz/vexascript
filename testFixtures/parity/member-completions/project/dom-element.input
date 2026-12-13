@@ -1,0 +1,3 @@
+fun createDocument(): Document => document
+const root: HTMLElement = createDocument().createElement("main")
+root.^^^

@@ -1,0 +1,7 @@
+export class NumberExpr(val value: number) {
+  readonly kind = "number"
+}
+
+export class UnaryExpr(val operator: string, val operand: any) {
+  readonly kind = "unary"
+}

@@ -165,7 +165,7 @@ func declarationImportEntry(path, specifier string, paths project.ImportPaths) (
 
 func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
 	if found.namespace != "" {
-		return analysis.TypeImport{Namespace: func(name string) analysis.TypeImport {
+		return analysis.TypeImport{NamespaceProgram: sources.program(found.namespace), Namespace: func(name string) analysis.TypeImport {
 			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
 		}}
 	}
@@ -202,7 +202,8 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			},
 		}
 		if found.namespaceBody != nil {
-			result.Namespace = sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody}).Namespace
+			namespace := sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
+			result.Namespace, result.NamespaceProgram = namespace.Namespace, namespace.NamespaceProgram
 		}
 		return result
 	}
@@ -210,7 +211,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 }
 
 func (sources *declarationSources) namespaceTypeImport(namespace exportedDeclaration) analysis.TypeImport {
-	return analysis.TypeImport{Namespace: func(name string) analysis.TypeImport {
+	return analysis.TypeImport{NamespaceProgram: namespace.program, Namespace: func(name string) analysis.TypeImport {
 		return sources.typeImport(nestedDeclaration(namespace, name))
 	}}
 }
@@ -287,12 +288,21 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 }
 
 func sourceTypeDeclarations(program *syntax.Program) []syntax.Node {
-	var locals []syntax.Node
-	for _, statement := range program.Body {
+	return appendSourceTypeDeclarations(nil, program.Body)
+}
+
+func appendSourceTypeDeclarations(locals []syntax.Node, body []syntax.Node) []syntax.Node {
+	for _, statement := range body {
 		if decl, explicit := statement.(*syntax.Export); explicit {
 			statement = decl.Declaration
 		}
-		switch statement.(type) {
+		switch node := statement.(type) {
+		case *syntax.Namespace:
+			if node.Global {
+				locals = appendSourceTypeDeclarations(locals, node.Body.Body)
+			} else if node.ExternalModule == nil {
+				locals = append(locals, node)
+			}
 		case *syntax.TypeAlias, *syntax.Interface, *syntax.Class:
 			locals = append(locals, statement)
 		}

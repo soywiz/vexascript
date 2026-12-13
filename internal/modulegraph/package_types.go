@@ -110,7 +110,7 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 	var reexports []*syntax.Export
 	var local exportedDeclaration
 	implicitExports := strings.EqualFold(filepath.Ext(path), ".vx")
-	for _, statement := range program.Body {
+	for index, statement := range program.Body {
 		decl, ok := statement.(*syntax.Export)
 		if !ok {
 			if !sources.navigation && !implicitExports {
@@ -155,7 +155,19 @@ func (sources *declarationSources) exportedDeclaration(path, name string, visiti
 			}
 		}
 		if identifier := declaredIdentifier(decl.Declaration, name); identifier != nil && (!decl.Default || sources.navigation) {
-			return exportedDeclaration{node: decl.Declaration, location: identifier, program: program, path: path, typeOnly: decl.TypeOnly}
+			found := exportedDeclaration{node: decl.Declaration, location: identifier, program: program, path: path, typeOnly: decl.TypeOnly}
+			if _, interfaceDeclaration := decl.Declaration.(*syntax.Interface); interfaceDeclaration && !sources.navigation {
+				for _, later := range program.Body[index+1:] {
+					exported, ok := later.(*syntax.Export)
+					if !ok || exported.Default {
+						continue
+					}
+					if class, ok := exported.Declaration.(*syntax.Class); ok && class.Name.Name == name {
+						return exportedDeclaration{node: class, location: class.Name, program: program, path: path, typeOnly: exported.TypeOnly}
+					}
+				}
+			}
+			return found
 		}
 		if decl.ExportAll && name != "default" {
 			reexports = append(reexports, decl)

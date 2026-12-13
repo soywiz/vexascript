@@ -82,22 +82,54 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 			}
 		}
 	}
-	return typeReference(textualType)
+	return typeReference(assertedNonNullType(textualType))
 }
 
 func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember {
-	if name == "" || !typeIdentifier(name) {
-		return nil
-	}
 	var result []RuntimeMember
 	seen := make(map[string]bool)
-	seenInterfaces := make(map[string]bool)
-	var collect func(string, []string)
-	collect = func(name string, arguments []string) {
-		if seenInterfaces[name] {
-			return
+	walkRuntimeMembers(name, arguments, func(node syntax.Node, replacements map[string]string) bool {
+		var member RuntimeMember
+		switch declaration := node.(type) {
+		case *syntax.InterfaceProperty:
+			member = RuntimeMember{Name: declaration.Name.Name, Type: declaration.TypeAnnotation.Name}
+		case *syntax.InterfaceMethod:
+			if declaration.ReturnType == nil {
+				return true
+			}
+			signature := invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, nil)
+			if class {
+				for index, label := range signature.Parameters {
+					parameter, annotation, _ := strings.Cut(label, ": ")
+					signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
+				}
+			}
+			member = RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
+		default:
+			return true
 		}
-		seenInterfaces[name] = true
+		if (typeIdentifier(member.Name) || strings.HasPrefix(member.Name, "[")) && !seen[member.Name] {
+			member.Type = substituteTypeNames(member.Type, replacements)
+			member.Class = class
+			result = append(result, member)
+			seen[member.Name] = true
+		}
+		return true
+	})
+	return result
+}
+
+func walkRuntimeMembers(name string, arguments []string, visit func(syntax.Node, map[string]string) bool) {
+	if !typeIdentifier(name) {
+		return
+	}
+	seen := make(map[string]bool)
+	var walk func(string, []string) bool
+	walk = func(name string, arguments []string) bool {
+		if seen[name] {
+			return true
+		}
+		seen[name] = true
 		for _, declaration := range runtimeInterfaceDeclarations(name) {
 			replacements := make(map[string]string)
 			for index, parameter := range declaration.TypeParameters {
@@ -106,38 +138,18 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 				}
 			}
 			for _, node := range declaration.Members {
-				var member RuntimeMember
-				switch declaration := node.(type) {
-				case *syntax.InterfaceProperty:
-					member = RuntimeMember{Name: declaration.Name.Name, Type: declaration.TypeAnnotation.Name}
-				case *syntax.InterfaceMethod:
-					if declaration.ReturnType == nil {
-						continue
-					}
-					signature := invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, nil)
-					if class {
-						for index, label := range signature.Parameters {
-							parameter, annotation, _ := strings.Cut(label, ": ")
-							signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
-						}
-					}
-					member = RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
-				default:
-					continue
-				}
-				if (typeIdentifier(member.Name) || strings.HasPrefix(member.Name, "[")) && !seen[member.Name] {
-					member.Type = substituteTypeNames(member.Type, replacements)
-					member.Class = class
-					result = append(result, member)
-					seen[member.Name] = true
+				if !visit(node, replacements) {
+					return false
 				}
 			}
 			for _, parent := range declaration.ExtendsTypes {
 				base, arguments := typeReference(substituteTypeNames(parent.Name, replacements))
-				collect(base, arguments)
+				if !walk(base, arguments) {
+					return false
+				}
 			}
 		}
+		return true
 	}
-	collect(name, arguments)
-	return result
+	walk(name, arguments)
 }
