@@ -116,6 +116,14 @@ func (r *Result) ObjectCompletionFields(object *syntax.Object) ([]ObjectCompleti
 	return fields, true
 }
 
+func contextualPropertyType(label string) string {
+	parts := splitTypeList(label, '|')
+	if len(parts) > 2 && !slices.Contains(parts, "null") && slices.Contains(parts, "undefined") {
+		return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "undefined" }), " | ")
+	}
+	return optionalTypeLabel(label)
+}
+
 // ContextualProperty resolves an object-literal key in its expected type.
 func (r *Result) ContextualProperty(object *syntax.Object, name string) (string, string, syntax.Node) {
 	expected := r.objectTypes[object]
@@ -125,12 +133,20 @@ func (r *Result) ContextualProperty(object *syntax.Object, name string) (string,
 	if shape, known := expected.recordShape(make(map[aliasReference]bool), true); known {
 		if field, exists := shape.field(name); exists {
 			path, declaration := field.member.source()
-			return field.member.resolvedName(make(map[aliasReference]bool)), path, declaration
+			return contextualPropertyType(field.member.resolvedName(make(map[aliasReference]bool))), path, declaration
 		}
 	}
 	if field, found := expected.at(strconv.Quote(name), make(map[aliasReference]bool)); found {
 		path, declaration := field.source()
-		return field.resolvedName(make(map[aliasReference]bool)), path, declaration
+		return contextualPropertyType(field.resolvedName(make(map[aliasReference]bool))), path, declaration
+	}
+	base, arguments := typeReference(expected.name)
+	if len(arguments) == 1 && (base == "Partial" || base == "Required" || base == "Readonly") {
+		underlying := typeMember{name: arguments[0], scope: expected.scope}
+		if field, found := underlying.at(strconv.Quote(name), make(map[aliasReference]bool)); found {
+			path, declaration := field.source()
+			return contextualPropertyType(field.resolvedName(make(map[aliasReference]bool))), path, declaration
+		}
 	}
 	return "", "", nil
 }

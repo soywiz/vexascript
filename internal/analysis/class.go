@@ -120,15 +120,20 @@ func (s *scope) declareClassType(class *syntax.Class) {
 }
 
 func (s *scope) classType(name string) (*syntax.Class, *scope) {
-	if !typeIdentifier(name) || primitiveType(name) != "" {
+	if name == "" || primitiveType(name) != "" {
 		return nil, nil
 	}
 	for owner := s; owner != nil; owner = owner.parent {
 		if class := owner.classDeclarations[name]; class != nil {
 			return class, owner
 		}
+		if namespace, local := owner.namespaceMember(name); namespace != nil {
+			if class := namespace.classDeclarations[local]; class != nil {
+				return class, namespace
+			}
+		}
 		item := owner.importedType(name)
-		if class, ok := item.Declaration.(*syntax.Class); ok && class.Name.Name == name {
+		if class, ok := item.Declaration.(*syntax.Class); ok {
 			return class, owner.importScope(item)
 		}
 	}

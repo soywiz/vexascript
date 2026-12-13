@@ -870,30 +870,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-merged-members-"));
     const pkgDir = join(root, "node_modules", "pkg");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Widget } from "pkg"
-
-      fun demo() {
-        val widget = new Widget()
-        widget.drawRoundedRect(0, 0, 10, 20, 5)
-        widget.x = 1
-      }
-    `;
-    const pkgSource = dedent`
-      export interface Base {
-      }
-
-      export declare class Base {
-        x: number;
-      }
-
-      export interface Widget extends Base {
-      }
-
-      export declare class Widget extends Base {
-        drawRoundedRect(x: number, y: number, width: number, height: number, radius: number): this;
-      }
-    `;
+    const source = await readParitySource("package-member-navigation/merged-class/main.vx");
+    const pkgSource = await readParitySource("package-member-navigation/merged-class/packages/pkg/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -971,29 +949,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-object-literal-property-nav-"));
     const pkgDir = join(root, "node_modules", "pixi.js");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Application } from "pixi.js"
-
-      val app = Application()
-      await app.init({
-        width: 480,
-        height: 320,
-        resolution: 1,
-        antial^^^ias: true,
-      })
-    `);
-    const pkgSource = dedent`
-      export interface ApplicationOptions {
-        width?: number;
-        height?: number;
-        resolution?: number;
-        antialias?: boolean;
-      }
-
-      export class Application {
-        init(options: Partial<ApplicationOptions>): Promise<void>;
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/contextual-options/main.vx")).replace("  antialias: true,", "  antial^^^ias: true,"));
+    const pkgSource = await readParitySource("package-member-navigation/contextual-options/packages/pixi.js/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1049,15 +1006,7 @@ describe("cross-file navigation", () => {
     const renderingDir = join(pkgDir, "rendering");
     const renderersDir = join(renderingDir, "renderers");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Application } from "pixi-like"
-
-      val app = Application()
-      await app.init({
-        width: 480,
-        antial^^^ias: true,
-      })
-    `);
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/contextual-mixins/main.vx")).replace("  antialias: true,", "  antial^^^ias: true,"));
 
     await mkdir(appDir, { recursive: true });
     await mkdir(join(renderersDir, "gl"), { recursive: true });
@@ -1072,91 +1021,37 @@ describe("cross-file navigation", () => {
     );
     await writeFile(
       join(pkgDir, "index.d.ts"),
-      dedent`
-        export * from "./app/Application";
-        export * from "./rendering/RenderingMixins";
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/index.d.ts"),
       "utf8"
     );
     await writeFile(
       join(appDir, "Application.d.ts"),
-      dedent`
-        import type { AutoDetectOptions } from "../rendering/renderers/autoDetectRenderer";
-
-        export interface ApplicationOptions extends AutoDetectOptions, PixiMixins.ApplicationOptions {
-        }
-
-        export declare class Application {
-          init(options?: Partial<ApplicationOptions>): Promise<void>;
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/app/Application.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderingDir, "RenderingMixins.d.ts"),
-      dedent`
-        declare global {
-          namespace PixiMixins {
-            interface ApplicationOptions {
-            }
-
-            interface RendererOptions {
-              width?: number;
-            }
-
-            interface WebGLOptions {
-            }
-          }
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/RenderingMixins.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "autoDetectRenderer.d.ts"),
-      dedent`
-        import type { RendererOptions } from "./types";
-
-        export interface AutoDetectOptions extends RendererOptions {
-          preference?: "webgl" | "webgpu" | "canvas";
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/autoDetectRenderer.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "types.d.ts"),
-      dedent`
-        import type { WebGLOptions } from "./gl/WebGLRenderer";
-
-        export interface RendererOptions extends WebGLOptions {
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/types.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "gl", "WebGLRenderer.d.ts"),
-      dedent`
-        import type { SharedRendererOptions } from "../shared/system/SharedSystems";
-
-        export interface WebGLOptions extends SharedRendererOptions, PixiMixins.WebGLOptions {
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/gl/WebGLRenderer.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "shared", "system", "SharedSystems.d.ts"),
-      dedent`
-        export type ExtractRendererOptions<T> = ViewSystemOptions;
-
-        export interface ViewSystemOptions {
-          antialias?: boolean;
-        }
-
-        export interface SharedRendererOptions extends ExtractRendererOptions<typeof SharedSystems>, PixiMixins.RendererOptions {
-          skipExtensionImports?: boolean;
-        }
-
-        export declare const SharedSystems: unknown[];
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/shared/system/SharedSystems.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, marked.source, "utf8");
@@ -1198,31 +1093,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-mixin-members-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Container } from "pixi-like"
-
-      fun demo(stage: Container) {
-        stage.addChildAt(0)
-      }
-    `;
-    const pkgSource = dedent`
-      export interface ChildrenHelperMixin {
-        addChildAt(index: number): void;
-      }
-
-      declare global {
-        namespace PixiMixins {
-          interface Container extends ChildrenHelperMixin {}
-        }
-      }
-
-      export interface Container extends PixiMixins.Container {}
-
-      export declare class Container {
-      }
-
-      export { };
-    `;
+    const source = await readParitySource("package-member-navigation/namespace-mixin/main.vx");
+    const pkgSource = await readParitySource("package-member-navigation/namespace-mixin/packages/pixi-like/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1267,31 +1139,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-union-member-nav-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Application } from "pixi-like"
-
-      val app = Application()
-      app.renderer.resi^^^ze(480, 320, 1)
-    `);
-    const pkgSource = dedent`
-      export declare class WebGLRenderer {
-        resize(desiredScreenWidth: number, desiredScreenHeight: number, resolution: number): void;
-      }
-
-      export declare class WebGPURenderer {
-        resize(desiredScreenWidth: number, desiredScreenHeight: number, resolution: number): void;
-      }
-
-      export declare class CanvasRenderer {
-        resize(desiredScreenWidth: number, desiredScreenHeight: number, resolution: number): void;
-      }
-
-      export type Renderer = WebGLRenderer | WebGPURenderer | CanvasRenderer;
-
-      export declare class Application {
-        renderer: Renderer;
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/union-receiver/main.vx")).replace("app.renderer.resize(480, 320, 1)", "app.renderer.resi^^^ze(480, 320, 1)"));
+    const pkgSource = await readParitySource("package-member-navigation/union-receiver/packages/pixi-like/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1334,43 +1183,9 @@ describe("cross-file navigation", () => {
     const pkgDir = join(root, "node_modules", "zod");
     const libDir = join(pkgDir, "lib");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { z } from "zod"
-
-      val schema = z.obj^^^ect({
-        name: z.string(),
-        age: z.number()
-      })
-    `);
-    const packageSource = dedent`
-      import * as z from "./external";
-      export * from "./external";
-      export { z };
-      export default z;
-    `;
-    const externalSource = dedent`
-      export interface ZType<Output> {
-        parse(value: unknown): Output;
-        _output: Output;
-      }
-
-      export interface ZString extends ZType<string> {
-      }
-
-      export interface ZNumber extends ZType<number> {
-      }
-
-      export type ZRawShape = { [key: string]: ZType<any> };
-      export interface ZObject<TShape extends ZRawShape> extends ZType<any> {
-        shape: TShape;
-      }
-
-      declare const stringType: () => ZString;
-      declare const numberType: () => ZNumber;
-      declare function objectType<TShape extends ZRawShape>(shape: TShape): ZObject<TShape>;
-
-      export { stringType as string, numberType as number, objectType as object };
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/namespace-value/main.vx")).replace("val schema = z.object({", "val schema = z.obj^^^ect({"));
+    const packageSource = await readParitySource("package-member-navigation/namespace-value/packages/zod/lib/index.d.ts");
+    const externalSource = await readParitySource("package-member-navigation/namespace-value/packages/zod/lib/external.d.ts");
 
     await mkdir(libDir, { recursive: true });
     await writeFile(
@@ -1833,27 +1648,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-accessor-member-nav-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Text } from "pixi-like"
-
-      val label = Text()
-      label.te^^^xt = "Hello"
-    `);
-    const pkgSource = dedent`
-      export type TextString = string | number;
-
-      export declare abstract class AbstractText {
-        set text(value: TextString);
-        get text(): string;
-      }
-
-      export interface Text extends AbstractText {
-      }
-
-      export declare class Text extends AbstractText {
-        constructor();
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/inherited-accessor/main.vx")).replace("label.text = \"Hello\"", "label.te^^^xt = \"Hello\""));
+    const pkgSource = await readParitySource("package-member-navigation/inherited-accessor/packages/pixi-like/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1905,33 +1701,10 @@ describe("cross-file navigation", () => {
     const pkgDir = join(root, "node_modules", "pixi-like");
     const textDir = join(pkgDir, "scene", "text");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Text } from "pixi-like"
-
-      val label = Text()
-      label.te^^^xt = "Hello"
-    `);
-    const indexSource = dedent`
-      export * from "./scene/text/Text";
-    `;
-    const textSource = dedent`
-      import { AbstractText, type TextString } from "./AbstractText";
-
-      export interface Text extends AbstractText {
-      }
-
-      export declare class Text extends AbstractText {
-        constructor();
-      }
-    `;
-    const abstractTextSource = dedent`
-      export type TextString = string | number;
-
-      export declare abstract class AbstractText {
-        set text(value: TextString);
-        get text(): string;
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/reexported-accessor/main.vx")).replace("label.text = \"Hello\"", "label.te^^^xt = \"Hello\""));
+    const indexSource = await readParitySource("package-member-navigation/reexported-accessor/packages/pixi-like/index.d.ts");
+    const textSource = await readParitySource("package-member-navigation/reexported-accessor/packages/pixi-like/scene/text/Text.d.ts");
+    const abstractTextSource = await readParitySource("package-member-navigation/reexported-accessor/packages/pixi-like/scene/text/AbstractText.d.ts");
 
     await mkdir(textDir, { recursive: true });
     await writeFile(
@@ -4536,14 +4309,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "preact");
       const mainPath = join(root, "main.vx");
-      const { source, line, character } = sourceWithCursor(dedent`
-        import { Widget } from "preact"
-
-        fun demo() {
-          val widget = new Widget()
-          widget.drawRoundedRe^^^ct(0, 0, 10, 20, 5)
-        }
-      `);
+      const { source, line, character } = sourceWithCursor((await readParitySource("package-member-navigation/reexported-method/main.vx")).replace("  widget.drawRoundedRect(0, 0, 10, 20, 5)", "  widget.drawRoundedRe^^^ct(0, 0, 10, 20, 5)"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
@@ -4561,11 +4327,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "src", "dom.d.ts"),
-        dedent`
-          export declare class Widget {
-            drawRoundedRect(x: number, y: number, width: number, height: number, radius: number): this;
-          }
-        `,
+        await readParitySource("package-member-navigation/reexported-method/packages/preact/src/dom.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, source, "utf8");
@@ -4596,12 +4358,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "pkg");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { Application } from "pkg"
-
-        val app = Application()
-        app.renderer.resi^^^ze(100, 200)
-      `);
+      const marked = sourceWithCursor((await readParitySource("package-member-navigation/default-type-argument/main.vx")).replace("app.renderer.resize(100, 200)", "app.renderer.resi^^^ze(100, 200)"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
@@ -4614,16 +4371,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "src", "index.d.ts"),
-        dedent`
-          export interface Renderer {
-            resize(width: number, height: number): void;
-          }
-
-          export declare class Application<R = Renderer> {
-            renderer: R;
-            constructor();
-          }
-        `,
+        await readParitySource("package-member-navigation/default-type-argument/packages/pkg/src/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -4761,21 +4509,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "pkg");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { QueryClient, useQuery } from "pkg"
-
-        val queryClient = QueryClient()
-        val result = useQuery({
-          queryKey: ["roadmap"],
-          queryFn: async (context) => {
-            return { title: String(context.queryKey[0]) }
-          }
-        }, queryClient)
-
-        if (result.da^^^ta) {
-          log(result.data.title)
-        }
-      `);
+      const marked = sourceWithCursor((await readParitySource("package-member-navigation/inferred-callback/main.vx")).replace("if (result.data) {", "if (result.da^^^ta) {"));
 
       await mkdir(pkgDir, { recursive: true });
       await writeFile(
@@ -4788,40 +4522,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "index.d.ts"),
-        dedent`
-          export class QueryClient {
-          }
-
-          export interface QueryFunctionContext<TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>> {
-            queryKey: TQueryKey;
-          }
-
-          export interface UseQueryOptions<
-            TData = unknown,
-            TError = Error,
-            TSelected = TData,
-            TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>
-          > {
-            queryKey: TQueryKey;
-            queryFn: (context: QueryFunctionContext<TQueryKey>) => Promise<TData> | TData;
-          }
-
-          export interface UseQueryResult<TData = unknown, TError = Error> {
-            data: TData | undefined;
-            isLoading: boolean;
-            error: TError | null;
-          }
-
-          export function useQuery<
-            TData = unknown,
-            TError = Error,
-            TSelected = TData,
-            TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>
-          >(
-            options: UseQueryOptions<TData, TError, TSelected, TQueryKey>,
-            queryClient?: QueryClient
-          ): UseQueryResult<TSelected, TError>;
-        `,
+        await readParitySource("package-member-navigation/inferred-callback/packages/pkg/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -5045,13 +4746,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "pixi-like");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { TextStyle } from "pixi-like"
-
-        val style = TextStyle({
-          fo^^^ntSize: 24,
-        })
-      `);
+      const marked = sourceWithCursor((await readParitySource("package-member-navigation/contextual-union/main.vx")).replace("  fontSize: 24,", "  fo^^^ntSize: 24,"));
 
       await mkdir(join(pkgDir, "scene", "text"), { recursive: true });
       await writeFile(
@@ -5064,23 +4759,12 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "index.d.ts"),
-        dedent`
-          export * from "./scene/text/TextStyle";
-        `,
+        await readParitySource("package-member-navigation/contextual-union/packages/pixi-like/index.d.ts"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "scene", "text", "TextStyle.d.ts"),
-        dedent`
-          export interface TextStyleOptions {
-            fill?: number;
-            fontSize?: number | string;
-          }
-
-          export declare class TextStyle {
-            constructor(options?: Partial<TextStyleOptions>);
-          }
-        `,
+        await readParitySource("package-member-navigation/contextual-union/packages/pixi-like/scene/text/TextStyle.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");

@@ -1,0 +1,4 @@
+import { Application } from "pkg"
+
+val app = Application()
+app.renderer.resize(100, 200)

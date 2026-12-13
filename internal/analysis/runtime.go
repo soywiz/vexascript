@@ -116,6 +116,21 @@ var standardGlobals = sync.OnceValue(func() *scope {
 	return globals
 })
 
+func runtimeCallSignature(name string) genericSignature {
+	var signature genericSignature
+	for _, declaration := range runtimeInterfaceDeclarations(name) {
+		for _, node := range declaration.Members {
+			if method, ok := node.(*syntax.InterfaceMethod); ok && method.Name.Name == "call" {
+				if signature.returnType != nil {
+					return genericSignature{}
+				}
+				signature = genericSignatureOf(method)
+			}
+		}
+	}
+	return signature
+}
+
 func registerStandardNamespaces(globals *scope) {
 	const header = "\ndeclare namespace "
 	for _, fragment := range strings.Split(vexascript.ECMAScriptDeclarations, header)[1:] {
@@ -128,7 +143,7 @@ func registerStandardNamespaces(globals *scope) {
 			continue
 		}
 		if namespace, ok := program.Body[0].(*syntax.Namespace); ok {
-			globals.registerNamespace(namespace)
+			globals.registerNamespace(namespace, true)
 		}
 	}
 }

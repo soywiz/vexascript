@@ -9,6 +9,8 @@
 {"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\nvariable defaultSchema: ZObject<{\n  title: ZString;\n}>\n```"},"range":{"start":{"line":8,"character":29},"end":{"line":8,"character":42}}}}
 {"id":10,"result":{"uri":"file://@WORK@/qualified-types/node_modules/zod/lib/errors.d.ts","range":{"start":{"line":9,"character":12},"end":{"line":9,"character":17}}}}
 {"id":11,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype z.core.Issue\n```"},"range":{"start":{"line":10,"character":31},"end":{"line":10,"character":36}}}}
+{"id":20,"result":{"contents":{"kind":"markdown","value":"```typescript\nvariable UserSchema: ZObject<{\n  name: ZString;\n  age: ZNumber;\n}>\n```"},"range":{"start":{"line":7,"character":27},"end":{"line":7,"character":37}}}}
+{"id":21,"result":{"uri":"file://@WORK@/qualified-types/node_modules/zod/lib/errors.d.ts","range":{"start":{"line":1,"character":11},"end":{"line":1,"character":18}}}}
 {"id":12,"result":{"uri":"file://@WORK@/default-function/node_modules/shape-kit/index.d.ts","range":{"start":{"line":4,"character":15},"end":{"line":4,"character":48}}}}
 {"id":13,"result":{"contents":{"kind":"markdown","value":"```typescript\nfunction defaultSchema: () => Schema\n```"},"range":{"start":{"line":2,"character":25},"end":{"line":2,"character":38}}}}
 {"id":14,"result":null}

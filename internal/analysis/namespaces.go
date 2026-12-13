@@ -52,7 +52,7 @@ func declarationNames(node syntax.Node) []*syntax.Identifier {
 	return nil
 }
 
-func (s *scope) registerNamespace(node *syntax.Namespace) *namespaceMembers {
+func (s *scope) registerNamespace(node *syntax.Namespace, ambient bool) *namespaceMembers {
 	namespace := s.declareNamespace(node.Names)
 	if namespace == nil {
 		return nil
@@ -61,7 +61,7 @@ func (s *scope) registerNamespace(node *syntax.Namespace) *namespaceMembers {
 	for _, statement := range node.Body.Body {
 		declared := declaration(statement)
 		export, isExport := statement.(*syntax.Export)
-		if node.Declared || isExport {
+		if ambient || node.Declared || isExport {
 			for _, name := range declarationNames(declared) {
 				namespace.exports[name.Name] = name.Name
 			}
@@ -79,7 +79,7 @@ func (s *scope) registerNamespace(node *syntax.Namespace) *namespaceMembers {
 		case *syntax.Class:
 			local.declareClassType(item)
 		case *syntax.Namespace:
-			local.registerNamespace(item)
+			local.registerNamespace(item, ambient || node.Declared)
 		}
 	}
 	return namespace
@@ -115,6 +115,32 @@ func (r *Result) analyzeNamespace(node *syntax.Namespace, origin *scope) {
 	}
 	r.statements(node.Body.Body, local)
 	r.collectJSXIntrinsicElements(node, local)
+}
+
+func (r *Result) importedNamespaceValue(node *syntax.Member, caller *scope) (typeMember, bool) {
+	root, path := importedCalleeName(node)
+	binding := r.Bindings[root]
+	if binding == nil {
+		return typeMember{}, false
+	}
+	if _, imported := binding.Declaration.(*syntax.Import); !imported {
+		return typeMember{}, false
+	}
+	for current := caller; current != nil; current = current.parent {
+		item := current.importedType(path)
+		if function, ok := item.Declaration.(*syntax.Function); ok {
+			origin := current.importScope(item)
+			return typeMember{name: "function", scope: origin, method: function, declaration: function.Name}, true
+		}
+		if variable := item.ValueDeclaration; variable != nil && variable.TypeAnnotation != nil {
+			origin := current.importScope(item)
+			member := origin.scopedArgument(variable.TypeAnnotation.Name, make(map[aliasReference]bool))
+			member.declaration, _ = variable.Name.(*syntax.Identifier)
+			member.declarationPath = item.SourcePath
+			return member, true
+		}
+	}
+	return typeMember{}, false
 }
 
 func (r *Result) namespaceValue(receiver syntax.Node, name *syntax.Identifier) (typeMember, bool) {

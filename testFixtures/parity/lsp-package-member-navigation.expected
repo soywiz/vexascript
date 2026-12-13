@@ -1,0 +1,21 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\ndrawRoundedRect: (x: number, y: number, width: number, height: number, radius: number) => Widget\n```"},"range":{"start":{"line":4,"character":9},"end":{"line":4,"character":24}}}}
+{"id":3,"result":{"uri":"file://@WORK@/merged-class/node_modules/pkg/index.d.ts","range":{"start":{"line":11,"character":2},"end":{"line":11,"character":17}}}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nantialias: boolean?\n```"},"range":{"start":{"line":7,"character":2},"end":{"line":7,"character":11}}}}
+{"id":5,"result":{"uri":"file://@WORK@/contextual-options/node_modules/pixi.js/index.d.ts","range":{"start":{"line":4,"character":2},"end":{"line":4,"character":11}}}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nantialias: boolean?\n```"},"range":{"start":{"line":5,"character":2},"end":{"line":5,"character":11}}}}
+{"id":7,"result":{"uri":"file://@WORK@/contextual-mixins/node_modules/pixi-like/rendering/renderers/shared/system/SharedSystems.d.ts","range":{"start":{"line":3,"character":2},"end":{"line":3,"character":11}}}}
+{"id":8,"result":{"uri":"file://@WORK@/namespace-mixin/node_modules/pixi-like/index.d.ts","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":12}}}}
+{"id":9,"result":{"uri":"file://@WORK@/union-receiver/node_modules/pixi-like/index.d.ts","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":8}}}}
+{"id":10,"result":{"uri":"file://@WORK@/namespace-value/node_modules/zod/lib/external.d.ts","range":{"start":{"line":18,"character":17},"end":{"line":18,"character":27}}}}
+{"id":11,"result":{"contents":{"kind":"markdown","value":"```typescript\ntext: TextString\n```"},"range":{"start":{"line":3,"character":6},"end":{"line":3,"character":10}}}}
+{"id":12,"result":{"uri":"file://@WORK@/inherited-accessor/node_modules/pixi-like/index.d.ts","range":{"start":{"line":3,"character":6},"end":{"line":3,"character":10}}}}
+{"id":13,"result":{"uri":"file://@WORK@/reexported-accessor/node_modules/pixi-like/scene/text/AbstractText.d.ts","range":{"start":{"line":3,"character":6},"end":{"line":3,"character":10}}}}
+{"id":14,"result":{"uri":"file://@WORK@/reexported-method/node_modules/preact/src/dom.d.ts","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":17}}}}
+{"id":15,"result":{"contents":{"kind":"markdown","value":"```typescript\nresize: (width: number, height: number) => void\n```"},"range":{"start":{"line":3,"character":13},"end":{"line":3,"character":19}}}}
+{"id":16,"result":{"uri":"file://@WORK@/default-type-argument/node_modules/pkg/src/index.d.ts","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":8}}}}
+{"id":17,"result":{"contents":{"kind":"markdown","value":"```typescript\ndata: {\n  title: string;\n} | undefined\n```"},"range":{"start":{"line":10,"character":11},"end":{"line":10,"character":15}}}}
+{"id":18,"result":{"uri":"file://@WORK@/inferred-callback/node_modules/pkg/index.d.ts","range":{"start":{"line":18,"character":2},"end":{"line":18,"character":6}}}}
+{"id":19,"result":{"uri":"file://@WORK@/contextual-union/node_modules/pixi-like/scene/text/TextStyle.d.ts","range":{"start":{"line":2,"character":2},"end":{"line":2,"character":10}}}}
+{"id":20,"result":{"contents":{"kind":"markdown","value":"```typescript\nfontSize: number | string\n```"},"range":{"start":{"line":3,"character":2},"end":{"line":3,"character":10}}}}
+{"id":21,"result":null}

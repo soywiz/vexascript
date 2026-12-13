@@ -42,7 +42,7 @@ func callableContextFor(expected typeMember) callableContext {
 			return callableContextFor(signature)
 		}
 	}
-	if result == "unknown" || result == "any" {
+	if awaited := awaitedUtilityType(result); awaited == "unknown" || awaited == "any" {
 		result = ""
 	}
 	context := callableContext{result: result, receiver: receiver, callable: callable, unknownParameters: expected.name == "unknown"}

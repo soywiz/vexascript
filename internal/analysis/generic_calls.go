@@ -156,9 +156,6 @@ func inferCallParameter(pattern string, value typeMember, arguments map[string]t
 		return
 	}
 	for _, field := range fields.fields {
-		if field.member.method == nil {
-			continue
-		}
 		actual, found := value.shape.field(field.name)
 		if !found {
 			continue
@@ -168,10 +165,17 @@ func inferCallParameter(pattern string, value typeMember, arguments map[string]t
 			continue
 		}
 		required := genericSignatureOf(field.member.method)
+		if required.returnType == nil {
+			required, _ = callableValueSignature(field.member)
+		}
 		if required.returnType != nil {
 			expected := field.member.scope.resolveType(required.returnType.Name)
-			inferCallArgument(expected, typeMember{name: supplied.returnType.Name, scope: actual.member.scope}, arguments)
+			actual := typeMember{name: supplied.returnType.Name, scope: actual.member.scope}
+			for _, branch := range splitTypeList(expected, '|') {
+				inferCallArgument(branch, actual, arguments)
+			}
 		}
+
 	}
 }
 
@@ -340,6 +344,11 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		}
 	}
 	if binding := r.Bindings[name]; binding != nil {
+		if binding.Name == nil && binding.runtimeType != "" && binding.Kind != "class" {
+			if signature := runtimeCallSignature(binding.runtimeType); signature.returnType != nil {
+				return signature, s
+			}
+		}
 		signature := genericSignatureOf(binding.Declaration)
 		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType == nil &&
 			!binding.overloaded && binding.Type != "any" && !function.Generator {

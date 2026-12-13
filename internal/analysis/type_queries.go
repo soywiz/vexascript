@@ -110,6 +110,8 @@ type typeMember struct {
 	scope           *scope
 	method          syntax.Node
 	shape           *typeShape
+	instance        *scope
+	displayName     string
 }
 
 type typeField struct {
@@ -188,9 +190,17 @@ func (r *Result) TextualType(source syntax.Node) string {
 
 // MemberHoverType expands source object parameters within a callable label.
 func (r *Result) MemberHoverType(member *syntax.Member) string {
+	if name := r.typeMembers[member].displayName; name != "" {
+		return name
+	}
 	label := r.Types[member]
 	arrow := topLevelTypeIndex(label, " => ")
 	if arrow < 0 || !strings.HasPrefix(label, "(") || !strings.HasSuffix(label[:arrow], ")") {
+		if strings.Contains(label, "{") {
+			if resolved := r.typeMembers[member]; resolved.scope != nil {
+				return renderHoverType(resolved, 0, 0)
+			}
+		}
 		return label
 	}
 	parameters := splitTypeList(label[1:arrow-1], ',')
@@ -257,17 +267,25 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	}
 	if branches := member.unionAlternatives(seen); len(branches) > 1 {
 		var names []string
+		var locationPath string
+		var location syntax.Node
 		for _, branch := range branches {
 			result, found := branch.at(index, seen)
 			if !found {
 				return typeMember{}, false
+			}
+			if location == nil {
+				locationPath, location = result.source()
 			}
 			name := result.resolvedName(seen)
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
-		return typeMember{name: strings.Join(names, " | "), scope: member.scope}, true
+		return typeMember{
+			name: strings.Join(names, " | "), scope: member.scope,
+			declarationPath: locationPath, declaration: location,
+		}, true
 	}
 	if parts := splitTypeList(unparenthesizedType(member.name), '&'); len(parts) > 1 {
 		for _, part := range parts {
@@ -305,7 +323,10 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		seen[reference] = true
 		defer delete(seen, reference)
 		if alias.object != nil {
-			return alias.interfaceMember(index, origin, seen)
+			if field, found := alias.interfaceMember(index, origin, seen); found {
+				return field, true
+			}
+			break
 		}
 		field, found := (typeMember{name: alias.target, scope: origin}).at(index, seen)
 		if found && field.declaration == nil {

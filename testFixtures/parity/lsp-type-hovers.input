@@ -17,6 +17,8 @@
 {"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/qualified-types/main.vx"},"position":{"line":8,"character":38}},"id":9}
 {"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/qualified-types/main.vx"},"position":{"line":10,"character":33}},"id":10}
 {"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/qualified-types/main.vx"},"position":{"line":10,"character":33}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/qualified-types/main.vx"},"position":{"line":7,"character":29}},"id":20}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/qualified-types/main.vx"},"position":{"line":11,"character":18}},"id":21}
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/qualified-types/main.vx"}}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"type-hovers/default-function/main.vx","params":{"textDocument":{"uri":"@ROOT_URI@/default-function/main.vx","languageId":"vexa","version":1}}}
 {"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/default-function/main.vx"},"position":{"line":2,"character":34}},"id":12}

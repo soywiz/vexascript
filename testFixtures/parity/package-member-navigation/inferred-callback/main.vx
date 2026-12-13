@@ -1,0 +1,13 @@
+import { QueryClient, useQuery } from "pkg"
+
+val queryClient = QueryClient()
+val result = useQuery({
+  queryKey: ["roadmap"],
+  queryFn: async (context) => {
+    return { title: String(context.queryKey[0]) }
+  }
+}, queryClient)
+
+if (result.data) {
+  log(result.data.title)
+}

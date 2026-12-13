@@ -31,31 +31,30 @@ func renderHoverType(member typeMember, indent, depth int) string {
 			return strings.Join(parts, " "+string(operator)+" ")
 		}
 	}
-	shape, object := objectShape(member.name, member.scope)
-	if !object {
+	shape := member.shape
+	if shape == nil {
+		shape, _ = objectShape(member.name, member.scope)
+	}
+	if shape == nil {
+		if argument, ok := member.scope.typeParameter(member.name); ok && argument != member {
+			return renderHoverType(argument, indent, depth+1)
+		}
 		if record, ok := recordTypeOf(member); ok {
 			return renderHoverType(typeMember{name: record.display(), scope: member.scope}, indent, depth+1)
 		}
-		if typeIdentifier(member.name) {
-			for current := member.scope; current != nil; current = current.parent {
-				if alias, ok := current.aliasAt(member.name); ok {
-					if alias.object != nil {
-						return member.name
-					}
-					break
+		base, arguments := typeReference(member.name)
+		for current := member.scope; current != nil; current = current.parent {
+			if alias, ok := current.aliasAt(base); ok {
+				if alias.object != nil {
+					return renderHoverTypeArguments(base, arguments, member.scope, indent, depth)
 				}
+				break
 			}
 		}
 		if resolved := member.resolvedName(make(map[aliasReference]bool)); resolved != member.name && resolved != "" {
 			return renderHoverType(typeMember{name: resolved, scope: member.scope}, indent, depth+1)
 		}
-		if base, arguments := typeReference(member.name); len(arguments) > 0 {
-			for i, argument := range arguments {
-				arguments[i] = renderHoverType(typeMember{name: argument, scope: member.scope}, indent, depth+1)
-			}
-			return base + "<" + strings.Join(arguments, ", ") + ">"
-		}
-		return member.name
+		return renderHoverTypeArguments(base, arguments, member.scope, indent, depth)
 	}
 	if len(shape.fields) == 0 {
 		return "object"
@@ -84,6 +83,16 @@ func renderHoverType(member typeMember, indent, depth int) string {
 	}
 	text.WriteString(strings.Repeat("  ", indent) + "}")
 	return text.String()
+}
+
+func renderHoverTypeArguments(base string, arguments []string, origin *scope, indent, depth int) string {
+	if len(arguments) == 0 {
+		return base
+	}
+	for i, argument := range arguments {
+		arguments[i] = renderHoverType(typeMember{name: argument, scope: origin}, indent, depth+1)
+	}
+	return base + "<" + strings.Join(arguments, ", ") + ">"
 }
 
 // TypeQueryHover identifies the value referenced by a typeof annotation.

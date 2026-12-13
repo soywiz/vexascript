@@ -163,22 +163,35 @@ func runtimeInvocationSignatures(receiver, method string) []InvocationSignature 
 	return signatures
 }
 
-// ResolvedMemberInvocation reports an instantiated interface method at its call site.
+// ResolvedMemberInvocation reports the signature of a resolved member, using
+// the call's instantiated type arguments when available.
 func (r *Result) ResolvedMemberInvocation(member *syntax.Member) *InvocationSignature {
-	method, ok := r.typeMembers[member].method.(*syntax.InterfaceMethod)
-	if !ok {
+	resolved := r.typeMembers[member]
+	var name string
+	var comments []lexer.Comment
+	switch method := resolved.method.(type) {
+	case *syntax.InterfaceMethod:
+		name, comments = method.Name.Name, method.Comments
+	case *syntax.Method:
+		name, comments = method.Name.Name, method.Comments
+	default:
 		return nil
 	}
+	origin := resolved.scope
 	for _, call := range r.Calls {
-		if call.Callee == member {
-			result := r.typeMembers[call]
-			if result.scope != nil {
-				signature := invocationSignature(method.Name.Name, genericSignatureOf(method), result.scope, method.Comments)
-				return &signature
-			}
+		if call.Callee == member && r.typeMembers[call].scope != nil {
+			origin = r.typeMembers[call].scope
+			break
 		}
 	}
-	return nil
+	if origin == nil {
+		return nil
+	}
+	signature := invocationSignature(name, genericSignatureOf(resolved.method), origin, comments)
+	if signature.ReturnType == "this" {
+		signature.ReturnType, _ = typeReference(r.TextualType(member.Object))
+	}
+	return &signature
 }
 
 // RuntimeMemberInvocation returns the first declared signature of a runtime member.

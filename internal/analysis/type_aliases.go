@@ -91,6 +91,10 @@ func importedTypeMembers(item TypeImport, members []string) TypeImport {
 	return item
 }
 
+func declarationModule(path string) bool {
+	return strings.HasSuffix(path, ".d.ts") || strings.HasSuffix(path, ".d.mts") || strings.HasSuffix(path, ".d.cts")
+}
+
 func (s *scope) importScope(item TypeImport) *scope {
 	origin := s.parent.child()
 	origin.sourcePath = item.SourcePath
@@ -102,7 +106,7 @@ func (s *scope) importScope(item TypeImport) *scope {
 	for _, sibling := range item.Siblings {
 		switch node := sibling.(type) {
 		case *syntax.Namespace:
-			origin.registerNamespace(node)
+			origin.registerNamespace(node, declarationModule(item.SourcePath))
 		case *syntax.Class:
 			origin.declareClassType(node)
 		case *syntax.TypeAlias:

@@ -1,0 +1,4 @@
+import { Text } from "pixi-like"
+
+val label = Text()
+label.text = "Hello"

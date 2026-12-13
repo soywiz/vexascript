@@ -327,7 +327,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	for _, statement := range body {
 		switch node := declaration(statement).(type) {
 		case *syntax.Namespace:
-			s.registerNamespace(node)
+			s.registerNamespace(node, false)
 		case *syntax.TypeAlias:
 			s.defineAlias(node.Name.Name, node)
 		case *syntax.AnnotationStatement:
@@ -1211,6 +1211,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					}
 					r.typeMembers[node] = typeMember{name: valueType, scope: origin}
 				}
+			} else if member, known := r.importedNamespaceValue(node, s); known {
+				valueType = member.resolvedName(make(map[aliasReference]bool))
+				r.typeMembers[node] = member
 			} else if member, known := r.namespaceValue(node.Object, name); known {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member

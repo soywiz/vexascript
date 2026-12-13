@@ -52,9 +52,9 @@ func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax
 			return fallback
 		}
 	}
+	instance := origin.child()
+	instance.arguments = arguments
 	if known && !r.skipTypeChecks {
-		instance := origin.child()
-		instance.arguments = arguments
 		location := callee
 		if _, implicit := node.(*syntax.Call); implicit {
 			location = node
@@ -62,7 +62,7 @@ func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax
 		r.validateCallArguments(values, location, parameters, instance, caller)
 	}
 	result := name.Name + "<" + strings.Join(types, ", ") + ">"
-	r.typeMembers[node] = typeMember{name: result, scope: caller}
+	r.typeMembers[node] = typeMember{name: result, scope: caller, instance: instance}
 	return result
 }
 
@@ -108,7 +108,10 @@ func classInstanceScope(receiver typeMember, owner *syntax.Class, origin *scope)
 			break
 		}
 		seen[class] = true
-		specialized := specializeClass(class, declarationScope, arguments, receiver.scope)
+		specialized := receiver.instance
+		if specialized == nil {
+			specialized = specializeClass(class, declarationScope, arguments, receiver.scope)
+		}
 		if class == owner {
 			return specialized
 		}
@@ -171,29 +174,45 @@ func (instance typeMember) classProjection(base, index string, seen map[aliasRef
 		return typeMember{}, false
 	}
 	declaration, owner := declaredClassMember(class, origin, propertyKey(index))
-	if declaration == nil {
-		return typeMember{}, false
+	if declaration != nil {
+		return instance.projectClassMember(declaration, owner, origin, seen)
 	}
-	return instance.projectClassMember(declaration, owner, origin, seen)
+	if alias, ok := origin.aliases[class.Name.Name]; ok && alias.object != nil {
+		instanceScope := classInstanceScope(instance, class, origin)
+		return alias.interfaceMember(index, instanceScope, seen)
+	}
+	return typeMember{}, false
 }
 
 func (instance typeMember) projectClassMember(declaration syntax.Node, owner *syntax.Class, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {
 	origin = classInstanceScope(instance, owner, origin)
-	var annotation *syntax.Identifier
+	var name, annotation *syntax.Identifier
+	var displayName string
 	switch node := declaration.(type) {
 	case *syntax.Field:
-		annotation = node.TypeAnnotation
+		name, annotation = node.Name, node.TypeAnnotation
 	case *syntax.PrimaryParameter:
-		annotation = node.TypeAnnotation
+		name, annotation = node.Name, node.TypeAnnotation
 	case *syntax.Parameter:
+		name, _ = node.Name.(*syntax.Identifier)
 		annotation = node.TypeAnnotation
 	case *syntax.Method:
-		if node.Accessor != "get" {
-			return typeMember{name: "function", scope: origin, method: node}, true
+		name = node.Name
+		switch node.Accessor {
+		case "get":
+			annotation = node.ReturnType
+		case "set":
+			if len(node.Parameters) > 0 {
+				annotation = node.Parameters[0].TypeAnnotation
+				if annotation != nil {
+					displayName = annotation.Name
+				}
+			}
+		default:
+			return typeMember{name: "function", scope: origin, method: node, declaration: name}, true
 		}
-		annotation = node.ReturnType
 	}
-	if annotation == nil {
+	if name == nil || annotation == nil {
 		return typeMember{}, false
 	}
 	key := aliasReference{definition: declaration, arguments: instance.boundName(make(map[typeMember]string))}
@@ -203,17 +222,9 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 	seen[key] = true
 	defer delete(seen, key)
 	member := origin.scopedArgument(annotation.Name, seen)
-	switch node := declaration.(type) {
-	case *syntax.Field:
-		member.declaration = node.Name
-	case *syntax.PrimaryParameter:
-		member.declaration = node.Name
-	case *syntax.Parameter:
-		member.declaration = node.Name
-	}
-	if member.shape == nil {
-		member.name = member.resolvedName(seen)
-	}
+	member.declaration = name
+	member.declarationPath = origin.filePath()
+	member.displayName = displayName
 	if field, ok := declaration.(*syntax.Field); ok && field.Optional {
 		member.name = joinedTypeUnion([]string{member.name, "undefined"})
 	}
