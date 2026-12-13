@@ -1,20 +1,12 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
-import dedent from "compiler/utils/dedent";
-import { sourceWithCursor } from "../test/sourceWithCursor";
 import { createAnalysisSession } from "./analysisSession";
 import { createThisCodeActions } from "./thisFixes";
 
 describe("this quick fixes", () => {
-  it("adds this. to an implicit instance member reference", () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Counter {
-        value: int
-
-        read(): int {
-          return va^^^lue
-        }
-      }
-    `);
+  it("adds this. to an implicit instance member reference", async () => {
+    const source = await readParitySource("basic-actions/this-add.input");
+    const { line, character } = {"line": 4, "character": 13};
 
     const session = createAnalysisSession(source);
     const actions = createThisCodeActions({
@@ -29,12 +21,9 @@ describe("this quick fixes", () => {
     expect(edit?.newText).toBe("this.");
   });
 
-  it("does not add this. to a class member declaration", () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Counter {
-        va^^^lue: int
-      }
-    `);
+  it("does not add this. to a class member declaration", async () => {
+    const source = await readParitySource("basic-actions/this-declaration.input");
+    const { line, character } = {"line": 1, "character": 4};
 
     const session = createAnalysisSession(source);
     const actions = createThisCodeActions({
@@ -47,17 +36,9 @@ describe("this quick fixes", () => {
     expect(actions.map((action) => action.title)).not.toContain("Add 'this.' to 'value'");
   });
 
-  it("does not add this. to a local declaration", () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Counter {
-        value: int
-
-        read(): int {
-          val va^^^lue = 1
-          return value
-        }
-      }
-    `);
+  it("does not add this. to a local declaration", async () => {
+    const source = await readParitySource("basic-actions/this-local.input");
+    const { line, character } = {"line": 4, "character": 10};
 
     const session = createAnalysisSession(source);
     const actions = createThisCodeActions({
@@ -70,16 +51,9 @@ describe("this quick fixes", () => {
     expect(actions.map((action) => action.title)).not.toContain("Add 'this.' to 'value'");
   });
 
-  it("removes this. when unqualified lookup still resolves to the same member", () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Counter {
-        value: int
-
-        read(): int {
-          return this.va^^^lue
-        }
-      }
-    `);
+  it("removes this. when unqualified lookup still resolves to the same member", async () => {
+    const source = await readParitySource("basic-actions/this-remove.input");
+    const { line, character } = {"line": 4, "character": 18};
 
     const session = createAnalysisSession(source);
     const actions = createThisCodeActions({
@@ -94,17 +68,9 @@ describe("this quick fixes", () => {
     expect(edit?.newText).toBe("");
   });
 
-  it("does not remove this. when a local binding would shadow the member", () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Counter {
-        value: int
-
-        read(): int {
-          const value = 1
-          return this.va^^^lue
-        }
-      }
-    `);
+  it("does not remove this. when a local binding would shadow the member", async () => {
+    const source = await readParitySource("basic-actions/this-shadowed.input");
+    const { line, character } = {"line": 5, "character": 18};
 
     const session = createAnalysisSession(source);
     const actions = createThisCodeActions({

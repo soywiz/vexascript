@@ -82,7 +82,7 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 				considerReturn(node.Name, node.Body, node.ReturnType, node.Async, size)
 			}
 			if shorthand == nil || size < shorthandSize {
-				if action := d.functionBodyFix(source, node, node.Body, node.ReturnType, position); action != nil {
+				if action := d.functionBodyFix(source, node, node.Name, node.Body, "", position); action != nil {
 					shorthand, shorthandSize = action, size
 				}
 			}
@@ -90,8 +90,8 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 			if node.Accessor != "set" && !node.MissingBody {
 				considerReturn(node.Name, node.Body, node.ReturnType, node.Async, size)
 			}
-			if node.Accessor == "" && (shorthand == nil || size < shorthandSize) {
-				if action := d.functionBodyFix(source, node, node.Body, node.ReturnType, position); action != nil {
+			if node.Accessor != "set" && (shorthand == nil || size < shorthandSize) {
+				if action := d.functionBodyFix(source, node, node.Name, node.Body, node.Accessor, position); action != nil {
 					shorthand, shorthandSize = action, size
 				}
 			}
@@ -176,7 +176,7 @@ func (d *Document) returnTypeFix(name *syntax.Identifier, body *syntax.Block, as
 	return &action
 }
 
-func (d *Document) functionBodyFix(source []uint16, node syntax.Node, body *syntax.Block, returnType *syntax.Identifier, point Position) *CodeAction {
+func (d *Document) functionBodyFix(source []uint16, node syntax.Node, name *syntax.Identifier, body *syntax.Block, accessor string, point Position) *CodeAction {
 	if body == nil || len(body.Body) != 1 {
 		return nil
 	}
@@ -184,51 +184,49 @@ func (d *Document) functionBodyFix(source []uint16, node syntax.Node, body *synt
 	if !ok || returned.Kind != syntax.ReturnStatement || returned.Expression == nil {
 		return nil
 	}
+	start := name.Range.End.Offset
 	bodyStart, bodyEnd := body.Range.Start.Offset, body.Range.End.Offset
-	if bodyEnd <= bodyStart {
+	if bodyEnd <= bodyStart || bodyStart < start {
 		return nil
 	}
-	shorthand := bodyEnd >= bodyStart+2 && source[bodyStart] == '=' && source[bodyStart+1] == '>'
+	header := lexer.Range{Start: node.Location().Start, End: name.Range.Start}
+	accessorToken, explicit := d.Program.IdentifierRange(header, "get")
+	getter := accessor == "get"
+	getterShorthand := getter && !explicit
+	if !getterShorthand {
+		close, found := d.Program.ParameterClose(name.Range.End, body.Range.Start)
+		if !found {
+			return nil
+		}
+		start = close.Range.End.Offset
+	}
+	_, previous, found := d.Program.BoundaryTokens(lexer.Range{Start: name.Range.End, End: body.Range.Start})
+	shorthand := found && previous.Kind == lexer.Symbol && previous.Value.String() == "=>"
 	trigger := LSPRange(returned)
 	if shorthand {
-		trigger = sourceOffsetRange(source, bodyStart, bodyStart+2)
+		trigger = FromSourceRange(previous.Range)
+		bodyStart = previous.Range.Start.Offset
 	}
 	if !trigger.contains(point) {
 		return nil
 	}
-	start := bodyStart
-	if returnType != nil {
-		start = returnType.Range.Start.Offset
-		for start > 0 && unicode.IsSpace(rune(source[start-1])) {
-			start--
-		}
-		if start == 0 || source[start-1] != ':' {
-			return nil
-		}
-		start--
-	}
-	for start > 0 && unicode.IsSpace(rune(source[start-1])) {
-		start--
-	}
-	if start == 0 || source[start-1] != ')' {
-		return nil
-	}
 	value := returned.Expression.Location()
 	text := string(utf16.Decode(source[value.Start.Offset:value.End.Offset]))
+	suffix := strings.TrimRightFunc(string(utf16.Decode(source[start:bodyStart])), unicode.IsSpace)
 	title, replacement := "Convert single-return body to '=>' shorthand", " => "+text
 	if shorthand {
-		line := node.Location().Start.Offset
-		for line > 0 && source[line-1] != '\n' {
-			line--
-		}
-		indentEnd := line
-		for indentEnd < len(source) && (source[indentEnd] == ' ' || source[indentEnd] == '\t') {
-			indentEnd++
-		}
-		indent := string(utf16.Decode(source[line:indentEnd]))
-		annotation := strings.TrimRightFunc(string(utf16.Decode(source[start:bodyStart])), unicode.IsSpace)
+		indent := sourceLineIndent(source, node.Location().Start.Offset)
 		title = "Convert '=>' shorthand to full body"
-		replacement = annotation + " {\n" + indent + "  return " + text + "\n" + indent + "}"
+		replacement = suffix + " {\n" + indent + "  return " + text + "\n" + indent + "}"
+		if getterShorthand {
+			title = "Convert getter shorthand to full accessor"
+			replacement = "get " + name.Name + "()" + replacement
+			start = name.Range.Start.Offset
+		}
+	} else if getter && explicit {
+		title = "Convert full accessor to getter shorthand"
+		replacement = name.Name + suffix + replacement
+		start = accessorToken.Start.Offset
 	}
 	action := d.quickFix(title, Edit{sourceOffsetRange(source, start, bodyEnd), replacement})
 	return &action
@@ -258,21 +256,38 @@ func (d *Document) trailingLambdaFix(source []uint16, callee syntax.Node, typeAr
 		return nil
 	}
 	lambda, ok := args[len(args)-1].(*syntax.Arrow)
-	if !ok || lambda.Async || lambda.Sync || source[lambda.Range.Start.Offset] != '{' || lambda.Range.End.Offset >= end {
+	if !ok || lambda.Range.End.Offset >= end {
 		return nil
 	}
-	start, replacement := callee.Location().End.Offset, " "
+	modifier := ""
+	if lambda.Async {
+		modifier = "async "
+	} else if lambda.Sync {
+		modifier = "sync "
+	}
+	lambdaStart := lambda.Range.Start.Offset
+	brace := lambdaStart
+	if modifier != "" {
+		brace += len(modifier) - 1
+	}
+	for brace < end && unicode.IsSpace(rune(source[brace])) {
+		brace++
+	}
+	if brace >= end || source[brace] != '{' {
+		return nil
+	}
+	start, replacement := callee.Location().End.Offset, " "+modifier
 	if len(args) > 1 {
 		start = args[len(args)-2].Location().End.Offset
 		if strings.TrimSpace(string(utf16.Decode(source[start:lambda.Range.Start.Offset]))) != "," {
 			return nil
 		}
-		replacement = ") "
+		replacement = ") " + modifier
 	} else {
-		if len(typeArgs) != 0 {
-			return nil
+		if len(typeArgs) > 0 {
+			start = typeArgs[len(typeArgs)-1].Range.End.Offset
 		}
-		for start < lambda.Range.Start.Offset && unicode.IsSpace(rune(source[start])) {
+		for start < lambdaStart && source[start] != '(' {
 			start++
 		}
 		if strings.TrimSpace(string(utf16.Decode(source[start:lambda.Range.Start.Offset]))) != "(" {
@@ -284,7 +299,7 @@ func (d *Document) trailingLambdaFix(source []uint16, callee syntax.Node, typeAr
 		return nil
 	}
 	action := d.quickFix("Move lambda out of the call parentheses",
-		Edit{sourceOffsetRange(source, start, lambda.Range.Start.Offset), replacement},
+		Edit{sourceOffsetRange(source, start, brace), replacement},
 		Edit{sourceOffsetRange(source, lambda.Range.End.Offset, end), ""})
 	return &action
 }

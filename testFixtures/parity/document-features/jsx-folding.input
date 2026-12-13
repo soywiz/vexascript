@@ -1,0 +1,10 @@
+fun view(props: any) {
+  val element = <section>
+    <header>
+      <span />
+    </header>
+  </section>
+  val fragment = <>
+    <span {...props}/>
+  </>
+}

@@ -104,6 +104,7 @@
     {"source": "member-actions/generic/world.vx","destination": "create-member-generic/world.vx"}
   ]},
   {"name": "lsp-call-actions", "args": ["lsp", "--stdio"], "input": "lsp-call-actions.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-basic-action-corpus", "args": ["lsp", "--stdio"], "input": "lsp-basic-action-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-invalid-rename", "args": ["lsp", "--stdio"], "input": "lsp-invalid-rename.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
   {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},
@@ -215,6 +216,7 @@
   {"name": "lsp-workspace-diagnostics", "args": ["lsp", "--stdio"], "input": "lsp-workspace-diagnostics.input", "protocol": "lsp", "capabilities": ["diagnosticProvider"], "setup": [
     {"source": "workspace-diagnostics/definition.vx", "destination": "definition.vx"}
   ]},
+  {"name": "lsp-document-feature-corpus", "args": ["lsp", "--stdio"], "input": "lsp-document-feature-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-document-features", "args": ["lsp"], "input": "lsp-document-features.input", "protocol": "lsp"},
   {"name": "lsp-code-actions", "args": ["lsp", "--stdio"], "input": "lsp-code-actions.input", "protocol": "lsp", "setup": [], "capabilities": ["codeActionProvider"]},
   {"name": "lsp-nullable-actions", "args": ["lsp", "--stdio"], "input": "lsp-nullable-actions.input", "protocol": "lsp", "setup": []},
@@ -770,6 +772,12 @@
   ], "files": {"checked.mjs": "ordering-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ordering-diagnostics-bundle.run.expected"}},
   {"name": "ordering-diagnostics-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "ordering-diagnostics/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "callable-scope-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "callable-scope/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "callable-scope-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "callable-scope-bundle.run.expected"}},
+  {"name": "callable-scope-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "callable-scope/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "optional-comparison-bundle", "args": ["bundle", "known.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "optional-comparisons/known.vx", "destination": "known.vx"}

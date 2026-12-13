@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/project"
@@ -55,5 +56,9 @@ func (d *Document) addMemberKeyword(name *syntax.Identifier, keyword string) (Co
 		return CodeAction{}, false
 	}
 	title := fmt.Sprintf("Add '%s' keyword", keyword)
-	return d.quickFix(title, Edit{FromSourceRange(first.Range), keyword + " " + name.Name}), true
+	span := first.Range
+	if strings.HasPrefix(name.Name, "operator") && name.Name != "operator" {
+		span = name.Range
+	}
+	return d.quickFix(title, Edit{FromSourceRange(span), keyword + " " + name.Name}), true
 }

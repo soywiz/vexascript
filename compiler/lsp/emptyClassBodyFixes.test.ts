@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import { createAnalysisSession } from "./analysisSession";
 import { createEmptyClassBodyCodeActions } from "./emptyClassBodyFixes";
@@ -39,8 +40,8 @@ function applyEdits(
 }
 
 describe("empty class body quick fixes", () => {
-  it("removes an empty body from a class with a primary constructor", () => {
-    const source = "class TimeSpan(val ms: number) {\n}\n";
+  it("removes an empty body from a class with a primary constructor", async () => {
+    const source = await readParitySource("basic-actions/constructor-empty.input");
     const session = createAnalysisSession(source);
     const actions = createEmptyClassBodyCodeActions({
       uri: URI,
@@ -55,8 +56,8 @@ describe("empty class body quick fixes", () => {
     expect(applyEdits(source, edits)).toBe("class TimeSpan(val ms: number)\n");
   });
 
-  it("removes an empty inline body", () => {
-    const source = "class Empty {}\n";
+  it("removes an empty inline body", async () => {
+    const source = await readParitySource("basic-actions/inline-empty.input");
     const session = createAnalysisSession(source);
     const actions = createEmptyClassBodyCodeActions({
       uri: URI,
@@ -70,8 +71,8 @@ describe("empty class body quick fixes", () => {
     expect(applyEdits(source, edits)).toBe("class Empty\n");
   });
 
-  it("does not offer the fix when the class has members", () => {
-    const source = "class Point {\n  x: number\n}\n";
+  it("does not offer the fix when the class has members", async () => {
+    const source = await readParitySource("basic-actions/with-member.input");
     const session = createAnalysisSession(source);
     const actions = createEmptyClassBodyCodeActions({
       uri: URI,
@@ -83,8 +84,8 @@ describe("empty class body quick fixes", () => {
     expect(actions).toEqual([]);
   });
 
-  it("does not offer the fix when the class already has no braces", () => {
-    const source = "class Empty\n";
+  it("does not offer the fix when the class already has no braces", async () => {
+    const source = await readParitySource("basic-actions/bodyless.input");
     const session = createAnalysisSession(source);
     const actions = createEmptyClassBodyCodeActions({
       uri: URI,
@@ -96,8 +97,8 @@ describe("empty class body quick fixes", () => {
     expect(actions).toEqual([]);
   });
 
-  it("preserves a body that contains only a comment", () => {
-    const source = "class Empty {\n  // keep me\n}\n";
+  it("preserves a body that contains only a comment", async () => {
+    const source = await readParitySource("basic-actions/with-comment.input");
     const session = createAnalysisSession(source);
     const actions = createEmptyClassBodyCodeActions({
       uri: URI,

@@ -1,0 +1,5 @@
+class Rect {
+  get area(): number {
+    return this.width * this.height
+  }
+}

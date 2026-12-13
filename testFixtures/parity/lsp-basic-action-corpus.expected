@@ -1,0 +1,48 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-0.vx":[{"newText":" => Point(x * other.x, y * other.y)","range":{"end":{"character":3,"line":3},"start":{"character":25,"line":1}}}]}},"kind":"quickfix","title":"Convert single-return body to '=>' shorthand"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-0.vx":[{"newText":"func operator*","range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Add 'func' keyword"}]}
+{"id":4,"result":null}
+{"id":5,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-1.vx":[{"newText":" => value + 1","range":{"end":{"character":1,"line":2},"start":{"character":20,"line":0}}}]}},"kind":"quickfix","title":"Convert single-return body to '=>' shorthand"}]}
+{"id":6,"result":null}
+{"id":7,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-2.vx":[{"newText":": Point {\n    return Point(x * other.x, y * other.y)\n  }","range":{"end":{"character":67,"line":1},"start":{"character":25,"line":1}}}]}},"kind":"quickfix","title":"Convert '=>' shorthand to full body"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-2.vx":[{"newText":"func operator*","range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Add 'func' keyword"}]}
+{"id":8,"result":null}
+{"id":9,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-3.vx":[{"newText":"area: number => this.width * this.height","range":{"end":{"character":3,"line":3},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Convert full accessor to getter shorthand"}]}
+{"id":10,"result":null}
+{"id":11,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-4.vx":[{"newText":"get area(): number {\n    return this.width * this.height\n  }","range":{"end":{"character":42,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Convert getter shorthand to full accessor"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-4.vx":[{"newText":"var area","range":{"end":{"character":6,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Add 'var' keyword"}]}
+{"id":12,"result":null}
+{"id":13,"result":[]}
+{"id":14,"result":null}
+{"id":15,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-6.vx":[{"newText":"","range":{"end":{"character":1,"line":1},"start":{"character":30,"line":0}}}]}},"kind":"quickfix","title":"Remove empty class body"}]}
+{"id":16,"result":null}
+{"id":17,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-7.vx":[{"newText":"","range":{"end":{"character":14,"line":0},"start":{"character":11,"line":0}}}]}},"kind":"quickfix","title":"Remove empty class body"}]}
+{"id":18,"result":null}
+{"id":19,"result":[]}
+{"id":20,"result":null}
+{"id":21,"result":[]}
+{"id":22,"result":null}
+{"id":23,"result":[]}
+{"id":24,"result":null}
+{"id":25,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-11.vx":[{"newText":" ","range":{"end":{"character":19,"line":0},"start":{"character":18,"line":0}}},{"newText":"","range":{"end":{"character":53,"line":0},"start":{"character":52,"line":0}}}]}},"kind":"quickfix","title":"Move lambda out of the call parentheses"}]}
+{"id":26,"result":null}
+{"id":27,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-12.vx":[{"newText":" ","range":{"end":{"character":22,"line":0},"start":{"character":21,"line":0}}},{"newText":"","range":{"end":{"character":56,"line":0},"start":{"character":55,"line":0}}}]}},"kind":"quickfix","title":"Move lambda out of the call parentheses"}]}
+{"id":28,"result":null}
+{"id":29,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-13.vx":[{"newText":") ","range":{"end":{"character":11,"line":0},"start":{"character":9,"line":0}}},{"newText":"","range":{"end":{"character":29,"line":0},"start":{"character":28,"line":0}}}]}},"kind":"quickfix","title":"Move lambda out of the call parentheses"}]}
+{"id":30,"result":null}
+{"id":31,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-14.vx":[{"newText":") sync ","range":{"end":{"character":13,"line":0},"start":{"character":6,"line":0}}},{"newText":"","range":{"end":{"character":20,"line":0},"start":{"character":19,"line":0}}}]}},"kind":"quickfix","title":"Move lambda out of the call parentheses"}]}
+{"id":32,"result":null}
+{"id":33,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-15.vx":[{"newText":" async ","range":{"end":{"character":11,"line":0},"start":{"character":4,"line":0}}},{"newText":"","range":{"end":{"character":28,"line":0},"start":{"character":27,"line":0}}}]}},"kind":"quickfix","title":"Move lambda out of the call parentheses"}]}
+{"id":34,"result":null}
+{"id":35,"result":[]}
+{"id":36,"result":null}
+{"id":37,"result":[]}
+{"id":38,"result":null}
+{"id":39,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-18.vx":[{"newText":" => value","range":{"end":{"character":3,"line":5},"start":{"character":8,"line":3}}}]}},"kind":"quickfix","title":"Convert single-return body to '=>' shorthand"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-18.vx":[{"newText":"func read","range":{"end":{"character":6,"line":3},"start":{"character":2,"line":3}}}]}},"kind":"quickfix","title":"Add 'func' keyword"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-18.vx":[{"newText":"this.","range":{"end":{"character":11,"line":4},"start":{"character":11,"line":4}}}]}},"kind":"quickfix","title":"Add 'this.' to 'value'"}]}
+{"id":40,"result":null}
+{"id":41,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-19.vx":[{"newText":"var value","range":{"end":{"character":7,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Add 'var' keyword"}]}
+{"id":42,"result":null}
+{"id":43,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-20.vx":[{"newText":"func read","range":{"end":{"character":6,"line":3},"start":{"character":2,"line":3}}}]}},"kind":"quickfix","title":"Add 'func' keyword"}]}
+{"id":44,"result":null}
+{"id":45,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-21.vx":[{"newText":" => this.value","range":{"end":{"character":3,"line":5},"start":{"character":8,"line":3}}}]}},"kind":"quickfix","title":"Convert single-return body to '=>' shorthand"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-21.vx":[{"newText":"func read","range":{"end":{"character":6,"line":3},"start":{"character":2,"line":3}}}]}},"kind":"quickfix","title":"Add 'func' keyword"},{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-21.vx":[{"newText":"","range":{"end":{"character":16,"line":4},"start":{"character":11,"line":4}}}]}},"kind":"quickfix","title":"Remove 'this.' from 'value'"}]}
+{"id":46,"result":null}
+{"id":47,"result":[{"edit":{"changes":{"file://@WORK@/lsp-basic-action-corpus-22.vx":[{"newText":"func read","range":{"end":{"character":6,"line":3},"start":{"character":2,"line":3}}}]}},"kind":"quickfix","title":"Add 'func' keyword"}]}
+{"id":48,"result":null}

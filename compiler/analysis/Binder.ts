@@ -1,5 +1,5 @@
-import { AnnotationStatement, ArrayTypeAnnotation, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, VarStatement } from "compiler/ast/ast";
-import type { BlockStatement, CatchClause, DoWhileStatement, ForStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, VarStatement } from "compiler/ast/ast";
+import type { CatchClause, DoWhileStatement, ForStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 
 
@@ -24,6 +24,7 @@ import type { AnalysisIssue } from "./model";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
+import { childNodes } from "compiler/ast/traversal";
 import { bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
 import { declarationIndexForStatements } from "./declarationIndex";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
@@ -152,11 +153,25 @@ export class Binder {
     this.bindGlobalDeclarations(this.ambientDeclarations, this.rootScope, -1);
     this.bindGlobalDeclarations(this.program.body, this.rootScope);
     this.bindStatements(this.program.body, this.rootScope);
+    this.bindNestedCallables(this.program, this.rootScope);
     return {
       rootScope: this.rootScope,
       scopeByNode: this.scopeByNode,
       issues: [...this.issues]
     };
+  }
+
+  private bindNestedCallables(node: Node, parent: Scope): void {
+    let scope = this.scopeByNode.get(node) ?? parent;
+    if ((node instanceof ArrowFunctionExpression || node instanceof FunctionExpression) && node.body instanceof BlockStatement) {
+      if (scope === parent) {
+        scope = this.createScope(parent, node);
+        this.bindStatements(node.body.body, scope);
+      }
+    }
+    for (const child of childNodes(node)) {
+      this.bindNestedCallables(child, scope);
+    }
   }
 
   private createScope(parent: Scope | undefined, node: Node): Scope {

@@ -200,3 +200,5 @@ Shared declaration-keyword cases cover configured spellings, class and interface
 Shared call quick fixes verify declaration edits for too many arguments, argument type mismatches, and required JSX props. Shared member-creation requests compare the inferred field type and edit placement in local and imported class declarations.
 
 The shared type-edit cases verify the original field type shown in the action, including imported and specialized inherited declarations. Shared optional comparison cases verify that enum and nullish comparisons narrow a receiver in the branches where its optional access succeeds.
+
+The shared document corpus compares reference highlights, code lenses, call hierarchy, folding, selection and document formatting. Shared quick fixes check operator and getter shorthand, class bodies, async and sync trailing lambdas, and explicit receiver edits. Both compilers verify lexical bindings inside function expressions and arrows, including variables used within and outside a loop.

@@ -1,0 +1,7 @@
+class Counter {
+  value: int
+
+  read(): int {
+    return this.value
+  }
+}

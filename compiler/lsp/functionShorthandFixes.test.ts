@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
@@ -35,14 +36,8 @@ function applyEdit(
 }
 
 describe("function shorthand quick fixes", () => {
-  it("converts a single-return class method to '=>' shorthand", () => {
-    const source = dedent`
-      class Point {
-        operator*(other: Point): Point {
-          return Point(x * other.x, y * other.y)
-        }
-      }
-      `;
+  it("converts a single-return class method to '=>' shorthand", async () => {
+    const source = await readParitySource("basic-actions/operator-full.input");
 
     const session = createAnalysisSession(source);
     const actions = createFunctionShorthandCodeActions({
@@ -64,12 +59,8 @@ describe("function shorthand quick fixes", () => {
     );
   });
 
-  it("converts a single-return function declaration to '=>' shorthand", () => {
-    const source = dedent`
-      fun demo(value: int): int {
-        return value + 1
-      }
-      `;
+  it("converts a single-return function declaration to '=>' shorthand", async () => {
+    const source = await readParitySource("basic-actions/function-full.input");
 
     const session = createAnalysisSession(source);
     const actions = createFunctionShorthandCodeActions({
@@ -85,12 +76,8 @@ describe("function shorthand quick fixes", () => {
     expect(edit ? applyEdit(source, edit) : source).toBe("fun demo(value: int) => value + 1");
   });
 
-  it("converts '=>' shorthand back to a full body with return", () => {
-    const source = dedent`
-      class Point {
-        operator*(other: Point): Point => Point(x * other.x, y * other.y)
-      }
-      `;
+  it("converts '=>' shorthand back to a full body with return", async () => {
+    const source = await readParitySource("basic-actions/operator-shorthand.input");
 
     const session = createAnalysisSession(source);
     const actions = createFunctionShorthandCodeActions({
@@ -113,14 +100,8 @@ describe("function shorthand quick fixes", () => {
     );
   });
 
-  it("converts a full getter accessor to getter shorthand", () => {
-    const source = dedent`
-      class Rect {
-        get area(): number {
-          return this.width * this.height
-        }
-      }
-      `;
+  it("converts a full getter accessor to getter shorthand", async () => {
+    const source = await readParitySource("basic-actions/getter-full.input");
 
     const session = createAnalysisSession(source);
     const actions = createFunctionShorthandCodeActions({
@@ -141,12 +122,8 @@ describe("function shorthand quick fixes", () => {
     );
   });
 
-  it("converts getter shorthand back to a full accessor", () => {
-    const source = dedent`
-      class Rect {
-        area: number => this.width * this.height
-      }
-      `;
+  it("converts getter shorthand back to a full accessor", async () => {
+    const source = await readParitySource("basic-actions/getter-shorthand.input");
 
     const session = createAnalysisSession(source);
     const actions = createFunctionShorthandCodeActions({
@@ -169,13 +146,8 @@ describe("function shorthand quick fixes", () => {
     );
   });
 
-  it("does not offer shorthand when the body has more than one statement", () => {
-    const source = dedent`
-      fun demo() {
-        let value = 1
-        return value
-      }
-      `;
+  it("does not offer shorthand when the body has more than one statement", async () => {
+    const source = await readParitySource("basic-actions/multiple-statements.input");
 
     const session = createAnalysisSession(source);
     const actions = createFunctionShorthandCodeActions({

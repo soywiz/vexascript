@@ -245,7 +245,7 @@ func (d *Document) matchToIf(source []uint16, match *syntax.Match) CodeAction {
 	if match.Subject != nil {
 		title = "Convert subject match to if chain"
 	}
-	indent := matchIndent(source, match.Range.Start.Offset)
+	indent := sourceLineIndent(source, match.Range.Start.Offset)
 	branches := make([]string, 0, len(match.Arms))
 	for _, arm := range match.Arms {
 		body := rebaseMatchSource(source, arm.Body, indent)
@@ -344,7 +344,7 @@ func sourceSpanText(source []uint16, span lexer.Range) string {
 	return strings.TrimSpace(string(utf16.Decode(source[span.Start.Offset:span.End.Offset])))
 }
 
-func matchIndent(source []uint16, offset int) string {
+func sourceLineIndent(source []uint16, offset int) string {
 	line := offset
 	for line > 0 && source[line-1] != '\n' {
 		line--
@@ -362,7 +362,7 @@ func rebaseMatchSource(source []uint16, node syntax.Node, indent string) string 
 	if len(lines) == 1 {
 		return text
 	}
-	previous := matchIndent(source, node.Location().Start.Offset)
+	previous := sourceLineIndent(source, node.Location().Start.Offset)
 	for i := 1; i < len(lines); i++ {
 		line, removed := strings.CutPrefix(lines[i], previous)
 		if !removed {
@@ -377,5 +377,5 @@ func formatMatchReplacement(source []uint16, start int, replacement string) stri
 	if formatted, err := formatting.Format(replacement); err == nil {
 		replacement = formatted
 	}
-	return strings.ReplaceAll(replacement, "\n", "\n"+matchIndent(source, start))
+	return strings.ReplaceAll(replacement, "\n", "\n"+sourceLineIndent(source, start))
 }

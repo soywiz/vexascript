@@ -1,0 +1,7 @@
+func App() {
+  let count by useState(0)
+  func increment() { count++ }
+  const counter = useMemo(() => {
+    return { count, increment }
+  }, [count])
+}

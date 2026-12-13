@@ -14320,6 +14320,8 @@ export class TypeChecker {
     return type;
   }
 
+  private readonly callableDeclarations = new WeakMap<Scope, Map<string, AnalysisSymbol>>();
+
   private createFunctionLikeExpressionScope(
     parentScope: Scope,
     node: Node,
@@ -14334,7 +14336,15 @@ export class TypeChecker {
       parentScope
     );
     functionScope.parent = parentScope;
+    let declarations = this.callableDeclarations.get(functionScope);
+    if (!declarations) {
+      declarations = new Map(functionScope.symbols);
+      this.callableDeclarations.set(functionScope, declarations);
+    }
     functionScope.symbols.clear();
+    for (const [name, declaration] of declarations) {
+      functionScope.symbols.set(name, declaration);
+    }
     if (!existingScope) {
       parentScope.children.push(functionScope);
       this.bound.scopeByNode.set(node, functionScope);
