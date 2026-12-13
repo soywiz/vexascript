@@ -248,7 +248,7 @@ describe("collectCodeActions aggregator", () => {
 
   it("offers the if-chain to match rewrite through the shared aggregator", async () => {
     const cursor = sourceWithCursor(
-      'const label = if (value == 1) "one" else if (val^^^ue == 2) "two" else "other"'
+      'const label = if (value === 1) "one" else if (val^^^ue === 2) "two" else "other"'
     );
     const source = cursor.source;
     const session = createAnalysisSession(source);

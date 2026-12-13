@@ -22,27 +22,35 @@ type ifChain struct {
 }
 
 func (d *Document) matchCodeActions(source []uint16, point Position) []CodeAction {
+	if d.Program.TypeScript {
+		return nil
+	}
 	var actions []CodeAction
 	var target syntax.Node
 	var standalone *syntax.Match
 	var terminating *ifChain
 	elseChildren := make(map[*syntax.If]bool)
-	inspectRun := func(statements []syntax.Node) {
+	inspectStatements := func(statements []syntax.Node) {
+		for _, node := range statements {
+			statement, ok := node.(*syntax.Expression)
+			if !ok || statement.Kind != syntax.ExpressionStatement {
+				continue
+			}
+			if match, ok := statement.Expression.(*syntax.Match); ok && LSPRange(match).contains(point) &&
+				(standalone == nil || rangeSize(LSPRange(match)) < rangeSize(LSPRange(standalone))) {
+				standalone = match
+			}
+		}
 		if run := terminatingIfChain(source, statements, point); run != nil &&
 			(terminating == nil || rangeSize(FromSourceRange(run.span)) < rangeSize(FromSourceRange(terminating.span))) {
 			terminating = run
 		}
 	}
-	inspectRun(d.Program.Body)
+	inspectStatements(d.Program.Body)
 	syntax.Walk(d.Program, func(node syntax.Node) {
 		switch statement := node.(type) {
 		case *syntax.Block:
-			inspectRun(statement.Body)
-		case *syntax.Expression:
-			if match, ok := statement.Expression.(*syntax.Match); ok && statement.Kind == syntax.ExpressionStatement && LSPRange(match).contains(point) &&
-				(standalone == nil || rangeSize(LSPRange(match)) < rangeSize(LSPRange(standalone))) {
-				standalone = match
-			}
+			inspectStatements(statement.Body)
 		case *syntax.If:
 			if child, ok := statement.ElseBranch.(*syntax.If); ok {
 				elseChildren[child] = true
@@ -71,7 +79,7 @@ func (d *Document) matchCodeActions(source []uint16, point Position) []CodeActio
 	case *syntax.If:
 		actions = append(actions, d.ifToMatch(source, collectIfChain(target)))
 	case *syntax.Match:
-		actions = append(actions, d.matchToIf(source, target))
+		actions = append(actions, d.matchToIf(source, target, target == standalone))
 	}
 	return actions
 }
@@ -172,7 +180,10 @@ func matchSubject(source []uint16, branches []ifChainBranch) (string, []string) 
 	patterns := make([]string, 0, len(branches))
 	for _, branch := range branches {
 		comparison, ok := branch.condition.(*syntax.Binary)
-		if !ok || comparison.Operator != "==" && comparison.Operator != "===" || !stableMatchSubject(comparison.Left) {
+		if !ok || comparison.Operator != "===" || !canUseStrictComparisonAsPattern(comparison.Right) {
+			return "", nil
+		}
+		if _, ok := comparison.Left.(*syntax.Identifier); !ok {
 			return "", nil
 		}
 		left, right := matchSource(source, comparison.Left), matchSource(source, comparison.Right)
@@ -183,6 +194,23 @@ func matchSubject(source []uint16, branches []ifChainBranch) (string, []string) 
 		patterns = append(patterns, right)
 	}
 	return subject, patterns
+}
+
+func canUseStrictComparisonAsPattern(node syntax.Node) bool {
+	literal, ok := node.(*syntax.Literal)
+	if !ok {
+		return false
+	}
+	switch literal.Kind {
+	case syntax.IntLiteral, syntax.FloatLiteral:
+		// Match uses Object.is, which distinguishes positive and negative zero.
+		value, ok := literal.Value.(float64)
+		return ok && value != 0
+	case syntax.BigIntLiteral, syntax.LongLiteral, syntax.StringLiteral, syntax.CharacterLiteral, syntax.BooleanLiteral, syntax.NullLiteral, syntax.UndefinedLiteral:
+		return true
+	default:
+		return false
+	}
 }
 
 func (d *Document) ifToMatch(source []uint16, chain *ifChain) CodeAction {
@@ -207,7 +235,7 @@ func (d *Document) ifToMatch(source []uint16, chain *ifChain) CodeAction {
 }
 
 func reversibleMatch(match *syntax.Match) bool {
-	if match.Subject != nil && !stableMatchSubject(match.Subject) {
+	if _, identifier := match.Subject.(*syntax.Identifier); match.Subject != nil && !identifier {
 		return false
 	}
 	hasCondition := false
@@ -240,7 +268,7 @@ func hasPatternBinding(pattern *syntax.Pattern) bool {
 	return false
 }
 
-func (d *Document) matchToIf(source []uint16, match *syntax.Match) CodeAction {
+func (d *Document) matchToIf(source []uint16, match *syntax.Match, standalone bool) CodeAction {
 	title := "Convert condition match to if chain"
 	if match.Subject != nil {
 		title = "Convert subject match to if chain"
@@ -248,22 +276,27 @@ func (d *Document) matchToIf(source []uint16, match *syntax.Match) CodeAction {
 	indent := sourceLineIndent(source, match.Range.Start.Offset)
 	branches := make([]string, 0, len(match.Arms))
 	for _, arm := range match.Arms {
-		body := rebaseMatchSource(source, arm.Body, indent)
+		var body string
+		if _, nested := arm.Body.(*syntax.If); nested {
+			body = "{\n" + indent + "  " + rebaseMatchSource(source, arm.Body, indent+"  ") + "\n" + indent + "}"
+		} else {
+			body = rebaseMatchSource(source, arm.Body, indent)
+		}
 		if arm.Pattern == nil && arm.Condition == nil {
 			branches = append(branches, body)
 			continue
 		}
 		condition := sourceSpanText(source, arm.ConditionRange)
 		if arm.Pattern != nil {
-			operator := " is "
-			if _, regex := arm.Pattern.Operand.(*syntax.RegExp); arm.Pattern.Kind == syntax.PatternLiteral && !regex {
-				operator = " == "
-			}
-			condition = matchSource(source, match.Subject) + operator + condition
+			condition = matchSource(source, match.Subject) + " is " + condition
 		}
 		branches = append(branches, "if ("+condition+") "+body)
 	}
-	return d.quickFix(title, Edit{LSPRange(match), strings.Join(branches, " else ")})
+	replacement := strings.Join(branches, " else ")
+	if !standalone {
+		replacement = "(" + replacement + ")"
+	}
+	return d.quickFix(title, Edit{LSPRange(match), replacement})
 }
 
 func (d *Document) extractMatchOperation(source []uint16, match *syntax.Match) *CodeAction {

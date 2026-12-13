@@ -1,0 +1,4 @@
+val result = 10 * mat^^^ch {
+  ready -> 2
+  else -> 5
+} + 1

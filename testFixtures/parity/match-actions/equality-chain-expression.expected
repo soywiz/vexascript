@@ -13,7 +13,7 @@
               },
               "end": {
                 "line": 0,
-                "character": 75
+                "character": 77
               }
             },
             "newText": "match (value) {\n  1 -> \"one\"\n  2 -> \"two\"\n  else -> \"other\"\n}"

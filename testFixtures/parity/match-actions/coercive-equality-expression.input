@@ -1,0 +1,2 @@
+val score: int | string = '1'
+val message = if (score == 1) 'one' else if (sco^^^re == 2) 'two' else 'other'

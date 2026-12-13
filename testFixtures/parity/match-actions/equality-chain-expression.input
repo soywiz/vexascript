@@ -1,1 +1,1 @@
-const label = if (value == 1) "one" else if (val^^^ue == 2) "two" else "other"
+const label = if (value === 1) "one" else if (val^^^ue === 2) "two" else "other"

@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert condition match to if chain",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 24
+              },
+              "end": {
+                "line": 2,
+                "character": 1
+              }
+            },
+            "newText": "(if (active) 2)"
+          }
+        ]
+      }
+    }
+  }
+]

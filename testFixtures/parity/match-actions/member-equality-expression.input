@@ -1,0 +1,1 @@
+val result = if (source.next === 1) 1 else if (source.ne^^^xt === 2) 2 else 3
