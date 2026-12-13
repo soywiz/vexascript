@@ -633,6 +633,18 @@
     {"source": "ambient-types/vexascript.json", "destination": "vexascript.json"},
     {"source": "ambient-types/declarations", "destination": "node_modules/@types/fixture-env"}
   ], "exitCode": 1},
+  {"name": "local-type-and-value-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "local-type-and-value-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "local-type-and-value-bundle.run.expected"}, "setup": [
+    {"source": "local-type-and-value", "destination": "."}
+  ]},
+  {"name": "local-type-and-value-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "local-type-and-value", "destination": "."}
+  ]},
+  {"name": "local-type-and-value-alias-first", "args": ["bundle", "reject-alias-first.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "local-type-and-value", "destination": "."}
+  ]},
+  {"name": "local-type-and-value-exported-binding", "args": ["bundle", "reject-exported-binding.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "local-type-and-value", "destination": "."}
+  ]},
   {"name": "inherited-constructors-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "inherited-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "inherited-constructors-bundle.run.expected"}, "setup": [
     {"source": "inherited-constructors", "destination": "."}
   ]},

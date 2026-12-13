@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:5 - error MYL2002: Type 'number' is not assignable to type '2 | 1'
+2 val selected: Role = 5
+      ~~~~~~~~
+@WORK@/invalid.vx:2:22 - error MYL2000: Nested type mismatch: expression '5' is 'number' but expected '2 | 1'
+2 val selected: Role = 5
+                       ~
+Compilation failed for @WORK@/invalid.vx

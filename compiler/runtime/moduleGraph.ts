@@ -6,6 +6,7 @@ import { unwrapExportedDeclaration } from "compiler/ast/traversal";
 import { parseSource, type ParseArtifacts } from "compiler/pipeline/parse";
 import { compileParsedSource, compileSource } from "compiler/pipeline/compile";
 import type { Analysis } from "compiler/analysis/Analysis";
+import { getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/importedSymbols";
 import {
   builtinType,
   namedType,
@@ -83,11 +84,28 @@ function importHasRuntimeBindings(statement: ImportStatement): boolean {
   return statement.specifiers.some((specifier) => specifier.typeOnly !== true);
 }
 
+function addImportedProjectTypes(
+  importedSymbols: Map<string, ImportedSymbolResolution>,
+  statement: ImportStatement,
+  analysis: Analysis
+): void {
+  for (const specifier of statement.specifiers) {
+    const name = specifier.imported.name;
+    const type = analysis.getTopLevelSymbolType(name);
+    const typeAlias = analysis.getTopLevelTypeAlias(name);
+    if (type || typeAlias) {
+      const resolution = getImportedSymbolResolution(importedSymbols, (specifier.local ?? specifier.imported).name);
+      if (type) resolution.type = type;
+      if (typeAlias) resolution.typeAlias = typeAlias;
+    }
+  }
+}
+
 interface CachedModuleTypeContext {
   importKey: string;
   externalDeclarations: Statement[];
   externalDeclarationLocations: Map<Statement, ExternalDeclarationLocation>;
-  importedSymbols: Map<string, { type?: AnalysisType; displayType?: string }>;
+  importedSymbols: Map<string, ImportedSymbolResolution>;
   localExternalDeclarations: Statement[];
   localExternalDeclarationLocations: Map<Statement, ExternalDeclarationLocation>;
   emitRuntimeSeed: ReturnType<typeof createTranspileRuntimeSeed>;
@@ -421,7 +439,7 @@ async function collectNodeModulesTypings(
   importerFilePath: string,
   externalDeclarations: Statement[],
   externalDeclarationLocations: Map<Statement, ExternalDeclarationLocation>,
-  importedSymbols: Map<string, { type?: AnalysisType; displayType?: string }>,
+  importedSymbols: Map<string, ImportedSymbolResolution>,
   vfs: Vfs,
   ambientDeclarations: readonly Statement[] = [],
   cache?: NodeModuleImportResolutionCache,
@@ -638,7 +656,7 @@ export async function bundleModuleGraph(
     const localExternalDeclarations: Statement[] = [];
     const localExternalDeclarationLocations = new Map<Statement, ExternalDeclarationLocation>();
     const moduleAmbientDeclarations = sharedAmbientDeclarations;
-    const importedSymbols = new Map<string, { type?: AnalysisType; displayType?: string }>();
+    const importedSymbols = new Map<string, ImportedSymbolResolution>();
     const bundledSpecifiers = new Set<string>();
     if (ast) {
       if (options.typeCheck !== false) {
@@ -714,19 +732,9 @@ export async function bundleModuleGraph(
             targetPath
           );
         }
-        // Resolve imported value types (e.g. functions returning a Promise) from
-        // the dependency's analysis so cross-file calls participate in auto-await.
         const dependencyAnalysis = analysisByPath.get(targetPath);
         if (dependencyAnalysis) {
-          for (const specifier of statement.specifiers) {
-            const importedType = dependencyAnalysis.getTopLevelSymbolType(specifier.imported.name);
-            if (importedType) {
-              const bindingName = (specifier.local ?? specifier.imported).name;
-              const existing = importedSymbols.get(bindingName) ?? {};
-              existing.type = importedType;
-              importedSymbols.set(bindingName, existing);
-            }
-          }
+          addImportedProjectTypes(importedSymbols, statement, dependencyAnalysis);
         }
       }
     }
@@ -1052,15 +1060,7 @@ export async function bundleModuleGraphAsModules(
           await addDependencyTypes(targetPath, importedNames);
           const dependencyAnalysis = analysisByPath.get(targetPath);
           if (dependencyAnalysis) {
-            for (const specifier of statement.specifiers) {
-              const importedType = dependencyAnalysis.getTopLevelSymbolType(specifier.imported.name);
-              if (importedType) {
-                const bindingName = (specifier.local ?? specifier.imported).name;
-                const existing = importedSymbols.get(bindingName) ?? {};
-                existing.type = importedType;
-                importedSymbols.set(bindingName, existing);
-              }
-            }
+            addImportedProjectTypes(importedSymbols, statement, dependencyAnalysis);
           }
         }
       }

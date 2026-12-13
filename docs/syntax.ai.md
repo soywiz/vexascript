@@ -527,5 +527,7 @@ Inside JSX children, control blocks are expressions:
 - `vexa test` discovers `.test.vx`; `test("name") { ... }` and strict
   `assert(condition)` are available without imports.
 - Local `.ts`, `.tsx`, `.json`, and `.txt` files can be imported. Add `?text` to
-  load any local file through one default string binding in JavaScript.
+  load any local file through one default string binding in JavaScript. A named
+  import can carry both a TypeScript value and a same-name type alias. The
+  alias target is resolved in its source module, including after an `as` rename.
 - Delegated variables: `var count by useState(0)` routes reads/writes through the delegate.

@@ -3,6 +3,7 @@ import type { Node } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
 import { TokenType } from "compiler/parser/tokenizer";
+import type { ImportedSymbolResolution } from "compiler/importedSymbols";
 
 
 import { bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
@@ -232,6 +233,7 @@ export class TypeChecker {
   private readonly selectedCallResolutions: SelectedCallResolution[] = [];
   private readonly receiverLambdas: Map<Node, ReceiverLambdaInfo> = new Map();
   private readonly assertionCallEffects: WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }> = new WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }>();
+  private readonly topLevelTypeAliases = new Map<string, AnalysisType>();
   private readonly expressionTypes: Map<Node, AnalysisType> = new Map();
   private readonly declaredIdentifierTypesByNode = new WeakMap<Node, AnalysisType>();
   private readonly contextualObjectLiteralProperties: Map<ObjectLiteral, ReadonlyMap<string, AnalysisType>> = new Map();
@@ -310,7 +312,8 @@ export class TypeChecker {
     private readonly invalidImportedBindings: ReadonlySet<string> = new Set(),
     private readonly sourceLanguage: "vexascript" | "typescript" = "vexascript",
     externalDeclarationLocations: ReadonlyMap<Statement, { filePath: string }> = new Map(),
-    private readonly validateTypes: boolean = true
+    private readonly validateTypes: boolean = true,
+    private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution> = new Map()
   ) {
     this.externalDeclarationNodes = externalDeclarationNodeSet(externalDeclarations);
     for (const [statement, location] of externalDeclarationLocations) {
@@ -617,7 +620,7 @@ export class TypeChecker {
   ): TypeAliasStatement | undefined {
     const importedName = this.importedBindingNames.get(name);
     const typeAlias = this.typeAliasStatementsByName.get(name)
-      ?? (importedName && this.namespaceStatementsByName.has(importedName)
+      ?? (importedName && (this.namespaceStatementsByName.has(importedName) || this.varStatementsByName.has(importedName))
         ? this.typeAliasStatementsByName.get(importedName)
         : undefined);
     if (!typeAlias) return undefined;
@@ -673,8 +676,16 @@ export class TypeChecker {
     this.resolveRecursiveGeneratorReturnTypes();
     this.validatePendingYieldTypes();
     this.collectJsxIntrinsicElementSymbols();
+    // An alias can query the type of a value declared later in the module.
+    for (const [name, type] of this.topLevelTypeAliases) {
+      if (!isUnknownType(type)) continue;
+      const alias = this.typeAliasStatementsByName.get(name);
+      const resolved = alias && this.resolveTypeAnnotation(alias.targetType, this.bound.rootScope);
+      if (resolved) this.topLevelTypeAliases.set(name, resolved);
+    }
     return {
       issues: this.distinctIssues(),
+      topLevelTypeAliases: this.topLevelTypeAliases,
       identifierResolutions: [...this.identifierResolutions],
       jsxAttributeResolutions: [...this.jsxAttributeResolutions],
       jsxElementResolutions: [...this.jsxElementResolutions],
@@ -2061,10 +2072,13 @@ export class TypeChecker {
     this.withTypeParameters(typeParameterNameList(statement.typeParameters ?? []), () => {
       const resolvedType = this.resolveTypeAnnotation(statement.targetType, scope);
       if ((statement.typeParameters?.length ?? 0) === 0 && resolvedType) {
-        // Project-module consumers receive the checked top-level symbol type.
-        // Keeping the binder's loose annotation text here loses namespace
-        // imports that only exist in the alias's declaring file.
-        this.updateSymbolType(scope, statement.name.name, resolvedType);
+        const name = statement.name.name;
+        if (scope === this.bound.rootScope) {
+          this.topLevelTypeAliases.set(name, resolvedType);
+        }
+        if (scope.symbols.get(name)?.node === statement.name) {
+          this.updateSymbolType(scope, name, resolvedType);
+        }
       }
     }, this.typeParameterConstraintMap(statement.typeParameters ?? [], scope));
   }
@@ -11653,9 +11667,14 @@ export class TypeChecker {
           this.validateNamedTypeArgumentConstraints(parsed.baseName, resolvedTypeArguments, node, scope);
         }
         if (typeAlias) {
-          const importedAliasType = resolvedTypeArguments.length === 0
-            && this.externalDeclarationNodes.has(typeAlias)
+          const isImportedAlias = resolvedTypeArguments.length === 0
+            && this.externalDeclarationNodes.has(typeAlias);
+          const importedAliasType = isImportedAlias
+            ? this.importedSymbols.get(parsed.baseName)?.typeAlias
+            : undefined;
+          const importedSymbolType = isImportedAlias
             && !this.namespaceStatementsByName.has(typeAlias.name.name)
+            && !this.varStatementsByName.has(typeAlias.name.name)
             && symbol?.type
             && !isUnknownType(symbol.type)
             && !(symbol.type instanceof NamedType && symbol.type.name === parsed.baseName)
@@ -11665,6 +11684,7 @@ export class TypeChecker {
           // declaring module. Reusing that type preserves imports referenced by
           // the alias instead of reinterpreting its text in the consumer scope.
           resolvedBase = importedAliasType
+            ?? importedSymbolType
             ?? (deferAliasResolution
               ? namedType(parsed.baseName, resolvedTypeArguments)
               : this.resolveTypeAliasTarget(typeAlias, resolvedTypeArguments, scope));

@@ -969,6 +969,8 @@ console.log(config.title)
 console.log(readme.trim())
 ```
 
+A local TypeScript module can export a value and a type alias under the same name. A named import, including one with an `as` rename, preserves both declarations. Value expressions use the runtime value and annotations use the alias, whose target is resolved in the declaring module. For example, a constant object can expose named numeric options as properties and an alias can derive their literal union with `(typeof Options)[keyof typeof Options]`.
+
 Extension operator overloads declared in another file (for example `fun Point.operator+`) can be imported by their `operator` name so the operator resolves across files:
 
 ```vexa

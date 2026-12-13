@@ -387,6 +387,10 @@ export class Binder {
 
       if (statement instanceof TypeAliasStatement) {
         const typeAliasStatement = statement as TypeAliasStatement;
+        const existing = scope.symbols.get(typeAliasStatement.name.name);
+        if (existing?.kind === "variable" || existing?.kind === "function") {
+          continue;
+        }
         const symbolType = this.typeFromAnnotationLoose(typeAliasStatement.targetType) ?? namedType(typeAliasStatement.name.name);
         this.declare(scope, new AnalysisSymbol(typeAliasStatement.name.name, "class", typeAliasStatement.name, -1, undefined, undefined, undefined, undefined, symbolType, typeToString(symbolType)), declaredOffsetOverride);
         continue;

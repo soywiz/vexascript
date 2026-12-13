@@ -1355,7 +1355,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", valueType, asserted)
 				}
 			}
-		} else if asserted != "const" {
+		} else if asserted == "const" {
+			if object, ok := node.Expression.(*syntax.Object); ok {
+				r.typeMembers[node] = r.inferObjectType(object, s, true)
+			}
+		} else {
 			resolved := s.resolveType(valueType)
 			if !r.expressionAssignable(node.Expression, resolved, asserted) && !r.expressionAssignable(nil, asserted, resolved) &&
 				!relatedClasses(resolved, r.expressionScope(node.Expression, s), asserted, s) {

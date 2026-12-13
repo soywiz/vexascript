@@ -1,0 +1,2 @@
+import { Kind as Role } from "./alias-first"
+val selected: Role = 5

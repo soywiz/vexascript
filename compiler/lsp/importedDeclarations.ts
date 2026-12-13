@@ -3211,7 +3211,7 @@ function markInvalidImportedBinding(
   localName: string
 ): void {
   const resolution = getImportedSymbolResolution(importedSymbols, localName);
-  if (resolution.type || resolution.displayType || resolution.declarationOrigin) {
+  if (resolution.type || resolution.typeAlias || resolution.displayType || resolution.declarationOrigin) {
     return;
   }
   resolution.invalid = true;
@@ -3951,6 +3951,12 @@ async function collectAllImportedDeclarationsUncached(
           )
           : undefined;
         const importedType = targetAnalysis.getTopLevelSymbolType(specifier.imported.name) ?? extensionType;
+        const typeAlias = targetAnalysis.getTopLevelTypeAlias(specifier.imported.name);
+        if (typeAlias) {
+          const resolution = getImportedSymbolResolution(importedSymbols, localName);
+          resolution.typeAlias = typeAlias;
+          delete resolution.invalid;
+        }
         if (importedType) {
           setImportedSymbolType(importedSymbols, localName, importedType);
           if (declaration) {

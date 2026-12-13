@@ -1,0 +1,4 @@
+import { defaultKind, Kind as Role } from "./model"
+
+val selected: Role = Role.File
+console.log(defaultKind(), selected)

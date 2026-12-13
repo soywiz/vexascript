@@ -192,6 +192,7 @@ type exportedDeclaration struct {
 	path          string
 	namespace     string
 	namespaceBody *syntax.Program
+	localName     bool
 	typeOnly      bool
 }
 
@@ -331,7 +332,7 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 			statement = declared.Declaration
 		}
 		if identifier := declaredIdentifier(statement, name); identifier != nil {
-			return exportedDeclaration{node: statement, location: identifier, program: program, path: path}
+			return exportedDeclaration{node: statement, location: identifier, program: program, path: path, localName: true}
 		}
 		if imported, ok := statement.(*syntax.Import); ok {
 			if imported.NamespaceImport != nil && imported.NamespaceImport.Name == name {

@@ -1076,7 +1076,10 @@ and `.txt`. Appending `?text` loads any local file as a string in JavaScript:
 import declarationSource from "./runtime.d.ts?text"
 ```
 
-Text-module imports require exactly one default binding.
+Text-module imports require exactly one default binding. An import from a local
+TypeScript file can also preserve a same-name value and type alias, including
+when the import is renamed. Their meanings depend on whether the name appears
+in a value expression or a type annotation.
 
 Transitive `node_modules` helper declarations do not create unqualified imports
 in the consuming project. If a package helper alias and a project class share a

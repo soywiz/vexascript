@@ -242,48 +242,59 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 	case *syntax.NamedArgument:
 		return r.inferenceType(argument.Value, caller)
 	case *syntax.Object:
-		if inferred := r.typeMembers[argument]; inferred.scope != nil {
-			return inferred
-		}
-		fields := make([]typeField, 0, len(argument.Properties))
-		for _, property := range argument.Properties {
-			if spread, ok := property.(*syntax.ObjectSpread); ok {
-				member := r.inferenceType(spread.Argument, caller)
-				if len(argument.Properties) == 1 {
-					if record, known := recordTypeOf(member.comparisonType()); known && record.open {
-						return member
-					}
-				}
-				if shape, known := member.record(make(map[aliasReference]bool)); known {
-					fields = append(fields, shape.fields...)
-					continue
-				}
-			}
-			field, ok := property.(*syntax.ObjectEntry)
-			if !ok || field.Computed {
-				return r.expressionType(argument, caller)
-			}
-			key := objectPropertyName(field.Key)
-			if key == "" {
-				return r.expressionType(argument, caller)
-			}
-			member := r.inferenceType(field.Value, caller)
-			if member.name == "" {
-				member = typeMember{name: "any", scope: caller}
-			}
-			if function, ok := field.Value.(*syntax.FunctionValue); field.Method && ok {
-				member.method = function
-				member.name = fieldContractMember(typeField{member: member}).label()
-			}
-			fields = append(fields, typeField{name: key, member: member})
-		}
-		return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
+		return r.inferObjectType(argument, caller, false)
 	default:
 		if member := r.expressionType(argument, caller); member.scope != nil {
 			return member
 		}
 		return typeMember{name: r.Types[argument], scope: caller}
 	}
+}
+
+func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserveLiterals bool) typeMember {
+	if inferred := r.typeMembers[argument]; !preserveLiterals && inferred.scope != nil {
+		return inferred
+	}
+	fields := make([]typeField, 0, len(argument.Properties))
+	for _, property := range argument.Properties {
+		if spread, ok := property.(*syntax.ObjectSpread); ok {
+			member := r.inferenceType(spread.Argument, caller)
+			if len(argument.Properties) == 1 {
+				if record, known := recordTypeOf(member.comparisonType()); known && record.open {
+					return member
+				}
+			}
+			if shape, known := member.record(make(map[aliasReference]bool)); known {
+				fields = append(fields, shape.fields...)
+				continue
+			}
+		}
+		field, ok := property.(*syntax.ObjectEntry)
+		if !ok || field.Computed {
+			return r.expressionType(argument, caller)
+		}
+		key := objectPropertyName(field.Key)
+		if key == "" {
+			return r.expressionType(argument, caller)
+		}
+		member := r.inferenceType(field.Value, caller)
+		if preserveLiterals {
+			if object, nested := field.Value.(*syntax.Object); nested {
+				member = r.inferObjectType(object, caller, true)
+			} else {
+				member.name = argumentLiteralName(field.Value, member.name)
+			}
+		}
+		if member.name == "" {
+			member = typeMember{name: "any", scope: caller}
+		}
+		if function, ok := field.Value.(*syntax.FunctionValue); field.Method && ok {
+			member.method = function
+			member.name = fieldContractMember(typeField{member: member}).label()
+		}
+		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
+	}
+	return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
 }
 
 func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *scope) {

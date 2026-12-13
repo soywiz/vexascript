@@ -9,6 +9,7 @@ export interface ImportedSymbolDeclarationOrigin {
 
 export interface ImportedSymbolResolution {
   type?: AnalysisType;
+  typeAlias?: AnalysisType;
   displayType?: string;
   declarationOrigin?: ImportedSymbolDeclarationOrigin;
   invalid?: boolean;
@@ -58,7 +59,7 @@ export function normalizeImportedSymbolSources(sources: ImportedSymbolSources = 
 
   for (const localName of sources.invalidImportedBindings ?? new Set<string>()) {
     const resolution = getImportedSymbolResolution(importedSymbols, localName);
-    if (!resolution.type && !resolution.displayType && !resolution.declarationOrigin) {
+    if (!resolution.type && !resolution.typeAlias && !resolution.displayType && !resolution.declarationOrigin) {
       resolution.invalid = true;
     }
   }

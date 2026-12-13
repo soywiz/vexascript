@@ -1,0 +1,2 @@
+import { Kind as Role } from "./model"
+val selected: Role = 5

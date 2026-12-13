@@ -299,6 +299,23 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 		}
 		if value, ok := found.node.(*syntax.Variable); ok {
 			result.Declaration, result.ValueDeclaration = nil, value
+			name, named := found.location.(*syntax.Identifier)
+			if !named {
+				name, named = value.Name.(*syntax.Identifier)
+			}
+			if named {
+				for _, statement := range found.program.Body {
+					if exported, ok := statement.(*syntax.Export); ok && !exported.Default {
+						statement = exported.Declaration
+					} else if !found.localName && !strings.EqualFold(filepath.Ext(found.path), ".vx") {
+						continue
+					}
+					if alias, ok := statement.(*syntax.TypeAlias); ok && alias.Name.Name == name.Name {
+						result.Declaration = alias
+						break
+					}
+				}
+			}
 		}
 		if found.namespaceBody != nil {
 			namespace := sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})

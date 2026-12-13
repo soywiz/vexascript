@@ -142,6 +142,7 @@ export class ReceiverLambdaInfo {
 }
 
 export interface CheckedAnalysis {
+  topLevelTypeAliases: ReadonlyMap<string, AnalysisType>;
   issues: AnalysisIssue[];
   identifierResolutions: IdentifierResolution[];
   jsxAttributeResolutions: JsxAttributeResolution[];
