@@ -714,6 +714,20 @@
   {"name": "module-build", "args": ["build", "modules"], "setup": ["modules"], "files": {"modules/site/main.js": "module-build.output.expected", "modules/site/index.html": "module-build.html.expected", "modules/site/static/text.txt": "modules/media/text.txt"}},
   {"name": "module-bundle", "args": ["bundle", "modules/main.vx", "--platform", "node", "--out", "bundle.mjs"], "setup": ["modules"], "files": {"bundle.mjs": "module-bundle.output.expected"}},
   {"name": "module-run", "args": ["run", "modules/main.vx"], "setup": ["modules"]},
+  {"name": "dotted-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "dotted-declarations/bundle.expected", "files": {"checked.mjs": "dotted-declarations/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "dotted-declarations/run.expected"}, "setup": [
+    {"source": "dotted-declarations/main.vx", "destination": "main.vx"},
+    {"source": "dotted-declarations/index.js", "destination": "node_modules/typed-protocol/index.js"},
+    {"source": "dotted-declarations/index.d.ts", "destination": "node_modules/typed-protocol/index.d.ts"},
+    {"source": "dotted-declarations/package.json", "destination": "node_modules/typed-protocol/package.json"},
+    {"source": "dotted-declarations/protocol.messages.d.ts", "destination": "node_modules/typed-protocol/protocol.messages.d.ts"}
+  ]},
+  {"name": "dotted-declarations-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "dotted-declarations/invalid.expected", "setup": [
+    {"source": "dotted-declarations/invalid.vx", "destination": "invalid.vx"},
+    {"source": "dotted-declarations/index.js", "destination": "node_modules/typed-protocol/index.js"},
+    {"source": "dotted-declarations/index.d.ts", "destination": "node_modules/typed-protocol/index.d.ts"},
+    {"source": "dotted-declarations/package.json", "destination": "node_modules/typed-protocol/package.json"},
+    {"source": "dotted-declarations/protocol.messages.d.ts", "destination": "node_modules/typed-protocol/protocol.messages.d.ts"}
+  ]},
   {"name": "dynamic-project-imports-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "dynamic-project-imports/bundle.expected", "files": {"checked.mjs": "dynamic-project-imports/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "dynamic-project-imports/run.expected"}, "setup": [
     {"source": "dynamic-project-imports/main.vx", "destination": "main.vx"},
     {"source": "dynamic-project-imports/model.ts", "destination": "model.ts"}
@@ -1537,6 +1551,12 @@
   {"name": "union-array-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "union-array/invalid.expected", "setup": [
     {"source": "union-array/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "literal-property-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "literal-property-guards/bundle.expected", "files": {"checked.mjs": "literal-property-guards/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "literal-property-guards/run.expected"}, "setup": [
+    {"source": "literal-property-guards/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "literal-property-guards-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "literal-property-guards/invalid.expected", "setup": [
+    {"source": "literal-property-guards/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "property-membership-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "property-membership/bundle.expected", "files": {"checked.mjs": "property-membership/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "property-membership/run.expected"}, "setup": [
     {"source": "property-membership/main.vx", "destination": "main.vx"}
   ]},
@@ -1714,11 +1734,23 @@
   {"name": "nullish-result-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "nullish-result/invalid.expected", "setup": [
     {"source": "nullish-result/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "async-return-values-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "async-return-values/bundle.expected", "files": {"checked.mjs": "async-return-values/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "async-return-values/run.expected"}, "setup": [
+    {"source": "async-return-values/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "async-return-values-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "async-return-values/invalid.expected", "setup": [
+    {"source": "async-return-values/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "promise-executor-captures-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "promise-executor-captures/bundle.expected", "files": {"checked.mjs": "promise-executor-captures/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "promise-executor-captures/run.expected"}, "setup": [
     {"source": "promise-executor-captures/main.vx", "destination": "main.vx"}
   ]},
   {"name": "promise-executor-captures-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "promise-executor-captures/invalid.expected", "setup": [
     {"source": "promise-executor-captures/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "assignment-continuation-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "assignment-continuation/bundle.expected", "files": {"checked.mjs": "assignment-continuation/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "assignment-continuation/run.expected"}, "setup": [
+    {"source": "assignment-continuation/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "assignment-continuation-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "assignment-continuation/invalid.expected", "setup": [
+    {"source": "assignment-continuation/invalid.vx", "destination": "invalid.vx"}
   ]},
   {"name": "guarded-initialization-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "guarded-initialization/bundle.expected", "files": {"checked.mjs": "guarded-initialization/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "guarded-initialization/run.expected"}, "setup": [
     {"source": "guarded-initialization/main.vx", "destination": "main.vx"}

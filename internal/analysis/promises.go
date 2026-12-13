@@ -28,8 +28,8 @@ func callableResult(result string, async, generator bool) string {
 		}
 		return "Generator<" + result + ">"
 	}
-	if async && result == awaitedType(result) {
-		return "Promise<" + result + ">"
+	if async {
+		return "Promise<" + awaitedUtilityType(result) + ">"
 	}
 	return result
 }

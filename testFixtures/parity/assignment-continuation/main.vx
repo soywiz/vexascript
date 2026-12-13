@@ -1,0 +1,14 @@
+class Packet(val name: string) {}
+fun remember(value: Packet): void {
+  console.log(value.name)
+}
+fun run(input: Packet?): void {
+  let packet: Packet? = input
+  if (!packet) {
+    packet = Packet("new")
+    remember(packet)
+  }
+  remember(packet)
+}
+run(undefined)
+run(Packet("known"))

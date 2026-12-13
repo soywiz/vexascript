@@ -1,0 +1,9 @@
+class Packet(val name: string) {}
+fun run(input: Packet?, initialize: boolean): string {
+  let packet: Packet? = input
+  if (initialize) {
+    packet = Packet("new")
+    console.log(packet.name)
+  }
+  return packet.name
+}

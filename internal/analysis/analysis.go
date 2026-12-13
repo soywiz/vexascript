@@ -599,7 +599,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		} else if call, ok := node.Expression.(*syntax.Call); ok && node.Kind == syntax.ExpressionStatement {
 			r.narrowAssertionCall(call, s)
 		} else if binary, ok := node.Expression.(*syntax.Binary); ok {
-			if binary.Operator == "??=" {
+			if binary.Operator == "=" {
+				r.narrowAfterInitialization(binary, s, typeMember{})
+			} else if binary.Operator == "??=" {
 				left := assertedNonNullType(r.Types[binary.Left])
 				r.narrowAfterInitialization(binary, s, typeMember{name: left, scope: s})
 			} else if r.Types[binary.Right] == "never" {

@@ -414,7 +414,7 @@ right-hand enum comparisons in `&&` and `||`.
 
 For `"key" in value`, narrow a union by the presence of the literal property. Keep optional properties possible in both branches.
 
-A single nullable local initialization with `if (!x) { x = fallback }` or `x ??= fallback` narrows `x` when `fallback` is non-nullish. A write to a shadowing binding does not narrow the outer binding.
+A single nullable local initialization with `if (!x) { x = fallback }` or `x ??= fallback` narrows `x` when `fallback` is non-nullish. Use the initialized type within the assigning block. Narrow after the `if` only when both paths establish a non-nullish value. A write to a shadowing binding does not narrow the outer binding.
 
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;

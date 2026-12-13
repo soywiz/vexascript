@@ -1028,10 +1028,14 @@ export class TypeChecker {
   private visitExprStatement(statement: ExprStatement, scope: Scope): void {
     this.visitExpression(statement.expression, scope);
     this.applyExpressionContinuationNarrowings(statement.expression, scope);
-    if (statement.expression instanceof AssignmentExpression && statement.expression.operator === "??=") {
+    if (statement.expression instanceof AssignmentExpression) {
       const assignment = statement.expression;
-      const left = this.expressionTypes.get(assignment.left) ?? UNKNOWN_TYPE;
-      this.narrowAfterInitialization(assignment, scope, removeNullishFromType(left));
+      if (assignment.operator === "=") {
+        this.narrowAfterInitialization(assignment, scope);
+      } else if (assignment.operator === "??=") {
+        const left = this.expressionTypes.get(assignment.left) ?? UNKNOWN_TYPE;
+        this.narrowAfterInitialization(assignment, scope, removeNullishFromType(left));
+      }
     }
     if (!(statement.expression instanceof CallExpression)) {
       return;
@@ -2663,13 +2667,13 @@ export class TypeChecker {
     if (statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn)) {
       this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
     } else {
-      const last = statement.thenBranch instanceof BlockStatement
-        ? statement.thenBranch.body.at(-1)
-        : statement.thenBranch;
-      if (last instanceof ExprStatement && last.expression instanceof AssignmentExpression &&
-        last.expression.operator === "=" && last.expression.left instanceof Identifier) {
-        const alternate = falsyNarrowings.get(last.expression.left.name) ?? falsyExpressionNarrowings.get(last.expression.left.name);
-        if (alternate) this.narrowAfterInitialization(last.expression, scope, alternate, thenScope);
+      const thenStatements = statement.thenBranch instanceof BlockStatement ? statement.thenBranch.body : [statement.thenBranch];
+      for (const child of thenStatements) {
+        if (!(child instanceof ExprStatement) || !(child.expression instanceof AssignmentExpression) ||
+          child.expression.operator !== "=" || !(child.expression.left instanceof Identifier)) continue;
+        const name = child.expression.left.name;
+        const alternate = falsyNarrowings.get(name) ?? falsyExpressionNarrowings.get(name);
+        if (alternate) this.narrowAfterInitialization(child.expression, scope, alternate, thenScope);
       }
     }
   }
@@ -2677,7 +2681,7 @@ export class TypeChecker {
   private narrowAfterInitialization(
     assignment: AssignmentExpression,
     scope: Scope,
-    alternate: AnalysisType,
+    alternate?: AnalysisType,
     assignmentScope = scope
   ): void {
     const identifier = assignment.left;
@@ -2690,10 +2694,11 @@ export class TypeChecker {
     const isKnownValue = (type: AnalysisType): boolean =>
       !isUnknownType(type) && !(type instanceof BuiltinType && type.name === "any") && !this.typeIncludesNullish(type);
     if (!declared || !this.typeIncludesNullish(declared) || !assigned || !isKnownValue(assigned) ||
-      !isKnownValue(alternate) || !this.isTypeAssignable(assigned, declared) || !this.hasSingleAssignment(identifier.name)) {
+      (alternate && !isKnownValue(alternate)) || !this.isTypeAssignable(assigned, declared) || !this.hasSingleAssignment(identifier.name)) {
       return;
     }
-    const type = this.isTypeAssignable(assigned, alternate) ? alternate : this.combineReachableTypes([alternate, assigned]);
+    const type = !alternate ? assigned : this.isTypeAssignable(assigned, alternate)
+      ? alternate : this.combineReachableTypes([alternate, assigned]);
     this.applyFlowNarrowings(scope, this.singleNarrowing(identifier.name, type), this.singleNarrowing(identifier.name, type));
   }
 
@@ -3572,7 +3577,9 @@ export class TypeChecker {
       );
       if (!narrowedType) return receivers;
       if (comparison) {
-        const stableKey = this.stableExpressionKey(narrowing.expression);
+        const strict = binary.operator === "===" || binary.operator === "!==";
+        const matched = narrowing.matchesWhenTruthy === truthy;
+        const stableKey = this.stableExpressionKey(narrowing.expression, strict && matched && !isNullishType(narrowing.checkedType));
         if (stableKey) receivers.set(stableKey, narrowedType);
         return receivers;
       }
@@ -5396,8 +5403,9 @@ export class TypeChecker {
                   : undefined
               )
             );
-            if (arrowIsAsyncLike && (!expectedFunctionType || isUnknownType(expectedFunctionType.returnType))) {
-              returnType = namedType("Promise", [returnType]);
+            if (arrow.async === true || arrowIsAsyncLike &&
+              (!expectedFunctionType || isUnknownType(expectedFunctionType.returnType))) {
+              returnType = namedType("Promise", [this.awaitedUtilityType(returnType)]);
             }
             if (
               expectedFunctionType &&
@@ -11245,7 +11253,7 @@ export class TypeChecker {
       return declaredOrExpectedReturnType;
     }
     const inferredReturnType = this.inferReturnTypeFromBlock(body);
-    return inAsync ? namedType("Promise", [inferredReturnType]) : inferredReturnType;
+    return inAsync ? namedType("Promise", [this.awaitedUtilityType(inferredReturnType)]) : inferredReturnType;
   }
 
   private inferYieldTypeFromBlock(body: BlockStatement): AnalysisType {

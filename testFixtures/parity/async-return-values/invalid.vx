@@ -1,0 +1,4 @@
+async fun load(): Promise<string> { return "ready" }
+val pick = async () => { return load() }
+fun acceptCount(count: number) {}
+acceptCount(await pick())
