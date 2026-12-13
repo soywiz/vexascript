@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type '{ value: boolean }' is not assignable to type '{ value: string | int }'",
+    "line": 3,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '{ ... }' is '{ value: boolean }' but expected '{ value: string | int }'",
+    "line": 3,
+    "column": 22
+  }
+]

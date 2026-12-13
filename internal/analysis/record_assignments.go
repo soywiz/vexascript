@@ -100,8 +100,52 @@ func (r *Result) recordValueAssignable(source, target typeMember, records map[re
 		if record, known := recordTypeOf(target); known {
 			return r.assignableToRecord(source, target, record, records)
 		}
+		if alternatives := splitTypeList(target.name, '|'); len(alternatives) > 1 {
+			for _, alternative := range alternatives {
+				if r.recordValueAssignable(source, typeMember{name: alternative, scope: target.scope}, records) {
+					return true
+				}
+			}
+			return false
+		}
+		if structural, known := closedAssignmentShape(target); known {
+			return r.assignableObjectFields(source.shape, structural, records)
+		}
 	}
 	return r.expressionAssignableGuarded(nil, source.name, target.name, source.scope, target.scope, records)
+}
+
+func closedAssignmentShape(target typeMember) (*typeShape, bool) {
+	if len(splitTypeList(target.name, '&')) > 1 {
+		return target.record(make(map[aliasReference]bool))
+	}
+	target = target.comparisonType()
+	if strings.HasPrefix(target.name, "{") {
+		return target.record(make(map[aliasReference]bool))
+	}
+	return nil, false
+}
+
+func structuralAssignmentDiagnostic(member typeMember) string {
+	shape, known := objectShape(member.name, member.scope)
+	if member.shape != nil {
+		shape, known = member.shape, true
+	}
+	if !known {
+		return optionalTypeLabel(member.resolvedName(make(map[aliasReference]bool)))
+	}
+	if len(shape.fields) == 0 {
+		return "{}"
+	}
+	fields := make([]string, 0, len(shape.fields))
+	for _, field := range shape.fields {
+		name := structuralAssignmentDiagnostic(field.member)
+		if field.optional {
+			name = optionalTypeLabel(name + " | undefined")
+		}
+		fields = append(fields, field.name+": "+name)
+	}
+	return "{ " + strings.Join(fields, ", ") + " }"
 }
 
 func (r *Result) recordDiagnosticLabels(expression syntax.Node, actual, expected string, target *scope) (string, string) {

@@ -117,7 +117,7 @@ func rewriteTypeNames(text string, replace func(string) (string, bool)) string {
 
 func tupleElements(name string) ([]string, bool) {
 	name = strings.TrimPrefix(name, "readonly ")
-	if !strings.HasPrefix(name, "[") || !strings.HasSuffix(name, "]") {
+	if !strings.HasPrefix(name, "[") || !strings.HasSuffix(name, "]") || topLevelTypeIndex(name[1:], "]") != len(name)-2 {
 		return nil, false
 	}
 	inner := name[1 : len(name)-1]
@@ -133,18 +133,60 @@ func tupleElements(name string) ([]string, bool) {
 	return elements, true
 }
 
+func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, expected string, origin *scope) {
+	expression := declaration.Initializer
+	target := typeMember{name: declaration.TypeAnnotation.Name, scope: origin}
+	if member := r.typeMembers[expression]; member.shape != nil {
+		if shape, known := closedAssignmentShape(target); known {
+			if !r.assignableObjectFields(member.shape, shape, nil) {
+				if len(splitTypeList(target.name, '&')) > 1 {
+					expected = target.name
+				} else {
+					expected = structuralAssignmentDiagnostic(target.comparisonType())
+				}
+				r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(member), expected)
+			}
+			return
+		}
+	}
+	target = target.comparisonType()
+	if !r.expressionAssignable(expression, actual, expected) && !r.annotatedAssignable(expression, actual, origin, target) {
+		actual, expected = r.recordDiagnosticLabels(expression, actual, expected, target.scope)
+		r.assignmentMismatch(declaration, actual, expected)
+	}
+}
+
 func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expected string) {
 	if expression, ok := declaration.Initializer.(*syntax.Array); ok {
-		if _, tuple := tupleElements(expected); tuple {
-			elements := make([]string, len(expression.Elements))
-			for i, element := range expression.Elements {
-				elements[i] = r.Types[element]
-			}
-			inferred = "[" + strings.Join(elements, ", ") + "]"
+		if checksTupleElements(expected) {
+			inferred = r.tupleLiteralLabel(expression)
 		}
 	}
 	r.addIssue(declaration.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, expected)
 	r.nestedTypeMismatch(declaration.Initializer, inferred, expected)
+}
+
+func (r *Result) tupleLiteralLabel(array *syntax.Array) string {
+	elements := make([]string, len(array.Elements))
+	for i, element := range array.Elements {
+		if nested, ok := element.(*syntax.Array); ok {
+			elements[i] = r.tupleLiteralLabel(nested)
+		} else {
+			elements[i] = r.Types[element]
+		}
+	}
+	return "[" + strings.Join(elements, ", ") + "]"
+}
+
+func checksTupleElements(target string) bool {
+	if _, tuple := tupleElements(target); tuple {
+		return true
+	}
+	element, _, array := arrayType(target)
+	if array {
+		return checksTupleElements(element)
+	}
+	return false
 }
 
 func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected string) {
@@ -191,6 +233,9 @@ func (r *Result) expressionAssignableIn(expression syntax.Node, from, to string,
 }
 
 func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to string, source, target *scope, records map[recordComparison]bool) bool {
+	if array, literal := expression.(*syntax.Array); literal && checksTupleElements(to) {
+		return r.arrayLiteralAssignable(array, to, source, target, records)
+	}
 	if from == to || from == "never" {
 		return true
 	}
@@ -306,22 +351,26 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		return string(quoted) == to
 	}
 	if array, ok := expression.(*syntax.Array); ok {
-		expected, tuple := tupleElements(to)
-		elementType, _, homogeneous := r.assignmentArrayType(to, target, true)
-		if !homogeneous && (!tuple || len(array.Elements) != len(expected)) {
-			return false
-		}
-		for i, element := range array.Elements {
-			if !homogeneous {
-				elementType = expected[i]
-			}
-			if !r.expressionAssignableGuarded(element, r.Types[element], elementType, source, target, records) {
-				return false
-			}
-		}
-		return true
+		return r.arrayLiteralAssignable(array, to, source, target, records)
 	}
 	return false
+}
+
+func (r *Result) arrayLiteralAssignable(array *syntax.Array, expected string, source, target *scope, records map[recordComparison]bool) bool {
+	elements, tuple := tupleElements(expected)
+	elementType, _, homogeneous := r.assignmentArrayType(expected, target, true)
+	if !homogeneous && (!tuple || len(array.Elements) != len(elements)) {
+		return false
+	}
+	for i, element := range array.Elements {
+		if !homogeneous {
+			elementType = elements[i]
+		}
+		if !r.expressionAssignableGuarded(element, r.Types[element], elementType, source, target, records) {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *Result) assignmentArrayType(name string, origin *scope, target bool) (string, bool, bool) {

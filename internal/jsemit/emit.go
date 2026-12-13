@@ -12,31 +12,32 @@ import (
 )
 
 type emitter struct {
-	analysis               *analysis.Result
-	chainReceiver          syntax.Node
-	chainReplacement       string
-	bundled                bool
-	compactEnumWrapper     bool
-	reemitStaticDependency bool
-	types                  map[syntax.Node]string
-	generated              *int
-	options                Options
-	constructors           map[*syntax.Call]bool
-	autoAwaited            map[syntax.Node]bool
-	receiverNames          map[*syntax.Identifier]string
-	enumReferences         map[*syntax.Identifier]string
-	enums                  map[string]*syntax.Enum
-	bindings               map[*syntax.Identifier]*analysis.Binding
-	delegates              map[*syntax.Variable]analysis.DelegateKind
-	extensionReferences    map[*syntax.Identifier]string
-	operators              map[*syntax.Binary]analysis.OperatorCall
-	getters                map[*syntax.Member]string
-	extensionCalls         map[*syntax.Call]analysis.ExtensionCall
-	importedExtensions     map[string][]analysis.Extension
-	receiverParameters     map[*syntax.Arrow][]string
-	receiverLabels         map[*syntax.ReceiverLabel]string
-	control                *controlEmission
-	controlValues          map[syntax.Node]controlValue
+	analysis                *analysis.Result
+	chainReceiver           syntax.Node
+	chainReplacement        string
+	bundled                 bool
+	compactEnumWrapper      bool
+	reemitStaticDependency  bool
+	types                   map[syntax.Node]string
+	generated               *int
+	optionalAssignmentTemps *[]string
+	options                 Options
+	constructors            map[*syntax.Call]bool
+	autoAwaited             map[syntax.Node]bool
+	receiverNames           map[*syntax.Identifier]string
+	enumReferences          map[*syntax.Identifier]string
+	enums                   map[string]*syntax.Enum
+	bindings                map[*syntax.Identifier]*analysis.Binding
+	delegates               map[*syntax.Variable]analysis.DelegateKind
+	extensionReferences     map[*syntax.Identifier]string
+	operators               map[*syntax.Binary]analysis.OperatorCall
+	getters                 map[*syntax.Member]string
+	extensionCalls          map[*syntax.Call]analysis.ExtensionCall
+	importedExtensions      map[string][]analysis.Extension
+	receiverParameters      map[*syntax.Arrow][]string
+	receiverLabels          map[*syntax.ReceiverLabel]string
+	control                 *controlEmission
+	controlValues           map[syntax.Node]controlValue
 }
 
 func newEmitter(result *analysis.Result, options Options) emitter {
@@ -77,7 +78,7 @@ type Options struct {
 }
 
 func Emit(program *syntax.Program, result *analysis.Result, options Options) Output {
-	e := newEmitter(result, options)
+	e := newEmitter(result, options).withOptionalAssignmentScope()
 	e.prepareControlFlow(program)
 	var segments []string
 	var lines []int
@@ -95,6 +96,10 @@ func Emit(program *syntax.Program, result *analysis.Result, options Options) Out
 		for line := range 1 + strings.Count(code, "\n") {
 			lines = append(lines, min(source.Start.Line+line, source.End.Line))
 		}
+	}
+	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
+		segments = append([]string{declaration}, segments...)
+		lines = append([]int{0}, lines...)
 	}
 	return Output{strings.Join(segments, "\n"), lines}
 }
@@ -216,7 +221,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			if function.Async || function.Sync {
 				key = "async " + key
 			}
-			return key + "(" + e.parameters(function.Parameters) + ") " + e.statement(function.Body)
+			return key + "(" + e.parameters(function.Parameters) + ") " + e.scopedBlock(function.Body)
 		}
 		return key + ": " + e.expression(n.Value, 0)
 	case *syntax.FunctionValue:
@@ -230,7 +235,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if n.Name != nil {
 			prefix += " " + n.Name.Name
 		}
-		return prefix + "(" + e.parameters(n.Parameters) + ") " + e.statement(n.Body)
+		return prefix + "(" + e.parameters(n.Parameters) + ") " + e.scopedBlock(n.Body)
 	case *syntax.ObjectSpread:
 		return "..." + e.expression(n.Argument, 0)
 	case *syntax.Assertion:
@@ -299,13 +304,20 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 				return wrap(text+body, 1, parent)
 			}
 		}
-		switch body := n.Body.(type) {
-		case *syntax.Block:
-			text += e.statement(body)
-		case *syntax.Object:
-			text += "(" + e.expression(body, 0) + ")"
-		default:
-			text += e.expression(body, 0)
+		if body, block := n.Body.(*syntax.Block); block {
+			text += e.scopedBlock(body)
+		} else {
+			bodyEmitter := e.withOptionalAssignmentScope()
+			if parameters != "" {
+				bodyEmitter = bodyEmitter.withGeneratedSymbolScope()
+			}
+			bodyText := bodyEmitter.expression(n.Body, 0)
+			if declaration := bodyEmitter.optionalAssignmentDeclaration(); declaration != "" {
+				bodyText = controlBlock([]string{declaration, "return " + bodyText + ";"})
+			} else if _, object := n.Body.(*syntax.Object); object {
+				bodyText = "(" + bodyText + ")"
+			}
+			text += bodyText
 		}
 		return wrap(text, 1, parent)
 	case *syntax.Range:
@@ -453,19 +465,11 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 			leftPrecedence = 15
 		}
 	}
+	if member, ok := node.Left.(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression && optionalChain(member) {
+		return e.optionalAssignment(member, node.Right, operator)
+	}
 	left := e.expression(node.Left, leftPrecedence)
 	right := e.expression(node.Right, rightPrecedence)
-	if member, ok := node.Left.(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression && optionalChain(member) {
-		name := fmt.Sprintf("$$temp_%d", *e.generated)
-		*e.generated++
-		target := name + "." + e.expression(member.Property, 0)
-		if member.Computed {
-			target = name + "[" + e.expression(member.Property, 0) + "]"
-		}
-		receiver := e.expression(member.Object, 0)
-		return "(() => { const " + name + " = " + receiver + "; return " + name +
-			" != null ? " + target + " " + operator + " " + right + " : undefined; })()"
-	}
 	if node.Kind == syntax.AssignmentExpression {
 		if delegate, ok := e.variableDelegate(node.Left); ok {
 			if operator != "=" {
@@ -590,7 +594,7 @@ func (e emitter) statement(node syntax.Node) string {
 		if n.Generator {
 			keyword += "*"
 		}
-		return prefix + keyword + " " + e.functionName(n) + "(" + parameters + ") " + e.statement(n.Body)
+		return prefix + keyword + " " + e.functionName(n) + "(" + parameters + ") " + e.scopedBlock(n.Body)
 	case *syntax.Export:
 		return e.exportCode(n)
 	case *syntax.Block:
@@ -696,11 +700,11 @@ func (e emitter) extensionProperty(property *syntax.Variable) string {
 	}
 	var statements []string
 	if getter != nil {
-		statements = append(statements, "const "+property.GetterRuntimeName()+" = ($this) => "+e.block(getter.Body.Body)+";")
+		statements = append(statements, "const "+property.GetterRuntimeName()+" = ($this) => "+e.scopedBlock(getter.Body)+";")
 	}
 	if setter != nil {
 		statements = append(statements, "const "+property.SetterRuntimeName()+" = ($this, "+e.parameters(setter.Parameters)+") => "+
-			e.block(setter.Body.Body)+";")
+			e.scopedBlock(setter.Body)+";")
 	}
 	return strings.Join(statements, "\n")
 }

@@ -2633,7 +2633,10 @@ function reserveOptionalAssignmentTemp(): string | null {
   if (!scope) {
     return null;
   }
-  const symbol = nextGeneratedSymbol("$$temp");
+  let symbol = nextGeneratedSymbol("$$temp");
+  while (scope.includes(symbol)) {
+    symbol = nextGeneratedSymbol("$$temp");
+  }
   scope.push(symbol);
   return symbol;
 }

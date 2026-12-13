@@ -2209,16 +2209,8 @@ let bad = "Ada" satisfies number
     );
   });
 
-  it("checks contextual function-expression and arrow-function returns", () => {
-    const source = dedent`
-      let arrow: (flag: boolean) => int = (flag) => {
-        if (flag) return 1i
-      }
-      let expression: () => string = function(): string {
-        return 1i
-      }
-      let concise: () => int = () => "bad"
-    `;
+  it("checks contextual function-expression and arrow-function returns", async () => {
+    const source = await readSemanticFixtureSource("checks-contextual-function-expression-and-arrow-function-returns");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const issues = analysis.getIssues();
@@ -2311,11 +2303,7 @@ let bad = "Ada" satisfies number
       "Invalid assignment target: left side must be an identifier or member access"
     );
 
-    const optionalSource = dedent`
-      let a: { b?: { c: int } } = { b: { c: 1 } }
-      a?.b?.c = 20
-      let updated: int? = a?.b?.c = 30
-    `;
+    const optionalSource = await readSemanticFixtureSource("validates-assignment-targets-as-l-values");
     const optionalAst = parseFile(tokenizeReader(optionalSource));
     const optionalMessages = new Analysis(optionalAst).getIssues().map((issue) => issue.message);
     expect(optionalMessages).not.toContain(
@@ -2627,18 +2615,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Type '[int, string]' is not assignable to type '[string, int]'");
   });
 
-  it("supports arrays whose element type is a tuple", () => {
-    const source = dedent`
-      class Animation {}
-      let frames: [int, number, Animation][] = [[1i, 0.5, Animation()]]
-      let broken: [int, string][] = [1i, "hello"]
-      var demo1: [string, int][] = ["hello", 20i]
-      var demo2: [string, int][] = [["hello", 20i]]
-      const [frame, weight, animation] = frames[0i]
-      fun demo() {
-        return animation
-      }
-    `;
+  it("supports arrays whose element type is a tuple", async () => {
+    const source = await readSemanticFixtureSource("supports-arrays-whose-element-type-is-a-tuple");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2656,21 +2634,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("animation")?.valueType).toBe("Animation");
   });
 
-  it("checks union, intersection, literal, and tuple type annotations", () => {
-    const source = dedent`
-      interface Named { name: string }
-      interface Aged { age: int }
-      let person: Named & Aged = { name: "Ada", age: 1i }
-      let incomplete: Named & Aged = { name: "Ada" }
-      let maybe: string | int = 1i
-      maybe = "ok"
-      maybe = false
-      let status: "ready" | "done" = "ready"
-      status = "bad"
-      let pair: [string, int] = ["age", 1i]
-      pair = [2i, "wrong"]
-      
-`;
+  it("checks union, intersection, literal, and tuple type annotations", async () => {
+    const source = await readSemanticFixtureSource("checks-union-intersection-literal-and-tuple-type-annotations");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2684,13 +2649,8 @@ let bad = "Ada" satisfies number
   });
 
 
-  it("keeps nested unions inside object type annotations", () => {
-    const source = dedent`
-      type Result = { value: string | int }
-      let numeric: Result = { value: 1i }
-      let textual: Result = { value: "ok" }
-      let invalid: Result = { value: true }
-    `;
+  it("keeps nested unions inside object type annotations", async () => {
+    const source = await readSemanticFixtureSource("keeps-nested-unions-inside-object-type-annotations");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -2701,13 +2661,8 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("checks function and object type literal annotations", () => {
-    const source = dedent`
-      let mapper: (value: int) => string = (value: int) => "ok"
-      let badMapper: (value: int) => string = (value: int) => value
-      let point: { x: int; label?: string } = { x: 1i }
-      let badPoint: { x: int; label: string } = { x: 1i, label: 2i }
-    `;
+  it("checks function and object type literal annotations", async () => {
+    const source = await readSemanticFixtureSource("checks-function-and-object-type-literal-annotations");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

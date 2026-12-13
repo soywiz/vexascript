@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Type '[int, string]' is not assignable to type '[int, string][]'",
+    "line": 2,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '[ ... ]' is '[int, string]' but expected '[int, string][]'",
+    "line": 2,
+    "column": 30
+  },
+  {
+    "message": "Type '[string, int]' is not assignable to type '[string, int][]'",
+    "line": 3,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '[ ... ]' is '[string, int]' but expected '[string, int][]'",
+    "line": 3,
+    "column": 29
+  }
+]

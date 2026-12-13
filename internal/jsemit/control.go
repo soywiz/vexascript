@@ -7,6 +7,7 @@ import (
 )
 
 func (e emitter) block(nodes []syntax.Node) string {
+	e = e.withGeneratedSymbolScope()
 	body := make([]string, 0, len(nodes))
 	for i, child := range nodes {
 		if deferred, ok := child.(*syntax.Expression); ok && deferred.Kind == syntax.DeferStatement {

@@ -1,0 +1,31 @@
+interface Named { name: string }
+interface Aged { age: int }
+type Result = { value: string | int }
+val person: Named & Aged = { name: "Ada", age: 36i }
+val payload: Result = { value: 1i }
+let pair: [string, int] = ["first", 1i]
+pair = ["second", 2i]
+val frames: [string, int][] = [pair, ["third", 3i]]
+let holder: { inner?: { age: int } } = { inner: { age: 0i } }
+val updated: int? = holder?.inner?.age = 4i
+val callback: (age: int) => int = (age) => age
+console.log(person.name, payload.value, frames[0][1], updated, callback(5i))
+fun write(age: int) {
+  if (age > 0) {
+    holder?.inner?.age = age
+  }
+  return holder?.inner?.age
+}
+val update = (age: int) => holder?.inner?.age = age
+class Writer {
+  constructor() {
+    holder?.inner?.age = 6i
+  }
+  fun run() {
+    return holder?.inner?.age = 7i
+  }
+}
+console.log(write(5i), Writer().run(), update(8i), holder?.inner?.age)
+if (true) { holder?.inner?.age = 9i }
+if (true) { holder?.inner?.age = 10i }
+console.log(holder?.inner?.age)

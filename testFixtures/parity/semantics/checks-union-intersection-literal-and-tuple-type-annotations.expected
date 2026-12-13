@@ -1,0 +1,42 @@
+[
+  {
+    "message": "Type '{ name: string }' is not assignable to type 'Named & Aged'",
+    "line": 3,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '{ ... }' is '{ name: string }' but expected 'Named & Aged'",
+    "line": 3,
+    "column": 31
+  },
+  {
+    "message": "Type 'boolean' is not assignable to type 'string | int'",
+    "line": 6,
+    "column": 8
+  },
+  {
+    "message": "Nested type mismatch: expression 'false' is 'boolean' but expected 'string | int'",
+    "line": 6,
+    "column": 8
+  },
+  {
+    "message": "Type 'string' is not assignable to type '\"ready\" | \"done\"'",
+    "line": 8,
+    "column": 9
+  },
+  {
+    "message": "Nested type mismatch: expression 'bad' is 'string' but expected '\"ready\" | \"done\"'",
+    "line": 8,
+    "column": 9
+  },
+  {
+    "message": "Type '[int, string]' is not assignable to type '[string, int]'",
+    "line": 10,
+    "column": 7
+  },
+  {
+    "message": "Nested type mismatch: expression '[ ... ]' is '[int, string]' but expected '[string, int]'",
+    "line": 10,
+    "column": 7
+  }
+]

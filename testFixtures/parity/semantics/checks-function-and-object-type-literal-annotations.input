@@ -1,0 +1,4 @@
+let mapper: (value: int) => string = (value: int) => "ok"
+let badMapper: (value: int) => string = (value: int) => value
+let point: { x: int; label?: string } = { x: 1i }
+let badPoint: { x: int; label: string } = { x: 1i, label: 2i }

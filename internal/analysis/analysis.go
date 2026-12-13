@@ -436,7 +436,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				initializing = append(initializing, binding)
 			}
 		}
-		inferred := r.expression(node.Initializer, s)
+		inferred := r.variableInitializer(node.Initializer, node.TypeAnnotation, s)
 		for _, binding := range initializing {
 			delete(r.initializing, binding)
 		}
@@ -447,12 +447,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if contextual := r.contextualClassInstance(node.Initializer, chosen, s); contextual != "" {
 			inferred = contextual
 		}
-		if !r.skipTypeChecks && !unknownType && node.TypeAnnotation != nil && node.Initializer != nil && !r.expressionAssignable(node.Initializer, inferred, chosen) {
-			target := (typeMember{name: node.TypeAnnotation.Name, scope: s}).comparisonType()
-			if !r.annotatedAssignable(node.Initializer, inferred, s, target) {
-				inferred, chosen := r.recordDiagnosticLabels(node.Initializer, inferred, chosen, target.scope)
-				r.assignmentMismatch(node, inferred, chosen)
-			}
+		if !r.skipTypeChecks && !unknownType && node.TypeAnnotation != nil && node.Initializer != nil {
+			r.checkVariableInitializer(node, inferred, chosen, s)
 		}
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 		if name, ok := node.Name.(*syntax.Identifier); ok {
@@ -801,26 +797,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
 	case *syntax.FunctionValue:
-		local := r.parameterScope(node.Parameters, s, false, nil, node.ReturnType)
-		if node.Name != nil {
-			r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))
-		}
-		local.names["this"] = &Binding{Type: "any"}
-		local.synchronous = node.Sync
-		local.control.async = node.Async || node.Sync
-		local.control.generator = node.Generator
-		r.trackScope(node.Body, local)
-		r.statements(node.Body.Body, local)
+		r.functionValueBody(node, s, callableContext{})
 	case *syntax.Arrow:
-		local := r.parameterScope(node.Parameters, s, false, nil, nil)
-		local.synchronous = node.Sync
-		local.control.async = node.Async || node.Sync
-		r.trackScope(node.Body, local)
-		if body, ok := node.Body.(*syntax.Block); ok {
-			r.statements(body.Body, local)
-		} else {
-			r.expression(node.Body, local)
-		}
+		r.arrowBody(node, s, callableContext{})
 	case *syntax.Binary:
 		if r.scopedBindings != nil {
 			switch node.Operator {
@@ -871,6 +850,9 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			}
 		} else {
 			valueType = binaryType(node, left, right)
+			if assignment && node.Operator == "=" && optionalReceiver(node.Left) && nullishUnion(left) {
+				valueType = optionalTypeLabel(joinedTypeUnion([]string{right, "undefined"}))
+			}
 			if r.checkArithmetic(node, left, right) {
 				valueType = "unknown"
 			}
@@ -1010,7 +992,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 					}
 					r.typeMembers[node] = typeMember{name: valueType, scope: origin}
 				}
-			} else if member, found := r.expressionMember(node.Object, name.Name, s); found {
+			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
@@ -1022,6 +1004,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 				valueType = enumType
 			} else {
 				r.checkMissingMember(node, name, of, s)
+			}
+		}
+		if optionalReceiver(node) && nullishUnion(of) && valueType != "any" && valueType != "unknown" {
+			valueType = joinedTypeUnion([]string{valueType, "undefined"})
+			if member := r.typeMembers[node]; member.scope != nil {
+				member.name = joinedTypeUnion([]string{member.name, "undefined"})
+				r.typeMembers[node] = member
 			}
 		}
 		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" {

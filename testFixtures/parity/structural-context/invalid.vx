@@ -1,0 +1,14 @@
+interface Named { name: string }
+interface Aged { age: int }
+type Result = { value: string | int }
+val incomplete: Named & Aged = { name: "Ada" }
+val payload: Result = { value: false }
+let pair: [string, int] = ["first", 1i]
+pair = [2i, "second"]
+val frames: [string, int][] = ["third", 3i]
+let holder: { inner?: { age: int } } = { inner: { age: 0 } }
+val updated: int? = holder?.inner?.age = 4
+val callback: (flag: boolean) => int = (flag) => {
+  if (flag) return 5i
+}
+val concise: () => int = () => "wrong"

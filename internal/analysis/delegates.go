@@ -130,7 +130,7 @@ func (r *Result) delegateValueType(expression syntax.Node, scope *scope) string 
 		}
 		return member.Type
 	}
-	if member, found := r.expressionMember(expression, "value", scope); found {
+	if member, found := r.expressionMember(expression, "value", scope, false); found {
 		return member.resolvedName(make(map[aliasReference]bool))
 	}
 	switch primitiveType(valueType) {

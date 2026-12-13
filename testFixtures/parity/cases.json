@@ -418,6 +418,15 @@
   {"name": "template-types-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "template-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "structural-context-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "structural-context/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "structural-context-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "structural-context-bundle.run.expected"}},
+  {"name": "structural-context-build", "args": ["build", "valid.vx", "--out", "single.js"], "setup": [
+    {"source": "structural-context/valid.vx", "destination": "valid.vx"}
+  ], "files": {"single.js": "structural-context-build.js.expected", "single.js.map": "structural-context-build.js.map.expected"}, "timing": true},
+  {"name": "structural-context-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "structural-context/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "structural-assignments-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "structural-assignments/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "structural-assignments-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "structural-assignments-bundle.run.expected"}},

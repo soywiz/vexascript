@@ -1,6 +1,7 @@
 package jsemit
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -189,7 +190,7 @@ func (e emitter) method(node *syntax.Method, init []string) string {
 	}
 	start := prefix + name + "(" + e.parameters(node.Parameters) + ") "
 	if node.Name.Name != "constructor" {
-		return start + e.statement(node.Body)
+		return start + e.scopedBlock(node.Body)
 	}
 	lines := make([]string, 0, len(node.Parameters)+len(node.Body.Body))
 	for _, param := range node.Parameters {
@@ -200,13 +201,21 @@ func (e emitter) method(node *syntax.Method, init []string) string {
 		}
 	}
 	lines = append(lines, init...)
+	bodyEmitter := e.withOptionalAssignmentScope()
 	for i, child := range node.Body.Body {
-		code := e.statement(child)
+		code := bodyEmitter.statement(child)
 		if i == 0 && len(lines) > 0 && strings.HasPrefix(code, "super(") {
 			lines = append([]string{code}, lines...)
 		} else {
 			lines = append(lines, code)
 		}
+	}
+	if declaration := bodyEmitter.optionalAssignmentDeclaration(); declaration != "" {
+		insert := 0
+		if len(lines) > 0 && strings.HasPrefix(lines[0], "super(") {
+			insert = 1
+		}
+		lines = slices.Insert(lines, insert, declaration)
 	}
 	if len(lines) == 0 {
 		return start + "{}"

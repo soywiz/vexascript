@@ -1,0 +1,116 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "valid.vx";
+  const __dirname = ".";
+  let $$temp_0, $$temp_2, $$temp_3;
+  const person = {name: "Ada", age: 36};
+  const payload = {value: 1};
+  let pair = ["first", 1];
+  pair = ["second", 2];
+  const frames = [pair, ["third", 3]];
+  let holder = {inner: {age: 0}};
+  const updated = ($$temp_0 = holder?.inner, $$temp_0 != null ? $$temp_0.age = 4 : undefined);
+  const callback = (age) => age;
+  console.log(person.name, payload.value, frames[0][1], updated, callback(5));
+  function write(age) {
+  let $$temp_1;
+  if (age > 0) {
+  ($$temp_1 = holder?.inner, $$temp_1 != null ? $$temp_1.age = age : undefined);
+  }
+  return holder?.inner?.age;
+  }
+  const update = (age) => {
+  let $$temp_1;
+  return ($$temp_1 = holder?.inner, $$temp_1 != null ? $$temp_1.age = age : undefined);
+  };
+  class Writer {
+  constructor() {
+  let $$temp_1;
+  ($$temp_1 = holder?.inner, $$temp_1 != null ? $$temp_1.age = 6 : undefined);
+  }
+  run() {
+  let $$temp_2;
+  return ($$temp_2 = holder?.inner, $$temp_2 != null ? $$temp_2.age = 7 : undefined);
+  }
+  }
+  console.log(write(5), new Writer().run(), update(8), holder?.inner?.age);
+  if (true) {
+  ($$temp_2 = holder?.inner, $$temp_2 != null ? $$temp_2.age = 9 : undefined);
+  }
+  if (true) {
+  ($$temp_3 = holder?.inner, $$temp_3 != null ? $$temp_3.age = 10 : undefined);
+  }
+  console.log(holder?.inner?.age);
+  exports.person = person;
+  exports.payload = payload;
+  exports.pair = pair;
+  exports.frames = frames;
+  exports.holder = holder;
+  exports.updated = updated;
+  exports.callback = callback;
+  exports.write = write;
+  exports.update = update;
+  exports.Writer = Writer;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_person = __vexaEntry["person"];
+const __vexa_export_payload = __vexaEntry["payload"];
+const __vexa_export_pair = __vexaEntry["pair"];
+const __vexa_export_frames = __vexaEntry["frames"];
+const __vexa_export_holder = __vexaEntry["holder"];
+const __vexa_export_updated = __vexaEntry["updated"];
+const __vexa_export_callback = __vexaEntry["callback"];
+const __vexa_export_write = __vexaEntry["write"];
+const __vexa_export_update = __vexaEntry["update"];
+const __vexa_export_Writer = __vexaEntry["Writer"];
+export { __vexa_export_person as person, __vexa_export_payload as payload, __vexa_export_pair as pair, __vexa_export_frames as frames, __vexa_export_holder as holder, __vexa_export_updated as updated, __vexa_export_callback as callback, __vexa_export_write as write, __vexa_export_update as update, __vexa_export_Writer as Writer };

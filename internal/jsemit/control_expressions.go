@@ -57,7 +57,12 @@ func (e *emitter) prepareControlFlow(program *syntax.Program) {
 	for index := len(program.Body) - 1; index >= 0; index-- {
 		syntax.Walk(program.Body[index], func(node syntax.Node) {
 			if arrow, ok := node.(*syntax.Arrow); ok && containsControlValue(arrow.Body) {
-				e.control.arrowBodies[arrow] = controlBlock(e.controlValue(arrow.Body, returning))
+				bodyEmitter := e.withOptionalAssignmentScope()
+				body := bodyEmitter.controlValue(arrow.Body, returning)
+				if declaration := bodyEmitter.optionalAssignmentDeclaration(); declaration != "" {
+					body = append([]string{declaration}, body...)
+				}
+				e.control.arrowBodies[arrow] = controlBlock(body)
 			}
 		})
 	}

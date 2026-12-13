@@ -1,0 +1,9 @@
+class Animation {}
+let frames: [int, number, Animation][] = [[1i, 0.5, Animation()]]
+let broken: [int, string][] = [1i, "hello"]
+var demo1: [string, int][] = ["hello", 20i]
+var demo2: [string, int][] = [["hello", 20i]]
+const [frame, weight, animation] = frames[0i]
+fun demo() {
+  return animation
+}

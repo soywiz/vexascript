@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'int' is not assignable to return type 'string'",
+    "line": 1,
+    "column": 56
+  },
+  {
+    "message": "Type '{ x: int, label: int }' is not assignable to type '{ x: int, label: string }'",
+    "line": 3,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '{ ... }' is '{ x: int, label: int }' but expected '{ x: int, label: string }'",
+    "line": 3,
+    "column": 42
+  }
+]

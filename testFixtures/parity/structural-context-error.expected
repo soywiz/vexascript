@@ -1,0 +1,49 @@
+@WORK@/invalid.vx:4:5 - error MYL2002: Type '{ name: string }' is not assignable to type 'Named & Aged'
+4 val incomplete: Named & Aged = { name: "Ada" }
+      ~~~~~~~~~~
+@WORK@/invalid.vx:4:32 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ name: string }' but expected 'Named & Aged'
+4 val incomplete: Named & Aged = { name: "Ada" }
+                                 ~
+@WORK@/invalid.vx:5:5 - error MYL2002: Type '{ value: boolean }' is not assignable to type '{ value: string | int }'
+5 val payload: Result = { value: false }
+      ~~~~~~~
+@WORK@/invalid.vx:5:23 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ value: boolean }' but expected '{ value: string | int }'
+5 val payload: Result = { value: false }
+                        ~
+@WORK@/invalid.vx:7:8 - error MYL2002: Type '[int, string]' is not assignable to type '[string, int]'
+7 pair = [2i, "second"]
+         ~
+@WORK@/invalid.vx:7:8 - error MYL2000: Nested type mismatch: expression '[ ... ]' is '[int, string]' but expected '[string, int]'
+7 pair = [2i, "second"]
+         ~
+@WORK@/invalid.vx:8:5 - error MYL2002: Type '[string, int]' is not assignable to type '[string, int][]'
+8 val frames: [string, int][] = ["third", 3i]
+      ~~~~~~
+@WORK@/invalid.vx:8:31 - error MYL2000: Nested type mismatch: expression '[ ... ]' is '[string, int]' but expected '[string, int][]'
+8 val frames: [string, int][] = ["third", 3i]
+                                ~
+@WORK@/invalid.vx:9:5 - error MYL2002: Type '{ inner: { age: number } }' is not assignable to type '{ inner: { age: int }? }'
+9 let holder: { inner?: { age: int } } = { inner: { age: 0 } }
+      ~~~~~~
+@WORK@/invalid.vx:9:40 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ inner: { age: number } }' but expected '{ inner: { age: int }? }'
+9 let holder: { inner?: { age: int } } = { inner: { age: 0 } }
+                                         ~
+@WORK@/invalid.vx:10:42 - error MYL2002: Type 'number' is not assignable to type 'int?'
+10 val updated: int? = holder?.inner?.age = 4
+                                            ~
+@WORK@/invalid.vx:10:42 - error MYL2000: Nested type mismatch: expression '4' is 'number' but expected 'int?'
+10 val updated: int? = holder?.inner?.age = 4
+                                            ~
+@WORK@/invalid.vx:10:5 - error MYL2002: Type 'number?' is not assignable to type 'int?'
+10 val updated: int? = holder?.inner?.age = 4
+       ~~~~~~~
+@WORK@/invalid.vx:10:21 - error MYL2000: Nested type mismatch: expression 'holder ... 4' is 'number?' but expected 'int?'
+10 val updated: int? = holder?.inner?.age = 4
+                       ~~~~~~
+@WORK@/invalid.vx:11:40 - error MYL2013: Not all code paths return a value
+11 val callback: (flag: boolean) => int = (flag) => {
+                                          ~
+@WORK@/invalid.vx:14:32 - error MYL2015: Type 'string' is not assignable to return type 'int'
+14 val concise: () => int = () => "wrong"
+                                  ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

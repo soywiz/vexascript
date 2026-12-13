@@ -69,17 +69,21 @@ func (r *Result) checkReturn(statement *syntax.Expression, actual string, contra
 	if contract.promise != nil {
 		contract.promise.observe(actual)
 	}
+	r.checkReturnValue(statement, statement.Expression, actual, contract)
+}
+
+func (r *Result) checkReturnValue(location, expression syntax.Node, actual string, contract returnContract) {
 	if contract.value == "" {
 		return
 	}
-	if statement.Expression == nil {
+	if expression == nil {
 		if contract.required() {
-			r.addIssue(statement, "MYL2014", "A function whose declared return type is neither 'undefined' nor 'void' must return a value")
+			r.addIssue(location, "MYL2014", "A function whose declared return type is neither 'undefined' nor 'void' must return a value")
 		}
 		return
 	}
 	if actual == "never" || actual == "unknown" || assignable(actual, contract.declared) ||
-		r.expressionAssignable(statement.Expression, actual, contract.value) ||
+		r.expressionAssignable(expression, actual, contract.value) ||
 		contract.async && assignable(awaitedType(actual), contract.value) {
 		return
 	}
@@ -89,7 +93,7 @@ func (r *Result) checkReturn(statement *syntax.Expression, actual string, contra
 			return
 		}
 	}
-	r.addIssue(statement, "MYL2015", "Type '%s' is not assignable to return type '%s'", actual, contract.declared)
+	r.addIssue(location, "MYL2015", "Type '%s' is not assignable to return type '%s'", actual, contract.declared)
 }
 
 func statementsExit(nodes []syntax.Node, followedByExit bool) bool {

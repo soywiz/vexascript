@@ -94,10 +94,13 @@ func (member typeMember) resolvedName(seen map[aliasReference]bool) string {
 	return member.scope.resolveAlias(member.name, seen)
 }
 
-func (r *Result) expressionMember(source syntax.Node, property string, s *scope) (typeMember, bool) {
+func (r *Result) expressionMember(source syntax.Node, property string, s *scope, optional bool) (typeMember, bool) {
 	member := r.expressionType(source, s)
 	if member.scope == nil {
 		return typeMember{}, false
+	}
+	if optional {
+		member.name = assertedNonNullType(member.name)
 	}
 	return member.at(strconv.Quote(property), make(map[aliasReference]bool))
 }

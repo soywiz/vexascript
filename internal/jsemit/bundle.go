@@ -139,7 +139,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	if !module.Static && (extension == ".ts" || extension == ".tsx") {
 		result = &analysis.Result{}
 	}
-	e := newEmitter(result, options)
+	e := newEmitter(result, options).withOptionalAssignmentScope()
 	e.bundled = true
 	e.reemitStaticDependency = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
@@ -183,6 +183,9 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	for index, name := range implicit {
 		exported = append(exported, name)
 		body = append(body, "exports."+name+" = "+implicitValues[index]+";")
+	}
+	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
+		body = append([]string{declaration}, body...)
 	}
 	return strings.Join(append(assets, body...), "\n"), exported
 }
