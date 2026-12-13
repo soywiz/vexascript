@@ -68,27 +68,51 @@ func (r *Result) functionValueBody(node *syntax.FunctionValue, origin *scope, co
 }
 
 func (r *Result) arrowBody(node *syntax.Arrow, origin *scope, context callableContext) {
-	local := r.parameterScope(node.Parameters, origin, false, nil, nil)
+	local := r.parameterScope(node.Parameters, origin, false, nil, node.ReturnType)
 	context.bindParameters(r, local, node.Parameters)
 	local.synchronous = node.Sync
 	local.control.async = node.Async || node.Sync
+	result := typeName(node.ReturnType, context.result)
 	if body, ok := node.Body.(*syntax.Block); ok {
-		if context.result != "" {
-			result := &syntax.Identifier{Name: context.result}
-			r.callableBody(body, node, result, local, local.control.async, false, false)
-			return
+		if result != "" {
+			r.callableBody(body, node, &syntax.Identifier{Name: result}, local, local.control.async, false, false)
+		} else {
+			inference := &returnInference{}
+			local.returns.inferred = inference
+			r.trackScope(body, local)
+			r.statements(body.Body, local)
+			result = inference.result(local.control.async)
 		}
+	} else {
 		r.trackScope(node.Body, local)
-		r.statements(body.Body, local)
-		return
+		value := r.expression(node.Body, local)
+		if result != "" {
+			expected := result
+			if local.control.async {
+				expected = awaitedType(expected)
+			}
+			if checkedReturnType(expected) && expected != "void" {
+				r.checkReturnValue(node.Body, node.Body, value, returnContract{declared: result, value: expected, async: local.control.async})
+			}
+		} else {
+			result = callableResult(r.returnValueType(node.Body, value), local.control.async, false)
+		}
 	}
-	r.trackScope(node.Body, local)
-	value := r.expression(node.Body, local)
-	expected := context.result
-	if local.control.async {
-		expected = awaitedType(expected)
+	parameters := make([]*syntax.Parameter, len(node.Parameters))
+	for i, parameter := range node.Parameters {
+		field := *parameter
+		if field.TypeAnnotation == nil {
+			if name, ok := field.Name.(*syntax.Identifier); ok {
+				if binding := local.lookup(name.Name); binding != nil {
+					field.TypeAnnotation = &syntax.Identifier{Name: binding.Type}
+				}
+			}
+		}
+		parameters[i] = &field
 	}
-	if checkedReturnType(expected) && expected != "void" {
-		r.checkReturnValue(node.Body, node.Body, value, returnContract{declared: context.result, value: expected, async: local.control.async})
+	contract := contractMember{
+		method: true, parameters: parameters,
+		typeRef: typeMember{name: result, scope: local},
 	}
+	r.typeMembers[node] = typeMember{name: contract.label(), scope: origin}
 }

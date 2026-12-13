@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Type 'string | number' is not assignable to type 'int'",
+    "line": 4,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'mixed ... )' is 'string | number' but expected 'int'",
+    "line": 4,
+    "column": 19
+  },
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 6,
+    "column": 10
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 5,
+    "column": 4
+  }
+]

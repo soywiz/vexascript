@@ -1,0 +1,12 @@
+fun mixed(flag: boolean) {
+  flag || return "early"
+  return 1i
+}
+fun useState<T>(value: T) {
+  return [value, (newValue: T) => { console.log("updated", newValue) }]
+}
+val first: string | int = mixed(false)
+val second: string | int = mixed(true)
+const [result, update] = useState(2i)
+update(result + 1i)
+console.log(first, second, result)

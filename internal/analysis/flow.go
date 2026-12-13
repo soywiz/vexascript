@@ -84,6 +84,10 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			if class, ok := condition.Right.(*syntax.Identifier); ok {
 				r.narrowInstance(condition.Left, class, target, truthy)
 			}
+		case "in":
+			if interval, ok := condition.Right.(*syntax.Range); ok {
+				r.narrowRangeMembership(condition.Left, interval, target, truthy)
+			}
 		case "&&", "||":
 			if truthy == (condition.Operator == "&&") {
 				r.narrowCondition(condition.Left, target, truthy)
@@ -110,6 +114,28 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			}
 		}
 	}
+}
+
+func (r *Result) narrowRangeMembership(expression syntax.Node, interval *syntax.Range, target *scope, truthy bool) {
+	identifier, ok := expression.(*syntax.Identifier)
+	if !ok {
+		return
+	}
+	reference := r.flowReference(identifier)
+	if reference.binding == nil {
+		return
+	}
+	checked := r.rangeElementType(interval)
+	if !truthy {
+		r.narrowReference(identifier, target, func(member string) bool { return !assignable(member, checked) })
+		return
+	}
+	prior := target.bindingType(reference.binding)
+	members := splitTypeList(prior, '|')
+	if len(members) > 1 && !slices.ContainsFunc(members, func(member string) bool { return assignable(checked, member) }) {
+		checked = "never"
+	}
+	target.setNarrowedType(reference, typeMember{name: checked, scope: target})
 }
 
 func (r *Result) mergeShortCircuitNarrowings(condition *syntax.Binary, target *scope, truthy bool) {

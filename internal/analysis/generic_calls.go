@@ -225,6 +225,11 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 	}
 	if binding := r.Bindings[name]; binding != nil {
 		signature := genericSignatureOf(binding.Declaration)
+		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType == nil &&
+			!binding.overloaded && binding.Type != "any" && !function.Generator {
+			signature.returnType = &syntax.Identifier{Name: binding.Type}
+			signature.async = false
+		}
 		if class := binding.methodOwner; class != nil && len(class.TypeParameters) > 0 {
 			return signature, r.methodCallScope(node, class, binding.declaredIn, s)
 		}

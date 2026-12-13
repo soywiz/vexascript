@@ -1383,17 +1383,8 @@ let bad = "Ada" satisfies number
     expect(messages).toContain("Undefined statement label 'missing'");
   });
 
-  it("includes return expressions in inferred function return types and path checks", () => {
-    const source = dedent`
-      fun mixed(flag: boolean) {
-        flag || return "early"
-        return 1
-      }
-      val numeric: int = mixed(false)
-      fun incomplete(flag: boolean): int {
-        flag || return 1
-      }
-    `;
+  it("includes return expressions in inferred function return types and path checks", async () => {
+    const source = await readSemanticFixtureSource("includes-return-expressions-in-inferred-function-return-types-and-path-checks");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
@@ -2563,19 +2554,8 @@ let bad = "Ada" satisfies number
     expect(messages).not.toContain("Type 'makeState' is not a valid property delegate");
   });
 
-  it("infers tuple element types for destructuring and generic tuple returns", () => {
-    const source = dedent`
-      fun useState<T>(value: T) {
-        return [value, (newValue: T) => { console.log("setNewValue", newValue) }]
-      }
-
-      fun demo() {
-        const [result, setResult] = useState(0i)
-        setResult(result + 1i)
-        setResult("wrong")
-        return result
-      }
-    `;
+  it("infers tuple element types for destructuring and generic tuple returns", async () => {
+    const source = await readSemanticFixtureSource("infers-tuple-element-types-for-destructuring-and-generic-tuple-returns");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

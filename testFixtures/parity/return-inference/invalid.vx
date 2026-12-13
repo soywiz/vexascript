@@ -1,0 +1,13 @@
+fun mixed(flag: boolean) {
+  flag || return "early"
+  return 1
+}
+val bad: int = mixed(false)
+fun incomplete(flag: boolean): int {
+  flag || return 1
+}
+fun useState<T>(value: T) {
+  return [value, (newValue: T) => { console.log("updated", newValue) }]
+}
+const [result, update] = useState(2i)
+update("wrong")

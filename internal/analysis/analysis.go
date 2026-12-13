@@ -484,17 +484,16 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		local := r.parameterScope(node.Parameters, s, true, node.TypeParameters, node.ReturnType)
 		local.synchronous = node.Sync
 		binding := r.Bindings[node.Name]
-		if binding != nil && node.ReturnType == nil && !binding.overloaded {
+		if binding != nil && node.ReturnType == nil && !binding.overloaded && !node.Declared && !node.MissingBody {
 			if node.Generator {
 				local.returns.yield = &yieldInference{binding: binding, async: node.Async || node.Sync}
 			} else {
-				local.returns.promise = &promiseReturnInference{}
+				local.returns.inferred = &returnInference{}
 			}
 		}
 		r.callableBody(node.Body, node.Name, node.ReturnType, local, node.Async || node.Sync, node.Generator, node.Declared || node.MissingBody)
-		if inference := local.returns.promise; inference != nil && !inference.incomplete && inference.result != "" &&
-			node.Body != nil && statementsExit(node.Body.Body, false) {
-			binding.Type = inference.result
+		if inference := local.returns.inferred; inference != nil {
+			binding.Type = inference.result(node.Async || node.Sync)
 		}
 		if inference := local.returns.yield; inference != nil {
 			inference.update()
@@ -591,8 +590,24 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 	case *syntax.Identifier:
 		r.bind(s, n, declaration, kind, valueType)
 	case *syntax.ArrayBinding:
-		for _, element := range n.Elements {
-			r.bindPattern(element, declaration, s, kind, "any")
+		tuple, tupleType := tupleElements(valueType)
+		elementType, _, homogeneous := arrayType(valueType)
+		for index, element := range n.Elements {
+			item, rest := element.(*syntax.BindingItem)
+			rest = rest && item.Rest
+			current := "any"
+			if homogeneous {
+				current = elementType
+				if rest {
+					current = valueType
+				}
+			} else if tupleType && index < len(tuple) {
+				current = tuple[index]
+				if rest {
+					current = "[" + strings.Join(tuple[index:], ", ") + "]"
+				}
+			}
+			r.bindPattern(element, declaration, s, kind, current)
 		}
 	case *syntax.ObjectBinding:
 		for _, element := range n.Elements {
@@ -1169,10 +1184,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			valueType = elseType
 		}
 	case *syntax.Expression:
+		valueType = r.expressionWithAwait(node.Expression, s, node.Kind == syntax.ReturnStatement)
 		if node.Kind == syntax.ReturnStatement {
 			r.checkReturnContext(node, s)
+			r.checkReturn(node, valueType, s.returns)
 		}
-		valueType = r.expression(node.Expression, s)
 		if node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement {
 			valueType = "never"
 		}

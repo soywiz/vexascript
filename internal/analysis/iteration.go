@@ -77,6 +77,13 @@ func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
 	return "", false
 }
 
+func (r *Result) rangeElementType(interval *syntax.Range) string {
+	if r.Types[interval.Start] == "int" && r.Types[interval.End] == "int" {
+		return "int"
+	}
+	return "number"
+}
+
 func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, kind string) (*scope, bool) {
 	iterableType := r.expression(iterable, parent)
 	valueType, async := iterableElement(iterableType)
@@ -87,7 +94,7 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 		}
 	}
 	if span, isRange := iterable.(*syntax.Range); isRange {
-		valueType = joinedTypeUnion([]string{r.Types[span.Start], r.Types[span.End]})
+		valueType = r.rangeElementType(span)
 	}
 	if valueType == "" {
 		if primitive := primitiveType(iterableType); kind == "of" && primitive != "" && primitive != "unknown" {

@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Argument 1 of type 'string' is not assignable to parameter 'newValue' of type 'int'",
+    "line": 7,
+    "column": 12
+  },
+  {
+    "message": "Nested type mismatch: expression 'wrong' is 'string' but expected 'int'",
+    "line": 7,
+    "column": 12
+  }
+]

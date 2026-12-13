@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -10,9 +11,48 @@ type returnContract struct {
 	declared  string
 	value     string
 	async     bool
-	promise   *promiseReturnInference
+	inferred  *returnInference
 	yield     *yieldInference
 	yieldType string
+}
+
+type returnInference struct {
+	values []string
+}
+
+func (inference *returnInference) result(async bool) string {
+	if len(inference.values) == 0 {
+		return callableResult("void", async, false)
+	}
+	result := joinedTypeUnion(inference.values)
+	if slices.Contains(inference.values, "any") {
+		result = "any"
+	}
+	if async {
+		result = awaitedUtilityType(result)
+	}
+	return callableResult(result, async, false)
+}
+
+func (r *Result) returnValueType(expression syntax.Node, actual string) string {
+	switch expression := expression.(type) {
+	case nil:
+		return "undefined"
+	case *syntax.Array:
+		values := make([]string, len(expression.Elements))
+		for i, element := range expression.Elements {
+			values[i] = r.returnValueType(element, r.Types[element])
+		}
+		return "[" + strings.Join(values, ", ") + "]"
+	default:
+		if member := r.typeMembers[expression]; member.scope != nil && member.name != "" {
+			return member.resolvedName(make(map[aliasReference]bool))
+		}
+		if actual == "" {
+			return "unknown"
+		}
+		return actual
+	}
 }
 
 func checkedReturnType(name string) bool {
@@ -67,8 +107,8 @@ func (contract returnContract) required() bool {
 }
 
 func (r *Result) checkReturn(statement *syntax.Expression, actual string, contract returnContract) {
-	if contract.promise != nil {
-		contract.promise.observe(actual)
+	if inference := contract.inferred; inference != nil {
+		inference.values = append(inference.values, r.returnValueType(statement.Expression, actual))
 	}
 	r.checkReturnValue(statement, statement.Expression, actual, contract)
 }

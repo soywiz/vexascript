@@ -690,6 +690,12 @@
   {"name": "match-blocks-bundle", "args": ["bundle", "match-blocks.vx", "--platform", "node", "--out", "match-blocks.mjs"], "setup": [
     {"source": "control-expressions/match-blocks.vx", "destination": "match-blocks.vx"}
   ], "files": {"match-blocks.mjs": "match-blocks-bundle.output.expected"}, "execute": {"file": "match-blocks.mjs", "expected": "match-blocks-bundle.run.expected"}},
+  {"name": "return-inference-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "return-inference/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "return-inference-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "return-inference-bundle.run.expected"}},
+  {"name": "return-inference-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "return-inference/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "function-values-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "function-values/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "function-values-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "function-values-bundle.run.expected"}},

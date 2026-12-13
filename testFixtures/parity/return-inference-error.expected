@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:5:5 - error MYL2002: Type 'string | number' is not assignable to type 'int'
+5 val bad: int = mixed(false)
+      ~~~
+@WORK@/invalid.vx:5:16 - error MYL2000: Nested type mismatch: expression 'mixed ... )' is 'string | number' but expected 'int'
+5 val bad: int = mixed(false)
+                 ~~~~~
+@WORK@/invalid.vx:7:11 - error MYL2015: Type 'number' is not assignable to return type 'int'
+7   flag || return 1
+            ~~~~~~
+@WORK@/invalid.vx:6:5 - error MYL2013: Not all code paths return a value
+6 fun incomplete(flag: boolean): int {
+      ~~~~~~~~~~
+@WORK@/invalid.vx:13:8 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'newValue' of type 'int'
+13 update("wrong")
+          ~~~~~~~
+@WORK@/invalid.vx:13:8 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'int'
+13 update("wrong")
+          ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -274,11 +274,7 @@ func (member contractMember) label() string {
 func (member contractMember) parameterList(restMarker bool) string {
 	parameters := make([]string, 0, len(member.parameters))
 	for _, parameter := range member.parameters {
-		identifier, ok := parameter.Name.(*syntax.Identifier)
-		if !ok {
-			continue
-		}
-		name := identifier.Name
+		name := bindingNameText(parameter.Name)
 		if optionalContractParameter(parameter) {
 			name += "?"
 		}
@@ -289,4 +285,19 @@ func (member contractMember) parameterList(restMarker bool) string {
 		parameters = append(parameters, name+": "+annotation.resolvedName(make(map[aliasReference]bool)))
 	}
 	return strings.Join(parameters, ", ")
+}
+
+func bindingNameText(binding syntax.Node) string {
+	if identifier, ok := binding.(*syntax.Identifier); ok {
+		return identifier.Name
+	}
+	names := make([]string, 0)
+	for _, identifier := range syntax.BindingIdentifiers(binding) {
+		names = append(names, identifier.Name)
+	}
+	joined := strings.Join(names, ", ")
+	if _, object := binding.(*syntax.ObjectBinding); object {
+		return "{ " + joined + " }"
+	}
+	return "[" + joined + "]"
 }

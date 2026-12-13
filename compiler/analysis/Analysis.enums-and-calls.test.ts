@@ -274,18 +274,8 @@ describe("enum semantic analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("smart-casts identifiers in if and else branches for type and range checks", () => {
-    const source = dedent`
-      class Cat { meow(): int { return 1i } }
-      class Dog { bark(): int { return 2i } }
-      fun speak(value: Cat | Dog) {
-        if (value is Cat) { value.meow() } else { value.bark() }
-        if (value instanceof Dog) { value.bark() } else { value.meow() }
-      }
-      fun classify(value: string | int) {
-        if (value in 0 ... 10) { let numberValue: int = value } else { let textValue: string = value }
-      }
-    `;
+  it("smart-casts identifiers in if and else branches for type and range checks", async () => {
+    const source = await readSemanticFixtureSource("smart-casts-identifiers-in-if-and-else-branches-for-type-and-range-checks");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues()).toEqual([]);
   });

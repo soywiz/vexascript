@@ -181,20 +181,3 @@ func (r *Result) validatePromiseResolutions(calls []*syntax.Call, explicit []*sy
 		}
 	}
 }
-
-type promiseReturnInference struct {
-	result     string
-	incomplete bool
-}
-
-func (inference *promiseReturnInference) observe(value string) {
-	if awaitedType(value) == value {
-		inference.incomplete = true
-		return
-	}
-	if inference.result == "" || value == inference.result {
-		inference.result = value
-	} else {
-		inference.result = "Promise<any>"
-	}
-}
