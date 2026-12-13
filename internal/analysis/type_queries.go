@@ -57,7 +57,7 @@ func (s *scope) queryValueType(name string) typeMember {
 type typeMember struct {
 	name   string
 	scope  *scope
-	method *syntax.InterfaceMethod
+	method syntax.Node
 	shape  *typeShape
 }
 

@@ -131,7 +131,7 @@ describe("enum semantic analysis", () => {
   });
 
   it("checks extension properties only when declared or imported", async () => {
-    const missing = new Analysis(parseFile(tokenizeReader("val duration = 10.milliseconds")));
+    const missing = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("reports-undeclared-extension-properties"))));
     expect(missing.getIssues().map((issue) => issue.message)).toContain(
       "Property 'milliseconds' does not exist on type 'number'"
     );

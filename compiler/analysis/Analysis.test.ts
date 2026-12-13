@@ -792,16 +792,8 @@ describe("Analysis", () => {
       expect(messages.filter((message) => message.includes("Operator '+' is not defined"))).toEqual([]);
     });
 
-    it("resolves extension operators on primitive receiver types", () => {
-      const source = dedent`
-        class Duration(val ms: number) {
-          operator*(scale: int): Duration => Duration(ms * scale)
-        }
-        val int.seconds => Duration(this * 1000)
-        fun int.operator*(duration: Duration): Duration => duration * this
-        val scaled = 2 * 1.seconds
-
-`;
+    it("resolves extension operators on primitive receiver types", async () => {
+      const source = await readSemanticFixtureSource("resolves-extension-operators-on-primitive-receiver-types");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);
@@ -1895,12 +1887,8 @@ let bad = "Ada" satisfies number
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("reports members missing from part of an unnarrowed union", () => {
-    const source = dedent`
-      fun format(value: int | string) {
-        value.toFixed()
-      }
-    `;
+  it("reports members missing from part of an unnarrowed union", async () => {
+    const source = await readSemanticFixtureSource("reports-members-missing-from-part-of-an-unnarrowed-union");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toContain(

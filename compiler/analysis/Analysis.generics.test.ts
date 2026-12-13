@@ -60,14 +60,8 @@ describe("Analysis", () => {
     expect(renderMetrics.work).toBeLessThan(5_000);
   });
 
-  it("reports calling non-callable values instead of silently resolving to unknown", () => {
-    const source = dedent`
-      fun demo(): bigint {
-        val test: int = 10
-        test()
-        return BigInt(test)
-      }
-    `;
+  it("reports calling non-callable values instead of silently resolving to unknown", async () => {
+    const source = await readSemanticFixtureSource("reports-calling-non-callable-values-instead-of-silently-resolving-to-unknown");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -76,13 +70,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type 'int' is not callable");
   });
 
-  it("reports constructing non-constructable values instead of silently resolving to unknown", () => {
-    const source = dedent`
-      fun demo() {
-        val test: int = 1
-        new test()
-      }
-    `;
+  it("reports constructing non-constructable values instead of silently resolving to unknown", async () => {
+    const source = await readSemanticFixtureSource("reports-constructing-non-constructable-values-instead-of-silently-resolving-to-unknown");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -140,14 +129,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues()).toEqual([]);
   });
 
-  it("infers object method types and checks method bodies", () => {
-    const source = dedent`
-      fun demo() {
-        let calc = { add(a: int, b: int): int { return a + b } }
-        let value: int = calc.add(1, 2)
-        let bad: string = calc.add(1, 2)
-      }
-    `;
+  it("infers object method types and checks method bodies", async () => {
+    const source = await readSemanticFixtureSource("infers-object-method-types-and-checks-method-bodies");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -157,13 +140,8 @@ describe("Analysis", () => {
     expect(messages.some((message) => message.includes("Property 'add' does not exist"))).toBe(false);
   });
 
-  it("reports missing members for inferred object literal shapes", () => {
-    const source = dedent`
-      fun demo() {
-        let pair = { x: 1i, y: 2i }
-        return pair.z
-      }
-    `;
+  it("reports missing members for inferred object literal shapes", async () => {
+    const source = await readSemanticFixtureSource("reports-missing-members-for-inferred-object-literal-shapes");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -172,16 +150,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Property 'z' does not exist on type '{ x: int, y: int }'");
   });
 
-  it("infers shorthand and spread object literal shapes and checks spread operands", () => {
-    const source = dedent`
-      fun demo() {
-        let a = 1i
-        let base = { name: "Ada" }
-        let merged = { a, ...base, name: "Grace" }
-        let age: int = merged.name
-        let invalid = { ...a }
-      }
-    `;
+  it("infers shorthand and spread object literal shapes and checks spread operands", async () => {
+    const source = await readSemanticFixtureSource("infers-shorthand-and-spread-object-literal-shapes-and-checks-spread-operands");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

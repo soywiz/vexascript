@@ -22,6 +22,10 @@ func genericSignatureOf(node syntax.Node) genericSignature {
 		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
 	case *syntax.Method:
 		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
+	case *syntax.InterfaceMethod:
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType}
+	case *syntax.FunctionValue:
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
 	}
 	return genericSignature{}
 }
@@ -160,6 +164,10 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 			if member.name == "" {
 				member = typeMember{name: "any", scope: caller}
 			}
+			if function, ok := field.Value.(*syntax.FunctionValue); field.Method && ok {
+				member.method = function
+				member.name = fieldContractMember(typeField{member: member}).label()
+			}
 			fields = append(fields, typeField{name: key, member: member})
 		}
 		return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
@@ -180,11 +188,9 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		if !node.Computed {
 			name, _ = node.Property.(*syntax.Identifier)
 			if member := r.typeMembers[node]; member.method != nil {
-				method := member.method
-				return genericSignature{
-					parameters: method.Parameters, typeParameters: method.TypeParameters, returnType: method.ReturnType,
-					receiver: r.expressionType(node.Object, s),
-				}, member.scope
+				signature := genericSignatureOf(member.method)
+				signature.receiver = r.expressionType(node.Object, s)
+				return signature, member.scope
 			}
 		}
 	}

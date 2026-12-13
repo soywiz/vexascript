@@ -1,0 +1,3 @@
+fun format(value: int | string) {
+  value.toFixed()
+}

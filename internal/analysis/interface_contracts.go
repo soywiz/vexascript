@@ -37,7 +37,7 @@ func (r *Result) checkInterfaceContracts(class *syntax.Class, origin *scope) {
 		}
 		checked[declaration] = true
 		for _, required := range inheritedInterfaceFields(declaration, instance, make(map[*syntax.Interface]bool)) {
-			expected := interfaceContractMember(required)
+			expected := fieldContractMember(required)
 			actual, known := r.classContractMember(class, origin, required.name, make(map[*syntax.Class]bool))
 			data := InterfaceContractDiagnostic{ClassName: class.Name.Name, InterfaceName: declaration.Name.Name, MemberName: required.name}
 			prefix := fmt.Sprintf("Class '%s' incorrectly implements interface '%s'. Property '%s'", data.ClassName, data.InterfaceName, data.MemberName)
@@ -75,7 +75,7 @@ func (r *Result) InterfaceMember(class *syntax.Class, diagnostic InterfaceContra
 		}
 		for _, field := range inheritedInterfaceFields(declaration, origin, make(map[*syntax.Interface]bool)) {
 			if field.name == diagnostic.MemberName {
-				member := interfaceContractMember(field)
+				member := fieldContractMember(field)
 				return MemberSignature{Method: member.method, Parameters: member.parameterList(false),
 					ValueType: member.typeRef.resolvedName(make(map[aliasReference]bool))}, true
 			}
@@ -123,9 +123,10 @@ func inheritedInterfaceFields(declaration *syntax.Interface, origin *scope, seen
 	return fields
 }
 
-func interfaceContractMember(field typeField) contractMember {
+func fieldContractMember(field typeField) contractMember {
 	if method := field.member.method; method != nil {
-		return contractMember{typeRef: typeMember{name: typeName(method.ReturnType, "void"), scope: field.member.scope}, parameters: method.Parameters, method: true}
+		signature := genericSignatureOf(method)
+		return contractMember{typeRef: typeMember{name: typeName(signature.returnType, "void"), scope: field.member.scope}, parameters: signature.parameters, method: true}
 	}
 	return contractMember{typeRef: field.readType()}
 }
@@ -182,7 +183,7 @@ func (r *Result) classContractMember(class *syntax.Class, origin *scope, name st
 	for _, delegate := range class.Delegates {
 		member := typeMember{name: delegate.TypeAnnotation.Name, scope: origin}
 		if found, ok := member.at(name, make(map[aliasReference]bool)); ok {
-			return interfaceContractMember(typeField{member: found}), true
+			return fieldContractMember(typeField{member: found}), true
 		}
 	}
 	if class.ExtendsType != nil {
@@ -199,7 +200,7 @@ func (r *Result) classContractMember(class *syntax.Class, origin *scope, name st
 		if parent == nil {
 			reference := typeMember{name: class.ExtendsType.Name, scope: origin}
 			if member, ok := reference.at(name, make(map[aliasReference]bool)); ok {
-				return interfaceContractMember(typeField{member: member}), true
+				return fieldContractMember(typeField{member: member}), true
 			}
 		}
 	}

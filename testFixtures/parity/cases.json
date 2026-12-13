@@ -364,6 +364,12 @@
   {"name": "promise-types-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "promise-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "callable-members-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "callable-members/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "callable-members-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "callable-members-bundle.run.expected"}},
+  {"name": "callable-members-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "callable-members/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "template-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "template-types/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "template-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "template-types-bundle.run.expected"}},

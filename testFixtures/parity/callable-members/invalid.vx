@@ -1,0 +1,12 @@
+val service = {
+  sum(a: int): int {
+    return a
+  }
+}
+val value: int = 3i
+service.sum("wrong")
+service.unknown
+value.toUpperCase()
+value()
+new value()
+val invalid = { ...value }

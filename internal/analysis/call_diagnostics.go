@@ -23,31 +23,55 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			name, _ = callee.Property.(*syntax.Identifier)
 		}
 	}
-	binding := r.Bindings[name]
-	if binding == nil || binding.overloaded || call.ReceiverBlockShorthand {
+	if name == nil || call.ReceiverBlockShorthand {
 		return
 	}
-	signature := genericSignatureOf(binding.Declaration)
-	switch binding.Declaration.(type) {
-	case *syntax.Function, *syntax.Method:
-		origin := binding.declaredIn
-		if origin == nil {
-			origin = caller
+	var signature genericSignature
+	var origin *scope
+	if binding := r.Bindings[name]; binding != nil {
+		if binding.overloaded {
+			return
 		}
-		if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
-			origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
-		}
-		if len(call.TypeArguments) > len(signature.typeParameters) {
-			r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
-		}
-		if len(signature.typeParameters) != 0 {
-			r.checkCallConstraints(name, call.Args, call.TypeArguments, signature.parameters, signature.typeParameters, origin, caller)
-			if len(call.TypeArguments) != len(signature.typeParameters) {
-				return
+		switch binding.Declaration.(type) {
+		case *syntax.Function, *syntax.Method:
+			signature = genericSignatureOf(binding.Declaration)
+			origin = binding.declaredIn
+			if origin == nil {
+				origin = caller
 			}
-			origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, origin, caller)
+			if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
+				origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
+			}
+		case *syntax.Variable, *syntax.Parameter:
+			r.checkPrimitiveInvocation(call.Callee, binding.Type, "callable")
 		}
-		r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
+	} else {
+		member := r.typeMembers[call.Callee]
+		if method, objectMethod := member.method.(*syntax.FunctionValue); objectMethod {
+			signature = genericSignatureOf(method)
+			origin = member.scope
+		}
+	}
+	if origin == nil {
+		return
+	}
+	if len(call.TypeArguments) > len(signature.typeParameters) {
+		r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
+	}
+	if len(signature.typeParameters) != 0 {
+		r.checkCallConstraints(name, call.Args, call.TypeArguments, signature.parameters, signature.typeParameters, origin, caller)
+		if len(call.TypeArguments) != len(signature.typeParameters) {
+			return
+		}
+		origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, origin, caller)
+	}
+	r.validateCallArguments(call.Args, name, signature.parameters, origin, caller)
+}
+
+func (r *Result) checkPrimitiveInvocation(callee syntax.Node, valueType, capability string) {
+	switch primitiveType(valueType) {
+	case "int", "number", "bigint", "long", "string", "boolean", "null", "undefined", "void":
+		r.addIssue(callee, "MYL2000", "Type '%s' is not %s", valueType, capability)
 	}
 }
 
@@ -69,7 +93,12 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 	if !identifier {
 		return
 	}
-	if binding := r.Bindings[name]; binding == nil || binding.Kind != "class" {
+	binding := r.Bindings[name]
+	if binding == nil {
+		return
+	}
+	if binding.Kind != "class" {
+		r.checkPrimitiveInvocation(callee, r.Types[callee], "constructable")
 		return
 	}
 	class, origin := caller.classType(name.Name)

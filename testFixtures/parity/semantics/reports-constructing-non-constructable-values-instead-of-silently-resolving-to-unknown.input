@@ -1,0 +1,4 @@
+fun demo() {
+  val test: int = 1
+  new test()
+}

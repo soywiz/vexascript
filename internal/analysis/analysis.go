@@ -1027,7 +1027,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			} else if enumType := r.enumMemberType(of, name); enumType != "" {
 				valueType = enumType
 			} else {
-				r.checkMissingMember(name, of)
+				r.checkMissingMember(node, name, of, s)
 			}
 		}
 		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" {
@@ -1115,6 +1115,10 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		valueType = r.expression(node.Value, s)
 	case *syntax.ObjectSpread:
 		valueType = r.expression(node.Argument, s)
+		switch primitiveType(valueType) {
+		case "int", "number", "boolean", "bigint", "long", "string":
+			r.addIssue(node, "MYL2000", "Spread types may only be created from object types; got '%s'", valueType)
+		}
 	case *syntax.Assertion:
 		valueType = r.expression(node.Expression, s)
 		asserted := s.annotationType(node.TypeAnnotation, valueType)

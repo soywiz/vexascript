@@ -1,0 +1,7 @@
+fun demo() {
+  let a = 1i
+  let base = { name: "Ada" }
+  let merged = { a, ...base, name: "Grace" }
+  let age: int = merged.name
+  let invalid = { ...a }
+}
