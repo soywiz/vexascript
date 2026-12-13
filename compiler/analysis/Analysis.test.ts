@@ -1102,15 +1102,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("checks yielded values against an annotated async generator element type", () => {
-    const source = dedent`
-      class Stream {
-        sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
-          yield "test"
-          yield 2i
-        }
-      }
-    `;
+  it("checks yielded values against an annotated async generator element type", async () => {
+    const source = await readSemanticFixtureSource("checks-yielded-values-against-an-annotated-async-generator-element-type");
     const ast = parseFile(tokenizeReader(source));
     const stream = ast.body[0] as import("compiler/ast/ast").ClassStatement;
     const method = stream.members[0] as import("compiler/ast/ast").ClassMethodMember;
@@ -1126,15 +1119,8 @@ describe("Analysis", () => {
     expect(issues.filter((issue) => issue.message.includes("not assignable"))).toHaveLength(1);
   });
 
-  it("checks yielded values against shorthand generator element annotations", () => {
-    const source = dedent`
-      fun * values(): int {
-        yield "test"
-      }
-      sync fun * asyncValues(): int {
-        yield "test"
-      }
-    `;
+  it("checks yielded values against shorthand generator element annotations", async () => {
+    const source = await readSemanticFixtureSource("checks-yielded-values-against-shorthand-generator-element-annotations");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
@@ -1145,13 +1131,8 @@ describe("Analysis", () => {
     )).toHaveLength(2);
   });
 
-  it("checks delegated yield element types against generator annotations", () => {
-    const source = dedent`
-      fun * values(): Generator<int> {
-        yield* ["test"]
-        yield* [1, 2]
-      }
-    `;
+  it("checks delegated yield element types against generator annotations", async () => {
+    const source = await readSemanticFixtureSource("checks-delegated-yield-element-types-against-generator-annotations");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
@@ -1162,35 +1143,14 @@ describe("Analysis", () => {
     )).toHaveLength(1);
   });
 
-  it("infers delegated generator elements instead of the iterator container", () => {
-    const source = dedent`
-      sync fun * mixedValues() {
-        yield "test"
-        yield 2i
-      }
-      sync fun * values() {
-        yield* mixedValues()
-      }
-      val result: AsyncGenerator<string | int> = values()
-    `;
+  it("infers delegated generator elements instead of the iterator container", async () => {
+    const source = await readSemanticFixtureSource("infers-delegated-generator-elements-instead-of-the-iterator-container");
 
     expect(new Analysis(parseFile(tokenizeReader(source))).getIssues()).toEqual([]);
   });
 
-  it("checks yield delegation from an inferred async generator", () => {
-    const source = dedent`
-      class Stream {
-        sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
-          yield 1i
-          yield* mixedValues()
-        }
-      }
-
-      sync fun * mixedValues() {
-        yield "test"
-        yield 2i
-      }
-    `;
+  it("checks yield delegation from an inferred async generator", async () => {
+    const source = await readSemanticFixtureSource("checks-yield-delegation-from-an-inferred-async-generator");
     const ast = parseFile(tokenizeReader(source));
     const stream = ast.body[0] as import("compiler/ast/ast").ClassStatement;
     const method = stream.members[0] as import("compiler/ast/ast").ClassMethodMember;
@@ -1204,19 +1164,8 @@ describe("Analysis", () => {
     expect(mismatch?.node).toBe(yieldExpression.argument);
   });
 
-  it("terminates and validates direct recursive generator inference", () => {
-    const source = dedent`
-      class Stream {
-        sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
-          yield* recursiveValues()
-        }
-      }
-
-      sync fun * recursiveValues() {
-        yield "test"
-        yield* recursiveValues()
-      }
-    `;
+  it("terminates and validates direct recursive generator inference", async () => {
+    const source = await readSemanticFixtureSource("terminates-and-validates-direct-recursive-generator-inference");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
@@ -1227,24 +1176,8 @@ describe("Analysis", () => {
     )).toHaveLength(1);
   });
 
-  it("terminates and propagates mutually recursive generator yield types", () => {
-    const source = dedent`
-      class Stream {
-        sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
-          yield* firstValues()
-        }
-      }
-
-      sync fun * firstValues() {
-        yield 1
-        yield* secondValues()
-      }
-
-      sync fun * secondValues() {
-        yield "test"
-        yield* firstValues()
-      }
-    `;
+  it("terminates and propagates mutually recursive generator yield types", async () => {
+    const source = await readSemanticFixtureSource("terminates-and-propagates-mutually-recursive-generator-yield-types");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()
@@ -2961,8 +2894,8 @@ let bad = "Ada" satisfies number
     expect(symbols.get("item")?.valueType).toBe("int");
   });
 
-  it("reports a non-iterable for-of source on the source expression", () => {
-    const ast = parseFile(tokenizeReader("for (item of 42) { console.log(item) }"));
+  it("reports a non-iterable for-of source on the source expression", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-a-non-iterable-for-of-source-on-the-source-expression")));
     const loop = ast.body[0] as import("compiler/ast/ast").ForStatement;
     const issue = new Analysis(ast).getIssues().find((candidate) =>
       candidate.message === "Type 'number' is not iterable"

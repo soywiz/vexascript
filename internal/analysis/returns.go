@@ -7,36 +7,12 @@ import (
 )
 
 type returnContract struct {
-	declared string
-	value    string
-	async    bool
-	promise  *promiseReturnInference
-	yield    *yieldInference
-}
-
-type yieldInference struct {
-	element string
-}
-
-func (inference *yieldInference) observe(value string, delegated bool) {
-	if delegated {
-		if element, _, array := arrayType(value); array {
-			value = element
-		} else if _, arguments := typeReference(value); len(arguments) > 0 {
-			value = arguments[0]
-		} else {
-			value = "any"
-		}
-	}
-	if inference.element == "" {
-		inference.element = value
-	} else if inference.element != value {
-		if numeric(inference.element) && numeric(value) {
-			inference.element = "number"
-		} else {
-			inference.element = "any"
-		}
-	}
+	declared  string
+	value     string
+	async     bool
+	promise   *promiseReturnInference
+	yield     *yieldInference
+	yieldType string
 }
 
 func checkedReturnType(name string) bool {
@@ -51,6 +27,20 @@ func checkedReturnType(name string) bool {
 func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *syntax.Identifier, local *scope, async, generator, declared bool) {
 	local.control.generator = generator
 	local.control.async = async
+	if !r.skipTypeChecks && annotation != nil && generator && !declared {
+		expected := local.annotationType(annotation, "unknown")
+		wrapped := callableResult(expected, async, true)
+		if wrapped == expected {
+			if element, _ := iterableElement(wrapped); element != "" {
+				expected = element
+			} else {
+				expected = "unknown"
+			}
+		}
+		if expected != "unknown" {
+			local.returns.yieldType = expected
+		}
+	}
 	if !r.skipTypeChecks && annotation != nil && !generator && !declared {
 		result := local.annotationType(annotation, "any")
 		value := result

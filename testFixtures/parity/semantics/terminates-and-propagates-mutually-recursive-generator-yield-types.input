@@ -1,0 +1,15 @@
+class Stream {
+  sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
+    yield* firstValues()
+  }
+}
+
+sync fun * firstValues() {
+  yield 1
+  yield* secondValues()
+}
+
+sync fun * secondValues() {
+  yield "test"
+  yield* firstValues()
+}

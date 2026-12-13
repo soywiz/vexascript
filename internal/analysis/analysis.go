@@ -96,6 +96,8 @@ type Result struct {
 	aliases              map[*Binding]string
 	implicitExtensions   map[*Binding]implicitExtension
 	initializing         map[*Binding]int
+	generators           []*yieldInference
+	pendingYields        []yieldValidation
 }
 
 type scope struct {
@@ -204,6 +206,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	result.installTypeImports(file, options.Types)
 	result.skipTypeChecks = options.SkipTypeChecks
 	result.statements(program.Body, file)
+	result.resolveGeneratorTypes()
 	if !options.SkipTypeChecks && !program.TypeScript {
 		result.checkDefiniteAssignments()
 	}
@@ -487,7 +490,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		binding := r.Bindings[node.Name]
 		if binding != nil && node.ReturnType == nil && !binding.overloaded {
 			if node.Generator {
-				local.returns.yield = &yieldInference{}
+				local.returns.yield = &yieldInference{binding: binding, async: node.Async || node.Sync}
 			} else {
 				local.returns.promise = &promiseReturnInference{}
 			}
@@ -497,8 +500,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			node.Body != nil && statementsExit(node.Body.Body, false) {
 			binding.Type = inference.result
 		}
-		if inference := local.returns.yield; inference != nil && inference.element != "" {
-			binding.Type = callableResult(inference.element, node.Async || node.Sync, true)
+		if inference := local.returns.yield; inference != nil {
+			inference.update()
+			r.generators = append(r.generators, inference)
 		}
 	case *syntax.Block:
 		local := s.child()
@@ -553,9 +557,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.statements(clause.Consequent, body)
 		}
 	case *syntax.ForEach:
-		local := r.iterationScope(node.Iterator, node.Iterable, s)
+		local, async := r.iterationScope(node.Iterator, node.Iterable, s, node.IterationKind)
 		local.control.inLoop = true
-		if _, async := asyncIterableElement(r.Types[node.Iterable]); async || node.IsAwait {
+		if async || node.IsAwait {
 			r.AsyncForStatements[node] = true
 		}
 		r.statement(node.Body, local)
@@ -583,41 +587,6 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.FinallyBlock != nil {
 			r.statement(node.FinallyBlock, s)
 		}
-	}
-}
-
-func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope) *scope {
-	iterableType := r.expression(iterable, parent)
-	valueType, _, array := arrayType(iterableType)
-	if !array {
-		var async bool
-		valueType, async = asyncIterableElement(iterableType)
-		if !async {
-			valueType = "any"
-		}
-	}
-	local := parent.child()
-	switch variable := iterator.(type) {
-	case *syntax.LoopVariable:
-		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, valueType)
-	case *syntax.Variable:
-		r.bindPattern(variable.Name, iterator, local, variable.DeclarationKind, local.annotationType(variable.TypeAnnotation, valueType))
-	default:
-		r.bindPattern(iterator, iterator, local, "const", valueType)
-	}
-	return local
-}
-
-func asyncIterableElement(name string) (string, bool) {
-	base, arguments := typeReference(name)
-	switch base {
-	case "AsyncIterable", "AsyncIterator", "AsyncIterableIterator", "AsyncGenerator", "AsyncIteratorObject":
-		if len(arguments) > 0 {
-			return arguments[0], true
-		}
-		return "any", true
-	default:
-		return "", false
 	}
 }
 
@@ -928,8 +897,8 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			if !s.control.generator {
 				r.addIssue(node, "MYL2016", "The 'yield' keyword is only allowed inside generator functions")
 				valueType = "any"
-			} else if inference := s.returns.yield; inference != nil {
-				inference.observe(valueType, node.Operator == "yield*")
+			} else {
+				r.observeYield(node, valueType, s)
 			}
 		case "!":
 			valueType = "boolean"
@@ -1181,7 +1150,7 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.Spread:
 		valueType = r.expression(node.Argument, s)
 	case *syntax.Comprehension:
-		local := r.iterationScope(node.Iterator, node.Iterable, s)
+		local, _ := r.iterationScope(node.Iterator, node.Iterable, s, "")
 		valueType = r.expression(node.Body, local) + "[]"
 	case *syntax.If:
 		r.expression(node.Condition, s)

@@ -1,0 +1,6 @@
+class Stream {
+  sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
+    yield "test"
+    yield 2i
+  }
+}

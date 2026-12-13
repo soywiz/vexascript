@@ -388,6 +388,12 @@
   {"name": "delegate-types-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "delegate-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "generator-semantics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "generator-semantics/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "generator-semantics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generator-semantics-bundle.run.expected"}},
+  {"name": "generator-semantics-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "generator-semantics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "class-generics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-generics/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "class-generics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-generics-bundle.run.expected"}},

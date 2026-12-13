@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'number' is not iterable",
+    "line": 0,
+    "column": 13
+  }
+]

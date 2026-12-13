@@ -169,6 +169,11 @@ func (r *Result) classContractMember(class *syntax.Class, origin *scope, name st
 				}
 				if member.Accessor == "" {
 					result = callableResult(result, member.Async || member.Sync, member.Generator)
+					if member.Generator && member.ReturnType == nil {
+						if binding := r.Bindings[member.Name]; binding != nil && binding.Declaration == member {
+							result = binding.Type
+						}
+					}
 				}
 				own = contractMember{name: member.Name, typeRef: typeMember{name: result, scope: origin}, method: member.Accessor == ""}
 				if own.method {

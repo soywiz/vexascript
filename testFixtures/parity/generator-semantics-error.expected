@@ -1,0 +1,10 @@
+@WORK@/invalid.vx:10:14 - error MYL2000: Type 'number' is not iterable
+10 for (item of 42) { console.log(item) }
+                ~~
+@WORK@/invalid.vx:18:9 - error MYL2002: Type 'int' is not assignable to type 'string'
+18     val wrong: string = item
+           ~~~~~
+@WORK@/invalid.vx:3:12 - error MYL2002: Type 'string' is not assignable to type 'int'
+3     yield* recursiveValues()
+             ~~~~~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

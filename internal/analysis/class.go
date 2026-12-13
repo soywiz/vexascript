@@ -274,8 +274,18 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			methodScope := r.parameterScope(method.Parameters, local, true, method.TypeParameters, method.ReturnType)
 			methodScope.enclosingMethod = method
 			methodScope.synchronous = method.Sync
-			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, method.Async || method.Sync, method.Generator,
+			async := method.Async || method.Sync
+			if method.Generator && method.ReturnType == nil {
+				if binding := r.Bindings[method.Name]; binding != nil && binding.Declaration == method {
+					methodScope.returns.yield = &yieldInference{binding: binding, async: async}
+				}
+			}
+			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, async, method.Generator,
 				class.Declared || method.Abstract || method.MissingBody)
+			if inference := methodScope.returns.yield; inference != nil {
+				inference.update()
+				r.generators = append(r.generators, inference)
+			}
 		}
 	}
 	if !r.skipTypeChecks {

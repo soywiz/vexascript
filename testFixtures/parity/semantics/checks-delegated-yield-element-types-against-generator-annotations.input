@@ -1,0 +1,4 @@
+fun * values(): Generator<int> {
+  yield* ["test"]
+  yield* [1, 2]
+}

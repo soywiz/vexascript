@@ -1,0 +1,20 @@
+class Stream {
+  sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
+    yield* recursiveValues()
+  }
+}
+sync fun * recursiveValues() {
+  yield "test"
+  yield* recursiveValues()
+}
+for (item of 42) { console.log(item) }
+class ValidStream {
+  sync *[Symbol.asyncIterator]() {
+    yield 1i
+  }
+}
+sync fun collect() {
+  for (item of ValidStream()) {
+    val wrong: string = item
+  }
+}
