@@ -101,14 +101,14 @@ func (p *parser) jsxClosingTag(tag string) {
 	if tag != "" {
 		closing, _ := p.jsxName()
 		if closing != tag {
-			if p.recoverJSX {
+			if p.editorRecovery {
 				p.index = start
 				return
 			}
 			p.fail("Expected JSX closing tag '" + tag + "'")
 		}
 	}
-	if !p.is(">") && p.recoverJSX && tag == "" {
+	if !p.is(">") && p.editorRecovery && tag == "" {
 		p.index = start
 		return
 	}

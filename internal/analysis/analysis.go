@@ -1227,9 +1227,15 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 	case *syntax.Conditional:
 		r.expression(node.Test, s)
-		thenType := r.expression(node.Consequent, r.conditionScope(node.Test, s, true))
-		if r.expression(node.Alternate, r.conditionScope(node.Test, s, false)) == thenType {
+		thenType := r.expressionInContext(node.Consequent, r.conditionScope(node.Test, s, true), false, expected)
+		elseType := r.expressionInContext(node.Alternate, r.conditionScope(node.Test, s, false), false, expected)
+		switch {
+		case thenType == elseType || r.expressionAssignable(node.Consequent, thenType, elseType):
+			valueType = elseType
+		case r.expressionAssignable(node.Alternate, elseType, thenType):
 			valueType = thenType
+		default:
+			valueType = joinedTypeUnion([]string{thenType, elseType})
 		}
 	case *syntax.Comma:
 		for _, child := range node.Expressions {

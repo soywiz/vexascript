@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -49,8 +50,18 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 		return actions
 	}
 	source := utf16.Encode([]rune(d.Source))
-	var shorthand, trailing, empty, removeThis *CodeAction
-	var shorthandSize, trailingSize, classSize, memberSize, keywordSize int
+	var shorthand, returns, trailing, empty, removeThis *CodeAction
+	var templateExpression *syntax.Binary
+	var templateSegments []syntax.Node
+	var shorthandSize, returnSize, templateSize, trailingSize, classSize, memberSize, keywordSize int
+	considerReturn := func(name *syntax.Identifier, body *syntax.Block, annotation *syntax.Identifier, async bool, size int) {
+		if annotation != nil || returns != nil && size >= returnSize {
+			return
+		}
+		if action := d.returnTypeFix(name, body, async, position); action != nil {
+			returns, returnSize = action, size
+		}
+	}
 	var keywordMember syntax.Node
 	syntax.Walk(d.Program, func(node syntax.Node) {
 		location := LSPRange(node)
@@ -66,15 +77,27 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 		}
 		switch node := node.(type) {
 		case *syntax.Function:
+			if !node.MissingBody {
+				considerReturn(node.Name, node.Body, node.ReturnType, node.Async, size)
+			}
 			if shorthand == nil || size < shorthandSize {
 				if action := d.functionBodyFix(source, node, node.Body, node.ReturnType, position); action != nil {
 					shorthand, shorthandSize = action, size
 				}
 			}
 		case *syntax.Method:
+			if node.Accessor != "set" && !node.MissingBody {
+				considerReturn(node.Name, node.Body, node.ReturnType, node.Async, size)
+			}
 			if node.Accessor == "" && (shorthand == nil || size < shorthandSize) {
 				if action := d.functionBodyFix(source, node, node.Body, node.ReturnType, position); action != nil {
 					shorthand, shorthandSize = action, size
+				}
+			}
+		case *syntax.Binary:
+			if node.Operator == "+" && (templateExpression == nil || size > templateSize) {
+				if segments := templateConcatenation(node); len(segments) > 0 {
+					templateExpression, templateSegments, templateSize = node, segments, size
 				}
 			}
 		case *syntax.Call:
@@ -103,7 +126,13 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 			}
 		}
 	})
-	for _, action := range []*CodeAction{shorthand, trailing, empty} {
+	var template *CodeAction
+	if templateExpression != nil {
+		if action, ok := d.stringTemplateAction(source, templateExpression, templateSegments, position); ok {
+			template = &action
+		}
+	}
+	for _, action := range []*CodeAction{shorthand, returns, template, trailing, empty} {
 		if action != nil {
 			actions = append(actions, *action)
 		}
@@ -120,6 +149,30 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 		actions = append(actions, d.quickFix("Add 'this.' to '"+identifier.Name+"'", Edit{Range{start, start}, "this."}))
 	}
 	return actions
+}
+
+func (d *Document) returnTypeFix(name *syntax.Identifier, body *syntax.Block, async bool, position Position) *CodeAction {
+	if name == nil || body == nil || d.Analysis == nil {
+		return nil
+	}
+	_, close, ok := d.Program.BoundaryTokens(lexer.Range{Start: name.Range.Start, End: body.Range.Start})
+	if !ok || close.Kind != lexer.Symbol || close.Value.String() != ")" {
+		return nil
+	}
+	selection := FromSourceRange(lexer.Range{Start: name.Range.Start, End: close.Range.End})
+	if !selection.contains(position) {
+		return nil
+	}
+	inferred := d.Analysis.InferredReturnType(body, async)
+	if inferred == "" {
+		return nil
+	}
+	if async {
+		inferred = "Promise<" + inferred + ">"
+	}
+	annotation := ": " + inferred
+	action := d.quickFix("Add explicit return type '"+annotation+"'", Edit{Range{selection.End, selection.End}, annotation})
+	return &action
 }
 
 func (d *Document) functionBodyFix(source []uint16, node syntax.Node, body *syntax.Block, returnType *syntax.Identifier, point Position) *CodeAction {

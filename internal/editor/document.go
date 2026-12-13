@@ -72,7 +72,13 @@ func Open(uri, source string) *Document {
 
 func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Program, bool)) *Document {
 	doc := &Document{URI: uri, Source: source}
-	doc.Program, doc.ParseError = syntax.Parse(source, doc.lexerOptions())
+	options := doc.lexerOptions()
+	doc.Program, doc.ParseError = syntax.Parse(source, options)
+	if parseError, ok := doc.ParseError.(*syntax.Error); ok && parseError.Message == syntax.CharacterLiteralLengthError {
+		if recovered, err := syntax.ParseForEditor(source, options); err == nil {
+			doc.Program, doc.ParseError = recovered, nil
+		}
+	}
 	if doc.Program != nil {
 		var options analysis.Options
 		if path, ok := FilePath(uri); ok {

@@ -438,7 +438,13 @@ func (p *parser) primary() Node {
 	case lexer.Character:
 		text := []rune(token.Value.String())
 		if len(text) != 1 {
-			p.fail("Character literals must contain exactly one Unicode code point; remove # for strings")
+			if !p.editorRecovery {
+				p.fail(CharacterLiteralLengthError)
+			}
+			p.recovered = append(p.recovered, &Error{CharacterLiteralLengthError, token})
+			p.advance()
+			base.Kind = StringLiteral
+			return &Literal{Base: base, Value: slices.Clone(token.Value)}
 		}
 		p.advance()
 		value := int(text[0])

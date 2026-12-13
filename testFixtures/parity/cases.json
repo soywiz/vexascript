@@ -71,6 +71,9 @@
     {"source": "workspace-references/definition.vx", "destination": "definition.vx"},
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
   ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
+  {"name": "lsp-return-type-actions", "args": ["lsp", "--stdio"], "input": "lsp-return-type-actions.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-string-template-actions", "args": ["lsp", "--stdio"], "input": "lsp-string-template-actions.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-character-literal-actions", "args": ["lsp", "--stdio"], "input": "lsp-character-literal-actions.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-invalid-rename", "args": ["lsp", "--stdio"], "input": "lsp-invalid-rename.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
   {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},

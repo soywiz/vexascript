@@ -131,3 +131,41 @@ func (r *Result) arrowBody(node *syntax.Arrow, origin *scope, context callableCo
 	}
 	r.typeMembers[node] = typeMember{name: contract.label(), scope: origin}
 }
+
+// InferredReturnType summarizes the explicit returns used by editor hints and actions.
+func (r *Result) InferredReturnType(body *syntax.Block, unwrapAsync bool) string {
+	if body == nil {
+		return ""
+	}
+	var types []string
+	var visit func(syntax.Node)
+	visit = func(statement syntax.Node) {
+		switch n := statement.(type) {
+		case *syntax.Expression:
+			if n.Kind != syntax.ReturnStatement {
+				return
+			}
+			typ := "undefined"
+			if n.Expression != nil {
+				typ = r.Types[n.Expression]
+			}
+			if typ != "" && typ != "any" && typ != "unknown" {
+				if unwrapAsync {
+					typ = awaitedUtilityType(typ)
+				}
+				types = append(types, typ)
+			}
+		case *syntax.Block:
+			for _, child := range n.Body {
+				visit(child)
+			}
+		case *syntax.If:
+			visit(n.ThenBranch)
+			visit(n.ElseBranch)
+		}
+	}
+	for _, statement := range body.Body {
+		visit(statement)
+	}
+	return joinedTypeUnion(types)
+}

@@ -1,9 +1,7 @@
 package editor
 
 import (
-	"slices"
 	"sort"
-	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -42,7 +40,7 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 			}
 		}
 		if annotation == nil {
-			if returned := d.inlayReturnType(body.Body); returned != "" {
+			if returned := d.Analysis.InferredReturnType(body, false); returned != "" {
 				if async {
 					returned = "Promise<" + returned + ">"
 				}
@@ -105,35 +103,4 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 		}
 	})
 	return hints
-}
-
-func (d *Document) inlayReturnType(statements []syntax.Node) string {
-	var types []string
-	var visit func(syntax.Node)
-	visit = func(statement syntax.Node) {
-		switch n := statement.(type) {
-		case *syntax.Expression:
-			if n.Kind != syntax.ReturnStatement {
-				return
-			}
-			typ := "undefined"
-			if n.Expression != nil {
-				typ = d.Analysis.Types[n.Expression]
-			}
-			if typ != "" && typ != "any" && typ != "unknown" && !slices.Contains(types, typ) {
-				types = append(types, typ)
-			}
-		case *syntax.Block:
-			for _, child := range n.Body {
-				visit(child)
-			}
-		case *syntax.If:
-			visit(n.ThenBranch)
-			visit(n.ElseBranch)
-		}
-	}
-	for _, statement := range statements {
-		visit(statement)
-	}
-	return strings.Join(types, " | ")
 }

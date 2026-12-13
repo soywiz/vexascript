@@ -191,3 +191,5 @@ LSP and MCP resolve references and rename edits for named imports from local Vex
 On-type formatting handles indentation after a newline or closing brace and inserts a closing JSX tag when appropriate. The shared LSP transcript exercises both the standard request for an open document and the custom request with supplied text.
 
 The shared MCP transcript compares 22 requests and the files modified by rename. Both language servers validate proposed rename identifiers, and both navigate to members declared in transitive packages through re-exports and inferred property types.
+
+Both editors offer the explicit return type, string template and invalid character literal quick fixes. Shared transcripts verify inferred unions and Promise types, template interpolation boundaries, and repairs at UTF-16 source ranges.

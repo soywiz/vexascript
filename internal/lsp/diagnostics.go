@@ -53,6 +53,12 @@ func issueDiagnostics(items []diagnostic, issues []analysis.Issue) []diagnostic 
 func diagnostics(doc *editor.Document) []diagnostic {
 	items := make([]diagnostic, 0)
 	if doc != nil {
+		if doc.Program != nil {
+			for _, recovered := range doc.Program.RecoveredErrors {
+				items = append(items, diagnostic{Range: editor.FromSourceRange(recovered.Token.Range), Severity: 1, Source: "vexa-ls",
+					Code: "MYL1000", Message: recovered.Message})
+			}
+		}
 		if doc.Analysis != nil {
 			items = issueDiagnostics(items, doc.Analysis.Issues)
 		} else {

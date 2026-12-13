@@ -1,0 +1,16 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":[{"edit":{"changes":{"file://@WORK@/lsp-string-template-actions-0.vx":[{"newText":"$name","range":{"end":{"character":29,"line":0},"start":{"character":22,"line":0}}}]}},"kind":"quickfix","title":"Remove braces from template interpolation"}]}
+{"id":4,"result":null}
+{"id":5,"result":[{"edit":{"changes":{"file://@WORK@/lsp-string-template-actions-1.vx":[{"newText":"${name}","range":{"end":{"character":27,"line":0},"start":{"character":22,"line":0}}}]}},"kind":"quickfix","title":"Add braces to template interpolation"}]}
+{"id":6,"result":null}
+{"id":7,"result":[]}
+{"id":8,"result":null}
+{"id":9,"result":[]}
+{"id":10,"result":null}
+{"id":11,"result":[{"edit":{"changes":{"file://@WORK@/lsp-string-template-actions-4.vx":[{"newText":" => \"Rectangle(\" + this.width + \"x\" + this.height + \")\"","range":{"end":{"character":3,"line":3},"start":{"character":12,"line":1}}}]}},"kind":"quickfix","title":"Convert single-return body to '=>' shorthand"},{"edit":{"changes":{"file://@WORK@/lsp-string-template-actions-4.vx":[{"newText":"`Rectangle(${this.width}x${this.height})`","range":{"end":{"character":62,"line":2},"start":{"character":11,"line":2}}}]}},"kind":"quickfix","title":"Convert string concatenation to template literal"},{"edit":{"changes":{"file://@WORK@/lsp-string-template-actions-4.vx":[{"newText":"func describe","range":{"end":{"character":10,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Add 'func' keyword"}]}
+{"id":12,"result":null}
+{"id":13,"result":[{"edit":{"changes":{"file://@WORK@/lsp-string-template-actions-5.vx":[{"newText":"`a\\`${value}\\${b}`","range":{"end":{"character":33,"line":0},"start":{"character":12,"line":0}}}]}},"kind":"quickfix","title":"Convert string concatenation to template literal"}]}
+{"id":14,"result":null}
+{"id":15,"result":[]}
+{"id":16,"result":null}

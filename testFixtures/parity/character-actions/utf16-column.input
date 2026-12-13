@@ -1,0 +1,1 @@
+val text = "hé😀"; val bad = #'xy'

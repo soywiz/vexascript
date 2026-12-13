@@ -333,7 +333,8 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	}
 	switch request.Method {
 	case "textDocument/codeAction":
-		actions := open.InitializationActions(params.Context.Diagnostics)
+		actions := open.CharacterLiteralActions(params.Context.Diagnostics)
+		actions = append(actions, open.InitializationActions(params.Context.Diagnostics)...)
 		actions = append(actions, open.CodeActions(params.Range.Start)...)
 		actions = append(actions, open.NullableAccessActions(params.Context.Diagnostics)...)
 		actions = append(actions, open.DependencyActions(params.Context.Diagnostics)...)

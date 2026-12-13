@@ -10,6 +10,8 @@ import (
 	"github.com/soywiz/vexascript/internal/lexer"
 )
 
+const CharacterLiteralLengthError = "Character literals must contain exactly one Unicode code point; remove # for strings"
+
 type Error struct {
 	Message string
 	Token   lexer.Token
@@ -30,7 +32,8 @@ type parser struct {
 	jsxEnabled             bool
 	typeScript             bool
 	declarationFile        bool
-	recoverJSX             bool
+	editorRecovery         bool
+	recovered              []*Error
 }
 
 type parseMode uint8
@@ -57,7 +60,7 @@ func ParseDeclarations(source string) *Program {
 	return program
 }
 
-// ParseForEditor recovers JSX elements with a missing closing tag during editing.
+// ParseForEditor recovers incomplete JSX and invalid character literals during editing.
 func ParseForEditor(source string, options lexer.Options) (*Program, error) {
 	return parse(source, options, editorSource)
 }
@@ -69,7 +72,7 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 	}
 	p := parser{
 		tokens: tokens, jsxEnabled: options.JSX, typeScript: options.TypeScript,
-		formatTypeAssignment: mode == formatSource, declarationFile: mode == declarationSource, recoverJSX: mode == editorSource,
+		formatTypeAssignment: mode == formatSource, declarationFile: mode == declarationSource, editorRecovery: mode == editorSource,
 	}
 	start := p.position()
 	body := make([]Node, 0)
@@ -88,7 +91,7 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 	for p.peek().Kind != lexer.EndOfFile {
 		body = append(body, p.listStatement())
 	}
-	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, tokens: tokens}, nil
+	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, RecoveredErrors: p.recovered, tokens: tokens}, nil
 }
 
 func (p *parser) peek() lexer.Token        { return p.tokens[p.index] }

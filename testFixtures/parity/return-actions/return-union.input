@@ -1,0 +1,4 @@
+function format(ok: boolean) {
+  if (ok) return 1
+  return "fallback"
+}

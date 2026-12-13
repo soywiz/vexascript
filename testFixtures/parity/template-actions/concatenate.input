@@ -1,0 +1,5 @@
+class Rectangle {
+  describe() {
+    return "Rectangle(" + this.width + "x" + this.height + ")"
+  }
+}
