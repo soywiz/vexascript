@@ -1,0 +1,19 @@
+fun maybe(flag: boolean): int | Promise<int> {
+  if (flag) return 3i
+  return Promise.resolve(5i)
+}
+
+sync fun total(): int {
+  val first: int = maybe(true)
+  val second: int = maybe(false)
+  val pending: Promise<int> = go new Promise((resolve, reject) => {
+    resolve(7i)
+  })
+  val third: int = await pending
+  val fourth: int = Promise { finish, reject ->
+    finish(11i)
+  }
+  return first + second + third + fourth
+}
+
+console.log(await total())

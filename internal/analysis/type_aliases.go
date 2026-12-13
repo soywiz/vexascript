@@ -322,7 +322,7 @@ func awaitedUtilityType(name string) string {
 		for i, member := range members {
 			members[i] = awaitedUtilityType(member)
 		}
-		return strings.Join(members, " | ")
+		return joinedTypeUnion(members)
 	}
 	base, arguments := typeReference(name)
 	if len(arguments) == 1 && (base == "Promise" || base == "PromiseLike") {

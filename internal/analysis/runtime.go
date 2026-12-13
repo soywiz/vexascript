@@ -11,11 +11,12 @@ import (
 )
 
 type callSignatures struct {
-	construct        bool
-	call             bool
-	instance         bool
-	emptyConstructor *syntax.InterfaceMethod
-	valueConstructor *syntax.InterfaceMethod
+	construct          bool
+	call               bool
+	instance           bool
+	emptyConstructor   *syntax.InterfaceMethod
+	valueConstructor   *syntax.InterfaceMethod
+	promiseConstructor *syntax.InterfaceMethod
 }
 
 var standardGlobals = sync.OnceValue(func() *scope {
@@ -43,7 +44,7 @@ var standardGlobals = sync.OnceValue(func() *scope {
 						className := strings.TrimSuffix(currentInterface, "Constructor")
 						signature.instance = signature.instance || result == className
 						if (signature.emptyConstructor == nil || signature.valueConstructor == nil) && strings.HasPrefix(returnType, className+"<") {
-							signature.addConstructor(member)
+							signature.addConstructor(member, className == "Promise")
 						}
 					}
 				}
@@ -75,6 +76,9 @@ var standardGlobals = sync.OnceValue(func() *scope {
 				binding.Type = name
 				binding.constructor = signature.emptyConstructor
 				binding.valueConstructor = signature.valueConstructor
+				if signature.promiseConstructor != nil {
+					binding.constructor = signature.promiseConstructor
+				}
 			}
 			binding.Kind = "class"
 		}
@@ -128,7 +132,7 @@ func declarationTypeNames(sources ...string) map[string]bool {
 	return names
 }
 
-func (signature *callSignatures) addConstructor(declaration string) {
+func (signature *callSignatures) addConstructor(declaration string, promise bool) {
 	program, err := syntax.Parse("interface Constructor { "+declaration+"\n}", lexer.Options{TypeScript: true})
 	if err != nil {
 		return
@@ -139,6 +143,10 @@ func (signature *callSignatures) addConstructor(declaration string) {
 	}
 	constructor, ok := members[0].(*syntax.InterfaceMethod)
 	if !ok || constructor.ReturnType == nil {
+		return
+	}
+	if promise {
+		signature.promiseConstructor = constructor
 		return
 	}
 	if signature.emptyConstructor == nil && !slices.ContainsFunc(constructor.Parameters, func(parameter *syntax.Parameter) bool {

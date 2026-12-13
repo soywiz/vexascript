@@ -148,6 +148,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks duplicate variables, function signatures and class fields in `internal/analysis/declarations.go`. The LSP offers field removal edits in `internal/editor/duplicate_field_actions.go`.
 - Go validates annotation applications in `internal/analysis/annotation_diagnostics.go` using local, imported and shared runtime declarations.
 - Go compares array, literal and class shapes in `internal/analysis/type_shapes.go`. `internal/analysis/runtime.go` loads standard utility aliases, and `internal/analysis/type_queries.go` resolves their conditional types.
+- Go resolves standard Promise construction, executor calls and static Promise methods in `internal/analysis/promises.go`.
 - Go expands template literal types and infers conditional template captures in `internal/analysis/template_types.go`.
 - Go evaluates constructor, receiver and intrinsic string utility types in `internal/analysis/type_utilities.go`.
 - Go checks inferred and explicit type arguments against supported generic constraints in `internal/analysis/type_constraints.go`.

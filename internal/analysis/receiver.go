@@ -60,6 +60,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 		}
 	}
 	local.synchronous = arrow.Sync
+	local.control.async = arrow.Async || arrow.Sync
 	r.ReceiverParameters[arrow] = names
 	if block, ok := arrow.Body.(*syntax.Block); ok {
 		r.statements(block.Body, local)
@@ -134,9 +135,14 @@ func (r *Result) call(node *syntax.Call, s *scope) string {
 		}
 	}
 	r.validateLocalCall(node, s)
+	if result, known := r.standardPromiseCall(node, s); known {
+		return result
+	}
 	if r.ImplicitConstructors[node] {
 		r.validateClassConstruction(node.Callee, node.Args, node.TypeArguments, s)
-		if callee, ok := node.Callee.(*syntax.Identifier); ok {
+		if known, promise := r.standardPromiseConstruction(node.Callee, node.Args, node.TypeArguments, s); promise {
+			valueType = known
+		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
 		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)

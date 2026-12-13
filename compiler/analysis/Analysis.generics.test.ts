@@ -1079,12 +1079,8 @@ describe("Analysis", () => {
     expect(messages).toContain("Type assertion from 'boolean' to 'string' may be unsafe because neither type is assignable to the other");
   });
 
-  it("narrows nullable unions with TypeScript non-null assertions", () => {
-    const source = dedent`
-      let maybeName: string | null | undefined = "Ada"
-      let name: string = maybeName!
-      let stillMaybe: string = maybeName
-    `;
+  it("narrows nullable unions with TypeScript non-null assertions", async () => {
+    const source = await readSemanticFixtureSource("narrows-nullable-unions-with-typescript-non-null-assertions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

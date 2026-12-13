@@ -50,6 +50,7 @@ func checkedReturnType(name string) bool {
 
 func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *syntax.Identifier, local *scope, async, generator, declared bool) {
 	local.control.generator = generator
+	local.control.async = async
 	if !r.skipTypeChecks && annotation != nil && !generator && !declared {
 		result := local.annotationType(annotation, "any")
 		value := result

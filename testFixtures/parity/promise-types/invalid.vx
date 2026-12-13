@@ -1,0 +1,7 @@
+fun wrongWait() {
+  await Promise.resolve(1i)
+}
+val wrongResolution: Promise<string> = new Promise((resolve, reject) => {
+  resolve(7i)
+})
+val missingExecutor = new Promise()

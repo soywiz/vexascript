@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Expected at least 1 argument(s), but got 0",
+    "line": 0,
+    "column": 18
+  },
+  {
+    "message": "Expected at most 1 argument(s), but got 2",
+    "line": 2,
+    "column": 2
+  },
+  {
+    "message": "Unexpected argument 2; function expects at most 1 argument(s)",
+    "line": 2,
+    "column": 13
+  },
+  {
+    "message": "Expected at most 1 argument(s), but got 2",
+    "line": 2,
+    "column": 2
+  },
+  {
+    "message": "Unexpected argument 2; function expects at most 1 argument(s)",
+    "line": 2,
+    "column": 13
+  }
+]

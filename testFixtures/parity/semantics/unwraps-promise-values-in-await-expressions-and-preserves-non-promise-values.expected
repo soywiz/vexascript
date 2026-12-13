@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'int' is not assignable to type 'string'",
+    "line": 17,
+    "column": 6
+  },
+  {
+    "message": "Nested type mismatch: expression 'await ... )' is 'int' but expected 'string'",
+    "line": 17,
+    "column": 22
+  }
+]

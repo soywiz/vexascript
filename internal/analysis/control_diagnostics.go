@@ -12,6 +12,7 @@ type controlFlowContext struct {
 	inSwitch     bool
 	allowsReturn bool
 	generator    bool
+	async        bool
 }
 
 type controlFlowLabel struct {

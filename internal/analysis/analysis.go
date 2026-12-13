@@ -821,12 +821,14 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		}
 		local.names["this"] = &Binding{Type: "any"}
 		local.synchronous = node.Sync
+		local.control.async = node.Async || node.Sync
 		local.control.generator = node.Generator
 		r.trackScope(node.Body, local)
 		r.statements(node.Body.Body, local)
 	case *syntax.Arrow:
 		local := r.parameterScope(node.Parameters, s, false, nil, nil)
 		local.synchronous = node.Sync
+		local.control.async = node.Async || node.Sync
 		r.trackScope(node.Body, local)
 		if body, ok := node.Body.(*syntax.Block); ok {
 			r.statements(body.Body, local)
@@ -921,9 +923,14 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 		case "void":
 			valueType = "undefined"
 		case "await":
-			valueType = awaitedType(valueType)
+			if s.functionDepth > 0 && !s.control.async && !r.skipTypeChecks {
+				r.addIssue(node, "MYL2000", "The 'await' keyword is only allowed inside async or sync functions or at the top level")
+				valueType = "unknown"
+				break
+			}
+			valueType = awaitedUtilityType(valueType)
 			if member := r.typeMembers[node.Argument]; member.scope != nil {
-				member.name = awaitedType(member.name)
+				member.name = awaitedUtilityType(member.name)
 				r.typeMembers[node] = member
 			}
 		case "go":
@@ -950,18 +957,13 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	case *syntax.New:
 		valueType = r.expression(node.Callee, s)
 		r.checkAbstractConstruction(node.Callee)
-		if valueType == "Promise" {
-			resolved := "any"
-			if len(node.TypeArguments) > 0 {
-				resolved = s.annotationType(node.TypeArguments[0], "any")
-			}
-			valueType = "Promise<" + resolved + ">"
-		}
 		for _, arg := range node.Args {
 			r.expression(arg, s)
 		}
 		r.validateClassConstruction(node.Callee, node.Args, node.TypeArguments, s)
-		if callee, ok := node.Callee.(*syntax.Identifier); ok {
+		if known, promise := r.standardPromiseConstruction(node.Callee, node.Args, node.TypeArguments, s); promise {
+			valueType = known
+		} else if callee, ok := node.Callee.(*syntax.Identifier); ok {
 			valueType = r.runtimeConstructorType(r.Bindings[callee], node.TypeArguments, node.Args, valueType, s)
 		}
 		r.rememberClassInstance(node, node.Callee, node.TypeArguments, s)
@@ -1132,7 +1134,11 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 			valueType = asserted
 		}
 	case *syntax.NonNull:
-		valueType = strings.TrimSuffix(r.expression(node.Expression, s), "?")
+		valueType = assertedNonNullType(r.expression(node.Expression, s))
+		if member := r.typeMembers[node.Expression]; member.scope != nil {
+			member.name = assertedNonNullType(member.name)
+			r.typeMembers[node] = member
+		}
 	case *syntax.Conditional:
 		r.expression(node.Test, s)
 		thenType := r.expression(node.Consequent, r.conditionScope(node.Test, s, true))
@@ -1190,11 +1196,11 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 	}
 	if !preservePromise && s.synchronous {
 		if _, isReference := node.(*syntax.Identifier); !isReference {
-			if awaited := awaitedType(valueType); awaited != valueType {
+			if awaited := awaitedUtilityType(valueType); awaited != valueType {
 				r.AutoAwaited[node] = true
 				valueType = awaited
 				if member := r.typeMembers[node]; member.scope != nil {
-					member.name = awaitedType(member.name)
+					member.name = awaitedUtilityType(member.name)
 					r.typeMembers[node] = member
 				}
 			}

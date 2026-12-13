@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'Promise<int>' is not assignable to type 'Promise<string>'",
+    "line": 0,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'new ... )' is 'Promise<int>' but expected 'Promise<string>'",
+    "line": 0,
+    "column": 31
+  }
+]

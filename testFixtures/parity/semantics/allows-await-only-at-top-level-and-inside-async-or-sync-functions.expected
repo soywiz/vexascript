@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 7,
+    "column": 2
+  },
+  {
+    "message": "The 'await' keyword is only allowed inside async or sync functions or at the top level",
+    "line": 10,
+    "column": 2
+  },
+  {
+    "message": "The 'await' keyword is only allowed inside async or sync functions or at the top level",
+    "line": 13,
+    "column": 2
+  },
+  {
+    "message": "The 'await' keyword is only allowed inside async or sync functions or at the top level",
+    "line": 20,
+    "column": 4
+  }
+]

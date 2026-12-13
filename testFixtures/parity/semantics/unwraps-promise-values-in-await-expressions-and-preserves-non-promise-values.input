@@ -1,0 +1,19 @@
+declare function promisedInt(): Promise<int>
+declare function plainInt(): int
+declare function maybePromisedInt(): int | Promise<int>
+
+async function consumePromise() {
+  let value: int = await promisedInt()
+}
+
+async function consumePlain() {
+  let value: int = await plainInt()
+}
+
+async function consumeMaybePromise() {
+  let value: int = await maybePromisedInt()
+}
+
+async function wrongAwaitedType() {
+  let value: string = await promisedInt()
+}

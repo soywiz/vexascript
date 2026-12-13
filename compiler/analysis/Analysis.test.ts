@@ -1282,33 +1282,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("allows await only at top level and inside async or sync functions", () => {
-    const source = dedent`
-      declare function promised(): Promise<int>
-      await promised()
-      async function okAsync() {
-        await promised()
-      }
-      sync function okSync(): int {
-        await promised()
-        return 1
-      }
-      function badNormal() {
-        await promised()
-      }
-      function* badGenerator() {
-        await promised()
-      }
-      class Service {
-        async okMethod() {
-          await promised()
-        }
-        badMethod() {
-          await promised()
-        }
-      }
-      
-`;
+  it("allows await only at top level and inside async or sync functions", async () => {
+    const source = await readSemanticFixtureSource("allows-await-only-at-top-level-and-inside-async-or-sync-functions");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1633,28 +1608,8 @@ let bad = "Ada" satisfies number
     ]);
   });
 
-  it("unwraps Promise values in await expressions and preserves non-Promise values", () => {
-    const source = dedent`
-      declare function promisedInt(): Promise<int>
-      declare function plainInt(): int
-      declare function maybePromisedInt(): int | Promise<int>
-      
-      async function consumePromise() {
-        let value: int = await promisedInt()
-      }
-      
-      async function consumePlain() {
-        let value: int = await plainInt()
-      }
-
-      async function consumeMaybePromise() {
-        let value: int = await maybePromisedInt()
-      }
-      
-      async function wrongAwaitedType() {
-        let value: string = await promisedInt()
-      }
-    `;
+  it("unwraps Promise values in await expressions and preserves non-Promise values", async () => {
+    const source = await readSemanticFixtureSource("unwraps-promise-values-in-await-expressions-and-preserves-non-promise-values");
 
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     const issues = analysis.getIssues();
@@ -1678,33 +1633,20 @@ let bad = "Ada" satisfies number
   });
 
 
-  it("contextually types Promise constructor executors and infers resolved values", () => {
-    const okSource = dedent`
-      let promise: Promise<int> = new Promise((resolve, reject) => {
-        resolve(123i)
-      })
-    `;
+  it("contextually types Promise constructor executors and infers resolved values", async () => {
+    const okSource = await readSemanticFixtureSource("contextually-types-promise-constructor-executors-and-infers-resolved-values");
     const okAnalysis = new Analysis(parseFile(tokenizeReader(okSource)));
     expect(okAnalysis.getIssues().map((issue) => issue.message)).toEqual([]);
 
-    const mismatchSource = dedent`
-      let promise: Promise<string> = new Promise((resolve, reject) => {
-        resolve(123i)
-      })
-    `;
+    const mismatchSource = await readSemanticFixtureSource("contextually-types-promise-constructor-executors-and-infers-resolved-values-2");
     const mismatchAnalysis = new Analysis(parseFile(tokenizeReader(mismatchSource)));
     expect(mismatchAnalysis.getIssues().map((issue) => issue.message)).toContain(
       "Type 'Promise<int>' is not assignable to type 'Promise<string>'"
     );
   });
 
-  it("validates Promise constructor and resolver arity", () => {
-    const source = dedent`
-      let missing = new Promise()
-      let extra = new Promise((resolve, reject) => {
-        resolve(1, 2)
-      })
-    `;
+  it("validates Promise constructor and resolver arity", async () => {
+    const source = await readSemanticFixtureSource("validates-promise-constructor-and-resolver-arity");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual(expect.arrayContaining([
       "Expected at least 1 argument(s), but got 0",
@@ -1713,12 +1655,8 @@ let bad = "Ada" satisfies number
     ]));
   });
 
-  it("contextually types Promise executors for class calls without new", () => {
-    const source = dedent`
-      let promise: Promise<int> = Promise { resolve, reject ->
-        resolve(123i)
-      }
-    `;
+  it("contextually types Promise executors for class calls without new", async () => {
+    const source = await readSemanticFixtureSource("contextually-types-promise-executors-for-class-calls-without-new");
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
 
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
@@ -2325,11 +2263,7 @@ let bad = "Ada" satisfies number
     const analysis = new Analysis(parseFile(tokenizeReader(source)));
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
 
-    const wrongSource = dedent`
-      sync fun bad(): int {
-        return Promise.resolve("oops")
-      }
-    `;
+    const wrongSource = await readSemanticFixtureSource("allows-returning-promise-t-inside-sync-async-functions-with-non-promise-return-annotation-2");
     const wrongAnalysis = new Analysis(parseFile(tokenizeReader(wrongSource)));
     expect(wrongAnalysis.getIssues().map((issue) => issue.message)).toContain(
       "Type 'Promise<string>' is not assignable to return type 'int'"
