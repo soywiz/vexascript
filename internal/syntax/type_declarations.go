@@ -125,7 +125,7 @@ func (p *parser) interfaceMember() Node {
 		} else {
 			key = p.expression(1)
 			p.expect("]")
-			name = &Identifier{p.location(IdentifierKind, start), compactTypeText(p.tokens[indexStart:p.index])}
+			name = &Identifier{p.location(IdentifierKind, start), p.compactTypeTextFrom(indexStart)}
 		}
 	} else {
 		name = p.propertyName()

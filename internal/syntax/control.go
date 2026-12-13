@@ -76,7 +76,7 @@ func (p *parser) switchStatement(start lexer.Position) *Switch {
 			p.expect("default")
 		}
 		p.expect(":")
-		headerEnd := p.tokens[p.index-1].Range.End
+		headerEnd := p.previousEnd()
 		body := make([]Node, 0)
 		for !p.is("case") && !p.is("default") && !p.is("}") && p.peek().Kind != lexer.EndOfFile {
 			if !p.take(";") {

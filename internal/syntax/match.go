@@ -80,7 +80,7 @@ func (p *parser) match(start lexer.Position) *Match {
 			} else {
 				arm.Pattern = p.pattern(1)
 			}
-			arm.ConditionRange.End = p.tokens[p.index-1].Range.End
+			arm.ConditionRange.End = p.previousEnd()
 		}
 		arm.Delimiter = p.value()
 		if !p.take("->") {
@@ -105,7 +105,7 @@ func (p *parser) match(start lexer.Position) *Match {
 // prevents a bracket or comparison in the next arm from extending the body.
 func (p *parser) startsMatchArm() bool {
 	if p.armDepth == 0 || p.index == 0 ||
-		p.position().Line <= p.tokens[p.index-1].Range.End.Line {
+		p.position().Line <= p.previousEnd().Line {
 		return false
 	}
 	line, nesting := p.position().Line, 0

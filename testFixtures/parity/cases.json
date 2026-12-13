@@ -2254,6 +2254,9 @@
   {"name": "nullish-guards-bundle", "args": ["bundle", "nullish-guards.vx", "--platform", "node", "--out", "nullish-guards.mjs"], "setup": [
     {"source": "control-expressions/nullish-guards.vx", "destination": "nullish-guards.vx"}
   ], "files": {"nullish-guards.mjs": "nullish-guards-bundle.output.expected"}, "execute": {"file": "nullish-guards.mjs", "expected": "nullish-guards-bundle.run.expected"}},
+  {"name": "nested-generic-closers-and-shift-operators", "args": ["run", "generic-closers.vx"], "setup": [
+    {"source": "control-expressions/generic-closers.vx", "destination": "generic-closers.vx"}
+  ], "expected": "generic-closers.expected"},
   {"name": "patterns-ast", "args": ["ast", "patterns.vx"], "setup": [
     {"source": "patterns/patterns.vx", "destination": "patterns.vx"}
   ]},

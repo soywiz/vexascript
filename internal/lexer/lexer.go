@@ -223,7 +223,10 @@ func Tokenize(source string, options Options) (tokens []Token, err error) {
 			}
 		}
 	}()
-	l := lexer{reader: reader{source: utf16.Encode([]rune(source))}, options: options}
+	units := utf16.Encode([]rune(source))
+	// Use a bounded estimate to limit growth copies without reserving a large
+	// token buffer for a source file that consists mostly of trivia.
+	l := lexer{reader: reader{source: units}, options: options, tokens: make([]Token, 0, min(len(units)/5+1, 16_384))}
 	for l.peek() != eof {
 		if l.skipTrivia(true) {
 			continue

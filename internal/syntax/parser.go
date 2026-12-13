@@ -22,6 +22,7 @@ func (e *Error) Error() string { return e.Message }
 type parser struct {
 	tokens                 []lexer.Token
 	index                  int
+	typeClosePrefix        int
 	depth                  int
 	doBodyDepth            int
 	ambientDepth           int
@@ -94,7 +95,17 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, RecoveredErrors: p.recovered, tokens: tokens}, nil
 }
 
-func (p *parser) peek() lexer.Token        { return p.tokens[p.index] }
+func (p *parser) peek() lexer.Token {
+	token := p.tokens[p.index]
+	if p.typeClosePrefix != 0 {
+		token.Value = token.Value[p.typeClosePrefix:]
+		token.Range.Start.Offset += p.typeClosePrefix
+		token.Range.Start.Column += p.typeClosePrefix
+		token.LeadingComments = nil
+	}
+	return token
+}
+
 func (p *parser) value() string            { return p.peek().Value.String() }
 func (p *parser) position() lexer.Position { return p.peek().Range.Start }
 
@@ -102,13 +113,25 @@ func (p *parser) advance() lexer.Token {
 	token := p.peek()
 	if token.Kind != lexer.EndOfFile {
 		p.index++
+		p.typeClosePrefix = 0
 	}
 	return token
 }
 
 func (p *parser) is(value string) bool {
 	token := p.peek()
-	return (token.Kind == lexer.Identifier || token.Kind == lexer.Symbol) && token.Value.String() == value
+	if token.Kind != lexer.Identifier && token.Kind != lexer.Symbol {
+		return false
+	}
+	for index, unit := range token.Value {
+		if unit >= 128 {
+			return token.Value.String() == value
+		}
+		if index >= len(value) || byte(unit) != value[index] {
+			return false
+		}
+	}
+	return len(token.Value) == len(value)
 }
 
 func (p *parser) take(value string) bool {
@@ -129,10 +152,19 @@ func (p *parser) fail(message string) {
 	panic(&Error{Message: message, Token: p.peek()})
 }
 
+func (p *parser) previousEnd() lexer.Position {
+	if p.typeClosePrefix != 0 {
+		return p.position()
+	}
+	return p.tokens[p.index-1].Range.End
+}
+
 func (p *parser) location(kind Kind, start lexer.Position) Base {
 	end := start
-	if p.index > 0 && p.tokens[p.index-1].Range.End.Offset >= start.Offset {
-		end = p.tokens[p.index-1].Range.End
+	if p.index > 0 || p.typeClosePrefix != 0 {
+		if previous := p.previousEnd(); previous.Offset >= start.Offset {
+			end = previous
+		}
 	}
 	return Base{Kind: kind, Range: lexer.Range{Start: start, End: end}}
 }
@@ -426,7 +458,7 @@ func (p *parser) endStatement() {
 		p.doBodyDepth == p.depth && p.is("while") {
 		return
 	}
-	if p.peek().Range.Start.Line <= p.tokens[p.index-1].Range.End.Line {
+	if p.position().Line <= p.previousEnd().Line {
 		p.fail(fmt.Sprintf("Unexpected token '%s' after statement", p.value()))
 	}
 }

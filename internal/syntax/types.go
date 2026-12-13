@@ -119,7 +119,7 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 	case p.typeScript && p.take("<"):
 		start := p.index - 1
 		p.typeParameters()
-		typeParameters := compactTypeText(p.tokens[start:p.index])
+		typeParameters := p.compactTypeTextFrom(start)
 		return typeParameters + p.functionTypeParameters() + " => " + p.returnTypeTextWithNullableSuffix(nullable)
 	case p.take("("):
 		after := p.afterParentheses(p.index - 1)
@@ -149,7 +149,7 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 suffixes:
 	for {
 		switch {
-		case p.is("[") && p.position().Line == p.tokens[p.index-1].Range.End.Line:
+		case p.is("[") && p.position().Line == p.previousEnd().Line:
 			text += p.typeBracketSuffix()
 		case nullable && !p.typeScript && p.take("?"):
 			text += "?"
@@ -210,7 +210,7 @@ func (p *parser) constructType(nullable bool) string {
 	if p.take("<") {
 		start := p.index - 1
 		p.typeParameters()
-		prefix += compactTypeText(p.tokens[start:p.index])
+		prefix += p.compactTypeTextFrom(start)
 	}
 	return prefix + " " + p.functionTypeParameters() + " => " + p.typeTextWithOptions(true, nullable)
 }
@@ -269,6 +269,10 @@ func compactTypeText(tokens []lexer.Token) string {
 	return text.String()
 }
 
+func (p *parser) compactTypeTextFrom(start int) string {
+	return compactTypeText(p.tokens[start:p.index]) + strings.Repeat(">", p.typeClosePrefix)
+}
+
 func (p *parser) typeArguments() []string {
 	var arguments []string
 	for {
@@ -280,23 +284,18 @@ func (p *parser) typeArguments() []string {
 	}
 }
 
-// Type arguments can end inside a token that represents a compound operator in an expression.
+// Type arguments can end inside an operator. Consume the leading '>' in the
+// parser cursor so speculative parses can share the original token slice.
 func (p *parser) expectTypeClose() {
-	if p.is(">>") || p.is(">>>") || p.formatTypeAssignment && (p.is(">=") || p.is(">>=") || p.is(">>>=")) {
-		current := p.peek()
-		first, remainder := current, current
-		first.Value = current.Value[:1]
-		first.Range.End = current.Range.Start
-		first.Range.End.Offset++
-		first.Range.End.Column++
-		remainder.Value = current.Value[1:]
-		remainder.Range.Start = first.Range.End
-		remainder.LeadingComments = nil
-		// A lookahead parser shares the original token slice.
-		tokens := make([]lexer.Token, 0, len(p.tokens)+1)
-		tokens = append(tokens, p.tokens[:p.index]...)
-		tokens = append(tokens, first, remainder)
-		p.tokens = append(tokens, p.tokens[p.index+1:]...)
+	switch p.value() {
+	case ">>", ">>>":
+		p.typeClosePrefix++
+		return
+	case ">=", ">>=", ">>>=":
+		if p.formatTypeAssignment {
+			p.typeClosePrefix++
+			return
+		}
 	}
 	p.expect(">")
 }
@@ -306,7 +305,7 @@ func (p *parser) objectType() string {
 	for !p.take("}") {
 		entries = append(entries, p.objectTypeMember())
 		if !p.take(";") && !p.take(",") && !p.is("}") &&
-			p.position().Line <= p.tokens[p.index-1].Range.End.Line {
+			p.position().Line <= p.previousEnd().Line {
 			p.fail("Expected a separator in object type")
 		}
 	}
@@ -363,7 +362,7 @@ func (p *parser) objectTypeMember() string {
 		start := p.index
 		p.advance()
 		p.typeParameters()
-		name += compactTypeText(p.tokens[start:p.index])
+		name += p.compactTypeTextFrom(start)
 	}
 	if p.is("(") {
 		after := p.afterParentheses(p.index)
@@ -376,7 +375,7 @@ func (p *parser) objectTypeMember() string {
 	p.expect(":")
 	annotation := p.typeText()
 	if computed {
-		return strings.TrimSpace(prefix) + compactTypeText(p.tokens[nameStart:p.index])
+		return strings.TrimSpace(prefix) + p.compactTypeTextFrom(nameStart)
 	}
 	return prefix + name + ": " + annotation
 }
