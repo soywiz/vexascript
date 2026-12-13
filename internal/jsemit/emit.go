@@ -13,6 +13,8 @@ import (
 
 type emitter struct {
 	analysis                *analysis.Result
+	emissionError           *error
+	foreignStructs          map[string]bool
 	chainReceiver           syntax.Node
 	chainReplacement        string
 	bundled                 bool
@@ -48,8 +50,8 @@ func newEmitter(result *analysis.Result, options Options) emitter {
 		options.JSXFragmentFactory = "React.Fragment"
 	}
 	return emitter{
-		analysis: result,
-		types:    result.Types, generated: new(int), options: options,
+		analysis: result, emissionError: new(error),
+		types: result.Types, generated: new(int), options: options,
 		constructors: result.ImplicitConstructors, autoAwaited: result.AutoAwaited, receiverNames: result.ReceiverNames,
 		enumReferences:      result.EnumReferences,
 		enums:               result.Enums,
@@ -77,8 +79,9 @@ type Options struct {
 	JSXFragmentFactory        string
 }
 
-func Emit(program *syntax.Program, result *analysis.Result, options Options) Output {
+func Emit(program *syntax.Program, result *analysis.Result, options Options) (Output, error) {
 	e := newEmitter(result, options).withOptionalAssignmentScope()
+	e.prepareForeignStructs(program)
 	e.prepareControlFlow(program)
 	var segments []string
 	var lines []int
@@ -101,7 +104,10 @@ func Emit(program *syntax.Program, result *analysis.Result, options Options) Out
 		segments = append([]string{declaration}, segments...)
 		lines = append([]int{0}, lines...)
 	}
-	return Output{strings.Join(segments, "\n"), lines}
+	if err := *e.emissionError; err != nil {
+		return Output{}, err
+	}
+	return Output{strings.Join(segments, "\n"), lines}, nil
 }
 
 func Stringify(value any) ([]byte, error) {

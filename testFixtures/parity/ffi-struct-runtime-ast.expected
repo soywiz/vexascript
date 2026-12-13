@@ -1,0 +1,497 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 44,
+      "specifiers": [],
+      "from": {
+        "kind": 12,
+        "value": "./adapter.mjs"
+      },
+      "sideEffectOnly": true
+    },
+    {
+      "kind": 60,
+      "annotations": [
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "FFIStruct"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 8,
+              "explicitInt": true
+            }
+          ]
+        },
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "FFIAlign"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 4,
+              "explicitInt": true
+            }
+          ]
+        }
+      ],
+      "name": {
+        "kind": 8,
+        "name": "Pair"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "defaultValue": {
+            "kind": 0,
+            "value": 7,
+            "explicitInt": true
+          },
+          "declarationKind": "var",
+          "name": {
+            "kind": 8,
+            "name": "x"
+          },
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFIOffset"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 0,
+                  "explicitInt": true
+                }
+              ]
+            },
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFISize"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 2,
+                  "explicitInt": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "defaultValue": {
+            "kind": 0,
+            "value": 9,
+            "explicitInt": true
+          },
+          "declarationKind": "var",
+          "name": {
+            "kind": 8,
+            "name": "y"
+          },
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFIOffset"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 4,
+                  "explicitInt": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "annotations": [
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "FFIStruct"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 8,
+              "explicitInt": true
+            }
+          ]
+        },
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "FFIAlign"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 4,
+              "explicitInt": true
+            }
+          ]
+        }
+      ],
+      "name": {
+        "kind": 8,
+        "name": "Overlay"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "type"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFIOffset"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 0,
+                  "explicitInt": true
+                }
+              ]
+            }
+          ],
+          "uncheckedInitialization": true
+        },
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "code"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFIOffset"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 0,
+                  "explicitInt": true
+                }
+              ]
+            },
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFISize"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 2,
+                  "explicitInt": true
+                }
+              ]
+            }
+          ],
+          "uncheckedInitialization": true
+        },
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "value"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "FFIOffset"
+              },
+              "args": [
+                {
+                  "kind": 0,
+                  "value": 4,
+                  "explicitInt": true
+                }
+              ]
+            }
+          ],
+          "uncheckedInitialization": true
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "annotations": [
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "FFILibrary"
+          },
+          "args": [
+            {
+              "kind": 12,
+              "value": "native.so"
+            }
+          ]
+        }
+      ],
+      "name": {
+        "kind": 8,
+        "name": "Native"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "readPair"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "Pair"
+              },
+              "name": {
+                "kind": 8,
+                "name": "pair"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "int"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "isStatic": true
+        }
+      ],
+      "declared": true
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "pair"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "Pair"
+        },
+        "args": []
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "event"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "Overlay"
+        },
+        "args": []
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "event"
+          },
+          "property": {
+            "kind": 8,
+            "name": "type"
+          },
+          "computed": false
+        },
+        "right": {
+          "kind": 0,
+          "value": 5,
+          "explicitInt": true
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "event"
+          },
+          "property": {
+            "kind": 8,
+            "name": "value"
+          },
+          "computed": false
+        },
+        "right": {
+          "kind": 0,
+          "value": 11,
+          "explicitInt": true
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "pair"
+            },
+            "property": {
+              "kind": 8,
+              "name": "x"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "pair"
+            },
+            "property": {
+              "kind": 8,
+              "name": "y"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "event"
+            },
+            "property": {
+              "kind": 8,
+              "name": "code"
+            },
+            "computed": false
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "event"
+            },
+            "property": {
+              "kind": 8,
+              "name": "value"
+            },
+            "computed": false
+          },
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "Native"
+              },
+              "property": {
+                "kind": 8,
+                "name": "readPair"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 8,
+                "name": "pair"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

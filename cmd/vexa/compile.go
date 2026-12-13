@@ -248,7 +248,10 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 		return compilationFailure(input, err)
 	}
 	emit := compilerOptions(input, options)
-	code := jsemit.Bundle(graph, platform == "node", emit)
+	code, err := jsemit.Bundle(graph, platform == "node", emit)
+	if err != nil {
+		return err
+	}
 	if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
 		return err
 	}
@@ -329,7 +332,10 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 func writeCompiledFile(file *compiled, output string, options jsemit.Options, started time.Time, stdout io.Writer) error {
 	start := time.Now()
 	options.RewriteImports = true
-	emitted := jsemit.Emit(file.program, file.analysis, options)
+	emitted, err := jsemit.Emit(file.program, file.analysis, options)
+	if err != nil {
+		return err
+	}
 	sourceMap, err := emitted.SourceMap(filepath.Base(file.path), filepath.Base(output), file.source)
 	if err != nil {
 		return err
@@ -384,12 +390,15 @@ func runProgram(args []string, stdin io.Reader, stdout, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
+	code, err := jsemit.Bundle(graph, !deno, compilerOptions(path, options))
+	if err != nil {
+		return err
+	}
 	js, err := os.CreateTemp(filepath.Dir(path), ".vexa-run-*.mjs")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(js.Name())
-	code := jsemit.Bundle(graph, !deno, compilerOptions(path, options))
 	_, writeErr := io.WriteString(js, code+"\n//# sourceURL="+filepath.ToSlash(path))
 	closeErr := js.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {

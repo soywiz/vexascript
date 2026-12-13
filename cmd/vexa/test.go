@@ -118,10 +118,13 @@ func runTests(args []string, out, errOut io.Writer) error {
 		options := compilerOptions(path, nil)
 		options.Conservative = true
 		options.PreserveSourceLineOffsets = true
-		code := jsemit.Emit(file.program, file.analysis, options).Code
+		emitted, err := jsemit.Emit(file.program, file.analysis, options)
+		if err != nil {
+			return err
+		}
 		filename := fmt.Sprintf("%s.vexa-test-%d-%d.mjs", path, os.Getpid(), index)
 		compiledFiles = append(compiledFiles, filename)
-		code = testRuntimeImports(file.program) + code + "\n//# sourceURL=" + filepath.ToSlash(path)
+		code := testRuntimeImports(file.program) + emitted.Code + "\n//# sourceURL=" + filepath.ToSlash(path)
 		if err := os.WriteFile(filename, []byte(code), 0o666); err != nil {
 			return err
 		}

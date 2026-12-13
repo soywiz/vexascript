@@ -741,6 +741,65 @@
   {"name": "default-parameter-scope-scope-invalid", "args": ["bundle", "scope-invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
     {"source": "default-parameter-scope", "destination": "."}
   ]},
+  {"name": "ffi-library", "args": ["bundle", "library.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-library.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/library.vx", "destination": "library.vx"}
+  ]},
+  {"name": "ffi-renamed-symbol", "args": ["bundle", "renamed-symbol.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-renamed-symbol.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/renamed-symbol.vx", "destination": "renamed-symbol.vx"}
+  ]},
+  {"name": "ffi-exported-library", "args": ["bundle", "exported-library.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-exported-library.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/exported-library.vx", "destination": "exported-library.vx"}
+  ]},
+  {"name": "ffi-struct-layout", "args": ["bundle", "struct-layout.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-struct-layout.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/struct-layout.vx", "destination": "struct-layout.vx"}
+  ]},
+  {"name": "ffi-constructor-defaults", "args": ["bundle", "constructor-defaults.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-constructor-defaults.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/constructor-defaults.vx", "destination": "constructor-defaults.vx"}
+  ]},
+  {"name": "ffi-union-overlay", "args": ["bundle", "union-overlay.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-union-overlay.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/union-overlay.vx", "destination": "union-overlay.vx"}
+  ]},
+  {"name": "ffi-buffer-argument", "args": ["bundle", "buffer-argument.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-buffer-argument.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/buffer-argument.vx", "destination": "buffer-argument.vx"}
+  ]},
+  {"name": "ffi-invalid-layout", "args": ["bundle", "invalid-layout.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "foreign-interface/invalid-layout.vx", "destination": "invalid-layout.vx"}
+  ]},
+  {"name": "ffi-nonblocking-library", "args": ["bundle", "nonblocking-library.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-nonblocking-library.mjs.expected"}, "setup": [
+    {"source": "foreign-interface/nonblocking-library.vx", "destination": "nonblocking-library.vx"}
+  ]},
+  {"name": "ffi-adapter-runtime", "args": ["bundle", "adapter-runtime.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-adapter-runtime.mjs.expected"}, "execute": {"file": "checked.mjs", "expected": "ffi-adapter-runtime.run.expected"}, "setup": [
+    {"source": "foreign-interface/adapter-runtime.vx", "destination": "adapter-runtime.vx"},
+    {"source": "foreign-interface/adapter.mjs", "destination": "adapter.mjs"}
+  ]},
+  {"name": "ffi-struct-runtime", "args": ["bundle", "struct-runtime.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "ffi-struct-runtime.mjs.expected"}, "execute": {"file": "checked.mjs", "expected": "ffi-struct-runtime.run.expected"}, "setup": [
+    {"source": "foreign-interface/struct-runtime.vx", "destination": "struct-runtime.vx"},
+    {"source": "foreign-interface/adapter.mjs", "destination": "adapter.mjs"}
+  ]},
+  {"name": "ffi-invalid-return", "args": ["bundle", "invalid-return.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "foreign-interface/invalid-return.vx", "destination": "invalid-return.vx"}
+  ]},
+  {"name": "ffi-adapter-runtime-ast", "args": ["ast", "adapter-runtime.vx"], "setup": [
+    {"source": "foreign-interface/adapter-runtime.vx", "destination": "adapter-runtime.vx"}
+  ]},
+  {"name": "ffi-struct-runtime-ast", "args": ["ast", "struct-runtime.vx"], "setup": [
+    {"source": "foreign-interface/struct-runtime.vx", "destination": "struct-runtime.vx"}
+  ]},
+  {"name": "ffi-platform-paths-ast", "args": ["ast", "platform-paths.vx"], "setup": [
+    {"source": "foreign-interface/platform-paths.vx", "destination": "platform-paths.vx"}
+  ]},
+  {"name": "ffi-annotated-layout-ast", "args": ["ast", "annotated-layout.vx"], "setup": [
+    {"source": "foreign-interface/annotated-layout.vx", "destination": "annotated-layout.vx"}
+  ]},
+  {"name": "ffi-wrong-target-ast", "args": ["ast", "wrong-target.vx"], "exitCode": 1, "setup": [
+    {"source": "foreign-interface/wrong-target.vx", "destination": "wrong-target.vx"}
+  ]},
+  {"name": "ffi-layout-argument-ast", "args": ["ast", "layout-argument.vx"], "exitCode": 1, "setup": [
+    {"source": "foreign-interface/layout-argument.vx", "destination": "layout-argument.vx"}
+  ]},
+  {"name": "ffi-name-argument-ast", "args": ["ast", "name-argument.vx"], "exitCode": 1, "setup": [
+    {"source": "foreign-interface/name-argument.vx", "destination": "name-argument.vx"}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},

@@ -39,7 +39,7 @@ func (e emitter) namespace(node *syntax.Namespace) string {
 		if !isExport {
 			continue
 		}
-		for _, name := range e.runtimeExportNames(declaration) {
+		for _, name := range e.runtimeExportNames(declaration, true) {
 			lines = append(lines, "  "+alias+"."+name+" = "+name+";")
 		}
 		if export.Specifiers != nil {

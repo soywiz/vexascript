@@ -1,0 +1,78 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "annotations": [
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "FFILibrary"
+          },
+          "args": [
+            {
+              "kind": 12,
+              "value": "native.dll"
+            },
+            {
+              "kind": 12,
+              "value": "libnative.so"
+            },
+            {
+              "kind": 12,
+              "value": "Native.framework/Native"
+            }
+          ]
+        }
+      ],
+      "name": {
+        "kind": 8,
+        "name": "Native"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "add"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "left"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "right"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "int"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "isStatic": true
+        }
+      ],
+      "declared": true
+    }
+  ]
+}

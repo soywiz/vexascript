@@ -69,6 +69,8 @@ Class analysis resolves unqualified static references and accepts getters and am
 
 Command help is recorded in `cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
 
+Both compilers emit Deno FFI wrappers for `@FFILibrary` and `@FFIStruct` declarations. Shared fixtures exercise annotation diagnostics, exported bindings, symbol renames, nonblocking calls, constructor defaults, union overlays, buffer arguments and the JavaScript adapter fallback. The pointer and library-loading runtime is shared.
+
 The Go compiler emits `sync` callables as asynchronous JavaScript, inserts `await` for known Promise-producing expressions and preserves Promises passed through `go`. The analyzer uses annotated and asynchronous local imports and recognizes Promise signatures in installed Node declarations.
 
 ## Local verification

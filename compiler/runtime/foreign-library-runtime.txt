@@ -1,0 +1,15 @@
+let __vexa_memory_library;
+const __vexa_write_pointer = (pointer, offset, method, size, value) => { if (!globalThis.Deno?.dlopen) throw new Error("Pointer writes require Deno FFI"); if (!__vexa_memory_library) { const paths = Deno.build.os === "windows" ? ["msvcrt.dll"] : Deno.build.os === "darwin" ? ["/usr/lib/libSystem.B.dylib"] : ["libc.so.6", "libc.so"]; let error; for (const path of paths) { try { __vexa_memory_library = Deno.dlopen(path, { memcpy: { parameters: ["pointer", "buffer", "usize"], result: "pointer" } }); break; } catch (candidateError) { error = candidateError; } } if (!__vexa_memory_library) throw error; } const bytes = new Uint8Array(size); new DataView(bytes.buffer)[method](0, value, true); __vexa_memory_library.symbols.memcpy(Deno.UnsafePointer.offset(pointer, offset), bytes, BigInt(size)); };
+const __vexa_pointer = pointer => pointer == null ? null : (() => { const view = new Deno.UnsafePointerView(pointer); return { pointer, get address() { return Deno.UnsafePointer.value(pointer); }, getInt8: offset => view.getInt8(offset), getInt16: offset => view.getInt16(offset), getInt32: offset => view.getInt32(offset), getInt64: offset => view.getBigInt64(offset), getFloat32: offset => view.getFloat32(offset), getFloat64: offset => view.getFloat64(offset), setInt8: (offset, value) => __vexa_write_pointer(pointer, offset, "setInt8", 1, value), setInt16: (offset, value) => __vexa_write_pointer(pointer, offset, "setInt16", 2, value), setInt32: (offset, value) => __vexa_write_pointer(pointer, offset, "setInt32", 4, value), setInt64: (offset, value) => __vexa_write_pointer(pointer, offset, "setBigInt64", 8, BigInt(value)), setFloat32: (offset, value) => __vexa_write_pointer(pointer, offset, "setFloat32", 4, value), setFloat64: (offset, value) => __vexa_write_pointer(pointer, offset, "setFloat64", 8, value) }; })();
+let __vexa_handle;
+const __vexa_library = () => {
+if (__vexa_handle) return __vexa_handle;
+let __vexa_error;
+for (const __vexa_path of __vexa_paths) {
+try {
+if (globalThis.Deno?.dlopen) __vexa_handle = globalThis.Deno.dlopen(__vexa_path, __vexa_symbols);
+else if (globalThis.VexaFFI?.open) __vexa_handle = globalThis.VexaFFI.open(__vexa_path, __vexa_symbols);
+else throw new Error("No FFI provider is available; use Deno --allow-ffi or install globalThis.VexaFFI");
+if (__vexa_handle) return __vexa_handle;
+} catch (__vexa_candidate_error) { __vexa_error = __vexa_candidate_error; }
+}

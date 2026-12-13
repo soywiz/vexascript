@@ -123,7 +123,11 @@ func buildDirectory(root, output string, flags map[string]string, stdout, stderr
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(stage, bundleName), []byte(jsemit.Bundle(graph, false, compilerOptions(input, flags))), 0o666); err != nil {
+	code, err := jsemit.Bundle(graph, false, compilerOptions(input, flags))
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(stage, bundleName), []byte(code), 0o666); err != nil {
 		return err
 	}
 	if err := replaceDirectory(stage, output); err != nil {

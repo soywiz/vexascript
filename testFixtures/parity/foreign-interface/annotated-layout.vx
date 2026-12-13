@@ -1,0 +1,5 @@
+@FFIStruct(4)
+@FFIAlign(4)
+class NativeInt(@FFIOffset(0) @FFISize(4) var value: int)
+@FFILibrary("libnative.so")
+declare class Native { @FFIName("native_abs") static Abs(value: int): int }

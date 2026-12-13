@@ -88,7 +88,10 @@ func serve(args []string, out, errOut io.Writer) error {
 			}
 			printWarnings(errOut, warnings)
 			emitStart := time.Now()
-			code := jsemit.Bundle(graph, false, compilerOptions(input, options))
+			code, err := jsemit.Bundle(graph, false, compilerOptions(input, options))
+			if err != nil {
+				return devserver.Bundle{}, err
+			}
 			emit := time.Since(emitStart)
 			message = fmt.Sprintf("Bundled in %gms (parse %gms, analysis %gms, emit %gms)\n",
 				roundedMilliseconds(time.Since(started)), roundedMilliseconds(timings.parse), roundedMilliseconds(timings.analysis), roundedMilliseconds(emit))

@@ -12,7 +12,7 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) string {
+func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (string, error) {
 	var out strings.Builder
 	external := "__vexaMissingExternal"
 	if nodePlatform {
@@ -36,7 +36,10 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) string
 			out.WriteString(",\n")
 		}
 		entry := module == graph.Entry
-		code, names := moduleCode(module, options, entry)
+		code, names, err := moduleCode(module, options, entry)
+		if err != nil {
+			return "", err
+		}
 		if entry {
 			exported = names
 		}
@@ -47,7 +50,7 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) string
 	out.WriteString(strings.ReplaceAll(vexascript.BundleRuntime, "__VEXA_EXTERNAL__", external))
 	fmt.Fprintf(&out, "const __vexaEntry = await __vexaAwaitModule(%q);\n", graph.Entry.ID)
 	writeExports(&out, exported)
-	return out.String()
+	return out.String(), nil
 }
 
 func dependencyMap(dependencies []modulegraph.Dependency) string {
@@ -130,9 +133,9 @@ func writeExports(out *strings.Builder, names []string) {
 	}
 }
 
-func moduleCode(module *modulegraph.Module, options Options, entry bool) (string, []string) {
+func moduleCode(module *modulegraph.Module, options Options, entry bool) (string, []string, error) {
 	if module.JavaScript != nil {
-		return module.JavaScript.Code, module.JavaScript.Exports
+		return module.JavaScript.Code, module.JavaScript.Exports, nil
 	}
 	result := module.Analysis
 	extension := strings.ToLower(filepath.Ext(module.Path))
@@ -141,6 +144,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 		result = &analysis.Result{}
 	}
 	e := newEmitter(result, options).withOptionalAssignmentScope()
+	e.prepareForeignStructs(module.Program)
 	e.bundled = true
 	e.reemitStaticDependency = module.Static && !entry
 	e.importedExtensions = module.ImportedExtensions
@@ -175,7 +179,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 			body = append(body, code)
 		}
 		if implicitExports {
-			for _, name := range e.runtimeExportNames(statement) {
+			for _, name := range e.runtimeExportNames(statement, false) {
 				implicit = append(implicit, name)
 				implicitValues = append(implicitValues, annotatedName(statement, name))
 			}
@@ -188,7 +192,10 @@ func moduleCode(module *modulegraph.Module, options Options, entry bool) (string
 	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
 		body = append([]string{declaration}, body...)
 	}
-	return strings.Join(append(assets, body...), "\n"), exported
+	if err := *e.emissionError; err != nil {
+		return "", nil, err
+	}
+	return strings.Join(append(assets, body...), "\n"), exported, nil
 }
 
 func (e emitter) assetLiteral(asset modulegraph.Asset) string {
@@ -203,7 +210,7 @@ func (e emitter) assetLiteral(asset modulegraph.Asset) string {
 	return e.expression(program.Body[0].(*syntax.Variable).Initializer, 0)
 }
 
-func (e emitter) runtimeExportNames(node syntax.Node) []string {
+func (e emitter) runtimeExportNames(node syntax.Node, explicit bool) []string {
 	switch n := node.(type) {
 	case *syntax.Variable:
 		if n.Declared {
@@ -231,7 +238,7 @@ func (e emitter) runtimeExportNames(node syntax.Node) []string {
 		}
 		return []string{e.functionName(n)}
 	case *syntax.Class:
-		if !n.Declared {
+		if !n.Declared || explicit && (syntax.FindAnnotation(n, "FFILibrary") != nil || syntax.FindAnnotation(n, "FFIStruct") != nil) {
 			return []string{n.Name.Name}
 		}
 		return nil

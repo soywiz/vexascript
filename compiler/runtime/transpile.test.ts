@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import { transpile } from "./transpile";
 import { compileSource } from "compiler/pipeline/compile";
@@ -1370,12 +1371,9 @@ c += 5i`;
     expect(result.code).toContain("let ne = !(new Tag(\"a\").operator$equals$$Tag(new Tag(\"b\")));");
   });
 
-  it("lowers FFILibrary classes to Deno FFI with a portable adapter fallback", () => {
-    const result = transpile(`
-@FFILibrary("native.dll", "libnative.so", "Native.framework/Native")
-declare class NativeMath { static abs(value: int): int }
-console.log(NativeMath.abs(-3i))
-`);
+  it("lowers FFILibrary classes to Deno FFI with a portable adapter fallback", async () => {
+    const source = await readParitySource("foreign-interface/library.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("globalThis.Deno?.dlopen");
@@ -1384,36 +1382,26 @@ console.log(NativeMath.abs(-3i))
     expect(result.code).toContain("return __vexa_library().symbols.abs(value);");
   });
 
-  it("uses FFIName for the imported symbol and the method name at call sites", () => {
-    const result = transpile(`
-@FFILibrary("libnative.so")
-declare class NativeMath { @FFIName("native_abs") static Abs(value: int): int }
-console.log(NativeMath.Abs(-3i))
-`);
+  it("uses FFIName for the imported symbol and the method name at call sites", async () => {
+    const source = await readParitySource("foreign-interface/renamed-symbol.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('Abs: { name: "native_abs", parameters: ["i32"], result: "i32" }');
     expect(result.code).toContain("NativeMath.Abs(-3)");
   });
 
-  it("preserves FFI metadata on exported declarations", () => {
-    const result = transpile(`
-@FFILibrary("libnative.so")
-export declare class NativeMath { static abs(value: int): int }
-`);
+  it("preserves FFI metadata on exported declarations", async () => {
+    const source = await readParitySource("foreign-interface/exported-library.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('abs: { parameters: ["i32"], result: "i32" }');
   });
 
-  it("emits ArrayBuffer-backed C ABI structs for JavaScript", () => {
-    const result = transpile(`
-@FFIStruct(8i)
-@FFIAlign(4i)
-class Pair(@FFIOffset(0i) @FFISize(2i) var x: int, @FFIOffset(4i) var y: int)
-const pair = Pair(7i, 9i)
-console.log(pair.x, pair.y)
-`);
+  it("emits ArrayBuffer-backed C ABI structs for JavaScript", async () => {
+    const source = await readParitySource("foreign-interface/struct-layout.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("this.buffer = new ArrayBuffer(8)");
@@ -1421,31 +1409,17 @@ console.log(pair.x, pair.y)
     expect(result.code).toContain("set y(value) { this.__vexaView.setInt32(4, value, true); }");
   });
 
-  it("preserves default values on FFI struct constructor fields", () => {
-    const result = transpile(`
-@FFIStruct(8i)
-@FFIAlign(4i)
-class Pair(@FFIOffset(0i) var x: int = 0i, @FFIOffset(4i) var y: int = 0i)
-const pair = Pair()
-`);
+  it("preserves default values on FFI struct constructor fields", async () => {
+    const source = await readParitySource("foreign-interface/constructor-defaults.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("constructor(x = 0, y = 0)");
   });
 
-  it("uses class fields as zero-backed FFI views and permits explicit union overlays", () => {
-    const result = transpile(`
-@FFIStruct(8i)
-@FFIAlign(4i)
-class Event {
-  @FFIOffset(0i) var! type: int
-  @FFIOffset(0i) @FFISize(2i) var! code: int
-  @FFIOffset(4i) var! value: int
-}
-const event = Event()
-event.type = 7i
-console.log(event.code)
-`);
+  it("uses class fields as zero-backed FFI views and permits explicit union overlays", async () => {
+    const source = await readParitySource("foreign-interface/union-overlay.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("constructor() { this.buffer = new ArrayBuffer(8); this.__vexaView = new DataView(this.buffer); }");
@@ -1454,32 +1428,23 @@ console.log(event.code)
     expect(result.code).toContain("set value(value) { this.__vexaView.setInt32(4, value, true); }");
   });
 
-  it("passes ArrayBuffer arguments to Deno FFI as byte views", () => {
-    const result = transpile(`
-@FFILibrary("libnative.so")
-declare class Native { static fill(bytes: ArrayBuffer, value: int, size: long): FFIPointer }
-Native.fill(ArrayBuffer(8), 1i, 8L)
-`);
+  it("passes ArrayBuffer arguments to Deno FFI as byte views", async () => {
+    const source = await readParitySource("foreign-interface/buffer-argument.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('fill: { parameters: ["buffer","i32","i64"], result: "pointer" }');
     expect(result.code).toContain("new Uint8Array(bytes)");
   });
 
-  it("rejects misaligned and out-of-bounds FFI layouts", () => {
-    expect(() => transpile(`
-@FFIStruct(4i)
-@FFIAlign(4i)
-class Invalid(@FFIOffset(1i) @FFISize(4i) var value: int)
-`)).toThrow("outside its 4-byte layout");
+  it("rejects misaligned and out-of-bounds FFI layouts", async () => {
+    const source = await readParitySource("foreign-interface/invalid-layout.vx");
+    expect(() => transpile(source)).toThrow("outside its 4-byte layout");
   });
 
-  it("marks Promise-returning Deno FFI symbols as nonblocking", () => {
-    const result = transpile(`
-@FFILibrary("libnative.so")
-declare class Native { static wait(milliseconds: int): Promise<void> }
-Native.wait(1i)
-`);
+  it("marks Promise-returning Deno FFI symbols as nonblocking", async () => {
+    const source = await readParitySource("foreign-interface/nonblocking-library.vx");
+    const result = transpile(source);
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('wait: { parameters: ["i32"], result: "void", nonblocking: true }');

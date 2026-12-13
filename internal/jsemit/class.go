@@ -8,6 +8,20 @@ import (
 )
 
 func (e emitter) class(node *syntax.Class) string {
+	if annotation := syntax.FindAnnotation(node, "FFILibrary"); annotation != nil {
+		code, err := e.foreignLibrary(node, annotation)
+		if err != nil && *e.emissionError == nil {
+			*e.emissionError = err
+		}
+		return code
+	}
+	if annotation := syntax.FindAnnotation(node, "FFIStruct"); annotation != nil {
+		code, err := e.foreignStruct(node)
+		if err != nil && *e.emissionError == nil {
+			*e.emissionError = err
+		}
+		return code
+	}
 	if node.Declared {
 		return ""
 	}

@@ -1,6 +1,10 @@
 package syntax
 
-import "github.com/soywiz/vexascript/internal/lexer"
+import (
+	"sort"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
 
 type AnnotationStatement struct {
 	Base
@@ -60,6 +64,35 @@ func (p *parser) annotationApplications() []*AnnotationApplication {
 	return annotations
 }
 
+func FindAnnotation(node Node, name string) *AnnotationApplication {
+	carrier, ok := node.(interface{ Metadata() *Base })
+	if !ok || carrier.Metadata().AnnotationMetadata == nil {
+		return nil
+	}
+	for _, annotation := range carrier.Metadata().Annotations {
+		if annotation.Name.Name == name {
+			return annotation
+		}
+	}
+	return nil
+}
+
+func (p *parser) invalidAnnotation(message string, node Node, fallback *AnnotationApplication) {
+	if node == nil {
+		node = fallback.Name
+	}
+	start := node.Location().Start.Offset
+	index := sort.Search(len(p.tokens), func(index int) bool {
+		return p.tokens[index].Range.Start.Offset >= start
+	})
+	panic(&Error{Message: message, Token: p.tokens[index]})
+}
+
+func isAnnotationLiteral(node Node, kind Kind) bool {
+	literal, ok := node.(*Literal)
+	return ok && literal.Kind == kind
+}
+
 func (p *parser) applyAnnotations(node Node, annotations []*AnnotationApplication, start lexer.Position) Node {
 	if plain, ok := node.(Base); ok {
 		node = &plain
@@ -69,6 +102,24 @@ func (p *parser) applyAnnotations(node Node, annotations []*AnnotationApplicatio
 	metadata.AnnotationMetadata = &AnnotationMetadata{Annotations: annotations}
 	for _, annotation := range annotations {
 		switch name := annotation.Name.Name; name {
+		case "FFILibrary", "FFIStruct", "FFIAlign":
+			if name == "FFIAlign" {
+				if _, field := node.(*Field); field {
+					continue
+				}
+			}
+			p.applyForeignClassAnnotation(node, annotation)
+		case "FFIName":
+			if _, field := node.(*Field); field {
+				p.invalidAnnotation("'@FFIName' can only be applied to a class method", annotation.Name, annotation)
+			}
+			if _, method := node.(*Method); method && (len(annotation.Args) != 1 || !isAnnotationLiteral(annotation.Args[0], StringLiteral)) {
+				var first Node
+				if len(annotation.Args) > 0 {
+					first = annotation.Args[0]
+				}
+				p.invalidAnnotation("Expected a single string argument in '@FFIName'", first, annotation)
+			}
 		case "JsName", "JsInline":
 			var text *string
 			if len(annotation.Args) == 1 {
@@ -92,4 +143,45 @@ func (p *parser) applyAnnotations(node Node, annotations []*AnnotationApplicatio
 		}
 	}
 	return node
+}
+
+func (p *parser) applyForeignClassAnnotation(node Node, annotation *AnnotationApplication) {
+	target := node
+	if exported, ok := target.(*Export); ok && exported.Declaration != nil {
+		target = exported.Declaration
+	}
+	class, ok := target.(*Class)
+	name := annotation.Name.Name
+	if !ok {
+		p.invalidAnnotation("'@"+name+"' can only be applied to a class declaration", annotation.Name, annotation)
+	}
+	if name == "FFILibrary" {
+		if len(annotation.Args) == 0 {
+			p.invalidAnnotation("Expected one or more string arguments in '@FFILibrary'", nil, annotation)
+		}
+		for _, argument := range annotation.Args {
+			if !isAnnotationLiteral(argument, StringLiteral) {
+				p.invalidAnnotation("Expected one or more string arguments in '@FFILibrary'", annotation.Args[0], annotation)
+			}
+		}
+	} else {
+		p.validateForeignInteger(annotation)
+	}
+	if target != node {
+		if class.AnnotationMetadata == nil {
+			class.AnnotationMetadata = &AnnotationMetadata{}
+		}
+		class.Annotations = append(class.Annotations, annotation)
+	}
+}
+
+func (p *parser) validateForeignInteger(annotation *AnnotationApplication) {
+	if len(annotation.Args) == 1 && isAnnotationLiteral(annotation.Args[0], IntLiteral) {
+		return
+	}
+	var first Node
+	if len(annotation.Args) > 0 {
+		first = annotation.Args[0]
+	}
+	p.invalidAnnotation("Expected a single integer argument in '@"+annotation.Name.Name+"'", first, annotation)
 }

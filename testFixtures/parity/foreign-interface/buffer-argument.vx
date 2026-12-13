@@ -1,0 +1,4 @@
+
+@FFILibrary("libnative.so")
+declare class Native { static fill(bytes: ArrayBuffer, value: int, size: long): FFIPointer }
+Native.fill(ArrayBuffer(8), 1i, 8L)

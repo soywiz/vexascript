@@ -1,0 +1,3 @@
+native.so native_abs true
+3 3 true
+wait 5

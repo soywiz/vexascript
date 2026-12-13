@@ -1,0 +1,12 @@
+import "./adapter.mjs"
+
+@FFILibrary("missing.so", "native.so")
+export declare class Native {
+  @FFIName("native_abs") static Abs(value: int): int
+  static textLength(text: string): int
+  static boolValue(active: boolean): boolean
+  static wait(milliseconds: int): Promise<void>
+}
+
+console.log(Native.Abs(-3i), Native.textLength("go"), Native.boolValue(true))
+await Native.wait(5i)

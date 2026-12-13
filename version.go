@@ -27,6 +27,9 @@ var Help string
 //go:embed cli/bundle-runtime.txt
 var BundleRuntime string
 
+//go:embed compiler/runtime/foreign-library-runtime.txt
+var ForeignLibraryRuntime string
+
 //go:embed cli/mcp-tools.json
 var MCPTools []byte
 

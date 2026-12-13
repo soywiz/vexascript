@@ -1,0 +1,6 @@
+
+@FFIStruct(8i)
+@FFIAlign(4i)
+class Pair(@FFIOffset(0i) @FFISize(2i) var x: int, @FFIOffset(4i) var y: int)
+const pair = Pair(7i, 9i)
+console.log(pair.x, pair.y)

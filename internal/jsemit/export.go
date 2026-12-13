@@ -86,7 +86,7 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 			lines = []string{"exports.default = " + e.expression(expression.Expression, 0) + ";"}
 		} else {
 			lines = []string{e.statement(decl.Declaration)}
-			bindings := e.runtimeExportNames(decl.Declaration)
+			bindings := e.runtimeExportNames(decl.Declaration, true)
 			if len(bindings) == 0 {
 				return lines[0], nil
 			}
@@ -100,7 +100,7 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 			return "", nil
 		}
 		lines = []string{code}
-		names = e.runtimeExportNames(decl.Declaration)
+		names = e.runtimeExportNames(decl.Declaration, true)
 		for _, name := range names {
 			lines = append(lines, "exports."+name+" = "+annotatedName(decl.Declaration, name)+";")
 		}

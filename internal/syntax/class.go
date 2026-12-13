@@ -1,6 +1,8 @@
 package syntax
 
 import (
+	"bytes"
+	"encoding/json"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -56,6 +58,7 @@ type PrimaryParameter struct {
 
 type Field struct {
 	Base
+	Computed           bool        `json:"-"`
 	Name               *Identifier `json:"name"`
 	DeclarationKind    string      `json:"declarationKind,omitempty"`
 	Override           bool        `json:"override,omitempty"`
@@ -94,6 +97,48 @@ type Method struct {
 	Readonly        bool             `json:"isReadonly,omitempty"`
 	Static          bool             `json:"isStatic,omitempty"`
 	Abstract        bool             `json:"abstract,omitempty"`
+}
+
+func encodeClassMember(value any) ([]byte, error) {
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	err := encoder.Encode(value)
+	return buffer.Bytes(), err
+}
+
+func (parameter *PrimaryParameter) MarshalJSON() ([]byte, error) {
+	type parameterJSON PrimaryParameter
+	if parameter.AnnotationMetadata == nil {
+		return encodeClassMember((*parameterJSON)(parameter))
+	}
+	return encodeClassMember(struct {
+		*parameterJSON
+		Annotations []*AnnotationApplication `json:"annotations,omitempty"`
+	}{(*parameterJSON)(parameter), parameter.Annotations})
+}
+
+func (field *Field) MarshalJSON() ([]byte, error) {
+	type fieldJSON Field
+	if field.AnnotationMetadata == nil {
+		return encodeClassMember((*fieldJSON)(field))
+	}
+	return encodeClassMember(struct {
+		*fieldJSON
+		Annotations []*AnnotationApplication `json:"annotations,omitempty"`
+		Unchecked   bool                     `json:"uncheckedInitialization,omitempty"`
+	}{(*fieldJSON)(field), field.Annotations, field.Unchecked})
+}
+
+func (method *Method) MarshalJSON() ([]byte, error) {
+	type methodJSON Method
+	if method.AnnotationMetadata == nil {
+		return encodeClassMember((*methodJSON)(method))
+	}
+	return encodeClassMember(struct {
+		*methodJSON
+		Annotations []*AnnotationApplication `json:"annotations,omitempty"`
+	}{(*methodJSON)(method), method.Annotations})
 }
 
 type New struct {
@@ -255,6 +300,13 @@ func (p *parser) declarationKind() string {
 func (p *parser) primaryParameters() []*PrimaryParameter {
 	parameters := make([]*PrimaryParameter, 0)
 	for !p.take(")") {
+		annotations := p.annotationApplications()
+		for _, annotation := range annotations {
+			switch annotation.Name.Name {
+			case "FFISize", "FFIOffset", "FFIAlign":
+				p.validateForeignInteger(annotation)
+			}
+		}
 		start := p.position()
 		modifiers := p.modifiers()
 		kind := p.declarationKind()
@@ -267,7 +319,11 @@ func (p *parser) primaryParameters() []*PrimaryParameter {
 		if p.take("=") {
 			value = p.expression(1)
 		}
-		parameters = append(parameters, &PrimaryParameter{p.location(ClassPrimaryConstructorParameter, start),
+		base := p.location(ClassPrimaryConstructorParameter, start)
+		if len(annotations) > 0 {
+			base.AnnotationMetadata = &AnnotationMetadata{Annotations: annotations}
+		}
+		parameters = append(parameters, &PrimaryParameter{base,
 			annotation, value, kind, name, modifiers.access, modifiers.readonly})
 		if !p.take(",") {
 			p.expect(")")
@@ -381,7 +437,7 @@ func (p *parser) classMembers(declared bool) []Node {
 		value = p.expression(1)
 	}
 	field := &Field{
-		Base: p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind,
+		Base: p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind, Computed: key != nil,
 		Override: modifiers.override, Optional: optional, DefiniteAssignment: definite, Unchecked: unchecked,
 		TypeAnnotation: annotation, Initializer: value, AccessModifier: modifiers.access,
 		Readonly: modifiers.readonly || kind == "val", Static: modifiers.static,
