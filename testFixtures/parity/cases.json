@@ -98,6 +98,10 @@
   {"name": "lsp-abstract-actions", "args": ["lsp", "--stdio"], "input": "lsp-abstract-actions.input", "protocol": "lsp", "setup": [
     {"source": "abstract-actions", "destination": "."}
   ]},
+  {"name": "lsp-override-signatures", "args": ["lsp", "--stdio"], "input": "lsp-override-signatures.input", "protocol": "lsp"},
+  {"name": "lsp-member-keywords", "args": ["lsp", "--stdio"], "input": "lsp-member-keywords.input", "protocol": "lsp", "setup": [
+    {"source": "override-contracts/canonical.json", "destination": "vexascript.json"}
+  ]},
   {"name": "lsp-override-actions", "args": ["lsp", "--stdio"], "input": "lsp-override-actions.input", "protocol": "lsp", "setup": [
     {"source": "override-modifiers/contracts.vx", "destination": "contracts.vx"}
   ]},
@@ -335,6 +339,12 @@
   ], "files": {"checked.mjs": "abstract-classes-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "abstract-classes-bundle.run.expected"}},
   {"name": "abstract-classes-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "abstract-classes/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "override-contracts-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "override-contracts/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "override-contracts-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "override-contracts-bundle.run.expected"}},
+  {"name": "override-contracts-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "override-contracts/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "override-modifiers-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "override-modifiers/main.vx", "destination": "main.vx"}

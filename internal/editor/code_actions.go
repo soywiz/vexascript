@@ -50,13 +50,20 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 	}
 	source := utf16.Encode([]rune(d.Source))
 	var shorthand, trailing, empty, removeThis *CodeAction
-	var shorthandSize, trailingSize, classSize, memberSize int
+	var shorthandSize, trailingSize, classSize, memberSize, keywordSize int
+	var keywordMember syntax.Node
 	syntax.Walk(d.Program, func(node syntax.Node) {
 		location := LSPRange(node)
 		if !location.contains(position) {
 			return
 		}
 		size := rangeSize(location)
+		switch node.(type) {
+		case *syntax.Method, *syntax.Field:
+			if keywordMember == nil || size < keywordSize {
+				keywordMember, keywordSize = node, size
+			}
+		}
 		switch node := node.(type) {
 		case *syntax.Function:
 			if shorthand == nil || size < shorthandSize {
@@ -102,6 +109,9 @@ func (d *Document) CodeActions(position Position) []CodeAction {
 		}
 	}
 	actions = append(actions, d.matchCodeActions(source, position)...)
+	if action, ok := d.memberKeywordAction(keywordMember); ok {
+		actions = append(actions, action)
+	}
 	if removeThis != nil {
 		actions = append(actions, *removeThis)
 	}

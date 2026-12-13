@@ -165,8 +165,9 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			sources.siblings[found.program] = siblings
 		}
 		return analysis.TypeImport{
-			Declaration: found.node,
-			Siblings:    siblings,
+			Declaration:       found.node,
+			Siblings:          siblings,
+			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
 			Lookup: func(name string) analysis.TypeImport {
 				key := declarationKey{found.path, name}
 				if imported, known := sources.lookupTypes[key]; known {

@@ -279,6 +279,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		}
 	}
 	if !r.skipTypeChecks {
+		r.checkExplicitOverrides(class, s)
 		r.checkMissingOverrides(class, s)
 		r.checkInterfaceContracts(class, s)
 		r.checkAbstractMembers(class, s)

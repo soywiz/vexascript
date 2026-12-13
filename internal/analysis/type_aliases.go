@@ -8,11 +8,12 @@ import (
 
 // TypeImport describes an imported declaration and its original lexical context.
 type TypeImport struct {
-	Declaration     syntax.Node
-	Siblings        []syntax.Node
-	Namespace       func(string) TypeImport
-	Lookup          func(string) TypeImport
-	LookupValueType func(string) ImportedType
+	Declaration       syntax.Node
+	Siblings          []syntax.Node
+	PackageDependency bool
+	Namespace         func(string) TypeImport
+	Lookup            func(string) TypeImport
+	LookupValueType   func(string) ImportedType
 }
 
 type typeAlias struct {
@@ -57,6 +58,7 @@ func (s *scope) importedType(name string) TypeImport {
 func (s *scope) importScope(item TypeImport) *scope {
 	origin := s.parent.child()
 	origin.lookupImport = item.Lookup
+	origin.packageDependency = item.PackageDependency
 	origin.lookupValue = item.LookupValueType
 	for _, sibling := range item.Siblings {
 		switch node := sibling.(type) {

@@ -133,7 +133,8 @@ This section is the fast onboarding map for agents and contributors.
 - Go LSP handles workspace settings changes, file watchers and client responses in `internal/lsp/client_settings.go`.
 - Go LSP dependency installation actions live in `internal/editor/dependency_actions.go` and execute from `internal/lsp/dependency_commands.go`.
 - Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
-- Missing override modifiers are checked in `internal/analysis/overrides.go` and fixed by `internal/editor/override_actions.go`.
+- Go LSP fixes for legacy member keywords live in `internal/editor/member_keyword_actions.go` and use the project's canonical declaration settings.
+- Override checks live in `internal/analysis/overrides.go`. The LSP adds missing modifiers in `internal/editor/override_actions.go` and fixes inherited signatures in `internal/editor/interface_actions.go`.
 - Go checks class interface contracts in `internal/analysis/interface_contracts.go`. The LSP shares class member insertion between `internal/editor/interface_actions.go` and `internal/editor/abstract_actions.go`.
 - Import quick fixes use `compiler/lsp/importFixes.ts` and `internal/editor/import_actions.go`. They rank workspace declarations and generate the import edit.
 - The LSP servers share `compiler/lsp/jsx-block-completions.json` for JSX block snippets. Go handles the snippets and closing-tag suggestions in `internal/editor/jsx_completion.go`.

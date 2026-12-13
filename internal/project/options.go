@@ -91,6 +91,15 @@ func FunctionDeclaration(root string) string {
 	}
 }
 
+func ImmutableDeclaration(root string) string {
+	options, _ := nearestOptions(root, "vexascript.json")
+	canonical, _ := options.CanonicalSyntax.(map[string]any)
+	if canonical["immutableDeclaration"] == "val" {
+		return "val"
+	}
+	return "const"
+}
+
 type ImportPaths struct {
 	BaseURL  string
 	Mappings map[string]string

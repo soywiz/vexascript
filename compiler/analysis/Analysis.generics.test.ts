@@ -1131,32 +1131,16 @@ describe("Analysis", () => {
       );
     });
 
-    it("reports an abstract member implemented with the wrong signature and no 'override'", () => {
-      const issue = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo(a: int)
-        }
-        class Demo extends Test {
-          demo(): void {
-          }
-        }
-      `).find((candidate) => candidate.code === "ABSTRACT_MEMBER_SIGNATURE_MISMATCH");
+    it("reports an abstract member implemented with the wrong signature and no 'override'", async () => {
+      const issue = issuesFor(await readSemanticFixtureSource("reports-an-abstract-member-implemented-with-the-wrong-signature-and-no-override")).find((candidate) => candidate.code === "ABSTRACT_MEMBER_SIGNATURE_MISMATCH");
       expect(issue?.message).toBe(
         "Class 'Demo' does not correctly implement abstract member 'demo' from class 'Test'. Expected signature '(a: int) => void'"
       );
       expect((issue?.data as { expectedType?: string } | undefined)?.expectedType).toBe("(a: int) => void");
     });
 
-    it("does not double-report a wrong-signature implementation declared with 'override'", () => {
-      const issues = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo(a: int)
-        }
-        class Demo extends Test {
-          override fun demo(): void {
-          }
-        }
-      `);
+    it("does not double-report a wrong-signature implementation declared with 'override'", async () => {
+      const issues = issuesFor(await readSemanticFixtureSource("does-not-double-report-a-wrong-signature-implementation-declared-with-override"));
       expect(issues.filter((issue) => issue.code === "ABSTRACT_MEMBER_SIGNATURE_MISMATCH")).toEqual([]);
       expect(issues.filter((issue) => issue.code === "OVERRIDE_INCOMPATIBLE_MEMBER")).toHaveLength(1);
     });
@@ -1167,27 +1151,8 @@ describe("Analysis", () => {
     });
   });
 
-  it("validates override usage and compatibility against base members", () => {
-    const source = dedent`
-      class Base {
-        value: string
-        read(v: int): string {
-        }
-      }
-      class Child extends Base {
-        override value: string
-        override read(v: int): string {
-        }
-      }
-      class NoBase {
-        override name: string
-      }
-      class Wrong extends Base {
-        override missing: int
-        override read(v: string): string {
-        }
-      }
-    `;
+  it("validates override usage and compatibility against base members", async () => {
+    const source = await readSemanticFixtureSource("validates-override-usage-and-compatibility-against-base-members");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1218,28 +1183,16 @@ describe("Analysis", () => {
       expect(messages.filter((message) => message.includes("cannot use 'override'"))).toEqual([]);
     });
 
-    it("reports an override whose signature does not match the abstract base member", () => {
-      const issue = issuesFor(dedent`
-        abstract class Test(val ms: number) {
-          abstract fun demo(a: int)
-        }
-        class Demo extends Test {
-          override fun demo() {
-          }
-        }
-      `).find((candidate) => candidate.code === "OVERRIDE_INCOMPATIBLE_MEMBER");
+    it("reports an override whose signature does not match the abstract base member", async () => {
+      const issue = issuesFor(await readSemanticFixtureSource("reports-an-override-whose-signature-does-not-match-the-abstract-base-member")).find((candidate) => candidate.code === "OVERRIDE_INCOMPATIBLE_MEMBER");
       expect(issue?.message).toBe(
         "Member 'demo' override type '() => void' does not match base type '(a: int) => void'"
       );
       expect((issue?.data as { expectedType?: string } | undefined)?.expectedType).toBe("(a: int) => void");
     });
 
-    it("still reports 'override' on a class with no supertype at all", () => {
-      const messages = issuesFor(dedent`
-        class NoBase {
-          override name: string
-        }
-      `).map((issue) => issue.message);
+    it("still reports 'override' on a class with no supertype at all", async () => {
+      const messages = issuesFor(await readSemanticFixtureSource("still-reports-override-on-a-class-with-no-supertype-at-all")).map((issue) => issue.message);
       expect(messages).toContain(
         "Member 'name' cannot use 'override' because class 'NoBase' does not extend another class"
       );

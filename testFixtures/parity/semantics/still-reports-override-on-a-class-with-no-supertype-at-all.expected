@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Member 'name' cannot use 'override' because class 'NoBase' does not extend another class",
+    "line": 1,
+    "column": 11
+  }
+]

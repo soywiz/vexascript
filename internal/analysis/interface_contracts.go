@@ -208,7 +208,10 @@ func (r *Result) classContractMember(class *syntax.Class, origin *scope, name st
 }
 
 func (r *Result) inferredContractReturn(body *syntax.Block) string {
-	if body != nil && len(body.Body) == 1 {
+	if body == nil || len(body.Body) == 0 {
+		return "void"
+	}
+	if len(body.Body) == 1 {
 		if returned, ok := body.Body[0].(*syntax.Expression); ok && returned.Kind == syntax.ReturnStatement {
 			if value := r.Types[returned.Expression]; value != "" {
 				return value

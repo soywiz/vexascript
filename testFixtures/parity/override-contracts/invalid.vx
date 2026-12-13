@@ -1,0 +1,15 @@
+abstract class Base {
+  abstract fun demo(value: int)
+}
+class Implicit extends Base {
+  demo(): void {}
+}
+class Explicit extends Base {
+  override fun demo(): void {}
+}
+class Missing extends Base {
+  override val missing: int = 0i
+}
+class NoBase {
+  override val invalid: int = 0i
+}

@@ -1,0 +1,9 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":9,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":2,"result":[{"edit":{"changes":{"file://@WORK@/main.vx":[{"newText":"val","range":{"end":{"character":10,"line":1},"start":{"character":2,"line":1}}}]}},"kind":"quickfix","title":"Replace 'readonly' with 'val'"}]}
+{"id":3,"result":[{"edit":{"changes":{"file://@WORK@/main.vx":[{"newText":"var count","range":{"end":{"character":7,"line":2},"start":{"character":2,"line":2}}}]}},"kind":"quickfix","title":"Add 'var' keyword"}]}
+{"id":4,"result":[{"edit":{"changes":{"file://@WORK@/main.vx":[{"newText":"fn save","range":{"end":{"character":6,"line":3},"start":{"character":2,"line":3}}}]}},"kind":"quickfix","title":"Add 'fn' keyword"}]}
+{"id":5,"result":[{"edit":{"changes":{"file://@WORK@/main.vx":[{"newText":"var value","range":{"end":{"character":7,"line":4},"start":{"character":2,"line":4}}}]}},"kind":"quickfix","title":"Add 'var' keyword"}]}
+{"id":6,"result":[]}
+{"id":7,"result":[]}
+{"id":8,"result":null}

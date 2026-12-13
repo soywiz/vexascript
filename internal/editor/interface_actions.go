@@ -39,6 +39,32 @@ func interfaceDiagnostic(diagnostic ActionDiagnostic) (analysis.InterfaceContrac
 	return data, false
 }
 
+var abstractSignatureMismatch = regexp.MustCompile(`^Class '([^']+)' does not correctly implement abstract member '([^']+)' from class '([^']+)'. Expected signature '(.+)'$`)
+
+type baseSignatureDiagnostic struct {
+	analysis.AbstractMemberDiagnostic
+	ExpectedType string `json:"expectedType"`
+}
+
+func baseClassSignature(diagnostic ActionDiagnostic) (baseSignatureDiagnostic, bool) {
+	var data baseSignatureDiagnostic
+	if diagnostic.Source != "vexa-sema" {
+		return data, false
+	}
+	if (diagnostic.Code == "MYL2025" || diagnostic.Code == "MYL2026") &&
+		json.Unmarshal(diagnostic.Data, &data) == nil &&
+		data.ClassName != "" && data.BaseClassName != "" && data.MemberName != "" && data.ExpectedType != "" {
+		return data, true
+	}
+	if match := abstractSignatureMismatch.FindStringSubmatch(diagnostic.Message); match != nil {
+		return baseSignatureDiagnostic{
+			AbstractMemberDiagnostic: analysis.AbstractMemberDiagnostic{ClassName: match[1], MemberName: match[2], BaseClassName: match[3]},
+			ExpectedType:             match[4],
+		}, true
+	}
+	return data, false
+}
+
 func (d *Document) InterfaceMemberActions(diagnostics []ActionDiagnostic) []CodeAction {
 	if d == nil || d.Analysis == nil || len(diagnostics) == 0 {
 		return nil
@@ -47,19 +73,26 @@ func (d *Document) InterfaceMemberActions(diagnostics []ActionDiagnostic) []Code
 	var classes map[string]*syntax.Class
 	seen := make(map[string]bool)
 	for _, diagnostic := range diagnostics {
-		data, valid := interfaceDiagnostic(diagnostic)
-		if !valid {
+		data, isInterface := interfaceDiagnostic(diagnostic)
+		base, isBase := baseClassSignature(diagnostic)
+		if !isInterface && !isBase {
 			continue
 		}
 		if classes == nil {
 			classes = d.classDeclarations()
 		}
-		class := classes[data.ClassName]
-		if class == nil {
-			continue
-		}
 		var action CodeAction
-		if data.ExpectedType == "" {
+		var available bool
+		switch {
+		case isBase:
+			action, available = d.fixMemberSignature(classes[base.ClassName], base.MemberName, base.ExpectedType, "base class", base.BaseClassName)
+		case data.ExpectedType != "":
+			action, available = d.fixMemberSignature(classes[data.ClassName], data.MemberName, data.ExpectedType, "interface", data.InterfaceName)
+		default:
+			class := classes[data.ClassName]
+			if class == nil {
+				continue
+			}
 			signature, known := d.Analysis.InterfaceMember(class, data)
 			if !known {
 				continue
@@ -67,12 +100,10 @@ func (d *Document) InterfaceMemberActions(diagnostics []ActionDiagnostic) []Code
 			path, _ := FilePath(d.URI)
 			keyword := project.FunctionDeclaration(filepath.Dir(path))
 			action = d.implementMissingMember(class, data.MemberName, signature, utf16.Encode([]rune(d.Source)), keyword)
-		} else {
-			var available bool
-			action, available = d.fixInterfaceMethod(class, data)
-			if !available {
-				continue
-			}
+			available = true
+		}
+		if !available {
+			continue
 		}
 		if !seen[action.Title] {
 			actions = append(actions, action)
@@ -82,20 +113,20 @@ func (d *Document) InterfaceMemberActions(diagnostics []ActionDiagnostic) []Code
 	return actions
 }
 
-func (d *Document) fixInterfaceMethod(class *syntax.Class, data analysis.InterfaceContractDiagnostic) (CodeAction, bool) {
-	typeRef := strings.TrimSpace(data.ExpectedType)
+func (d *Document) fixMemberSignature(class *syntax.Class, member, expected, ownerKind, owner string) (CodeAction, bool) {
+	typeRef := strings.TrimSpace(expected)
 	arrow := strings.LastIndex(typeRef, ") => ")
-	if !strings.HasPrefix(typeRef, "(") || arrow < 1 {
+	if class == nil || !strings.HasPrefix(typeRef, "(") || arrow < 1 {
 		return CodeAction{}, false
 	}
 	for _, candidate := range class.Members {
-		if method, ok := candidate.(*syntax.Method); ok && method.Name.Name == data.MemberName && method.Body != nil && !method.MissingBody {
+		if method, ok := candidate.(*syntax.Method); ok && method.Name.Name == member && method.Body != nil && !method.MissingBody {
 			header := lexer.Range{Start: method.Name.Range.End, End: method.Body.Range.Start}
 			if _, prior, found := d.Program.BoundaryTokens(header); found && prior.Value.String() == "=>" {
 				header.End = prior.Range.Start
 			}
 			change := FromSourceRange(header)
-			title := fmt.Sprintf("Fix signature of '%s' to match interface '%s'", data.MemberName, data.InterfaceName)
+			title := fmt.Sprintf("Fix signature of '%s' to match %s '%s'", member, ownerKind, owner)
 			return d.quickFix(title, Edit{change, typeRef[:arrow+1] + ": " + typeRef[arrow+5:] + " "}), true
 		}
 	}

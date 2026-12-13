@@ -1,0 +1,32 @@
+[
+  {
+    "message": "Not all code paths return a value",
+    "line": 2,
+    "column": 2
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 7,
+    "column": 11
+  },
+  {
+    "message": "Member 'name' cannot use 'override' because class 'NoBase' does not extend another class",
+    "line": 11,
+    "column": 11
+  },
+  {
+    "message": "Not all code paths return a value",
+    "line": 15,
+    "column": 11
+  },
+  {
+    "message": "Member 'missing' cannot override because no member with that name exists in base type 'Base'",
+    "line": 14,
+    "column": 11
+  },
+  {
+    "message": "Member 'read' override type '(v: string) => string' does not match base type '(v: int) => string'",
+    "line": 15,
+    "column": 11
+  }
+]

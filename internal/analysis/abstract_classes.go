@@ -33,6 +33,8 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 	if parent == nil {
 		return
 	}
+	_, arguments := typeReference(class.ExtendsType.Name)
+	base, baseScope := parent, specializeClass(parent, parentScope, arguments, origin)
 	concrete := make(map[string]bool)
 	collectConcreteMembers(class, origin, concrete)
 	type abstractMember struct{ name, owner string }
@@ -53,16 +55,41 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 		}
 		parent, parentScope = parentScope.classType(parent.BaseName())
 	}
-	for _, member := range requirements {
-		if !concrete[member.name] {
+	for _, requirement := range requirements {
+		if !concrete[requirement.name] {
 			r.Issues = append(r.Issues, Issue{
 				Code: "MYL2024", Range: class.Name.Location(),
 				Message: fmt.Sprintf("Non-abstract class '%s' does not implement inherited abstract member '%s' from class '%s'",
-					class.Name.Name, member.name, member.owner),
-				Data: AbstractMemberDiagnostic{class.Name.Name, member.owner, member.name},
+					class.Name.Name, requirement.name, requirement.owner),
+				Data: AbstractMemberDiagnostic{class.Name.Name, requirement.owner, requirement.name},
 			})
+			continue
+		}
+		for _, member := range class.Members {
+			method, ok := member.(*syntax.Method)
+			if !ok || method.Name.Name != requirement.name || method.Override || method.Accessor != "" {
+				continue
+			}
+			expected, found := r.classContractMember(base, baseScope, requirement.name, make(map[*syntax.Class]bool))
+			if found && expected.method && len(method.Parameters) < requiredContractParameters(expected.parameters) {
+				expectedLabel := expected.label()
+				r.addOverrideTypeIssue("MYL2026", method.Name.Range, class.Name.Name, requirement.owner, requirement.name, expectedLabel,
+					fmt.Sprintf("Class '%s' does not correctly implement abstract member '%s' from class '%s'. Expected signature '%s'",
+						class.Name.Name, requirement.name, requirement.owner, expectedLabel))
+			}
+			break
 		}
 	}
+}
+
+func requiredContractParameters(parameters []*syntax.Parameter) int {
+	count := 0
+	for _, parameter := range parameters {
+		if !optionalContractParameter(parameter) {
+			count++
+		}
+	}
+	return count
 }
 
 type MemberSignature struct {

@@ -109,6 +109,7 @@ type scope struct {
 	lookupImport           func(string) TypeImport
 	lookupValue            func(string) ImportedType
 	namedInterfaces        bool
+	packageDependency      bool
 	functionDepth          int
 	global                 bool
 	synchronous            bool

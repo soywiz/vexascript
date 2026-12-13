@@ -1,0 +1,10 @@
+abstract class Base<T> {
+  abstract fun demo(value: T): T
+}
+class Middle<T> extends Base<T> {
+  override fun demo(entry: T): T => entry
+}
+class Final extends Middle<int> {
+  override fun demo(result: int): int => result + 1i
+}
+console.log(Final().demo(7i))

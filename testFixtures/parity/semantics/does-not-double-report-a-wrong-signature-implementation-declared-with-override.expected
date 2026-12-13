@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Member 'demo' override type '() => void' does not match base type '(a: int) => void'",
+    "line": 4,
+    "column": 15
+  }
+]
