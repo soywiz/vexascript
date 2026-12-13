@@ -105,6 +105,7 @@ type scope struct {
 	names                  map[string]*Binding
 	narrowed               map[flowReference]typeMember
 	classDeclarations      map[string]*syntax.Class
+	namespaces             map[string]*namespaceMembers
 	aliases                map[string]typeAlias
 	arguments              map[string]typeMember
 	imports                map[string]TypeImport
@@ -249,21 +250,7 @@ func (r *Result) ImportedClass(name string) *syntax.Class {
 func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 	result := make(map[string]ImportedType)
 	for _, statement := range program.Body {
-		var names []*syntax.Identifier
-		switch node := declaration(statement).(type) {
-		case *syntax.Variable:
-			names = node.BindingIdentifiers()
-		case *syntax.Function:
-			names = []*syntax.Identifier{node.Name}
-		case *syntax.Class:
-			names = []*syntax.Identifier{node.Name}
-		case *syntax.Enum:
-			names = []*syntax.Identifier{node.Name}
-		case *syntax.Namespace:
-			if len(node.Names) != 0 {
-				names = node.Names[:1]
-			}
-		}
+		names := declarationNames(declaration(statement))
 		for _, name := range names {
 			if symbol := r.Bindings[name]; symbol != nil {
 				imported := ImportedType{
@@ -286,6 +273,8 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	}
 	for _, statement := range body {
 		switch node := declaration(statement).(type) {
+		case *syntax.Namespace:
+			s.registerNamespace(node)
 		case *syntax.TypeAlias:
 			s.defineAlias(node.Name.Name, node)
 		case *syntax.AnnotationStatement:
@@ -332,6 +321,13 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	r.declareOverloads(body, s)
 	for _, node := range body {
 		r.statement(declaration(node), s)
+	}
+	if !r.skipTypeChecks {
+		for _, statement := range body {
+			if exported, ok := statement.(*syntax.Export); ok {
+				r.checkLocalExport(exported, s)
+			}
+		}
 	}
 }
 
@@ -388,15 +384,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 	case *syntax.Interface:
 		r.checkInterfaceTypes(node, s)
 	case *syntax.Namespace:
-		if len(node.Names) != 0 {
-			r.bind(s, node.Names[0], node, "namespace", "object")
-		}
-		local := s
-		if !node.Global {
-			local = s.child()
-		}
-		r.statements(node.Body.Body, local)
-		r.collectJSXIntrinsicElements(node, local)
+		r.analyzeNamespace(node, s)
 	case *syntax.Enum:
 		r.analyzeEnum(node, s)
 	case *syntax.Variable:
@@ -1023,6 +1011,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					}
 					r.typeMembers[node] = typeMember{name: valueType, scope: origin}
 				}
+			} else if member, known := r.namespaceValue(node.Object, name); known {
+				valueType = member.resolvedName(make(map[aliasReference]bool))
+				r.typeMembers[node] = member
 			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member

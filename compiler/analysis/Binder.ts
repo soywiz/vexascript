@@ -537,8 +537,10 @@ export class Binder {
         this.bindStatements(namespaceStatement.body.body, namespaceScope);
         return;
       }
-      case NodeKind.InterfaceStatement:
       case NodeKind.TypeAliasStatement:
+        this.scopeByNode.set(statement, scope);
+        return;
+      case NodeKind.InterfaceStatement:
       case NodeKind.AnnotationStatement:
         return;
       case NodeKind.BlockStatement: {

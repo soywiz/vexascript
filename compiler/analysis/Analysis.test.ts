@@ -106,8 +106,8 @@ describe("Analysis", () => {
     expect(typeToString(analysis.getExpressionTypes().get(initializer)!)).toBe("WeakSet<object>");
   });
 
-  it("checks exported runtime namespace members", () => {
-    const ast = parseFile(tokenizeReader("namespace Tools { export const version: int = 1; const hidden = 2 }\nlet ok: int = Tools.version\nlet bad = Tools.hidden"));
+  it("checks exported runtime namespace members", async () => {
+    const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-exported-runtime-namespace-members")));
     const analysis = new Analysis(ast);
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Property 'hidden' does not exist on type 'Tools'");
     expect(analysis.getIssues().map((issue) => issue.message)).not.toContain("Property 'version' does not exist on type 'Tools'");
@@ -3017,7 +3017,7 @@ let bad = "Ada" satisfies number
     const okAst = parseFile(tokenizeReader(await readSemanticFixtureSource("checks-local-named-export-specifiers-semantically")));
     expect(new Analysis(okAst).getIssues().map((issue) => issue.message)).toEqual([]);
 
-    const missingAst = parseFile(tokenizeReader("export { missing }"));
+    const missingAst = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-missing-local-named-exports")));
     expect(new Analysis(missingAst).getIssues().map((issue) => issue.message)).toContain("Undefined variable 'missing'");
   });
 

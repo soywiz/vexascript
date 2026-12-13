@@ -16,6 +16,13 @@ func (s *scope) typeQuery(name, reference string, seen map[aliasReference]bool) 
 }
 
 func (s *scope) queriedType(reference string, seen map[aliasReference]bool) (typeMember, bool) {
+	for current := s; current != nil; current = current.parent {
+		if namespace, local := current.namespaceMember(reference); namespace != nil {
+			if member := namespace.queryValueType(local); member.scope != nil {
+				return member, true
+			}
+		}
+	}
 	parts := strings.Split(reference, ".")
 	member := s.queryValueType(parts[0])
 	if member.name == "" || member.name == "any" || strings.HasPrefix(member.name, "typeof ") {
@@ -204,6 +211,9 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			return alias.interfaceMember(index, origin, seen)
 		}
 		return (typeMember{name: alias.target, scope: origin}).at(index, seen)
+	}
+	if projected, found := member.classProjection(base, index, seen); found {
+		return projected, true
 	}
 	if normalized := member.scope.resolveAlias(member.name, seen); normalized != member.name {
 		return (typeMember{name: normalized, scope: member.scope}).at(index, seen)

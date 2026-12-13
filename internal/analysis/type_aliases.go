@@ -77,6 +77,9 @@ func (s *scope) aliasAt(name string) (typeAlias, bool) {
 	if alias, ok := s.aliases[name]; ok {
 		return alias, true
 	}
+	if namespace, local := s.namespaceMember(name); namespace != nil {
+		return namespace.aliasAt(local)
+	}
 	item := s.importedType(name)
 	var alias typeAlias
 	switch declaration := item.Declaration.(type) {

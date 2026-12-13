@@ -178,6 +178,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go generates missing abstract member implementations in `internal/editor/abstract_actions.go` using the inherited signature and the project's canonical function keyword.
 - Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.
 - Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
+- Go registers namespace declarations, exported types and runtime members in `internal/analysis/namespaces.go`. Namespace JavaScript emission lives in `internal/jsemit/namespace.go`.
 - Go evaluates finite `keyof` queries and mapped types in `internal/analysis/mapped_types.go`. Inferred and mapped object fields retain the scope needed to resolve their declarations.
 - Go checks open string-indexed and finite literal-key record assignments in `internal/analysis/record_assignments.go`.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.

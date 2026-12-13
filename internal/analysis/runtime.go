@@ -106,8 +106,26 @@ var standardGlobals = sync.OnceValue(func() *scope {
 			}
 		}
 	}
+	registerStandardNamespaces(globals)
 	return globals
 })
+
+func registerStandardNamespaces(globals *scope) {
+	const header = "\ndeclare namespace "
+	for _, fragment := range strings.Split(vexascript.ECMAScriptDeclarations, header)[1:] {
+		declaration, _, found := strings.Cut(fragment, "\n}")
+		if !found {
+			continue
+		}
+		program, err := syntax.Parse(header+declaration+"\n}", lexer.Options{TypeScript: true})
+		if err != nil || len(program.Body) != 1 {
+			continue
+		}
+		if namespace, ok := program.Body[0].(*syntax.Namespace); ok {
+			globals.registerNamespace(namespace)
+		}
+	}
+}
 
 var standardTypeNames = sync.OnceValue(func() map[string]bool {
 	return declarationTypeNames(vexascript.ECMAScriptDeclarations, vexascript.RuntimeDeclarations)

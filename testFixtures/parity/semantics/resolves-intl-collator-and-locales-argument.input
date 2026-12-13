@@ -1,0 +1,9 @@
+fun demo() {
+  let collator = new Intl.Collator("en", { numeric: true })
+  let comparison: number = collator.compare("file2", "file10")
+  let locales: string[] = Intl.Collator.supportedLocalesOf(["en-US"])
+  let localeArgument: Intl.LocalesArgument = "en"
+  let numberFormat = new Intl.NumberFormat("en", { style: "currency", currency: "USD" })
+  let currencyStyle: Intl.NumberFormatOptionsStyle = numberFormat.resolvedOptions().style
+  console.log(comparison, locales.join(","), collator.resolvedOptions().numeric, localeArgument, currencyStyle)
+}

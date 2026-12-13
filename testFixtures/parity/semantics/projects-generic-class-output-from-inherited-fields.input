@@ -1,0 +1,11 @@
+declare class Schema<Output> { readonly _output: Output }
+declare class StringSchema extends Schema<string> {}
+type ArrayOutput<T extends Schema<any>, Cardinality extends "many" | "one"> =
+  Cardinality extends "one" ? [T["_output"]] : T["_output"][]
+declare class ArraySchema<T extends Schema<any>, Cardinality extends "many" | "one">
+  extends Schema<ArrayOutput<T, Cardinality>> {}
+type TypeOf<T extends Schema<any>> = T["_output"]
+type Infer<T extends Schema<any>> = TypeOf<T>
+type Tags = Infer<ArraySchema<StringSchema, "many">>
+const tags: Tags = ["types", "runtime"]
+const upper: string = tags[0].toUpperCase()

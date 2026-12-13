@@ -8,30 +8,48 @@ import (
 )
 
 func (e emitter) namespace(node *syntax.Namespace) string {
-	if node.Declared {
+	if node.Declared || len(node.Names) == 0 {
 		return ""
 	}
-	name := node.Names[0].Name
-	var lines []string
+	parts := make([]string, len(node.Names))
+	for i, name := range node.Names {
+		parts[i] = name.Name
+	}
+	root := parts[0]
+	alias := parts[len(parts)-1]
+	target := root + " || (" + root + " = {})"
+	lines := []string{"var " + root + ";"}
+	if len(parts) > 1 {
+		for i := range parts {
+			path := strings.Join(parts[:i+1], ".")
+			lines = append(lines, path+" = "+path+" || {};")
+		}
+		target = strings.Join(parts, ".")
+	}
+	lines = append(lines, "(function ("+alias+") {")
 	for _, child := range node.Body.Body {
-		if export, ok := child.(*syntax.Export); ok {
-			lines = append(lines, e.statement(export.Declaration))
-			for _, exported := range e.runtimeExportNames(export.Declaration) {
-				lines = append(lines, node.Names[len(node.Names)-1].Name+"."+exported+" = "+exported+";")
+		declaration := child
+		export, isExport := child.(*syntax.Export)
+		if isExport {
+			declaration = export.Declaration
+		}
+		if code := e.statement(declaration); code != "" {
+			lines = append(lines, indentLines(code))
+		}
+		if !isExport {
+			continue
+		}
+		for _, name := range e.runtimeExportNames(declaration) {
+			lines = append(lines, "  "+alias+"."+name+" = "+name+";")
+		}
+		if export.Specifiers != nil {
+			for _, specifier := range *export.Specifiers {
+				lines = append(lines, "  "+alias+"."+specifier.Exported.Name+" = "+specifier.LocalName()+";")
 			}
-		} else {
-			lines = append(lines, e.statement(child))
 		}
 	}
-	for i := len(node.Names) - 1; i > 0; i-- {
-		child := node.Names[i].Name
-		parent := node.Names[i-1].Name
-		init := "(function (" + child + ") {\n" + indentLines(strings.Join(lines, "\n")) +
-			"\n})(" + parent + "." + child + " || (" + parent + "." + child + " = {}));"
-		lines = []string{init}
-	}
-	return "var " + name + ";\n(function (" + name + ") {\n" +
-		indentLines(strings.Join(lines, "\n")) + "\n})(" + name + " || (" + name + " = {}));"
+	lines = append(lines, "})("+target+");")
+	return strings.Join(lines, "\n")
 }
 
 func indentLines(body string) string {

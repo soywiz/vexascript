@@ -12393,7 +12393,9 @@ export class TypeChecker {
     if (!typeParameters || typeParameters.length === 0) {
       return;
     }
-    this.validateTypeParameterConstraints(typeParameters, typeArguments, node, scope);
+    const alias = this.typeAliasForResolution(typeName, node);
+    const declarationScope = alias ? this.bound.scopeByNode.get(alias) : undefined;
+    this.validateTypeParameterConstraints(typeParameters, typeArguments, node, declarationScope ?? scope);
   }
 
   private resolveReceiverTypeAnnotation(

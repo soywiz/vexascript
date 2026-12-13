@@ -1,0 +1,16 @@
+namespace Model {
+  export interface Entry { value: string }
+  export type Value<T extends Entry> = T["value"]
+  export val label: string = "ready"
+  val hidden: string = "private"
+}
+namespace Types {
+  export type Locale = Intl.LocalesArgument
+}
+declare class Schema<T> { readonly output: T }
+declare class Names extends Schema<string[]> {}
+val entry: Model.Entry = { value: Model.label }
+val label: Model.Value<Model.Entry> = entry.value
+val locale: Types.Locale = "en"
+val tags: Names["output"] = ["portable"]
+console.log(label, locale, tags[0])

@@ -121,3 +121,46 @@ func specializeClass(class *syntax.Class, origin *scope, arguments []string, cal
 	}
 	return local
 }
+
+func (instance typeMember) classProjection(base, index string, seen map[aliasReference]bool) (typeMember, bool) {
+	class, origin := instance.scope.classType(base)
+	if class == nil {
+		return typeMember{}, false
+	}
+	declaration, owner := declaredClassMember(class, origin, propertyKey(index))
+	if declaration == nil {
+		return typeMember{}, false
+	}
+	origin = classInstanceScope(instance, owner, origin)
+	var annotation *syntax.Identifier
+	switch node := declaration.(type) {
+	case *syntax.Field:
+		annotation = node.TypeAnnotation
+	case *syntax.PrimaryParameter:
+		annotation = node.TypeAnnotation
+	case *syntax.Parameter:
+		annotation = node.TypeAnnotation
+	case *syntax.Method:
+		if node.Accessor != "get" {
+			return typeMember{name: "function", scope: origin, method: node}, true
+		}
+		annotation = node.ReturnType
+	}
+	if annotation == nil {
+		return typeMember{}, false
+	}
+	key := aliasReference{definition: declaration, arguments: instance.boundName(make(map[typeMember]string))}
+	if key.active(seen) {
+		return typeMember{name: "unknown", scope: origin}, true
+	}
+	seen[key] = true
+	defer delete(seen, key)
+	member := origin.scopedArgument(annotation.Name, seen)
+	if member.shape == nil {
+		member.name = member.resolvedName(seen)
+	}
+	if field, ok := declaration.(*syntax.Field); ok && field.Optional {
+		member.name = joinedTypeUnion([]string{member.name, "undefined"})
+	}
+	return member, true
+}

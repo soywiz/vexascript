@@ -844,18 +844,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("resolves merged structural constructors inside ambient namespaces", () => {
-    const source = dedent`
-      fun demo() {
-        let collator = new Intl.Collator("en", { numeric: true })
-        let comparison: number = collator.compare("file2", "file10")
-        let locales: string[] = Intl.Collator.supportedLocalesOf(["en-US"])
-        let localeArgument: Intl.LocalesArgument = "en"
-        let numberFormat = new Intl.NumberFormat("en", { style: "currency", currency: "USD" })
-        let currencyStyle: Intl.NumberFormatOptionsStyle = numberFormat.resolvedOptions().style
-        console.log(comparison, locales.join(","), collator.resolvedOptions().numeric, localeArgument, currencyStyle)
-      }
-    `;
+  it("resolves merged structural constructors inside ambient namespaces", async () => {
+    const source = await readSemanticFixtureSource("resolves-intl-collator-and-locales-argument");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1532,29 +1522,8 @@ describe("Analysis", () => {
     expect(messages).toEqual([]);
   });
 
-  it("maps conditional schema outputs across object shapes", () => {
-    const source = dedent`
-      namespace core {
-        export interface SomeType { _zod: { output: unknown } }
-        export type output<T> = T extends { _zod: { output: any } }
-          ? T["_zod"]["output"]
-          : unknown
-      }
-      interface Schema<Output = unknown> extends core.SomeType {
-        _zod: { output: Output }
-      }
-      interface StringSchema extends Schema<string> {}
-      type Shape = Record<string, core.SomeType>
-      type ObjectOutput<T extends Shape> = {
-        [K in keyof T]: core.output<T[K]>
-      }
-      interface ObjectSchema<T extends Shape> extends Schema<ObjectOutput<T>> {
-        shape: T
-      }
-      type User = core.output<ObjectSchema<{ name: StringSchema }>>
-      const user: User = { name: "Ada" }
-      const upper: string = user.name.toUpperCase()
-    `;
+  it("maps conditional schema outputs across object shapes", async () => {
+    const source = await readSemanticFixtureSource("maps-conditional-schema-outputs-across-object-shapes");
     const ast = parseFile(tokenizeReader(source));
     const messages = new Analysis(ast).getIssues().map((issue) => issue.message);
 
@@ -1645,20 +1614,8 @@ describe("Analysis", () => {
     expect(new Analysis(ast).getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("expands nested aliases after selecting a conditional indexed-array branch", () => {
-    const source = dedent`
-      declare class Schema<Output> { readonly _output: Output }
-      declare class StringSchema extends Schema<string> {}
-      type ArrayOutput<T extends Schema<any>, Cardinality extends "many" | "one"> =
-        Cardinality extends "one" ? [T["_output"]] : T["_output"][]
-      declare class ArraySchema<T extends Schema<any>, Cardinality extends "many" | "one">
-        extends Schema<ArrayOutput<T, Cardinality>> {}
-      type TypeOf<T extends Schema<any>> = T["_output"]
-      type Infer<T extends Schema<any>> = TypeOf<T>
-      type Tags = Infer<ArraySchema<StringSchema, "many">>
-      const tags: Tags = ["types", "runtime"]
-      const upper: string = tags[0].toUpperCase()
-    `;
+  it("expands nested aliases after selecting a conditional indexed-array branch", async () => {
+    const source = await readSemanticFixtureSource("projects-generic-class-output-from-inherited-fields");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const symbols = new Map(analysis.getVisibleSymbolsAt(10, 6).map((symbol) => [symbol.name, symbol]));
