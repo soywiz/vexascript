@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -90,6 +91,15 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	if node.DynamicImport() {
 		for _, argument := range node.Args {
 			r.expression(argument, s)
+		}
+		if specifier, static := node.StaticImportPath(); static {
+			module := s.typeModule(specifier)
+			if module.NamespaceProgram != nil && !module.PackageDependency &&
+				(strings.HasSuffix(module.SourcePath, ".vx") || strings.HasSuffix(module.SourcePath, ".ts") || strings.HasSuffix(module.SourcePath, ".tsx")) {
+				name := "Promise<typeof import(" + strconv.Quote(specifier) + ")>"
+				r.typeMembers[node] = typeMember{name: name, scope: s}
+				return name
+			}
 		}
 		return "Promise<any>"
 	}

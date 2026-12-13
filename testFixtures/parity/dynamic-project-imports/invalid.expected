@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:3:15 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'title' of type 'string'
+3   return open(12).title
+                ~~
+@WORK@/invalid.vx:3:15 - error MYL2000: Nested type mismatch: expression '12' is 'number' but expected 'string'
+3   return open(12).title
+                ~~
+Compilation failed for @WORK@/invalid.vx

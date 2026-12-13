@@ -3,6 +3,7 @@ import type { Node } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
 import { TokenType } from "compiler/parser/tokenizer";
+import { dynamicImportSymbolName } from "compiler/importedSymbols";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
 
 
@@ -4566,7 +4567,11 @@ export class TypeChecker {
           for (const argument of call.args) {
             this.visitExpression(argument, scope);
           }
-          result = namedType("Promise", [builtinType("any")]);
+          const specifier = call.args[0];
+          const imported = specifier instanceof StringLiteral
+            ? this.importedSymbols.get(dynamicImportSymbolName(specifier.value))?.type
+            : undefined;
+          result = namedType("Promise", [imported ?? builtinType("any")]);
           break;
         }
         if (call.templateParts) {
@@ -18875,21 +18880,22 @@ export class TypeChecker {
 
   private parametersUtilityType(sourceType: AnalysisType): AnalysisType | null {
     if (sourceType instanceof FunctionType) {
-      const parameterTypes: AnalysisType[] = [];
-      for (const parameter of sourceType.parameters) parameterTypes.push(parameter.type);
-      return tupleType(parameterTypes);
+      return this.parameterTypesTuple(sourceType);
     }
     if (sourceType instanceof UnionType) {
       const tuples: AnalysisType[] = [];
       for (const member of sourceType.types) {
-        if (!(member instanceof FunctionType)) continue;
-        const parameterTypes: AnalysisType[] = [];
-        for (const parameter of member.parameters) parameterTypes.push(parameter.type);
-        tuples.push(tupleType(parameterTypes));
+        if (member instanceof FunctionType) tuples.push(this.parameterTypesTuple(member));
       }
       return tuples.length > 0 ? combineTypes(tuples) : null;
     }
     return null;
+  }
+
+  private parameterTypesTuple(signature: FunctionType): TupleType {
+    return tupleType(signature.parameters.map((parameter) =>
+      parameter.optional && !parameter.rest ? this.propertyTypeWithUndefined(parameter.type) : parameter.type
+    ));
   }
 
   private awaitedUtilityType(sourceType: AnalysisType): AnalysisType {
@@ -18933,7 +18939,7 @@ export class TypeChecker {
   private constructorParametersUtilityType(sourceType: AnalysisType): AnalysisType | null {
     const constructorType = this.constructSignatureForUtility(sourceType);
     return constructorType
-      ? tupleType(constructorType.parameters.map((parameter): AnalysisType => parameter.type))
+      ? this.parameterTypesTuple(constructorType)
       : null;
   }
 

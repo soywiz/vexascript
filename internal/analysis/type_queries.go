@@ -68,7 +68,13 @@ func (s *scope) importedQueryValue(module TypeImport, export string) typeMember 
 	if value.member.scope != nil || value.Type == "" {
 		return value.member
 	}
-	return typeMember{name: value.Type, scope: s.importScope(item)}
+	origin := s.importScope(item)
+	if function, ok := item.Declaration.(*syntax.Function); ok {
+		result := typeMember{name: value.Type, scope: origin}
+		contract := contractMember{method: true, parameters: function.Parameters, typeRef: result}
+		return typeMember{name: contract.label(), scope: origin, method: function, declaration: function.Name}
+	}
+	return typeMember{name: value.Type, scope: origin}
 }
 
 func (s *scope) queryValueType(name string) typeMember {
@@ -258,6 +264,12 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		return argument.at(index, seen)
 	}
 	if reference, query := strings.CutPrefix(member.name, "typeof "); query {
+		if module, members, inline := inlineImportType(reference); inline && len(members) == 0 {
+			value := member.scope.importedQueryValue(member.scope.typeModule(module), propertyKey(index))
+			if value.scope != nil {
+				return value, true
+			}
+		}
 		if resolved, exists := member.scope.queriedType(reference, seen); exists {
 			return resolved.at(index, seen)
 		}

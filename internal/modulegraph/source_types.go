@@ -269,9 +269,13 @@ func declarationImportEntry(path, specifier string, paths project.ImportPaths) (
 
 func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
 	if found.namespace != "" {
-		return analysis.TypeImport{NamespaceProgram: sources.program(found.namespace), Namespace: func(name string) analysis.TypeImport {
-			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
-		}}
+		return analysis.TypeImport{
+			SourcePath: found.namespace, NamespaceProgram: sources.program(found.namespace),
+			PackageDependency: strings.Contains(filepath.ToSlash(found.namespace), "/node_modules/"),
+			Namespace: func(name string) analysis.TypeImport {
+				return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
+			},
+		}
 	}
 	if namespace, ok := found.node.(*syntax.Namespace); ok {
 		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})

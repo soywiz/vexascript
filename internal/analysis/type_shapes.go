@@ -141,9 +141,24 @@ func tupleElements(name string) ([]string, bool) {
 	}
 	elements := splitTypeList(inner, ',')
 	for i, element := range elements {
-		if label, typeName, named := strings.Cut(element, ":"); named && typeIdentifier(strings.TrimSpace(label)) {
-			elements[i] = strings.TrimSpace(typeName)
+		colon := topLevelTypeIndex(element, ":")
+		if colon < 0 {
+			continue
 		}
+		label := strings.TrimSpace(element[:colon])
+		label, rest := strings.CutPrefix(label, "...")
+		label, optional := strings.CutSuffix(label, "?")
+		if !typeIdentifier(label) {
+			continue
+		}
+		value := strings.TrimSpace(element[colon+1:])
+		if optional {
+			value = joinedTypeUnion([]string{value, "undefined"})
+		}
+		if rest {
+			value = "..." + value
+		}
+		elements[i] = value
 	}
 	return elements, true
 }

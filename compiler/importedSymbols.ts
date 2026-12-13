@@ -73,6 +73,10 @@ export function normalizeImportedSymbolSources(sources: ImportedSymbolSources = 
   };
 }
 
+export function dynamicImportSymbolName(specifier: string): string {
+  return `typeof import(${JSON.stringify(specifier)})`;
+}
+
 export function inlineTypeImports(ast: Program): ImportStatement[] {
   const byModule = new Map<string, Map<string, ImportSpecifier>>();
   for (const statement of ast.body) {

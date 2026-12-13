@@ -6,7 +6,7 @@ import { unwrapExportedDeclaration } from "compiler/ast/traversal";
 import { parseSource, type ParseArtifacts } from "compiler/pipeline/parse";
 import { compileParsedSource, compileSource } from "compiler/pipeline/compile";
 import type { Analysis } from "compiler/analysis/Analysis";
-import { getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/importedSymbols";
+import { dynamicImportSymbolName, getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/importedSymbols";
 import {
   builtinType,
   namedType,
@@ -35,10 +35,11 @@ import {
 } from "./transpile";
 import {
   isBundledLocalModulePath,
-  localDynamicImportTargets,
+  localDynamicImportSpecifiers,
   localImportSpecifiers,
   localReexportSpecifiers,
-  parserOptionsForModulePath
+  parserOptionsForModulePath,
+  type LocalDynamicImport
 } from "./localModuleResolution";
 import {
   resolveTextModuleImportPath,
@@ -149,6 +150,50 @@ function projectExportType(
   }
 }
 
+function projectRuntimeExportNames(
+  filePath: string,
+  parsedModules: ReadonlyMap<string, ParseArtifacts | null>,
+  reexports: ReadonlyMap<string, readonly ProjectReexport[]>,
+  visited: Set<string> = new Set()
+): Set<string> {
+  if (visited.has(filePath)) return new Set();
+  visited.add(filePath);
+  const ast = parsedModules.get(filePath)?.ast;
+  const names = new Set<string>();
+  for (const statement of ast?.body ?? []) {
+    if (!(statement instanceof ExportStatement) || statement.typeOnly) continue;
+    if (statement.isDefault) names.add("default");
+    if (statement.namespaceExport) names.add(statement.namespaceExport.name);
+    for (const specifier of statement.specifiers ?? []) {
+      if (!specifier.typeOnly) names.add(specifier.exported.name);
+    }
+    const declaration = statement.declaration;
+    if (!declaration || statement.isDefault || declaration.kind === NodeKind.InterfaceStatement ||
+      declaration.kind === NodeKind.TypeAliasStatement) continue;
+    if (declaration instanceof VarStatement) {
+      for (const name of bindingIdentifiers(declaration.name)) names.add(name.name);
+      for (const item of declaration.declarations ?? []) {
+        for (const name of bindingIdentifiers(item.name)) names.add(name.name);
+      }
+    } else {
+      const name = declarationName(statement);
+      if (name) names.add(name);
+    }
+  }
+  for (const specifier of collectImplicitVexaExportPlan(ast ?? null, filePath).esmSpecifiers) {
+    const separator = specifier.indexOf(" as ");
+    names.add(separator >= 0 ? specifier.slice(separator + 4) : specifier);
+  }
+  for (const { statement, targetPath } of reexports.get(filePath) ?? []) {
+    if (!statement.exportAll || statement.namespaceExport || statement.typeOnly) continue;
+    for (const name of projectRuntimeExportNames(targetPath, parsedModules, reexports, visited)) {
+      if (name !== "default") names.add(name);
+    }
+  }
+  visited.delete(filePath);
+  return names;
+}
+
 function addImportedProjectTypes(
   importedSymbols: Map<string, ImportedSymbolResolution>,
   statement: ImportStatement,
@@ -227,7 +272,7 @@ export function createModuleGraphIncrementalCache(): ModuleGraphIncrementalCache
   return {};
 }
 
-function moduleTypeContextImportKey(ast: Program): string {
+function moduleTypeContextImportKey(ast: Program, dynamicImports: readonly LocalDynamicImport[]): string {
   const imports = ast.body.filter((statement): statement is ImportStatement => statement instanceof ImportStatement);
   const reexports = ast.body.filter((statement): statement is ExportStatement =>
     statement instanceof ExportStatement && statement.from !== undefined
@@ -251,7 +296,8 @@ function moduleTypeContextImportKey(ast: Program): string {
       statement.namespaceExport?.name,
       statement.typeOnly,
       statement.specifiers?.map((specifier) => [specifier.exported.name, specifier.local?.name, specifier.typeOnly])
-    ])
+    ]),
+    dynamicImports
   ]);
 }
 
@@ -1054,7 +1100,8 @@ export async function bundleModuleGraphAsModules(
     const parsed = await loadParsed(filePath, parserOptions);
     const ast = parsed?.ast ?? null;
 
-    const importKey = ast ? moduleTypeContextImportKey(ast) : "";
+    const dynamicImports = ast ? await localDynamicImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl) : [];
+    const importKey = ast ? moduleTypeContextImportKey(ast, dynamicImports) : "";
     const cachedTypeContext = ast
       ? incrementalState?.typeContextByPath.get(filePath)
       : undefined;
@@ -1184,11 +1231,21 @@ export async function bundleModuleGraphAsModules(
           }
         }
       }
-      for (const targetPath of await localDynamicImportTargets(ast, filePath, activeVfs, importMappings, options.baseUrl)) {
+      for (const { specifier, targetPath } of dynamicImports) {
         if ((!globalSourceFileSet.has(targetPath) || initializeGlobalModules || assumeGlobals)
           && (options.typeCheck !== false || extname(targetPath).toLowerCase() === ".vx")) {
           // In transpile-only mode the JavaScript bundler handles dynamic TypeScript targets.
           await visit(targetPath);
+        }
+        if (options.typeCheck !== false && !reusableTypeContext && analysisByPath.get(targetPath)) {
+          const names = projectRuntimeExportNames(targetPath, parsedByPath, reexportsByPath);
+          await addDependencyTypes(targetPath, names);
+          const properties = new Map<string, AnalysisType>();
+          for (const name of names) {
+            const type = projectExportType(targetPath, name, analysisByPath, parsedByPath, reexportsByPath)?.type;
+            properties.set(name, type ?? builtinType("any"));
+          }
+          importedSymbols.set(dynamicImportSymbolName(specifier), { type: objectTypeWithProperties(properties) });
         }
       }
       const prioritizedExternalDeclarations = withLocalDeclarationPriority(
