@@ -57,12 +57,8 @@ func (d *Document) addParamAny(diagnostic Range) CodeAction {
 	if selected == nil {
 		return CodeAction{}
 	}
-	offset := selected.Name.Location().End.Offset
 	source := utf16.Encode([]rune(d.Source))
-	if offset < len(source) && selected.Optional && source[offset] == '?' {
-		offset++
-	}
-	return d.quickFix("Add explicit parameter type ': any'", Edit{sourceOffsetRange(source, offset, offset), ": any"})
+	return d.quickFix("Add explicit parameter type ': any'", parameterTypeEdit(source, selected, "any"))
 }
 
 func containsRange(outer, inner Range) bool {
@@ -134,6 +130,8 @@ func fieldTypeAction(uri, class string, name, annotation *syntax.Identifier, sou
 	edit := Edit{Range{position, position}, ": " + sourceType}
 	if annotation != nil {
 		edit = Edit{LSPRange(annotation), sourceType}
+	} else {
+		targetType = "unknown"
 	}
 	return CodeAction{
 		Title:   fmt.Sprintf("Change type of '%s.%s: %s' to '%s'", class, name.Name, targetType, sourceType),

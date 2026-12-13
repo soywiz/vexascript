@@ -1,0 +1,7 @@
+class Point {
+  y = 1
+}
+fun demo() {
+  const point = new Point()
+  point.y = mystery
+}

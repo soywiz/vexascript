@@ -198,3 +198,5 @@ Both editors offer the explicit return type, string template and invalid charact
 Shared declaration-keyword cases cover configured spellings, class and interface methods, and immutable suggestions for bindings that are never reassigned. Shared import cases compare unused-binding diagnostics and edits, including aliases, nested type references, shadowed bindings and re-exports.
 
 Shared call quick fixes verify declaration edits for too many arguments, argument type mismatches, and required JSX props. Shared member-creation requests compare the inferred field type and edit placement in local and imported class declarations.
+
+The shared type-edit cases verify the original field type shown in the action, including imported and specialized inherited declarations. Shared optional comparison cases verify that enum and nullish comparisons narrow a receiver in the branches where its optional access succeeds.

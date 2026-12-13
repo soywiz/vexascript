@@ -109,9 +109,9 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 				r.narrowDiscriminant(expression, target, checked, matches, false)
 				r.narrowLiteralReference(expression, target, func(literal string) bool { return (literal == checked) == matches })
 			}
-			if checked != "" && matches != (checked == "undefined") {
-				r.narrowOptionalReceivers(expression, target)
-			}
+			strict := condition.Operator == "===" || condition.Operator == "!=="
+			r.narrowOptionalComparison(condition.Left, condition.Right, target, matches, strict)
+			r.narrowOptionalComparison(condition.Right, condition.Left, target, matches, strict)
 		}
 	}
 }
@@ -275,6 +275,29 @@ func (r *Result) comparedFlowType(expression syntax.Node) string {
 		return literal
 	}
 	return ""
+}
+
+func (r *Result) narrowOptionalComparison(expression, other syntax.Node, target *scope, equal, strict bool) {
+	if !optionalReceiver(expression) {
+		return
+	}
+	compared := r.expressionType(other, target).comparisonType()
+	if compared.name == "" {
+		return
+	}
+	for owner := compared.scope; owner != nil; owner = owner.parent {
+		if slices.ContainsFunc(owner.declaredTypeParameters, func(parameter *syntax.TypeParameter) bool {
+			return parameter.Name.Name == compared.name
+		}) {
+			return
+		}
+	}
+	couldEqualUndefined := r.expressionAssignableIn(nil, "undefined", compared.name, nil, compared.scope) ||
+		!strict && r.expressionAssignableIn(nil, "null", compared.name, nil, compared.scope)
+	mustEqualUndefined := compared.name == "undefined" || !strict && compared.name == "null"
+	if equal && !couldEqualUndefined || !equal && mustEqualUndefined {
+		r.narrowOptionalReceivers(expression, target)
+	}
 }
 
 func (r *Result) narrowOptionalReceivers(expression syntax.Node, target *scope) {

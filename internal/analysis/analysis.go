@@ -57,56 +57,57 @@ type Issue struct {
 }
 
 type Result struct {
-	program              *syntax.Program
-	skipTypeChecks       bool
-	domLibrary           bool
-	jsxIntrinsicElements []typeField
-	JSXElements          []*syntax.JSX
-	scopedBindings       []scopedBindings
-	LiteralContexts      []*syntax.Binary
-	objectValueTypes     map[*syntax.ObjectEntry]typeMember
-	objectTypes          map[*syntax.Object]typeMember
-	Types                map[syntax.Node]string
-	typeMembers          map[syntax.Node]typeMember
-	Bindings             map[*syntax.Identifier]*Binding
-	Delegates            map[*syntax.Variable]DelegateKind
-	Issues               []Issue
-	imports              map[string]ImportedType
-	importedExtensions   []Extension
-	importTypeUses       map[*Binding]bool
-	Calls                []*syntax.Call
-	ImplicitConstructors map[*syntax.Call]bool
-	AutoAwaited          map[syntax.Node]bool
-	AsyncForStatements   map[*syntax.ForEach]bool
-	ReceiverNames        map[*syntax.Identifier]string
-	staticOwners         map[*Binding]string
-	classes              map[string]classMembers
-	methodResults        map[*syntax.Method]string
-	Interfaces           map[string]*syntax.Interface
-	EnumReferences       map[*syntax.Identifier]string
-	Enums                map[string]*syntax.Enum
-	enumIntegers         map[*syntax.Enumerator]enumInteger
-	ExtensionReferences  map[*syntax.Identifier]string
-	OperatorCalls        map[syntax.Node]OperatorCall
-	IndexReads           map[*syntax.Member]Extension
-	IndexWrites          map[*syntax.Binary]Extension
-	pureWriteTarget      syntax.Node
-	OverloadedFunctions  map[*syntax.Function]string
-	OverloadedCalls      map[*syntax.Call]Overload
-	ImportedOverloads    map[*syntax.Identifier][]OverloadImport
-	overloads            map[*Binding][]Overload
-	GetterCalls          map[*syntax.Member]string
-	PropertyWrites       map[*syntax.Binary]string
-	ExtensionCalls       map[*syntax.Call]ExtensionCall
-	ExportedExtensions   map[string][]Extension
-	extensions           map[string][]Extension
-	ReceiverParameters   map[*syntax.Arrow][]string
-	ReceiverLabels       map[*syntax.ReceiverLabel]string
-	aliases              map[*Binding]string
-	implicitExtensions   map[*Binding]implicitExtension
-	initializing         map[*Binding]int
-	generators           []*yieldInference
-	pendingYields        []yieldValidation
+	program                *syntax.Program
+	skipTypeChecks         bool
+	domLibrary             bool
+	jsxIntrinsicElements   []typeField
+	JSXElements            []*syntax.JSX
+	scopedBindings         []scopedBindings
+	LiteralContexts        []*syntax.Binary
+	objectValueTypes       map[*syntax.ObjectEntry]typeMember
+	objectTypes            map[*syntax.Object]typeMember
+	Types                  map[syntax.Node]string
+	typeMembers            map[syntax.Node]typeMember
+	Bindings               map[*syntax.Identifier]*Binding
+	Delegates              map[*syntax.Variable]DelegateKind
+	Issues                 []Issue
+	ImportedReadonlyWrites []Issue
+	imports                map[string]ImportedType
+	importedExtensions     []Extension
+	importTypeUses         map[*Binding]bool
+	Calls                  []*syntax.Call
+	ImplicitConstructors   map[*syntax.Call]bool
+	AutoAwaited            map[syntax.Node]bool
+	AsyncForStatements     map[*syntax.ForEach]bool
+	ReceiverNames          map[*syntax.Identifier]string
+	staticOwners           map[*Binding]string
+	classes                map[string]classMembers
+	methodResults          map[*syntax.Method]string
+	Interfaces             map[string]*syntax.Interface
+	EnumReferences         map[*syntax.Identifier]string
+	Enums                  map[string]*syntax.Enum
+	enumIntegers           map[*syntax.Enumerator]enumInteger
+	ExtensionReferences    map[*syntax.Identifier]string
+	OperatorCalls          map[syntax.Node]OperatorCall
+	IndexReads             map[*syntax.Member]Extension
+	IndexWrites            map[*syntax.Binary]Extension
+	pureWriteTarget        syntax.Node
+	OverloadedFunctions    map[*syntax.Function]string
+	OverloadedCalls        map[*syntax.Call]Overload
+	ImportedOverloads      map[*syntax.Identifier][]OverloadImport
+	overloads              map[*Binding][]Overload
+	GetterCalls            map[*syntax.Member]string
+	PropertyWrites         map[*syntax.Binary]string
+	ExtensionCalls         map[*syntax.Call]ExtensionCall
+	ExportedExtensions     map[string][]Extension
+	extensions             map[string][]Extension
+	ReceiverParameters     map[*syntax.Arrow][]string
+	ReceiverLabels         map[*syntax.ReceiverLabel]string
+	aliases                map[*Binding]string
+	implicitExtensions     map[*Binding]implicitExtension
+	initializing           map[*Binding]int
+	generators             []*yieldInference
+	pendingYields          []yieldValidation
 }
 
 type scope struct {
@@ -933,8 +934,14 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 			}
 		}
-		if assignment && !r.skipTypeChecks && !readonlyTarget && !missingSetter && r.IndexWrites[node].Name == "" {
-			r.checkAssignmentType(node, right, s)
+		if assignment && !r.skipTypeChecks && !missingSetter && r.IndexWrites[node].Name == "" {
+			if readonlyTarget {
+				if r.scopedBindings != nil {
+					r.checkImportedReadonlyWriteType(node, right, s)
+				}
+			} else {
+				r.checkAssignmentType(node, right, s)
+			}
 		}
 		if operator, ok := r.operator(node, left, right); ok {
 			r.OperatorCalls[node] = operator
@@ -1070,6 +1077,13 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 				if element, _, array := arrayType(of); array {
 					valueType = element
+				} else if name := writePropertyName(node); name != "" {
+					if binding := r.member(of, name); binding != nil {
+						valueType = binding.Type
+					} else if member, found := r.expressionMember(node.Object, name, s, optionalReceiver(node)); found {
+						valueType = member.resolvedName(make(map[aliasReference]bool))
+						r.typeMembers[node] = member
+					}
 				} else if of == "unknown" {
 					valueType = "unknown"
 				}

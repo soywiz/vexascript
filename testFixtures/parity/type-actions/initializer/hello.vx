@@ -1,0 +1,4 @@
+class Demo {
+  var decimal: int = 0.5
+  var text: int = "test"
+}

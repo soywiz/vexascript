@@ -1,0 +1,2 @@
+fun takesInt(value: int) {}
+takesInt("test")

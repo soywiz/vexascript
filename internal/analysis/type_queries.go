@@ -146,10 +146,8 @@ func (r *Result) TextualType(source syntax.Node) string {
 // MemberSource returns the file and declaration behind a resolved member.
 func (r *Result) MemberSource(node *syntax.Member) (string, syntax.Node) {
 	member := r.typeMembers[node]
-	for origin := member.scope; origin != nil; origin = origin.parent {
-		if origin.sourcePath != "" {
-			return origin.sourcePath, member.declaration
-		}
+	if path := member.scope.filePath(); path != "" {
+		return path, member.declaration
 	}
 	return "", nil
 }

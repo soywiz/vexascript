@@ -1,0 +1,5 @@
+import { Child } from "./world"
+fun demo() {
+  const child = new Child()
+  child.value = "test"
+}

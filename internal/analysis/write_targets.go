@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -167,6 +168,27 @@ func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, o
 		}
 	}
 	r.checkWriteType(assignment.Right, assignment.Right, actual, expected, origin)
+}
+
+func (r *Result) checkImportedReadonlyWriteType(assignment *syntax.Binary, actual string, origin *scope) {
+	member, ok := assignment.Left.(*syntax.Member)
+	if !ok || member.Computed {
+		return
+	}
+	path, _ := r.MemberSource(member)
+	if path == "" || path == origin.filePath() {
+		return
+	}
+	expected := r.expressionType(member, origin)
+	resolved := expected.resolvedName(make(map[aliasReference]bool))
+	if !primitiveAssignmentType(resolved) || !primitiveAssignmentType(actual) || actual == "unknown" ||
+		r.expressionAssignable(assignment.Right, actual, resolved) || r.annotatedAssignable(assignment.Right, actual, origin, expected) {
+		return
+	}
+	r.ImportedReadonlyWrites = append(r.ImportedReadonlyWrites, Issue{
+		Code: "MYL2002", Range: assignment.Right.Location(),
+		Message: fmt.Sprintf("Type '%s' is not assignable to type '%s'", optionalTypeLabel(actual), optionalTypeLabel(resolved)),
+	})
 }
 
 func (r *Result) checkWriteType(target, expression syntax.Node, actual string, expected typeMember, origin *scope) {

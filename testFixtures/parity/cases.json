@@ -95,6 +95,10 @@
     {"source": "unused-imports/source.vx","destination": "imports-6/source.vx"},
     {"source": "unused-imports/source.vx","destination": "imports-7/source.vx"}
   ]},
+  {"name": "lsp-type-action-corpus", "args": ["lsp", "--stdio"], "input": "lsp-type-action-corpus.input", "protocol": "lsp", "setup": [
+    {"source": "type-actions/imported/world.vx","destination": "type-action-8/world.vx"},
+    {"source": "type-actions/inherited/world.vx","destination": "type-action-9/world.vx"}
+  ]},
   {"name": "lsp-create-members", "args": ["lsp", "--stdio"], "input": "lsp-create-members.input", "protocol": "lsp", "setup": [
     {"source": "member-actions/imported/world.vx","destination": "create-member-imported/world.vx"},
     {"source": "member-actions/generic/world.vx","destination": "create-member-generic/world.vx"}
@@ -766,6 +770,12 @@
   ], "files": {"checked.mjs": "ordering-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "ordering-diagnostics-bundle.run.expected"}},
   {"name": "ordering-diagnostics-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "ordering-diagnostics/negative.vx", "destination": "negative.vx"}
+  ], "exitCode": 1},
+  {"name": "optional-comparison-bundle", "args": ["bundle", "known.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "optional-comparisons/known.vx", "destination": "known.vx"}
+  ], "files": {"checked.mjs": "optional-comparison-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-comparison-bundle.run.expected"}},
+  {"name": "optional-comparison-error", "args": ["bundle", "unknown.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "optional-comparisons/unknown.vx", "destination": "unknown.vx"}
   ], "exitCode": 1},
   {"name": "flow-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/positive.vx", "destination": "positive.vx"}

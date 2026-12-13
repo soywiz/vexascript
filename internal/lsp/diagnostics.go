@@ -111,7 +111,11 @@ func (s *server) importDiagnostics(doc *editor.Document) modulegraph.ImportDiagn
 func (s *server) documentDiagnostics(doc *editor.Document) []diagnostic {
 	imports := s.importDiagnostics(doc)
 	items := issueDiagnostics(diagnostics(doc), imports.MissingModules)
-	return issueDiagnostics(items, imports.MissingExports)
+	items = issueDiagnostics(items, imports.MissingExports)
+	if doc != nil && doc.Analysis != nil {
+		items = issueDiagnostics(items, doc.Analysis.ImportedReadonlyWrites)
+	}
+	return items
 }
 
 func (s *server) workspaceDiagnostics() workspaceDiagnosticReport {

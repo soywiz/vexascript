@@ -170,7 +170,11 @@ func (b Binding) CompletionParameterType() string {
 
 // SourcePath identifies the file where this binding was declared.
 func (b Binding) SourcePath() string {
-	for owner := b.declaredIn; owner != nil; owner = owner.parent {
+	return b.declaredIn.filePath()
+}
+
+func (s *scope) filePath() string {
+	for owner := s; owner != nil; owner = owner.parent {
 		if owner.sourcePath != "" {
 			return owner.sourcePath
 		}

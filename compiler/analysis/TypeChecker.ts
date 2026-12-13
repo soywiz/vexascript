@@ -2862,21 +2862,23 @@ export class TypeChecker {
       scope.narrowedExpressionTypes ? new Map(scope.narrowedExpressionTypes) : undefined
     );
     this.narrowedScopes.push(narrowedScope);
-    for (const [name, type] of narrowings) {
-      const symbol = this.resolve(name, scope, undefined);
-      if (!symbol) continue;
-      narrowedScope.symbols.set(name, new AnalysisSymbol(
-        symbol.name,
-        symbol.kind,
-        symbol.node,
-        symbol.declaredOffset,
-        symbol.isReadonly,
-        symbol.implicitReceiver,
-        symbol.implicitReceiverClassName,
-        symbol.implicitReceiverExtensionReceiver,
-        type,
-        typeToString(type)
-      ));
+    for (const mappings of [expressionNarrowings, narrowings]) {
+      for (const [name, type] of mappings) {
+        const symbol = this.resolve(name, scope, undefined);
+        if (!symbol) continue;
+        narrowedScope.symbols.set(name, new AnalysisSymbol(
+          symbol.name,
+          symbol.kind,
+          symbol.node,
+          symbol.declaredOffset,
+          symbol.isReadonly,
+          symbol.implicitReceiver,
+          symbol.implicitReceiverClassName,
+          symbol.implicitReceiverExtensionReceiver,
+          type,
+          typeToString(type)
+        ));
+      }
     }
     if (expressionNarrowings.size > 0) {
       const narrowedExpressionTypes = narrowedScope.narrowedExpressionTypes ?? new Map<string, AnalysisType>();
@@ -3373,17 +3375,24 @@ export class TypeChecker {
         const narrowedType = this.narrowedTypeForPattern(originalType, binary.right, truthy);
         return this.expressionNarrowingWithOptionalReceivers(binary.left, scope, narrowedType);
       }
+      const comparison = binary.operator === "===" || binary.operator === "!==" ||
+        binary.operator === "==" || binary.operator === "!=";
+      const receivers = comparison ? this.optionalComparisonReceiverNarrowings(binary, scope, truthy) : new Map<string, AnalysisType>();
       const narrowing = this.conditionNarrowingInfo(binary, scope);
-      if (!narrowing) return new Map();
+      if (!narrowing) return receivers;
       const originalType = this.expressionTypeForNarrowing(narrowing.expression, scope);
       const narrowedType = this.narrowedTypeForCheck(
         originalType,
         narrowing.checkedType,
         narrowing.matchesWhenTruthy ? truthy : !truthy
       );
-      return narrowedType
-        ? this.expressionNarrowingWithOptionalReceivers(narrowing.expression, scope, narrowedType)
-        : new Map();
+      if (!narrowedType) return receivers;
+      if (comparison) {
+        const stableKey = this.stableExpressionKey(narrowing.expression);
+        if (stableKey) receivers.set(stableKey, narrowedType);
+        return receivers;
+      }
+      return this.expressionNarrowingWithOptionalReceivers(narrowing.expression, scope, narrowedType);
     }
 
     const originalType = this.expressionTypeForNarrowing(condition, scope);
@@ -3392,6 +3401,33 @@ export class TypeChecker {
       return new Map();
     }
     return this.expressionNarrowingWithOptionalReceivers(condition, scope, narrowedType);
+  }
+
+  private optionalComparisonReceiverNarrowings(
+    condition: BinaryExpression,
+    scope: Scope,
+    truthy: boolean
+  ): Map<string, AnalysisType> {
+    const strict = condition.operator === "===" || condition.operator === "!==";
+    const equal = truthy === (condition.operator === "===" || condition.operator === "==");
+    const result = new Map<string, AnalysisType>();
+    const include = (expression: Expr, other: Expr): void => {
+      const receivers = this.optionalChainReceiverNarrowings(expression, scope);
+      if (!receivers.size) return;
+      const type = this.expandTypeAliases(this.expressionTypeForNarrowing(other, scope));
+      const undefinedType = builtinType("undefined");
+      const nullType = builtinType("null");
+      const couldEqualUndefined = this.isTypeAssignable(undefinedType, type) ||
+        (!strict && this.isTypeAssignable(nullType, type));
+      const mustEqualUndefined = isSameType(type, undefinedType) ||
+        (!strict && isSameType(type, nullType));
+      if (equal ? !couldEqualUndefined : mustEqualUndefined) {
+        for (const [key, narrowed] of receivers) result.set(key, narrowed);
+      }
+    };
+    include(condition.left, condition.right);
+    include(condition.right, condition.left);
+    return result;
   }
 
   private expressionNarrowingWithOptionalReceivers(
