@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":26,"line":1},"start":{"character":18,"line":1}},"uri":"file://@WORK@/ambient-import-definition/node_modules/%40types/node/index.d.ts"}}
+{"id":3,"result":{"range":{"end":{"character":26,"line":1},"start":{"character":18,"line":1}},"uri":"file://@WORK@/ambient-import-definition/node_modules/%40types/node/index.d.ts"}}
+{"id":4,"result":{"range":{"end":{"character":48,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/ambient-namespace-definition/node_modules/%40types/node/index.d.ts"}}
+{"id":5,"result":{"range":{"end":{"character":48,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/ambient-namespace-definition/node_modules/%40types/node/index.d.ts"}}
+{"id":6,"result":null}

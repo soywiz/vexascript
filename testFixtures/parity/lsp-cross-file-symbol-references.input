@@ -1,0 +1,11 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/class-references/b.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/class-references/b.vx"}
+{"jsonrpc":"2.0","method":"textDocument/references","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/class-references/b.vx"},"position":{"line":2,"character":15},"context":{"includeDeclaration":true}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/class-references/b.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/importer-rename/hello.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/importer-rename/hello.vx"}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/importer-rename/hello.vx"},"position":{"line":2,"character":16}}}
+{"jsonrpc":"2.0","method":"textDocument/rename","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/importer-rename/hello.vx"},"position":{"line":2,"character":16},"newName":"Point2"}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/importer-rename/hello.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"shutdown","id":5}
+{"jsonrpc":"2.0","method":"exit"}

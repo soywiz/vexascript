@@ -1,0 +1,5 @@
+interface Mapper {
+  map<T>(value: T): T
+}
+declare const mapper: Mapper
+const value = mapper.map("ready")

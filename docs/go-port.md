@@ -20,6 +20,8 @@ JSX emission supports component references, fragments, attribute spreads and JSX
 
 The shared local navigation corpus verifies hover, definitions, references, and rename edits in open files. It covers documentation parameter links, JSX props with destructured bindings, annotation and enum names, and explicit property references.
 
+Cross-file navigation fixtures compare imported class properties, renamed uses, definition locations in ambient modules and hover text from documented fields and instantiated interface methods.
+
 Both language servers highlight JSX component names, recover highlighting after a missing JSX closing tag, and classify constructor properties and destructured binding keys. Shared semantic-token transcripts check full and range results, TypeScript ambient declarations, and deprecated methods from the current file, base interfaces, and package declaration files.
 
 Shared member completion requests cover ECMAScript interface members, arrays, enum members, namespace exports, and generic class members. They also compare callable snippets, extension shadowing, and edits that replace a member access with an operator.

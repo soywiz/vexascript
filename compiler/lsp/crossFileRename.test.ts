@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it, join, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import { createAnalysisSession } from "./analysisSession";
 import {
@@ -9,7 +10,7 @@ describe("crossFileRename", () => {
   it("returns null for built-in ECMAScript runtime symbols", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-rename-runtime-"));
     const file = join(root, "main.vx");
-    const source = "const result = parseFloat(\"1.5\")\n";
+    const source = await readParitySource("navigation-corpus/projects/builtin-prepare-rename/main.vx");
 
     await writeFile(file, source, "utf8");
 
@@ -29,8 +30,8 @@ describe("crossFileRename", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = "class MyPoint {}\n";
-    const sourceB = "import { MyPoint } from \"./world\"\nfun demo() {\n  return new MyPoint()\n}\n";
+    const sourceA = await readParitySource("navigation-corpus/projects/importer-rename/world.vx");
+    const sourceB = await readParitySource("navigation-corpus/projects/importer-rename/hello.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");

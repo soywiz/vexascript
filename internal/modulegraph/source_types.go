@@ -59,7 +59,7 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
 	return analysis.Options{
-		Imports: imports, Types: types, Extensions: sources.editorExtensionImports(path, program),
+		SourcePath: path, Imports: imports, Types: types, Extensions: sources.editorExtensionImports(path, program),
 		AmbientDeclarations: sources.projectAmbient(path), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
 		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
 	}
@@ -358,7 +358,7 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 	// and mark the in-progress entry before following any type queries they make.
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
-	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
+	result := analysis.Analyze(program, analysis.Options{SourcePath: path, Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
 	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values, extensions: result.ExportedExtensions}
 	return sources.values[program]
 }

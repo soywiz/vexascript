@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 
@@ -79,6 +80,75 @@ func (w Workspace) referenceTarget(doc *Document, binding *analysis.Binding) ref
 	return referenceTarget{}
 }
 
+func (w Workspace) memberReferenceTarget(doc *Document, binding *analysis.Binding) referenceTarget {
+	if binding == nil {
+		return referenceTarget{}
+	}
+	switch binding.Declaration.(type) {
+	case *syntax.PrimaryParameter, *syntax.Field:
+	default:
+		return referenceTarget{}
+	}
+	path := binding.SourcePath()
+	current, _ := FilePath(doc.URI)
+	if path == "" || current == path {
+		return referenceTarget{}
+	}
+	owner := w.document(path)
+	if owner != nil {
+		if definition, _ := owner.bindingAt(LSPRange(binding.Name).Start); definition != nil {
+			return referenceTarget{owner, path, definition}
+		}
+	}
+	return referenceTarget{}
+}
+
+func (w Workspace) memberReferences(doc *Document, target referenceTarget, includeDeclaration bool) []Location {
+	roots := w.Roots
+	if len(roots) == 0 {
+		roots = []string{filepath.Dir(target.path)}
+	}
+	locations := make([]Location, 0)
+	if includeDeclaration {
+		locations = append(locations, Location{target.doc.URI, LSPRange(target.binding.Name)})
+	}
+	files := workspaceSources(roots)
+	if current, ok := FilePath(doc.URI); ok && !slices.Contains(files, current) {
+		files = append(files, current)
+	}
+	seen := make(map[string]bool)
+	for _, path := range files {
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+		var candidate *Document
+		if URI(path) == doc.URI {
+			candidate = doc
+		} else if w.OpenDocument != nil {
+			candidate = w.OpenDocument(URI(path))
+		}
+		if candidate == nil {
+			if source, err := os.ReadFile(path); err == nil {
+				candidate = OpenWithImports(URI(path), string(source), w.openProgram)
+			}
+		}
+		if candidate == nil || candidate.Analysis == nil {
+			continue
+		}
+		var references []Location
+		for id, binding := range candidate.Analysis.Bindings {
+			if id != binding.Name && binding.Name != nil && binding.SourcePath() == target.path &&
+				binding.Name.Range == target.binding.Name.Range {
+				references = append(references, Location{candidate.URI, LSPRange(id)})
+			}
+		}
+		slices.SortFunc(references, func(a, b Location) int { return compare(a.Range.Start, b.Range.Start) })
+		locations = append(locations, references...)
+	}
+	return locations
+}
+
 func (d *Document) specialReferences(position Position, includeDeclaration bool) ([]Location, bool) {
 	if parameter, _ := d.documentationParameterAt(position); parameter != nil {
 		return d.referencesTo(d.Analysis.Bindings[parameter], includeDeclaration), true
@@ -94,6 +164,9 @@ func (w Workspace) References(doc *Document, position Position, includeDeclarati
 		return references
 	}
 	binding, _ := doc.bindingAt(position)
+	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
+		return w.memberReferences(doc, target, includeDeclaration)
+	}
 	return w.referencesTo(doc, binding, w.referenceTarget(doc, binding), includeDeclaration)
 }
 
@@ -159,6 +232,9 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 		return workspaceRenameEdit(references, newName), nil
 	}
 	binding, _ := doc.bindingAt(position)
+	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
+		return workspaceRenameEdit(w.memberReferences(doc, target, true), newName), nil
+	}
 	target := w.referenceTarget(doc, binding)
 	if _, specifier := namedImport(binding); target.binding == nil && specifier != nil && specifier.Local == nil {
 		return nil, fmt.Errorf("Cannot rename %q without its source declaration", specifier.Imported.Name)

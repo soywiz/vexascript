@@ -52,6 +52,12 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	path, hasPath := FilePath(doc.URI)
 	binding, _ := doc.bindingAt(pos)
 	if hasPath {
+		if target := w.namespaceMemberDefinition(path, doc, pos); target != nil {
+			return target
+		}
+		if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
+			return &Location{target.doc.URI, LSPRange(target.binding.Name)}
+		}
 		if decl := importAt(doc, pos); decl != nil {
 			if LSPRange(decl.From).contains(pos) {
 				if target := modulegraph.ModuleSource(path, decl.Path(), w.openProgram); target != "" {
@@ -114,4 +120,38 @@ func (w Workspace) importedDefinition(path string, decl *syntax.Import, name str
 		return &Location{URI(target), LSPRange(node)}
 	}
 	return nil
+}
+
+func (w Workspace) namespaceMemberDefinition(path string, doc *Document, position Position) *Location {
+	if doc.Analysis == nil {
+		return nil
+	}
+	var target *Location
+	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
+		if target != nil || !LSPRange(node).contains(position) {
+			return false
+		}
+		member, ok := node.(*syntax.Member)
+		if !ok || member.Computed {
+			return true
+		}
+		name, ok := member.Property.(*syntax.Identifier)
+		if !ok || !LSPRange(name).contains(position) {
+			return true
+		}
+		receiver, ok := member.Object.(*syntax.Identifier)
+		if !ok {
+			return true
+		}
+		if binding := doc.Analysis.Bindings[receiver]; binding != nil {
+			if imported, ok := binding.Declaration.(*syntax.Import); ok &&
+				(imported.NamespaceImport == binding.Name || imported.DefaultImport == binding.Name) {
+				if source, declaration := modulegraph.NamespaceMemberDefinition(path, imported.Path(), name.Name, w.openProgram); declaration != nil {
+					target = &Location{URI(source), LSPRange(declaration)}
+				}
+			}
+		}
+		return target == nil
+	}, nil)
+	return target
 }

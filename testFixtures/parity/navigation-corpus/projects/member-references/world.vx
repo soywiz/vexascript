@@ -1,0 +1,1 @@
+class MyPoint(const x: number, const y: number) { }

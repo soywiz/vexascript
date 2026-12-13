@@ -1,0 +1,1 @@
+const result = parseFloat("1.5")

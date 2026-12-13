@@ -123,6 +123,24 @@ func runtimeInvocationSignatures(receiver, method string) []InvocationSignature 
 	return signatures
 }
 
+// ResolvedMemberInvocation reports an instantiated interface method at its call site.
+func (r *Result) ResolvedMemberInvocation(member *syntax.Member) *InvocationSignature {
+	method, ok := r.typeMembers[member].method.(*syntax.InterfaceMethod)
+	if !ok {
+		return nil
+	}
+	for _, call := range r.Calls {
+		if call.Callee == member {
+			result := r.typeMembers[call]
+			if result.scope != nil {
+				signature := invocationSignature(method.Name.Name, genericSignatureOf(method), result.scope, method.Comments)
+				return &signature
+			}
+		}
+	}
+	return nil
+}
+
 // CallHintParameters resolves parameter names used in the editor.
 func (r *Result) CallHintParameters(call *syntax.Call) []string {
 	if local := r.ParameterNames(call.Callee); len(local) != 0 {

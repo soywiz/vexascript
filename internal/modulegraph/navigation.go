@@ -17,9 +17,23 @@ func ModuleSource(importer, specifier string, openProgram func(string) (*syntax.
 
 // ImportedDefinition follows the project declaration graph to the defining name.
 func ImportedDefinition(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
+	return importedDefinition(importer, specifier, name, false, openProgram)
+}
+
+// NamespaceMemberDefinition uses the declaration range for members of ambient module objects.
+func NamespaceMemberDefinition(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
+	return importedDefinition(importer, specifier, name, true, openProgram)
+}
+
+func importedDefinition(importer, specifier, name string, namespace bool, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
 	sources := newDeclarationSources()
 	sources.navigation = true
 	sources.openProgram = openProgram
+	if sources.importPaths(importer).Mappings[specifier] == "" {
+		if path, node := sources.projectAmbientTypes(importer).moduleLocation(specifier, name, namespace); node != nil {
+			return path, node
+		}
+	}
 	entry := sources.declarationEntry(importer, specifier)
 	found := sources.exportedDeclaration(entry, name, make(map[declarationKey]bool))
 	return found.path, found.location

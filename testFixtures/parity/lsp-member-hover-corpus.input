@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/builtin-prepare-rename/main.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/builtin-prepare-rename/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/builtin-prepare-rename/main.vx"},"position":{"line":0,"character":16}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/builtin-prepare-rename/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/structural-member-hover/main.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/structural-member-hover/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/structural-member-hover/main.vx"},"position":{"line":2,"character":8}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/structural-member-hover/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/member-docs-hover/main.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/member-docs-hover/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/member-docs-hover/main.vx"},"position":{"line":5,"character":8}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/member-docs-hover/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/generic-call-hover/main.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/generic-call-hover/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/generic-call-hover/main.vx"},"position":{"line":4,"character":23}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/generic-call-hover/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"shutdown","id":6}
+{"jsonrpc":"2.0","method":"exit"}

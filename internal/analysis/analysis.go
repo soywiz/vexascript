@@ -27,6 +27,7 @@ type Options struct {
 	DOMLibrary          bool
 	JSXIntrinsicTypes   []TypeImport
 	TrackScopes         bool
+	SourcePath          string
 	SkipTypeChecks      bool
 }
 
@@ -119,6 +120,7 @@ type scope struct {
 	lookupValue            func(string) ImportedType
 	namedInterfaces        bool
 	packageDependency      bool
+	sourcePath             string
 	functionDepth          int
 	global                 bool
 	synchronous            bool
@@ -212,6 +214,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	}
 	file := globals.child()
 	file.global = true
+	file.sourcePath = options.SourcePath
 	if options.TrackScopes {
 		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
 		result.objectValueTypes = make(map[*syntax.ObjectEntry]typeMember)

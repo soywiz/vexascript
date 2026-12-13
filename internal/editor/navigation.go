@@ -115,9 +115,23 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 		if member, ok := node.(*syntax.Member); ok && !member.Computed {
 			if name, ok := member.Property.(*syntax.Identifier); ok && LSPRange(name).contains(pos) {
 				if binding := doc.Analysis.Bindings[name]; binding != nil {
-					if method, ok := binding.Declaration.(*syntax.Method); ok {
-						result = markdownHover(doc.methodHoverLabel(method, binding.Type), readDocumentation(method.Comments), LSPRange(name))
+					switch declaration := binding.Declaration.(type) {
+					case *syntax.Method:
+						result = markdownHover(doc.methodHoverLabel(declaration, binding.Type), readDocumentation(declaration.Comments), LSPRange(name))
+					case *syntax.Field:
+						owner := doc
+						if target := w.memberReferenceTarget(doc, binding); target.doc != nil {
+							owner = target.doc
+							declaration, _ = target.binding.Declaration.(*syntax.Field)
+						}
+						if declaration != nil {
+							first, _, _ := owner.Program.BoundaryTokens(declaration.Location())
+							result = markdownHover(name.Name+": "+binding.Type, readDocumentation(first.LeadingComments), LSPRange(name))
+						}
 					}
+				} else if signature := doc.Analysis.ResolvedMemberInvocation(member); signature != nil {
+					label := signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
+					result = markdownHover(label, readDocumentation(signature.Comments), LSPRange(name))
 				} else if value := doc.Analysis.Types[member]; value != "" && value != "unknown" {
 					result = markdownHover(name.Name+": "+value, "", LSPRange(name))
 				}

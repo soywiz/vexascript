@@ -1,6 +1,7 @@
 package modulegraph
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ var declarationReferences = regexp.MustCompile(`(?m)^\s*///\s*<reference\s+path\
 type ambientDeclarations struct {
 	globals []syntax.Node
 	modules map[string]*syntax.Program
+	origins map[syntax.Node]string
 }
 
 func (declarations ambientDeclarations) module(name string) *syntax.Program {
@@ -29,6 +31,26 @@ func (declarations ambientDeclarations) module(name string) *syntax.Program {
 		return declarations.modules["node:"+name]
 	}
 	return nil
+}
+
+func (declarations ambientDeclarations) moduleLocation(specifier, symbol string, wholeDeclaration bool) (string, syntax.Node) {
+	program := declarations.module(specifier)
+	if program == nil {
+		return "", nil
+	}
+	for _, statement := range program.Body {
+		node := statement
+		if exported, ok := statement.(*syntax.Export); ok {
+			node = exported.Declaration
+		}
+		if name := declaredIdentifier(node, symbol); name != nil {
+			if wholeDeclaration {
+				return declarations.origins[statement], statement
+			}
+			return declarations.origins[statement], name
+		}
+	}
+	return "", nil
 }
 
 func (declarations *ambientDeclarations) addModule(name string, body []syntax.Node) {
@@ -51,7 +73,7 @@ func (sources *declarationSources) projectAmbientTypes(importer string) ambientD
 	if declarations, found := sources.projectTypes[directory]; found {
 		return declarations
 	}
-	var declarations ambientDeclarations
+	declarations := ambientDeclarations{origins: make(map[syntax.Node]string)}
 	seen := make(map[string]bool)
 	for _, entry := range project.TypePackages(directory) {
 		path := ambientEntry(importer, entry)
@@ -65,10 +87,12 @@ func (sources *declarationSources) projectAmbientTypes(importer string) ambientD
 		seen[key] = true
 		loaded, known := sources.ambient[key]
 		if !known {
+			loaded.origins = make(map[syntax.Node]string)
 			loaded.collect(path, make(map[string]bool))
 			sources.ambient[key] = loaded
 		}
 		declarations.globals = append(declarations.globals, loaded.globals...)
+		maps.Copy(declarations.origins, loaded.origins)
 		for name, program := range loaded.modules {
 			declarations.addModule(name, program.Body)
 		}
@@ -117,6 +141,7 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 				name := namespace.ExternalModule.Value.(lexer.Text).String()
 				declarations.addModule(name, namespace.Body.Body)
 				for _, member := range namespace.Body.Body {
+					declarations.origins[member] = file
 					declarations.globals = append(declarations.globals, globalStatements(member)...)
 				}
 			} else if global := globalStatements(statement); global != nil {

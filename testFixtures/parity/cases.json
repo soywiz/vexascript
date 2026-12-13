@@ -66,6 +66,33 @@
     {"source": "workspace-references/reader.vx", "destination": "reader.vx"}
   ], "files": {"definition.vx": "workspace-references/mcp-renamed-definition.expected", "reader.vx": "workspace-references/mcp-renamed-reader.expected"}},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
+  {"name": "lsp-cross-file-symbol-references", "args": ["lsp", "--stdio"], "input": "lsp-cross-file-symbol-references.input", "protocol": "lsp", "setup": [
+    {"source": "navigation-corpus/projects/class-references/a.vx", "destination": "class-references/a.vx"},
+    {"source": "navigation-corpus/projects/class-references/b.vx", "destination": "class-references/b.vx"},
+    {"source": "navigation-corpus/projects/class-references/c.vx", "destination": "class-references/c.vx"},
+    {"source": "navigation-corpus/projects/importer-rename/hello.vx", "destination": "importer-rename/hello.vx"},
+    {"source": "navigation-corpus/projects/importer-rename/world.vx", "destination": "importer-rename/world.vx"}
+  ]},
+  {"name": "lsp-cross-file-property-references", "args": ["lsp", "--stdio"], "input": "lsp-cross-file-property-references.input", "protocol": "lsp", "setup": [
+    {"source": "navigation-corpus/projects/member-references/hello.vx", "destination": "member-references/hello.vx"},
+    {"source": "navigation-corpus/projects/member-references/world.vx", "destination": "member-references/world.vx"}
+  ]},
+  {"name": "lsp-ambient-definitions", "args": ["lsp", "--stdio"], "input": "lsp-ambient-definitions.input", "protocol": "lsp", "setup": [
+    {"source": "navigation-corpus/projects/ambient-import-definition/main.vx", "destination": "ambient-import-definition/main.vx"},
+    {"source": "navigation-corpus/projects/ambient-import-definition/packages/@types/node/index.d.ts", "destination": "ambient-import-definition/node_modules/@types/node/index.d.ts"},
+    {"source": "navigation-corpus/projects/ambient-import-definition/packages/@types/node/package.json", "destination": "ambient-import-definition/node_modules/@types/node/package.json"},
+    {"source": "navigation-corpus/projects/ambient-import-definition/tsconfig.json", "destination": "ambient-import-definition/tsconfig.json"},
+    {"source": "navigation-corpus/projects/ambient-namespace-definition/main.vx", "destination": "ambient-namespace-definition/main.vx"},
+    {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/index.d.ts", "destination": "ambient-namespace-definition/node_modules/@types/node/index.d.ts"},
+    {"source": "navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/package.json", "destination": "ambient-namespace-definition/node_modules/@types/node/package.json"},
+    {"source": "navigation-corpus/projects/ambient-namespace-definition/tsconfig.json", "destination": "ambient-namespace-definition/tsconfig.json"}
+  ]},
+  {"name": "lsp-member-hover-corpus", "args": ["lsp", "--stdio"], "input": "lsp-member-hover-corpus.input", "protocol": "lsp", "setup": [
+    {"source": "navigation-corpus/projects/builtin-prepare-rename/main.vx", "destination": "builtin-prepare-rename/main.vx"},
+    {"source": "navigation-corpus/projects/structural-member-hover/main.vx", "destination": "structural-member-hover/main.vx"},
+    {"source": "navigation-corpus/projects/member-docs-hover/main.vx", "destination": "member-docs-hover/main.vx"},
+    {"source": "navigation-corpus/projects/generic-call-hover/main.vx", "destination": "generic-call-hover/main.vx"}
+  ]},
   {"name": "lsp-navigation-corpus", "args": ["lsp", "--stdio"], "input": "lsp-navigation-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-import-navigation", "args": ["lsp", "--stdio"], "input": "lsp-import-navigation.input", "protocol": "lsp", "setup": [
     {"source": "import-navigation", "destination": "."},

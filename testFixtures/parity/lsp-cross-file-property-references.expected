@@ -1,0 +1,7 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"range":{"end":{"character":21,"line":0},"start":{"character":20,"line":0}},"uri":"file://@WORK@/member-references/world.vx"},{"range":{"end":{"character":9,"line":3},"start":{"character":8,"line":3}},"uri":"file://@WORK@/member-references/hello.vx"},{"range":{"end":{"character":9,"line":4},"start":{"character":8,"line":4}},"uri":"file://@WORK@/member-references/hello.vx"}]}
+{"id":3,"result":{"range":{"end":{"character":21,"line":0},"start":{"character":20,"line":0}},"uri":"file://@WORK@/member-references/world.vx"}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nx: number\n```"},"range":{"end":{"character":9,"line":3},"start":{"character":8,"line":3}}}}
+{"id":5,"result":null}
+{"id":6,"result":{"changes":{"file://@WORK@/member-references/hello.vx":[{"newText":"updated","range":{"end":{"character":9,"line":3},"start":{"character":8,"line":3}}},{"newText":"updated","range":{"end":{"character":9,"line":4},"start":{"character":8,"line":4}}}],"file://@WORK@/member-references/world.vx":[{"newText":"updated","range":{"end":{"character":21,"line":0},"start":{"character":20,"line":0}}}]}}}
+{"id":7,"result":null}

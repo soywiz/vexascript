@@ -1,6 +1,6 @@
+import { readParitySource } from "../test/parityProtocol";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it } from "../test/expect";
-import dedent from "compiler/utils/dedent";
 import { parseSource } from "compiler/pipeline/parse";
 import type { Statement } from "compiler/ast/ast";
 import { createAnalysisSession } from "./analysisSession";
@@ -38,15 +38,10 @@ function contextFor(
 
 describe("crossFileAmbientNavigation", () => {
   it("resolves directly imported ambient module symbols to their declaration", async () => {
-    const source = dedent`
-      import { readFile } from "node:fs/promises"
-      await readFile("hello")
-    `;
+    const source = await readParitySource("navigation-corpus/projects/ambient-import-definition/main.vx");
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:fs/promises", parseAmbientModule(
-        `declare module "node:fs/promises" {
-          export function readFile(path: string): Promise<string>;
-        }`,
+        await readParitySource("navigation-corpus/projects/ambient-import-definition/packages/@types/node/index.d.ts"),
         "node:fs/promises"
       )]
     ]);
@@ -70,15 +65,10 @@ describe("crossFileAmbientNavigation", () => {
   });
 
   it("resolves namespace-imported ambient module object members to their declaration", async () => {
-    const source = dedent`
-      import * as util from "node:util"
-      util.format("value")
-    `;
+    const source = await readParitySource("navigation-corpus/projects/ambient-namespace-definition/main.vx");
     const ambientModuleDeclarations = new Map<string, Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          export function format(value: string): string;
-        }`,
+        await readParitySource("navigation-corpus/projects/ambient-namespace-definition/packages/@types/node/index.d.ts"),
         "node:util"
       )]
     ]);

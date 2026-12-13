@@ -2,6 +2,10 @@ import { readFile } from "./expect";
 
 const fixtures = new URL("../../testFixtures/parity/", import.meta.url);
 
+export function readParitySource(path: string): Promise<string> {
+  return readFile(new URL(path, fixtures), "utf8");
+}
+
 export async function readLspFixtureDocument(fixture: string, name: string, version = 1): Promise<string> {
   const transcript = await readFile(new URL(fixture, fixtures), "utf8");
   for (const line of transcript.trim().split("\n")) {

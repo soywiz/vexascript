@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nvalue: string\n```"},"range":{"end":{"character":11,"line":2},"start":{"character":6,"line":2}}}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nvalue: string\n```\n\nBox value docs"},"range":{"end":{"character":11,"line":5},"start":{"character":6,"line":5}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nmap: (value: string) => string\n```"},"range":{"end":{"character":24,"line":4},"start":{"character":21,"line":4}}}}
+{"id":6,"result":null}

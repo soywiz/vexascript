@@ -105,6 +105,7 @@ func URI(path string) string {
 		path = "/" + path
 	}
 	uri := url.URL{Scheme: "file", Path: path}
+	uri.RawPath = strings.ReplaceAll(uri.EscapedPath(), "@", "%40")
 	return uri.String()
 }
 
@@ -262,6 +263,11 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	binding, identifier := d.bindingAt(position)
 	if binding == nil {
 		return nil
+	}
+	if path, ok := FilePath(d.URI); ok {
+		if source := binding.SourcePath(); source != "" && source != path {
+			return nil
+		}
 	}
 	return &RenamePreparation{Range: LSPRange(identifier), Placeholder: binding.Name.Name}
 }
