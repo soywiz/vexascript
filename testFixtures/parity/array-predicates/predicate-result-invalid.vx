@@ -1,0 +1,2 @@
+class Label(val text: string) {}
+fun isLabel(value: Label | null): value is Label => "not a boolean"

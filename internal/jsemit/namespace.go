@@ -40,7 +40,7 @@ func (e emitter) namespace(node *syntax.Namespace) string {
 			continue
 		}
 		for _, name := range e.runtimeExportNames(declaration, true) {
-			lines = append(lines, "  "+alias+"."+name+" = "+name+";")
+			lines = append(lines, "  "+alias+"."+name+" = "+annotatedName(declaration, name)+";")
 		}
 		if export.Specifiers != nil {
 			for _, specifier := range *export.Specifiers {

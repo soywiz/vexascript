@@ -1,0 +1,3 @@
+@JsName("clamp01")
+function clampUnit(value: number): number { return value }
+clampUnit(2)

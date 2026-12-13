@@ -31,6 +31,7 @@ import {
 } from "./commonJsEmitter";
 import { operatorBaseRuntimeName, operatorMethodRuntimeName, sanitizeManglePart } from "./operatorNames";
 import foreignLibraryRuntime from "./foreign-library-runtime.txt?text";
+import hostIntrinsicExpressions from "./host-intrinsics.json";
 import { foreignDenoType, foreignLibraryForClass, foreignReturnDefinition, foreignSymbolName } from "./foreignLibrary";
 import { foreignStructForClass, isForeignStructClass } from "./foreignStruct";
 
@@ -1699,12 +1700,8 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         }
         if (call.callee instanceof Identifier && call.args.length === 0) {
           const intrinsicName = (call.callee as Identifier).name;
-          if (intrinsicName === "vexaRuntime") {
-            return `(typeof Deno !== "undefined" ? "deno" : typeof process !== "undefined" && process?.versions?.node ? "node" : "browser")`;
-          }
-          if (intrinsicName === "vexaPlatform") {
-            return `(typeof Deno !== "undefined" ? ({ darwin: "macos", windows: "windows", linux: "linux" }[Deno.build.os] ?? Deno.build.os) : typeof process !== "undefined" && process?.platform ? ({ darwin: "macos", win32: "windows" }[process.platform] ?? process.platform) : typeof navigator !== "undefined" ? (navigator.platform || "browser") : "unknown")`;
-          }
+          const intrinsic = hostIntrinsics.get(intrinsicName);
+          if (intrinsic) return intrinsic;
         }
         if (
           call.receiverBlockShorthand === true &&
@@ -2295,6 +2292,8 @@ function emitClassMember(
     return `${staticPrefix}${asyncPrefix}${accessorPrefix}${generatorPrefix}${methodName}(${emitFunctionParameters(method.parameters)}) ${body}`;
   });
 }
+
+const hostIntrinsics = new Map(Object.entries(hostIntrinsicExpressions));
 
 function emitForeignLibraryClass(statement: ClassStatement, resolvedName: string): string {
   const library = foreignLibraryForClass(statement)!;

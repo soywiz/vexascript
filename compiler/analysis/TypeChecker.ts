@@ -64,6 +64,7 @@ import {
   type ReadonlyContainerTypeText,
   looksLikeFunctionTypeAnnotation,
   parseAssertionTypePredicateText,
+  parseTypePredicateTarget,
   parseReadonlyContainerTypeText,
   parseObjectTypeAnnotation,
   parseFunctionTypeAnnotation,
@@ -4673,7 +4674,9 @@ export class TypeChecker {
           if (assertionEffect) {
             this.assertionCallEffects.set(call, assertionEffect);
           }
-          let resolvedReturnType = instantiatedCalleeType.returnType;
+          let resolvedReturnType: AnalysisType = this.isTypePredicateType(instantiatedCalleeType.returnType)
+            ? builtinType("boolean")
+            : instantiatedCalleeType.returnType;
           if (call.callee instanceof MemberExpression) {
             const memberExpression = call.callee as MemberExpression;
             const property = memberExpression.property as Expr;
@@ -6196,6 +6199,14 @@ export class TypeChecker {
     if (isSameType(sourceType, targetType)) {
       return true;
     }
+    const expectedPredicate = this.typePredicateTarget(targetType);
+    if (expectedPredicate) {
+      const actualPredicate = this.typePredicateTarget(sourceType);
+      return actualPredicate !== null && this.isTypeAssignable(actualPredicate, expectedPredicate);
+    }
+    if (this.isTypePredicateType(sourceType)) {
+      return this.isTypeAssignable(builtinType("boolean"), targetType);
+    }
     if (
       sourceType instanceof NamedType &&
       targetType instanceof NamedType &&
@@ -7006,7 +7017,7 @@ export class TypeChecker {
         parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
         parameter.rest === true
       )),
-      returnType,
+      returnTypeText && parseTypePredicateTarget(returnTypeText) ? namedType(returnTypeText) : returnType,
       typeParameterNameList(typeParameters),
       this.typeParameterConstraintMap(typeParameters, scope),
       this.typeParameterDefaultMap(typeParameters, scope),
@@ -7918,7 +7929,13 @@ export class TypeChecker {
   }
 
   private isTypePredicateType(type: AnalysisType): boolean {
-    return type instanceof NamedType && /\bis\b/.test(type.name);
+    return this.typePredicateTarget(type) !== null;
+  }
+
+  private typePredicateTarget(type: AnalysisType): AnalysisType | null {
+    if (!(type instanceof NamedType) || !type.name.includes(" is ")) return null;
+    const assertedType = parseTypePredicateTarget(typeToString(type));
+    return assertedType ? this.typeFromTypeNameLoose(assertedType) : null;
   }
 
   private isFunctionLikeExpression(
@@ -8444,6 +8461,13 @@ export class TypeChecker {
         substitutions.set(mappedTupleParameter, tupleType(tupleElements, argumentType.isReadonly));
         return;
       }
+    }
+
+    const predicate = this.typePredicateTarget(parameterType);
+    const suppliedPredicate = predicate && this.typePredicateTarget(argumentType);
+    if (predicate && suppliedPredicate) {
+      this.inferTypeParameterSubstitutions(predicate, suppliedPredicate, typeParameters, explicitlyProvidedTypeParameters, substitutions);
+      return;
     }
 
     const conditionalParameter = parameterType instanceof NamedType
@@ -9568,6 +9592,10 @@ export class TypeChecker {
         isUnknownType(expectedType) ||
         isUnknownType(argumentType)
       ) {
+        continue;
+      }
+      const predicate = expectedType instanceof FunctionType && this.typePredicateTarget(expectedType.returnType);
+      if (predicate && this.typeContainsTypeParameterReference(predicate, new Set(calleeType.typeParameters ?? []))) {
         continue;
       }
       const comparableType = this.effectiveArgumentTypeForValidation(argument, argumentType, expectedType);
@@ -11545,6 +11573,7 @@ export class TypeChecker {
     captureResolution: boolean
   ): AnalysisType {
     const normalizedTypeName = stripEnclosingTypeParens(typeName);
+    if (parseTypePredicateTarget(normalizedTypeName)) return builtinType("boolean");
     const optionalSuffix = splitOptionalTypeSuffix(normalizedTypeName);
     if (optionalSuffix.optional) {
       return unionType([
@@ -19717,7 +19746,9 @@ export class TypeChecker {
       }
       return functionType(
         parameters,
-        this.resolveTypeNameText(parsed.returnTypeName, node, scope, false),
+        parseTypePredicateTarget(parsed.returnTypeName)
+          ? namedType(parsed.returnTypeName)
+          : this.resolveTypeNameText(parsed.returnTypeName, node, scope, false),
         parsed.typeParameters,
         constraints.size > 0 ? constraints : undefined,
         defaults.size > 0 ? defaults : undefined,

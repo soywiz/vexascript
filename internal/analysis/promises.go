@@ -10,6 +10,9 @@ import (
 )
 
 func callableResult(result string, async, generator bool) string {
+	if predicateResult(result) != "" {
+		result = "boolean"
+	}
 	if generator {
 		name, _ := typeReference(result)
 		if async {

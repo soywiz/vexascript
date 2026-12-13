@@ -516,15 +516,8 @@ describe("transpile", () => {
     expect(result.code).toContain("let c = a.operator$plus$$Point(b);");
   });
 
-  it("lowers compound assignments through matching operator overloads", () => {
-    const source = [
-      "class Point(val x: number, val y: number) {",
-      "  operator+(other: Point): Point { return new Point(this.x + other.x, this.y + other.y) }",
-      "}",
-      "class View(var position: Point)",
-      "let view = new View(new Point(1, 2))",
-      "view.position += new Point(3, 4)"
-    ].join("\n");
+  it("lowers compound assignments through matching operator overloads", async () => {
+    const source = await readParitySource("transpilation/lowers-compound-assignments-through-matching-operator-overloads.vx");
 
     const result = transpile(source);
 
@@ -675,10 +668,8 @@ describe("transpile", () => {
     expect(result.code).toContain('const values = "" + describe$$int(4) + ":" + describe$$string("x") + "";');
   });
 
-  it("calls other extension methods on the same receiver type without this.", () => {
-    const source = `class Counter(val value: int) {}
-fun Counter.doubled(): int { return value + value }
-fun Counter.tripled(): int { return doubled() + value }`;
+  it("calls other extension methods on the same receiver type without this.", async () => {
+    const source = await readParitySource("transpilation/calls-other-extension-methods-on-the-same-receiver-type-without-this.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -770,17 +761,8 @@ val badge = Graphics()
     expect(result.code).not.toContain("Graphics$$addTo");
   });
 
-  it("preserves operand kinds for slash and lowers explicit integer operations", () => {
-    const source = `let a: int = 9i
-let b: int = 4i
-let product: int = a * b
-let ratio = a / b
-let bigintRatio = 9n / 4n
-let longRatio = 9L / 4L
-const fixedStep = 1 / 60
-const quotient = 1 \\ 60
-const typedQuotient = 1i / 60i
-const converted = int(4.9)`;
+  it("preserves operand kinds for slash and lowers explicit integer operations", async () => {
+    const source = await readParitySource("transpilation/preserves-operand-kinds-for-slash-and-lowers-explicit-integer-operations.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -817,9 +799,8 @@ const converted = int(4.9)`;
     expect(result.code).toContain("const duration = number$$milliseconds(10);");
   });
 
-  it("mangles imported extension properties", () => {
-    const source = `import { milliseconds } from "./duration"
-val duration = 10.milliseconds`;
+  it("mangles imported extension properties", async () => {
+    const source = await readParitySource("transpilation/mangles-imported-extension-properties.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -827,11 +808,8 @@ val duration = 10.milliseconds`;
     expect(result.code).toContain("const duration = number$$milliseconds(10);");
   });
 
-  it("discovers imported extension properties in nested statements", () => {
-    const source = `import { milliseconds } from "./duration"
-if (true) {
-  val duration = 10.milliseconds
-}`;
+  it("discovers imported extension properties in nested statements", async () => {
+    const source = await readParitySource("transpilation/discovers-imported-extension-properties-in-nested-statements.vx");
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
@@ -861,10 +839,8 @@ if (true) {
     expect(result.code).toBe('((function test() { (() => {\nif (!(1 == 1)) throw new Error(("assert failed"));\n})() })());');
   });
 
-  it("renames declarations and references with @JsName", () => {
-    const source = `@JsName("clamp01")
-function clampUnit(value: number): number { return value }
-clampUnit(2)`;
+  it("renames declarations and references with @JsName", async () => {
+    const source = await readParitySource("transpilation/renames-declarations-and-references-with-jsname.vx");
 
     const result = transpile(source);
 
@@ -960,22 +936,8 @@ clampUnit(2)`;
     expect(result.code).toContain("value = newValue;");
   });
 
-  it("scopes delegated variable rewrites and lowers object shorthand reads", () => {
-    const source = [
-      "fun useState(value: number) {",
-      "  return [value, (newValue: number) => { value = newValue }]",
-      "}",
-      "fun readPlain() {",
-      "  const count = 7",
-      "  return count",
-      "}",
-      "fun App() {",
-      "  let count by useState(0)",
-      "  fun increment() { count++ }",
-      "  const counter = { count, increment }",
-      "  return counter",
-      "}"
-    ].join("\n");
+  it("scopes delegated variable rewrites and lowers object shorthand reads", async () => {
+    const source = await readParitySource("transpilation/scopes-delegated-variable-rewrites-and-lowers-object-shorthand-reads.vx");
 
     const result = transpile(source);
 
@@ -985,10 +947,8 @@ clampUnit(2)`;
     expect(result.code).toContain("__$delegate_count[1](__$delegate_count[0] + 1);");
   });
 
-  it("reports an error when ++ is applied to a non-numeric type", () => {
-    const source = `class Foo(val x: int) {}
-let f = Foo(1i)
-f++`;
+  it("reports an error when ++ is applied to a non-numeric type", async () => {
+    const source = await readParitySource("transpilation/reports-an-error-when-is-applied-to-a-non-numeric-type.vx");
     const result = transpile(source);
     expect(result.errors.length).toBe(1);
     expect(result.errors[0]).toContain("Operator '++' cannot be applied to type 'Foo'");
@@ -1194,8 +1154,8 @@ f++`;
     expect(result.code).toContain("return __vexa_library().symbols.wait(milliseconds);");
   });
 
-  it("detects the JavaScript runtime and platform without a host adapter", () => {
-    const result = transpile("console.log(vexaRuntime(), vexaPlatform())");
+  it("detects the JavaScript runtime and platform without a host adapter", async () => {
+    const result = transpile(await readParitySource("transpilation/detects-the-javascript-runtime-and-platform-without-a-host-adapter.vx"));
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('typeof Deno !== "undefined" ? "deno"');
     expect(result.code).toContain("Deno.build.os");

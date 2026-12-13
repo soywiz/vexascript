@@ -1,0 +1,4 @@
+{
+  "vexaRuntime": "(typeof Deno !== \"undefined\" ? \"deno\" : typeof process !== \"undefined\" && process?.versions?.node ? \"node\" : \"browser\")",
+  "vexaPlatform": "(typeof Deno !== \"undefined\" ? ({ darwin: \"macos\", windows: \"windows\", linux: \"linux\" }[Deno.build.os] ?? Deno.build.os) : typeof process !== \"undefined\" && process?.platform ? ({ darwin: \"macos\", win32: \"windows\" }[process.platform] ?? process.platform) : typeof navigator !== \"undefined\" ? (navigator.platform || \"browser\") : \"unknown\")"
+}

@@ -234,6 +234,11 @@ export function splitTypeArgumentText(argumentBody: string): string[] {
   return splitTopLevelDelimitedTypeText(argumentBody);
 }
 
+export function parseTypePredicateTarget(typeName: string): string | null {
+  if (!typeName.includes(" is ")) return null;
+  return /^(?:[A-Za-z_$][\w$]*|this)\s+is\s+(.+)$/.exec(typeName.trim())?.[1] ?? null;
+}
+
 export function parseAssertionTypePredicateText(typeName: string): AssertionTypePredicateText | null {
   const normalized = stripEnclosingTypeParens(typeName.trim());
   const match = /^asserts\s+([A-Za-z_$][\w$]*|this)(?:\s+is\s+(.+))?$/.exec(normalized);

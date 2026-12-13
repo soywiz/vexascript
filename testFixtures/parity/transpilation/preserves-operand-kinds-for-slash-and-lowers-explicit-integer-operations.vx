@@ -1,0 +1,10 @@
+let a: int = 9i
+let b: int = 4i
+let product: int = a * b
+let ratio = a / b
+let bigintRatio = 9n / 4n
+let longRatio = 9L / 4L
+const fixedStep = 1 / 60
+const quotient = 1 \ 60
+const typedQuotient = 1i / 60i
+const converted = int(4.9)

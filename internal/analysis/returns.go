@@ -104,6 +104,9 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 	}
 	if !r.skipTypeChecks && annotation != nil && !generator && !declared {
 		result := local.annotationType(annotation, "any")
+		if predicateResult(result) != "" {
+			result = "boolean"
+		}
 		value := result
 		if async {
 			value = awaitedType(result)

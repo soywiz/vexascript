@@ -1,0 +1,4 @@
+import { milliseconds } from "./duration"
+if (true) {
+  val duration = 10.milliseconds
+}

@@ -25,10 +25,18 @@ func isUpdateTarget(node syntax.Node) bool {
 	return identifier
 }
 
-func invalidUpdateType(name string) bool {
+func (r *Result) invalidUpdateType(name string, scope *scope) bool {
 	for _, alternative := range splitTypeList(name, '|') {
 		switch primitiveType(alternative) {
-		case "int", "number", "long", "bigint", "unknown", "never", "":
+		case "int", "number", "long", "bigint", "unknown", "never":
+		case "":
+			base, _ := typeReference(alternative)
+			class, _ := scope.classType(base)
+			_, _, array := arrayType(alternative)
+			_, tuple := tupleElements(alternative)
+			if class != nil || array || tuple || r.Interface(base) != nil {
+				return true
+			}
 		default:
 			return true
 		}

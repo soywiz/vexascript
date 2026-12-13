@@ -105,6 +105,7 @@ func compileFile(path string, check bool, stderr io.Writer, sourcePrefix string)
 		}
 		file.warnings = appendWarnings(file.warnings, file.analysis.Issues)
 	}
+	file.warnings = append(file.warnings, file.analysis.LoweringWarnings()...)
 	return file, nil
 }
 
@@ -311,20 +312,19 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		return nil, nil, err
 	}
 	var warnings []analysis.Issue
-	if check {
-		hasErrors := false
-		for _, module := range graph.Modules {
-			file := sources[module.Path]
-			if file == nil {
-				continue
-			}
+	hasErrors := false
+	for _, module := range graph.Modules {
+		if file := sources[module.Path]; check && file != nil {
 			file.analysis = module.Analysis
 			hasErrors = file.printErrors(stderr) || hasErrors
 			warnings = appendWarnings(warnings, file.analysis.Issues)
 		}
-		if hasErrors {
-			return nil, nil, emittedDiagnostics{}
+		if module.Analysis != nil {
+			warnings = append(warnings, module.Analysis.LoweringWarnings()...)
 		}
+	}
+	if hasErrors {
+		return nil, nil, emittedDiagnostics{}
 	}
 	return graph, warnings, nil
 }

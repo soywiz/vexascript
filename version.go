@@ -30,6 +30,19 @@ var BundleRuntime string
 //go:embed compiler/runtime/foreign-library-runtime.txt
 var ForeignLibraryRuntime string
 
+//go:embed compiler/runtime/host-intrinsics.json
+var hostIntrinsicsText []byte
+
+var HostIntrinsics = readHostIntrinsics()
+
+func readHostIntrinsics() map[string]string {
+	var names map[string]string
+	if err := json.Unmarshal(hostIntrinsicsText, &names); err != nil {
+		panic("Invalid host intrinsic declarations: " + err.Error())
+	}
+	return names
+}
+
 //go:embed cli/mcp-tools.json
 var MCPTools []byte
 

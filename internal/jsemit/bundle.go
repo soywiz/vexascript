@@ -236,7 +236,10 @@ func (e emitter) runtimeExportNames(node syntax.Node, explicit bool) []string {
 		if n.Declared || n.MissingBody {
 			return nil
 		}
-		return []string{e.functionName(n)}
+		if name := e.analysis.OverloadedFunctions[n]; name != "" {
+			return []string{name}
+		}
+		return []string{n.RuntimeName()}
 	case *syntax.Class:
 		if !n.Declared || explicit && (syntax.FindAnnotation(n, "FFILibrary") != nil || syntax.FindAnnotation(n, "FFIStruct") != nil) {
 			return []string{n.Name.Name}

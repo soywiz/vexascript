@@ -956,6 +956,50 @@
   {"name":"transpilation-derives-from-an-equality-overload","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-derives-from-an-equality-overload.mjs.expected"}, "setup": [
     {"source":"transpilation/derives-from-an-equality-overload.vx","destination":"input.vx"}
   ]},
+  {"name":"transpilation-lowers-compound-assignments-through-matching-operator-overloads","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-lowers-compound-assignments-through-matching-operator-overloads.mjs.expected"}, "setup": [
+    {"source":"transpilation/lowers-compound-assignments-through-matching-operator-overloads.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-calls-other-extension-methods-on-the-same-receiver-type-without-this","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-calls-other-extension-methods-on-the-same-receiver-type-without-this.mjs.expected"}, "setup": [
+    {"source":"transpilation/calls-other-extension-methods-on-the-same-receiver-type-without-this.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-preserves-operand-kinds-for-slash-and-lowers-explicit-integer-operations","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-preserves-operand-kinds-for-slash-and-lowers-explicit-integer-operations.mjs.expected"},"stderrExpected":"transpilation-preserves-operand-kinds-for-slash-and-lowers-explicit-integer-operations.stderr.expected", "setup": [
+    {"source":"transpilation/preserves-operand-kinds-for-slash-and-lowers-explicit-integer-operations.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-mangles-imported-extension-properties","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-mangles-imported-extension-properties.mjs.expected"}, "setup": [
+    {"source":"transpilation/mangles-imported-extension-properties.vx","destination":"input.vx"},
+    {"source":"transpilation/imported-duration.vx","destination":"duration.vx"}
+  ]},
+  {"name":"transpilation-discovers-imported-extension-properties-in-nested-statements","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-discovers-imported-extension-properties-in-nested-statements.mjs.expected"}, "setup": [
+    {"source":"transpilation/discovers-imported-extension-properties-in-nested-statements.vx","destination":"input.vx"},
+    {"source":"transpilation/imported-duration.vx","destination":"duration.vx"}
+  ]},
+  {"name":"transpilation-renames-declarations-and-references-with-jsname","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-renames-declarations-and-references-with-jsname.mjs.expected"}, "setup": [
+    {"source":"transpilation/renames-declarations-and-references-with-jsname.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-scopes-delegated-variable-rewrites-and-lowers-object-shorthand-reads","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-scopes-delegated-variable-rewrites-and-lowers-object-shorthand-reads.mjs.expected"}, "setup": [
+    {"source":"transpilation/scopes-delegated-variable-rewrites-and-lowers-object-shorthand-reads.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-reports-an-error-when-is-applied-to-a-non-numeric-type","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"exitCode":1, "setup": [
+    {"source":"transpilation/reports-an-error-when-is-applied-to-a-non-numeric-type.vx","destination":"input.vx"}
+  ]},
+  {"name":"transpilation-detects-the-javascript-runtime-and-platform-without-a-host-adapter","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-detects-the-javascript-runtime-and-platform-without-a-host-adapter.mjs.expected"}, "setup": [
+    {"source":"transpilation/detects-the-javascript-runtime-and-platform-without-a-host-adapter.vx","destination":"input.vx"}
+  ]},
+  {"name":"array-predicate-class","args":["bundle","predicate-class.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"array-predicate-class.mjs.expected"},"execute":{"file":"checked.mjs","expected":"array-predicate-class.run.expected"}, "setup": [
+    {"source":"array-predicates/predicate-class.vx","destination":"predicate-class.vx"}
+  ]},
+  {"name":"array-predicate-named","args":["bundle","predicate-named.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"array-predicate-named.mjs.expected"},"execute":{"file":"checked.mjs","expected":"array-predicate-named.run.expected"}, "setup": [
+    {"source":"array-predicates/predicate-named.vx","destination":"predicate-named.vx"}
+  ]},
+  {"name":"array-predicate-find","args":["bundle","predicate-find.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"array-predicate-find.mjs.expected"},"execute":{"file":"checked.mjs","expected":"array-predicate-find.run.expected"}, "setup": [
+    {"source":"array-predicates/predicate-find.vx","destination":"predicate-find.vx"}
+  ]},
+  {"name":"array-predicate-member-invalid","args":["bundle","predicate-member-invalid.vx","--platform","node","--out","checked.mjs"],"exitCode":1, "setup": [
+    {"source":"array-predicates/predicate-member-invalid.vx","destination":"predicate-member-invalid.vx"}
+  ]},
+  {"name":"array-predicate-result-invalid","args":["bundle","predicate-result-invalid.vx","--platform","node","--out","checked.mjs"],"exitCode":1, "setup": [
+    {"source":"array-predicates/predicate-result-invalid.vx","destination":"predicate-result-invalid.vx"}
+  ]},
   {"name": "generic-constructors-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generic-constructors/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "generic-constructors-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generic-constructors-bundle.run.expected"}},

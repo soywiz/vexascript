@@ -87,6 +87,9 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 		origin.arguments = map[string]typeMember{name: argument}
 	}
 	target := signature.returnType.Name
+	if predicateResult(target) != "" {
+		target = "boolean"
+	}
 	result := origin.resolveType(target)
 	if signature.generator || signature.async && awaitedType(result) == result {
 		target = callableResult(target, signature.async, signature.generator)
@@ -179,6 +182,12 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		}
 		return
 	}
+	if expected := predicateResult(pattern); expected != "" {
+		if actual := predicateResult(value.name); actual != "" {
+			inferCallArgument(expected, typeMember{name: actual, scope: value.scope}, arguments)
+		}
+		return
+	}
 	if _, expected, callable := functionTypeParts(pattern); callable {
 		if _, actual, known := functionTypeParts(value.name); known && actual != "any" && actual != "unknown" {
 			inferCallArgument(expected, typeMember{name: actual, scope: value.scope}, arguments)
@@ -243,12 +252,24 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 		return r.inferenceType(argument.Value, caller)
 	case *syntax.Object:
 		return r.inferObjectType(argument, caller, false)
-	default:
-		if member := r.expressionType(argument, caller); member.scope != nil {
-			return member
+	case *syntax.Identifier:
+		if binding := r.Bindings[argument]; binding != nil {
+			signature := genericSignatureOf(binding.Declaration)
+			if signature.returnType != nil && predicateResult(signature.returnType.Name) != "" {
+				origin := binding.declaredIn
+				if origin == nil {
+					origin = caller
+				}
+				contract := contractMember{method: true, parameters: signature.parameters,
+					typeRef: typeMember{name: signature.returnType.Name, scope: origin}}
+				return typeMember{name: contract.label(), scope: origin}
+			}
 		}
-		return typeMember{name: r.Types[argument], scope: caller}
 	}
+	if member := r.expressionType(argument, caller); member.scope != nil {
+		return member
+	}
+	return typeMember{name: r.Types[argument], scope: caller}
 }
 
 func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserveLiterals bool) typeMember {
@@ -313,7 +334,7 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			if signature, origin := r.promiseMethodSignature(node, s); origin != nil {
 				return signature, origin
 			}
-			if signature, origin := r.runtimeArraySignature(node, name, s); origin != nil {
+			if signature, origin := r.runtimeArraySignature(node, name, s, false); origin != nil {
 				return signature, origin
 			}
 		}
@@ -376,7 +397,7 @@ func importedCalleeName(node syntax.Node) (*syntax.Identifier, string) {
 	return nil, ""
 }
 
-func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Identifier, caller *scope) (genericSignature, *scope) {
+func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Identifier, caller *scope, predicate bool) (genericSignature, *scope) {
 	if name == nil {
 		return genericSignature{}, nil
 	}
@@ -394,8 +415,12 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 			if !ok || method.Name.Name != name.Name || method.ReturnType == nil {
 				continue
 			}
-			if len(method.Parameters) > 0 && method.Parameters[0].TypeAnnotation != nil &&
-				strings.Contains(method.Parameters[0].TypeAnnotation.Name, " is ") {
+			guard := false
+			if len(method.Parameters) > 0 && method.Parameters[0].TypeAnnotation != nil {
+				_, result, callable := functionTypeParts(method.Parameters[0].TypeAnnotation.Name)
+				guard = callable && predicateResult(result) != ""
+			}
+			if guard != predicate || predicate && predicateResult(method.ReturnType.Name) != "" {
 				continue
 			}
 			origin := caller.child()
@@ -406,4 +431,28 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 		}
 	}
 	return genericSignature{}, nil
+}
+
+func predicateResult(typeName string) string {
+	target, result, found := strings.Cut(typeName, " is ")
+	if found && typeIdentifier(target) {
+		return result
+	}
+	return ""
+}
+
+func (r *Result) runtimeArrayPredicateSignature(call *syntax.Call, caller *scope) (genericSignature, *scope) {
+	member, isMember := call.Callee.(*syntax.Member)
+	if !isMember || member.Computed || len(call.Args) == 0 {
+		return genericSignature{}, nil
+	}
+	if _, _, array := arrayType(r.receiverTypeWithArguments(member.Object)); !array {
+		return genericSignature{}, nil
+	}
+	value := r.inferenceType(call.Args[0], caller)
+	if _, result, callable := functionTypeParts(value.name); !callable || predicateResult(result) == "" {
+		return genericSignature{}, nil
+	}
+	name, _ := member.Property.(*syntax.Identifier)
+	return r.runtimeArraySignature(member, name, caller, true)
 }

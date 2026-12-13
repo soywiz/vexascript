@@ -61,59 +61,60 @@ type Issue struct {
 }
 
 type Result struct {
-	program               *syntax.Program
-	skipTypeChecks        bool
-	domLibrary            bool
-	jsxIntrinsicElements  []typeField
-	JSXElements           []*syntax.JSX
-	scopedBindings        []scopedBindings
-	LiteralContexts       []*syntax.Binary
-	objectValueTypes      map[*syntax.ObjectEntry]typeMember
-	objectTypes           map[*syntax.Object]typeMember
-	Types                 map[syntax.Node]string
-	typeMembers           map[syntax.Node]typeMember
-	Bindings              map[*syntax.Identifier]*Binding
-	Delegates             map[*syntax.Variable]DelegateKind
-	Issues                []Issue
-	CrossFileIssues       []Issue
-	imports               map[string]ImportedType
-	importedExtensions    []Extension
-	importTypeUses        map[*Binding]bool
-	Calls                 []*syntax.Call
-	ImplicitConstructors  map[*syntax.Call]bool
-	AutoAwaited           map[syntax.Node]bool
-	AsyncForStatements    map[*syntax.ForEach]bool
-	ReceiverNames         map[*syntax.Identifier]string
-	staticOwners          map[*Binding]string
-	classes               map[string]classMembers
-	methodResults         map[*syntax.Method]string
-	Interfaces            map[string]*syntax.Interface
-	EnumReferences        map[*syntax.Identifier]string
-	Enums                 map[string]*syntax.Enum
-	enumIntegers          map[*syntax.Enumerator]enumInteger
-	ExtensionReferences   map[*syntax.Identifier]string
-	OperatorCalls         map[syntax.Node]OperatorCall
-	IndexReads            map[*syntax.Member]Extension
-	IndexWrites           map[*syntax.Binary]Extension
-	pureWriteTarget       syntax.Node
-	OverloadedFunctions   map[*syntax.Function]string
-	OverloadedCalls       map[*syntax.Call]Overload
-	ImportedOverloads     map[*syntax.Identifier][]OverloadImport
-	overloads             map[*Binding][]Overload
-	GetterCalls           map[*syntax.Member]string
-	PropertyWrites        map[*syntax.Binary]string
-	ExtensionCalls        map[*syntax.Call]ExtensionCall
-	extensionMembers      map[*syntax.Member]Extension
-	ExportedExtensions    map[string][]Extension
-	extensions            map[string][]Extension
-	hasImportedExtensions bool
-	ReceiverParameters    map[*syntax.Arrow][]string
-	ReceiverLabels        map[*syntax.ReceiverLabel]string
-	aliases               map[*Binding]string
-	implicitExtensions    map[*Binding]implicitExtension
-	initializing          map[*Binding]int
-	generators            []*yieldInference
-	pendingYields         []yieldValidation
+	integerDivisionWarnings map[*syntax.Binary]Issue
+	program                 *syntax.Program
+	skipTypeChecks          bool
+	domLibrary              bool
+	jsxIntrinsicElements    []typeField
+	JSXElements             []*syntax.JSX
+	scopedBindings          []scopedBindings
+	LiteralContexts         []*syntax.Binary
+	objectValueTypes        map[*syntax.ObjectEntry]typeMember
+	objectTypes             map[*syntax.Object]typeMember
+	Types                   map[syntax.Node]string
+	typeMembers             map[syntax.Node]typeMember
+	Bindings                map[*syntax.Identifier]*Binding
+	Delegates               map[*syntax.Variable]DelegateKind
+	Issues                  []Issue
+	CrossFileIssues         []Issue
+	imports                 map[string]ImportedType
+	importedExtensions      []Extension
+	importTypeUses          map[*Binding]bool
+	Calls                   []*syntax.Call
+	ImplicitConstructors    map[*syntax.Call]bool
+	AutoAwaited             map[syntax.Node]bool
+	AsyncForStatements      map[*syntax.ForEach]bool
+	ReceiverNames           map[*syntax.Identifier]string
+	staticOwners            map[*Binding]string
+	classes                 map[string]classMembers
+	methodResults           map[*syntax.Method]string
+	Interfaces              map[string]*syntax.Interface
+	EnumReferences          map[*syntax.Identifier]string
+	Enums                   map[string]*syntax.Enum
+	enumIntegers            map[*syntax.Enumerator]enumInteger
+	ExtensionReferences     map[*syntax.Identifier]string
+	OperatorCalls           map[syntax.Node]OperatorCall
+	IndexReads              map[*syntax.Member]Extension
+	IndexWrites             map[*syntax.Binary]Extension
+	pureWriteTarget         syntax.Node
+	OverloadedFunctions     map[*syntax.Function]string
+	OverloadedCalls         map[*syntax.Call]Overload
+	ImportedOverloads       map[*syntax.Identifier][]OverloadImport
+	overloads               map[*Binding][]Overload
+	GetterCalls             map[*syntax.Member]string
+	PropertyWrites          map[*syntax.Binary]string
+	ExtensionCalls          map[*syntax.Call]ExtensionCall
+	extensionMembers        map[*syntax.Member]Extension
+	ExportedExtensions      map[string][]Extension
+	extensions              map[string][]Extension
+	hasImportedExtensions   bool
+	ReceiverParameters      map[*syntax.Arrow][]string
+	ReceiverLabels          map[*syntax.ReceiverLabel]string
+	aliases                 map[*Binding]string
+	implicitExtensions      map[*Binding]implicitExtension
+	initializing            map[*Binding]int
+	generators              []*yieldInference
+	pendingYields           []yieldValidation
 }
 
 type scope struct {
@@ -228,6 +229,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		globals.ambientOrigins = options.AmbientOrigins
 		result.statements(options.AmbientDeclarations, globals)
 		result.Issues = nil
+		clear(result.integerDivisionWarnings)
 		clear(result.Bindings)
 		clear(result.Types)
 		clear(result.typeMembers)
@@ -542,6 +544,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
+			r.bindImplicitExtensions(s, node.ReceiverType.Name, "$this")
 			s.declaredTypeParameters = node.TypeParameters
 			if r.reportUnknownTypes(node.ReceiverType, s) {
 				receiver := s.names["this"]
@@ -1049,6 +1052,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			}
 			r.checkOrderingComparison(node, left, right, s)
 		}
+		r.recordIntegerDivisionWarning(node, valueType)
 	case *syntax.Update:
 		if !isUpdateTarget(node.Argument) {
 			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
@@ -1059,7 +1063,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			if optionalReceiver(node.Argument) && primitiveType(operand) != "" {
 				operand += " | undefined"
 			}
-			if invalidUpdateType(operand) {
+			if r.invalidUpdateType(operand, s) {
 				r.addIssue(node.Argument, "MYL2021", "Operator '%s' cannot be applied to type '%s'", node.Operator, optionalTypeLabel(operand))
 			}
 		}

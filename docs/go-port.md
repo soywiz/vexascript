@@ -69,6 +69,8 @@ Class analysis resolves unqualified static references and accepts getters and am
 
 Command help is recorded in `cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
 
+Both emitters expand the runtime and platform detection functions with shared JavaScript expressions. The shared fixtures also exercise overloaded compound assignments, implicit extension calls, renamed exports, delegated object shorthand, and warnings from integer literal division.
+
 Both compilers emit Deno FFI wrappers for `@FFILibrary` and `@FFIStruct` declarations. Shared fixtures exercise annotation diagnostics, exported bindings, symbol renames, nonblocking calls, constructor defaults, union overlays, buffer arguments and the JavaScript adapter fallback. The pointer and library-loading runtime is shared.
 
 The Go compiler emits `sync` callables as asynchronous JavaScript, inserts `await` for known Promise-producing expressions and preserves Promises passed through `go`. The analyzer uses annotated and asynchronous local imports and recognizes Promise signatures in installed Node declarations.
@@ -93,7 +95,7 @@ The shared parser corpus contains 230 inputs with complete AST snapshots. It cov
 
 The standalone semantic corpus uses cases from the existing analysis tests. Both analyzers check the same source with the JSX options in `testFixtures/parity/semantics/jsx.json` and compare diagnostic messages and starting positions. The TypeScript tests also read these inputs when asserting resolved symbols, inferred types, and other analysis details.
 
-The shared transpilation cases reuse 49 original emitter tests. They compare checked bundles or diagnostics for control flow, templates, operators, annotations, named arguments, delegated variables and receiver calls.
+The shared transpilation cases reuse 58 original emitter tests. They compare checked bundles or diagnostics for control flow, templates, operators, annotations, named arguments, delegated variables and receiver calls.
 
 Both formatters run the 95 original formatter cases as shared fixtures with exact formatted output. The corpus includes named imports, declarations, doc comments, optional parameters, comparisons and ranges, comprehensions, match patterns, control flow, templates, JSX text, brace lambdas, and numeric literals. Go also formats tokenizable source after a parser error, including incomplete declarations.
 
@@ -122,6 +124,8 @@ The Go compiler accepts generic functions and methods with constraints, ambient 
 Both compilers parse ambient `val` declarations and normalize array shorthand receivers on extension methods and properties. Shared fixtures compare their ASTs and run the resulting JavaScript for the extensions. Class signatures without bodies and surplus heritage clauses parse successfully and produce matching semantic diagnostics when checks are enabled.
 
 Comma-separated variable declarations share the same AST and checked bundle output. Fixtures cover multiple exported variables, destructuring, loop initializers, delegated variables, and diagnostics for a later declaration in the list.
+
+Both checkers resolve the standard array predicate overloads from their declarations. Shared cases check inline and named predicates for filtering and finding elements, and verify diagnostics for invalid predicate bodies and member access.
 
 Both checkers validate returned arrays and tuples of primitive values. Shared cases compare element type mismatches, readonly arrays returned where a mutable array is required, and the diagnostic for passing or returning `null` where an optional type permits `undefined`.
 

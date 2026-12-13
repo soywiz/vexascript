@@ -1,0 +1,13 @@
+fun useState(value: number) {
+  return [value, (newValue: number) => { value = newValue }]
+}
+fun readPlain() {
+  const count = 7
+  return count
+}
+fun App() {
+  let count by useState(0)
+  fun increment() { count++ }
+  const counter = { count, increment }
+  return counter
+}

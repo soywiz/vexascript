@@ -1,0 +1,3 @@
+class Foo(val x: int) {}
+let f = Foo(1i)
+f++

@@ -255,7 +255,14 @@ func firstParameterType(parameters []*syntax.Parameter) string {
 }
 
 func (r *Result) operator(node *syntax.Binary, left, right string) (OperatorCall, bool) {
-	if operator, ok := r.lookupExtension(left, "operator"+node.Operator, right); ok {
+	operation := node.Operator
+	if node.Kind == syntax.AssignmentExpression {
+		if operation == "=" || optionalReceiver(node.Left) {
+			return OperatorCall{}, false
+		}
+		operation = strings.TrimSuffix(operation, "=")
+	}
+	if operator, ok := r.lookupExtension(left, "operator"+operation, right); ok {
 		return OperatorCall{Extension: operator}, true
 	}
 	if node.Operator == "!=" {

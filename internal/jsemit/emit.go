@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
@@ -216,7 +217,12 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		return "{" + e.arguments(n.Properties) + "}"
 	case *syntax.ObjectEntry:
 		if n.Shorthand {
-			return n.Key.(*syntax.Identifier).Name
+			key := n.Key.(*syntax.Identifier).Name
+			value := e.expression(n.Value, 0)
+			if key != value {
+				return key + ": " + value
+			}
+			return key
 		}
 		key := e.expression(n.Key, 0)
 		if n.Computed {
@@ -408,6 +414,11 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 				return "__vexaImport(" + e.arguments(n.Args) + ")"
 			}
 		}
+		if name, ok := n.Callee.(*syntax.Identifier); ok && len(n.Args) == 0 {
+			if expression := vexascript.HostIntrinsics[name.Name]; expression != "" {
+				return expression
+			}
+		}
 		if code, inlined := e.inlineCall(n); inlined {
 			return code
 		}
@@ -464,7 +475,15 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		return e.indexCall(member.Object, append([]syntax.Node{node.Right}, member.Indices()...), setter)
 	}
 	if resolved, ok := e.operators[node]; ok {
-		return e.operatorCall(node, resolved)
+		call := e.operatorCall(node, resolved)
+		if node.Kind == syntax.AssignmentExpression {
+			precedence := syntax.Precedence("=")
+			if delegate, delegated := e.variableDelegate(node.Left); delegated {
+				return wrap(delegate.write(call), precedence, parent)
+			}
+			return wrap(e.expression(node.Left, precedence)+" = "+call, precedence, parent)
+		}
+		return call
 	}
 	operator := node.Operator
 	precedence := syntax.Precedence(operator)

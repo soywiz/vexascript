@@ -35,19 +35,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 			r.aliases[binding] = alias + "." + name
 		}
 	}
-	for _, candidates := range r.extensions {
-		for _, extension := range candidates {
-			if extension.Instance || extension.Getter || strings.HasPrefix(extension.Name, "operator") ||
-				local.names[extension.Name] != nil {
-				continue
-			}
-			if resolved, found := r.lookupExtension(receiver, extension.Name, "any"); found {
-				binding := &Binding{Type: resolved.Type, Kind: "implicitExtension"}
-				local.names[extension.Name] = binding
-				r.implicitExtensions[binding] = implicitExtension{alias, receiver, resolved}
-			}
-		}
-	}
+	r.bindImplicitExtensions(local, receiver, alias)
 
 	names := []string{alias}
 	if arrow.ImplicitParameter && !visible {
@@ -70,6 +58,22 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 		r.statements(block.Body, local)
 	} else {
 		r.expression(arrow.Body, local)
+	}
+}
+
+func (r *Result) bindImplicitExtensions(local *scope, receiver, alias string) {
+	for _, candidates := range r.extensions {
+		for _, extension := range candidates {
+			if extension.Instance || extension.Getter || strings.HasPrefix(extension.Name, "operator") ||
+				local.names[extension.Name] != nil {
+				continue
+			}
+			if resolved, found := r.lookupExtension(receiver, extension.Name, "any"); found {
+				binding := &Binding{Type: resolved.Type, Kind: "implicitExtension"}
+				local.names[extension.Name] = binding
+				r.implicitExtensions[binding] = implicitExtension{alias, receiver, resolved}
+			}
+		}
 	}
 }
 
@@ -242,6 +246,11 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 				}
 			}
 			return selected.Type
+		}
+	}
+	if predicate, owner := r.runtimeArrayPredicateSignature(node, s); owner != nil {
+		if result, specialized := r.typedCallResult(node, predicate, owner, s, expected); specialized {
+			return result
 		}
 	}
 	if result, specialized := r.typedCallResult(node, signature, origin, s, expected); specialized {
