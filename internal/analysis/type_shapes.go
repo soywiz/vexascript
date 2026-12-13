@@ -172,6 +172,12 @@ func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, 
 	target := typeMember{name: declaration.TypeAnnotation.Name, scope: origin}
 	source := r.typeMembers[expression]
 	if source.scope != nil {
+		if compatible, checked := r.assignDistinctInterfaceTypes(source, target, nil); checked {
+			if !compatible {
+				r.assignmentMismatch(declaration, source.name, target.name)
+			}
+			return
+		}
 		if compatible, checked := r.callableAssignments(source, target); checked {
 			if !compatible {
 				r.assignmentMismatch(declaration, callableAssignmentLabel(source), callableAssignmentLabel(target))
@@ -285,6 +291,11 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		return r.arrayLiteralAssignable(array, to, source, target, records)
 	}
 	if from == to || from == "never" {
+		if compatible, checked := r.assignDistinctInterfaceTypes(
+			typeMember{name: from, scope: source}, typeMember{name: to, scope: target}, records,
+		); checked {
+			return compatible
+		}
 		return true
 	}
 	if conditional, ok := expression.(*syntax.Conditional); ok && dependsOnLiteral(to) {
@@ -534,6 +545,33 @@ func (r *Result) classAssignmentShape(name string, origin *scope) (*typeShape, b
 		}
 	}
 	return shape, true
+}
+
+// Interfaces with the same spelling can come from different module scopes.
+func (r *Result) assignDistinctInterfaceTypes(source, target typeMember, records map[recordComparison]bool) (bool, bool) {
+	if source.name != target.name || source.scope == target.scope || source.scope == nil || target.scope == nil {
+		return false, false
+	}
+	from, _ := resolveInterfaceContract(source.name, source.scope)
+	to, _ := resolveInterfaceContract(target.name, target.scope)
+	if from == nil || to == nil || from == to {
+		return false, false
+	}
+	if records == nil {
+		records = make(map[recordComparison]bool)
+	}
+	pair := recordComparison{source, target}
+	if records[pair] {
+		return true, true
+	}
+	records[pair] = true
+	defer delete(records, pair)
+	fromFields, actual := source.record(make(map[aliasReference]bool))
+	toFields, expected := target.record(make(map[aliasReference]bool))
+	if !actual || !expected {
+		return false, false
+	}
+	return r.assignableObjectFields(fromFields, toFields, records), true
 }
 
 func (r *Result) assignableObjectFields(source, target *typeShape, records map[recordComparison]bool) bool {

@@ -1796,6 +1796,16 @@
   {"name": "mutable-compounds-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "mutable-compounds/invalid.expected", "setup": [
     {"source": "mutable-compounds/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "private-module-interfaces-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "private-module-interfaces/bundle.expected", "files": {"checked.mjs": "private-module-interfaces/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "private-module-interfaces/run.expected"}, "setup": [
+    {"source": "private-module-interfaces/main.vx", "destination": "main.vx"},
+    {"source": "private-module-interfaces/foreign.ts", "destination": "foreign.ts"},
+    {"source": "private-module-interfaces/local.ts", "destination": "local.ts"}
+  ]},
+  {"name": "private-module-interfaces-invalid", "args": ["bundle", "from-other.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "private-module-interfaces/invalid.expected", "setup": [
+    {"source": "private-module-interfaces/from-other.vx", "destination": "from-other.vx"},
+    {"source": "private-module-interfaces/from-other.ts", "destination": "from-other.ts"},
+    {"source": "private-module-interfaces/foreign.ts", "destination": "foreign.ts"}
+  ]},
   {"name": "method-predicate-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "method-predicate/bundle.expected", "files": {"checked.mjs": "method-predicate/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "method-predicate/run.expected"}, "setup": [
     {"source": "method-predicate/main.vx", "destination": "main.vx"},
     {"source": "method-predicate/checker.ts", "destination": "checker.ts"}

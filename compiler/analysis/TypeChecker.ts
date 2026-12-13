@@ -309,6 +309,8 @@ export class TypeChecker {
   private readonly typeSubstitutionsInProgress = new WeakMap<object, Set<string>>();
   private readonly typeInferencePairsInProgress = new WeakMap<object, WeakSet<object>>();
   private readonly interfaceMemberOwnerTypeParameters = new WeakMap<object, readonly TypeParameter[]>();
+  private readonly privateModuleInterfaces = new Map<string, InterfaceStatement>();
+  private readonly externalModuleInterfaces = new Map<string, Map<string, InterfaceStatement>>();
   private nextAnalysisTypeId = 1;
   constructor(
     private readonly program: Program,
@@ -324,6 +326,14 @@ export class TypeChecker {
     this.externalDeclarationNodes = externalDeclarationNodeSet(externalDeclarations);
     for (const [statement, location] of externalDeclarationLocations) {
       walkAst(statement, (node) => this.externalDeclarationFilePathsByNode.set(node, location.filePath));
+      if (statement instanceof InterfaceStatement && statement.declared !== true && !/\.d\.[cm]?ts$/i.test(location.filePath)) {
+        let interfaces = this.externalModuleInterfaces.get(location.filePath);
+        if (!interfaces) {
+          interfaces = new Map();
+          this.externalModuleInterfaces.set(location.filePath, interfaces);
+        }
+        interfaces.set(statement.name.name, statement);
+      }
     }
     const runtimeProgram = getEcmaScriptRuntimeProgram();
     const vexaRuntimeProgram = getVexaScriptRuntimeProgram();
@@ -400,7 +410,22 @@ export class TypeChecker {
     this.collectUnresolvedImportedIdentifiers(program);
     this.collectEnumStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectNamespaceStatements(program.body, this.nonExternalNamedTypeNames);
+    if (program.body.some((statement) => statement instanceof ImportStatement || statement instanceof ExportStatement)) {
+      for (const statement of program.body) {
+        if (statement instanceof InterfaceStatement && statement.declared !== true) {
+          const name = statement.name.name;
+          if (!this.privateModuleInterfaces.has(name)) {
+            this.interfaceStatementsByName.delete(name);
+            this.privateModuleInterfaces.set(name, statement);
+          }
+        }
+      }
+    }
     this.collectInterfaceStatements(program.body, this.nonExternalNamedTypeNames);
+    for (const name of this.privateModuleInterfaces.keys()) {
+      const declaration = this.interfaceStatementsByName.get(name);
+      if (declaration) this.privateModuleInterfaces.set(name, declaration);
+    }
     this.collectTypeAliasStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectVarStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectAnnotationStatements(program.body);
@@ -6787,7 +6812,7 @@ export class TypeChecker {
           targetType.typeArguments?.[0] ?? UNKNOWN_TYPE
         );
       }
-      if (sourceType.name === targetType.name) {
+      if (sourceType.name === targetType.name && sourceType.interfaceDeclaration === targetType.interfaceDeclaration) {
         const sourceTypeArguments = this.namedTypeArgumentsWithDefaults(sourceType);
         const targetTypeArguments = this.namedTypeArgumentsWithDefaults(targetType);
         return this.areNamedTypeArgumentsAssignable(sourceTypeArguments, targetTypeArguments);
@@ -6949,7 +6974,7 @@ export class TypeChecker {
     return type;
   }
 
-  private analysisTypeId(type: AnalysisType): number {
+  private analysisTypeId(type: object): number {
     const objectType = type as object;
     if (this.analysisTypeIds.has(objectType)) {
       return this.analysisTypeIds.get(objectType)!;
@@ -11925,7 +11950,9 @@ export class TypeChecker {
               ? namedType(parsed.baseName, resolvedTypeArguments)
               : this.resolveTypeAliasTarget(typeAlias, resolvedTypeArguments, scope));
         } else {
-          resolvedBase = reexportedAliasType ?? namedType(parsed.baseName, resolvedTypeArguments);
+          resolvedBase = reexportedAliasType ?? namedType(
+            parsed.baseName, resolvedTypeArguments, this.scopedInterface(parsed.baseName, node)
+          );
         }
       } else {
         const unknownTypeRange = this.rangeWithinNodeText(node, parsed.baseName);
@@ -17380,8 +17407,21 @@ export class TypeChecker {
     return null;
   }
 
+  private scopedInterface(
+    name: string,
+    node: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
+  ): InterfaceStatement | undefined {
+    const path = node && this.externalDeclarationFilePathsByNode.get(node);
+    return path ? this.externalModuleInterfaces.get(path)?.get(name) : this.privateModuleInterfaces.get(name);
+  }
+
+  private namedTypeResolutionKey(type: NamedType): string {
+    const label = typeToString(type);
+    return type.interfaceDeclaration ? `${this.analysisTypeId(type.interfaceDeclaration)}:${label}` : label;
+  }
+
   private resolveNamedTypeMembers(type: NamedType): Map<string, AnalysisType> | null {
-    const cacheKey = typeToString(type);
+    const cacheKey = this.namedTypeResolutionKey(type);
     if (this.namedTypeMembersCache.has(cacheKey)) {
       return this.namedTypeMembersCache.get(cacheKey) ?? null;
     }
@@ -17562,7 +17602,7 @@ export class TypeChecker {
     type: NamedType,
     visited: Set<string>
   ): Map<string, AnalysisType> | null {
-    const visitKey = typeToString(type);
+    const visitKey = this.namedTypeResolutionKey(type);
     if (visited.has(visitKey)) {
       return null;
     }
@@ -17848,7 +17888,7 @@ export class TypeChecker {
     }
 
     const members = new Map<string, AnalysisType>();
-    const interfaceStatement = this.interfaceStatementsByName.get(type.name);
+    const interfaceStatement = type.interfaceDeclaration ?? this.interfaceStatementsByName.get(type.name);
     if (!interfaceStatement) {
       return null;
     }
@@ -18517,7 +18557,8 @@ export class TypeChecker {
       const normalizedBaseName = this.normalizeLooseNamedTypeReference(parsed.baseName);
       resolvedBase = namedType(
         normalizedBaseName,
-        parsed.typeArguments.map((typeArgument): AnalysisType => this.typeFromTypeNameLoose(typeArgument))
+        parsed.typeArguments.map((typeArgument): AnalysisType => this.typeFromTypeNameLoose(typeArgument)),
+        this.scopedInterface(normalizedBaseName)
       );
     }
 
@@ -18530,7 +18571,8 @@ export class TypeChecker {
 
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
     const normalizedTypeName = stripEnclosingTypeParens(typeName);
-    if (this.activeTypeParameterScopes.length === 0 && this.activeTypeAliasNames.size === 0) {
+    if (this.activeTypeParameterScopes.length === 0 && this.activeTypeAliasNames.size === 0 &&
+      !this.activeTypeAliasResolutionNodes.some((node) => this.externalDeclarationFilePathsByNode.has(node))) {
       const cached = this.looseTypeNameCache.get(normalizedTypeName);
       if (cached) return cached;
       const resolved = this.computeTypeFromTypeNameLoose(normalizedTypeName);
@@ -18636,7 +18678,8 @@ export class TypeChecker {
       const normalizedBaseName = this.normalizeLooseNamedTypeReference(parsed.baseName);
       resolved = namedType(
         normalizedBaseName,
-        parsed.typeArguments.map((typeArgument): AnalysisType => this.typeFromTypeNameLoose(typeArgument))
+        parsed.typeArguments.map((typeArgument): AnalysisType => this.typeFromTypeNameLoose(typeArgument)),
+        this.scopedInterface(normalizedBaseName)
       );
     }
     for (let i = 0; i < parsed.arrayDepth; i += 1) {
@@ -19358,7 +19401,7 @@ export class TypeChecker {
         );
         return namedSource.typeArguments.every(
           (typeArgument, index) => typeArgument === expandedArguments[index]
-        ) ? namedSource : namedType(namedSource.name, expandedArguments);
+        ) ? namedSource : namedType(namedSource.name, expandedArguments, namedSource.interfaceDeclaration);
       }
       const aliasCacheKey = typeToString(namedSource);
       const cacheAliasExpansion = !this.typeContainsActiveTypeParameterReference(namedSource);
@@ -19647,7 +19690,8 @@ export class TypeChecker {
         namedSource.name,
         namedSource.typeArguments.map((typeArgument: AnalysisType): AnalysisType =>
           this.substituteTypeParameters(typeArgument, substitutions)
-        )
+        ),
+        namedSource.interfaceDeclaration
       );
     }
 

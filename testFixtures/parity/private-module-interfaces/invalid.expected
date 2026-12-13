@@ -1,0 +1,7 @@
+@WORK@/from-other.ts:3:41 - error MYL2002: Type 'Position' is not assignable to type 'Position'
+3 export function local(): number { const here: Position = point(); return here.line; }
+                                          ~~~~
+@WORK@/from-other.ts:3:58 - error MYL2000: Nested type mismatch: expression 'point ... )' is 'Position' but expected 'Position'
+3 export function local(): number { const here: Position = point(); return here.line; }
+                                                           ~~~~~
+Compilation failed for @WORK@/from-other.vx
