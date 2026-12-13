@@ -1,5 +1,6 @@
-import { BreakStatement, ContinueStatement, DoWhileStatement, ExprStatement, ForStatement, LabeledStatement, NodeKind, WhileStatement } from "compiler/ast/ast";
-import type { BinaryExpression, BlockStatement, CommaExpression, ConditionalExpression, Expr, IfStatement, Statement, SwitchStatement, TryStatement, WithStatement } from "compiler/ast/ast";
+import { BooleanLiteral, BreakStatement, ContinueStatement, DoWhileStatement, ExprStatement, ForStatement, LabeledStatement, NodeKind, WhileStatement } from "compiler/ast/ast";
+import type { BinaryExpression, BlockStatement, CommaExpression, ConditionalExpression, Expr, IfStatement, Node, Statement, SwitchStatement, TryStatement, WithStatement } from "compiler/ast/ast";
+import { childNodes } from "compiler/ast/traversal";
 /**
  * Control-flow predicates over AST nodes with optional expression analysis.
  */
@@ -86,6 +87,34 @@ export function statementListAlwaysExits(statements: Statement[], exits?: Expres
   return false;
 }
 
+function loopHasEscapingBranch(node: Node, nestedTargets: number, labels: readonly string[]): boolean {
+  if (node instanceof BreakStatement || node instanceof ContinueStatement) {
+    if (node.label) {
+      return !labels.includes(node.label.name);
+    }
+    return node instanceof BreakStatement && nestedTargets === 0;
+  }
+  switch (node.kind) {
+    case NodeKind.ArrowFunctionExpression:
+    case NodeKind.FunctionExpression:
+    case NodeKind.FunctionStatement:
+    case NodeKind.ClassExpression:
+    case NodeKind.ClassStatement:
+      return false;
+    case NodeKind.LabeledStatement: {
+      const { label, body } = node as LabeledStatement;
+      return loopHasEscapingBranch(body, nestedTargets, [...labels, label.name]);
+    }
+    case NodeKind.WhileStatement:
+    case NodeKind.ForStatement:
+    case NodeKind.DoWhileStatement:
+    case NodeKind.SwitchStatement:
+      nestedTargets += 1;
+      break;
+  }
+  return childNodes(node).some((child) => loopHasEscapingBranch(child, nestedTargets, labels));
+}
+
 export function statementAlwaysExits(statement: Statement, exits?: ExpressionExit): boolean {
   switch (statement.kind) {
     case NodeKind.ReturnStatement:
@@ -104,8 +133,18 @@ export function statementAlwaysExits(statement: Statement, exits?: ExpressionExi
         statementAlwaysExits(conditional.elseBranch, exits)
       );
     }
-    case NodeKind.DoWhileStatement:
-      return statementAlwaysExits((statement as DoWhileStatement).body, exits);
+    case NodeKind.WhileStatement:
+    case NodeKind.DoWhileStatement: {
+      const loop = statement as WhileStatement | DoWhileStatement;
+      return (loop.kind === NodeKind.DoWhileStatement && statementAlwaysExits(loop.body, exits)) ||
+        (loop.condition instanceof BooleanLiteral && loop.condition.value && !loopHasEscapingBranch(loop.body, 0, []));
+    }
+    case NodeKind.ForStatement: {
+      const loop = statement as ForStatement;
+      return !loop.iterationKind &&
+        (loop.condition === undefined || loop.condition instanceof BooleanLiteral && loop.condition.value) &&
+        !loopHasEscapingBranch(loop.body, 0, []);
+    }
     case NodeKind.SwitchStatement: {
       const switchStatement = statement as SwitchStatement;
       let hasDefault = false;

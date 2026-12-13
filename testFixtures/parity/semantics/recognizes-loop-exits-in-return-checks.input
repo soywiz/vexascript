@@ -1,0 +1,33 @@
+function nestedBranches(ready: boolean): number {
+  while (true) {
+    if (ready) return 7
+    switch (0) {
+      default: break
+    }
+    local: { break local }
+  }
+}
+
+function endlessFor(): number {
+  for (;;) { continue }
+}
+
+function endlessDoWhile(): number {
+  do { continue } while (true)
+}
+
+function canBreak(flag: boolean): number {
+  while (true) { if (flag) break }
+}
+
+function canBreakOuter(flag: boolean): number {
+  outer: while (true) {
+    while (true) { if (flag) break outer }
+  }
+}
+
+function canContinueOuter(): number {
+  outer: do {
+    while (true) { continue outer }
+  } while (false)
+}

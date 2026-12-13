@@ -302,7 +302,7 @@ describe("resolveLiteralTypeName", () => {
   it("parses decimal exponents and escaped quotes", () => {
     assert.equal((resolveLiteralTypeName("1.25e-3") as any).value, 0.00125);
     assert.equal((resolveLiteralTypeName("-2E+4") as any).value, -20000);
-    assert.equal((resolveLiteralTypeName('"say \\"hello\\""') as any).value, 'say \\"hello\\"');
+    assert.equal((resolveLiteralTypeName('"say \\"hello\\""') as any).value, 'say "hello"');
   });
 
   it("rejects incomplete literal spellings", () => {

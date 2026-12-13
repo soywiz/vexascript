@@ -56,7 +56,7 @@ import {
   stripEnclosingTypeParens,
   tupleElementTypeText
 } from "compiler/analysis/typeNames";
-import { combineTypes, removeNullishFromType, unwrapPromiseType } from "compiler/analysis/typeOperations";
+import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
 import {
   getNodeModuleTypings,
   getNodeModuleTypingsForImportNames,
@@ -1848,20 +1848,9 @@ function typeFromAmbientAnnotationText(
       true
     );
   }
-  if (
-    (normalized.startsWith("\"") && normalized.endsWith("\""))
-    || (normalized.startsWith("'") && normalized.endsWith("'"))
-  ) {
-    return literalType("string", normalized.slice(1, -1));
-  }
-  if (normalized === "true") {
-    return literalType("boolean", true);
-  }
-  if (normalized === "false") {
-    return literalType("boolean", false);
-  }
-  if (/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(normalized)) {
-    return literalType("number", Number(normalized));
+  const literal = resolveLiteralTypeName(normalized);
+  if (literal) {
+    return literal;
   }
   const templateLiteralType = ambientTemplateLiteralTypeFromText(
     normalized,

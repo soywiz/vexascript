@@ -193,6 +193,46 @@ func (r *Result) statementsExit(nodes []syntax.Node, followedByExit bool) bool {
 	return followedByExit
 }
 
+func literalTrue(node syntax.Node) bool {
+	literal, known := node.(*syntax.Literal)
+	return known && literal.Kind == syntax.BooleanLiteral && literal.Value == true
+}
+
+func loopHasEscapingBranch(body syntax.Node) bool {
+	escaping := false
+	nestedTargets := 0
+	var labels []string
+	syntax.WalkNodes(body, func(node syntax.Node) bool {
+		if escaping {
+			return false
+		}
+		switch node := node.(type) {
+		case *syntax.Arrow, *syntax.FunctionValue, *syntax.Function, *syntax.Class:
+			return false
+		case *syntax.BranchStatement:
+			if node.Label != nil {
+				escaping = !slices.Contains(labels, node.Label.Name)
+			} else {
+				escaping = node.Kind == syntax.BreakStatement && nestedTargets == 0
+			}
+			return false
+		case *syntax.Label:
+			labels = append(labels, node.Label.Name)
+		case *syntax.ForEach, *syntax.ForLoop, *syntax.While, *syntax.DoWhile, *syntax.Switch:
+			nestedTargets++
+		}
+		return true
+	}, func(node syntax.Node) {
+		switch node.(type) {
+		case *syntax.Label:
+			labels = labels[:len(labels)-1]
+		case *syntax.ForEach, *syntax.ForLoop, *syntax.While, *syntax.DoWhile, *syntax.Switch:
+			nestedTargets--
+		}
+	})
+	return escaping
+}
+
 func (r *Result) statementExits(node syntax.Node) bool {
 	switch node := node.(type) {
 	case *syntax.Expression:
@@ -218,8 +258,12 @@ func (r *Result) statementExits(node syntax.Node) bool {
 			hasFallback = hasFallback || arm.Condition == nil && arm.Pattern == nil
 		}
 		return hasFallback
+	case *syntax.While:
+		return literalTrue(node.Condition) && !loopHasEscapingBranch(node.Body)
 	case *syntax.DoWhile:
-		return r.statementExits(node.Body)
+		return r.statementExits(node.Body) || literalTrue(node.Condition) && !loopHasEscapingBranch(node.Body)
+	case *syntax.ForLoop:
+		return (node.Condition == nil || literalTrue(node.Condition)) && !loopHasEscapingBranch(node.Body)
 	case *syntax.Switch:
 		hasFallback := false
 		nextCaseExits := false

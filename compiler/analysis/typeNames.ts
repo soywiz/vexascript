@@ -105,6 +105,15 @@ function cacheMissingConditionalTypeText(key: string): void {
   conditionalTypeTextMissCache.add(key);
 }
 
+function quoteIsEscaped(text: string, index: number): boolean {
+  let backslashes = 0;
+  while (index > 0 && text.charAt(index - 1) === "\\") {
+    backslashes += 1;
+    index -= 1;
+  }
+  return backslashes % 2 !== 0;
+}
+
 function scanTypeText(
   text: string,
   visit: (character: string, index: number, isTopLevel: boolean) => boolean | void
@@ -117,7 +126,7 @@ function scanTypeText(
     const previous = index > 0 ? text.charAt(index - 1) : "";
 
     if (quote) {
-      if (character === quote && previous !== "\\") {
+      if (character === quote && !quoteIsEscaped(text, index)) {
         quote = null;
       }
       continue;
@@ -212,9 +221,8 @@ export function findMatchingTypeDelimiter(
   let quote: string | null = null;
   for (let index = openIndex; index < text.length; index += 1) {
     const character = text.charAt(index);
-    const previous = index > 0 ? text.charAt(index - 1) : "";
     if (quote) {
-      if (character === quote && previous !== "\\") quote = null;
+      if (character === quote && !quoteIsEscaped(text, index)) quote = null;
       continue;
     }
     if (character === '"' || character === "'") {
@@ -374,11 +382,10 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
 
     while (index < text.length) {
       const character = text.charAt(index);
-      const previous = index > 0 ? text.charAt(index - 1) : "";
 
       if (quote) {
         result += character;
-        if (character === quote && previous !== "\\") {
+        if (character === quote && !quoteIsEscaped(text, index)) {
           quote = null;
         }
         index += 1;
@@ -1056,9 +1063,8 @@ export function splitIndexedAccessTypeName(typeName: string): { objectTypeName: 
   let bracketDepth = 0;
   for (let index = trimmed.length - 1; index >= 0; index -= 1) {
     const ch = trimmed.charAt(index);
-    const previous = index > 0 ? trimmed.charAt(index - 1) : "";
     if (quote) {
-      if (ch === quote && previous !== "\\") quote = null;
+      if (ch === quote && !quoteIsEscaped(trimmed, index)) quote = null;
       continue;
     }
     if (ch === '"' || ch === "'") {
