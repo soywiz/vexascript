@@ -1,0 +1,4 @@
+@WORK@/call.vx:5:16 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+5 let bad = maybe.run().run()
+                 ~
+Compilation failed for @WORK@/call.vx

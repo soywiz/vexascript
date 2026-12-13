@@ -1286,16 +1286,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("reports member access on nullable receivers unless ?. or ! is used", () => {
-    const source = dedent`
-      interface MaybeRunner {
-        run(): MaybeRunner
-      }
-      let maybe: MaybeRunner | undefined
-      let bad = maybe.run().run()
-      let ok1 = maybe?.run()
-      let ok2 = maybe!.run()
-    `;
+  it("reports member access on nullable receivers unless ?. or ! is used", async () => {
+    const source = await readSemanticFixtureSource("reports-member-access-on-nullable-receivers");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -1322,20 +1314,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("keeps optional-chain receivers nullable when undefined can satisfy the branch", () => {
-    const source = dedent`
-      interface Context {
-        state: string
-        resume(): void
-      }
-      class AudioService {
-        private static context: Context | null = null
-
-        static install(): void {
-          if (this.context?.state !== "suspended") this.context.resume()
-        }
-      }
-    `;
+  it("keeps optional-chain receivers nullable when undefined can satisfy the branch", async () => {
+    const source = await readSemanticFixtureSource("keeps-optional-chain-receivers-nullable-in-comparison-branches");
 
     const messages = new Analysis(parseFile(tokenizeReader(source)))
       .getIssues()

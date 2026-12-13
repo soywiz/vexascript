@@ -82,7 +82,7 @@ func (r *Result) checkPositionalAnnotationArguments(annotation *syntax.Annotatio
 	}
 	for index, argument := range annotation.Args {
 		if parameter := callParameter(parameters, argument, index); parameter != nil {
-			r.checkAnnotationArgument(argument, argument, parameter, index+1, scope, false)
+			r.checkAnnotationArgument(argument, argument, parameter, index+1, scope)
 		}
 	}
 }
@@ -103,7 +103,7 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 				continue
 			}
 			covered[parameter] = true
-			r.checkAnnotationArgument(named, named.Value, parameter, 0, scope, true)
+			r.checkAnnotationArgument(named, named.Value, parameter, 0, scope)
 		} else if seenNamed {
 			r.addIssue(argument, "MYL2000", "Positional arguments cannot follow named arguments")
 		} else if index >= len(parameters) {
@@ -111,7 +111,7 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 		} else {
 			parameter := parameters[index]
 			covered[parameter] = true
-			r.checkAnnotationArgument(argument, argument, parameter, index+1, scope, true)
+			r.checkAnnotationArgument(argument, argument, parameter, index+1, scope)
 		}
 	}
 	for _, parameter := range parameters {
@@ -121,7 +121,7 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 	}
 }
 
-func (r *Result) checkAnnotationArgument(location, value syntax.Node, parameter *syntax.Parameter, index int, scope *scope, nested bool) {
+func (r *Result) checkAnnotationArgument(location, value syntax.Node, parameter *syntax.Parameter, index int, scope *scope) {
 	actual := r.Types[value]
 	target := typeMember{name: typeName(parameter.TypeAnnotation, "any"), scope: scope}.comparisonType()
 	if parameter.Rest {
@@ -138,7 +138,5 @@ func (r *Result) checkAnnotationArgument(location, value syntax.Node, parameter 
 	} else {
 		r.addIssue(location, "MYL2008", "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", index, actual, name, target.name)
 	}
-	if nested {
-		r.nestedTypeMismatch(location, actual, target.name)
-	}
+	r.nestedTypeMismatch(location, actual, target.name)
 }

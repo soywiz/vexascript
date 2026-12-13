@@ -30,7 +30,7 @@ type emitter struct {
 	bindings                map[*syntax.Identifier]*analysis.Binding
 	delegates               map[*syntax.Variable]analysis.DelegateKind
 	extensionReferences     map[*syntax.Identifier]string
-	operators               map[*syntax.Binary]analysis.OperatorCall
+	operators               map[syntax.Node]analysis.OperatorCall
 	getters                 map[*syntax.Member]string
 	extensionCalls          map[*syntax.Call]analysis.ExtensionCall
 	importedExtensions      map[string][]analysis.Extension
@@ -280,6 +280,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	case *syntax.Unary:
 		if n.Operator == "go" {
 			return e.expression(n.Argument, parent)
+		}
+		if resolved, ok := e.operators[n]; ok && resolved.Instance {
+			return e.indexCall(n.Argument, nil, resolved.Extension)
 		}
 		operator := n.Operator
 		if len(operator) > 1 {

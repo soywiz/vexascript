@@ -193,15 +193,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toContain("Argument 1 of type 'number' is not assignable to parameter 'id' of type 'string'");
   });
 
-  it("tracks annotation references and validates annotation arguments", () => {
-    const source = dedent`
-      annotation DemoTag(val label: string)
-      @DemoTag("ok")
-      @DemoTag(1i)
-      @DemoTag()
-      @DemoTag("a", "b")
-      fun demo() {}
-    `;
+  it("tracks annotation references and validates annotation arguments", async () => {
+    const source = await readSemanticFixtureSource("tracks-annotation-references-and-validates-annotation-arguments");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const declaration = analysis.getSymbolAt(0, 12);
@@ -273,18 +266,8 @@ describe("Analysis", () => {
     );
   });
 
-  it("validates annotations applied to class members", () => {
-    const source = dedent`
-      annotation Range(val min: number, val max: number)
-      class Test {
-        @Range(0.1, 10.0)
-        var scale: number = 1
-        @Range("bad")
-        var broken: number = 2
-        @Unknown
-        fun init() {}
-      }
-    `;
+  it("validates annotations applied to class members", async () => {
+    const source = await readSemanticFixtureSource("validates-annotations-applied-to-class-members");
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
@@ -811,13 +794,8 @@ describe("Analysis", () => {
       expect(negType instanceof NamedType && negType.name).toBe("Point");
     });
 
-    it("reports an error for unary - on a class with no operator- method", () => {
-      const source = dedent`
-        class Point(val x: number, val y: number)
-        val p = Point(1, 2)
-        val neg = -p
-
-`;
+    it("reports an error for unary - on a class with no operator- method", async () => {
+      const source = await readSemanticFixtureSource("reports-missing-unary-operator-methods");
       const ast = parseFile(tokenizeReader(source));
       const analysis = new Analysis(ast);
       const messages = analysis.getIssues().map((issue) => issue.message);

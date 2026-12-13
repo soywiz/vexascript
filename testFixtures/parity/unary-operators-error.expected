@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:2:8 - error MYL2008: Argument 1 of type 'int' is not assignable to parameter 'value' of type 'string'
+2 @Label(1i)
+         ~~
+@WORK@/invalid.vx:2:8 - error MYL2000: Nested type mismatch: expression '1i' is 'int' but expected 'string'
+2 @Label(1i)
+         ~~
+@WORK@/invalid.vx:5:12 - error MYL2002: Type 'number' is not assignable to type 'Point'
+5 val number.point: Point => this
+             ~~~~~
+@WORK@/invalid.vx:6:15 - error MYL2000: Unary operator '-' is not defined for type 'Point'
+6 val invalid = -Point(1)
+                ~
+Compilation failed for @WORK@/invalid.vx

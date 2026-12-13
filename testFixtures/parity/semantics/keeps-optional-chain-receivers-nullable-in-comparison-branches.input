@@ -1,0 +1,11 @@
+interface Context {
+  state: string
+  resume(): void
+}
+class AudioService {
+  private static context: Context | null = null
+
+  static install(): void {
+    if (this.context?.state !== "suspended") this.context.resume()
+  }
+}

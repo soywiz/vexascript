@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Unary operator '-' is not defined for type 'Point'",
+    "line": 2,
+    "column": 10
+  }
+]

@@ -198,10 +198,7 @@ describe("enum semantic analysis", () => {
     const ok = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("checks-explicit-type-annotations-on-extension-properties"))));
     expect(ok.getIssues()).toEqual([]);
 
-    const mismatch = new Analysis(parseFile(tokenizeReader(dedent`
-      class Duration(val value: number)
-      val number.milliseconds: Duration => this
-    `.trimEnd())));
+    const mismatch = new Analysis(parseFile(tokenizeReader(await readSemanticFixtureSource("reports-mismatched-extension-property-initializers"))));
     expect(mismatch.getIssues().map((issue) => issue.message)).toContain(
       "Type 'number' is not assignable to type 'Duration'"
     );

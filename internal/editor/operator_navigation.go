@@ -23,8 +23,16 @@ func (d *Document) operatorAt(pos Position) *operatorTarget {
 		if !LSPRange(expression).contains(pos) {
 			continue
 		}
-		span, found := d.Program.BinaryOperatorRange(expression)
-		location := FromSourceRange(span)
+		var location Range
+		var found bool
+		switch expression := expression.(type) {
+		case *syntax.Binary:
+			span, ok := d.Program.BinaryOperatorRange(expression)
+			location, found = FromSourceRange(span), ok
+		case *syntax.Unary:
+			token, _, ok := d.Program.BoundaryTokens(expression.Location())
+			location, found = FromSourceRange(token.Range), ok
+		}
 		if !found || !location.contains(pos) {
 			continue
 		}

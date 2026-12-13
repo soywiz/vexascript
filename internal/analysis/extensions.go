@@ -38,7 +38,7 @@ func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bo
 			if extension.Instance && strings.HasPrefix(name, "operator[") {
 				extension = r.specializeIndexOperator(extension, original)
 			}
-			if extension.Argument == "any" || extension.Argument == argument || argument == "any" {
+			if !extension.isUnaryOperator() && (extension.Argument == "any" || extension.Argument == argument || argument == "any") {
 				switch {
 				case extension.Type == "this":
 					extension.Type = original
@@ -51,7 +51,7 @@ func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bo
 		receiver = r.classes[receiver].Parent
 	}
 	for _, extension := range r.extensions["T."+name] {
-		if extension.Generic {
+		if extension.Generic && !extension.isUnaryOperator() {
 			if extension.Type == "T" {
 				extension.Type = original
 			}
@@ -81,7 +81,13 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 		Argument: "any", Type: typeName(property.TypeAnnotation, "any"), Getter: len(property.Accessors) == 0,
 	}
 	if property.Initializer != nil {
-		extension.Type = typeName(property.TypeAnnotation, r.expression(property.Initializer, local))
+		target := typeMember{name: extension.Type, scope: local}.comparisonType()
+		actual := r.expressionInContext(property.Initializer, local, false, target)
+		if property.TypeAnnotation == nil {
+			extension.Type = actual
+		} else if !r.annotatedAssignable(property.Initializer, actual, local, target) {
+			r.addIssue(property.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, target.name)
+		}
 	}
 	for _, accessor := range property.Accessors {
 		if accessor.Accessor == "get" {
@@ -136,14 +142,57 @@ func (r *Result) registerFunctionExtension(node *syntax.Function) {
 func (r *Result) registerClassOperators(node *syntax.Class) {
 	for _, member := range node.Members {
 		if method, ok := member.(*syntax.Method); ok && method.Operator != "" {
-			r.installExtension(Extension{
+			extension := Extension{
 				Declaration: method, Owner: node, Name: method.Name.Name, Receiver: node.Name.Name,
 				RuntimeName: syntax.OperatorRuntimeName(method.Operator, method.Parameters),
 				Argument:    firstParameterType(method.Parameters),
 				Type:        typeName(method.ReturnType, "any"), Instance: true,
-			}, false)
+			}
+			if extension.isUnaryOperator() && method.ReturnType == nil {
+				extension.Type = node.Name.Name
+			}
+			r.installExtension(extension, false)
 		}
 	}
+}
+
+func (extension Extension) isUnaryOperator() bool {
+	if extension.Name != "operator+" && extension.Name != "operator-" {
+		return false
+	}
+	switch declaration := extension.Declaration.(type) {
+	case *syntax.Function:
+		return len(declaration.Parameters) == 0
+	case *syntax.Method:
+		return len(declaration.Parameters) == 0
+	default:
+		return false
+	}
+}
+
+func (r *Result) unaryOperator(node *syntax.Unary, operand string, origin *scope) string {
+	switch operand {
+	case "int", "number":
+		return operand
+	case "bigint", "long":
+		if node.Operator == "-" {
+			return operand
+		}
+	}
+	if !typeIdentifier(operand) || primitiveType(operand) != "" {
+		return "unknown"
+	}
+	for _, extension := range r.extensions[operand+".operator"+node.Operator] {
+		if extension.isUnaryOperator() {
+			r.OperatorCalls[node] = OperatorCall{Extension: extension}
+			return extension.Type
+		}
+	}
+	class, _ := origin.classType(operand)
+	if class != nil || r.Interface(operand) != nil {
+		r.addIssue(node, "MYL2000", "Unary operator '%s' is not defined for type '%s'", node.Operator, operand)
+	}
+	return "unknown"
 }
 
 func firstParameterType(parameters []*syntax.Parameter) string {

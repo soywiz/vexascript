@@ -78,7 +78,7 @@ type Result struct {
 	Enums                map[string]*syntax.Enum
 	enumIntegers         map[*syntax.Enumerator]enumInteger
 	ExtensionReferences  map[*syntax.Identifier]string
-	OperatorCalls        map[*syntax.Binary]OperatorCall
+	OperatorCalls        map[syntax.Node]OperatorCall
 	IndexReads           map[*syntax.Member]Extension
 	IndexWrites          map[*syntax.Binary]Extension
 	pureWriteTarget      syntax.Node
@@ -165,7 +165,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		EnumReferences:       make(map[*syntax.Identifier]string),
 		Enums:                make(map[string]*syntax.Enum),
 		ExtensionReferences:  make(map[*syntax.Identifier]string),
-		OperatorCalls:        make(map[*syntax.Binary]OperatorCall),
+		OperatorCalls:        make(map[syntax.Node]OperatorCall),
 		IndexReads:           make(map[*syntax.Member]Extension),
 		IndexWrites:          make(map[*syntax.Binary]Extension),
 		OverloadedFunctions:  make(map[*syntax.Function]string),
@@ -898,6 +898,8 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			} else {
 				r.observeYield(node, valueType, s)
 			}
+		case "+", "-":
+			valueType = r.unaryOperator(node, valueType, s)
 		case "!":
 			valueType = "boolean"
 		case "~":

@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator-: () => Point\n```"},"range":{"end":{"character":15,"line":7},"start":{"character":14,"line":7}}}}
+{"id":3,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/valid.vx"}}
+{"id":4,"result":null}

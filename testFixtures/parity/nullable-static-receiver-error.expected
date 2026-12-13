@@ -1,0 +1,4 @@
+@WORK@/static.vx:9:58 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+9     if (this.context?.state !== "suspended") this.context.resume()
+                                                           ~
+Compilation failed for @WORK@/static.vx

@@ -30,8 +30,8 @@ describe("shared semantic diagnostics", async () => {
       const program = parseFile(tokenizeReader(source, { jsx }), { jsx });
       const actual = new Analysis(program).getIssues().map((issue): ExpectedDiagnostic => ({
         message: issue.message,
-        line: issue.node.firstToken?.range.start.line ?? -1,
-        column: issue.node.firstToken?.range.start.column ?? -1
+        line: issue.range?.start.line ?? issue.node.firstToken?.range.start.line ?? -1,
+        column: issue.range?.start.character ?? issue.node.firstToken?.range.start.column ?? -1
       }));
       const snapshot = name + ".expected";
       const expected = snapshots.has(snapshot) ? await readExpected(snapshot) : noDiagnostics;

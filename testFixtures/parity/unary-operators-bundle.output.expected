@@ -1,0 +1,87 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "valid.vx";
+  const __dirname = ".";
+  class Point {
+  constructor(x, y) { this.x = x; this.y = y; }
+  operator$minus$$void() {
+  return new Point(-this.x, -this.y);
+  }
+  operator$minus$$Point(other) {
+  return new Point(this.x - other.x, this.y - other.y);
+  }
+  operator$plus$$void() {
+  return this;
+  }
+  }
+  const a = new Point(10, 5);
+  const b = new Point(1, 3);
+  const negated = a.operator$minus$$void();
+  const difference = a.operator$minus$$Point(b);
+  const positive = b.operator$plus$$void();
+  console.log(negated.x, negated.y, difference.x, difference.y, positive.x, positive.y);
+  exports.Point = Point;
+  exports.a = a;
+  exports.b = b;
+  exports.negated = negated;
+  exports.difference = difference;
+  exports.positive = positive;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_Point = __vexaEntry["Point"];
+const __vexa_export_a = __vexaEntry["a"];
+const __vexa_export_b = __vexaEntry["b"];
+const __vexa_export_negated = __vexaEntry["negated"];
+const __vexa_export_difference = __vexaEntry["difference"];
+const __vexa_export_positive = __vexaEntry["positive"];
+export { __vexa_export_Point as Point, __vexa_export_a as a, __vexa_export_b as b, __vexa_export_negated as negated, __vexa_export_difference as difference, __vexa_export_positive as positive };
