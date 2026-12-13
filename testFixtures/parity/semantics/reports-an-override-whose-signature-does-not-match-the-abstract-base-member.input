@@ -1,0 +1,7 @@
+abstract class Test(val ms: number) {
+  abstract fun demo(a: int)
+}
+class Demo extends Test {
+  override fun demo() {
+  }
+}

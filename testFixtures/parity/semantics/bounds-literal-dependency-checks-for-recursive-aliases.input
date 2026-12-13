@@ -1,0 +1,4 @@
+type Recursive = { next?: Recursive }
+declare const value: Recursive
+declare function consume(input: Recursive): void
+consume(value)

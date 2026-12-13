@@ -1,0 +1,7 @@
+class Counter(var total: int) {
+  var start: int = 2.5
+}
+var label: string? = undefined
+label = 1i
+val counter = Counter(2i)
+counter.total = "wrong"

@@ -1,0 +1,10 @@
+class Stream {
+  sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
+    yield* recursiveValues()
+  }
+}
+
+sync fun * recursiveValues() {
+  yield "test"
+  yield* recursiveValues()
+}

@@ -1,0 +1,4 @@
+class A {}
+interface I {}
+interface J {}
+class Good extends A implements I, J {}

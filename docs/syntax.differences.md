@@ -38,6 +38,10 @@ val greeting = `Hello $name; next year you are ${age + 1}`
 
 TypeScript requires `${name}` for the first interpolation.
 
+TypeScript mode uses JavaScript tagged-template semantics. Tags such as
+`String.raw` see the original escapes. VexaScript treats a template after a
+callable as string-argument shorthand.
+
 ## Variable declarations
 
 ### Immutable declaration aliases
@@ -87,9 +91,15 @@ let { name: displayName, age }: { name: string; age: number } = person
 
 ## Functions
 
+### Lexical capture
+
+Declare local VexaScript variables before the functions or arrows that capture
+them. TypeScript sources allow later declarations as long as the binding is
+initialized when the closure reads it.
+
 ### TypeScript-compatible contextual inference
 
-VexaScript follows TypeScript for several function-call inference details:
+VexaScript follows TypeScript for several call inference details. Class construction infers generic type arguments from argument values and uses a surrounding instance annotation to check the constructor arguments.
 
 - an unannotated parameter with a default infers the default's type and is
   optional, while a parameter with neither a type nor a default is diagnosed;
@@ -505,7 +515,7 @@ class Counter {
 }
 ```
 
-The form lowers through the shared JavaScript property-accessor path.
+Both VexaScript implementations emit the matching JavaScript accessors. The editor uses the property name as the selection range for each accessor.
 
 As in TypeScript, paired accessors may expose asymmetric types. A property read
 uses the getter return type, while a direct write uses the setter parameter
@@ -658,6 +668,10 @@ x = 100 // writes view.x
 TypeScript has no direct property-reference expression. The closest equivalent is hand-written getter/setter closures.
 
 ## Nullable types
+
+Like TypeScript, VexaScript treats the union in `() => string | null | undefined` as the callback's return type. A class instance supplies public, inherited, and generic-specialized instance properties when checked against an anonymous object annotation.
+
+VexaScript accepts both `User?` and `(User)?` in parameter annotations. In TypeScript sources, `(User) | undefined` accepts the same argument values.
 
 VexaScript accepts `T?` as shorthand for `T | undefined` in every type position,
 including nested generic arguments and explicit generic calls:
@@ -853,6 +867,11 @@ The same narrowing engine drives `while` and classic `for` conditions. A guard
 ending in `continue`, `break`, `return`, or `throw` narrows the path that follows
 it, including compound guards such as
 `if (!(shape instanceof PolygonShape) || !tag) continue`.
+
+Like TypeScript, VexaScript uses the left-hand guard when checking the right-hand side of a short-circuit comparison, including enum comparisons.
+
+Primitive `typeof` comparisons narrow values as in TypeScript. VexaScript
+preserves `int` under the runtime `"number"` tag and `long` under `"bigint"`.
 
 Arrow functions stored in instance fields capture the class instance as
 lexical `this`, as they do in TypeScript.
@@ -1063,7 +1082,10 @@ and `.txt`. Appending `?text` loads any local file as a string in JavaScript:
 import declarationSource from "./runtime.d.ts?text"
 ```
 
-Text-module imports require exactly one default binding.
+Text-module imports require exactly one default binding. An import from a local
+TypeScript file can also preserve a same-name value and type alias, including
+when the import is renamed. Their meanings depend on whether the name appears
+in a value expression or a type annotation.
 
 Transitive `node_modules` helper declarations do not create unqualified imports
 in the consuming project. If a package helper alias and a project class share a

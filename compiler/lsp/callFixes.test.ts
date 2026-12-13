@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Diagnostic } from "vscode-languageserver/node.js";
@@ -18,13 +19,8 @@ function diagnosticsFor(source: string) {
 }
 
 describe("call quick fixes", () => {
-  it("adds missing declaration parameters for extra call arguments with inferred types", () => {
-    const source = `fun test2(a: number, b: string) {
-}
-fun demo() {
-  test2(1i, "test", 3i, 4i)
-}
-`;
+  it("adds missing declaration parameters for extra call arguments with inferred types", async () => {
+    const source = await readParitySource("call-actions/extra.input");
 
     const { session, diagnostics } = diagnosticsFor(source);
     const actions = createCallFixCodeActions({
@@ -42,13 +38,8 @@ fun demo() {
     expect(action?.edit?.changes?.[URI]?.[0]?.newText).toBe(", arg3: int, arg4: int");
   });
 
-  it("changes declaration parameter type from mismatched call argument inferred type", () => {
-    const source = `fun test2(a: number, b: string) {
-}
-fun demo() {
-  test2("hello", 10i)
-}
-`;
+  it("changes declaration parameter type from mismatched call argument inferred type", async () => {
+    const source = await readParitySource("call-actions/mismatch.input");
 
     const { session, diagnostics } = diagnosticsFor(source);
     const actions = createCallFixCodeActions({
@@ -64,13 +55,8 @@ fun demo() {
     expect(actionTitles).toContain("Change parameter 'b' type to 'int'");
   });
 
-  it("offers a change-signature action that updates types and adds optional parameters", () => {
-    const source = `fun test2(a: number, b: string) {
-}
-fun demo() {
-  test2("hello", 10i, 3i)
-}
-`;
+  it("offers a change-signature action that updates types and adds optional parameters", async () => {
+    const source = await readParitySource("call-actions/signature.input");
 
     const { session, diagnostics } = diagnosticsFor(source);
     const actions = createCallFixCodeActions({
@@ -94,13 +80,8 @@ fun demo() {
     expect(edits.some((edit) => edit.newText.includes("arg3?: int"))).toBe(true);
   });
 
-  it("accepts call quick-fix hook by diagnostic code even when message changes", () => {
-    const source = `fun test2(a: number, b: string) {
-}
-fun demo() {
-  test2(1, "test", 3)
-}
-`;
+  it("accepts call quick-fix hook by diagnostic code even when message changes", async () => {
+    const source = await readParitySource("call-actions/diagnostic-code.input");
     const session = createAnalysisSession(source);
     const document = TextDocument.create(URI, "vexa", 1, source);
     const argumentPosition = document.positionAt(source.lastIndexOf("3"));
@@ -130,18 +111,8 @@ fun demo() {
     ).toBe(true);
   });
 
-  it("adds missing required JSX props for component calls", () => {
-    const source = `interface InputProperties {
-  mySpecialProp: any
-  style?: string
-}
-
-const Input = (props: InputProperties) => <input {...props} />
-
-function App() {
-  return <Input style="test" />
-}
-`;
+  it("adds missing required JSX props for component calls", async () => {
+    const source = await readParitySource("call-actions/jsx-required.input");
 
     const { session, diagnostics } = diagnosticsFor(source);
     const actions = createCallFixCodeActions({
@@ -157,21 +128,8 @@ function App() {
     expect(action?.edit?.changes?.[URI]?.[0]?.newText).toBe(" mySpecialProp={undefined}");
   });
 
-  it("does not offer missing JSX prop fixes for optional props", () => {
-    const source = `function MyButton({
-  style: any?,
-  onClick: (() => void)?,
-  children: ComponentChildren?
-}) {
-  return <button style={style} onClick={onClick}>
-    {children}
-  </button>
-}
-
-function App() {
-  return <MyButton></MyButton>
-}
-`;
+  it("does not offer missing JSX prop fixes for optional props", async () => {
+    const source = await readParitySource("call-actions/jsx-optional.input");
 
     const { session, diagnostics } = diagnosticsFor(source);
     const actions = createCallFixCodeActions({

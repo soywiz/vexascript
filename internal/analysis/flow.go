@@ -1,0 +1,503 @@
+package analysis
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type flowReference struct {
+	binding *Binding
+	path    string
+}
+
+func (r *Result) flowReference(expression syntax.Node) flowReference {
+	switch node := expression.(type) {
+	case *syntax.Identifier:
+		return flowReference{binding: r.Bindings[node]}
+	case *syntax.Member:
+		if property, ok := node.Property.(*syntax.Identifier); ok && !node.Computed && !node.Optional {
+			reference := r.flowReference(node.Object)
+			if reference.binding != nil {
+				reference.path += "." + property.Name
+				return reference
+			}
+		}
+	case *syntax.NonNull:
+		return r.flowReference(node.Expression)
+	case *syntax.Assertion:
+		return r.flowReference(node.Expression)
+	}
+	return flowReference{}
+}
+
+func (s *scope) narrowedType(reference flowReference) typeMember {
+	for current := s; current != nil; current = current.parent {
+		if selected, exists := current.narrowed[reference]; exists {
+			return selected
+		}
+	}
+	return typeMember{}
+}
+
+func (s *scope) setNarrowedType(reference flowReference, narrowed typeMember) {
+	if s.narrowed == nil {
+		s.narrowed = make(map[flowReference]typeMember)
+	}
+	s.narrowed[reference] = narrowed
+}
+
+func (s *scope) bindingType(binding *Binding) string {
+	if narrowed := s.narrowedType(flowReference{binding: binding}); narrowed.name != "" {
+		return narrowed.name
+	}
+	return binding.Type
+}
+
+func (r *Result) conditionScope(condition syntax.Node, parent *scope, truthy bool) *scope {
+	local := parent.child()
+	r.narrowCondition(condition, local, truthy)
+	return local
+}
+
+func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bool) {
+	switch condition := condition.(type) {
+	case *syntax.Unary:
+		if condition.Operator == "!" {
+			r.narrowCondition(condition.Argument, target, !truthy)
+		}
+	case *syntax.Identifier, *syntax.Member:
+		r.narrowDiscriminant(condition, target, "true", truthy, true)
+		if truthy {
+			r.narrowReference(condition, target, keepsNonNullish)
+			r.narrowOptionalReceivers(condition, target)
+		}
+	case *syntax.Is:
+		if condition.Right.Kind == syntax.PatternType {
+			r.narrowInstance(condition.Left, condition.Right.Type, target, truthy)
+		}
+	case *syntax.Binary:
+		switch condition.Operator {
+		case "instanceof":
+			if class, ok := condition.Right.(*syntax.Identifier); ok {
+				r.narrowInstance(condition.Left, class, target, truthy)
+			}
+		case "in":
+			if interval, ok := condition.Right.(*syntax.Range); ok {
+				r.narrowRangeMembership(condition.Left, interval, target, truthy)
+			}
+		case "&&", "||":
+			if truthy == (condition.Operator == "&&") {
+				r.narrowCondition(condition.Left, target, truthy)
+				r.narrowCondition(condition.Right, target, truthy)
+			} else {
+				r.mergeShortCircuitNarrowings(condition, target, truthy)
+			}
+		case "==", "===", "!=", "!==":
+			matches := truthy != (condition.Operator == "!=" || condition.Operator == "!==")
+			if r.narrowPrimitiveTypeof(condition.Left, condition.Right, target, matches) ||
+				r.narrowPrimitiveTypeof(condition.Right, condition.Left, target, matches) {
+				return
+			}
+			expression := condition.Left
+			checked := r.comparedFlowType(condition.Right)
+			if checked == "" {
+				expression = condition.Right
+				checked = r.comparedFlowType(condition.Left)
+			}
+			if checked == "null" || checked == "undefined" {
+				r.narrowReference(expression, target, func(member string) bool { return (member == checked) == matches })
+			} else if checked != "" {
+				r.narrowDiscriminant(expression, target, checked, matches, false)
+				r.narrowLiteralReference(expression, target, func(literal string) bool { return (literal == checked) == matches })
+			}
+			strict := condition.Operator == "===" || condition.Operator == "!=="
+			r.narrowOptionalComparison(condition.Left, condition.Right, target, matches, strict)
+			r.narrowOptionalComparison(condition.Right, condition.Left, target, matches, strict)
+		}
+	}
+}
+
+func (r *Result) narrowPrimitiveTypeof(expression, tag syntax.Node, target *scope, matches bool) bool {
+	unary, ok := expression.(*syntax.Unary)
+	value, literal := tag.(*syntax.Literal)
+	if !ok || unary.Operator != "typeof" || !literal || value.Kind != syntax.StringLiteral {
+		return false
+	}
+	checked := value.Value.(lexer.Text).String()
+	switch checked {
+	case "string", "number", "bigint", "boolean", "symbol", "undefined":
+	default:
+		return false
+	}
+	reference := r.flowReference(unary.Argument)
+	if reference.binding == nil {
+		return true
+	}
+	original := target.narrowedType(reference).name
+	if original == "" {
+		original = r.Types[unary.Argument]
+	}
+	if original == "" {
+		return true
+	}
+	members := splitTypeList(original, '|')
+	if defined, optional := strings.CutSuffix(original, "?"); len(members) == 1 && optional {
+		members = []string{defined, "undefined"}
+	}
+	var narrowed []string
+	for _, member := range members {
+		tag := primitiveType(member)
+		switch member {
+		case "int":
+			tag = "number"
+		case "long":
+			tag = "bigint"
+		case "void":
+			tag = "undefined"
+		case "symbol":
+			tag = "symbol"
+		}
+		if tag == checked {
+			if matches {
+				narrowed = append(narrowed, member)
+			}
+		} else if !matches {
+			narrowed = append(narrowed, member)
+		} else if member == "any" || member == "unknown" || member == "numeric" && (checked == "number" || checked == "bigint") {
+			narrowed = append(narrowed, checked)
+		}
+	}
+	selected := "never"
+	if len(narrowed) > 0 {
+		selected = joinedTypeUnion(narrowed)
+	}
+	target.setNarrowedType(reference, typeMember{name: selected, scope: r.expressionScope(unary.Argument, target)})
+	if matches && checked != "undefined" {
+		r.narrowOptionalReceivers(unary.Argument, target)
+	}
+	return true
+}
+
+func (r *Result) narrowRangeMembership(expression syntax.Node, interval *syntax.Range, target *scope, truthy bool) {
+	identifier, ok := expression.(*syntax.Identifier)
+	if !ok {
+		return
+	}
+	reference := r.flowReference(identifier)
+	if reference.binding == nil {
+		return
+	}
+	checked := r.rangeElementType(interval)
+	if !truthy {
+		r.narrowReference(identifier, target, func(member string) bool { return !assignable(member, checked) })
+		return
+	}
+	prior := target.bindingType(reference.binding)
+	members := splitTypeList(prior, '|')
+	if len(members) > 1 && !slices.ContainsFunc(members, func(member string) bool { return assignable(checked, member) }) {
+		checked = "never"
+	}
+	target.setNarrowedType(reference, typeMember{name: checked, scope: target})
+}
+
+func (r *Result) mergeShortCircuitNarrowings(condition *syntax.Binary, target *scope, truthy bool) {
+	left := r.conditionScope(condition.Left, target, truthy)
+	right := r.conditionScope(condition.Left, target, !truthy)
+	r.narrowCondition(condition.Right, right, truthy)
+	for reference, before := range left.narrowed {
+		after, found := right.narrowed[reference]
+		if !found || before.scope != after.scope {
+			continue
+		}
+		var names []string
+		for _, narrowed := range []typeMember{before, after} {
+			for _, member := range splitTypeList(narrowed.name, '|') {
+				if member != "never" && !slices.Contains(names, member) {
+					names = append(names, member)
+				}
+			}
+		}
+		name := strings.Join(names, " | ")
+		if name == "" {
+			name = "never"
+		}
+		target.setNarrowedType(reference, typeMember{name: name, scope: before.scope})
+	}
+}
+
+func (r *Result) narrowDiscriminant(expression syntax.Node, target *scope, checked string, matches, booleanOnly bool) {
+	r.narrowDiscriminantSelection(expression, target, booleanOnly, func(literal string) bool { return (literal == checked) == matches })
+}
+
+func (r *Result) narrowDiscriminantSelection(expression syntax.Node, target *scope, booleanOnly bool, keep func(string) bool) {
+	access, ok := expression.(*syntax.Member)
+	if !ok || access.Optional || access.Computed {
+		return
+	}
+	property, ok := access.Property.(*syntax.Identifier)
+	reference := r.flowReference(access.Object)
+	if !ok || reference.binding == nil {
+		return
+	}
+	receiver := target.narrowedType(reference)
+	if receiver.scope == nil {
+		receiver = r.expressionType(access.Object, target)
+	}
+	branches := receiver.unionAlternatives(make(map[aliasReference]bool))
+	if len(branches) < 2 {
+		return
+	}
+	var selected []typeMember
+	for _, branch := range branches {
+		field, found := branch.at(strconv.Quote(property.Name), make(map[aliasReference]bool))
+		if !found {
+			return
+		}
+		literal := field.resolvedName(make(map[aliasReference]bool))
+		primitive, isLiteral := literalPrimitive(literal)
+		if !isLiteral || booleanOnly && primitive != "boolean" {
+			return
+		}
+		if keep(literal) {
+			selected = append(selected, branch)
+		}
+	}
+	if len(selected) == 1 {
+		target.setNarrowedType(reference, selected[0])
+	}
+}
+
+func (r *Result) narrowLiteralReference(expression syntax.Node, target *scope, keep func(string) bool) {
+	reference := r.flowReference(expression)
+	if reference.binding == nil {
+		return
+	}
+	prior := target.narrowedType(reference).name
+	if prior == "" {
+		prior = r.Types[expression]
+	}
+	var selected []string
+	for _, branch := range splitTypeList(prior, '|') {
+		if _, literal := literalPrimitive(branch); !literal {
+			return
+		}
+		if keep(branch) {
+			selected = append(selected, branch)
+		}
+	}
+	typeName := strings.Join(selected, " | ")
+	if typeName == "" {
+		typeName = "never"
+	}
+	target.setNarrowedType(reference, typeMember{name: typeName})
+}
+
+func (r *Result) switchClauseScope(discriminant syntax.Node, clause *syntax.SwitchCase, all []*syntax.SwitchCase, parent *scope) *scope {
+	scope := parent.child()
+	scope.names = parent.names
+	if clause.Test != nil {
+		literal := r.comparedFlowType(clause.Test)
+		if literal != "" {
+			r.narrowDiscriminant(discriminant, scope, literal, true, false)
+			r.narrowLiteralReference(discriminant, scope, func(member string) bool { return member == literal })
+		}
+		return scope
+	}
+	labels := make(map[string]bool)
+	for _, candidate := range all {
+		if candidate.Test == nil {
+			continue
+		}
+		literal := r.comparedFlowType(candidate.Test)
+		if literal == "" {
+			return scope
+		}
+		labels[literal] = true
+	}
+	keep := func(member string) bool { return !labels[member] }
+	r.narrowDiscriminantSelection(discriminant, scope, false, keep)
+	r.narrowLiteralReference(discriminant, scope, keep)
+	return scope
+}
+
+func keepsNonNullish(member string) bool {
+	return member != "null" && member != "undefined" && member != "void"
+}
+
+func (r *Result) comparedFlowType(expression syntax.Node) string {
+	actual := r.Types[expression]
+	if literal, ok := expression.(*syntax.Literal); ok && actual == "" {
+		actual = literalType(literal)
+	}
+	if actual == "null" || actual == "undefined" {
+		return actual
+	}
+	literal := argumentLiteralName(expression, actual)
+	if _, known := literalPrimitive(literal); known {
+		return literal
+	}
+	return ""
+}
+
+func (r *Result) narrowOptionalComparison(expression, other syntax.Node, target *scope, equal, strict bool) {
+	if !optionalReceiver(expression) {
+		return
+	}
+	compared := r.expressionType(other, target).comparisonType()
+	if compared.name == "" {
+		return
+	}
+	for owner := compared.scope; owner != nil; owner = owner.parent {
+		if slices.ContainsFunc(owner.declaredTypeParameters, func(parameter *syntax.TypeParameter) bool {
+			return parameter.Name.Name == compared.name
+		}) {
+			return
+		}
+	}
+	couldEqualUndefined := r.expressionAssignableIn(nil, "undefined", compared.name, nil, compared.scope) ||
+		!strict && r.expressionAssignableIn(nil, "null", compared.name, nil, compared.scope)
+	mustEqualUndefined := compared.name == "undefined" || !strict && compared.name == "null"
+	if equal && !couldEqualUndefined || !equal && mustEqualUndefined {
+		r.narrowOptionalReceivers(expression, target)
+	}
+}
+
+func (r *Result) narrowOptionalReceivers(expression syntax.Node, target *scope) {
+	switch node := expression.(type) {
+	case *syntax.Member:
+		if node.Optional {
+			r.narrowReference(node.Object, target, keepsNonNullish)
+		}
+		r.narrowOptionalReceivers(node.Object, target)
+	case *syntax.Call:
+		if node.Optional {
+			r.narrowReference(node.Callee, target, keepsNonNullish)
+		}
+		r.narrowOptionalReceivers(node.Callee, target)
+	}
+}
+
+func (r *Result) narrowAfterLogicalGuard(guard *syntax.Binary, target *scope) {
+	switch guard.Operator {
+	case "&&", "||":
+		r.narrowCondition(guard.Left, target, guard.Operator == "||")
+	case "??":
+		r.narrowReference(guard.Left, target, keepsNonNullish)
+		r.narrowOptionalReceivers(guard.Left, target)
+	}
+}
+
+func (r *Result) narrowReference(expression syntax.Node, target *scope, keep func(string) bool) {
+	reference := r.flowReference(expression)
+	if reference.binding == nil {
+		return
+	}
+	if reference.path == "" {
+		target.narrowBinding(reference.binding, keep)
+		return
+	}
+	prior := target.narrowedType(reference).name
+	if prior == "" {
+		prior = r.Types[expression]
+	}
+	if selected := flowSelection(prior, keep); selected != "" {
+		target.setNarrowedType(reference, typeMember{name: selected})
+	}
+}
+
+func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, target *scope, truthy bool) {
+	reference := r.flowReference(left)
+	constructor := target.lookup(class.Name)
+	if reference.binding == nil || primitiveType(class.Name) == "" && (constructor == nil || constructor.Kind != "class") {
+		return
+	}
+	checked := class.Name
+	assignableClass := func(source, destination string) bool {
+		return r.expressionAssignable(nil, source, destination) || classAssignable(source, target, destination, target)
+	}
+	if !truthy {
+		r.narrowReference(left, target, func(member string) bool {
+			return member == "any" || member == "unknown" || !assignableClass(member, checked)
+		})
+		return
+	}
+	prior := target.narrowedType(reference).name
+	if reference.path == "" {
+		prior = target.bindingType(reference.binding)
+	}
+	if prior == "" {
+		prior = r.Types[left]
+	}
+	if members := splitTypeList(prior, '|'); len(members) > 1 {
+		narrowed := "never"
+		for _, member := range members {
+			if assignableClass(checked, member) {
+				narrowed = checked
+				break
+			}
+		}
+		checked = narrowed
+	}
+	if reference.path == "" {
+		target.narrowBindingTo(reference.binding, checked)
+	} else {
+		target.setNarrowedType(reference, typeMember{name: checked})
+	}
+}
+
+func (s *scope) narrowBinding(binding *Binding, keep func(string) bool) {
+	if binding == nil {
+		return
+	}
+	if narrowed := flowSelection(s.bindingType(binding), keep); narrowed != "" {
+		s.narrowBindingTo(binding, narrowed)
+	}
+}
+
+func flowSelection(prior string, keep func(string) bool) string {
+	members := splitTypeList(prior, '|')
+	if member, optional := strings.CutSuffix(prior, "?"); len(members) == 1 && optional {
+		members = []string{member, "undefined"}
+	}
+	if len(members) < 2 {
+		if !keepsNonNullish(prior) && !keep(prior) {
+			return "never"
+		}
+		return ""
+	}
+	var retained []string
+	for _, member := range members {
+		if keep(member) {
+			retained = append(retained, member)
+		}
+	}
+	if len(members) == len(retained) {
+		return ""
+	}
+	selected := strings.Join(retained, " | ")
+	if selected == "" {
+		selected = "never"
+	}
+	return selected
+}
+
+func (s *scope) narrowBindingTo(binding *Binding, selected string) {
+	s.setNarrowedType(flowReference{binding: binding}, typeMember{name: selected})
+}
+
+func optionalTypeLabel(name string) string {
+	members := splitTypeList(name, '|')
+	if len(members) == 2 {
+		if members[0] == "undefined" {
+			return members[1] + "?"
+		}
+		if members[1] == "undefined" {
+			return members[0] + "?"
+		}
+	}
+	return name
+}

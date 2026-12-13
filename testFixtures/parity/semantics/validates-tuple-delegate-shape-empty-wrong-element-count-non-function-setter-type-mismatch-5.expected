@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property delegate tuple must not be empty",
+    "line": 1,
+    "column": 9
+  }
+]

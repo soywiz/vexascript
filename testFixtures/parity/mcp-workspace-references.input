@@ -1,0 +1,2 @@
+{"id":1,"method":"tools/call","params":{"name":"vexa_references","arguments":{"file":"reader.vx","line":1,"character":13,"includeDeclaration":true}}}
+{"id":2,"method":"tools/call","params":{"name":"vexa_references","arguments":{"file":"reader.vx","line":1,"character":13,"includeDeclaration":false}}}

@@ -1,0 +1,25 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Point"
+      },
+      "members": []
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "after"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    }
+  ]
+}

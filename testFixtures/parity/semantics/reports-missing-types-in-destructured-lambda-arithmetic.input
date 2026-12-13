@@ -1,0 +1,2 @@
+const objectLambda = { { amount, points } -> amount + points }
+const arrayLambda = { [left, right] -> left + right }

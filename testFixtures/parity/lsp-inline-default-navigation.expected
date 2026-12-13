@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":28,"line":4},"start":{"character":16,"line":4}},"uri":"file://@WORK@/node_modules/shape-kit/factory.d.ts"}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\ntype import(\"shape-kit\").default\n```"},"range":{"end":{"character":55,"line":0},"start":{"character":48,"line":0}}}}
+{"id":4,"result":null}

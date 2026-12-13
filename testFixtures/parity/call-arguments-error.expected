@@ -1,0 +1,94 @@
+@WORK@/call-diagnostics/invalid.vx:2:1 - error MYL2005: Expected at least 2 argument(s), but got 0
+2 format()
+  ~~~~~~
+@WORK@/call-diagnostics/invalid.vx:3:13 - error MYL2008: Argument 2 of type 'string' is not assignable to parameter 'value' of type 'int'
+3 format("A", "B")
+              ~~~
+@WORK@/call-diagnostics/invalid.vx:3:13 - error MYL2000: Nested type mismatch: expression 'B' is 'string' but expected 'int'
+3 format("A", "B")
+              ~~~
+@WORK@/call-diagnostics/invalid.vx:4:1 - error MYL2006: Expected at most 3 argument(s), but got 4
+4 format("A", 2, "B", "C")
+  ~~~~~~
+@WORK@/call-diagnostics/invalid.vx:4:21 - error MYL2007: Unexpected argument 4; function expects at most 3 argument(s)
+4 format("A", 2, "B", "C")
+                      ~~~
+@WORK@/call-diagnostics/invalid.vx:4:13 - error MYL2008: Argument 2 of type 'number' is not assignable to parameter 'value' of type 'int'
+4 format("A", 2, "B", "C")
+              ~
+@WORK@/call-diagnostics/invalid.vx:4:13 - error MYL2000: Nested type mismatch: expression '2' is 'number' but expected 'int'
+4 format("A", 2, "B", "C")
+              ~
+@WORK@/call-diagnostics/invalid.vx:5:15 - error MYL2000: Argument of type 'number' is not assignable to parameter 'value' of type 'int'
+5 format(value: 2, invalid: true)
+                ~
+@WORK@/call-diagnostics/invalid.vx:5:15 - error MYL2000: Nested type mismatch: expression '2' is 'number' but expected 'int'
+5 format(value: 2, invalid: true)
+                ~
+@WORK@/call-diagnostics/invalid.vx:5:18 - error MYL2000: No parameter named 'invalid'
+5 format(value: 2, invalid: true)
+                   ~~~~~~~
+@WORK@/call-diagnostics/invalid.vx:5:1 - error MYL2000: Missing required argument for parameter 'prefix'
+5 format(value: 2, invalid: true)
+  ~~~~~~
+@WORK@/call-diagnostics/invalid.vx:6:13 - error MYL2000: Argument of type 'number' is not assignable to parameter 'value' of type 'int'
+6 format("A", 2, value: 3)
+              ~
+@WORK@/call-diagnostics/invalid.vx:6:13 - error MYL2000: Nested type mismatch: expression '2' is 'number' but expected 'int'
+6 format("A", 2, value: 3)
+              ~
+@WORK@/call-diagnostics/invalid.vx:6:16 - error MYL2000: Parameter 'value' specified more than once
+6 format("A", 2, value: 3)
+                 ~~~~~
+@WORK@/call-diagnostics/invalid.vx:6:23 - error MYL2000: Argument of type 'number' is not assignable to parameter 'value' of type 'int'
+6 format("A", 2, value: 3)
+                        ~
+@WORK@/call-diagnostics/invalid.vx:6:23 - error MYL2000: Nested type mismatch: expression '3' is 'number' but expected 'int'
+6 format("A", 2, value: 3)
+                        ~
+@WORK@/call-diagnostics/invalid.vx:7:16 - error MYL2000: Argument of type 'boolean' is not assignable to parameter 'prefix' of type 'string'
+7 format(prefix: true, value: 3)
+                 ~~~~
+@WORK@/call-diagnostics/invalid.vx:7:16 - error MYL2000: Nested type mismatch: expression 'true' is 'boolean' but expected 'string'
+7 format(prefix: true, value: 3)
+                 ~~~~
+@WORK@/call-diagnostics/invalid.vx:7:29 - error MYL2000: Argument of type 'number' is not assignable to parameter 'value' of type 'int'
+7 format(prefix: true, value: 3)
+                              ~
+@WORK@/call-diagnostics/invalid.vx:7:29 - error MYL2000: Nested type mismatch: expression '3' is 'number' but expected 'int'
+7 format(prefix: true, value: 3)
+                              ~
+@WORK@/call-diagnostics/invalid.vx:9:14 - error MYL2008: Argument 2 of type 'string' is not assignable to parameter 'values' of type 'int'
+9 samples("a", "b", "c")
+               ~~~
+@WORK@/call-diagnostics/invalid.vx:9:14 - error MYL2000: Nested type mismatch: expression 'b' is 'string' but expected 'int'
+9 samples("a", "b", "c")
+               ~~~
+@WORK@/call-diagnostics/invalid.vx:9:19 - error MYL2008: Argument 3 of type 'string' is not assignable to parameter 'values' of type 'int'
+9 samples("a", "b", "c")
+                    ~~~
+@WORK@/call-diagnostics/invalid.vx:9:19 - error MYL2000: Nested type mismatch: expression 'c' is 'string' but expected 'int'
+9 samples("a", "b", "c")
+                    ~~~
+@WORK@/call-diagnostics/invalid.vx:10:14 - error MYL2008: Argument 2 of type 'string' is not assignable to parameter 'values' of type 'int'
+10 samples("a", ...["b", "c"])
+                ~~~
+@WORK@/call-diagnostics/invalid.vx:10:14 - error MYL2000: Nested type mismatch: expression '... ... ]' is 'string' but expected 'int'
+10 samples("a", ...["b", "c"])
+                ~~~
+@WORK@/call-diagnostics/invalid.vx:14:5 - error MYL2005: Expected at least 1 argument(s), but got 0
+14 T().set()
+       ~~~
+@WORK@/call-diagnostics/invalid.vx:15:9 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'x' of type 'int'
+15 T().set("wrong")
+           ~~~~~~~
+@WORK@/call-diagnostics/invalid.vx:15:9 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'int'
+15 T().set("wrong")
+           ~~~~~~~
+@WORK@/call-diagnostics/invalid.vx:20:11 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'x' of type 'string'
+20 store.set(10)
+             ~~
+@WORK@/call-diagnostics/invalid.vx:20:11 - error MYL2000: Nested type mismatch: expression '10' is 'number' but expected 'string'
+20 store.set(10)
+             ~~
+Compilation failed for @WORK@/call-diagnostics/invalid.vx

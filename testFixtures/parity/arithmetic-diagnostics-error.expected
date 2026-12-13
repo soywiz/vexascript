@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:1:51 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+1 val objectLambda = { { amount, points } -> amount + points }
+                                                    ~
+@WORK@/invalid.vx:2:52 - error MYL2017: Operator '*' is not defined for types 'boolean' and 'boolean'
+2 fun invalid(left: boolean, right: boolean) => left * right
+                                                     ~
+@WORK@/invalid.vx:4:3 - error MYL2000: The left-hand side of an increment/decrement operator must be a variable or property access
+4 ++point?.x
+    ~~~~~
+@WORK@/invalid.vx:4:3 - error MYL2021: Operator '++' cannot be applied to type 'number?'
+4 ++point?.x
+    ~~~~~
+Compilation failed for @WORK@/invalid.vx

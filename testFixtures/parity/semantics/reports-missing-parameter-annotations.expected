@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Parameter 'props' must declare an explicit type annotation",
+    "line": 0,
+    "column": 9
+  }
+]

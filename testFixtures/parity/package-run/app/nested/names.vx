@@ -1,0 +1,3 @@
+import { render } from "fixture-cjs"
+
+export fun fromPackage(value: number) => render(value)

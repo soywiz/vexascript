@@ -1,0 +1,13 @@
+type Values<T extends string | number> = { [K in T]: K }
+type FromMembers<T> = T[keyof T]
+type Role = FromMembers<Values<string>>
+type NamedRole = FromMembers<Values<"admin" | "guest">>
+type InlineRole = FromMembers<{ [name: string]: string }>
+fun tupleLength<T extends readonly unknown[]>(value: T): T["length"] {
+  return value.length as T["length"]
+}
+val role: Role = "admin"
+val named: NamedRole = "guest"
+val inline: InlineRole = "editor"
+val length: 2 = tupleLength(["value", "second"])
+console.log(role, named, inline, length)

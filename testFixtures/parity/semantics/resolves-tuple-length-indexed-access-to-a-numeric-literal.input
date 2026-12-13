@@ -1,0 +1,2 @@
+declare function tupleLength<T extends readonly unknown[]>(value: T): T["length"]
+const length: 1 = tupleLength(["value"])

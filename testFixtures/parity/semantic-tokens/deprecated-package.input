@@ -1,0 +1,5 @@
+import { Graphics } from "pixi.js"
+
+val badge = Graphics()
+badge.beginFill(0xffb635)
+badge.fill(0xffb635)

@@ -1,0 +1,9 @@
+
+class ReceiverBase(var value: number)
+class ReceiverDerived extends ReceiverBase {
+  constructor(value: number) { super(value) }
+}
+fun ReceiverBase.increment(amount: number): void { value += amount }
+
+val result = ReceiverDerived(3). { increment(4) }
+console.log(result.value)

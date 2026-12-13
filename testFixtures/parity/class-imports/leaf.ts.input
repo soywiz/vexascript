@@ -1,0 +1,4 @@
+import { Middle } from "./ancestor";
+export class Leaf extends Middle {
+  size = 5;
+}

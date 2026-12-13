@@ -1,0 +1,4 @@
+import { milliseconds, delay } from "../testFixtures/unexistant_file.vx"
+class Demo {
+  var x = 0.0
+}

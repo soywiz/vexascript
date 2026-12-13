@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Cannot assign to readonly member 'id'",
+    "line": 2,
+    "column": 9
+  },
+  {
+    "message": "Member 'secret' is private and can only be accessed within class 'Base'",
+    "line": 9,
+    "column": 18
+  },
+  {
+    "message": "Member 'token' is protected and can only be accessed within class 'Base' or its subclasses",
+    "line": 10,
+    "column": 19
+  },
+  {
+    "message": "Cannot assign to readonly member 'id'",
+    "line": 11,
+    "column": 5
+  }
+]

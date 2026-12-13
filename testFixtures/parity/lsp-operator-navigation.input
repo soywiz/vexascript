@@ -1,0 +1,13 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx","languageId":"vexa","version":1,"text":"class Point(val x: number, val y: number) {\n  operator+(other: Point): Point {\n    return new Point(this.x + other.x, this.y + other.y)\n  }\n}\nfun demo() {\n  let p = new Point(1, 2)\n  let q = new Point(3, 4)\n  let r = p + q\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":8,"character":12}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":8,"character":12}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/extension.vx","languageId":"vexa","version":1,"text":"class Point(val x: number, val y: number)\nfun Point.operator+(other: Point): Point {\n  return new Point(this.x + other.x, this.y + other.y)\n}\nfun demo() {\n  let p = new Point(1, 2)\n  let q = new Point(3, 4)\n  let r = p + q\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/extension.vx"},"position":{"line":7,"character":12}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/extension.vx"},"position":{"line":7,"character":12}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx","languageId":"vexa","version":1,"text":"import { Point } from \"./instance\"\nval a = Point(1, 2)\nval b = Point(3, 4)\nval result = a + b\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"},"position":{"line":3,"character":15}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"},"position":{"line":3,"character":15}}}
+{"jsonrpc":"2.0","method":"shutdown","id":8}
+{"jsonrpc":"2.0","method":"exit"}

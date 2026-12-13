@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\ntitle: string\n```"},"range":{"end":{"character":10,"line":2},"start":{"character":5,"line":2}}}}
+{"id":3,"result":{"range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}},"uri":"file://@WORK@/json-definition/data.json"}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\ntrim: () => string\n```\n\nRemoves the leading and trailing white space and line terminator characters from a string."},"range":{"end":{"character":12,"line":2},"start":{"character":8,"line":2}}}}
+{"id":5,"result":{"range":{"end":{"character":24,"line":2},"start":{"character":13,"line":2}},"uri":"file://@WORK@/nested-json-member/data.json"}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\ndisplayName: string\n```"},"range":{"end":{"character":21,"line":2},"start":{"character":10,"line":2}}}}
+{"id":7,"result":{"range":{"end":{"character":23,"line":0},"start":{"character":13,"line":0}},"uri":"file://@WORK@/imported-type-query/schemas.vx"}}
+{"id":8,"result":null}

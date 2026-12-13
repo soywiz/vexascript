@@ -1,0 +1,11 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx","languageId":"vexa","version":1,"text":"class Empty {   }\nclass Counter {\n  var value: number = 1\n  func read(): number { return value }\n  func readAgain(): number { return this.value }\n  func readShadowed(value: number): number { return this.value }\n}\nfun apply(value: string, callback: (item: string) => string) => callback(value)\nconst shown = apply(\"demo\", { item -> item })\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx"},"range":{"start":{"line":0,"character":6},"end":{"line":0,"character":6}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx"},"range":{"start":{"line":3,"character":31},"end":{"line":3,"character":31}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx"},"range":{"start":{"line":4,"character":41},"end":{"line":4,"character":41}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx"},"range":{"start":{"line":5,"character":57},"end":{"line":5,"character":57}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/code-actions.vx"},"range":{"start":{"line":8,"character":14},"end":{"line":8,"character":14}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"shutdown","id":8,"params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

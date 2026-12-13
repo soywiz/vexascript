@@ -1,0 +1,4 @@
+import { record } from "./record.vx"
+type Identity<T> = T
+export type Progress = Identity<Identity<typeof record.progress>>
+console.log("the type-only module must not execute")

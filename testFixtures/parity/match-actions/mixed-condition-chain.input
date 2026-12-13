@@ -1,0 +1,7 @@
+if (ready) {
+  start()
+} else if (retryCount > 0) {
+  ret^^^ry()
+} else {
+  stop()
+}

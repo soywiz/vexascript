@@ -1,0 +1,9 @@
+class Base<T> {
+  value: T
+}
+interface Readable<T> {
+  value: T
+}
+class Child<T> extends Base<T> implements Readable<T> {
+  override value: T
+}

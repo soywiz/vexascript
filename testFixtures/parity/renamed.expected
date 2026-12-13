@@ -1,0 +1,6 @@
+const answer: int = 42i;
+/// Squares the value.
+func pow2(value: int): int {
+  return value * value;
+}
+console.log(pow2(answer))

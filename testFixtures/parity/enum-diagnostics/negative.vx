@@ -1,0 +1,7 @@
+import { Color } from "./colors"
+enum Direction { Up = true }
+val missing = Direction.Missing
+val imported = Color.Missing
+enum Text { Ready = "ready", Waiting }
+val ready = Text.Ready
+val nested = ready.Ready

@@ -1,0 +1,3 @@
+class Counter(val value: int) {}
+fun Counter.doubled(): int { return value + value }
+fun Counter.tripled(): int { return doubled() + value }

@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.ts"],"sourcesContent":["const host = globalThis as typeof globalThis & { document?: { createElement(tagName: string): string } }"],"names":[],"mappings":"AAAA"}

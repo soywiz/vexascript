@@ -1,0 +1,41 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 17,
+        "operator": "|",
+        "left": {
+          "kind": 0,
+          "value": 1
+        },
+        "right": {
+          "kind": 17,
+          "operator": "^",
+          "left": {
+            "kind": 0,
+            "value": 2
+          },
+          "right": {
+            "kind": 17,
+            "operator": "&",
+            "left": {
+              "kind": 0,
+              "value": 3
+            },
+            "right": {
+              "kind": 0,
+              "value": 4
+            }
+          }
+        }
+      }
+    }
+  ]
+}

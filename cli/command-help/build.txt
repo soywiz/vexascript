@@ -1,0 +1,16 @@
+Usage: vexa build [options] [input]
+
+Compile a VexaScript file to JavaScript
+
+Arguments:
+  [input]
+
+Options:
+  -o, --out <path>  Output file for file builds, or output directory for project builds
+  --target <mode>  Transpile target mode: conservative|optimized
+  --jsx-factory <factory>  Callee used for embedded XML/JSX elements (default: React.createElement)
+  --jsx-fragment-factory <factory>  Expression used for JSX fragments (default: React.Fragment)
+  --bundle  Bundle the entry and all referenced VexaScript, TypeScript, JavaScript, and node_modules packages as ESM
+  --transpile-only  Emit TypeScript without failing on VexaScript semantic diagnostics
+  --platform <platform>  Bundle platform: browser|node
+  -h, --help  Display help for command

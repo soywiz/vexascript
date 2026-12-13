@@ -1,0 +1,10 @@
+type StringCodes = Record<string, number>
+val wrong: StringCodes = {foo: "x", bar: 2}
+fun count(codes: Record<string, number>): void {}
+val anonymous = {gamma: "bad"}
+count({delta: "nope"})
+count(anonymous)
+val empty: Record<"one" | "two", number> = {}
+val incomplete: Record<"one" | "two", number> = {one: 2}
+type Nested = Record<string, Record<string, number>>
+val nested: Nested = {property: {nested: "bad"}}

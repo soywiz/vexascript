@@ -1,0 +1,12 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/ambient-import-definition/main.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/ambient-import-definition/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/ambient-import-definition/main.vx"},"position":{"line":1,"character":8}}}
+{"jsonrpc":"2.0","method":"textDocument/declaration","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/ambient-import-definition/main.vx"},"position":{"line":1,"character":8}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/ambient-import-definition/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/ambient-namespace-definition/main.vx","languageId":"vexa","version":1}},"sourceFixture":"navigation-corpus/projects/ambient-namespace-definition/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/ambient-namespace-definition/main.vx"},"position":{"line":1,"character":7}}}
+{"jsonrpc":"2.0","method":"textDocument/declaration","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/ambient-namespace-definition/main.vx"},"position":{"line":1,"character":7}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/ambient-namespace-definition/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"shutdown","id":6}
+{"jsonrpc":"2.0","method":"exit"}

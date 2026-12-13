@@ -1,0 +1,4 @@
+type Box = { value: string }
+fun demo(box: Box) {
+  box.value
+}

@@ -1,0 +1,4 @@
+interface ParsedArgs {
+  [arg: string]: any
+  _: string[]
+}

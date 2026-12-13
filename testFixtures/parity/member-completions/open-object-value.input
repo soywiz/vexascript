@@ -1,0 +1,9 @@
+interface Style {
+  accentColor?: string | number | null
+}
+
+function renderStyle(style: Style) {}
+
+function App() {
+  renderStyle({ accentColor: "^^^" })
+}

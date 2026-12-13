@@ -1,0 +1,87 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Demo"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "id"
+          },
+          "declarationKind": "val",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "isReadonly": true
+        },
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "count"
+          },
+          "declarationKind": "var",
+          "initializer": {
+            "kind": 0,
+            "value": 0
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "save"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "void"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "declarationKind": "fun",
+          "async": true
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator+"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "Demo"
+              },
+              "name": {
+                "kind": 8,
+                "name": "other"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "Demo"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "declarationKind": "fun",
+          "operator": "+"
+        }
+      ]
+    }
+  ]
+}

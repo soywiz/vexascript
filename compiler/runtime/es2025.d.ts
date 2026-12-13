@@ -999,6 +999,7 @@ interface TemplateStringsArray extends ReadonlyArray<string> {
  * this type may be augmented via interface merging.
  */
 interface ImportMeta {
+    url: string;
 }
 
 /**

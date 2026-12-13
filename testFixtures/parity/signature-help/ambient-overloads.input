@@ -1,0 +1,2 @@
+import { process } from "helpers"
+process("test", 16^^^)

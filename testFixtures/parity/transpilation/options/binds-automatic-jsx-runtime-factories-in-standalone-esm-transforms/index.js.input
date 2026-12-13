@@ -1,0 +1,2 @@
+exports.Fragment = "fragment";
+exports.h = (tag, props, ...children) => ({tag, props, children});

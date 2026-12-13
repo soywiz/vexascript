@@ -1,0 +1,67 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 24,
+          "expression": {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "canvas"
+              },
+              "property": {
+                "kind": 8,
+                "name": "getContext"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 12,
+                "value": "2d"
+              }
+            ]
+          }
+        },
+        "args": [
+          {
+            "kind": 28,
+            "parameters": [
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "it"
+                }
+              }
+            ],
+            "body": {
+              "kind": 20,
+              "operator": "=",
+              "left": {
+                "kind": 8,
+                "name": "fillStyle"
+              },
+              "right": {
+                "kind": 12,
+                "value": "#f4f8fc"
+              }
+            }
+          }
+        ],
+        "receiverBlockShorthand": true
+      }
+    }
+  ]
+}

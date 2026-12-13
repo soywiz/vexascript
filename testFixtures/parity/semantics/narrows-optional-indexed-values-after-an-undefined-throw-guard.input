@@ -1,0 +1,5 @@
+fun read(values: int[], index: int): int {
+  const value = values?.[index]
+  if (value === undefined) throw new Error("missing")
+  return value + 1i
+}

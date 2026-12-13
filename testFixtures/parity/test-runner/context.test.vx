@@ -1,0 +1,5 @@
+test("uses a context") { ctx ->
+    assert(ctx.name == "uses a context")
+    ctx.test("nested", () => { assert(true) })
+}
+test("filtered") { assert(false) }

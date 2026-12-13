@@ -1,0 +1,1 @@
+class Vec2(val x: number2, val y: number)

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'string | null | undefined' is not assignable to type 'string'",
+    "line": 2,
+    "column": 4
+  }
+]

@@ -1,0 +1,4 @@
+@WORK@/input.vx:3:1 - error MYL2021: Operator '++' cannot be applied to type 'Foo'
+3 f++
+  ~
+Compilation failed for @WORK@/input.vx

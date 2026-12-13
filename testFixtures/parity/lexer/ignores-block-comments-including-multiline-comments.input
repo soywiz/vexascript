@@ -1,0 +1,4 @@
+let a = /* inline */ 1
+/* multi
+line */
+let b = 2

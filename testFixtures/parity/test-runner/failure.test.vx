@@ -1,0 +1,1 @@
+test("failure", () => { assert(false, "expected true") })

@@ -1,0 +1,10 @@
+@WORK@/invalid.vx:7:46 - error MYL2004: Property 'missing' does not exist on type 'int'
+7 val wrong = mapValue(2i, { map: item => item.missing })
+                                               ~~~~~~~
+@WORK@/invalid.vx:7:26 - error MYL2008: Argument 2 of type '{ map: (item: int) => unknown }' is not assignable to parameter 'mapper' of type 'Mapper<int, U>'
+7 val wrong = mapValue(2i, { map: item => item.missing })
+                           ~
+@WORK@/invalid.vx:7:26 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ map: (item: int) => unknown }' but expected 'Mapper<int, U>'
+7 val wrong = mapValue(2i, { map: item => item.missing })
+                           ~
+Compilation failed for @WORK@/invalid.vx

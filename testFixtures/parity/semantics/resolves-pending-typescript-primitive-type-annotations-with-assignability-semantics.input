@@ -1,0 +1,8 @@
+declare function makeSymbol(): symbol
+declare function fail(): never
+let flexible: any = "Ada"
+let strict: int = flexible
+let opaque: unknown = 1
+let record: object = { a: 1 }
+let token: symbol = makeSymbol()
+let recovered: number = fail()

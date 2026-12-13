@@ -1,0 +1,4 @@
+@WORK@/negative-check.ts:5:32 - error MYL2000: Type assertion from 'Leaf' to 'Unrelated' may be unsafe because neither type is assignable to the other
+5   return (ancestor as Leaf) as Unrelated;
+                                 ~~~~~~~~~
+Compilation failed for @WORK@/negative.vx

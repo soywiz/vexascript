@@ -1,0 +1,2 @@
+import { PublicUserSchema } from "schema-lib"
+export { PublicUserSchema }

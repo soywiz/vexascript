@@ -1,0 +1,6 @@
+
+class Base(val value: number)
+class Child(value: number, val label: string) : Base(value)
+
+val child = Child(7, "ready")
+console.log(child.value, child.label)

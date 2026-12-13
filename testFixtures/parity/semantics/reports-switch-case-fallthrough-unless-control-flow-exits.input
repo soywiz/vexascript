@@ -1,0 +1,14 @@
+switch (value) {
+  case 1:
+    let one = value
+  case 2:
+    break
+  case 3:
+    if (value > 0) {
+      return
+    } else {
+      throw value
+    }
+  default:
+    let other = value
+}

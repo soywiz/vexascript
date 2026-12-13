@@ -1,0 +1,4 @@
+import { Application } from "pixi-like"
+
+val app = Application()
+app.renderer.resize(480, 320, 1)

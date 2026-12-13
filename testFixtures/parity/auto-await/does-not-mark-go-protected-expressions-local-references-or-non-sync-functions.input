@@ -1,0 +1,5 @@
+async fun fetchValue(): Promise<int> { return 1 }
+sync fun main(): void {
+  let stored = go fetchValue()
+  let alias = stored
+}

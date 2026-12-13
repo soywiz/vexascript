@@ -1,0 +1,10 @@
+[
+  "contextually-types-equivalent-callable-members-in-jsx-callback-prop-unions",
+  "reports-undefined-variable-inside-a-jsx-attribute-expression-container",
+  "reports-undefined-variable-inside-a-jsx-child-expression-container",
+  "treats-an-empty-jsx-attribute-expression-container-as-undefined",
+  "treats-double-brace-jsx-callback-props-as-zero-argument-lambdas",
+  "treats-jsx-children-as-satisfying-the-children-prop",
+  "uses-the-local-jsx-factory-return-type-for-jsx-expression-members",
+  "reports-all-component-prop-diagnostics-for-destructured-parameters"
+]

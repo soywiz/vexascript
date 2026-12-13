@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator+: (other: Point) => Point\n```"},"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}}}}
+{"id":3,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nfunction operator+: (other: Point) => Point\n```"},"range":{"end":{"character":13,"line":7},"start":{"character":12,"line":7}}}}
+{"id":5,"result":{"range":{"end":{"character":19,"line":1},"start":{"character":10,"line":1}},"uri":"file://@WORK@/extension.vx"}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator+: (other: Point) => Point\n```"},"range":{"end":{"character":16,"line":3},"start":{"character":15,"line":3}}}}
+{"id":7,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"}}
+{"id":8,"result":null}

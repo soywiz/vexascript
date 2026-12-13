@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:2:3 - error MYL2000: The 'await' keyword is only allowed inside async or sync functions or at the top level
+2   await Promise.resolve(1i)
+    ~~~~~
+@WORK@/invalid.vx:4:5 - error MYL2002: Type 'Promise<int>' is not assignable to type 'Promise<string>'
+4 val wrongResolution: Promise<string> = new Promise((resolve, reject) => {
+      ~~~~~~~~~~~~~~~
+@WORK@/invalid.vx:4:40 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'Promise<int>' but expected 'Promise<string>'
+4 val wrongResolution: Promise<string> = new Promise((resolve, reject) => {
+                                         ~~~
+@WORK@/invalid.vx:7:27 - error MYL2005: Expected at least 1 argument(s), but got 0
+7 val missingExecutor = new Promise()
+                            ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

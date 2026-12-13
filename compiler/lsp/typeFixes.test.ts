@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it, join, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import { createAnalysisSession } from "./analysisSession";
 import { collectDiagnosticsFromSession } from "./diagnostics";
@@ -50,14 +51,7 @@ describe("type quick fixes", () => {
   });
 
   it("adds a missing same-file field type from an assignment mismatch", async () => {
-    const source = `class Point {
-  y = 1
-}
-fun demo() {
-  const point = new Point()
-  point.y = "test"
-}
-`;
+    const source = await readParitySource("type-actions/assignment/hello.vx");
     const session = createAnalysisSession(source);
     const diagnostics = collectSameFileDiagnostics(source, session);
 
@@ -81,11 +75,7 @@ fun demo() {
   });
 
   it("changes an annotated class field type to match its initializer", async () => {
-    const source = `class Demo {
-  var decimal: int = 0.5
-  var text: int = "test"
-}
-`;
+    const source = await readParitySource("type-actions/initializer/hello.vx");
     const session = createAnalysisSession(source);
     const diagnostics = collectSameFileDiagnostics(source, session);
 
@@ -109,9 +99,7 @@ fun demo() {
   });
 
   it("ignores type mismatch diagnostics that are not assignable member writes", async () => {
-    const source = `fun takesInt(value: int) {}
-takesInt("test")
-`;
+    const source = await readParitySource("type-actions/argument/hello.vx");
     const session = createAnalysisSession(source);
     const diagnostics = collectSameFileDiagnostics(source, session);
 
@@ -128,14 +116,7 @@ takesInt("test")
   });
 
   it("deduplicates repeated diagnostics for the same member edit", async () => {
-    const source = `class Point {
-  y = 1
-}
-fun demo() {
-  const point = new Point()
-  point.y = "test"
-}
-`;
+    const source = await readParitySource("type-actions/assignment/hello.vx");
     const session = createAnalysisSession(source);
     const diagnostics = collectSameFileDiagnostics(source, session);
 
@@ -152,10 +133,7 @@ fun demo() {
   });
 
   it("adds ': any' for parameters missing an explicit type annotation", async () => {
-    const source = `fun demo(props) {
-  return props
-}
-`;
+    const source = await readParitySource("type-actions/parameter/hello.vx");
     const session = createAnalysisSession(source);
     const diagnostics = collectSameFileDiagnostics(source, session);
 
@@ -179,14 +157,7 @@ fun demo() {
   });
 
   it("ignores computed member writes and unknown-source mismatches", async () => {
-    const computedSource = `class Point {
-  y = 1
-}
-fun demo() {
-  const point = new Point()
-  point["y"] = "test"
-}
-`;
+    const computedSource = await readParitySource("type-actions/computed/hello.vx");
     const computedSession = createAnalysisSession(computedSource);
     const computedActions = await createTypeFixCodeActions({
       uri: "file:///tmp/main.vx",
@@ -203,14 +174,7 @@ fun demo() {
       sourceRoots: ["/tmp"]
     });
 
-    const unknownSource = `class Point {
-  y = 1
-}
-fun demo() {
-  const point = new Point()
-  point.y = mystery
-}
-`;
+    const unknownSource = await readParitySource("type-actions/unknown/hello.vx");
     const unknownSession = createAnalysisSession(unknownSource);
     const unknownActions = await createTypeFixCodeActions({
       uri: "file:///tmp/main.vx",
@@ -236,14 +200,8 @@ fun demo() {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = `class Point(val y: int)
-`;
-    const helloSource = `import { Point } from "./world"
-fun demo() {
-  const point = new Point(1)
-  point.y = "test"
-}
-`;
+    const worldSource = await readParitySource("type-actions/imported/world.vx");
+    const helloSource = await readParitySource("type-actions/imported/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -282,18 +240,8 @@ fun demo() {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = `class Base<T> {
-  value: T
-}
-class Child extends Base<int> {
-}
-`;
-    const helloSource = `import { Child } from "./world"
-fun demo() {
-  const child = new Child()
-  child.value = "test"
-}
-`;
+    const worldSource = await readParitySource("type-actions/inherited/world.vx");
+    const helloSource = await readParitySource("type-actions/inherited/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");

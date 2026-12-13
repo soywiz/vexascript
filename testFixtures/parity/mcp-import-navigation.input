@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":"vexa_definition","arguments":{"file":"mcp-main.vx","line":0,"character":37}}}
+{"jsonrpc":"2.0","method":"tools/call","id":2,"params":{"name":"vexa_definition","arguments":{"file":"mcp-main.vx","line":0,"character":10}}}
+{"jsonrpc":"2.0","method":"tools/call","id":3,"params":{"name":"vexa_definition","arguments":{"file":"mcp-main.vx","line":0,"character":20}}}
+{"jsonrpc":"2.0","method":"tools/call","id":4,"params":{"name":"vexa_definition","arguments":{"file":"mcp-main.vx","line":2,"character":13}}}
+{"jsonrpc":"2.0","method":"tools/call","id":5,"params":{"name":"vexa_definition","arguments":{"file":"mcp-main.vx","line":1,"character":8}}}
+{"jsonrpc":"2.0","method":"tools/call","id":6,"params":{"name":"vexa_definition","arguments":{"file":"mcp-main.vx","line":2,"character":23}}}

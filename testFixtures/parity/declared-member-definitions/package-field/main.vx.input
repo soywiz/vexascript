@@ -1,0 +1,4 @@
+import { Box } from "demo-pkg"
+fun read(box: Box): string {
+  return box.v^^^alue
+}

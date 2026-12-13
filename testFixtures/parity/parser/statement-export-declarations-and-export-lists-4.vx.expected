@@ -1,0 +1,17 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "namespaceExport": {
+        "kind": 8,
+        "name": "widgets"
+      },
+      "from": {
+        "kind": 12,
+        "value": "./all"
+      },
+      "exportAll": true
+    }
+  ]
+}

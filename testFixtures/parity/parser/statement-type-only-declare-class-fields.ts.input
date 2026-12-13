@@ -1,0 +1,1 @@
+class Identifier { declare kind: "Identifier" }

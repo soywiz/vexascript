@@ -1,0 +1,22 @@
+@WORK@/invalid.vx:7:13 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'a' of type 'int'
+7 service.sum("wrong")
+              ~~~~~~~
+@WORK@/invalid.vx:7:13 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'int'
+7 service.sum("wrong")
+              ~~~~~~~
+@WORK@/invalid.vx:8:9 - error MYL2004: Property 'unknown' does not exist on type '{ sum: (a: int) => int }'
+8 service.unknown
+          ~~~~~~~
+@WORK@/invalid.vx:9:7 - error MYL2004: Property 'toUpperCase' does not exist on type 'int'
+9 value.toUpperCase()
+        ~~~~~~~~~~~
+@WORK@/invalid.vx:10:1 - error MYL2000: Type 'int' is not callable
+10 value()
+   ~~~~~
+@WORK@/invalid.vx:11:5 - error MYL2000: Type 'int' is not constructable
+11 new value()
+       ~~~~~
+@WORK@/invalid.vx:12:17 - error MYL2000: Spread types may only be created from object types; got 'int'
+12 val invalid = { ...value }
+                   ~~~
+Compilation failed for @WORK@/invalid.vx

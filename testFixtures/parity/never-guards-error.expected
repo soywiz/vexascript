@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:7:15 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+7   return token.value
+                ~
+Compilation failed for @WORK@/invalid.vx

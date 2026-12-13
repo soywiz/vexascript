@@ -1,0 +1,80 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Direction"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "-1 | 1"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "before"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Direction"
+      },
+      "initializer": {
+        "kind": 34,
+        "operator": "-",
+        "argument": {
+          "kind": 0,
+          "value": 1
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "after"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Direction"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "before"
+          },
+          {
+            "kind": 8,
+            "name": "after"
+          }
+        ]
+      }
+    }
+  ]
+}

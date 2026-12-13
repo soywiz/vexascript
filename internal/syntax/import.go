@@ -1,0 +1,152 @@
+package syntax
+
+import "github.com/soywiz/vexascript/internal/lexer"
+
+type ImportBinding struct {
+	Base
+	Imported *Identifier `json:"imported"`
+	Local    *Identifier `json:"local,omitempty"`
+	TypeOnly bool        `json:"typeOnly,omitempty"`
+}
+
+func (b *ImportBinding) BoundName() *Identifier {
+	if b.Local != nil {
+		return b.Local
+	}
+	return b.Imported
+}
+
+type Import struct {
+	Base
+	Specifiers      []*ImportBinding `json:"specifiers"`
+	From            *Literal         `json:"from"`
+	DefaultImport   *Identifier      `json:"defaultImport,omitempty"`
+	NamespaceImport *Identifier      `json:"namespaceImport,omitempty"`
+	TypeOnly        bool             `json:"typeOnly,omitempty"`
+	SideEffectOnly  bool             `json:"sideEffectOnly,omitempty"`
+}
+
+func (i *Import) BindingIdentifiers() []*Identifier {
+	names := make([]*Identifier, 0, len(i.Specifiers)+2)
+	if i.DefaultImport != nil {
+		names = append(names, i.DefaultImport)
+	}
+	if i.NamespaceImport != nil {
+		names = append(names, i.NamespaceImport)
+	}
+	for _, specifier := range i.Specifiers {
+		names = append(names, specifier.BoundName())
+	}
+	return names
+}
+
+func (i *Import) Path() string {
+	return i.From.Value.(lexer.Text).String()
+}
+
+func (m *Member) ImportMetadata() bool {
+	object, identifier := m.Object.(*Identifier)
+	property, named := m.Property.(*Identifier)
+	return !m.Computed && identifier && object.Name == "import" && named && property.Name == "meta"
+}
+
+func (c *Call) DynamicImport() bool {
+	callee, ok := c.Callee.(*Identifier)
+	return ok && callee.Name == "import"
+}
+
+func (c *Call) StaticImportPath() (string, bool) {
+	if !c.DynamicImport() || len(c.Args) != 1 {
+		return "", false
+	}
+	literal, ok := c.Args[0].(*Literal)
+	if !ok || literal.Kind != StringLiteral {
+		return "", false
+	}
+	return literal.Value.(lexer.Text).String(), true
+}
+
+func (i *Import) Runtime() bool {
+	if i.TypeOnly {
+		return false
+	}
+	if i.SideEffectOnly || i.DefaultImport != nil || i.NamespaceImport != nil {
+		return true
+	}
+	for _, specifier := range i.Specifiers {
+		if !specifier.TypeOnly {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *parser) importStatement() *Import {
+	start := p.position()
+	p.expect("import")
+	node := &Import{Specifiers: make([]*ImportBinding, 0)}
+	if p.peek().Kind == lexer.String {
+		node.SideEffectOnly = true
+	} else {
+		node.TypeOnly = p.is("type") && !p.tokenAfterIs("from")
+		if node.TypeOnly {
+			p.advance()
+		}
+		switch {
+		case p.is("{") || p.is("*"):
+			p.importClause(node)
+		default:
+			node.DefaultImport = p.identifier()
+			if p.take(",") {
+				p.importClause(node)
+			}
+		}
+		p.expect("from")
+	}
+	node.From = p.moduleSpecifier()
+	node.Base = p.location(ImportStatement, start)
+	p.endStatement()
+	return node
+}
+
+func (p *parser) moduleSpecifier() *Literal {
+	if p.peek().Kind != lexer.String {
+		p.fail("Expected module specifier")
+	}
+	token := p.advance()
+	return &Literal{Base: Base{Kind: StringLiteral, Range: token.Range}, Value: token.Value}
+}
+
+func (p *parser) tokenAfterIs(value string) bool {
+	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	return (next.Kind == lexer.Identifier || next.Kind == lexer.Symbol) && next.Value.String() == value
+}
+
+func (p *parser) importClause(node *Import) {
+	if p.take("*") {
+		p.expect("as")
+		node.NamespaceImport = p.identifier()
+		return
+	}
+	p.expect("{")
+	for !p.take("}") {
+		start := p.position()
+		typeOnly := false
+		if p.is("type") {
+			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+			if next.Kind == lexer.Identifier && next.Value.String() != "as" {
+				typeOnly = p.take("type")
+			}
+		}
+		imported, _ := p.overloadedName(p.identifier())
+		var local *Identifier
+		if p.take("as") || p.take("::") {
+			local = p.identifier()
+		}
+		node.Specifiers = append(node.Specifiers, &ImportBinding{p.location(ImportSpecifier, start), imported, local, typeOnly})
+		if !p.take(",") {
+			p.expect("}")
+			break
+		}
+	}
+}

@@ -1,0 +1,8 @@
+class Box { value(): number { return 1 } }
+sync fun fetchBox(): Box { return Box() }
+sync fun fetchValue(): number { return 1 }
+declare function use(v: number): void
+sync fun main(): void {
+  let v = fetchBox().value()
+  fetchValue().then(use)
+}

@@ -1,0 +1,1 @@
+test("typed assertion") { assert("no") }

@@ -1,0 +1,176 @@
+package lexer
+
+import "slices"
+
+func jsxNamePart(c int) bool { return identifierPart(c) || c == '-' }
+
+func (l *lexer) punctuation() {
+	start := l.pos
+	l.read()
+	l.push(l.fragment(start, Symbol, l.span(start)))
+}
+
+func (l *lexer) jsxName() string {
+	start := l.pos
+	l.readWhile(jsxNamePart)
+	value := l.span(start)
+	l.push(l.fragment(start, Identifier, value))
+	return value.String()
+}
+
+func (l *lexer) jsxTag() string {
+	tag := l.jsxName()
+	for l.peek() == '.' {
+		l.punctuation()
+		tag += "." + l.jsxName()
+	}
+	return tag
+}
+
+func (l *lexer) jsxExpectEnd(message string) {
+	if l.peek() != '>' {
+		l.fail(l.pos, message)
+	}
+	l.punctuation()
+}
+
+func (l *lexer) jsxElement() {
+	l.punctuation() // <
+	tag := ""
+	if l.peek() != '>' {
+		tag = l.jsxTag()
+		l.jsxAttributes()
+	}
+	if l.peek() == '/' {
+		l.punctuation()
+		l.jsxExpectEnd("Expected '>' to close self-closing JSX element")
+		return
+	}
+	l.jsxExpectEnd("Expected '>' in JSX opening tag")
+	l.openTags = append(l.openTags, tag)
+	l.jsxChildren()
+	l.openTags = l.openTags[:len(l.openTags)-1]
+}
+
+func (l *lexer) jsxAttributes() {
+	for {
+		l.readWhile(whitespace)
+		switch l.peek() {
+		case eof:
+			l.fail(l.pos, "Unterminated JSX opening tag")
+		case '>', '/':
+			return
+		case '{':
+			l.jsxExpression()
+			continue
+		}
+		if !identifierStart(l.peek()) {
+			l.fail(l.pos, "Unexpected character in JSX opening tag")
+		}
+		l.jsxName()
+		l.readWhile(whitespace)
+		if l.peek() != '=' {
+			continue
+		}
+		l.punctuation()
+		l.readWhile(whitespace)
+		switch l.peek() {
+		case '"', '\'':
+			l.push(l.quoted(l.pos, String))
+		case '{':
+			l.jsxExpression()
+		default:
+			l.fail(l.pos, "Expected JSX attribute value")
+		}
+	}
+}
+
+func (l *lexer) jsxExpression() {
+	start := l.pos
+	l.punctuation() // {
+	depth, first := 1, true
+	for l.peek() != eof {
+		if l.skipTrivia(false) {
+			continue
+		}
+		switch {
+		case l.peek() == '{':
+			l.punctuation()
+			depth++
+		case l.peek() == '}':
+			l.punctuation()
+			depth--
+			if depth == 0 {
+				return
+			}
+			continue
+		case first && l.peek() == '/' && identifierStart(l.next()):
+			// JSX block closing markers such as {/if} use a punctuation slash.
+			l.punctuation()
+		default:
+			l.readCodeToken()
+		}
+		first = false
+	}
+	l.fail(start, "Unterminated JSX expression container")
+}
+
+func (l *lexer) peekClosingTag() (string, bool) {
+	index := l.pos.Offset + 2
+	for whitespace(l.at(index)) {
+		index++
+	}
+	if l.at(index) == '>' {
+		return "", true
+	}
+
+	start := index
+	for identifierStart(l.at(index)) {
+		for jsxNamePart(l.at(index)) {
+			index++
+		}
+		if l.at(index) != '.' {
+			end := index
+			for whitespace(l.at(index)) {
+				index++
+			}
+			return l.source[start:end].String(), l.at(index) == '>'
+		}
+		index++
+	}
+	return "", false
+}
+
+func (l *lexer) jsxChildren() {
+	for {
+		start := l.pos
+		l.readWhile(func(c int) bool { return c != '<' && c != '{' && c != eof })
+		if l.pos != start {
+			l.push(l.fragment(start, JSXText, l.span(start)))
+		}
+		switch {
+		case l.peek() == eof:
+			l.fail(start, "Unterminated JSX element")
+		case l.peek() == '{':
+			l.jsxExpression()
+		case l.next() == '/':
+			tag, ok := l.peekClosingTag()
+			last := len(l.openTags) - 1
+			if ok && tag != l.openTags[last] && slices.Contains(l.openTags[:last], tag) {
+				// Leave an ancestor's closing tag for that element to consume.
+				return
+			}
+			l.punctuation() // <
+			l.punctuation() // /
+			l.readWhile(whitespace)
+			if l.peek() != '>' {
+				l.jsxTag()
+				l.readWhile(whitespace)
+			}
+			l.jsxExpectEnd("Expected '>' to close JSX closing tag")
+			return
+		default:
+			l.jsxElement()
+		}
+	}
+}

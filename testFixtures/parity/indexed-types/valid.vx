@@ -1,0 +1,12 @@
+interface Person {
+  name: string
+  age: int
+}
+type Values<T> = T[keyof T]
+type ByName<T> = T extends infer U extends string ? U : never
+type Pair = readonly [string, int]
+val name: Values<Person> = "Ada"
+val age: Values<Person> = 36i
+val item: Pair[number] = 37i
+val label: ByName<"name" | int> = "name"
+console.log(name, age, item, label)

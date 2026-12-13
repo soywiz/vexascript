@@ -1,0 +1,3 @@
+import { double } from "../support/math.vx"
+class Vector3(val x: number, val y: number, val z: number)
+fun sum(value: Vector3): number => double(value.x + value.y + value.z)

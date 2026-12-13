@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Operator '[]' must declare at least one parameter",
+    "line": 1,
+    "column": 2
+  },
+  {
+    "message": "Operator '[]=' must declare at least two parameters",
+    "line": 2,
+    "column": 2
+  }
+]

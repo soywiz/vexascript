@@ -1,0 +1,6 @@
+fun add(left: int, right: int): int {
+  return left + right
+}
+fun demo() {
+  return add(1, 2)
+}

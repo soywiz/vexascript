@@ -1,0 +1,14 @@
+type Count = int
+export type Box<T> = { value: T }
+interface Base {
+  value: int
+}
+interface Counter extends Base {
+  label?: string
+  render(value: Count): string
+}
+fun identity<T>(value: T) => value
+const count: Count = 2i
+const get = async () => identity<Box<Box<Count>>>({ value: { value: count } })
+const result = await get()
+console.log(result.value.value)

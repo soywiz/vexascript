@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it, join, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import { createAnalysisSession } from "./analysisSession";
 import { resolveReferencesAcrossFiles } from "./crossFileReferences";
@@ -9,9 +10,9 @@ describe("crossFileReferences", () => {
     const fileB = join(root, "b.vx");
     const fileC = join(root, "c.vx");
 
-    const sourceA = "class Point\n";
-    const sourceB = "import { Point } from \"./a\"\nfun first() {\n  return new Point()\n}\n";
-    const sourceC = "import { Point } from \"./a\"\nfun second() {\n  return new Point()\n}\n";
+    const sourceA = await readParitySource("navigation-corpus/projects/class-references/a.vx");
+    const sourceB = await readParitySource("navigation-corpus/projects/class-references/b.vx");
+    const sourceC = await readParitySource("navigation-corpus/projects/class-references/c.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -60,8 +61,8 @@ describe("crossFileReferences", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = "class MyPoint(const x: number, const y: number) { }\n";
-    const sourceB = "import { MyPoint } from \"./world\"\nfun demo() {\n  const point = new MyPoint()\n  point.x\n  point.x\n  point.y\n}\n";
+    const sourceA = await readParitySource("navigation-corpus/projects/member-references/world.vx");
+    const sourceB = await readParitySource("navigation-corpus/projects/member-references/hello.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");

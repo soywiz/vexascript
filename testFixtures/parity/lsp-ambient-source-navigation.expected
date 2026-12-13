@@ -1,0 +1,11 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":{"uri":"file://@WORK@/global/node_modules/%40types/node/index.d.ts","range":{"start":{"line":4,"character":12},"end":{"line":4,"character":19}}}}
+{"id":3,"result":{"uri":"file://@WORK@/global/node_modules/%40types/node/index.d.ts","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":5}}}}
+{"id":4,"result":{"uri":"file://@WORK@/duplicate-global/node_modules/%40types/node/globals.d.ts","range":{"start":{"line":0,"character":12},"end":{"line":0,"character":19}}}}
+{"id":5,"result":{"uri":"file://@WORK@/duplicate-global/node_modules/%40types/node/console.d.ts","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":5}}}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nfunction readFile: (path: string) => Promise<string>\n```\n\nReads the entire contents of a file."},"range":{"start":{"line":1,"character":6},"end":{"line":1,"character":14}}}}
+{"id":7,"result":null}
+{"id":8,"result":null}
+{"id":10,"result":{"uri":"file://@WORK@/react/node_modules/%40types/react/index.d.ts","range":{"start":{"line":2,"character":18},"end":{"line":2,"character":23}}}}
+{"id":11,"result":{"uri":"file://@WORK@/react/node_modules/%40types/react/index.d.ts","range":{"start":{"line":3,"character":11},"end":{"line":3,"character":19}}}}
+{"id":9,"result":null}

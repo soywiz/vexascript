@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Enum member 'B' must have an initializer because the previous member is not a numeric constant",
+    "line": 2,
+    "column": 2
+  }
+]

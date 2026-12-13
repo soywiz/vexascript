@@ -1,0 +1,13 @@
+interface MaybeRunner {
+  run(): MaybeRunner
+}
+let maybe: MaybeRunner | undefined
+let bad = maybe.run().run()
+let ok1 = maybe?.run()
+let ok2 = maybe!.run()
+fun read(value: unknown): void { value.missing }
+class Point(val x: number)
+fun position(point: Point): void {
+  point.x
+  point.unknownMember
+}

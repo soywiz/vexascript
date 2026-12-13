@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:9:12 - error MYL2002: Type '(value: string) => int' is not assignable to type '(value: number) => int'
+9 callback = incompatible
+             ~~~~~~~~~~~~
+@WORK@/invalid.vx:10:5 - error MYL2002: Type '(value: string) => int' is not assignable to type '(value: int) => int'
+10 val wrong: (value: int) => int = incompatible
+       ~~~~~
+@WORK@/invalid.vx:11:15 - error MYL2005: Expected at least 1 argument(s), but got 0
+11 val missing = callback()
+                 ~~~~~~~~
+@WORK@/invalid.vx:12:20 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'
+12 val bad = callback("error")
+                      ~~~~~~~
+@WORK@/invalid.vx:12:20 - error MYL2000: Nested type mismatch: expression 'error' is 'string' but expected 'number'
+12 val bad = callback("error")
+                      ~~~~~~~
+@WORK@/invalid.vx:15:5 - error MYL2002: Type 'int?' is not assignable to type 'int'
+15 val required: int = optional
+       ~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

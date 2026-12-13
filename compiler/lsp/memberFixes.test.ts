@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import { walkAst } from "compiler/ast/traversal";
@@ -68,14 +69,8 @@ describe("member quick fixes", () => {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = `class MyPoint(const x: number, const y: number) { }
-`;
-    const helloSource = `import { MyPoint } from "./world"
-fun demo() {
-  const point = new MyPoint()
-  point.xx
-}
-`;
+    const worldSource = await readParitySource("member-actions/imported/world.vx");
+    const helloSource = await readParitySource("member-actions/imported/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");
@@ -99,12 +94,7 @@ fun demo() {
   it("creates missing member in local class declaration", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-member-fix-"));
     const file = join(root, "demo.vx");
-    const source = `class MyPoint { }
-fun demo() {
-  const point = new MyPoint()
-  point.zz
-}
-`;
+    const source = await readParitySource("member-actions/local/hello.vx");
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -125,12 +115,7 @@ fun demo() {
   it("infers missing member type from assignment usage", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-member-fix-"));
     const file = join(root, "demo.vx");
-    const source = `class MyPoint { }
-fun demo() {
-  const point = new MyPoint()
-  point.zz = 42i
-}
-`;
+    const source = await readParitySource("member-actions/assignment/hello.vx");
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -154,15 +139,8 @@ fun demo() {
     const worldFile = join(root, "world.vx");
     const helloFile = join(root, "hello.vx");
 
-    const worldSource = `class Map<K, V> {
-}
-`;
-    const helloSource = `import { Map } from "./world"
-fun demo() {
-  const map = new Map<string, int>()
-  map.extra = 1
-}
-`;
+    const worldSource = await readParitySource("member-actions/generic/world.vx");
+    const helloSource = await readParitySource("member-actions/generic/hello.vx");
 
     await writeFile(worldFile, worldSource, "utf8");
     await writeFile(helloFile, helloSource, "utf8");

@@ -1,0 +1,9 @@
+fun choose<T extends string>(value: T): T => value
+choose<int>(1i)
+choose(1i)
+choose("ok")
+class Box<T extends string>(val value: T)
+var box: Box<number>
+new Box<number>(1)
+Box(1)
+Box("ok")

@@ -1,0 +1,88 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "patterns.vx";
+  const __dirname = ".";
+  function inspect(value) {
+  if (Array.isArray(value) && value.length === 2 && (($_pattern) => Object.is($_pattern, "ok"))(value[0])) return "hole"; else if (Array.isArray(value) && value.length >= 2 && (($_pattern) => Object.is($_pattern, "start"))(value[0]) && (($_pattern) => Object.is($_pattern, "end"))(value[value.length - 1])) return "rest"; else if (value !== null && value !== undefined && (typeof value === "object" || typeof value === "function") && "kind" in value && (($_pattern) => Object.is($_pattern, "sample"))(value["kind"]) && "count" in value && (($_pattern) => typeof $_pattern === "number")(value["count"])) {
+  const n = value.count;
+  return "count:" + n + "";
+  } else if (value !== null && value !== undefined && (typeof value === "object" || typeof value === "function") && "quoted" in value && (($_pattern) => Object.is($_pattern, true))(value["quoted"]) && "shorthand" in value) return "object"; else if ((value > 1) && (value < 5)) return "range"; else if ((typeof value === "string") || (typeof value === "boolean")) return "scalar"; else return "default";
+  }
+  const regex = (($_pattern) => typeof $_pattern === "string" && /^he/i.test($_pattern))("hello");
+  const test = (($_pattern) => typeof $_pattern === "number")(3);
+  console.log(inspect(["ok", 1]), inspect(["start", 0, "end"]));
+  function value() {
+  return 2;
+  }
+  const byCall = ((__vexa_match_subject) => {
+  if (Object.is(__vexa_match_subject, 1)) return "one"; else if (Object.is(__vexa_match_subject, 2)) return "two"; else return "other";
+  })(value());
+  const byNumber = ((__vexa_match_subject) => {
+  if (Object.is(__vexa_match_subject, 3)) return "three"; else return "other";
+  })(3);
+  console.log(byCall, byNumber);
+  exports.inspect = inspect;
+  exports.regex = regex;
+  exports.test = test;
+  exports.value = value;
+  exports.byCall = byCall;
+  exports.byNumber = byNumber;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_inspect = __vexaEntry["inspect"];
+const __vexa_export_regex = __vexaEntry["regex"];
+const __vexa_export_test = __vexaEntry["test"];
+const __vexa_export_value = __vexaEntry["value"];
+const __vexa_export_byCall = __vexaEntry["byCall"];
+const __vexa_export_byNumber = __vexaEntry["byNumber"];
+export { __vexa_export_inspect as inspect, __vexa_export_regex as regex, __vexa_export_test as test, __vexa_export_value as value, __vexa_export_byCall as byCall, __vexa_export_byNumber as byNumber };

@@ -1,0 +1,2 @@
+import { Vector3 as Point, sum } from "../runtime/geometry.vx"
+console.log(sum(Point(1, 2, 3)))

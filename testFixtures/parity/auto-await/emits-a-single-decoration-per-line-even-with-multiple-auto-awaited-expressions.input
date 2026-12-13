@@ -1,0 +1,5 @@
+declare function use(a: int, b: int): void
+async fun fetchValue(): Promise<int> { return 1 }
+sync fun main(): void {
+  use(fetchValue(), fetchValue())
+}

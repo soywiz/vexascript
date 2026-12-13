@@ -1,0 +1,5 @@
+declare function testSync(name: string, callback: (value: number) => number): void
+declare function testAsync(name: string, callback: (value: number) => Promise<number>): void
+sync fun fetchValue(): number { return 1 }
+testSync("sync", sync { fetchValue() })
+testAsync("async", async { fetchValue() })

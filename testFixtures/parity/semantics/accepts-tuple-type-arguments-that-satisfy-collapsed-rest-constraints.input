@@ -1,0 +1,4 @@
+type NonEmptyStrings<T extends readonly [string, ...string[]]> = T
+type Pair = NonEmptyStrings<[string, string]>
+type Element<T extends readonly [string, ...string[]]> = T[number]
+const value: Element<Pair> = "ok"

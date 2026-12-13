@@ -1,0 +1,10 @@
+type StringCodes = Record<string, number>
+val empty: StringCodes = {}
+val named: StringCodes = {alpha: 1, beta: 2}
+val anonymous = {gamma: 3}
+val fromBinding: StringCodes = anonymous
+fun count(codes: Record<string, number>): number => 2
+console.log(count({delta: 4}), count(named), fromBinding.gamma)
+val selected = true
+val cloned: StringCodes = selected ? {...named} : {}
+console.log(cloned.alpha)

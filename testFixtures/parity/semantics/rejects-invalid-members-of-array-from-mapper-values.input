@@ -1,0 +1,1 @@
+const values = Array.from([1i, "two"], (value) => value.toFixed())

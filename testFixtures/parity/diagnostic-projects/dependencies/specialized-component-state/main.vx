@@ -1,0 +1,13 @@
+import { Component } from "preact-like"
+
+class Clock extends Component {
+  override var state = { time: Date.now() }
+
+  fun componentDidMount() {
+    this.setState({ time: Date.now() })
+  }
+
+  override fun render() {
+    return null
+  }
+}

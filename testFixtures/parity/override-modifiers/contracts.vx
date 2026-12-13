@@ -1,0 +1,9 @@
+class Parent {
+  fun describe(): string => "parent"
+}
+interface Labeled {
+  val label: string
+}
+interface Readable extends Labeled {
+  fun read(value: number): number
+}

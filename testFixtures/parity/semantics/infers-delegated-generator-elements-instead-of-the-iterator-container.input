@@ -1,0 +1,8 @@
+sync fun * mixedValues() {
+  yield "test"
+  yield 2i
+}
+sync fun * values() {
+  yield* mixedValues()
+}
+val result: AsyncGenerator<string | int> = values()

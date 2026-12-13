@@ -1,0 +1,6 @@
+switch (value) {
+  case 1:
+    value + 1
+  default:
+    break
+}

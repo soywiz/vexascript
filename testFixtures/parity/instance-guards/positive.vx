@@ -1,0 +1,21 @@
+class Animal { val name: string = "animal" }
+class Dog extends Animal { val voice: string = "woof" }
+class Cat extends Animal { val sound: string = "meow" }
+fun sayDog(value: Dog): void { console.log(value.voice) }
+fun sayCat(value: Cat): void { console.log(value.sound) }
+fun run(value: Animal): void {
+  if (value instanceof Dog) sayDog(value)
+  if (value is Cat) sayCat(value)
+  if (!(value instanceof Dog)) return
+  sayDog(value)
+}
+fun runUnion(value: Dog | Cat): void {
+  if (value instanceof Dog && value.voice) sayDog(value)
+  else if (!(value instanceof Dog)) sayCat(value)
+  if (value instanceof Dog) return
+  sayCat(value)
+}
+run(new Dog())
+run(new Cat())
+runUnion(new Dog())
+runUnion(new Cat())

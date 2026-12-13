@@ -1,0 +1,6 @@
+fun maybeUnknown()
+
+fun demo() {
+  const root: unknown = maybeUnknown()
+  root.id
+}

@@ -1,0 +1,5 @@
+import { Element, addTo } from "./extensions"
+class Object3D(val visible: boolean)
+fun Object3D.addTo(other: Object3D): void {}
+Element("main").addTo(Element("body"))
+Object3D(true).addTo(Object3D(false))

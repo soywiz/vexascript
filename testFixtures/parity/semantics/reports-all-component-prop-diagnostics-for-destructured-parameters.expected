@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Argument of type 'number' is not assignable to parameter 'name' of type 'string'",
+    "line": 4,
+    "column": 25
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'string'",
+    "line": 4,
+    "column": 25
+  },
+  {
+    "message": "No parameter named 'demo'",
+    "line": 4,
+    "column": 28
+  },
+  {
+    "message": "Parameter 'name' specified more than once",
+    "line": 4,
+    "column": 40
+  },
+  {
+    "message": "Missing required argument for parameter 'lol'",
+    "line": 4,
+    "column": 14
+  }
+]

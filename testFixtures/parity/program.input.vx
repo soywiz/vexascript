@@ -1,0 +1,6 @@
+const answer: int = 42i;
+/// Squares the value.
+func square(value: int): int {
+  return value * value;
+}
+console.log(square(answer))

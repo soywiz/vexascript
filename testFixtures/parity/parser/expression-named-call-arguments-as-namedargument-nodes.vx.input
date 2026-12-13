@@ -1,0 +1,1 @@
+val example = fetch(url: "https://hello.world")

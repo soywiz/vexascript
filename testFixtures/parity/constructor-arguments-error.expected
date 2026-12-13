@@ -1,0 +1,28 @@
+@WORK@/negative.vx:2:28 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'x' of type 'int'
+2 const explicit = new Point(1)
+                             ~
+@WORK@/negative.vx:2:28 - error MYL2000: Nested type mismatch: expression '1' is 'number' but expected 'int'
+2 const explicit = new Point(1)
+                             ~
+@WORK@/negative.vx:3:24 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'x' of type 'int'
+3 const implicit = Point(2)
+                         ~
+@WORK@/negative.vx:3:24 - error MYL2000: Nested type mismatch: expression '2' is 'number' but expected 'int'
+3 const implicit = Point(2)
+                         ~
+@WORK@/negative.vx:4:17 - error MYL2005: Expected at least 1 argument(s), but got 0
+4 const missing = Point()
+                  ~~~~~
+@WORK@/negative.vx:5:21 - error MYL2006: Expected at most 2 argument(s), but got 3
+5 const tooMany = new Point(1i, "named", false)
+                      ~~~~~
+@WORK@/negative.vx:5:40 - error MYL2007: Unexpected argument 3; function expects at most 2 argument(s)
+5 const tooMany = new Point(1i, "named", false)
+                                         ~~~~~
+@WORK@/negative.vx:9:23 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'count' of type 'int'
+9 const line = new Line("line")
+                        ~~~~~~
+@WORK@/negative.vx:9:23 - error MYL2000: Nested type mismatch: expression 'line' is 'string' but expected 'int'
+9 const line = new Line("line")
+                        ~~~~~~
+Compilation failed for @WORK@/negative.vx

@@ -1,0 +1,4 @@
+class View(var x: number)
+fun Property<number>.operator[](src: number, dst: number): string => "tween"
+val view = View(1)
+val result = view::x[0, 100]

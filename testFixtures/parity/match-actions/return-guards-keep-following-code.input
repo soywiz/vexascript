@@ -1,0 +1,5 @@
+fun handle(): void {
+  if (ready) return
+  if (failed^^^) return
+  finish()
+}

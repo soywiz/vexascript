@@ -1,0 +1,9 @@
+class Base(val name: string)
+fun unwrap(value?: Base): void {}
+val input: Base | string = "wrong" as Base | string
+unwrap(input)
+fun numberArg(value?: number): void {}
+fun unionArg(value?: int | string): void {}
+numberArg("bad")
+numberArg(null)
+unionArg(false)

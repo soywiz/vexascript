@@ -1,0 +1,4 @@
+@WORK@/unknown.vx:2:5 - error MYL2003: Unknown type 'View2'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 var View2.point: Vec2 {
+      ~~~~~
+Compilation failed for @WORK@/unknown.vx

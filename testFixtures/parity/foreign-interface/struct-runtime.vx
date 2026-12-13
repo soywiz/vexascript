@@ -1,0 +1,24 @@
+import "./adapter.mjs"
+
+@FFIStruct(8i)
+@FFIAlign(4i)
+class Pair(@FFIOffset(0i) @FFISize(2i) var x: int = 7i, @FFIOffset(4i) var y: int = 9i)
+
+@FFIStruct(8i)
+@FFIAlign(4i)
+class Overlay {
+  @FFIOffset(0i) var! type: int
+  @FFIOffset(0i) @FFISize(2i) var! code: int
+  @FFIOffset(4i) var! value: int
+}
+
+@FFILibrary("native.so")
+declare class Native {
+  static readPair(pair: Pair): int
+}
+
+const pair = Pair()
+const event = Overlay()
+event.type = 5i
+event.value = 11i
+console.log(pair.x, pair.y, event.code, event.value, Native.readPair(pair))

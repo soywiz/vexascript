@@ -1,0 +1,7 @@
+[
+  {"type":0,"value":"val","index":0,"range":{"start":{"offset":20,"line":1,"column":0},"end":{"offset":23,"line":1,"column":3}},"leadingComments":[{"kind":0,"value":"#!/usr/bin/env vexa","range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":19,"line":0,"column":19}}}]},
+  {"type":0,"value":"answer","index":1,"range":{"start":{"offset":24,"line":1,"column":4},"end":{"offset":30,"line":1,"column":10}}},
+  {"type":5,"value":"=","index":2,"range":{"start":{"offset":31,"line":1,"column":11},"end":{"offset":32,"line":1,"column":12}}},
+  {"type":1,"value":"42","index":3,"range":{"start":{"offset":33,"line":1,"column":13},"end":{"offset":35,"line":1,"column":15}}},
+  {"type":7,"value":"<eof>","index":4,"range":{"start":{"offset":35,"line":1,"column":15},"end":{"offset":35,"line":1,"column":15}}}
+]

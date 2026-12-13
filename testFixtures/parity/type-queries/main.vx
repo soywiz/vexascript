@@ -1,0 +1,8 @@
+const schema: { io: { input: string, output: number } } = { io: { input: "first", output: 1 } }
+type Input<T> = T extends { io: { input: any } } ? T["io"]["input"] : boolean
+const input: Input<typeof schema> = "accepted"
+const fallback: Input<number> = true
+const output: typeof schema.io.output = 7
+type Pair = [first: string, second: number]
+const second: Pair[1] = 9
+console.log(schema.io.input, input, fallback, output, second)

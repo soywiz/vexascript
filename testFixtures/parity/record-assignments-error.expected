@@ -1,0 +1,34 @@
+@WORK@/negative.vx:2:5 - error MYL2002: Type '{ foo: string, bar: number }' is not assignable to type '{ [string]: number }'
+2 val wrong: StringCodes = {foo: "x", bar: 2}
+      ~~~~~
+@WORK@/negative.vx:2:26 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ foo: string, bar: number }' but expected '{ [string]: number }'
+2 val wrong: StringCodes = {foo: "x", bar: 2}
+                           ~
+@WORK@/negative.vx:5:7 - error MYL2008: Argument 1 of type '{ delta: string }' is not assignable to parameter 'codes' of type '{ [string]: number }'
+5 count({delta: "nope"})
+        ~
+@WORK@/negative.vx:5:7 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ delta: string }' but expected '{ [string]: number }'
+5 count({delta: "nope"})
+        ~
+@WORK@/negative.vx:6:7 - error MYL2008: Argument 1 of type '{ gamma: string }' is not assignable to parameter 'codes' of type '{ [string]: number }'
+6 count(anonymous)
+        ~~~~~~~~~
+@WORK@/negative.vx:7:5 - error MYL2002: Type 'object' is not assignable to type '{ one: number, two: number }'
+7 val empty: Record<"one" | "two", number> = {}
+      ~~~~~
+@WORK@/negative.vx:7:44 - error MYL2000: Nested type mismatch: expression '{ ... }' is 'object' but expected '{ one: number, two: number }'
+7 val empty: Record<"one" | "two", number> = {}
+                                             ~
+@WORK@/negative.vx:8:5 - error MYL2002: Type '{ one: number }' is not assignable to type '{ one: number, two: number }'
+8 val incomplete: Record<"one" | "two", number> = {one: 2}
+      ~~~~~~~~~~
+@WORK@/negative.vx:8:49 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ one: number }' but expected '{ one: number, two: number }'
+8 val incomplete: Record<"one" | "two", number> = {one: 2}
+                                                  ~
+@WORK@/negative.vx:10:5 - error MYL2002: Type '{ property: { nested: string } }' is not assignable to type '{ [string]: { [string]: number } }'
+10 val nested: Nested = {property: {nested: "bad"}}
+       ~~~~~~
+@WORK@/negative.vx:10:22 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ property: { nested: string } }' but expected '{ [string]: { [string]: number } }'
+10 val nested: Nested = {property: {nested: "bad"}}
+                        ~
+Compilation failed for @WORK@/negative.vx

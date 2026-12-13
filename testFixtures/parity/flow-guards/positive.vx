@@ -1,0 +1,27 @@
+fun show(value: string): void { console.log(value) }
+fun nonNull(value: string | null, fallback: string): string {
+  if (value === null) return fallback
+  show(value)
+  return value
+}
+fun truthy(value: string | undefined): void {
+  if (!value) return
+  show(value)
+}
+fun both(first: string | null, second: string | undefined): void {
+  if (null != first && second != undefined) {
+    show(first)
+    show(second)
+  }
+  if (first === null || second === undefined) {
+    return
+  } else {
+    show(first)
+  }
+  show(second)
+}
+val shortCases = (value: string | null) => value !== null && show(value)
+nonNull("ready", "fallback")
+truthy("safe")
+both("one", "two")
+shortCases("right")

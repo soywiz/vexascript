@@ -1,0 +1,4 @@
+val objectLambda = { { amount, points } -> amount + points }
+fun invalid(left: boolean, right: boolean) => left * right
+var point = { x: 1 }
+++point?.x

@@ -1,0 +1,58 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 77,
+      "condition": {
+        "kind": 8,
+        "name": "ok"
+      },
+      "thenBranch": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 50,
+            "declarationKind": "let",
+            "name": {
+              "kind": 8,
+              "name": "a"
+            },
+            "initializer": {
+              "kind": 0,
+              "value": 1
+            }
+          }
+        ]
+      },
+      "elseBranch": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 50,
+            "declarationKind": "let",
+            "name": {
+              "kind": 8,
+              "name": "b"
+            },
+            "initializer": {
+              "kind": 0,
+              "value": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "done"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    }
+  ]
+}

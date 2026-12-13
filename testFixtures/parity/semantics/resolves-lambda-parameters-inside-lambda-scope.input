@@ -1,0 +1,4 @@
+declare function apply(fn): int
+let x = apply((a, b, c) => a + b + c)
+let y = apply(function(a: int, b: int, c: int) { return a + b + c })
+let z = apply(callable { a, b, c -> a + b + c })

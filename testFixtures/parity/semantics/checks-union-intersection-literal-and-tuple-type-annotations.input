@@ -1,0 +1,11 @@
+interface Named { name: string }
+interface Aged { age: int }
+let person: Named & Aged = { name: "Ada", age: 1i }
+let incomplete: Named & Aged = { name: "Ada" }
+let maybe: string | int = 1i
+maybe = "ok"
+maybe = false
+let status: "ready" | "done" = "ready"
+status = "bad"
+let pair: [string, int] = ["age", 1i]
+pair = [2i, "wrong"]

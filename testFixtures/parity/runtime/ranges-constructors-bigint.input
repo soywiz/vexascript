@@ -1,0 +1,11 @@
+class Pair(val x: int, val y: int)
+let total = 0i
+for (n of 0i ..< 3i) {
+  total = total + n
+}
+let pair = new Pair(2i, 5i)
+let a: long = 10L
+let b: long = 20L
+let c = a + b
+console.log(pair.x + pair.y + total)
+console.log(c)

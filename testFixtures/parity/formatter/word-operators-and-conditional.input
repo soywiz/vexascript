@@ -1,0 +1,7 @@
+a??b
+x??=y
+typeof a
+void a
+delete a.b
+await x
+a?b:c

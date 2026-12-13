@@ -1,0 +1,7 @@
+type Result = { kind: "a", a: int } | { kind: "b", b: int } | { kind: "c", c: int }
+fun handle(result: Result) {
+  if (result.kind !== "a" && result.kind !== "b") {
+  } else {
+    const kind: "a" | "b" = result.kind
+  }
+}

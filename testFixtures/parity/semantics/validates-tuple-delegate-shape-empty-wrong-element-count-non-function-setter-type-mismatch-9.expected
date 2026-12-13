@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Getter type 'number' is not assignable to setter parameter type 'string'",
+    "line": 1,
+    "column": 9
+  }
+]

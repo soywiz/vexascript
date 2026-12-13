@@ -1,0 +1,50 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nlet item: number\n```"},"range":{"end":{"character":8,"line":8},"start":{"character":4,"line":8}}}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst it: T\n```"},"range":{"end":{"character":6,"line":3},"start":{"character":4,"line":3}}}}
+{"id":4,"result":{"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}},"uri":"file://@WORK@/case-4.vx"}}
+{"id":5,"result":{"range":{"end":{"character":17,"line":1},"start":{"character":12,"line":1}},"uri":"file://@WORK@/case-5.vx"}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter a: Point\n```"},"range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}}}}
+{"id":7,"result":{"range":{"end":{"character":14,"line":2},"start":{"character":13,"line":2}},"uri":"file://@WORK@/case-7.vx"}}
+{"id":8,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter name: string\n```"},"range":{"end":{"character":23,"line":4},"start":{"character":19,"line":4}}}}
+{"id":9,"result":{"range":{"end":{"character":20,"line":0},"start":{"character":16,"line":0}},"uri":"file://@WORK@/case-9.vx"}}
+{"id":10,"result":{"range":{"end":{"character":20,"line":0},"start":{"character":16,"line":0}},"uri":"file://@WORK@/case-10.vx"}}
+{"id":11,"result":{"contents":{"kind":"markdown","value":"```typescript\nlet value: number\n```"},"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}}}}
+{"id":12,"result":{"contents":{"kind":"markdown","value":"```typescript\nexpression: number\n```"},"range":{"end":{"character":13,"line":0},"start":{"character":12,"line":0}}}}
+{"id":13,"result":{"contents":{"kind":"markdown","value":"```typescript\nstyle: any\n```"},"range":{"end":{"character":20,"line":1},"start":{"character":15,"line":1}}}}
+{"id":14,"result":{"contents":{"kind":"markdown","value":"```typescript\nlet value: number\n```"},"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}}}}
+{"id":15,"result":{"contents":{"kind":"markdown","value":"```typescript\nannotation JsName(const name: string)\n```"},"range":{"end":{"character":7,"line":2},"start":{"character":1,"line":2}}}}
+{"id":16,"result":{"range":{"end":{"character":17,"line":0},"start":{"character":11,"line":0}},"uri":"file://@WORK@/case-16.vx"}}
+{"id":17,"result":{"contents":{"kind":"markdown","value":"```typescript\nannotation Range(const min: number, const max: number)\n```"},"range":{"end":{"character":8,"line":3},"start":{"character":3,"line":3}}}}
+{"id":18,"result":{"range":{"end":{"character":16,"line":0},"start":{"character":11,"line":0}},"uri":"file://@WORK@/case-18.vx"}}
+{"id":19,"result":{"placeholder":"DemoTag","range":{"end":{"character":18,"line":0},"start":{"character":11,"line":0}}}}
+{"id":20,"result":[{"range":{"end":{"character":18,"line":0},"start":{"character":11,"line":0}},"uri":"file://@WORK@/case-20.vx"},{"range":{"end":{"character":8,"line":1},"start":{"character":1,"line":1}},"uri":"file://@WORK@/case-20.vx"},{"range":{"end":{"character":8,"line":2},"start":{"character":1,"line":2}},"uri":"file://@WORK@/case-20.vx"}]}
+{"id":21,"result":{"changes":{"file://@WORK@/case-21.vx":[{"newText":"DemoLabel","range":{"end":{"character":18,"line":0},"start":{"character":11,"line":0}}},{"newText":"DemoLabel","range":{"end":{"character":8,"line":1},"start":{"character":1,"line":1}}},{"newText":"DemoLabel","range":{"end":{"character":8,"line":2},"start":{"character":1,"line":2}}}]}}}
+{"id":22,"result":{"contents":{"kind":"markdown","value":"```typescript\nexpression: Point\n```"},"range":{"end":{"character":19,"line":1},"start":{"character":8,"line":1}}}}
+{"id":23,"result":null}
+{"id":24,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst map: Map<string, int>\n```"},"range":{"end":{"character":11,"line":2},"start":{"character":8,"line":2}}}}
+{"id":25,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator+: (other: Point) => Point\n```"},"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}}}}
+{"id":26,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/case-26.vx"}}
+{"id":27,"result":{"contents":{"kind":"markdown","value":"```typescript\nfunction operator+: (other: Point) => Point\n```"},"range":{"end":{"character":13,"line":7},"start":{"character":12,"line":7}}}}
+{"id":28,"result":{"range":{"end":{"character":19,"line":1},"start":{"character":10,"line":1}},"uri":"file://@WORK@/case-28.vx"}}
+{"id":29,"result":{"contents":{"kind":"markdown","value":"```typescript\nx: number\n```"},"range":{"end":{"character":17,"line":2},"start":{"character":16,"line":2}}}}
+{"id":30,"result":{"range":{"end":{"character":16,"line":0},"start":{"character":15,"line":0}},"uri":"file://@WORK@/case-30.vx"}}
+{"id":31,"result":{"placeholder":"local","range":{"end":{"character":11,"line":1},"start":{"character":6,"line":1}}}}
+{"id":32,"result":{"changes":{"file://@WORK@/case-32.vx":[{"newText":"renamed","range":{"end":{"character":11,"line":1},"start":{"character":6,"line":1}}},{"newText":"renamed","range":{"end":{"character":14,"line":2},"start":{"character":9,"line":2}}}]}}}
+{"id":33,"result":{"placeholder":"a","range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}}}}
+{"id":34,"result":[{"range":{"end":{"character":14,"line":2},"start":{"character":13,"line":2}},"uri":"file://@WORK@/case-34.vx"},{"range":{"end":{"character":56,"line":2},"start":{"character":55,"line":2}},"uri":"file://@WORK@/case-34.vx"},{"range":{"end":{"character":67,"line":2},"start":{"character":66,"line":2}},"uri":"file://@WORK@/case-34.vx"},{"range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}},"uri":"file://@WORK@/case-34.vx"},{"range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}},"uri":"file://@WORK@/case-34.vx"}]}
+{"id":35,"result":{"changes":{"file://@WORK@/case-35.vx":[{"newText":"start","range":{"end":{"character":14,"line":2},"start":{"character":13,"line":2}}},{"newText":"start","range":{"end":{"character":56,"line":2},"start":{"character":55,"line":2}}},{"newText":"start","range":{"end":{"character":67,"line":2},"start":{"character":66,"line":2}}},{"newText":"start","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}},{"newText":"start","range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}}}]}}}
+{"id":36,"result":{"placeholder":"value","range":{"end":{"character":23,"line":0},"start":{"character":18,"line":0}}}}
+{"id":37,"result":{"placeholder":"increment","range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}}}}
+{"id":38,"result":{"contents":{"kind":"markdown","value":"```typescript\nincrement: () => int\n```"},"range":{"end":{"character":17,"line":5},"start":{"character":8,"line":5}}}}
+{"id":39,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/case-39.vx"}}
+{"id":40,"result":{"changes":{"file://@WORK@/case-40.vx":[{"newText":"next","range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}}},{"newText":"next","range":{"end":{"character":17,"line":5},"start":{"character":8,"line":5}}}]}}}
+{"id":41,"result":[{"range":{"end":{"character":19,"line":0},"start":{"character":17,"line":0}},"uri":"file://@WORK@/case-41.vx"},{"range":{"end":{"character":28,"line":1},"start":{"character":26,"line":1}},"uri":"file://@WORK@/case-41.vx"},{"range":{"end":{"character":24,"line":2},"start":{"character":22,"line":2}},"uri":"file://@WORK@/case-41.vx"}]}
+{"id":42,"result":{"changes":{"file://@WORK@/case-42.vx":[{"newText":"North","range":{"end":{"character":19,"line":0},"start":{"character":17,"line":0}}},{"newText":"North","range":{"end":{"character":28,"line":1},"start":{"character":26,"line":1}}},{"newText":"North","range":{"end":{"character":24,"line":2},"start":{"character":22,"line":2}}}]}}}
+{"id":43,"result":[{"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}},"uri":"file://@WORK@/case-43.vx"},{"range":{"end":{"character":19,"line":2},"start":{"character":14,"line":2}},"uri":"file://@WORK@/case-43.vx"},{"range":{"end":{"character":14,"line":3},"start":{"character":9,"line":3}},"uri":"file://@WORK@/case-43.vx"}]}
+{"id":44,"result":[{"range":{"end":{"character":19,"line":2},"start":{"character":14,"line":2}},"uri":"file://@WORK@/case-44.vx"},{"range":{"end":{"character":14,"line":3},"start":{"character":9,"line":3}},"uri":"file://@WORK@/case-44.vx"}]}
+{"id":45,"result":[]}
+{"id":46,"result":null}
+{"id":47,"result":null}
+{"id":48,"result":{"contents":{"kind":"markdown","value":"```typescript\nfunction greet: (name: string) => string\n```\n\nGreets a person by name."},"range":{"end":{"character":9,"line":1},"start":{"character":4,"line":1}}}}
+{"id":49,"result":{"contents":{"kind":"markdown","value":"```typescript\nfunction greet: (name: string) => string\n```"},"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}}}}
+{"id":100,"result":null}

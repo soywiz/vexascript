@@ -1,0 +1,5 @@
+declare function useConfig(config: { retryMs: 100 | 250 | 500 }): void
+
+useConfig({
+  retryMs: ^^^
+})

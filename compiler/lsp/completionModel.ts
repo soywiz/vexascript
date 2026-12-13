@@ -11,6 +11,7 @@ import type { Program, Statement } from "compiler/ast/ast";
 import type { Vfs } from "compiler/vfs";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 import type { DeclarationLocation } from "./analysisSession";
+import keywordCompletions from "./keyword-completions.json";
 
 export const CompletionItemKind = {
   Text: 1,
@@ -61,26 +62,11 @@ function isCallableValueType(valueType: string | undefined): boolean {
   return valueType.trim().startsWith("(") && valueType.includes("=>");
 }
 
-export const KEYWORD_COMPLETIONS: CompletionItem[] = [
-  { label: "fn", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "func", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "fun", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "type", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "annotation", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "interface", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "enum", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "namespace", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "module", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "declare", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "debugger", kind: CompletionItemKind.Keyword, detail: "Keyword" },
-  { label: "int", kind: CompletionItemKind.Keyword, detail: "Builtin type" },
-  { label: "number", kind: CompletionItemKind.Keyword, detail: "Builtin type" },
-  { label: "numeric", kind: CompletionItemKind.Keyword, detail: "Builtin type" },
-  { label: "bigint", kind: CompletionItemKind.Keyword, detail: "Builtin type" },
-  { label: "long", kind: CompletionItemKind.Keyword, detail: "Builtin type" },
-  { label: "string", kind: CompletionItemKind.Keyword, detail: "Builtin type" },
-  { label: "boolean", kind: CompletionItemKind.Keyword, detail: "Builtin type" }
-];
+export const KEYWORD_COMPLETIONS: CompletionItem[] = keywordCompletions.map(({ label, detail }) => ({
+  label,
+  kind: CompletionItemKind.Keyword,
+  detail
+}));
 
 export function symbolKindToCompletionKind(symbol: AnalysisSymbol): CompletionItemKind {
   if (symbol.kind === "function" || symbol.kind === "method" || isCallableValueType(symbol.valueType)) {

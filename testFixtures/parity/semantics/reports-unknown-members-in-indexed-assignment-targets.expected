@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Property 'b' does not exist on type 'number'",
+    "line": 1,
+    "column": 2
+  },
+  {
+    "message": "Property 'c' does not exist on type 'unknown'",
+    "line": 1,
+    "column": 8
+  }
+]

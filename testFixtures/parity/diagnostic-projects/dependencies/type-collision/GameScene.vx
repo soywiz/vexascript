@@ -1,0 +1,6 @@
+import { Surface } from "color-like"
+import { Input } from "./Input.vx"
+export class GameScene(
+  readonly surface: Surface,
+  readonly input: Input,
+)

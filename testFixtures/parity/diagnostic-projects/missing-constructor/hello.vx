@@ -1,0 +1,5 @@
+import { Point } from "./world"
+fun demo() {
+  new Point()
+  Point()
+}

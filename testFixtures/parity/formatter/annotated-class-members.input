@@ -1,0 +1,6 @@
+class Test extends Behaviour {
+@Range(0.1, 10.0)
+var scale: number
+@Deprecated
+fun init(){}
+}

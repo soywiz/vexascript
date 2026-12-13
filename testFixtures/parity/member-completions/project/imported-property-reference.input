@@ -1,0 +1,4 @@
+import { Vec2 } from "./vector"
+
+const center = Vec2(1, 2)
+center::^^^x

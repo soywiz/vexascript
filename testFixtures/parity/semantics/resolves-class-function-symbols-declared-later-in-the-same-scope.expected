@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Expected at most 0 argument(s), but got 2",
+    "line": 1,
+    "column": 16
+  },
+  {
+    "message": "Unexpected argument 1; function expects at most 0 argument(s)",
+    "line": 1,
+    "column": 22
+  },
+  {
+    "message": "Unexpected argument 2; function expects at most 0 argument(s)",
+    "line": 1,
+    "column": 25
+  },
+  {
+    "message": "Parameter 'value' must declare an explicit type annotation",
+    "line": 6,
+    "column": 14
+  }
+]

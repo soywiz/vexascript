@@ -1,0 +1,2 @@
+import { RoleSchema } from "./schemas.vx"
+export type Role = typeof RoleSchema

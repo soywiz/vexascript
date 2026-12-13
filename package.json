@@ -25,6 +25,8 @@
     "cli": "pnpm --silent build && node dist/vexa.js",
     "build": "node --import tsx scripts/build.ts",
     "test": "tsc --noEmit && node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test --test-reporter spec",
+    "parity": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test cli/parity.test.ts compiler/analysis/semanticFixtures.test.ts compiler/lsp/autoAwaitDecorations.test.ts compiler/lsp/matchConditionalFixes.test.ts compiler/parser/fixtures.test.ts compiler/parser/tokenizer.test.ts compiler/runtime/formatter.test.ts compiler/runtime/runtime.integration.test.ts",
+    "syntax:assets": "node --import tsx scripts/generateSyntaxAssets.ts",
     "self-host": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs scripts/selfHostCompiler.ts",
     "self-host:ci": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs scripts/selfHostCi.ts",
     "coverage": "tsc --noEmit && node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination=lcov.info",

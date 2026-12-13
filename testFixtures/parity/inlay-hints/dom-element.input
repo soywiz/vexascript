@@ -1,0 +1,3 @@
+sync fun main() {
+  val canvas = document.createElement("canvas")
+}

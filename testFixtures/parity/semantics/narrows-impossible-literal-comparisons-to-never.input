@@ -1,0 +1,5 @@
+fun handle(kind: "ok" | "error") {
+  if (kind === "pending") {
+    const unreachable: never = kind
+  }
+}

@@ -1,0 +1,4 @@
+declare class MathConstructor {
+  abs(x: number): number
+  ceil(x: number): number
+}

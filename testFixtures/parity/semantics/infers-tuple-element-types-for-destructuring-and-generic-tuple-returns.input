@@ -1,0 +1,10 @@
+fun useState<T>(value: T) {
+  return [value, (newValue: T) => { console.log("setNewValue", newValue) }]
+}
+
+fun demo() {
+  const [result, setResult] = useState(0i)
+  setResult(result + 1i)
+  setResult("wrong")
+  return result
+}

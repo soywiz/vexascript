@@ -1,0 +1,6 @@
+class Demo {
+val id: string
+var count = 0
+async fun save(): void { }
+fun operator+(other: Demo): Demo { }
+}

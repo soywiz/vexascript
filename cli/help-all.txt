@@ -1,0 +1,21 @@
+Usage: vexa [options] [command]
+
+VexaScript compiler CLI - @VERSION@ - Soywiz Software 2026
+
+Options:
+  -V, --version  Output the version number
+  -h, --help  Display help for command
+
+Commands:
+  lsp  Start the language server
+  mcp [options]  Start the VexaScript MCP codebase navigation server
+  syntax [options]  Print embedded VexaScript syntax definitions for editor integrations
+  build [options] [input]  Compile a VexaScript file to JavaScript
+  bundle [options] [input]  Bundle a VexaScript entry file, or build a configured project directory
+  serve [options] [dir]  Serve a static folder, inject the bundle into HTML, and live-reload on bundle changes
+  run [options] <input>  Transpile and run a VexaScript file with Node.js or Deno
+  test [paths...]  Discover and run .test.vx files with Node's test runner
+  tokens <input>  Show file tokens
+  ast <input>  Show simplified AST
+  format [options] <input>  Format a VexaScript file
+  help [command]  Display help for command

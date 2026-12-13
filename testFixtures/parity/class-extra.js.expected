@@ -1,0 +1,15 @@
+class View {
+static base = 2;
+offset = 1;
+get count() {
+return View.base + this.offset;
+}
+get label() {
+return "name";
+}
+}
+const output = {length(value) {
+return new TextEncoder().encode(value).length;
+}};
+console.log(new View().count, output.length("abc"));
+//# sourceMappingURL=class-extra.js.map

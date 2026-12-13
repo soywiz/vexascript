@@ -1,0 +1,15 @@
+class Box {
+  get value(): string {
+    return "ok"
+  }
+  set value(next: string) {
+  }
+  get bad(value: string): string {
+    return value
+  }
+  set missing() {
+  }
+}
+let box: Box
+const ok: string = box.value
+const fail: int = box.value

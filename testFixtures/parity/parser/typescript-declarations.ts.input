@@ -1,0 +1,18 @@
+export declare const stamp: unique symbol;
+export declare function choose<const T extends readonly string[]>(items: T): T;
+export interface Codec<in Source, out Output = unknown> {
+  create: new (source: Source) => Output;
+  "~standard": Output;
+  [Symbol.iterator](): number;
+  readonly [key: string]: unknown;
+  42?: number;
+  fn: (value: string) => Output;
+}
+export type Brand<T> = { [stamp]: T };
+export type Label<T> = `entry:${T & string}`;
+export type Elements<T> = T extends readonly [...infer Prefix extends string[], infer Tail extends string]
+  ? [...Prefix, Tail?]
+  : [];
+declare function union<const T extends readonly SomeType[]>(value: T): Schema<T>;
+interface Schema<out Output, in Input> {}
+console.log("ambient declarations erased");

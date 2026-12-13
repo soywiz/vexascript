@@ -1,0 +1,4 @@
+
+@FFILibrary("libnative.so")
+declare class Native { static wait(milliseconds: int): Promise<void> }
+Native.wait(1i)

@@ -1,0 +1,4 @@
+fun message(value: string): string {
+  return decorate(value)
+  val decorate = (label: string): string => "[" + label + "]"
+}

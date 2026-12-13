@@ -1,0 +1,2 @@
+import { answer as value } from "./lib/value"
+console.log(value * value)

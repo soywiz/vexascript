@@ -1,0 +1,4 @@
+match (readValue()) {
+  ^^^1 -> "one"
+  else -> "other"
+}

@@ -1,0 +1,5 @@
+async function inferred(flag: boolean) {
+  if (flag) return 10i
+  return 20i
+}
+let expectsPromise: (flag: boolean) => Promise<int> = inferred

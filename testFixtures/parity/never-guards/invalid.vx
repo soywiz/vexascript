@@ -1,0 +1,8 @@
+class Token(val kind: number, val value: string)
+
+fun warn(): void {}
+
+fun read(token: Token | undefined): string {
+  if (token?.kind !== 1) warn()
+  return token.value
+}

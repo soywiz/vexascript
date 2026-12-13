@@ -1,0 +1,7 @@
+@WORK@/input.vx:2:28 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'value' of type 'int'
+2 const values = `${describe(4)}:${describe("x")}`
+                             ~
+@WORK@/input.vx:2:28 - error MYL2000: Nested type mismatch: expression '4' is 'number' but expected 'int'
+2 const values = `${describe(4)}:${describe("x")}`
+                             ~
+Compilation failed for @WORK@/input.vx

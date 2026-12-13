@@ -5,10 +5,19 @@ import { resolve } from "../compiler/utils/path";
 import { runCli } from "./cli";
 import { runCommandCapture } from "./io";
 
+export interface CompilerSeed {
+  command: string;
+  args?: string[];
+  outputIsCanonical?: boolean;
+  bundleArguments?(entryFile: string, outputPath: string): string[];
+}
+
 export interface SelfHostOptions {
   entryFile?: string;
   outputDir: string;
   roundTrips?: number;
+  seed?: CompilerSeed;
+  onFirstCompilation?(elapsedMilliseconds: number): void;
 }
 
 export interface SelfHostResult {
@@ -24,6 +33,10 @@ function failedCompilerMessage(outputPath: string, stdout: string, stderr: strin
   ].filter((line) => line.length > 0).join("\n");
 }
 
+function compilerBundleArguments(entryFile: string, outputPath: string): string[] {
+  return ["bundle", entryFile, "--transpile-only", "--platform", "node", "--out", outputPath];
+}
+
 async function runGeneratedCompiler(
   compilerPath: string,
   entryFile: string,
@@ -32,12 +45,7 @@ async function runGeneratedCompiler(
 ): Promise<void> {
   const result = await runCommandCapture(process.execPath, [
     compilerPath,
-    "bundle",
-    entryFile,
-    "--platform",
-    "node",
-    "--out",
-    outputPath
+    ...compilerBundleArguments(entryFile, outputPath)
   ], { cwd: isolatedCwd });
   if (result.code !== 0) {
     throw new Error(failedCompilerMessage(compilerPath, result.stdout, result.stderr));
@@ -51,8 +59,9 @@ async function runGeneratedCompiler(
  */
 export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHostResult> {
   const roundTrips = options.roundTrips ?? 3;
-  if (!Number.isInteger(roundTrips) || roundTrips < 2) {
-    throw new Error("Self-hosting requires at least two roundtrips");
+  const firstCanonicalIndex = options.seed?.outputIsCanonical === false ? 1 : 0;
+  if (!Number.isInteger(roundTrips) || roundTrips < firstCanonicalIndex + 2) {
+    throw new Error(`Self-hosting requires at least ${firstCanonicalIndex + 2} roundtrips`);
   }
 
   const entryFile = resolve(options.entryFile ?? resolve(process.cwd(), "cli", "cli-bin.ts"));
@@ -64,24 +73,28 @@ export async function selfHostCompiler(options: SelfHostOptions): Promise<SelfHo
     (_, index) => resolve(outputDir, `vexa-self-host-${index + 1}.js`)
   );
   const firstOutput = outputPaths[0]!;
-  await runCli([
-    process.execPath,
-    "vexa",
-    "bundle",
-    entryFile,
-    "--platform",
-    "node",
-    "--out",
-    firstOutput
-  ]);
+  const seedArgs = options.seed?.bundleArguments?.(entryFile, firstOutput)
+    ?? compilerBundleArguments(entryFile, firstOutput);
+  const started = performance.now();
+  if (options.seed) {
+    const result = await runCommandCapture(options.seed.command, [
+      ...(options.seed.args ?? []), ...seedArgs,
+    ], { cwd: process.cwd() });
+    if (result.code !== 0) {
+      throw new Error(failedCompilerMessage(options.seed.command, result.stdout, result.stderr));
+    }
+  } else {
+    await runCli([process.execPath, "vexa", ...seedArgs]);
+  }
+  options.onFirstCompilation?.(performance.now() - started);
 
   for (let index = 1; index < outputPaths.length; index += 1) {
     await runGeneratedCompiler(outputPaths[index - 1]!, entryFile, outputPaths[index]!, outputDir);
   }
 
   const outputs = await Promise.all(outputPaths.map((outputPath) => readFile(outputPath)));
-  const first = outputs[0]!;
-  for (let index = 1; index < outputs.length; index += 1) {
+  const first = outputs[firstCanonicalIndex]!;
+  for (let index = firstCanonicalIndex + 1; index < outputs.length; index += 1) {
     if (!first.equals(outputs[index]!)) {
       throw new Error(`Self-hosting did not reach a fixed point at roundtrip ${index + 1}`);
     }

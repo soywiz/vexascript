@@ -1,0 +1,4 @@
+export class Box {
+  var position: number = 5
+  fun describe(n: number): number => n
+}

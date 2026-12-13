@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Type 'string' is not assignable to type 'int'",
+    "line": 7,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'identity ... )' is 'string' but expected 'int'",
+    "line": 7,
+    "column": 23
+  },
+  {
+    "message": "Type 'int' is not assignable to type 'string'",
+    "line": 9,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'first ... )' is 'int' but expected 'string'",
+    "line": 9,
+    "column": 25
+  }
+]

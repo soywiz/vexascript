@@ -1,0 +1,5 @@
+const bucket = match (score) {
+  >= 10 -> "high"
+  ^^^5 -> "five"
+  else -> "low"
+}

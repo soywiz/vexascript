@@ -1,0 +1,1 @@
+const value = Promise.race(new Set([Promise.resolve(1i)]))

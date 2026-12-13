@@ -1,0 +1,4 @@
+import { Kind as EventKind } from "kind-fixture"
+val file: EventKind = EventKind.File
+val moduleKind: EventKind = EventKind.Module
+console.log(file, moduleKind)

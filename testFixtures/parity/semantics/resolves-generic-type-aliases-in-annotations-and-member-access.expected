@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Type 'int' is not assignable to type 'string'",
+    "line": 7,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '1i' is 'int' but expected 'string'",
+    "line": 7,
+    "column": 16
+  },
+  {
+    "message": "Type 'string' is not assignable to type 'int'",
+    "line": 10,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'box ... value' is 'string' but expected 'int'",
+    "line": 10,
+    "column": 22
+  }
+]

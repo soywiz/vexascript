@@ -1,0 +1,9 @@
+import type { Caption, Display, Element, Field, Pair } from "./lib/model.vx"
+
+const caption: Caption = "vexa"
+const field: Field = "text"
+const pair: Pair<string> = ["left", "right"]
+const entry: Element<string[]> = "text"
+const display: Display = { text: caption }
+const extra = { text: caption, label: "ready" } as Display & { label: string }
+console.log(display.text, field, pair[0], pair[1], entry, extra.label)

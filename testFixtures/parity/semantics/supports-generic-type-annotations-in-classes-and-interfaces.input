@@ -1,0 +1,9 @@
+interface PairStore<K, V> {
+  keys: K[]
+  values: V[]
+}
+
+class Map<K, V> implements PairStore<K, V> {
+  override keys: K[]
+  override values: V[]
+}

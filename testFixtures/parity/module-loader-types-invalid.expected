@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:10 - error MYL2001: Undefined variable 'decorate'
+2   return decorate(value)
+           ~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

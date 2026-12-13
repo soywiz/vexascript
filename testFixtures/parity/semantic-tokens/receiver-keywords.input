@@ -1,0 +1,5 @@
+class Parent { fun value(): int = 1 }
+class Child extends Parent {
+  fun value(): int = this.offset + super.value()
+  val offset = 1
+}

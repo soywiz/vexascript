@@ -1,0 +1,14 @@
+{
+  "open": [
+    {"label": "for block", "filterText": "for", "detail": "JSX for block", "insertText": "for ${1:item} of ${2:items}}\n  $0\n{/for}"},
+    {"label": "if block", "filterText": "if", "detail": "JSX if block", "insertText": "if ${1:condition}}\n  $0\n{/if}"}
+  ],
+  "branch": [
+    {"label": "else branch", "filterText": "else", "detail": "JSX else branch", "insertText": "else}\n  $0"},
+    {"label": "else if branch", "filterText": "else if", "detail": "JSX else-if branch", "insertText": "else if ${1:condition}}\n  $0"}
+  ],
+  "close": [
+    {"label": "close for block", "filterText": "for", "detail": "Close JSX for block", "insertText": "for}"},
+    {"label": "close if block", "filterText": "if", "detail": "Close JSX if block", "insertText": "if}"}
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Child"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "value"
+          },
+          "override": true,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "getValue"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "a"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "string"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "override": true
+        }
+      ],
+      "extendsType": {
+        "kind": 8,
+        "name": "Base"
+      }
+    }
+  ]
+}

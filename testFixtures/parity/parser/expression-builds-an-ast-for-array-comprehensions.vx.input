@@ -1,0 +1,1 @@
+val example = [for (item of items) item * 2]

@@ -1,0 +1,4 @@
+match {
+  rea^^^dy -> values[next()] = "ready"
+  else -> values[next()] = "idle"
+}

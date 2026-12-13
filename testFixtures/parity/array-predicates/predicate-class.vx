@@ -1,0 +1,7 @@
+class Label(val text: string) {}
+class Counter(val amount: number) {}
+fun labels(values: (Label | Counter)[]): string {
+  val defined = values.filter((value): value is Label => value instanceof Label)
+  return defined[0].text
+}
+console.log(labels([Counter(3), Label("ok")]))

@@ -1,0 +1,6 @@
+class Adler32 {
+  private checksum = 1i
+  value => checksum
+}
+val adler = Adler32()
+adler.value

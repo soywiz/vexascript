@@ -1,0 +1,3 @@
+class Logger {
+  log(value: number, text: string): int { return 0 }
+}

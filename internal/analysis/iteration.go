@@ -1,0 +1,136 @@
+package analysis
+
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func iterableElement(name string) (string, bool) {
+	if members := splitTypeList(name, '|'); len(members) > 1 {
+		async := false
+		elements := make([]string, 0, len(members))
+		for _, member := range members {
+			element, memberAsync := iterableElement(member)
+			if element == "" {
+				return "", false
+			}
+			elements = append(elements, element)
+			async = async || memberAsync
+		}
+		return joinedTypeUnion(elements), async
+	}
+	if element, _, array := arrayType(name); array {
+		return element, false
+	}
+	if elements, tuple := tupleElements(name); tuple {
+		return joinedTypeUnion(elements), false
+	}
+	if primitive, literal := literalPrimitive(name); literal && primitive == "string" {
+		return "string", false
+	}
+	base, arguments := typeReference(name)
+	switch base {
+	case "string", "String":
+		return "string", false
+	case "any":
+		return "any", false
+	case "AsyncIterable", "AsyncIterator", "AsyncIterableIterator", "AsyncGenerator", "AsyncIteratorObject":
+		if len(arguments) > 0 {
+			return arguments[0], true
+		}
+		return "unknown", true
+	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable", "Array", "ReadonlyArray", "Set", "ReadonlySet":
+		if len(arguments) > 0 {
+			return arguments[0], false
+		}
+	case "Map", "ReadonlyMap":
+		if len(arguments) >= 2 {
+			return "[" + strings.Join(arguments[:2], ", ") + "]", false
+		}
+	case "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array":
+		return "number", false
+	case "BigInt64Array", "BigUint64Array":
+		return "bigint", false
+	}
+	return "", false
+}
+
+func (r *Result) arraySpreadElement(spread *syntax.Spread, scope *scope) string {
+	value := r.expressionType(spread.Argument, scope)
+	if element, _ := iterableElement(value.name); element != "" {
+		return element
+	}
+	if value.scope != nil {
+		if element, async := r.iteratorProtocol(value); element != "" && !async {
+			return element
+		}
+	}
+	return "unknown"
+}
+
+func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
+	base, arguments := typeReference(value.name)
+	class, origin := value.scope.classType(base)
+	if class == nil {
+		return "", false
+	}
+	origin = specializeClass(class, origin, arguments, value.scope)
+	for _, protocol := range []string{"[Symbol.asyncIterator]", "[Symbol.iterator]"} {
+		member, exists := r.classContractMember(class, origin, protocol, make(map[*syntax.Class]bool))
+		if !exists || !member.method {
+			continue
+		}
+		returned := member.typeRef.resolvedName(make(map[aliasReference]bool))
+		if element, _ := iterableElement(returned); element != "" {
+			return element, protocol == "[Symbol.asyncIterator]"
+		}
+		return "unknown", protocol == "[Symbol.asyncIterator]"
+	}
+	return "", false
+}
+
+func (r *Result) rangeElementType(interval *syntax.Range) string {
+	if r.Types[interval.Start] == "int" && r.Types[interval.End] == "int" {
+		return "int"
+	}
+	return "number"
+}
+
+func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, kind string) (*scope, bool) {
+	iterableType := r.expression(iterable, parent)
+	valueType, async := iterableElement(iterableType)
+	if valueType == "" && iterableType != "unknown" {
+		value := r.expressionType(iterable, parent)
+		if value.scope != nil {
+			valueType, async = r.iteratorProtocol(value)
+		}
+	}
+	if span, isRange := iterable.(*syntax.Range); isRange {
+		valueType = r.rangeElementType(span)
+	}
+	if valueType == "" {
+		if primitive := primitiveType(iterableType); kind == "of" && primitive != "" && primitive != "unknown" {
+			r.addIssue(iterable, "MYL2000", "Type '%s' is not iterable", iterableType)
+		}
+		valueType = "any"
+	}
+	local := parent.child()
+	name, declarationKind := iterator, "const"
+	member := typeMember{name: valueType, scope: r.expressionScope(iterable, parent)}
+	switch variable := iterator.(type) {
+	case *syntax.LoopVariable:
+		name, declarationKind = variable.Name, variable.DeclarationKind
+	case *syntax.Variable:
+		name, declarationKind = variable.Name, variable.DeclarationKind
+		if variable.TypeAnnotation != nil {
+			valueType = local.annotationType(variable.TypeAnnotation, valueType)
+			member = typeMember{name: variable.TypeAnnotation.Name, scope: local}
+		}
+	}
+	r.bindPattern(name, iterator, local, declarationKind, valueType)
+	if identifier, ok := name.(*syntax.Identifier); ok && member.scope != parent {
+		r.Bindings[identifier].member = member
+	}
+	return local, async
+}

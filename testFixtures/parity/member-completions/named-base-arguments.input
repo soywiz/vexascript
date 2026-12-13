@@ -1,0 +1,6 @@
+class GameObject {
+  constructor(scene: string, name: string) {
+  }
+}
+class BlockEnemy extends GameObject(^^^) {
+}

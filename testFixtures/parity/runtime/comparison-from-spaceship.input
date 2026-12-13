@@ -1,0 +1,12 @@
+
+class Money(val cents: int) {
+  operator<=>(other: Money): int => cents <=> other.cents
+}
+console.log(Money(1i) < Money(2i))
+console.log(Money(2i) < Money(1i))
+console.log(Money(1i) <= Money(1i))
+console.log(Money(2i) > Money(1i))
+console.log(Money(1i) >= Money(2i))
+console.log(Money(1i) == Money(1i))
+console.log(Money(1i) == Money(2i))
+console.log(Money(1i) != Money(2i))

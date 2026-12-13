@@ -1,0 +1,10 @@
+@WORK@/invalid-mapper.vx:1:57 - error MYL2004: Property 'toFixed' does not exist on type 'int | string'
+1 const values = Array.from([1i, "two"], (value) => value.toFixed())
+                                                          ~~~~~~~
+@WORK@/invalid-mapper.vx:1:40 - error MYL2008: Argument 2 of type '(v: int | string) => unknown' is not assignable to parameter 'mapfn' of type '(v: int | string, k: number) => U'
+1 const values = Array.from([1i, "two"], (value) => value.toFixed())
+                                         ~
+@WORK@/invalid-mapper.vx:1:40 - error MYL2000: Nested type mismatch: expression '( ... )' is '(v: int | string) => unknown' but expected '(v: int | string, k: number) => U'
+1 const values = Array.from([1i, "two"], (value) => value.toFixed())
+                                         ~
+Compilation failed for @WORK@/invalid-mapper.vx

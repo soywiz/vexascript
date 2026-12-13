@@ -1,0 +1,2 @@
+class Duration(val value: number)
+val number.milliseconds: Duration => this

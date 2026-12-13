@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it, readFile } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
@@ -119,7 +120,7 @@ describe("collectCodeActions aggregator", () => {
   });
 
   it("offers to convert an invalid character literal to a double-quoted string", async () => {
-    const source = "val text = #'say \\\"hi\\\"'\n";
+    const source = await readParitySource("character-actions/escaped-quote.input");
     const session = createAnalysisSession(source);
     const diagnostics = collectDiagnosticsFromSession(session, source, (offset) => positionAt(source, offset));
     const actions = await collectCodeActions({

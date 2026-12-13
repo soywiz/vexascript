@@ -1,0 +1,61 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 75,
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 50,
+            "declarationKind": "let",
+            "name": {
+              "kind": 8,
+              "name": "i"
+            },
+            "initializer": {
+              "kind": 0,
+              "value": 0
+            }
+          },
+          {
+            "kind": 50,
+            "declarationKind": "let",
+            "name": {
+              "kind": 8,
+              "name": "j"
+            },
+            "initializer": {
+              "kind": 17,
+              "operator": "+",
+              "left": {
+                "kind": 8,
+                "name": "i"
+              },
+              "right": {
+                "kind": 0,
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
+      "condition": {
+        "kind": 8,
+        "name": "j"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "done"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    }
+  ]
+}

@@ -1,9 +1,10 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import { createFullDocumentFormatEdit, createRangeFormatEdit } from "./formatting";
 
 describe("createFullDocumentFormatEdit", () => {
-  it("formats full document and replaces full range", () => {
-    expect(createFullDocumentFormatEdit("let a=1\na+=2")).toEqual({
+  it("formats full document and replaces full range", async () => {
+    expect(createFullDocumentFormatEdit(await readParitySource("document-features/format-full.input"))).toEqual({
       range: {
         start: { line: 0, character: 0 },
         end: { line: 1, character: 4 }
@@ -12,8 +13,8 @@ describe("createFullDocumentFormatEdit", () => {
     });
   });
 
-  it("handles empty document range", () => {
-    expect(createFullDocumentFormatEdit("")).toEqual({
+  it("handles empty document range", async () => {
+    expect(createFullDocumentFormatEdit(await readParitySource("document-features/format-empty.input"))).toEqual({
       range: {
         start: { line: 0, character: 0 },
         end: { line: 0, character: 0 }
@@ -22,8 +23,8 @@ describe("createFullDocumentFormatEdit", () => {
     });
   });
 
-  it("does not duplicate the final newline when the formatter output already ends with one", () => {
-    expect(createFullDocumentFormatEdit("let a = 1\n")).toEqual({
+  it("does not duplicate the final newline when the formatter output already ends with one", async () => {
+    expect(createFullDocumentFormatEdit(await readParitySource("document-features/format-trailing-newline.input"))).toEqual({
       range: {
         start: { line: 0, character: 0 },
         end: { line: 1, character: 0 }
@@ -34,8 +35,8 @@ describe("createFullDocumentFormatEdit", () => {
 });
 
 describe("createRangeFormatEdit", () => {
-  it("formats a selected range and keeps the requested replacement range", () => {
-    expect(createRangeFormatEdit("let a=1\nlet b=2\nlet c=3", {
+  it("formats a selected range and keeps the requested replacement range", async () => {
+    expect(createRangeFormatEdit(await readParitySource("document-features/format-range-inline.input"), {
       start: { line: 1, character: 0 },
       end: { line: 1, character: 7 }
     })).toEqual({
@@ -47,8 +48,8 @@ describe("createRangeFormatEdit", () => {
     });
   });
 
-  it("preserves the base indentation for full-line selections inside blocks", () => {
-    expect(createRangeFormatEdit("fun main(){\n  let a=1\n  a+=2\n}", {
+  it("preserves the base indentation for full-line selections inside blocks", async () => {
+    expect(createRangeFormatEdit(await readParitySource("document-features/format-range-block.input"), {
       start: { line: 1, character: 0 },
       end: { line: 3, character: 0 }
     })).toEqual({
@@ -60,8 +61,8 @@ describe("createRangeFormatEdit", () => {
     });
   });
 
-  it("formats nested selected blocks relative to the selected indentation", () => {
-    expect(createRangeFormatEdit("fun main(){\n  if(x){\n  y=1\n  }\n}", {
+  it("formats nested selected blocks relative to the selected indentation", async () => {
+    expect(createRangeFormatEdit(await readParitySource("document-features/format-range-nested.input"), {
       start: { line: 1, character: 0 },
       end: { line: 4, character: 0 }
     })).toEqual({

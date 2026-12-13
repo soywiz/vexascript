@@ -1,0 +1,8 @@
+import { Carrier, Leaf } from "./definitions";
+import type { Origin, Payload } from "./definitions";
+function show(value: Payload): void { console.log(value); }
+const carrier = new Carrier();
+const alias: Origin = carrier.value;
+show(alias);
+show(new Leaf());
+show("ready");

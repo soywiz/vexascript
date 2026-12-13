@@ -1,0 +1,75 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "positive.vx";
+  const __dirname = ".";
+  function sizes(a, b) {
+  console.log(a.size, b.size);
+  }
+  const items = new Set([1, 2]);
+  const index = new Map([["first", 1], ["second", 2]]);
+  sizes(items, index);
+  sizes(new Set(), new Map());
+  sizes(new Set([3]), new Map([["third", 3]]));
+  const numbers = [4];
+  sizes(new Set(numbers), index);
+  exports.sizes = sizes;
+  exports.items = items;
+  exports.index = index;
+  exports.numbers = numbers;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_sizes = __vexaEntry["sizes"];
+const __vexa_export_items = __vexaEntry["items"];
+const __vexa_export_index = __vexaEntry["index"];
+const __vexa_export_numbers = __vexaEntry["numbers"];
+export { __vexa_export_sizes as sizes, __vexa_export_items as items, __vexa_export_index as index, __vexa_export_numbers as numbers };

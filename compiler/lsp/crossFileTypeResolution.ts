@@ -30,7 +30,7 @@ import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFile
 import { uriToFilePath } from "./importFixes";
 import { findBestMatchAtPosition } from "./nodeSearch";
 import { getNodeModuleTypings } from "./nodeModulesTypings";
-import { containsPosition, nodeRange } from "./ranges";
+import { comparePosition, containsPosition, nodeRange } from "./ranges";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, splitOptionalTypeSuffix, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
 
@@ -459,6 +459,19 @@ export async function resolveTypeDefinitionAcrossFiles(
       ?? context.session.externalDeclarationLocations?.get(declaration);
     if (location) {
       return { declaration, filePath: location.filePath };
+    }
+  }
+
+  if (preferredAmbientFilePath) {
+    const declaration = findAmbientTypeDeclaration(
+      context.session.ambientDeclarations ?? [],
+      typeName,
+      context.session.ambientDeclarationLocations,
+      preferredAmbientFilePath
+    );
+    const location = declaration && ambientDeclarationLocationForSymbol(context.session, declaration.name, typeName);
+    if (declaration && location && preferredAmbientDeclarationScore(location.filePath, preferredAmbientFilePath) < Number.POSITIVE_INFINITY) {
+      return { declaration, filePath: await preferVirtualRuntimeDeclarationFilePath(location.filePath, context) };
     }
   }
 
@@ -956,7 +969,8 @@ export function findTypeIdentifierAtPosition(
 
   const considerIdentifier = (identifier: Identifier): void => {
     const range = nodeRange(identifier);
-    if (!range || !containsPosition(range, { line, character })) {
+    const position = { line, character };
+    if (!range || !containsPosition(range, position) || comparePosition(position, range.end) >= 0) {
       return;
     }
     const textOffset = typeTextOffsetAtPosition(identifier.name, range, line, character);

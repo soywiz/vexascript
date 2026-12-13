@@ -1,0 +1,7 @@
+class Bag {
+  operator[](index: int): string => "item"
+  operator[]=(value: string, index: int): void { }
+}
+val bag = Bag()
+val missing = bag["name"]
+bag[0i] = 42i

@@ -1,0 +1,10 @@
+fun make<T>(): T {
+}
+fun empty<T>(): T[] {
+}
+let text: string = make()
+let numbers: int[] = empty()
+let badExplicit: string = make<number>()
+let badArray: int[] = empty<string>()
+let assigned: string
+assigned = make()

@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type 'int'",
+    "line": 4,
+    "column": 31
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 4,
+    "column": 31
+  },
+  {
+    "message": "Class field 'value' is not initialized",
+    "line": 2,
+    "column": 12
+  }
+]

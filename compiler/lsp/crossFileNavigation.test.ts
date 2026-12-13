@@ -1,6 +1,7 @@
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
+import { readLspFixtureDocument, readParitySource } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
@@ -55,17 +56,12 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
   return namespace?.body?.body ?? [];
 }
 
+const methodFixtures = new URL("../../testFixtures/parity/", import.meta.url);
+
 describe("cross-file navigation", () => {
   it("navigates an overriding method declaration to the base method", async () => {
-    const marked = sourceWithCursor(dedent`
-      class Base {
-        run(): void {}
-      }
-
-      class Child extends Base {
-        override ru^^^n(): void {}
-      }
-    `);
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
+    const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
 
     const location = await resolveDefinitionWithLocalFallback({
@@ -86,27 +82,8 @@ describe("cross-file navigation", () => {
   });
 
   it("offers every overriding method when navigating from the base declaration", async () => {
-    const marked = sourceWithCursor(dedent`
-      class Base {
-        ru^^^n(): void {}
-      }
-
-      class Child extends Base {
-        override run(): void {}
-      }
-
-      class GrandChild extends Child {
-        override run(): void {}
-      }
-
-      class Sibling extends Base {
-        override run(): void {}
-      }
-
-      class Unrelated {
-        run(): void {}
-      }
-    `);
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
+    const marked = sourceWithCursor(fixture.replace("run()", "ru^^^n()"));
     const session = createAnalysisSession(marked.source);
 
     const locations = await resolveDefinitionTargetsWithLocalFallback({
@@ -123,27 +100,8 @@ describe("cross-file navigation", () => {
   });
 
   it("finds the base method and every overriding implementation", async () => {
-    const marked = sourceWithCursor(dedent`
-      class Base {
-        run(): void {}
-      }
-
-      class Child extends Base {
-        override ru^^^n(): void {}
-      }
-
-      class GrandChild extends Child {
-        override run(): void {}
-      }
-
-      class Sibling extends Base {
-        override run(): void {}
-      }
-
-      class Unrelated {
-        run(): void {}
-      }
-    `);
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
+    const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
 
     const locations = await resolveImplementationsAcrossFiles({
@@ -158,19 +116,8 @@ describe("cross-file navigation", () => {
   });
 
   it("finds method implementations connected through an interface", async () => {
-    const marked = sourceWithCursor(dedent`
-      interface Runner {
-        run(): void
-      }
-
-      class First implements Runner {
-        override ru^^^n(): void {}
-      }
-
-      class Second implements Runner {
-        override run(): void {}
-      }
-    `);
+    const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Interface.vx");
+    const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));
     const session = createAnalysisSession(marked.source);
     const context = {
       uri: "file:///virtual/main.vx",
@@ -192,23 +139,13 @@ describe("cross-file navigation", () => {
     const baseFile = join(root, "Base.vx");
     const childFile = join(root, "Child.vx");
     const siblingFile = join(root, "Sibling.vx");
-    const base = sourceWithCursor(dedent`
-      export class Base {
-        ru^^^n(): void {}
-      }
-    `);
-    const child = sourceWithCursor(dedent`
-      import { Base } from "./Base.vx"
-      export class Child extends Base {
-        override ru^^^n(): void {}
-      }
-    `);
-    const siblingSource = dedent`
-      import { Base } from "./Base.vx"
-      export class Sibling extends Base {
-        override run(): void {}
-      }
-    `;
+    const readMethodSource = (name: string) =>
+      readFile(new URL("method-navigation/" + name, methodFixtures), "utf8");
+    const [baseSource, childSource, siblingSource] = await Promise.all([
+      readMethodSource("Base.vx"), readMethodSource("Child.vx"), readMethodSource("Sibling.vx")
+    ]);
+    const base = sourceWithCursor(baseSource.replace("run()", "ru^^^n()"));
+    const child = sourceWithCursor(childSource.replace("run()", "ru^^^n()"));
     await writeFile(baseFile, base.source, "utf8");
     await writeFile(childFile, child.source, "utf8");
     await writeFile(siblingFile, siblingSource, "utf8");
@@ -266,17 +203,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-base-constructor-navigation-"));
     const baseFile = join(root, "GameObject.vx");
     const derivedFile = join(root, "BlockEnemy.vx");
-    const declared = sourceWithCursor(dedent`
-      export class GameObject {
-        constr^^^uctor(scene: string, name: string) {
-        }
-      }
-    `);
-    const usage = sourceWithCursor(dedent`
-      import { GameObject } from "./GameObject.vx"
-      class BlockEnemy extends GameO^^^bject() {
-      }
-    `);
+    const declared = sourceWithCursor((await readParitySource("call-navigation/GameObject.vx")).replace("constructor", "constr^^^uctor"));
+    const usage = sourceWithCursor(await readParitySource("call-navigation/base-constructor-usage.input"));
     await writeFile(baseFile, declared.source, "utf8");
     await writeFile(derivedFile, usage.source, "utf8");
 
@@ -319,16 +247,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-named-argument-navigation-"));
     const geometryFile = join(root, "geometry.vx");
     const mainFile = join(root, "main.vx");
-    const declared = sourceWithCursor(dedent`
-      export function SDLRect(x: int, y: int, wid^^^th: int, height: int): int {
-        return width
-      }
-    `);
-    const marked = sourceWithCursor(dedent`
-      import { SDLRect } from "./geometry.vx"
-
-      const rectangle = SDLRect(x: 368, y: 193, wid^^^th: 64, height: 64)
-    `);
+    const declared = sourceWithCursor((await readParitySource("call-navigation/geometry.vx")).replace("width: int", "wid^^^th: int"));
+    const marked = sourceWithCursor(await readParitySource("call-navigation/named-function-usage.input"));
     await writeFile(geometryFile, declared.source, "utf8");
     await writeFile(mainFile, marked.source, "utf8");
 
@@ -381,18 +301,8 @@ describe("cross-file navigation", () => {
   });
 
   it("resolves named arguments to primary constructor parameters", async () => {
-    const declaration = sourceWithCursor(dedent`
-      class SDLRect(
-        val x: int,
-        val y: int,
-        val wid^^^th: int,
-        val height: int
-      )
-
-      const rectangle = SDLRect(x: 368, y: 193, width: 64, height: 64)
-      const bytes = ArrayBuffer(4)
-    `);
-    const usage = sourceWithCursor(declaration.source.replace("width: 64", "wid^^^th: 64"));
+    const usage = sourceWithCursor(await readParitySource("call-navigation/named-constructor-usage.input"));
+    const declaration = sourceWithCursor(usage.source.replace("width: int", "wid^^^th: int"));
     const session = createAnalysisSession(usage.source);
     const context = {
       uri: "file:///workspace/main.vx",
@@ -468,15 +378,7 @@ describe("cross-file navigation", () => {
   });
 
   it("formats resolved type alias hovers as highlighted multiline TypeScript", async () => {
-    const marked = sourceWithCursor(dedent`
-      type Us^^^er = {
-        id: string,
-        contact: { email: string, phone: string? },
-        role: "admin" | "user",
-        tags: string[],
-        metadata: Record<string, string>
-      }
-    `);
+    const marked = sourceWithCursor((await readParitySource("type-hovers/local-alias/main.vx")).replace("type User", "type Us^^^er"));
     const session = createAnalysisSession(marked.source);
 
     const hover = await resolveHoverWithLocalFallback({
@@ -513,16 +415,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-imported-type-hover-"));
     const modelsFile = join(root, "models.vx");
     const mainFile = join(root, "main.vx");
-    const modelsSource = dedent`
-      export type UserEvent =
-        { kind: "created", userId: string } |
-        { kind: "renamed", userId: string, name: string }
-    `;
-    const marked = sourceWithCursor(dedent`
-      import type { UserEvent } from "./models.vx"
-
-      const event: UserEv^^^ent = { kind: "created", userId: "1" }
-    `);
+    const modelsSource = await readParitySource("type-hovers/imported-alias/models.vx");
+    const marked = sourceWithCursor((await readParitySource("type-hovers/imported-alias/main.vx")).replace("event: UserEvent", "event: UserEv^^^ent"));
     await writeFile(modelsFile, modelsSource, "utf8");
     await writeFile(mainFile, marked.source, "utf8");
 
@@ -572,11 +466,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-imported-typeof-definition-"));
     const schemasPath = join(root, "schemas.vx");
     const modelsPath = join(root, "models.vx");
-    const schemasSource = 'export const RoleSchema = "schema"\n';
-    const marked = sourceWithCursor(dedent`
-      import { RoleSchema } from "./schemas.vx"
-      export type Role = typeof RoleSch^^^ema
-    `);
+    const schemasSource = await readParitySource("navigation-corpus/projects/imported-type-query/schemas.vx");
+    const marked = sourceWithCursor((await readParitySource("navigation-corpus/projects/imported-type-query/main.vx")).replace("typeof RoleSchema", "typeof RoleSch^^^ema"));
     await writeFile(schemasPath, schemasSource, "utf8");
     await writeFile(modelsPath, marked.source, "utf8");
 
@@ -616,23 +507,11 @@ describe("cross-file navigation", () => {
     const typingsPath = join(packageDir, "index.d.ts");
     const schemasPath = join(root, "schemas.vx");
     const mainPath = join(root, "main.vx");
-    const typingsSource = dedent`
-      export interface Schema {
-        parse(value: string): string;
-      }
-      export type PublicSchema = Schema;
-      export declare const PublicUserSchema: PublicSchema;
-    `;
-    const schemasSource = dedent`
-      import { PublicUserSchema } from "schema-lib"
-      export { PublicUserSchema }
-    `;
-    const marked = sourceWithCursor(dedent`
-      import { PublicUserSchema } from "./schemas.vx"
-      PublicUserSchema.pa^^^rse("value")
-    `);
+    const typingsSource = await readParitySource("navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/index.d.ts");
+    const schemasSource = await readParitySource("navigation-corpus/projects/re-exported-schema-member/schemas.vx");
+    const marked = sourceWithCursor(await readParitySource("navigation-corpus/projects/re-exported-schema-member/main.vx.input"));
     await mkdir(packageDir, { recursive: true });
-    await writeFile(join(packageDir, "package.json"), JSON.stringify({ types: "index.d.ts" }), "utf8");
+    await writeFile(join(packageDir, "package.json"), await readParitySource("navigation-corpus/projects/re-exported-schema-member/packages/schema-lib/package.json"), "utf8");
     await writeFile(typingsPath, typingsSource, "utf8");
     await writeFile(schemasPath, schemasSource, "utf8");
     await writeFile(mainPath, marked.source, "utf8");
@@ -690,32 +569,22 @@ describe("cross-file navigation", () => {
     const packageFile = join(packageDirectory, "index.d.ts");
     const stateFile = join(root, "state.vx");
     const consumerFile = join(root, "consumer.vx");
-    const marked = sourceWithCursor(dedent`
-      import { visible } from "./state.vx"
-
-      const count = visible.va^^^lue.length
-    `);
+    const marked = sourceWithCursor(await readParitySource("navigation-corpus/projects/transitive-inferred-property/consumer.vx.input"));
 
     await mkdir(packageDirectory, { recursive: true });
     await writeFile(
       join(packageDirectory, "package.json"),
-      JSON.stringify({ name: "signals-like", types: "./index.d.ts" }),
+      await readParitySource("navigation-corpus/projects/transitive-inferred-property/packages/signals-like/package.json"),
       "utf8"
     );
     await writeFile(
       packageFile,
-      dedent`
-        export interface ReadonlyBox<T> {
-          readonly value: T;
-        }
-
-        export function computed<T>(compute: () => T): ReadonlyBox<T>;
-      `,
+      await readParitySource("navigation-corpus/projects/transitive-inferred-property/packages/signals-like/index.d.ts"),
       "utf8"
     );
     await writeFile(
       stateFile,
-      'import { computed } from "signals-like"\nexport const visible = computed(() => ["Ada"])\n',
+      await readParitySource("navigation-corpus/projects/transitive-inferred-property/state.vx"),
       "utf8"
     );
     await writeFile(consumerFile, marked.source, "utf8");
@@ -753,8 +622,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-json-import-hover-"));
     const jsonFile = join(root, "data.json");
     const mainFile = join(root, "main.vx");
-    const source = 'import data from "./data.json"\n\ndata.title\n';
-    await writeFile(jsonFile, JSON.stringify({ title: "ready", count: 3, enabled: true }), "utf8");
+    const source = await readParitySource("navigation-corpus/projects/json-hover/main.vx");
+    await writeFile(jsonFile, await readParitySource("navigation-corpus/projects/json-hover/data.json"), "utf8");
     await writeFile(mainFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -781,8 +650,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-json-import-definition-"));
     const jsonFile = join(root, "data.json");
     const mainFile = join(root, "main.vx");
-    const source = 'import data from "./data.json"\n\ndata.title\n';
-    const jsonSource = '{\n  "title": "ready",\n  "count": 3\n}\n';
+    const source = await readParitySource("navigation-corpus/projects/json-definition/main.vx");
+    const jsonSource = await readParitySource("navigation-corpus/projects/json-definition/data.json");
     await writeFile(jsonFile, jsonSource, "utf8");
     await writeFile(mainFile, source, "utf8");
 
@@ -814,8 +683,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-text-import-hover-"));
     const textFile = join(root, "message.txt");
     const mainFile = join(root, "main.vx");
-    const source = 'import message from "./message.txt"\n\nmessage.trim()\n';
-    await writeFile(textFile, "hello from text", "utf8");
+    const source = await readParitySource("navigation-corpus/projects/text-hover/main.vx");
+    await writeFile(textFile, await readParitySource("navigation-corpus/projects/text-hover/message.txt"), "utf8");
     await writeFile(mainFile, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -870,7 +739,7 @@ describe("cross-file navigation", () => {
   it("navigates builtin annotations to the dedicated VexaScript runtime declarations", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-nav-"));
     const file = join(root, "main.vx");
-    const source = '@JsName("renamed")\nfun demo() {}\n';
+    const source = await readParitySource("type-hovers/builtin-annotation/main.vx");
 
     await writeFile(file, source, "utf8");
 
@@ -924,14 +793,8 @@ describe("cross-file navigation", () => {
     const vectorPath = join(root, "vector.vx");
     const mainPath = join(root, "main.vx");
 
-    const vectorSource = "export class Vec2(val x: number, val y: number)\n";
-    const source = dedent`
-      import { Vec2 } from "./vector"
-
-      val center = Vec2(1, 2)
-      val dotValue = center.x
-      val propertyRef = center::x
-    `;
+    const vectorSource = await readParitySource("member-source-navigation/property-reference/vector.vx");
+    const source = await readParitySource("member-source-navigation/property-reference/main.vx");
 
     await writeFile(vectorPath, vectorSource, "utf8");
     await writeFile(mainPath, source, "utf8");
@@ -1007,30 +870,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-merged-members-"));
     const pkgDir = join(root, "node_modules", "pkg");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Widget } from "pkg"
-
-      fun demo() {
-        val widget = new Widget()
-        widget.drawRoundedRect(0, 0, 10, 20, 5)
-        widget.x = 1
-      }
-    `;
-    const pkgSource = dedent`
-      export interface Base {
-      }
-
-      export declare class Base {
-        x: number;
-      }
-
-      export interface Widget extends Base {
-      }
-
-      export declare class Widget extends Base {
-        drawRoundedRect(x: number, y: number, width: number, height: number, radius: number): this;
-      }
-    `;
+    const source = await readParitySource("package-member-navigation/merged-class/main.vx");
+    const pkgSource = await readParitySource("package-member-navigation/merged-class/packages/pkg/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1108,29 +949,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-object-literal-property-nav-"));
     const pkgDir = join(root, "node_modules", "pixi.js");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Application } from "pixi.js"
-
-      val app = Application()
-      await app.init({
-        width: 480,
-        height: 320,
-        resolution: 1,
-        antial^^^ias: true,
-      })
-    `);
-    const pkgSource = dedent`
-      export interface ApplicationOptions {
-        width?: number;
-        height?: number;
-        resolution?: number;
-        antialias?: boolean;
-      }
-
-      export class Application {
-        init(options: Partial<ApplicationOptions>): Promise<void>;
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/contextual-options/main.vx")).replace("  antialias: true,", "  antial^^^ias: true,"));
+    const pkgSource = await readParitySource("package-member-navigation/contextual-options/packages/pixi.js/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1186,15 +1006,7 @@ describe("cross-file navigation", () => {
     const renderingDir = join(pkgDir, "rendering");
     const renderersDir = join(renderingDir, "renderers");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Application } from "pixi-like"
-
-      val app = Application()
-      await app.init({
-        width: 480,
-        antial^^^ias: true,
-      })
-    `);
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/contextual-mixins/main.vx")).replace("  antialias: true,", "  antial^^^ias: true,"));
 
     await mkdir(appDir, { recursive: true });
     await mkdir(join(renderersDir, "gl"), { recursive: true });
@@ -1209,91 +1021,37 @@ describe("cross-file navigation", () => {
     );
     await writeFile(
       join(pkgDir, "index.d.ts"),
-      dedent`
-        export * from "./app/Application";
-        export * from "./rendering/RenderingMixins";
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/index.d.ts"),
       "utf8"
     );
     await writeFile(
       join(appDir, "Application.d.ts"),
-      dedent`
-        import type { AutoDetectOptions } from "../rendering/renderers/autoDetectRenderer";
-
-        export interface ApplicationOptions extends AutoDetectOptions, PixiMixins.ApplicationOptions {
-        }
-
-        export declare class Application {
-          init(options?: Partial<ApplicationOptions>): Promise<void>;
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/app/Application.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderingDir, "RenderingMixins.d.ts"),
-      dedent`
-        declare global {
-          namespace PixiMixins {
-            interface ApplicationOptions {
-            }
-
-            interface RendererOptions {
-              width?: number;
-            }
-
-            interface WebGLOptions {
-            }
-          }
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/RenderingMixins.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "autoDetectRenderer.d.ts"),
-      dedent`
-        import type { RendererOptions } from "./types";
-
-        export interface AutoDetectOptions extends RendererOptions {
-          preference?: "webgl" | "webgpu" | "canvas";
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/autoDetectRenderer.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "types.d.ts"),
-      dedent`
-        import type { WebGLOptions } from "./gl/WebGLRenderer";
-
-        export interface RendererOptions extends WebGLOptions {
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/types.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "gl", "WebGLRenderer.d.ts"),
-      dedent`
-        import type { SharedRendererOptions } from "../shared/system/SharedSystems";
-
-        export interface WebGLOptions extends SharedRendererOptions, PixiMixins.WebGLOptions {
-        }
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/gl/WebGLRenderer.d.ts"),
       "utf8"
     );
     await writeFile(
       join(renderersDir, "shared", "system", "SharedSystems.d.ts"),
-      dedent`
-        export type ExtractRendererOptions<T> = ViewSystemOptions;
-
-        export interface ViewSystemOptions {
-          antialias?: boolean;
-        }
-
-        export interface SharedRendererOptions extends ExtractRendererOptions<typeof SharedSystems>, PixiMixins.RendererOptions {
-          skipExtensionImports?: boolean;
-        }
-
-        export declare const SharedSystems: unknown[];
-      `,
+      await readParitySource("package-member-navigation/contextual-mixins/packages/pixi-like/rendering/renderers/shared/system/SharedSystems.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, marked.source, "utf8");
@@ -1335,31 +1093,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-mixin-members-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { Container } from "pixi-like"
-
-      fun demo(stage: Container) {
-        stage.addChildAt(0)
-      }
-    `;
-    const pkgSource = dedent`
-      export interface ChildrenHelperMixin {
-        addChildAt(index: number): void;
-      }
-
-      declare global {
-        namespace PixiMixins {
-          interface Container extends ChildrenHelperMixin {}
-        }
-      }
-
-      export interface Container extends PixiMixins.Container {}
-
-      export declare class Container {
-      }
-
-      export { };
-    `;
+    const source = await readParitySource("package-member-navigation/namespace-mixin/main.vx");
+    const pkgSource = await readParitySource("package-member-navigation/namespace-mixin/packages/pixi-like/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1404,31 +1139,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-union-member-nav-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Application } from "pixi-like"
-
-      val app = Application()
-      app.renderer.resi^^^ze(480, 320, 1)
-    `);
-    const pkgSource = dedent`
-      export declare class WebGLRenderer {
-        resize(desiredScreenWidth: number, desiredScreenHeight: number, resolution: number): void;
-      }
-
-      export declare class WebGPURenderer {
-        resize(desiredScreenWidth: number, desiredScreenHeight: number, resolution: number): void;
-      }
-
-      export declare class CanvasRenderer {
-        resize(desiredScreenWidth: number, desiredScreenHeight: number, resolution: number): void;
-      }
-
-      export type Renderer = WebGLRenderer | WebGPURenderer | CanvasRenderer;
-
-      export declare class Application {
-        renderer: Renderer;
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/union-receiver/main.vx")).replace("app.renderer.resize(480, 320, 1)", "app.renderer.resi^^^ze(480, 320, 1)"));
+    const pkgSource = await readParitySource("package-member-navigation/union-receiver/packages/pixi-like/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -1471,43 +1183,9 @@ describe("cross-file navigation", () => {
     const pkgDir = join(root, "node_modules", "zod");
     const libDir = join(pkgDir, "lib");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { z } from "zod"
-
-      val schema = z.obj^^^ect({
-        name: z.string(),
-        age: z.number()
-      })
-    `);
-    const packageSource = dedent`
-      import * as z from "./external";
-      export * from "./external";
-      export { z };
-      export default z;
-    `;
-    const externalSource = dedent`
-      export interface ZType<Output> {
-        parse(value: unknown): Output;
-        _output: Output;
-      }
-
-      export interface ZString extends ZType<string> {
-      }
-
-      export interface ZNumber extends ZType<number> {
-      }
-
-      export type ZRawShape = { [key: string]: ZType<any> };
-      export interface ZObject<TShape extends ZRawShape> extends ZType<any> {
-        shape: TShape;
-      }
-
-      declare const stringType: () => ZString;
-      declare const numberType: () => ZNumber;
-      declare function objectType<TShape extends ZRawShape>(shape: TShape): ZObject<TShape>;
-
-      export { stringType as string, numberType as number, objectType as object };
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/namespace-value/main.vx")).replace("val schema = z.object({", "val schema = z.obj^^^ect({"));
+    const packageSource = await readParitySource("package-member-navigation/namespace-value/packages/zod/lib/index.d.ts");
+    const externalSource = await readParitySource("package-member-navigation/namespace-value/packages/zod/lib/external.d.ts");
 
     await mkdir(libDir, { recursive: true });
     await writeFile(
@@ -1556,86 +1234,26 @@ describe("cross-file navigation", () => {
     const pkgDir = join(root, "node_modules", "zod");
     const libDir = join(pkgDir, "lib");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import { z, defaultSchema } from "zod"
-
-      const UserSchema = z.object({
-        name: z.string(),
-        age: z.number()
-      })
-
-      type User = z.infer<typeof UserSchema>
-      type ImportedSchema = typeof defaultSchema
-
-      fun issueMessage(issue: z.core.Issue): string {
-        return issue.message
-      }
-    `;
+    const source = await readParitySource("type-hovers/qualified-types/main.vx");
     const inferMarked = sourceWithCursor(source.replace("z.infer", "z.in^^^fer"));
     const namespaceMarked = sourceWithCursor(source.replace("import { z,", "import { z^^^,"));
     const schemaMarked = sourceWithCursor(source.replace("typeof UserSchema", "typeof Us^^^erSchema"));
     const importedSchemaMarked = sourceWithCursor(source.replace("typeof defaultSchema", "typeof defaultSc^^^hema"));
     const issueTypeMarked = sourceWithCursor(source.replace("z.core.Issue", "z.core.Is^^^sue"));
     const issueMessageMarked = sourceWithCursor(source.replace("issue.message", "issue.mes^^^sage"));
-    const packageSource = dedent`
-      import * as z from "./external";
-      export * from "./external";
-      export { z };
-      export default z;
-    `;
-    const externalSource = dedent`
-      export * as core from "./errors";
-
-      export interface ZType<Output> {
-        parse(value: unknown): Output;
-        _output: Output;
-      }
-
-      export interface ZString extends ZType<string> {
-      }
-
-      export interface ZNumber extends ZType<number> {
-      }
-
-      export type ZRawShape = { [key: string]: ZType<any> };
-      export interface ZObject<TShape extends ZRawShape> extends ZType<any> {
-        shape: TShape;
-      }
-      export declare type TypeOf<T extends ZType<any>> = T["_output"];
-      export type { TypeOf as infer };
-
-      declare const stringType: () => ZString;
-      declare const numberType: () => ZNumber;
-      declare function objectType<TShape extends ZRawShape>(shape: TShape): ZObject<TShape>;
-      export declare const defaultSchema: ZObject<{ title: ZString }>;
-
-      export { stringType as string, numberType as number, objectType as object };
-    `;
-    const errorsSource = dedent`
-      export interface IssueBase {
-        readonly message: string;
-      }
-      export interface IssueA extends IssueBase {
-        readonly code: "a";
-      }
-      export interface IssueB extends IssueBase {
-        readonly code: "b";
-      }
-      export type Issue = IssueA | IssueB;
-    `;
+    const packageSource = await readParitySource("type-hovers/qualified-types/packages/zod/lib/index.d.ts");
+    const externalSource = await readParitySource("type-hovers/qualified-types/packages/zod/lib/external.d.ts");
+    const errorsSource = await readParitySource("type-hovers/qualified-types/packages/zod/lib/errors.d.ts");
 
     await mkdir(libDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "zod",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("type-hovers/qualified-types/packages/zod/package.json"),
       "utf8"
     );
     await writeFile(
       join(pkgDir, "index.d.ts"),
-      'export * from "./lib";\nexport as namespace Zod;\n',
+      await readParitySource("type-hovers/qualified-types/packages/zod/index.d.ts"),
       "utf8"
     );
     await writeFile(join(libDir, "index.d.ts"), packageSource, "utf8");
@@ -1752,27 +1370,14 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-default-typeof-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      import defaultSchema from "shape-kit"
-
-      type SchemaCopy = typeof defaultSchema
-    `;
+    const source = await readParitySource("type-hovers/default-function/main.vx");
     const marked = sourceWithCursor(source.replace("typeof defaultSchema", "typeof defaultSc^^^hema"));
-    const packageSource = dedent`
-      export interface Schema {
-        title: string;
-      }
-
-      export default function defaultSchema(): Schema;
-    `;
+    const packageSource = await readParitySource("type-hovers/default-function/packages/shape-kit/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("type-hovers/default-function/packages/shape-kit/package.json"),
       "utf8"
     );
     await writeFile(join(pkgDir, "index.d.ts"), packageSource, "utf8");
@@ -1821,12 +1426,7 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-import-type-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = dedent`
-      type ExternalSchema = import("shape-kit").Schema
-      type SchemaFactory = typeof import("shape-kit").defaultSchema
-      type DefaultSchemaFactory = typeof import("shape-kit").default
-      type ImportedUser = import("shape-kit").Models.User
-    `;
+    const source = await readParitySource("inline-package-navigation/main.vx");
     const schemaMarked = sourceWithCursor(source.replace(".Schema", ".Sch^^^ema"));
     const defaultSchemaMarked = sourceWithCursor(source.replace(".defaultSchema", ".defaultSc^^^hema"));
     const defaultExportMarked = sourceWithCursor(source.replace(
@@ -1835,27 +1435,12 @@ describe("cross-file navigation", () => {
     ));
     const namespaceMarked = sourceWithCursor(source.replace(".Models", ".Mod^^^els"));
     const nestedUserMarked = sourceWithCursor(source.replace(".User", ".Us^^^er"));
-    const packageSource = dedent`
-      export interface Schema {
-        title: string;
-      }
-
-      export declare const defaultSchema: () => Schema;
-      export default function createSchema(): Schema;
-      export namespace Models {
-        export interface User {
-          name: string;
-        }
-      }
-    `;
+    const packageSource = await readParitySource("inline-package-navigation/shape-kit/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("inline-package-navigation/shape-kit/package.json"),
       "utf8"
     );
     await writeFile(join(pkgDir, "index.d.ts"), packageSource, "utf8");
@@ -1972,24 +1557,17 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-import-namespace-reexport-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = 'type ImportedUser = import("shape-kit").Models.Us^^^er\n';
+    const source = await readParitySource("inline-namespace-navigation/main.input");
     const marked = sourceWithCursor(source);
-    const modelsSource = dedent`
-      export interface User {
-        name: string;
-      }
-    `;
+    const modelsSource = await readParitySource("inline-namespace-navigation/shape-kit/src/models.d.ts");
 
     await mkdir(join(pkgDir, "src"), { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("inline-namespace-navigation/shape-kit/package.json"),
       "utf8"
     );
-    await writeFile(join(pkgDir, "index.d.ts"), 'export * as Models from "./src/models";\n', "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("inline-namespace-navigation/shape-kit/index.d.ts"), "utf8");
     await writeFile(join(pkgDir, "src", "models.d.ts"), modelsSource, "utf8");
     await writeFile(mainPath, marked.source, "utf8");
 
@@ -2024,26 +1602,17 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-import-default-reexport-nav-"));
     const pkgDir = join(root, "node_modules", "shape-kit");
     const mainPath = join(root, "main.vx");
-    const source = 'type SchemaFactory = typeof import("shape-kit").def^^^ault\n';
+    const source = await readParitySource("inline-default-navigation/main.input");
     const marked = sourceWithCursor(source);
-    const factorySource = dedent`
-      export interface Schema {
-        title: string;
-      }
-
-      export function createSchema(): Schema;
-    `;
+    const factorySource = await readParitySource("inline-default-navigation/shape-kit/factory.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "shape-kit",
-        types: "./index.d.ts"
-      }),
+      await readParitySource("inline-default-navigation/shape-kit/package.json"),
       "utf8"
     );
-    await writeFile(join(pkgDir, "index.d.ts"), 'export { createSchema as default } from "./factory";\n', "utf8");
+    await writeFile(join(pkgDir, "index.d.ts"), await readParitySource("inline-default-navigation/shape-kit/index.d.ts"), "utf8");
     await writeFile(join(pkgDir, "factory.d.ts"), factorySource, "utf8");
     await writeFile(mainPath, marked.source, "utf8");
 
@@ -2079,27 +1648,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-node-module-accessor-member-nav-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Text } from "pixi-like"
-
-      val label = Text()
-      label.te^^^xt = "Hello"
-    `);
-    const pkgSource = dedent`
-      export type TextString = string | number;
-
-      export declare abstract class AbstractText {
-        set text(value: TextString);
-        get text(): string;
-      }
-
-      export interface Text extends AbstractText {
-      }
-
-      export declare class Text extends AbstractText {
-        constructor();
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/inherited-accessor/main.vx")).replace("label.text = \"Hello\"", "label.te^^^xt = \"Hello\""));
+    const pkgSource = await readParitySource("package-member-navigation/inherited-accessor/packages/pixi-like/index.d.ts");
 
     await mkdir(pkgDir, { recursive: true });
     await writeFile(
@@ -2151,33 +1701,10 @@ describe("cross-file navigation", () => {
     const pkgDir = join(root, "node_modules", "pixi-like");
     const textDir = join(pkgDir, "scene", "text");
     const mainPath = join(root, "main.vx");
-    const marked = sourceWithCursor(dedent`
-      import { Text } from "pixi-like"
-
-      val label = Text()
-      label.te^^^xt = "Hello"
-    `);
-    const indexSource = dedent`
-      export * from "./scene/text/Text";
-    `;
-    const textSource = dedent`
-      import { AbstractText, type TextString } from "./AbstractText";
-
-      export interface Text extends AbstractText {
-      }
-
-      export declare class Text extends AbstractText {
-        constructor();
-      }
-    `;
-    const abstractTextSource = dedent`
-      export type TextString = string | number;
-
-      export declare abstract class AbstractText {
-        set text(value: TextString);
-        get text(): string;
-      }
-    `;
+    const marked = sourceWithCursor((await readParitySource("package-member-navigation/reexported-accessor/main.vx")).replace("label.text = \"Hello\"", "label.te^^^xt = \"Hello\""));
+    const indexSource = await readParitySource("package-member-navigation/reexported-accessor/packages/pixi-like/index.d.ts");
+    const textSource = await readParitySource("package-member-navigation/reexported-accessor/packages/pixi-like/scene/text/Text.d.ts");
+    const abstractTextSource = await readParitySource("package-member-navigation/reexported-accessor/packages/pixi-like/scene/text/AbstractText.d.ts");
 
     await mkdir(textDir, { recursive: true });
     await writeFile(
@@ -2944,18 +2471,14 @@ describe("cross-file navigation", () => {
     expect(memberDefinition?.uri).toBe(pathToFileURL(getDomDeclarationFilePath()).toString());
     expect(memberHover?.contents).toEqual({
       kind: "markdown",
-      value: "```typescript\nclassName: string\n```\n\nThe **string** property of the of the specified element.\n\n[MDN Reference](https://developer.mozilla.org/docs/Web/API/Element/className)"
+      value: "```typescript\nclassName: string\n```\n\nThe **`className`** property of the of the specified element.\n\n[MDN Reference](https://developer.mozilla.org/docs/Web/API/Element/className)"
     });
   });
 
   it("resolves project global type definitions to their source file before DOM declarations", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Test {
-        var color: Col^^^or
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readParitySource("global-symbols/type-usage.input"));
     const runtimeFilePath = "/runtime/myengine-runtime.vx";
-    const runtimeDeclarations = parseSource('class Color(var value: string = "#ffffff")').ast?.body ?? [];
+    const runtimeDeclarations = parseSource(await readParitySource("global-symbols/Color.vx")).ast?.body ?? [];
     const domDeclarations = (await ensureDomProgram()).body;
     const globalDeclarationLocations = new Map(runtimeDeclarations.map((statement) => [
       statement,
@@ -3023,16 +2546,7 @@ describe("cross-file navigation", () => {
   it("provides specialized hover info for generic member access", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-nav-"));
     const file = join(root, "generic.vx");
-    const source = dedent`
-      class Map<K, V> {
-        a: K
-        b: V
-      }
-      fun demo() {
-        const map = new Map<string, int>()
-        map.a
-      }
-      `;
+    const source = await readParitySource("member-source-navigation/generic-member/generic.vx");
 
     await writeFile(file, source, "utf8");
 
@@ -3300,8 +2814,8 @@ describe("cross-file navigation", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = "class MyPoint(const x: number, const y: number) { }\n";
-    const sourceB = "import { MyPoint } from \"./world\"\nfun demo() {\n  const point = new MyPoint()\n  point.x\n  point.x\n}\n";
+    const sourceA = await readParitySource("member-source-navigation/references/world.vx");
+    const sourceB = await readParitySource("member-source-navigation/references/hello.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -3548,12 +3062,8 @@ describe("cross-file navigation", () => {
     const fileA = join(root, "a.vx");
     const fileB = join(root, "b.vx");
 
-    const sourceA = "class Base\n";
-    const sourceB = dedent`
-      import { Base } from "./a"
-      class Child implements Base {
-      }
-      `;
+    const sourceA = await readParitySource("type-navigation/references/a.vx");
+    const sourceB = await readParitySource("type-navigation/references/b.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -3602,19 +3112,8 @@ describe("cross-file navigation", () => {
     const fileA = join(root, "world.vx");
     const fileB = join(root, "hello.vx");
 
-    const sourceA = dedent`
-      interface Readable {
-        say(): int
-      }
-      `;
-    const sourceB = dedent`
-      import { Readable } from "./world"
-      class Map implements Readable {
-        say(): int {
-          return 1
-        }
-      }
-      `;
+    const sourceA = await readParitySource("type-navigation/rename/world.vx");
+    const sourceB = await readParitySource("type-navigation/rename/hello.vx");
 
     await writeFile(fileA, sourceA, "utf8");
     await writeFile(fileB, sourceB, "utf8");
@@ -3733,8 +3232,8 @@ describe("cross-file navigation", () => {
   it("resolves go-to-definition from a virtual-workspace import string to the imported file", async () => {
     const mainPath = "/demo.vx";
     const pointPath = "/Point.vx";
-    const mainSource = 'import { Point } from "./Point"\n';
-    const pointSource = "class Point(val x: number, val y: number)\n";
+    const mainSource = sourceWithCursor(await readParitySource("navigation/unsaved-import-entry.input")).source;
+    const pointSource = await readParitySource("navigation/unsaved-import-point.input");
     const sessions = new Map([
       [mainPath, createAnalysisSession(mainSource)],
       [pointPath, createAnalysisSession(pointSource)]
@@ -4001,14 +3500,8 @@ describe("cross-file navigation", () => {
     const nodeTypesDir = join(root, "node_modules", "@types", "node");
     const mainPath = join(root, "main.vx");
     const dtsPath = join(nodeTypesDir, "index.d.ts");
-    const source = 'console.log("hello")\n';
-    const dtsSource = dedent`
-      interface Console {
-        log(...data: any[]): void;
-      }
-
-      declare var console: Console;
-    `;
+    const source = await readParitySource("ambient-source-navigation/console.vx");
+    const dtsSource = await readParitySource("ambient-source-navigation/global/package/index.d.ts");
 
     await mkdir(nodeTypesDir, { recursive: true });
     await writeFile(
@@ -4186,9 +3679,9 @@ describe("cross-file navigation", () => {
     const consoleDtsPath = join(nodeTypesDir, "console.d.ts");
     const globalsDtsPath = join(nodeTypesDir, "globals.d.ts");
     const indexDtsPath = join(nodeTypesDir, "index.d.ts");
-    const source = 'console.log("hello")\n';
-    const domSource = await readFile(getDomDeclarationFilePath(), "utf8");
+    const source = await readParitySource("ambient-source-navigation/console.vx");
     const domDeclarations = (await ensureDomProgram()).body;
+    const domSource = await readFile(getDomDeclarationFilePath(), "utf8");
     const domDeclarationLocations = new Map(
       domDeclarations.map((statement) => [
         statement,
@@ -4208,26 +3701,17 @@ describe("cross-file navigation", () => {
     );
     await writeFile(
       consoleDtsPath,
-      dedent`
-        interface Console {
-          log(...data: any[]): void;
-        }
-      `,
+      await readParitySource("ambient-source-navigation/duplicate-global/package/console.d.ts"),
       "utf8"
     );
     await writeFile(
       globalsDtsPath,
-      dedent`
-        declare var console: Console;
-      `,
+      await readParitySource("ambient-source-navigation/duplicate-global/package/globals.d.ts"),
       "utf8"
     );
     await writeFile(
       indexDtsPath,
-      dedent`
-        /// <reference path="./console.d.ts" />
-        /// <reference path="./globals.d.ts" />
-      `,
+      await readParitySource("ambient-source-navigation/duplicate-global/package/index.d.ts"),
       "utf8"
     );
     await writeFile(mainPath, source, "utf8");
@@ -4334,22 +3818,8 @@ describe("cross-file navigation", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-inherited-implicit-member-navigation-"));
     const baseFile = join(root, "GameObject.vx");
     const derivedFile = join(root, "Player.vx");
-    const declared = sourceWithCursor(dedent`
-      export class GameObject {
-        addCom^^^ponent<T>(component: T): T {
-          return component
-        }
-      }
-    `);
-    const usage = sourceWithCursor(dedent`
-      import { GameObject } from "./GameObject.vx"
-
-      export class Player extends GameObject {
-        constructor() {
-          addCom^^^ponent(1)
-        }
-      }
-    `);
+    const declared = sourceWithCursor((await readParitySource("member-source-navigation/inherited-method/GameObject.vx")).replace("addComponent", "addCom^^^ponent"));
+    const usage = sourceWithCursor((await readParitySource("member-source-navigation/inherited-method/Player.vx")).replace("addComponent", "addCom^^^ponent"));
     await writeFile(baseFile, declared.source, "utf8");
     await writeFile(derivedFile, usage.source, "utf8");
 
@@ -4582,18 +4052,10 @@ describe("cross-file navigation", () => {
     });
 
     it("includes documentation when hovering directly imported ambient module functions", async () => {
-      const source = dedent`
-        import { readFile } from "node:fs/promises"
-        await readFile("hello")
-      `;
+      const source = await readParitySource("ambient-source-navigation/read-file.vx");
       const ambientModuleDeclarations = new Map<string, Statement[]>([
         ["node:fs/promises", parseAmbientModule(
-          `declare module "node:fs/promises" {
-            /**
-             * Reads the entire contents of a file.
-             */
-            export function readFile(path: string): Promise<string>;
-          }`,
+          await readParitySource("signature-help/ambient-named-docs/index.d.ts"),
           "node:fs/promises"
         )]
       ]);
@@ -4820,14 +4282,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "preact");
       const mainPath = join(root, "main.vx");
-      const { source, line, character } = sourceWithCursor(dedent`
-        import { Widget } from "preact"
-
-        fun demo() {
-          val widget = new Widget()
-          widget.drawRoundedRe^^^ct(0, 0, 10, 20, 5)
-        }
-      `);
+      const { source, line, character } = sourceWithCursor((await readParitySource("package-member-navigation/reexported-method/main.vx")).replace("  widget.drawRoundedRect(0, 0, 10, 20, 5)", "  widget.drawRoundedRe^^^ct(0, 0, 10, 20, 5)"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
@@ -4845,11 +4300,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "src", "dom.d.ts"),
-        dedent`
-          export declare class Widget {
-            drawRoundedRect(x: number, y: number, width: number, height: number, radius: number): this;
-          }
-        `,
+        await readParitySource("package-member-navigation/reexported-method/packages/preact/src/dom.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, source, "utf8");
@@ -4880,12 +4331,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "pkg");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { Application } from "pkg"
-
-        val app = Application()
-        app.renderer.resi^^^ze(100, 200)
-      `);
+      const marked = sourceWithCursor((await readParitySource("package-member-navigation/default-type-argument/main.vx")).replace("app.renderer.resize(100, 200)", "app.renderer.resi^^^ze(100, 200)"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
@@ -4898,16 +4344,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "src", "index.d.ts"),
-        dedent`
-          export interface Renderer {
-            resize(width: number, height: number): void;
-          }
-
-          export declare class Application<R = Renderer> {
-            renderer: R;
-            constructor();
-          }
-        `,
+        await readParitySource("package-member-navigation/default-type-argument/packages/pkg/src/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -5045,21 +4482,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "pkg");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { QueryClient, useQuery } from "pkg"
-
-        val queryClient = QueryClient()
-        val result = useQuery({
-          queryKey: ["roadmap"],
-          queryFn: async (context) => {
-            return { title: String(context.queryKey[0]) }
-          }
-        }, queryClient)
-
-        if (result.da^^^ta) {
-          log(result.data.title)
-        }
-      `);
+      const marked = sourceWithCursor((await readParitySource("package-member-navigation/inferred-callback/main.vx")).replace("if (result.data) {", "if (result.da^^^ta) {"));
 
       await mkdir(pkgDir, { recursive: true });
       await writeFile(
@@ -5072,40 +4495,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "index.d.ts"),
-        dedent`
-          export class QueryClient {
-          }
-
-          export interface QueryFunctionContext<TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>> {
-            queryKey: TQueryKey;
-          }
-
-          export interface UseQueryOptions<
-            TData = unknown,
-            TError = Error,
-            TSelected = TData,
-            TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>
-          > {
-            queryKey: TQueryKey;
-            queryFn: (context: QueryFunctionContext<TQueryKey>) => Promise<TData> | TData;
-          }
-
-          export interface UseQueryResult<TData = unknown, TError = Error> {
-            data: TData | undefined;
-            isLoading: boolean;
-            error: TError | null;
-          }
-
-          export function useQuery<
-            TData = unknown,
-            TError = Error,
-            TSelected = TData,
-            TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>
-          >(
-            options: UseQueryOptions<TData, TError, TSelected, TQueryKey>,
-            queryClient?: QueryClient
-          ): UseQueryResult<TSelected, TError>;
-        `,
+        await readParitySource("package-member-navigation/inferred-callback/packages/pkg/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -5145,52 +4535,23 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "preact");
       const mainPath = join(root, "main.vx");
-      const baseMarked = sourceWithCursor(dedent`
-        import { InputHTMLAttributes } from "preact"
-
-        interface HTMLInputElement {
-        }
-
-        interface InputProperties extends InputHTMLAttr^^^ibutes<HTMLInputElement> {
-          mySpecialProp: any
-        }
-      `);
-      const genericMarked = sourceWithCursor(dedent`
-        import { InputHTMLAttributes } from "preact"
-
-        interface HTMLInputElement {
-        }
-
-        interface InputProperties extends InputHTMLAttributes<HTMLInputEleme^^^nt> {
-          mySpecialProp: any
-        }
-      `);
+      const baseMarked = sourceWithCursor(await readParitySource("type-navigation/interface-heritage.input"));
+      const genericMarked = sourceWithCursor(baseMarked.source.replace("extends InputHTMLAttributes<HTMLInputElement>", "extends InputHTMLAttributes<HTMLInputEleme^^^nt>"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
         join(pkgDir, "package.json"),
-        JSON.stringify({
-          name: "preact",
-          types: "src/index.d.ts"
-        }),
+        await readParitySource("type-navigation/interface/packages/preact/package.json"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "src", "index.d.ts"),
-        'export * from "./dom";\n',
+        await readParitySource("type-navigation/interface/packages/preact/src/index.d.ts"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "src", "dom.d.ts"),
-        dedent`
-          export interface HTMLAttributes<T> {
-            style?: string;
-          }
-
-          export interface InputHTMLAttributes<T> extends HTMLAttributes<T> {
-            value?: string;
-          }
-        `,
+        await readParitySource("type-navigation/interface/packages/preact/src/dom.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, baseMarked.source, "utf8");
@@ -5238,42 +4599,17 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "preact");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { Component } from "preact"
-
-        class Clock extends Compo^^^nent<{ label: string }, { time: number }> {
-          state: { time: number }
-
-          constructor() {
-            super()
-            this.state = { time: Date.now() }
-          }
-        }
-      `);
+      const marked = sourceWithCursor(await readParitySource("type-navigation/class-heritage.input"));
 
       await mkdir(join(pkgDir, "src"), { recursive: true });
       await writeFile(
         join(pkgDir, "package.json"),
-        JSON.stringify({
-          name: "preact",
-          types: "src/index.d.ts"
-        }),
+        await readParitySource("type-navigation/class/packages/preact/package.json"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "src", "index.d.ts"),
-        dedent`
-          export interface Component<P = {}, S = {}> {
-            state: Readonly<S>;
-          }
-
-          export abstract class Component<P, S> {
-            constructor(props?: P, context?: any);
-            state: Readonly<S>;
-            static getDerivedStateFromProps?(props: Readonly<P>, state: Readonly<S>): Partial<S> | null;
-            setState<K extends keyof S>(state: Pick<S, K> | Partial<S> | null, callback?: () => void): void;
-          }
-        `,
+        await readParitySource("type-navigation/class/packages/preact/src/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -5312,16 +4648,9 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-react-ambient-navigation-"));
       const reactTypesDir = join(root, "node_modules", "@types", "react");
       const mainPath = join(root, "main.vx");
-      const reactMarked = sourceWithCursor(dedent`
-        fun demo() {
-          var count by Rea^^^ct.useState<number>(0)
-        }
-      `);
-      const memberMarked = sourceWithCursor(dedent`
-        fun demo() {
-          var count by React.useSt^^^ate<number>(0)
-        }
-      `);
+      const fixture = await readParitySource("ambient-source-navigation/react/main.vx");
+      const reactMarked = sourceWithCursor(fixture.replace("React.useState", "Rea^^^ct.useState"));
+      const memberMarked = sourceWithCursor(fixture.replace("React.useState", "React.useSt^^^ate"));
 
       await mkdir(reactTypesDir, { recursive: true });
       await writeFile(
@@ -5334,17 +4663,7 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(reactTypesDir, "index.d.ts"),
-        dedent`
-          export as namespace React
-
-          declare namespace React {
-            function useState<S>(initialState: S): [S, (value: S) => void]
-          }
-
-          declare module "react" {
-            export = React
-          }
-        `,
+        await readParitySource("ambient-source-navigation/react/package/index.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, reactMarked.source, "utf8");
@@ -5383,13 +4702,7 @@ describe("cross-file navigation", () => {
       const root = await mkdtemp(join(tmpdir(), "vexa-node-module-definition-"));
       const pkgDir = join(root, "node_modules", "pixi-like");
       const mainPath = join(root, "main.vx");
-      const marked = sourceWithCursor(dedent`
-        import { TextStyle } from "pixi-like"
-
-        val style = TextStyle({
-          fo^^^ntSize: 24,
-        })
-      `);
+      const marked = sourceWithCursor((await readParitySource("package-member-navigation/contextual-union/main.vx")).replace("  fontSize: 24,", "  fo^^^ntSize: 24,"));
 
       await mkdir(join(pkgDir, "scene", "text"), { recursive: true });
       await writeFile(
@@ -5402,23 +4715,12 @@ describe("cross-file navigation", () => {
       );
       await writeFile(
         join(pkgDir, "index.d.ts"),
-        dedent`
-          export * from "./scene/text/TextStyle";
-        `,
+        await readParitySource("package-member-navigation/contextual-union/packages/pixi-like/index.d.ts"),
         "utf8"
       );
       await writeFile(
         join(pkgDir, "scene", "text", "TextStyle.d.ts"),
-        dedent`
-          export interface TextStyleOptions {
-            fill?: number;
-            fontSize?: number | string;
-          }
-
-          export declare class TextStyle {
-            constructor(options?: Partial<TextStyleOptions>);
-          }
-        `,
+        await readParitySource("package-member-navigation/contextual-union/packages/pixi-like/scene/text/TextStyle.d.ts"),
         "utf8"
       );
       await writeFile(mainPath, marked.source, "utf8");
@@ -5479,13 +4781,7 @@ describe("cross-file navigation", () => {
     });
 
     it("resolves the extension-property receiver type name to its local class definition", async () => {
-      const marked = sourceWithCursor(dedent`
-        class View(var x: number, var y: number)
-        var Vie^^^w.point: Vec2 {
-          get => Vec2(x, y)
-        }
-        class Vec2(val x: number, val y: number)
-      `);
+      const marked = sourceWithCursor(await readParitySource("type-navigation/extension-receiver.input"));
       const uri = "file:///virtual/test.vx";
       const session = createAnalysisSession(marked.source);
 

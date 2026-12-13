@@ -1,0 +1,7 @@
+fun classify(value:any):string{
+return match(value){
+"ok"->`ok`
+/^user-[0-9]+$/i->"user id"
+else->"unknown"
+}
+}

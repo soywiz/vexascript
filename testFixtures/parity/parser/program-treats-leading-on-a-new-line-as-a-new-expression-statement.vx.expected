@@ -1,0 +1,66 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "res"
+      },
+      "initializer": {
+        "kind": 25,
+        "object": {
+          "kind": 8,
+          "name": "map"
+        },
+        "property": {
+          "kind": 8,
+          "name": "b"
+        },
+        "computed": false
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 0,
+                "value": 1
+              },
+              {
+                "kind": 0,
+                "value": 2
+              },
+              {
+                "kind": 0,
+                "value": 3
+              },
+              {
+                "kind": 0,
+                "value": 4
+              }
+            ]
+          },
+          "property": {
+            "kind": 8,
+            "name": "map"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 0,
+            "value": 10
+          }
+        ]
+      }
+    }
+  ]
+}

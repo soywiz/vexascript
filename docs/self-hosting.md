@@ -61,3 +61,30 @@ requires three identical generations:
 
 Byte equality catches nondeterministic graph traversal and emitter drift in
 addition to syntax or runtime failures.
+
+The CI workflow runs the TypeScript implementation, the native Go CLI and an
+independent esbuild executable as bootstrap seeds. It checks that every chain
+reaches the same byte-stable result and that the generated CLI compiles the
+smoke sample and emits the expected Monaco syntax. The native Go seed also
+executes both checks on its first generated compiler. CI also requires byte
+equality between that first compiler and the TypeScript compiler.
+
+The workflow publishes VexaScript's TypeScript and Go times side by side for
+the compiler, the Collections example and Hello World. Each workload has a row for
+`--transpile-only` and a row with VexaScript checks enabled. The checked
+compiler uses a VexaScript entrypoint importing the compiler's TypeScript
+sources, which selects the VexaScript checker in both CLIs. A diagnostic count
+in a timing cell marks rejection before JavaScript emission.
+
+The two compiler rows also compare the official TypeScript 6 compiler written
+in TypeScript and the official TypeScript 7 compiler written in Go. Both use the
+same TypeScript source files as the checked VexaScript workload and emit
+individual JavaScript files. Their unchecked row uses `--noCheck`. The
+TypeScript versions are pinned in the workflow and printed with the timings.
+To include either compiler locally, pass its executable with `--typescript-6`
+or `--typescript-7` to `pnpm self-host:ci`. To time the Go executable
+directly, select it from the official platform package.
+
+Each sample cell is the median of five fresh CLI processes. CI compares
+successful bundles for the same entrypoint across implementations and modes.
+Subsequent JavaScript generations are reported under the fixed-point checks.

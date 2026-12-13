@@ -1,0 +1,3 @@
+import { z } from "zod"
+
+val schema: z.inf^^^ = z.string()

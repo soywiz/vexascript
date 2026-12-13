@@ -1,0 +1,14 @@
+[
+  {"type":0,"value":"let","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":3,"line":0,"column":3}}},
+  {"type":0,"value":"re","index":1,"range":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":6,"line":0,"column":6}}},
+  {"type":5,"value":"=","index":2,"range":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":8,"line":0,"column":8}}},
+  {"type":4,"value":"/a\\/b+/gi","index":3,"range":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}},
+  {"type":5,"value":";","index":4,"range":{"start":{"offset":18,"line":0,"column":18},"end":{"offset":19,"line":0,"column":19}}},
+  {"type":0,"value":"let","index":5,"range":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":23,"line":0,"column":23}}},
+  {"type":0,"value":"quotient","index":6,"range":{"start":{"offset":24,"line":0,"column":24},"end":{"offset":32,"line":0,"column":32}}},
+  {"type":5,"value":"=","index":7,"range":{"start":{"offset":33,"line":0,"column":33},"end":{"offset":34,"line":0,"column":34}}},
+  {"type":0,"value":"total","index":8,"range":{"start":{"offset":35,"line":0,"column":35},"end":{"offset":40,"line":0,"column":40}}},
+  {"type":5,"value":"/","index":9,"range":{"start":{"offset":41,"line":0,"column":41},"end":{"offset":42,"line":0,"column":42}}},
+  {"type":0,"value":"count","index":10,"range":{"start":{"offset":43,"line":0,"column":43},"end":{"offset":48,"line":0,"column":48}}},
+  {"type":7,"value":"<eof>","index":11,"range":{"start":{"offset":48,"line":0,"column":48},"end":{"offset":48,"line":0,"column":48}}}
+]

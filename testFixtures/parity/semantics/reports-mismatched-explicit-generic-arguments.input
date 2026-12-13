@@ -1,0 +1,4 @@
+fun identity<T>(value: T): T {
+  return value
+}
+let wrongArgument = identity<number>("hello")

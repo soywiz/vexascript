@@ -1,0 +1,13 @@
+import { z, defaultSchema } from "zod"
+
+const UserSchema = z.object({
+  name: z.string(),
+  age: z.number()
+})
+
+type User = z.infer<typeof UserSchema>
+type ImportedSchema = typeof defaultSchema
+
+fun issueMessage(issue: z.core.Issue): string {
+  return issue.message
+}

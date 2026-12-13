@@ -1,0 +1,2 @@
+const view = h(Fragment, null, h("span", null));
+//# sourceMappingURL=out.js.map

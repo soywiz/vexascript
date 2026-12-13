@@ -1,0 +1,1 @@
+val example = hello.world[0].test(arg1, arg2)

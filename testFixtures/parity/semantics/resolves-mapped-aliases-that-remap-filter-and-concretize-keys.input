@@ -1,0 +1,17 @@
+interface Person {
+  name: string
+  age: int
+}
+interface MaybePerson {
+  name?: string
+}
+type Labels<T> = { [K in keyof T as `label_${K}`]: T[K] }
+type WithoutName<T> = { [K in keyof T as Exclude<K, "name">]: T[K] }
+type Concrete<T> = { [K in keyof T as K]-?: T[K] }
+
+let labels: Labels<Person> = { label_name: "Ada", label_age: 1i }
+let labelName: string = labels.label_name
+let onlyAge: WithoutName<Person> = { age: 1i }
+let age: int = onlyAge.age
+let concrete: Concrete<MaybePerson> = { name: "Ada" }
+let concreteName: string = concrete.name

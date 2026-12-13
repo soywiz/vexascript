@@ -1,0 +1,49 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "function",
+      "name": {
+        "kind": 8,
+        "name": "moment"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "moment.MomentInput"
+          },
+          "name": {
+            "kind": 8,
+            "name": "inp"
+          },
+          "optional": true
+        },
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "boolean"
+          },
+          "name": {
+            "kind": 8,
+            "name": "strict"
+          },
+          "optional": true
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": []
+      },
+      "declared": true,
+      "missingBody": true,
+      "returnType": {
+        "kind": 8,
+        "name": "moment.Moment"
+      }
+    }
+  ]
+}

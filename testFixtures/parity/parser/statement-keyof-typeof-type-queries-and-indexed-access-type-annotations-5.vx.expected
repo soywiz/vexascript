@@ -1,0 +1,25 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Values"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "T[keyof T]"
+      },
+      "typeParameters": [
+        {
+          "kind": 11,
+          "name": {
+            "kind": 8,
+            "name": "T"
+          }
+        }
+      ]
+    }
+  ]
+}

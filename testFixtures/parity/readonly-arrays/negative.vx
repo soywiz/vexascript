@@ -1,0 +1,9 @@
+type Choice = "left" | "right"
+val invalid: readonly Choice[] = ["left", "other"]
+fun accept(kind: (Choice)): void {}
+accept("other")
+val readOnly: readonly int[] = [1i]
+val mutable: int[] = readOnly
+fun mismatch(values: readonly int[]): void {
+  val item: string = values[0i]
+}

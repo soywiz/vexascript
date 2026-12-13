@@ -1,0 +1,19 @@
+[
+  {"type":0,"value":"return","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":6,"line":0,"column":6}}},
+  {"type":5,"value":"<","index":1,"range":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":8,"line":0,"column":8}}},
+  {"type":0,"value":"button","index":2,"range":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":14,"line":0,"column":14}}},
+  {"type":5,"value":">","index":3,"range":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":15,"line":0,"column":15}}},
+  {"type":5,"value":"<","index":4,"range":{"start":{"offset":15,"line":0,"column":15},"end":{"offset":16,"line":0,"column":16}}},
+  {"type":0,"value":"div","index":5,"range":{"start":{"offset":16,"line":0,"column":16},"end":{"offset":19,"line":0,"column":19}}},
+  {"type":5,"value":">","index":6,"range":{"start":{"offset":19,"line":0,"column":19},"end":{"offset":20,"line":0,"column":20}}},
+  {"type":5,"value":"<","index":7,"range":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":21,"line":0,"column":21}}},
+  {"type":5,"value":"/","index":8,"range":{"start":{"offset":21,"line":0,"column":21},"end":{"offset":22,"line":0,"column":22}}},
+  {"type":0,"value":"button","index":9,"range":{"start":{"offset":22,"line":0,"column":22},"end":{"offset":28,"line":0,"column":28}}},
+  {"type":5,"value":">","index":10,"range":{"start":{"offset":28,"line":0,"column":28},"end":{"offset":29,"line":0,"column":29}}},
+  {"type":5,"value":";","index":11,"range":{"start":{"offset":29,"line":0,"column":29},"end":{"offset":30,"line":0,"column":30}}},
+  {"type":0,"value":"let","index":12,"range":{"start":{"offset":31,"line":0,"column":31},"end":{"offset":34,"line":0,"column":34}}},
+  {"type":0,"value":"ok","index":13,"range":{"start":{"offset":35,"line":0,"column":35},"end":{"offset":37,"line":0,"column":37}}},
+  {"type":5,"value":"=","index":14,"range":{"start":{"offset":38,"line":0,"column":38},"end":{"offset":39,"line":0,"column":39}}},
+  {"type":1,"value":"1","index":15,"range":{"start":{"offset":40,"line":0,"column":40},"end":{"offset":41,"line":0,"column":41}}},
+  {"type":7,"value":"<eof>","index":16,"range":{"start":{"offset":41,"line":0,"column":41},"end":{"offset":41,"line":0,"column":41}}}
+]

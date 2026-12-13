@@ -1,0 +1,118 @@
+package jsemit
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func (e emitter) exportCode(decl *syntax.Export) string {
+	if decl.TypeOnly {
+		return ""
+	}
+	from := ""
+	if decl.From != nil {
+		from = " from " + quoted(rewriteImportPath(decl.Path(), e.options.RewriteImports))
+	}
+	switch {
+	case decl.ExportAll:
+		clause := "*"
+		if decl.NamespaceExport != nil {
+			clause += " as " + decl.NamespaceExport.Name
+		}
+		return "export " + clause + from + ";"
+	case decl.Specifiers != nil:
+		names := make([]string, 0, len(*decl.Specifiers))
+		for _, specifier := range *decl.Specifiers {
+			local := specifier.LocalName()
+			if local != specifier.Exported.Name {
+				local += " as " + specifier.Exported.Name
+			}
+			names = append(names, local)
+		}
+		return "export { " + strings.Join(names, ", ") + " }" + from + ";"
+	case decl.Declaration != nil:
+		code := e.statement(decl.Declaration)
+		if code == "" {
+			return ""
+		}
+		if decl.Default {
+			return "export default " + code
+		}
+		return "export " + code
+	default:
+		return ""
+	}
+}
+
+func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
+	if decl.TypeOnly {
+		return "", nil
+	}
+	var lines, names []string
+	switch {
+	case decl.NamespaceExport != nil:
+		if decl.From == nil {
+			return "", nil
+		}
+		temporary, assignment := e.exportRequire(decl.Path(), "__vexa_export")
+		name := decl.NamespaceExport.Name
+		return assignment + "\nexports." + name + " = " + temporary + ";", []string{name}
+	case decl.ExportAll:
+		temporary, assignment := e.exportRequire(decl.Path(), "__vexa_export_all")
+		return assignment + "\nfor (const __vexa_export_key in " + temporary + ") {\n" +
+			"if (__vexa_export_key !== \"default\" && __vexa_export_key !== \"__esModule\") {\n" +
+			"exports[__vexa_export_key] = " + temporary + "[__vexa_export_key];\n" +
+			"}\n}", nil
+	case decl.Specifiers != nil:
+		prefix := ""
+		if decl.From != nil {
+			temporary, assignment := e.exportRequire(decl.Path(), "__vexa_export")
+			lines = append(lines, assignment)
+			prefix = temporary + "."
+		}
+		for _, specifier := range *decl.Specifiers {
+			if !specifier.TypeOnly {
+				name := specifier.Exported.Name
+				names = append(names, name)
+				lines = append(lines, "exports."+name+" = "+prefix+specifier.LocalName()+";")
+			}
+		}
+	case decl.Default:
+		expression, ok := decl.Declaration.(*syntax.Expression)
+		if ok {
+			lines = []string{"exports.default = " + e.expression(expression.Expression, 0) + ";"}
+		} else {
+			lines = []string{e.statement(decl.Declaration)}
+			bindings := e.runtimeExportNames(decl.Declaration, true)
+			if len(bindings) == 0 {
+				return lines[0], nil
+			}
+			lines = append(lines, "exports.default = "+annotatedName(decl.Declaration, bindings[0])+";")
+			names = append(names, bindings...)
+		}
+		names = append(names, "default")
+	default:
+		code := e.statement(decl.Declaration)
+		if code == "" {
+			return "", nil
+		}
+		lines = []string{code}
+		names = e.runtimeExportNames(decl.Declaration, true)
+		for _, name := range names {
+			lines = append(lines, "exports."+name+" = "+annotatedName(decl.Declaration, name)+";")
+		}
+	}
+	if slices.Contains(names, "default") {
+		lines = append(lines, "exports.__esModule = true;")
+	}
+	return strings.Join(lines, "\n"), names
+}
+
+func (e emitter) exportRequire(path, prefix string) (string, string) {
+	name := fmt.Sprintf("%s_%d", prefix, *e.generated)
+	*e.generated++
+	return name, "const " + name + " = require(" + quoted(path) + ");"
+}

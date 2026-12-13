@@ -1,0 +1,4 @@
+import { Point, MissingPoint } from "./world"
+fun demo() {
+  Point(1)
+}

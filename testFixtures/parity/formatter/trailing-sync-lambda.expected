@@ -1,0 +1,3 @@
+variable.test("demo") sync {
+  run(it)
+}

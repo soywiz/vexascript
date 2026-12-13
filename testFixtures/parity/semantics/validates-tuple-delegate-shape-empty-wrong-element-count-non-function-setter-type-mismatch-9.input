@@ -1,0 +1,2 @@
+fun f() => [() => 10, (value: string) => {}]
+var a by f()

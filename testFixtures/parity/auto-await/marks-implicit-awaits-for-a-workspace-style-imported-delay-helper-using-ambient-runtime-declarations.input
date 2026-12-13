@@ -1,0 +1,7 @@
+import { delay, seconds, milliseconds, TimeSpan } from "./time"
+
+sync fun demo() {
+  delay(1.seconds)
+  delay(250.milliseconds)
+  console.log(TimeSpan(500.0).ms)
+}

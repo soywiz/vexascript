@@ -1,0 +1,9 @@
+Usage: vexa ast <input>
+
+Show simplified AST
+
+Arguments:
+  <input>
+
+Options:
+  -h, --help  Display help for command

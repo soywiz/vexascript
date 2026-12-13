@@ -1,0 +1,8 @@
+fun <T> Array<T>.second(): T { return this[1] }
+val <T> Array<T>.firstItem: T => this[0]
+val <T> Array<T>.doubledLength => length * 2
+let xs = [10, 20, 30]
+console.log(xs.firstItem)
+console.log(xs.second())
+console.log(xs.doubledLength)
+console.log([].doubledLength)

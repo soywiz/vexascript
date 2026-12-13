@@ -1,0 +1,2 @@
+import type { Public, Extra } from "./source.vx"
+var model: Map<string, Public>

@@ -1,0 +1,2 @@
+const greeting: int = "hello"
+console.log(missing)

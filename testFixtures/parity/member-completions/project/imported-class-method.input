@@ -1,0 +1,6 @@
+import { Stage } from "./stage"
+
+fun demo() {
+  val stage = Stage()
+  stage.addc^^^
+}

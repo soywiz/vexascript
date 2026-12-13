@@ -1,0 +1,2 @@
+declare function nearest(values: ArrayLike<number>, target: number): int
+const result: int = nearest([1, 3, 5], 4)

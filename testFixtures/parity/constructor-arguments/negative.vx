@@ -1,0 +1,9 @@
+class Point(val x: int, val name: string = "point")
+const explicit = new Point(1)
+const implicit = Point(2)
+const missing = Point()
+const tooMany = new Point(1i, "named", false)
+class Line {
+  constructor(public count: int) {}
+}
+const line = new Line("line")

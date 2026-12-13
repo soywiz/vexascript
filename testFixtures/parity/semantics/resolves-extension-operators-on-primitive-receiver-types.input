@@ -1,0 +1,6 @@
+class Duration(val ms: number) {
+  operator*(scale: int): Duration => Duration(ms * scale)
+}
+val int.seconds => Duration(this * 1000)
+fun int.operator*(duration: Duration): Duration => duration * this
+val scaled = 2 * 1.seconds

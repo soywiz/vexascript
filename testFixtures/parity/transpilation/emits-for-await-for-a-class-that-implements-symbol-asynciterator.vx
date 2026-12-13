@@ -1,0 +1,11 @@
+class Stream {
+  async *[Symbol.asyncIterator](): AsyncGenerator<number> {
+    yield 1
+  }
+}
+sync fun demo() {
+  val stream: Stream = Stream()
+  for (item of stream) {
+    console.log(item)
+  }
+}

@@ -1,0 +1,3 @@
+const all = Promise.all([])
+const race = Promise.race([])
+const settled = Promise.allSettled([])

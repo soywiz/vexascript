@@ -1,0 +1,9 @@
+type CrusherState = "idle" | "falling" | "returning"
+
+class BlockCrusher {
+  private state: CrusherState = "idle"
+
+  update(): void {
+    this.state = "^^^"
+  }
+}

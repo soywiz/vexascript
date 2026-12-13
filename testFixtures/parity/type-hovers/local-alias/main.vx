@@ -1,0 +1,7 @@
+type User = {
+  id: string,
+  contact: { email: string, phone: string? },
+  role: "admin" | "user",
+  tags: string[],
+  metadata: Record<string, string>
+}

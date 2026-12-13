@@ -1,0 +1,4 @@
+annotation JsName(val name: string)
+
+@JsName(^^^"rgba")
+fun color() {}

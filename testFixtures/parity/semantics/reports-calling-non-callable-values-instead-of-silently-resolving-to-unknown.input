@@ -1,0 +1,5 @@
+fun demo(): bigint {
+  val test: int = 10
+  test()
+  return BigInt(test)
+}

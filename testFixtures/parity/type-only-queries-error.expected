@@ -1,0 +1,7 @@
+@WORK@/type-only-queries/invalid.vx:2:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+2 const progress: Progress = "invalid"
+        ~~~~~~~~
+@WORK@/type-only-queries/invalid.vx:2:28 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'number'
+2 const progress: Progress = "invalid"
+                             ~~~~~~~~~
+Compilation failed for @WORK@/type-only-queries/invalid.vx

@@ -1,0 +1,9 @@
+func main() {
+  const callback = () => {
+    for (const item of [1, 2]) {
+      console.log(item)
+    }
+    console.log(item)
+  }
+  callback()
+}

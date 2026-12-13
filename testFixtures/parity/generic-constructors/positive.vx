@@ -1,0 +1,5 @@
+fun show(values: Map<string, int>, tags: Set<string>): void {
+  console.log(values.size, tags.size)
+}
+show(new Map(), new Set())
+show(new Map<string, int>(), Set<string>())

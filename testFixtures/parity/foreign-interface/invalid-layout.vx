@@ -1,0 +1,4 @@
+
+@FFIStruct(4i)
+@FFIAlign(4i)
+class Invalid(@FFIOffset(1i) @FFISize(4i) var value: int)

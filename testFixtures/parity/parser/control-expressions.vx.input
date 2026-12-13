@@ -1,0 +1,4 @@
+fun choose(flag: boolean) {
+  flag || return 7
+  return if (flag) 11 else throw Error("No pick")
+}

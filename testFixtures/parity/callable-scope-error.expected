@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:6:17 - error MYL2001: Undefined variable 'item'
+6     console.log(item)
+                  ~~~~
+Compilation failed for @WORK@/invalid.vx

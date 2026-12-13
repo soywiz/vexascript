@@ -1,0 +1,10 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":[{"edit":{"changes":{"file://@WORK@/create-member-imported/world.vx":[{"newText":"\n  xx: unknown\n","range":{"end":{"character":50,"line":0},"start":{"character":50,"line":0}}}]}},"kind":"quickfix","title":"Create member 'xx' in class 'MyPoint'"}]}
+{"id":4,"result":null}
+{"id":5,"result":[{"edit":{"changes":{"file://@WORK@/create-member-local/hello.vx":[{"newText":"\n  zz: unknown\n","range":{"end":{"character":16,"line":0},"start":{"character":16,"line":0}}}]}},"kind":"quickfix","title":"Create member 'zz' in class 'MyPoint'"}]}
+{"id":6,"result":null}
+{"id":7,"result":[{"edit":{"changes":{"file://@WORK@/create-member-assignment/hello.vx":[{"newText":"\n  zz: int\n","range":{"end":{"character":16,"line":0},"start":{"character":16,"line":0}}}]}},"kind":"quickfix","title":"Create member 'zz' in class 'MyPoint'"}]}
+{"id":8,"result":null}
+{"id":9,"result":[{"edit":{"changes":{"file://@WORK@/create-member-generic/world.vx":[{"newText":"\n  extra: unknown\n","range":{"end":{"character":0,"line":1},"start":{"character":0,"line":1}}}]}},"kind":"quickfix","title":"Create member 'extra' in class 'Map'"}]}
+{"id":10,"result":null}

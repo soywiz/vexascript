@@ -1,0 +1,13 @@
+@WORK@/declared-return-types/invalid.vx:2:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+2 const count: Count = "invalid"
+        ~~~~~
+@WORK@/declared-return-types/invalid.vx:2:22 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'number'
+2 const count: Count = "invalid"
+                       ~~~~~~~~~
+@WORK@/declared-return-types/invalid.vx:3:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+3 const next: typeof item.payload.count = "invalid"
+        ~~~~
+@WORK@/declared-return-types/invalid.vx:3:41 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'number'
+3 const next: typeof item.payload.count = "invalid"
+                                          ~~~~~~~~~
+Compilation failed for @WORK@/declared-return-types/invalid.vx

@@ -1,0 +1,3 @@
+import { visible } from "./state.vx"
+
+const count = visible.va^^^lue.length

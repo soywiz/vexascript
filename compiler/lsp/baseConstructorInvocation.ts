@@ -39,7 +39,7 @@ export function findBaseConstructorInvocation(
     if (!calleeRange || !closeRange) return;
     const range = { start: calleeRange.start, end: closeRange.end };
     const matches = target === "callee"
-      ? containsPosition(calleeRange, position)
+      ? containsPosition(calleeRange, position) && comparePosition(position, calleeRange.end) < 0
       : containsPosition(range, position)
         && comparePosition(position, calleeRange.end) > 0
         && comparePosition(position, closeRange.end) < 0;

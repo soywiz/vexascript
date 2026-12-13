@@ -1,0 +1,45 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "a"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "int"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 10
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 35,
+        "operator": "++",
+        "argument": {
+          "kind": 8,
+          "name": "a"
+        },
+        "prefix": true
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 35,
+        "operator": "--",
+        "argument": {
+          "kind": 8,
+          "name": "a"
+        },
+        "prefix": true
+      }
+    }
+  ]
+}

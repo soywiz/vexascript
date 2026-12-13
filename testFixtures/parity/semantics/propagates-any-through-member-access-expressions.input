@@ -1,0 +1,4 @@
+fun demo(props: any) {
+  const direct = props.style
+  const computed = props["style"]
+}

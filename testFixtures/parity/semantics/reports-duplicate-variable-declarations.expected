@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Duplicate declaration of 'value'",
+    "line": 1,
+    "column": 4
+  },
+  {
+    "message": "Duplicate declaration of 'value'",
+    "line": 1,
+    "column": 4
+  }
+]

@@ -1,0 +1,12 @@
+declare fun schedule<TArgs extends any[]>(
+  callback: (...args: TArgs) => void,
+  delay?: number,
+  ...args: TArgs
+): int
+fun announce(label: string, value: int) {
+  console.log(label, value)
+}
+schedule(announce, 0i, "named", 3i)
+schedule(async (value: int) => {
+  await Promise.resolve(value)
+}, 0i, 4i)

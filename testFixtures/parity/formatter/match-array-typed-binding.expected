@@ -1,0 +1,4 @@
+val label = match (value) {
+  [string, val b: number, 3] -> b
+  else -> 0
+}

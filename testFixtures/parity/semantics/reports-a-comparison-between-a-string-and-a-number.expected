@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type 'int'",
+    "line": 1,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '10' is 'number' but expected 'int'",
+    "line": 1,
+    "column": 13
+  },
+  {
+    "message": "Operator '<' is not defined for types 'string' and 'int'",
+    "line": 2,
+    "column": 10
+  }
+]

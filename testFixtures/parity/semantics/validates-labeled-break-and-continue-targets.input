@@ -1,0 +1,9 @@
+outer: while (ok) {
+  continue outer
+  break outer
+}
+blockLabel: {
+  break blockLabel
+  continue blockLabel
+}
+break missingLabel

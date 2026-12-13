@@ -1,0 +1,5 @@
+import { Vec2 } from "./vector"
+
+val center = Vec2(1, 2)
+val dotValue = center.x
+val propertyRef = center::x

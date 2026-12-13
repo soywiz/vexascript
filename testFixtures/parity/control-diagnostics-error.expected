@@ -1,0 +1,28 @@
+@WORK@/invalid.vx:1:1 - error MYL2000: Illegal 'return' outside of a function
+1 return 1
+  ~~~~~~
+@WORK@/invalid.vx:2:1 - error MYL2000: Illegal 'break' statement outside of a loop or switch
+2 break
+  ~~~~~
+@WORK@/invalid.vx:3:1 - error MYL2000: Illegal 'continue' statement outside of a loop
+3 continue
+  ~~~~~~~~
+@WORK@/invalid.vx:5:12 - error MYL2000: Illegal 'continue' target 'plain' because the label does not reference a loop
+5   continue plain
+             ~~~~~
+@WORK@/invalid.vx:8:3 - error MYL2000: Duplicate active statement label 'outer'
+8   outer: {
+    ~~~~~
+@WORK@/invalid.vx:9:11 - error MYL2000: Undefined statement label 'missing'
+9     break missing
+            ~~~~~~~
+@WORK@/invalid.vx:13:3 - error MYL2016: The 'yield' keyword is only allowed inside generator functions
+13   yield 1
+     ~~~~~
+@WORK@/invalid.vx:16:3 - error MYL2018: Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit
+16   case 1:
+     ~~~~
+@WORK@/invalid.vx:20:3 - error MYL2012: Switch statement cannot contain multiple default clauses
+20   default:
+     ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

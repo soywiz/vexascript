@@ -1,0 +1,6 @@
+fun apply(value: number, action: any) => action(value)
+const first = await new Promise { resolve -> resolve(7) }
+const second = await apply(4) sync { item -> item * 2 }
+const third = await apply(5) async { it * 2 }
+const fourth = await apply(6, sync { it * 2 })
+console.log(first, second, third, fourth)

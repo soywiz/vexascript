@@ -1,0 +1,257 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Named"
+      },
+      "members": [
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "label"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Label"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "label"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Wrapper"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "describe"
+          },
+          "parameters": [],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 8,
+                  "name": "label"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "extendsType": {
+        "kind": 8,
+        "name": "Named"
+      },
+      "classDelegates": [
+        {
+          "kind": 59,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "Named"
+          },
+          "expression": {
+            "kind": 40,
+            "properties": [
+              {
+                "kind": 38,
+                "key": {
+                  "kind": 8,
+                  "name": "source"
+                },
+                "value": {
+                  "kind": 8,
+                  "name": "source"
+                },
+                "shorthand": true
+              }
+            ]
+          }
+        }
+      ],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "Named"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "source"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "backing"
+      },
+      "initializer": {
+        "kind": 12,
+        "value": "vexa"
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "lookup"
+      },
+      "delegate": {
+        "kind": 28,
+        "parameters": [],
+        "body": {
+          "kind": 8,
+          "name": "backing"
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "state"
+      },
+      "delegate": {
+        "kind": 40,
+        "properties": [
+          {
+            "kind": 38,
+            "key": {
+              "kind": 8,
+              "name": "value"
+            },
+            "value": {
+              "kind": 0,
+              "value": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "+=",
+        "left": {
+          "kind": 8,
+          "name": "state"
+        },
+        "right": {
+          "kind": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 35,
+        "operator": "++",
+        "argument": {
+          "kind": 8,
+          "name": "state"
+        },
+        "prefix": false
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 27,
+                "callee": {
+                  "kind": 8,
+                  "name": "Wrapper"
+                },
+                "args": [
+                  {
+                    "kind": 27,
+                    "callee": {
+                      "kind": 8,
+                      "name": "Label"
+                    },
+                    "args": [
+                      {
+                        "kind": 8,
+                        "name": "lookup"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "property": {
+                "kind": 8,
+                "name": "describe"
+              },
+              "computed": false
+            },
+            "args": []
+          },
+          {
+            "kind": 8,
+            "name": "state"
+          }
+        ]
+      }
+    }
+  ]
+}

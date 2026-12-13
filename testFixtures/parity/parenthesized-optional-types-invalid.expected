@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:5:22 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'token' of type 'Token?'
+5     return this.read(4)
+                       ~
+@WORK@/invalid.vx:5:22 - error MYL2000: Nested type mismatch: expression '4' is 'number' but expected 'Token?'
+5     return this.read(4)
+                       ~
+Compilation failed for @WORK@/invalid.vx

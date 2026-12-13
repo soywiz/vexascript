@@ -1,0 +1,4 @@
+import { item, type Count } from "./data.vx"
+const count: Count = item.payload.count
+const next: typeof item.payload.count = 8
+console.log(count, next)

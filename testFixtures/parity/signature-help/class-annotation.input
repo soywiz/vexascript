@@ -1,0 +1,6 @@
+annotation Range(val min: number, val max: number)
+
+class Test {
+  @Range(^^^0.1, 10.0)
+  var scale: number = 1
+}

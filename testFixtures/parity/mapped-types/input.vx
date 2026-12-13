@@ -1,0 +1,6 @@
+type Writeable<T> = { -readonly [P in keyof T]: T[P] } & {}
+type Item = Writeable<{ id: number, tag: string }>
+type Select<T> = { [K in keyof T as K extends "id" ? K : never]: T[K] }
+const value: Select<Item>["id"] = 8
+const key: keyof Item = "tag"
+console.log(value, key)

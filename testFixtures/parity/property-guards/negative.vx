@@ -1,0 +1,6 @@
+class Parcel(val note: string?)
+fun show(text: string): string => text
+fun outside(parcel: Parcel, other: Parcel): string {
+  if (parcel.note !== undefined) return show(other.note)
+  return show(parcel.note)
+}

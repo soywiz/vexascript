@@ -1,0 +1,1 @@
+sync fun * demo(){for(n in 0..<3){yield `${n}`}}

@@ -1,0 +1,6 @@
+import { Widget } from "preact"
+
+fun demo() {
+  val widget = new Widget()
+  widget.drawRoundedRect(0, 0, 10, 20, 5)
+}

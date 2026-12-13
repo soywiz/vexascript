@@ -1,0 +1,18 @@
+Usage: vexa [options] [command]
+
+Commands:
+  build [input]     Compile a VexaScript file to JavaScript
+  bundle [input]    Bundle a VexaScript entry file and its local/package modules as ESM
+  run <input>       Transpile and run a VexaScript file with Node.js
+  serve [dir]       Serve a project with bundling, type checking, and live reload
+  test [paths...]    Discover and run .test.vx files
+  tokens <input>    Show file tokens
+  ast <input>       Show simplified AST
+  format <input>    Format a VexaScript file
+  syntax            Print syntax bundle output
+  lsp               Start the language server
+  mcp               Start the MCP server
+
+Options:
+  -V, --version     Output the compiler version
+  -h, --help        Display help

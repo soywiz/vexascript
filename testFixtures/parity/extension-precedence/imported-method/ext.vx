@@ -1,0 +1,2 @@
+import { Box } from "./box.vx"
+fun Box.describe(label: string): string => label

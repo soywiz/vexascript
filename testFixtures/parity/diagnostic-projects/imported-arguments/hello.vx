@@ -1,0 +1,8 @@
+import { Logger } from "./world"
+fun demo() {
+  const logger = new Logger()
+  logger.log(1, "ok")
+  logger.log("bad", 10)
+  logger.log(1)
+  logger.log(1, "ok", 2)
+}

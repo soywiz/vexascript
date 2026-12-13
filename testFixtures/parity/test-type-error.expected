@@ -1,0 +1,6 @@
+@WORK@/assignment.test.vx:9:7 - error MYL2002: Type 'string' is not assignable to type 'boolean'
+9   val condition: boolean = "no"
+        ~~~~~~~~~
+@WORK@/assignment.test.vx:9:28 - error MYL2000: Nested type mismatch: expression 'no' is 'string' but expected 'boolean'
+9   val condition: boolean = "no"
+                             ~~~~

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property 'seconds' does not exist on type 'number'",
+    "line": 5,
+    "column": 19
+  }
+]

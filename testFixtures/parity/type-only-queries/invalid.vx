@@ -1,0 +1,2 @@
+import type { Progress } from "./model.vx"
+const progress: Progress = "invalid"

@@ -1,0 +1,3 @@
+annotation DemoAnnotation
+@DemoAnnotation
+fun demo() {}

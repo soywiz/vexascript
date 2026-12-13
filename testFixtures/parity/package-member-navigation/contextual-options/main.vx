@@ -1,0 +1,9 @@
+import { Application } from "pixi.js"
+
+val app = Application()
+await app.init({
+  width: 480,
+  height: 320,
+  resolution: 1,
+  antialias: true,
+})

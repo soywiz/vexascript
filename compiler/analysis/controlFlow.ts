@@ -1,10 +1,11 @@
 import { BreakStatement, ContinueStatement, DoWhileStatement, ExprStatement, ForStatement, LabeledStatement, NodeKind, WhileStatement } from "compiler/ast/ast";
 import type { BinaryExpression, BlockStatement, CommaExpression, ConditionalExpression, Expr, IfStatement, Statement, SwitchStatement, TryStatement, WithStatement } from "compiler/ast/ast";
 /**
- * Pure control-flow predicates over AST statement nodes. These helpers have
- * no dependency on checker state and can be used by any analysis pass.
+ * Control-flow predicates over AST nodes with optional expression analysis.
  */
 
+
+type ExpressionExit = (expression: Expr) => boolean;
 
 export function isAsyncLike(asyncValue?: boolean, syncValue?: boolean): boolean {
   return asyncValue === true || syncValue === true;
@@ -24,16 +25,16 @@ export function statementAllowsLabeledContinue(statement: Statement): boolean {
   return false;
 }
 
-export function statementListPreventsSwitchFallthrough(statements: Statement[]): boolean {
+export function statementListPreventsSwitchFallthrough(statements: Statement[], exits?: ExpressionExit): boolean {
   for (const statement of statements) {
-    if (statementPreventsSwitchFallthrough(statement)) {
+    if (statementPreventsSwitchFallthrough(statement, exits)) {
       return true;
     }
   }
   return false;
 }
 
-export function statementPreventsSwitchFallthrough(statement: Statement): boolean {
+export function statementPreventsSwitchFallthrough(statement: Statement, exits?: ExpressionExit): boolean {
   switch (statement.kind) {
     case NodeKind.BreakStatement:
     case NodeKind.ContinueStatement:
@@ -42,40 +43,40 @@ export function statementPreventsSwitchFallthrough(statement: Statement): boolea
       return true;
     case NodeKind.ExprStatement:
       return Boolean((statement as ExprStatement).expression) &&
-        expressionPreventsFallthrough((statement as ExprStatement).expression);
+        expressionPreventsFallthrough((statement as ExprStatement).expression, exits);
     case NodeKind.BlockStatement:
-      return statementListPreventsSwitchFallthrough((statement as BlockStatement).body);
+      return statementListPreventsSwitchFallthrough((statement as BlockStatement).body, exits);
     case NodeKind.IfStatement: {
       const conditional = statement as IfStatement;
       return (
         conditional.elseBranch !== undefined &&
-        statementPreventsSwitchFallthrough(conditional.thenBranch) &&
-        statementPreventsSwitchFallthrough(conditional.elseBranch)
+        statementPreventsSwitchFallthrough(conditional.thenBranch, exits) &&
+        statementPreventsSwitchFallthrough(conditional.elseBranch, exits)
       );
     }
     case NodeKind.TryStatement: {
       const tryStatement = statement as TryStatement;
-      if (tryStatement.finallyBlock && statementPreventsSwitchFallthrough(tryStatement.finallyBlock)) {
+      if (tryStatement.finallyBlock && statementPreventsSwitchFallthrough(tryStatement.finallyBlock, exits)) {
         return true;
       }
       return (
-        statementPreventsSwitchFallthrough(tryStatement.tryBlock) &&
+        statementPreventsSwitchFallthrough(tryStatement.tryBlock, exits) &&
         (tryStatement.catchClause === undefined ||
-          statementPreventsSwitchFallthrough(tryStatement.catchClause.body))
+          statementPreventsSwitchFallthrough(tryStatement.catchClause.body, exits))
       );
     }
     case NodeKind.WithStatement:
-      return statementPreventsSwitchFallthrough((statement as WithStatement).body);
+      return statementPreventsSwitchFallthrough((statement as WithStatement).body, exits);
     case NodeKind.LabeledStatement:
-      return statementPreventsSwitchFallthrough((statement as LabeledStatement).body);
+      return statementPreventsSwitchFallthrough((statement as LabeledStatement).body, exits);
     default:
-      return false;
+      return statementAlwaysExits(statement, exits);
   }
 }
 
-export function statementListAlwaysExits(statements: Statement[]): boolean {
+export function statementListAlwaysExits(statements: Statement[], exits?: ExpressionExit): boolean {
   for (const statement of statements) {
-    if (statementAlwaysExits(statement)) {
+    if (statementAlwaysExits(statement, exits)) {
       return true;
     }
     if (statement instanceof BreakStatement || statement instanceof ContinueStatement) {
@@ -85,26 +86,26 @@ export function statementListAlwaysExits(statements: Statement[]): boolean {
   return false;
 }
 
-export function statementAlwaysExits(statement: Statement): boolean {
+export function statementAlwaysExits(statement: Statement, exits?: ExpressionExit): boolean {
   switch (statement.kind) {
     case NodeKind.ReturnStatement:
     case NodeKind.ThrowStatement:
       return true;
     case NodeKind.ExprStatement:
       return Boolean((statement as ExprStatement).expression) &&
-        expressionAlwaysExits((statement as ExprStatement).expression);
+        expressionAlwaysExits((statement as ExprStatement).expression, exits);
     case NodeKind.BlockStatement:
-      return statementListAlwaysExits((statement as BlockStatement).body);
+      return statementListAlwaysExits((statement as BlockStatement).body, exits);
     case NodeKind.IfStatement: {
       const conditional = statement as IfStatement;
       return (
         conditional.elseBranch !== undefined &&
-        statementAlwaysExits(conditional.thenBranch) &&
-        statementAlwaysExits(conditional.elseBranch)
+        statementAlwaysExits(conditional.thenBranch, exits) &&
+        statementAlwaysExits(conditional.elseBranch, exits)
       );
     }
     case NodeKind.DoWhileStatement:
-      return statementAlwaysExits((statement as DoWhileStatement).body);
+      return statementAlwaysExits((statement as DoWhileStatement).body, exits);
     case NodeKind.SwitchStatement: {
       const switchStatement = statement as SwitchStatement;
       let hasDefault = false;
@@ -123,32 +124,33 @@ export function statementAlwaysExits(statement: Statement): boolean {
           }
           caseIndex += 1;
         }
-        if (!statementListAlwaysExits(consequent)) return false;
+        if (!statementListAlwaysExits(consequent, exits)) return false;
       }
       return true;
     }
     case NodeKind.TryStatement: {
       const tryStatement = statement as TryStatement;
-      if (tryStatement.finallyBlock && statementAlwaysExits(tryStatement.finallyBlock)) {
+      if (tryStatement.finallyBlock && statementAlwaysExits(tryStatement.finallyBlock, exits)) {
         return true;
       }
       return (
-        statementAlwaysExits(tryStatement.tryBlock) &&
-        (tryStatement.catchClause === undefined || statementAlwaysExits(tryStatement.catchClause.body))
+        statementAlwaysExits(tryStatement.tryBlock, exits) &&
+        (tryStatement.catchClause === undefined || statementAlwaysExits(tryStatement.catchClause.body, exits))
       );
     }
     case NodeKind.DeferStatement:
       return false;
     case NodeKind.WithStatement:
-      return statementAlwaysExits((statement as WithStatement).body);
+      return statementAlwaysExits((statement as WithStatement).body, exits);
     case NodeKind.LabeledStatement:
-      return statementAlwaysExits((statement as LabeledStatement).body);
+      return statementAlwaysExits((statement as LabeledStatement).body, exits);
     default:
       return false;
   }
 }
 
-export function expressionPreventsFallthrough(expression: Expr): boolean {
+export function expressionPreventsFallthrough(expression: Expr, exits?: ExpressionExit): boolean {
+  if (exits?.(expression)) return true;
   switch (expression.kind) {
     case NodeKind.ReturnStatement:
     case NodeKind.ThrowStatement:
@@ -158,28 +160,29 @@ export function expressionPreventsFallthrough(expression: Expr): boolean {
     case NodeKind.IfStatement: {
       const conditional = expression as IfStatement;
       return conditional.elseBranch !== undefined &&
-        statementPreventsSwitchFallthrough(conditional.thenBranch) &&
-        statementPreventsSwitchFallthrough(conditional.elseBranch);
+        statementPreventsSwitchFallthrough(conditional.thenBranch, exits) &&
+        statementPreventsSwitchFallthrough(conditional.elseBranch, exits);
     }
     case NodeKind.ConditionalExpression: {
       const conditional = expression as ConditionalExpression;
-      return expressionPreventsFallthrough(conditional.consequent) &&
-        expressionPreventsFallthrough(conditional.alternate);
+      return expressionPreventsFallthrough(conditional.consequent, exits) &&
+        expressionPreventsFallthrough(conditional.alternate, exits);
     }
     case NodeKind.CommaExpression:
-      return (expression as CommaExpression).expressions.some(expressionPreventsFallthrough);
+      return (expression as CommaExpression).expressions.some((expression) => expressionPreventsFallthrough(expression, exits));
     case NodeKind.BinaryExpression: {
       const binary = expression as BinaryExpression;
-      if (expressionPreventsFallthrough(binary.left)) return true;
+      if (expressionPreventsFallthrough(binary.left, exits)) return true;
       return binary.operator !== "&&" && binary.operator !== "||" && binary.operator !== "??" &&
-        expressionPreventsFallthrough(binary.right);
+        expressionPreventsFallthrough(binary.right, exits);
     }
     default:
       return false;
   }
 }
 
-function expressionAlwaysExits(expression: Expr): boolean {
+function expressionAlwaysExits(expression: Expr, exits?: ExpressionExit): boolean {
+  if (exits?.(expression)) return true;
   switch (expression.kind) {
     case NodeKind.ReturnStatement:
     case NodeKind.ThrowStatement:
@@ -187,20 +190,20 @@ function expressionAlwaysExits(expression: Expr): boolean {
     case NodeKind.IfStatement: {
       const conditional = expression as IfStatement;
       return conditional.elseBranch !== undefined &&
-        statementAlwaysExits(conditional.thenBranch) &&
-        statementAlwaysExits(conditional.elseBranch);
+        statementAlwaysExits(conditional.thenBranch, exits) &&
+        statementAlwaysExits(conditional.elseBranch, exits);
     }
     case NodeKind.ConditionalExpression: {
       const conditional = expression as ConditionalExpression;
-      return expressionAlwaysExits(conditional.consequent) && expressionAlwaysExits(conditional.alternate);
+      return expressionAlwaysExits(conditional.consequent, exits) && expressionAlwaysExits(conditional.alternate, exits);
     }
     case NodeKind.CommaExpression:
-      return (expression as CommaExpression).expressions.some(expressionAlwaysExits);
+      return (expression as CommaExpression).expressions.some((expression) => expressionAlwaysExits(expression, exits));
     case NodeKind.BinaryExpression: {
       const binary = expression as BinaryExpression;
-      if (expressionAlwaysExits(binary.left)) return true;
+      if (expressionAlwaysExits(binary.left, exits)) return true;
       return binary.operator !== "&&" && binary.operator !== "||" && binary.operator !== "??" &&
-        expressionAlwaysExits(binary.right);
+        expressionAlwaysExits(binary.right, exits);
     }
     default:
       return false;

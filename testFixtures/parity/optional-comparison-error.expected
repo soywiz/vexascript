@@ -1,0 +1,13 @@
+@WORK@/unknown.vx:8:22 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+8     console.log(token.value)
+                       ~
+@WORK@/unknown.vx:11:22 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+11     console.log(token.value)
+                        ~
+@WORK@/unknown.vx:14:22 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+14     console.log(token.value)
+                        ~
+@WORK@/unknown.vx:17:22 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+17     console.log(token.value)
+                        ~
+Compilation failed for @WORK@/unknown.vx

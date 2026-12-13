@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":7,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/re-exported-schema-member/node_modules/schema-lib/index.d.ts"}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nparse: (value: string) => string\n```"},"range":{"end":{"character":22,"line":1},"start":{"character":17,"line":1}}}}
+{"id":4,"result":{"range":{"end":{"character":16,"line":1},"start":{"character":11,"line":1}},"uri":"file://@WORK@/transitive-inferred-property/node_modules/signals-like/index.d.ts"}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nvalue: string[]\n```"},"range":{"end":{"character":27,"line":2},"start":{"character":22,"line":2}}}}
+{"id":6,"result":null}

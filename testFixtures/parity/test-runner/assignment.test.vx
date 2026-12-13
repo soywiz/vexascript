@@ -1,0 +1,4 @@
+test("typed assertion") {
+  val condition: boolean = "no"
+  assert(condition)
+}

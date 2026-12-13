@@ -1,0 +1,6 @@
+fun classify(value: any): string {
+  return match (value) {
+    string -> va^^^
+    else -> "unknown"
+  }
+}

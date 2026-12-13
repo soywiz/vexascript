@@ -1,0 +1,8 @@
+
+namespace Tools {
+  const prefix = "v"
+  export const version = 1
+  export function label(): string { return prefix + version }
+}
+console.log(Tools.version)
+console.log(Tools.label())

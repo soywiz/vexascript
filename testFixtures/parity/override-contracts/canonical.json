@@ -1,0 +1,6 @@
+{
+  "canonicalSyntax": {
+    "immutableDeclaration": "val",
+    "functionDeclaration": "fn"
+  }
+}

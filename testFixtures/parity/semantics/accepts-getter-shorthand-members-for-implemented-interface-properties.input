@@ -1,0 +1,8 @@
+interface Shape {
+  area: number
+}
+class Rectangle implements Shape {
+  width: number
+  height: number
+  area: number => this.width * this.height
+}

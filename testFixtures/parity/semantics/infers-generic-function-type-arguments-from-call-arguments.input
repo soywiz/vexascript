@@ -1,0 +1,10 @@
+fun identity<T>(value: T): T {
+  return value
+}
+fun first<T>(items: T[]): T {
+  return items[0i]
+}
+let okString: string = identity("hello")
+let wrongString: int = identity("hello")
+let okArray: int = first([1i, 2i, 3i])
+let wrongArray: string = first([1i, 2i, 3i])

@@ -1,0 +1,14 @@
+class Demo {
+  private var _x: int = 0i
+  var x: int { set { _x = newValue }; get { return _x } }
+  var label: int {
+    get => _x
+    set(next: int) { _x = next }
+  }
+}
+
+val demo = Demo()
+demo.x = 3i
+console.log(demo.label)
+demo.label = 7i
+console.log(demo.x)

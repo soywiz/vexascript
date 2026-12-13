@@ -1,0 +1,7 @@
+import { GameObject } from "./GameObject.vx"
+
+export class Player extends GameObject {
+  constructor() {
+    addComponent(1)
+  }
+}

@@ -1,0 +1,9 @@
+type Signature<S extends string, K> = S
+type Signatures<S extends readonly string[]> = {
+  [K in keyof S]: Signature<S[K], K>
+}
+declare function parse<S extends readonly string[]>(
+  value: S["length"] extends 0 ? never : Signatures<S> extends S ? S : Signatures<S>
+): S
+const parsed = parse(["function demo()"])
+const first: string = parsed[0]

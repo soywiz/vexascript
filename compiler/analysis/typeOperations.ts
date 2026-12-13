@@ -92,12 +92,6 @@ export function removeNullishFromType(type: AnalysisType): AnalysisType {
  * literals, tuples, and iterable generics; falls back to `unknown`.
  */
 export function spreadArgumentElementType(argumentType: AnalysisType): AnalysisType {
-  if (argumentType instanceof ArrayType) {
-    return argumentType.elementType;
-  }
-  if (argumentType instanceof TupleType) {
-    return argumentType.elements.length === 1 ? argumentType.elements[0]! : unionType(argumentType.elements);
-  }
   return elementTypeFromIterable(argumentType);
 }
 
@@ -115,7 +109,7 @@ export function elementTypeFromIterable(type: AnalysisType): AnalysisType {
     return builtinType("string");
   }
   if (type instanceof TupleType) {
-    return type.elements.length === 1 ? type.elements[0]! : unionType(type.elements);
+    return type.elements.length === 0 ? unionType([]) : combineTypes(type.elements);
   }
   if (type instanceof RangeType) {
     return type.elementType;

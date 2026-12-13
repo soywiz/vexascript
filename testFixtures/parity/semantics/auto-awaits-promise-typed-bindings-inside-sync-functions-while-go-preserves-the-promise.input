@@ -1,0 +1,6 @@
+sync fun fetchValue(): int { return 1i }
+sync fun main(): int {
+  let x = fetchValue()
+  let p: Promise<int> = go fetchValue()
+  return x + 10i
+}

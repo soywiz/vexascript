@@ -1,0 +1,21 @@
+fun format(prefix: string, value: int, suffix: string = "!"): string { return prefix + value + suffix }
+format()
+format("A", "B")
+format("A", 2, "B", "C")
+format(value: 2, invalid: true)
+format("A", 2, value: 3)
+format(prefix: true, value: 3)
+fun samples(name: string, ...values: int[]): void {}
+samples("a", "b", "c")
+samples("a", ...["b", "c"])
+class T {
+  fun set(x: int): void {}
+}
+T().set()
+T().set("wrong")
+class Store<T> {
+  fun set(x: T): void {}
+}
+val store = new Store<string>()
+store.set(10)
+store.set("okay")

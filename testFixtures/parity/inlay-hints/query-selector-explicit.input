@@ -1,0 +1,3 @@
+sync fun main() {
+  val app = document.querySelector<HTMLDivElement>("#app")
+}

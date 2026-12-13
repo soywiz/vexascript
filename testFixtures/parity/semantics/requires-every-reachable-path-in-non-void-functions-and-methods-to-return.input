@@ -1,0 +1,18 @@
+function complete(flag: boolean): int {
+  if (flag) {
+    return 1
+  } else {
+    return 2
+  }
+}
+function incomplete(flag: boolean): int {
+  if (flag) return 1
+}
+class Calculator {
+  choose(flag: boolean): string {
+    if (flag) return "yes"
+  }
+  fail(): int {
+    throw "failure"
+  }
+}

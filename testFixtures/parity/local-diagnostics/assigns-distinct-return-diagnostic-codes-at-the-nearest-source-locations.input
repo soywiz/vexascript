@@ -1,0 +1,9 @@
+function incomplete(flag: boolean): int {
+  if (flag) return 1i
+}
+function wrong(): int {
+  return "bad"
+}
+function empty(): int {
+  return
+}

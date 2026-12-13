@@ -1,0 +1,7 @@
+class Box<T> {
+  value: T
+}
+fun demo() {
+  const box: Box<string> = new Box()
+  const value: string = box.value
+}

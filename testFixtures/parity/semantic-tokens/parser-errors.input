@@ -1,0 +1,3 @@
+asdsa declare class Console {
+declare var console: Console
+switch (new Console()) {

@@ -1,0 +1,13 @@
+@WORK@/package-types/invalid.vx:2:5 - error MYL2002: Type '[string, string]' is not assignable to type '[string, number]'
+2 val packet: Envelope<string> = ["hello", "wrong"]
+      ~~~~~~
+@WORK@/package-types/invalid.vx:2:32 - error MYL2000: Nested type mismatch: expression '[ ... ]' is '[string, string]' but expected '[string, number]'
+2 val packet: Envelope<string> = ["hello", "wrong"]
+                                 ~
+@WORK@/package-types/invalid.vx:3:5 - error MYL2002: Type 'string' is not assignable to type '"ready" | "pending"'
+3 val status: Status = "invalid"
+      ~~~~~~
+@WORK@/package-types/invalid.vx:3:22 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected '"ready" | "pending"'
+3 val status: Status = "invalid"
+                       ~~~~~~~~~
+Compilation failed for @WORK@/package-types/invalid.vx

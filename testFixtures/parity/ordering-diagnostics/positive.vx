@@ -1,0 +1,6 @@
+class Box(val size: int) {
+  operator<=>(other: Box): int => size <=> other.size
+}
+fun <T> sortTwo(first: T, second: T): T => first < second ? first : second
+fun prior(number: 1 | 2): boolean => number < 3
+console.log("a" < "b", 1i < 2, prior(2), Box(1i) < Box(2i), sortTwo(1i, 2i))

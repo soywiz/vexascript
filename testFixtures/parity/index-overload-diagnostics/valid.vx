@@ -1,0 +1,7 @@
+class Slots<T>(var stored: T) {
+  operator[](row: int, column: int): T => stored
+  operator[]=(value: T, row: int, column: int) { stored = value }
+}
+val slots = Slots<string>("seed")
+slots[1i, 2i] = "next"
+console.log(slots[1i, 2i])

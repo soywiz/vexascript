@@ -1,0 +1,12 @@
+interface Shape {
+  area: number
+  fill(): string
+}
+class BaseShape : Shape {
+  override area => 12
+  override fill() => "filled"
+}
+class MyDemo(val shape: Shape) : Shape by { shape } {
+}
+val demoArea = MyDemo(BaseShape()).area
+val filled = MyDemo(BaseShape()).fill()

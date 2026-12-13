@@ -1,0 +1,4 @@
+fun title(): int {
+  return process.title
+}
+console.log(internalMarker)

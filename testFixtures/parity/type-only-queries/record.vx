@@ -1,0 +1,3 @@
+fun keep<T>(item: T): T => item
+export const record = keep({ progress: 7 })
+console.log("the type-only module dependency must not execute")

@@ -1,0 +1,9 @@
+try {
+  throw err
+}
+catch (e) {
+  throw e
+}
+finally {
+  return 0
+}

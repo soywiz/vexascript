@@ -1,0 +1,4 @@
+type DirectOptions = unknown & { message?: string }
+const directOptions: DirectOptions = { message: "Expected an even number" }
+type Options = Partial<unknown & { message?: string }>
+const options: Options = { message: "Expected an even number" }

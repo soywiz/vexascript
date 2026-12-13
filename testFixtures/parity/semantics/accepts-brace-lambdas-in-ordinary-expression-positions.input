@@ -1,0 +1,10 @@
+declare function schedule(task: () => int, delay: int): int
+declare function clearTimeout(timeout: int): void
+declare function useEffect(effect: () => (() => void), inputs: int[]): void
+let count = 0i
+useEffect({
+  val timeout = schedule({
+    count++
+  }, 1000i)
+  return { clearTimeout(timeout) }
+}, [count])

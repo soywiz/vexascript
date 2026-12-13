@@ -1,0 +1,7 @@
+sync fun fetchValue(): number { return 1 }
+sync fun main(): number {
+  let x = fetchValue()
+  x = fetchValue()
+  fetchValue()
+  return x + 10
+}

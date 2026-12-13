@@ -1,0 +1,5 @@
+import { create } from "callable-api"
+
+val connection = create()
+val result = connection.onRequest(params => params.textDocument.uri + params.line)
+console.log(result)

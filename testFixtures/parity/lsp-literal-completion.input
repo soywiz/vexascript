@@ -1,0 +1,8 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/assignment.vx","languageId":"vexa","version":1,"text":"type Mode = \"dark\" | \"light\" | \"system\"\ndeclare var mode: Mode\nmode = \"d\""}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/assignment.vx"},"position":{"line":2,"character":9}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/comparison.vx","languageId":"vexa","version":1,"text":"import type { Mode } from \"./theme.vx\"\ndeclare var mode: Mode\nval enabled = mode == \"l\""}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/comparison.vx"},"position":{"line":2,"character":24}},"id":3}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":4}
+{"jsonrpc":"2.0","method":"exit","params":null}

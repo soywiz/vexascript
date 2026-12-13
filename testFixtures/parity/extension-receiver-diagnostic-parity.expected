@@ -1,0 +1,10 @@
+@WORK@/accessor.vx:2:5 - error MYL2003: Unknown type 'View2'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 var View2.point: Vec2 {
+      ~~~~~
+@WORK@/accessor.vx:3:15 - error MYL2001: Undefined variable 'x'
+3   get => Vec2(x, y)
+                ~
+@WORK@/accessor.vx:3:18 - error MYL2001: Undefined variable 'y'
+3   get => Vec2(x, y)
+                   ~
+Compilation failed for @WORK@/accessor.vx

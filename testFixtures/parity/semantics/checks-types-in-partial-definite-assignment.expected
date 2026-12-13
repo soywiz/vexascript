@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Undefined variable 'ready'",
+    "line": 1,
+    "column": 4
+  },
+  {
+    "message": "Type 'number' is not assignable to type 'int'",
+    "line": 1,
+    "column": 21
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 1,
+    "column": 21
+  },
+  {
+    "message": "Variable 'value' is used before being initialized",
+    "line": 2,
+    "column": 12
+  }
+]

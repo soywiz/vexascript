@@ -1,0 +1,61 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Test"
+      },
+      "members": [],
+      "extendsType": {
+        "kind": 8,
+        "name": "Demo"
+      },
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "const",
+          "name": {
+            "kind": 8,
+            "name": "a"
+          }
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "b"
+          }
+        }
+      ],
+      "extendsArguments": [
+        {
+          "kind": 8,
+          "name": "a"
+        },
+        {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "b"
+          },
+          "property": {
+            "kind": 8,
+            "name": "length"
+          },
+          "computed": false
+        }
+      ]
+    }
+  ]
+}

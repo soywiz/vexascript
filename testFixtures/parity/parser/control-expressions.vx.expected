@@ -1,0 +1,82 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "choose"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "boolean"
+          },
+          "name": {
+            "kind": 8,
+            "name": "flag"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 68,
+            "expression": {
+              "kind": 17,
+              "operator": "||",
+              "left": {
+                "kind": 8,
+                "name": "flag"
+              },
+              "right": {
+                "kind": 80,
+                "expression": {
+                  "kind": 0,
+                  "value": 7
+                }
+              }
+            }
+          },
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 77,
+              "condition": {
+                "kind": 8,
+                "name": "flag"
+              },
+              "thenBranch": {
+                "kind": 68,
+                "expression": {
+                  "kind": 0,
+                  "value": 11
+                }
+              },
+              "elseBranch": {
+                "kind": 81,
+                "expression": {
+                  "kind": 27,
+                  "callee": {
+                    "kind": 8,
+                    "name": "Error"
+                  },
+                  "args": [
+                    {
+                      "kind": 12,
+                      "value": "No pick"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

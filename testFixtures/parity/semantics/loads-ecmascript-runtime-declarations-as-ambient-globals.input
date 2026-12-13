@@ -1,0 +1,8 @@
+fun demo() {
+  let values = [1, 2]
+  values.includes(1)
+  values.join(",")
+  let scores = new Map<string, number>()
+  scores.set("ada", Math.max(1, 2))
+  console.log(JSON.stringify(scores))
+}

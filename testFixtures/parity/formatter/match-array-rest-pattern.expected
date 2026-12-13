@@ -1,0 +1,4 @@
+val label = match (value) {
+  ["ok", ..., 500] -> "hit"
+  else -> "other"
+}

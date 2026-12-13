@@ -1,0 +1,7 @@
+class MultiArray {
+  operator[](...dimensions: int[]): string => "cell"
+  operator[]=(value: string, ...dimensions: int[]): void { }
+}
+val array = MultiArray()
+val item = array[1i, 2i, 3i]
+array[1i, 2i, 3i] = "next"

@@ -1,0 +1,22 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 79,
+      "discriminant": {
+        "kind": 8,
+        "name": "value"
+      },
+      "cases": [
+        {
+          "kind": 78,
+          "consequent": [
+            {
+              "kind": 84
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

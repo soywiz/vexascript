@@ -1,0 +1,7 @@
+interface Runner {
+  run(step: int)
+}
+class GoodRunner implements Runner {
+  run(step: int) {
+  }
+}

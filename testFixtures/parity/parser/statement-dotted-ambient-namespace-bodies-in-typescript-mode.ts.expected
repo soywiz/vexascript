@@ -1,0 +1,65 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 65,
+      "declarationKind": "namespace",
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 43,
+            "declaration": {
+              "kind": 63,
+              "name": {
+                "kind": 8,
+                "name": "Config"
+              },
+              "members": [
+                {
+                  "kind": 61,
+                  "name": {
+                    "kind": 8,
+                    "name": "name"
+                  },
+                  "typeAnnotation": {
+                    "kind": 8,
+                    "name": "string"
+                  }
+                }
+              ],
+              "declared": true
+            }
+          },
+          {
+            "kind": 43,
+            "declaration": {
+              "kind": 50,
+              "declarationKind": "const",
+              "name": {
+                "kind": 8,
+                "name": "version"
+              },
+              "declared": true,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "string"
+              }
+            }
+          }
+        ]
+      },
+      "declared": true,
+      "names": [
+        {
+          "kind": 8,
+          "name": "Company"
+        },
+        {
+          "kind": 8,
+          "name": "Tools"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+if (rea^^^dy) return "ready"
+if (logging) log()
+if (failed) return "failed"
+return "idle"

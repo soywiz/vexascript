@@ -1,0 +1,17 @@
+fun schedule(task: () => int, delay: int): int { task(); return delay }
+fun clearTimer(timeout: int) {}
+fun useEffect(effect: () => (() => void), inputs: int[]) {
+  let cleanup = effect()
+  cleanup()
+}
+let count = 0i
+let countRef: { current?: { style?: { background: string } } } = { current: { style: { background: "white" } } }
+useEffect({
+  val timeout = schedule({
+    countRef.current?.style?.background = "grey"
+    count++
+  }, 1000i)
+  return { clearTimer(timeout) }
+}, [count])
+console.log(countRef.current?.style?.background)
+console.log(count)

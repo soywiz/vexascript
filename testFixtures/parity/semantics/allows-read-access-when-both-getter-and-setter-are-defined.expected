@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 1,
+    "column": 21
+  }
+]

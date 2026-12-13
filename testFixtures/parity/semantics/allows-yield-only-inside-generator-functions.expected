@@ -1,0 +1,12 @@
+[
+  {
+    "message": "The 'yield' keyword is only allowed inside generator functions",
+    "line": 5,
+    "column": 2
+  },
+  {
+    "message": "The 'yield' keyword is only allowed inside generator functions",
+    "line": 12,
+    "column": 4
+  }
+]

@@ -1,0 +1,21 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":null,"capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized"}
+{"jsonrpc":"2.0","method":"textDocument/onTypeFormatting","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":1,"character":0},"ch":"\n"}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/format.vx","languageId":"vexa","version":1,"text":"fun test() {\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/onTypeFormatting","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":1,"character":0},"ch":"\n"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":2,"character":3},"ch":"}","text":"fun test() {\r\n  log()\r\n  }"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":22},"ch":">","text":"return <SignalCounter>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":12},"ch":">","text":"return <div>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":2,"character":9},"ch":">","text":"return (\n  <button>\n    <div>\n  </button>\n)\nfunc Other() {\n  return <div>other</div>\n}"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":8,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":24},"ch":">","text":"return <SignalCounter />"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":9,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":23},"ch":">","text":"return </SignalCounter>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":10,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":22},"ch":">","text":"return <SignalCounter>child</SignalCounter>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":11,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":12},"ch":">","text":"return <div><span>child</span></div>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":12,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":15},"ch":">","text":"value < other >"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":13,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":13},"ch":">","text":"value <other>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":14,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":22},"ch":">","text":"const text = \"<other>\""}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":15,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":10},"ch":">","text":"// <other>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":16,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":23},"ch":">","text":"return <div>it's <span>"}}
+{"jsonrpc":"2.0","method":"vexa/onTypeFormatting","id":17,"params":{"textDocument":{"uri":"@ROOT_URI@/format.vx"},"position":{"line":0,"character":13},"ch":";","text":"const val = 1"}}
+{"jsonrpc":"2.0","method":"shutdown","id":18}
+{"jsonrpc":"2.0","method":"exit"}

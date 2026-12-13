@@ -1,0 +1,8 @@
+interface XY {
+  x: number
+  y: number
+}
+declare fun setBox(center?: XY, angle?: number): void
+let center: { x: number, y: number } | undefined
+let angle: number | undefined
+setBox(center, angle)

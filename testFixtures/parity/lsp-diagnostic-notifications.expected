@@ -1,0 +1,10 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"method":"window/logMessage","params":{"message":"VexaScript compiler version: @VERSION@","type":3}}
+{"method":"workspace/diagnostic/refresh"}
+{"method":"vexa/autoAwaitDecorations/refresh","params":{"uri":"file://@WORK@/main.vx","version":1}}
+{"id":2,"result":{"items":[{"code":"MYL2002","message":"Type 'string' is not assignable to type 'int'","range":{"end":{"character":10,"line":0},"start":{"character":4,"line":0}},"severity":1,"source":"vexa-sema"},{"code":"MYL2000","message":"Nested type mismatch: expression 'bad' is 'string' but expected 'int'","range":{"end":{"character":23,"line":0},"start":{"character":18,"line":0}},"severity":1,"source":"vexa-sema"}],"kind":"full","resultId":"1"}}
+{"method":"workspace/diagnostic/refresh"}
+{"method":"vexa/autoAwaitDecorations/refresh","params":{"uri":"file://@WORK@/main.vx","version":2}}
+{"id":3,"result":{"items":[],"kind":"full","resultId":"2"}}
+{"method":"workspace/diagnostic/refresh"}
+{"id":4,"result":null}

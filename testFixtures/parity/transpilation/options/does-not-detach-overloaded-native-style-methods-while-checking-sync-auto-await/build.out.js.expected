@@ -1,0 +1,4 @@
+async function example() {
+const app = document.querySelector("#app");
+}
+//# sourceMappingURL=out.js.map

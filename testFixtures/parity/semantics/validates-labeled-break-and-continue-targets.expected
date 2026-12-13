@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Undefined variable 'ok'",
+    "line": 0,
+    "column": 14
+  },
+  {
+    "message": "Illegal 'continue' target 'blockLabel' because the label does not reference a loop",
+    "line": 6,
+    "column": 11
+  },
+  {
+    "message": "Undefined statement label 'missingLabel'",
+    "line": 8,
+    "column": 6
+  }
+]

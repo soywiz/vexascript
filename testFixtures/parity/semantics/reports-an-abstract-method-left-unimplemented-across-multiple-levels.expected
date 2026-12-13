@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Non-abstract class 'Leaf' does not implement inherited abstract member 'demo' from class 'Test'",
+    "line": 5,
+    "column": 6
+  }
+]

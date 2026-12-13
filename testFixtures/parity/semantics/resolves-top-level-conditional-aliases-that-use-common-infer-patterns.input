@@ -1,0 +1,9 @@
+type Element<T> = T extends (infer U)[] ? U : T
+type AwaitedValue<T> = T extends Promise<infer U> ? U : T
+type Result<T> = T extends (...args: any) => infer R ? R : never
+
+type Handler = (name: string, count: int) => boolean
+
+let element: Element<string[]> = "Ada"
+let awaitedValue: AwaitedValue<Promise<int>> = 1i
+let result: Result<Handler> = true

@@ -1,0 +1,75 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 79,
+      "discriminant": {
+        "kind": 8,
+        "name": "x"
+      },
+      "cases": [
+        {
+          "kind": 78,
+          "consequent": [],
+          "test": {
+            "kind": 0,
+            "value": 1
+          }
+        },
+        {
+          "kind": 78,
+          "consequent": [
+            {
+              "kind": 50,
+              "declarationKind": "let",
+              "name": {
+                "kind": 8,
+                "name": "y"
+              },
+              "initializer": {
+                "kind": 8,
+                "name": "x"
+              }
+            },
+            {
+              "kind": 84
+            }
+          ],
+          "test": {
+            "kind": 0,
+            "value": 2
+          }
+        },
+        {
+          "kind": 78,
+          "consequent": [
+            {
+              "kind": 50,
+              "declarationKind": "let",
+              "name": {
+                "kind": 8,
+                "name": "z"
+              },
+              "initializer": {
+                "kind": 0,
+                "value": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "done"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 1
+      }
+    }
+  ]
+}

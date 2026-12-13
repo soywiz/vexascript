@@ -1,0 +1,9 @@
+let value = 1
+let value = 2
+fun example(left: int): string => "a"
+fun example(right: int): string => "b"
+class Enemy(value: number) {
+  var title: string = "first"
+  var title: string = "second"
+  constructor(value: number) {}
+}

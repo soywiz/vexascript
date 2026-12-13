@@ -1,0 +1,39 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Point"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "const",
+          "name": {
+            "kind": 8,
+            "name": "x"
+          }
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "const",
+          "name": {
+            "kind": 8,
+            "name": "y"
+          }
+        }
+      ]
+    }
+  ]
+}

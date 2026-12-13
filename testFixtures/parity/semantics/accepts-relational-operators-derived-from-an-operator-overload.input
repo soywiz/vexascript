@@ -1,0 +1,5 @@
+class Money(val cents: int) {
+  operator<=>(other: Money): int => cents <=> other.cents
+}
+val r = Money(1) < Money(2)
+val q = Money(3) >= Money(4)

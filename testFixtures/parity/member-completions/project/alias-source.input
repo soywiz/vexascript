@@ -1,0 +1,7 @@
+import { Scenario } from "./scenarios.vx"
+
+function lex(source: string) {}
+
+function summarizeScenario(scenario: Scenario): string {
+  const tokens = lex(scenario.sou^^^)
+}

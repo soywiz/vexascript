@@ -1,0 +1,223 @@
+package analysis
+
+import (
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+const NullableAccessMessage = "Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'"
+
+// MemberDeclaration returns the resolved declaration behind a member access.
+func (r *Result) MemberDeclaration(member *syntax.Member) syntax.Node {
+	if name, ok := member.Property.(*syntax.Identifier); ok && !member.Computed {
+		if binding := r.Bindings[name]; binding != nil {
+			return binding.Declaration
+		}
+		return r.typeMembers[member].method
+	}
+	return nil
+}
+
+func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver string) {
+	if r.skipTypeChecks || member.NonNullAsserted || optionalReceiver(member) || !nullishUnion(receiver) {
+		return
+	}
+	span, found := r.program.MemberAccessRange(member)
+	if !found {
+		return
+	}
+	r.Issues = append(r.Issues, Issue{
+		Code: "MYL2019", Range: span, Message: NullableAccessMessage,
+	})
+}
+
+func (r *Result) optionalExpressionType(node syntax.Node, valueType string) string {
+	if valueType == "any" || valueType == "unknown" {
+		return valueType
+	}
+	if member := r.typeMembers[node]; member.scope != nil {
+		member.name = joinedTypeUnion([]string{member.name, "undefined"})
+		r.typeMembers[node] = member
+	}
+	return joinedTypeUnion([]string{valueType, "undefined"})
+}
+
+func optionalReceiver(expression syntax.Node) bool {
+	switch node := expression.(type) {
+	case *syntax.Member:
+		return node.Optional || optionalReceiver(node.Object)
+	case *syntax.Call:
+		return node.Optional || optionalReceiver(node.Callee)
+	default:
+		return false
+	}
+}
+
+func nullishUnion(name string) bool {
+	if strings.HasSuffix(name, "?") && !strings.ContainsRune(name, '|') {
+		return true
+	}
+	options := splitTypeList(name, '|')
+	if len(options) < 2 {
+		return false
+	}
+	for _, option := range options {
+		if option == "null" || option == "undefined" || option == "void" {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.Identifier, receiver string, scope *scope) bool {
+	if r.skipTypeChecks {
+		return false
+	}
+	if receiver == "unknown" {
+		if source, ok := expression.Object.(*syntax.Identifier); ok {
+			if binding := r.Bindings[source]; binding != nil && binding.unresolvedType {
+				return true
+			}
+		}
+	}
+	member := r.expressionType(expression.Object, scope)
+	base, _ := typeReference(receiver)
+	class, origin := member.scope.classType(base)
+	if class == nil {
+		class = r.classes[base].Declaration
+	}
+	if receiver == "unknown" || property.Name != "constructor" && class != nil && !origin.isPackageDependency() &&
+		class.ExtendsType == nil && len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 && !class.Declared {
+		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
+		return true
+	}
+	if binding := scope.lookup(property.Name); binding != nil {
+		if _, imported := binding.Declaration.(*syntax.Import); imported {
+			return false
+		}
+	}
+	metadata, isMember := expression.Object.(*syntax.Member)
+	if missingPrimitiveMember(receiver, property.Name) || isMember && metadata.ImportMetadata() {
+		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
+		return true
+	}
+	if member.shape != nil && len(member.shape.fields) != 0 {
+		actual := member.resolvedName(make(map[aliasReference]bool))
+		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+		return true
+	}
+	if member.shape == nil && member.hasPackageInterface() {
+		if record, known := member.record(make(map[aliasReference]bool)); known {
+			if _, exists := record.field(property.Name); !exists {
+				r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, member.name)
+				return true
+			}
+		}
+	}
+	actual := r.TextualType(expression.Object)
+	narrowed := assertedNonNullType(actual)
+	if !strings.Contains(narrowed, "|") && narrowed != actual {
+		base, _ := typeReference(narrowed)
+		if r.Interface(base) != nil {
+			r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+			return true
+		}
+	}
+	return false
+}
+
+func (member typeMember) hasPackageInterface() bool {
+	base, _ := typeReference(member.name)
+	for origin := member.scope; origin != nil; origin = origin.parent {
+		if alias, known := origin.aliasAt(base); known {
+			return alias.object != nil && alias.scope.isPackageDependency()
+		}
+	}
+	return false
+}
+
+func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.Identifier, receiver string, scope *scope) {
+	if r.skipTypeChecks || name.Name == "constructor" || !typeIdentifier(receiver) {
+		return
+	}
+	class, origin := scope.classType(receiver)
+	if class == nil {
+		return
+	}
+	declaration, owner := declaredClassMember(class, origin, name.Name)
+	if declaration == nil {
+		return
+	}
+	access, static := classMemberAccess(declaration)
+	if id, ok := expression.Object.(*syntax.Identifier); ok {
+		if binding := r.Bindings[id]; binding != nil && binding.Kind == "class" && !static {
+			r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
+			return
+		}
+	}
+	if access != "private" && access != "protected" {
+		return
+	}
+	for current := scope; current != nil; current = current.parent {
+		if active := current.enclosingClass; active != nil {
+			if active == owner || access == "protected" && classExtends(active, current, owner) {
+				return
+			}
+			break
+		}
+	}
+	if access == "private" {
+		r.addIssue(name, "MYL2000", "Member '%s' is private and can only be accessed within class '%s'", name.Name, owner.Name.Name)
+	} else {
+		r.addIssue(name, "MYL2000", "Member '%s' is protected and can only be accessed within class '%s' or its subclasses", name.Name, owner.Name.Name)
+	}
+}
+
+func classMemberAccess(declaration syntax.Node) (access string, static bool) {
+	switch declaration := declaration.(type) {
+	case *syntax.PrimaryParameter:
+		access = declaration.AccessModifier
+	case *syntax.Parameter:
+		access = declaration.AccessModifier
+	case *syntax.Field:
+		access, static = declaration.AccessModifier, declaration.Static
+	case *syntax.Method:
+		access, static = declaration.AccessModifier, declaration.Static
+	}
+	return access, static
+}
+
+func declaredClassMember(class *syntax.Class, origin *scope, name string) (syntax.Node, *syntax.Class) {
+	seen := make(map[*syntax.Class]bool)
+	for class != nil && !seen[class] {
+		seen[class] = true
+		for _, parameter := range class.PrimaryParameters {
+			if parameter.Name.Name == name {
+				return parameter, class
+			}
+		}
+		for _, member := range class.Members {
+			switch member := member.(type) {
+			case *syntax.Field:
+				if member.Name.Name == name {
+					return member, class
+				}
+			case *syntax.Method:
+				if member.Name.Name == name {
+					return member, class
+				}
+				if member.Name.Name == "constructor" {
+					for _, parameter := range member.Parameters {
+						if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == name &&
+							(parameter.AccessModifier != "" || parameter.Readonly) {
+							return parameter, class
+						}
+					}
+				}
+			}
+		}
+		class, origin = origin.classType(class.BaseName())
+	}
+	return nil, nil
+}

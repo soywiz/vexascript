@@ -1,0 +1,3 @@
+type Dispatch<T> = (value: T) => void
+fun f(): [int, Dispatch<int>] => [1i, (value: int) => {}]
+var a by f()

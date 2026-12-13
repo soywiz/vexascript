@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type 'string'",
+    "line": 7,
+    "column": 6
+  },
+  {
+    "message": "Nested type mismatch: expression 'rect ... area' is 'number' but expected 'string'",
+    "line": 7,
+    "column": 21
+  }
+]

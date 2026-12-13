@@ -1,0 +1,6 @@
+fun demo(value: any) {
+  if (value is string) {
+    value.charCodeAt(0)
+    val^^^
+  }
+}

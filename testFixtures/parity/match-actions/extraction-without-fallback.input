@@ -1,0 +1,4 @@
+match {
+  rea^^^dy -> return "ready"
+  failed -> return "failed"
+}

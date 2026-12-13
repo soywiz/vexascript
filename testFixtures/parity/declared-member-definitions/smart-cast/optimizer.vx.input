@@ -1,0 +1,7 @@
+import { NumberExpr, UnaryExpr } from "./ast.vx"
+export function foldConstants(expression: NumberExpr | UnaryExpr): NumberExpr | UnaryExpr {
+  if (expression is UnaryExpr) {
+    expression.o^^^perator
+  }
+  return expression
+}

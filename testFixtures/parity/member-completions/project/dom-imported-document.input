@@ -1,0 +1,4 @@
+import { increment } from "./counter.vx"
+
+val current = increment(41)
+document.crea^^^

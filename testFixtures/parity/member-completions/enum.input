@@ -1,0 +1,6 @@
+enum Demo {
+  HELLO,
+  WORLD
+}
+
+Demo.HE^^^

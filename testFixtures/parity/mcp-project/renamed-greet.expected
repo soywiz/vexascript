@@ -1,0 +1,4 @@
+fun welcome(name: string): string {
+  return name
+}
+let message = welcome("Ada")

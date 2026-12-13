@@ -1,0 +1,13 @@
+@WORK@/negative.vx:6:7 - error MYL2024: Non-abstract class 'Daisy' does not implement inherited abstract member 'label' from class 'Plant'
+6 class Daisy extends Flower {}
+        ~~~~~
+@WORK@/negative.vx:6:7 - error MYL2024: Non-abstract class 'Daisy' does not implement inherited abstract member 'count' from class 'Plant'
+6 class Daisy extends Flower {}
+        ~~~~~
+@WORK@/negative.vx:7:13 - error MYL2000: Cannot instantiate abstract class 'Plant'
+7 val first = Plant()
+              ~~~~~
+@WORK@/negative.vx:8:18 - error MYL2000: Cannot instantiate abstract class 'Flower'
+8 val second = new Flower()
+                   ~~~~~~
+Compilation failed for @WORK@/negative.vx

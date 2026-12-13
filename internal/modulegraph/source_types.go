@@ -1,0 +1,438 @@
+package modulegraph
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/project"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type declarationSources struct {
+	programs     map[string]*syntax.Program
+	values       map[*syntax.Program]declarationValues
+	openProgram  func(string) (*syntax.Program, bool)
+	navigation   bool
+	identities   map[string]string
+	entries      map[declarationKey]string
+	lookupTypes  map[*syntax.Program]map[string]analysis.TypeImport
+	siblings     map[*syntax.Program][]syntax.Node
+	paths        map[string]project.ImportPaths
+	ambient      map[string]ambientDeclarations
+	projectTypes map[string]ambientDeclarations
+}
+
+type declarationValues struct {
+	local      map[string]analysis.ImportedType
+	imported   map[string]analysis.ImportedType
+	extensions map[string][]analysis.Extension
+}
+
+func (values declarationValues) lookup(name string) analysis.ImportedType {
+	if value, found := values.local[name]; found {
+		return value
+	}
+	return values.imported[name]
+}
+
+func newDeclarationSources() *declarationSources {
+	return &declarationSources{
+		programs:     make(map[string]*syntax.Program),
+		values:       make(map[*syntax.Program]declarationValues),
+		identities:   make(map[string]string),
+		entries:      make(map[declarationKey]string),
+		lookupTypes:  make(map[*syntax.Program]map[string]analysis.TypeImport),
+		siblings:     make(map[*syntax.Program][]syntax.Node),
+		paths:        make(map[string]project.ImportPaths),
+		ambient:      make(map[string]ambientDeclarations),
+		projectTypes: make(map[string]ambientDeclarations),
+	}
+}
+
+// DeclarationOptions loads project and imported declarations for a single source file.
+func DeclarationOptions(path string, program *syntax.Program, openProgram func(string) (*syntax.Program, bool)) analysis.Options {
+	sources := newDeclarationSources()
+	sources.openProgram = openProgram
+	sources.programs[sources.identity(path)] = program
+	imports, types := sources.imports(path, program)
+	ambient := sources.projectAmbientTypes(path)
+	ambient = ambient.withGlobals(sources.projectGlobals(path))
+	return analysis.Options{
+		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
+		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
+		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
+	}
+}
+
+func (sources *declarationSources) importedJSXIntrinsicTypes(path string, program *syntax.Program) []analysis.TypeImport {
+	var intrinsicTypes []analysis.TypeImport
+	seen := make(map[string]bool)
+	paths := sources.importPaths(path)
+	for _, statement := range program.Body {
+		imported, ok := statement.(*syntax.Import)
+		if !ok {
+			continue
+		}
+		entry, packageImport := declarationImportEntry(path, imported.Path(), paths)
+		if !packageImport || entry == "" || seen[entry] {
+			continue
+		}
+		seen[entry] = true
+		pkg := sources.program(entry)
+		if pkg == nil {
+			continue
+		}
+		for _, statement := range pkg.Body {
+			exported, ok := statement.(*syntax.Export)
+			if !ok {
+				continue
+			}
+			namespace, ok := exported.Declaration.(*syntax.Namespace)
+			if !ok {
+				continue
+			}
+			module := exportedDeclaration{path: entry, program: &syntax.Program{Body: namespace.Body.Body}}
+			if intrinsic := nestedDeclaration(module, "IntrinsicElements"); intrinsic.exists() {
+				intrinsicTypes = append(intrinsicTypes, sources.typeImport(intrinsic))
+			}
+		}
+	}
+	return intrinsicTypes
+}
+
+func (sources *declarationSources) editorExtensionImports(path string, program *syntax.Program) []analysis.Extension {
+	var extensions []analysis.Extension
+	paths := sources.importPaths(path)
+	for _, statement := range program.Body {
+		decl, ok := statement.(*syntax.Import)
+		if !ok || decl.TypeOnly || len(decl.Specifiers) == 0 {
+			continue
+		}
+		target, packageImport := declarationImportEntry(path, decl.Path(), paths)
+		if target == "" || packageImport {
+			continue
+		}
+		module := sources.program(target)
+		if module == nil && strings.EqualFold(filepath.Ext(target), ".ts") {
+			if content, err := os.ReadFile(target); err == nil {
+				module, _ = syntax.Parse(string(content), lexer.Options{JSX: true})
+			}
+		}
+		if module == nil {
+			continue
+		}
+		values := sources.valueTypes(target, module)
+		for _, specifier := range decl.Specifiers {
+			if specifier.TypeOnly {
+				continue
+			}
+			for _, extension := range values.extensions[specifier.Imported.Name] {
+				extension.Name = specifier.BoundName().Name
+				extensions = append(extensions, extension)
+			}
+		}
+	}
+	return extensions
+}
+
+func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
+	values := make(map[string]analysis.ImportedType)
+	types := make(map[string]analysis.TypeImport)
+	paths := sources.importPaths(path)
+	for _, statement := range program.Body {
+		if decl, ok := statement.(*syntax.Import); ok {
+			sources.addImports(path, paths, decl, values, types)
+		}
+	}
+	return values, types
+}
+
+func (sources *declarationSources) identity(path string) string {
+	if identity, found := sources.identities[path]; found {
+		return identity
+	}
+	identity := moduleIdentity(path)
+	sources.identities[path] = identity
+	return identity
+}
+
+func (sources *declarationSources) importPaths(path string) project.ImportPaths {
+	directory := filepath.Dir(path)
+	if paths, found := sources.paths[directory]; found {
+		return paths
+	}
+	paths := project.ResolveImportPaths(directory)
+	sources.paths[directory] = paths
+	return paths
+}
+
+func (sources *declarationSources) addImports(path string, paths project.ImportPaths, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport) {
+	if decl.SideEffectOnly {
+		return
+	}
+	vexa := strings.EqualFold(filepath.Ext(path), ".vx")
+	specifier := decl.Path()
+	ambient := sources.projectAmbientTypes(path)
+	if program := ambient.module(specifier); program != nil && paths.Mappings[specifier] == "" {
+		module := exportedDeclaration{path: path, program: program}
+		for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
+			if id != nil {
+				types[id.Name] = sources.namespaceTypeImport(module)
+			}
+		}
+		for _, item := range decl.Specifiers {
+			name := item.BoundName().Name
+			found := ambient.namedExport(path, specifier, item.Imported.Name, make(map[declarationKey]bool))
+			if found.exists() {
+				sources.installTypeImport(types, name, found)
+			} else if vexa && !decl.TypeOnly && !item.TypeOnly {
+				values[name] = analysis.ImportedType{Type: "unknown"}
+			}
+		}
+		return
+	}
+	if IsNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
+		return
+	}
+	entry, packageImport := declarationImportEntry(path, specifier, paths)
+	if entry == "" {
+		return
+	}
+	if !packageImport && (decl.DefaultImport != nil || decl.NamespaceImport != nil) {
+		if asset := assetImportType(entry, strings.HasSuffix(specifier, "?text")); asset.Type != "" {
+			for _, name := range []*syntax.Identifier{decl.DefaultImport, decl.NamespaceImport} {
+				if name != nil && !decl.TypeOnly {
+					values[name.Name] = asset
+				}
+			}
+			return
+		}
+	}
+	if decl.NamespaceImport != nil {
+		types[decl.NamespaceImport.Name] = sources.typeImport(exportedDeclaration{namespace: entry})
+	}
+	if decl.DefaultImport != nil {
+		found := sources.exportedDeclaration(entry, "default", make(map[declarationKey]bool))
+		sources.installTypeImport(types, decl.DefaultImport.Name, found)
+	}
+	for _, name := range decl.Specifiers {
+		found := sources.exportedDeclaration(entry, name.Imported.Name, make(map[declarationKey]bool))
+		sources.installTypeImport(types, name.BoundName().Name, found)
+		if !vexa {
+			continue
+		}
+		if !packageImport && strings.EqualFold(filepath.Ext(entry), ".vx") && !decl.TypeOnly && !name.TypeOnly {
+			if program := sources.program(entry); program != nil {
+				if imported, known := sources.valueTypes(entry, program).local[name.Imported.Name]; known {
+					values[name.BoundName().Name] = imported
+				}
+			}
+		}
+		if node, ok := found.node.(*syntax.Class); ok && packageImport {
+			if !decl.TypeOnly && !name.TypeOnly && !found.typeOnly && isPublicClass(node) &&
+				node.Name.Name == name.Imported.Name && node.Name.Name == name.BoundName().Name {
+				values[node.Name.Name] = analysis.ImportedType{Class: true, Type: node.Name.Name}
+			}
+		}
+	}
+}
+
+func (sources *declarationSources) typeModules(path string) func(string) analysis.TypeImport {
+	return func(specifier string) analysis.TypeImport {
+		if module := sources.projectAmbientTypes(path).module(specifier); module != nil && sources.importPaths(path).Mappings[specifier] == "" {
+			return sources.namespaceTypeImport(exportedDeclaration{path: path, program: module})
+		}
+		return sources.typeImport(exportedDeclaration{namespace: sources.declarationEntry(path, specifier)})
+	}
+}
+
+func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration) {
+	if declared := sources.typeImport(found); declared.Declaration != nil || declared.ValueDeclaration != nil || declared.Namespace != nil {
+		types[name] = declared
+	}
+}
+
+func declarationImportEntry(path, specifier string, paths project.ImportPaths) (string, bool) {
+	target, err := resolve(path, specifier, paths, true)
+	if err != nil {
+		return "", false
+	}
+	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
+	if packageImport {
+		return findPackageEntry(path, specifier, resolvePackageDeclaration), true
+	}
+	return target, false
+}
+
+func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
+	if found.namespace != "" {
+		return analysis.TypeImport{NamespaceProgram: sources.program(found.namespace), Namespace: func(name string) analysis.TypeImport {
+			return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
+		}}
+	}
+	if namespace, ok := found.node.(*syntax.Namespace); ok {
+		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})
+	}
+	switch found.node.(type) {
+	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class, *syntax.Variable:
+		siblings, cached := sources.siblings[found.program]
+		if !cached {
+			siblings = sourceTypeDeclarations(found.program)
+			sources.siblings[found.program] = siblings
+		}
+		result := analysis.TypeImport{
+			Declaration:       found.node,
+			SourcePath:        found.path,
+			SourceProgram:     sources.program(found.path),
+			LookupTypeModule:  sources.typeModules(found.path),
+			AmbientSignatures: ambientFunctionSignatures(found),
+			Siblings:          siblings,
+			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
+			Lookup: func(name string) analysis.TypeImport {
+				cache := sources.lookupTypes[found.program]
+				if cache == nil {
+					cache = make(map[string]analysis.TypeImport)
+					sources.lookupTypes[found.program] = cache
+				}
+				if imported, known := cache[name]; known {
+					return imported
+				}
+				imported := sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
+				cache[name] = imported
+				return imported
+			},
+			LookupValueType: func(name string) analysis.ImportedType {
+				return sources.valueTypes(found.path, found.program).lookup(name)
+			},
+		}
+		if value, ok := found.node.(*syntax.Variable); ok {
+			result.Declaration, result.ValueDeclaration = nil, value
+			name, named := found.location.(*syntax.Identifier)
+			if !named {
+				name, named = value.Name.(*syntax.Identifier)
+			}
+			if named {
+				for _, statement := range found.program.Body {
+					if exported, ok := statement.(*syntax.Export); ok && !exported.Default {
+						statement = exported.Declaration
+					} else if !found.localName && !strings.EqualFold(filepath.Ext(found.path), ".vx") {
+						continue
+					}
+					if alias, ok := statement.(*syntax.TypeAlias); ok && alias.Name.Name == name.Name {
+						result.Declaration = alias
+						break
+					}
+				}
+			}
+		}
+		if found.namespaceBody != nil {
+			namespace := sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
+			result.Namespace, result.NamespaceProgram = namespace.Namespace, namespace.NamespaceProgram
+		}
+		return result
+	}
+	return analysis.TypeImport{}
+}
+
+func (sources *declarationSources) namespaceTypeImport(namespace exportedDeclaration) analysis.TypeImport {
+	return analysis.TypeImport{NamespaceProgram: namespace.program, Namespace: func(name string) analysis.TypeImport {
+		return sources.typeImport(nestedDeclaration(namespace, name))
+	}}
+}
+
+func nestedDeclaration(namespace exportedDeclaration, name string) exportedDeclaration {
+	for _, statement := range namespace.program.Body {
+		if exported, ok := statement.(*syntax.Export); ok {
+			statement = exported.Declaration
+		}
+		if id := declaredIdentifier(statement, name); id != nil {
+			return exportedDeclaration{node: statement, program: namespace.program, path: namespace.path, location: id}
+		}
+	}
+	return exportedDeclaration{}
+}
+
+func ambientFunctionSignatures(found exportedDeclaration) []*syntax.Function {
+	function, ok := found.node.(*syntax.Function)
+	if !ok || !function.Declared && !function.MissingBody {
+		return nil
+	}
+	var overloads []*syntax.Function
+	for _, statement := range found.program.Body {
+		if exported, ok := statement.(*syntax.Export); ok {
+			statement = exported.Declaration
+		}
+		if candidate, ok := statement.(*syntax.Function); ok && candidate.Name.Name == function.Name.Name &&
+			(candidate.Declared || candidate.MissingBody) {
+			overloads = append(overloads, candidate)
+		}
+	}
+	return overloads
+}
+
+func (sources *declarationSources) program(path string) *syntax.Program {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext != ".vx" && ext != ".ts" && ext != ".tsx" && ext != ".mts" && ext != ".cts" {
+		return nil
+	}
+	key := sources.identity(path)
+	if program, cached := sources.programs[key]; cached {
+		return program
+	}
+	if sources.openProgram != nil {
+		if program, open := sources.openProgram(path); open {
+			sources.programs[key] = program
+			return program
+		}
+	}
+	var program *syntax.Program
+	if source, err := os.ReadFile(path); err == nil {
+		suffix := ".d" + ext
+		if strings.HasSuffix(strings.ToLower(path), suffix) && ext != ".vx" {
+			program = syntax.ParseDeclarations(string(source))
+		} else {
+			program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext == ".vx" || ext == ".tsx"})
+		}
+	}
+	sources.programs[key] = program
+	return program
+}
+
+func (sources *declarationSources) valueTypes(path string, program *syntax.Program) declarationValues {
+	if values, known := sources.values[program]; known {
+		return values
+	}
+	// Type-only modules are absent from the runtime graph. Analyze them on demand
+	// and mark the in-progress entry before following any type queries they make.
+	sources.values[program] = declarationValues{}
+	values, types := sources.imports(path, program)
+	result := analysis.Analyze(program, analysis.Options{SourcePath: path, Imports: values, Types: types, TypeModules: sources.typeModules(path), AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
+	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values, extensions: result.ExportedExtensions}
+	return sources.values[program]
+}
+
+func sourceTypeDeclarations(program *syntax.Program) []syntax.Node {
+	return appendSourceTypeDeclarations(nil, program.Body)
+}
+
+func appendSourceTypeDeclarations(locals []syntax.Node, body []syntax.Node) []syntax.Node {
+	for _, statement := range body {
+		if decl, explicit := statement.(*syntax.Export); explicit {
+			statement = decl.Declaration
+		}
+		switch node := statement.(type) {
+		case *syntax.Namespace:
+			if node.Global {
+				locals = appendSourceTypeDeclarations(locals, node.Body.Body)
+			} else if node.ExternalModule == nil {
+				locals = append(locals, node)
+			}
+		case *syntax.TypeAlias, *syntax.Interface, *syntax.Class:
+			locals = append(locals, statement)
+		}
+	}
+	return locals
+}

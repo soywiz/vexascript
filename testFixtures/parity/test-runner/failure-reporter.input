@@ -1,0 +1,8 @@
+export default async function* (events) {
+  for await (const event of events) {
+    if (event.type !== "test:fail") continue;
+    const failure = event.data.details.error.cause;
+    yield event.data.name + ": " + failure.message + "\n";
+    yield failure.stack.split("\n")[1].trim() + "\n";
+  }
+}

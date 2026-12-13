@@ -1,0 +1,9 @@
+fun demo() {
+  try {
+    throw missing
+  } catch (err) {
+    throw err
+  } finally {
+    return 0
+  }
+}

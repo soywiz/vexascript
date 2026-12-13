@@ -1,0 +1,4 @@
+class TimeSpan(val ms: number) {
+  toString() => `${}`
+}
+console.log(TimeSpan(3).toString())

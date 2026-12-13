@@ -1,0 +1,2 @@
+let point: { x: int, label: string? } = { x: 1i, label: "ok" }
+let clock: { time: number? } = { time: Date.now() }

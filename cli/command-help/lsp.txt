@@ -1,0 +1,6 @@
+Usage: vexa lsp
+
+Start the language server
+
+Options:
+  -h, --help  Display help for command

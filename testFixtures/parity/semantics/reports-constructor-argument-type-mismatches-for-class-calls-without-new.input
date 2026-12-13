@@ -1,0 +1,2 @@
+class Demo(val a: number, val b: string)
+Demo(10i, 10i)

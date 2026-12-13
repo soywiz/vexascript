@@ -1,0 +1,5 @@
+interface Readable {
+  say(): number
+}
+class Map implements Readable {
+}

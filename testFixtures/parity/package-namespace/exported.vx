@@ -1,0 +1,2 @@
+import { model } from "fixture-namespace"
+export type ImportedState = model.Status

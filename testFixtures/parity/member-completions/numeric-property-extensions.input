@@ -1,0 +1,9 @@
+class TimeSpan(val ms: number)
+class Adler32 {
+  value: int => checksum
+  private checksum = 1
+}
+val number.milliseconds => TimeSpan(this)
+val number.seconds => TimeSpan(this * 1000)
+const adler = Adler32()
+adler.value.^^^

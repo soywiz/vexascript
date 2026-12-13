@@ -1,0 +1,13 @@
+@WORK@/optional-invalid.vx:1:5 - error MYL2002: Type 'null' is not assignable to type 'string?'
+1 val optionalText: string? = null
+      ~~~~~~~~~~~~
+@WORK@/optional-invalid.vx:1:29 - error MYL2000: Nested type mismatch: expression 'null' is 'null' but expected 'string?'
+1 val optionalText: string? = null
+                              ~~~~
+@WORK@/optional-invalid.vx:3:23 - error MYL2008: Argument 1 of type 'null' is not assignable to parameter 'message' of type 'string?'
+3 console.log(takesText(null))
+                        ~~~~
+@WORK@/optional-invalid.vx:3:23 - error MYL2000: Nested type mismatch: expression 'null' is 'null' but expected 'string?'
+3 console.log(takesText(null))
+                        ~~~~
+Compilation failed for @WORK@/optional-invalid.vx

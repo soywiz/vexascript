@@ -1,0 +1,13 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-0.vx","languageId":"vexa","version":1}},"sourceFixture":"character-actions/escaped-quote.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-0.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-0.vx"},"range":{"start":{"line":0,"character":14},"end":{"line":0,"character":14}},"context":{"diagnostics":[{"code":"MYL1000","message":"Character literals must contain exactly one Unicode code point; remove # for strings","range":{"end":{"character":24,"line":0},"start":{"character":11,"line":0}},"severity":1,"source":"vexa-ls"}]}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-1.vx","languageId":"vexa","version":1}},"sourceFixture":"character-actions/utf16-column.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-1.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-1.vx"},"range":{"start":{"line":0,"character":28},"end":{"line":0,"character":28}},"context":{"diagnostics":[{"code":"MYL1000","message":"Character literals must contain exactly one Unicode code point; remove # for strings","range":{"end":{"character":34,"line":0},"start":{"character":29,"line":0}},"severity":1,"source":"vexa-ls"}]}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-2.vx","languageId":"vexa","version":1}},"sourceFixture":"character-actions/valid-code-point.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-2.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/lsp-character-literal-actions-2.vx"},"range":{"start":{"line":0,"character":13},"end":{"line":0,"character":13}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"shutdown","id":8}
+{"jsonrpc":"2.0","method":"exit"}

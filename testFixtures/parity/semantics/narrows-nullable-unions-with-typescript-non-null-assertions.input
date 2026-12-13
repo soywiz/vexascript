@@ -1,0 +1,3 @@
+let maybeName: string | null | undefined = "Ada"
+let name: string = maybeName!
+let stillMaybe: string = maybeName

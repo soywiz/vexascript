@@ -1,0 +1,2 @@
+class Test(const a: int, val b: string) extends Demo(a) {
+}

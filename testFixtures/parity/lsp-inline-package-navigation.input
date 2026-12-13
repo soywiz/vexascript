@@ -1,0 +1,15 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"sourceFixture":"inline-package-navigation/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":0,"character":44}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":0,"character":44}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":1,"character":50}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":1,"character":50}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":57}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":57}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":8,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":42}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":9,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":42}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":10,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":49}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":11,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":49}}}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":12}
+{"jsonrpc":"2.0","method":"exit","params":null}

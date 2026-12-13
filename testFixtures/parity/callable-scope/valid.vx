@@ -1,0 +1,20 @@
+func log(value: number) { console.log(value) }
+func main() {
+  const emit = () => {
+    const base = 2
+    for (const item of [1, 2]) {
+      const result = base + item
+      log(result)
+    }
+  }
+  const make = function() {
+    const base = 5
+    if (true) {
+      const value = base + 1
+      log(value)
+    }
+  }
+  emit()
+  make()
+}
+main()

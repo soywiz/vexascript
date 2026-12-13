@@ -1,0 +1,22 @@
+@WORK@/invalid.vx:2:9 - error MYL2000: Argument of type 'string' is not assignable to parameter 'minimum' of type 'number'
+2 @Limits(minimum: "bad", unknown: 10)
+          ~~~~~~~
+@WORK@/invalid.vx:2:9 - error MYL2000: Nested type mismatch: expression 'minimum ... bad' is 'string' but expected 'number'
+2 @Limits(minimum: "bad", unknown: 10)
+          ~~~~~~~
+@WORK@/invalid.vx:2:25 - error MYL2000: Unknown named argument 'unknown'
+2 @Limits(minimum: "bad", unknown: 10)
+                          ~~~~~~~
+@WORK@/invalid.vx:2:2 - error MYL2000: Missing named argument 'maximum'
+2 @Limits(minimum: "bad", unknown: 10)
+   ~~~~~~
+@WORK@/invalid.vx:4:21 - error MYL2000: Duplicate named argument 'minimum'
+4 @Limits(minimum: 1, minimum: 2, maximum: 3)
+                      ~~~~~~~
+@WORK@/invalid.vx:6:2 - error MYL2005: Expected at least 2 argument(s), but got 1
+6 @Limits(1)
+   ~~~~~~
+@WORK@/invalid.vx:8:2 - error MYL2000: Unknown annotation 'NoSuchAnnotation'
+8 @NoSuchAnnotation
+   ~~~~~~~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,4 @@
+fun demo() {
+  const buffer = ArrayBuffer(4)
+  const view = DataView(buffer)
+}

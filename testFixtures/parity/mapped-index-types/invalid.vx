@@ -1,0 +1,6 @@
+type Values<T extends string | number> = { [K in T]: K }
+type FromMembers<T> = T[keyof T]
+type Role = FromMembers<Values<string>>
+declare fun tupleLength<T extends readonly unknown[]>(value: T): T["length"]
+val role: Role = false
+val length: 2 = tupleLength(["value"])

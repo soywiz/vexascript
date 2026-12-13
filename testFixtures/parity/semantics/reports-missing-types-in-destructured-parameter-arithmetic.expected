@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 0,
+    "column": 90
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 0,
+    "column": 98
+  }
+]

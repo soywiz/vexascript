@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Argument of type 'string' is not assignable to parameter 'min' of type 'number'",
+    "line": 1,
+    "column": 7
+  },
+  {
+    "message": "Nested type mismatch: expression 'min ... bad' is 'string' but expected 'number'",
+    "line": 1,
+    "column": 7
+  }
+]

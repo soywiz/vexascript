@@ -1,0 +1,6 @@
+{
+  "name": "fixture-type-model",
+  "exports": {
+    "./api": { "types": "./types/index.d.ts" }
+  }
+}

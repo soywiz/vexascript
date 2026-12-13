@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Type 'int' cannot be destructured with an array binding pattern",
+    "line": 5,
+    "column": 6
+  },
+  {
+    "message": "Type 'int' is not a valid property delegate; expected a function, tuple, or object with a 'value' property",
+    "line": 6,
+    "column": 16
+  }
+]

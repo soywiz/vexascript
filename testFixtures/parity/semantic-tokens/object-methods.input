@@ -1,0 +1,1 @@
+let obj = { add(a: number): number { return a } }

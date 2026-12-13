@@ -1,0 +1,1 @@
+class Test(a: int, val b: string) : Demo(a, b.length) {}

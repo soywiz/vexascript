@@ -1,0 +1,4 @@
+let a: number = 1
+let b: int = 2i
+let leftMixed = a * b
+let rightMixed = b * a

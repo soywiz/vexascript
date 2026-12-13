@@ -1,0 +1,52 @@
+[
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'a' of type 'int'",
+    "line": 2,
+    "column": 28
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 2,
+    "column": 28
+  },
+  {
+    "message": "Argument 2 of type 'number' is not assignable to parameter 'b' of type 'int'",
+    "line": 2,
+    "column": 31
+  },
+  {
+    "message": "Nested type mismatch: expression '2' is 'number' but expected 'int'",
+    "line": 2,
+    "column": 31
+  },
+  {
+    "message": "Argument 1 of type 'number' is not assignable to parameter 'a' of type 'int'",
+    "line": 3,
+    "column": 29
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 3,
+    "column": 29
+  },
+  {
+    "message": "Argument 2 of type 'number' is not assignable to parameter 'b' of type 'int'",
+    "line": 3,
+    "column": 32
+  },
+  {
+    "message": "Nested type mismatch: expression '2' is 'number' but expected 'int'",
+    "line": 3,
+    "column": 32
+  },
+  {
+    "message": "Type 'int' is not assignable to type 'string'",
+    "line": 3,
+    "column": 6
+  },
+  {
+    "message": "Nested type mismatch: expression 'calc ... )' is 'int' but expected 'string'",
+    "line": 3,
+    "column": 20
+  }
+]

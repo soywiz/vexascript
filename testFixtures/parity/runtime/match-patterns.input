@@ -1,0 +1,107 @@
+
+class Box(val value: number)
+
+fun classify(value: any): string {
+  return match {
+    value is ({ payload } and { payload: { kind: "ready", values: [1, 2] } }) -> "ready pair"
+    value is ["error", 500] -> "array error"
+    value is ("plain" or "simple") -> "literal"
+    value is Box -> "box"
+    else -> "other"
+  }
+}
+
+console.log(classify({ payload: { kind: "ready", values: [1, 2] } }))
+console.log(classify({ payload: { kind: "ready", values: [1, 3] } }))
+console.log(classify(["error", 500]))
+console.log(classify(["error", 404]))
+console.log(classify("plain"))
+console.log(classify("simple"))
+console.log(classify(Box(3)))
+
+fun range(value: number): string {
+  return match (value) {
+    when >= 10 and < 20: "inside"
+    else: "outside"
+  }
+}
+console.log(range(9), range(10), range(19), range(20))
+
+var subjectEvaluations = 0
+fun nextSubject(): number {
+  subjectEvaluations += 1
+  return 15
+}
+val captured = match (nextSubject()) {
+  >= 10 and < 20 -> "captured"
+  else -> "missed"
+}
+console.log(captured, subjectEvaluations)
+
+fun updateMatchedSubject(value: number): number {
+  match (value) {
+    >= 10 -> value = 99
+    else -> value = 0
+  }
+  return value
+}
+console.log(updateMatchedSubject(15), updateMatchedSubject(5))
+
+fun variableArray(value: any): string {
+  return match (value) {
+    ["prefix", ..., "suffix"] -> "wrapped"
+    ["prefix", ...] -> "prefixed"
+    [..., "suffix"] -> "suffixed"
+    else -> "other"
+  }
+}
+console.log(
+  variableArray(["prefix", "suffix"]),
+  variableArray(["prefix", 1, 2, "suffix"]),
+  variableArray(["prefix", 1]),
+  variableArray([1, 2, "suffix"]),
+  variableArray(["prefix"])
+)
+
+fun regularExpression(value: any): string {
+  return match (value) {
+    { kind: /^ready-/i } -> "nested"
+    /^ready-[0-9]+$/i -> "ready"
+    /^$/ -> "empty"
+    else -> "other"
+  }
+}
+console.log(
+  regularExpression({ kind: "READY-now" }),
+  regularExpression("READY-42"),
+  regularExpression(""),
+  regularExpression("pending-42"),
+  regularExpression(0)
+)
+
+fun typedPattern(value: any): string {
+  return match (value) {
+    [string, val bound: number, 3] -> "typed:" + bound
+    [1, val bound, ...] -> "captured:" + bound
+    ["tail", ..., val ending: string] -> "ending:" + ending
+    [val box: Box] -> "box:" + box.value
+    { kind: val kind: string, value: val amount: number } -> kind + ":" + amount
+    string -> "string"
+    number -> "number"
+    boolean -> "boolean"
+    bigint -> "bigint"
+    else -> "other"
+  }
+}
+console.log(
+  typedPattern(["test", 2, 3]),
+  typedPattern([1, "value", 9]),
+  typedPattern(["tail", 1, 2, "done"]),
+  typedPattern([Box(8)]),
+  typedPattern({ kind: "object", value: 7 }),
+  typedPattern("text"),
+  typedPattern(4),
+  typedPattern(true),
+  typedPattern(4n),
+  typedPattern({})
+)

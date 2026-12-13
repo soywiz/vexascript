@@ -1,0 +1,11 @@
+var selected: number
+if (true) { selected = 1 } else { selected = 2 }
+class Box {
+  var value: number
+  constructor(ok: boolean) {
+    if (ok) { this.value = 4 } else { value = 5 }
+  }
+}
+var! deferred: number
+val box = Box(false)
+console.log(selected, box.value, deferred)

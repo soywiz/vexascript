@@ -1,0 +1,10 @@
+import { create, type Connection } from "callable-api"
+
+interface Options {
+  connection: Connection
+}
+fun start(options: { request: Options }): string {
+  val { request :: { connection :: client } } = options
+  return client.onRequest(params => params.textDocument.uri + params.line)
+}
+console.log(start({ request: { connection: create() } }))

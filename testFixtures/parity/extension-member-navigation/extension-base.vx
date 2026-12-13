@@ -1,0 +1,2 @@
+export class View(var x: number, var y: number)
+export class Graphics extends View

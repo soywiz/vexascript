@@ -1,0 +1,332 @@
+package analysis
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type classMembers struct {
+	Declaration *syntax.Class
+	Parent      string
+	Members     map[string]*Binding
+}
+
+func (r *Result) Interface(name string) *syntax.Interface {
+	base, _, _ := strings.Cut(name, "<")
+	return r.Interfaces[base]
+}
+
+func (r *Result) RuntimeBaseName(class *syntax.Class) string {
+	base := class.BaseName()
+	if !class.TypeScript && r.Interface(base) != nil && r.classes[base].Declaration == nil {
+		return ""
+	}
+	return base
+}
+
+func (r *Result) inheritsClass(from, to string) bool {
+	for visited := 0; visited < len(r.classes); visited++ {
+		from = r.classes[from].Parent
+		if from == "" {
+			return false
+		}
+		if from == to {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Result) declareClass(class *syntax.Class, s *scope) {
+	r.bind(s, class.Name, class, "class", class.Name.Name)
+	s.declareClassType(class)
+	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
+	for _, parameter := range class.PrimaryParameters {
+		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
+	}
+	for _, member := range class.Members {
+		switch member := member.(type) {
+		case *syntax.Field:
+			binding := &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
+			info.Members[member.Name.Name] = binding
+			if member.Static {
+				r.staticOwners[binding] = class.Name.Name
+			}
+		case *syntax.Method:
+			kind := "method"
+			if member.Accessor != "" {
+				kind = "field"
+			}
+			previous := info.Members[member.Name.Name]
+			result := typeName(member.ReturnType, "any")
+			binding := &Binding{
+				Name: member.Name, Declaration: member, Type: callableResult(result, member.Async || member.Sync, member.Generator), Kind: kind,
+				declaredIn: s, overloaded: previous != nil && member.Accessor == "", methodOwner: class,
+			}
+			if member.Accessor == "set" {
+				if previous != nil {
+					if getter, ok := previous.Declaration.(*syntax.Method); ok && getter.Accessor == "get" {
+						binding = previous
+					}
+				}
+				binding.setter = member
+				if setterOnly(binding) && len(member.Parameters) == 1 {
+					binding.Type = typeName(member.Parameters[0].TypeAnnotation, "any")
+				}
+			} else if member.Accessor == "get" && previous != nil {
+				binding.setter = previous.setter
+			}
+			info.Members[member.Name.Name] = binding
+			if member.Static {
+				r.staticOwners[binding] = class.Name.Name
+			}
+			if member.Name.Name == "constructor" {
+				for _, parameter := range member.Parameters {
+					if parameter.AccessModifier != "" || parameter.Readonly {
+						if id, ok := parameter.Name.(*syntax.Identifier); ok {
+							info.Members[id.Name] = &Binding{Name: id, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, delegate := range class.Delegates {
+		if declaration := r.Interface(delegate.TypeAnnotation.Name); declaration != nil {
+			for _, member := range declaration.Members {
+				var binding *Binding
+				switch member := member.(type) {
+				case *syntax.InterfaceProperty:
+					binding = &Binding{Name: member.Name, Declaration: member, Type: typeName(member.TypeAnnotation, "any"), Kind: "field"}
+				case *syntax.InterfaceMethod:
+					binding = &Binding{Name: member.Name, Declaration: member, Type: typeName(member.ReturnType, "any"), Kind: "method"}
+				}
+				if binding != nil && info.Members[binding.Name.Name] == nil {
+					info.Members[binding.Name.Name] = binding
+				}
+			}
+		}
+	}
+	r.classes[class.Name.Name] = info
+}
+
+func (s *scope) declareClassType(class *syntax.Class) {
+	if s.classDeclarations == nil {
+		s.classDeclarations = make(map[string]*syntax.Class)
+	}
+	s.classDeclarations[class.Name.Name] = class
+}
+
+func (s *scope) classType(name string) (*syntax.Class, *scope) {
+	if name == "" || primitiveType(name) != "" {
+		return nil, nil
+	}
+	for owner := s; owner != nil; owner = owner.parent {
+		if class := owner.classDeclarations[name]; class != nil {
+			return class, owner
+		}
+		if namespace, local := owner.namespaceMember(name); namespace != nil {
+			if class := namespace.classDeclarations[local]; class != nil {
+				return class, namespace
+			}
+		}
+		item := owner.importedType(name)
+		if class, ok := item.Declaration.(*syntax.Class); ok {
+			return class, owner.importScope(item)
+		}
+	}
+	return nil, nil
+}
+
+func relatedClasses(from string, source *scope, to string, target *scope) bool {
+	return classAssignable(from, source, to, target) || classAssignable(to, target, from, source)
+}
+
+func classAssignable(from string, source *scope, to string, target *scope) bool {
+	base, _ := typeReference(from)
+	left, origin := source.classType(base)
+	if left == nil {
+		return false
+	}
+	targetBase, arguments := typeReference(to)
+	right, _ := target.classType(targetBase)
+	if right == nil {
+		return false
+	}
+	if len(arguments) == 0 {
+		return len(right.TypeParameters) == 0 && classExtends(left, origin, right)
+	}
+	return left == right && len(arguments) == len(right.TypeParameters) &&
+		!slices.ContainsFunc(arguments, func(argument string) bool { return argument != "any" })
+}
+
+func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool {
+	seen := make(map[*syntax.Class]bool)
+	for class != nil && !seen[class] {
+		if class == target {
+			return true
+		}
+		seen[class] = true
+		base := class.BaseName()
+		if base == "" {
+			return false
+		}
+		class, origin = origin.classType(base)
+	}
+	return false
+}
+
+func (r *Result) member(class, name string) *Binding {
+	class, _ = typeReference(class)
+	for checked := 0; checked < len(r.classes) && class != ""; checked++ {
+		info := r.classes[class]
+		if member := info.Members[name]; member != nil {
+			return member
+		}
+		class = info.Parent
+	}
+	return nil
+}
+
+func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
+	if !r.skipTypeChecks {
+		r.checkClassDeclaration(class)
+	}
+	for _, extra := range class.ExtraExtendsTypes {
+		r.addIssue(extra, "MYL2000", "A class can only extend a single class")
+	}
+	for _, extra := range class.ExtraImplementsTypes {
+		r.addIssue(extra, "MYL2000", "A class can only have one 'implements' clause; list multiple interfaces separated by commas")
+	}
+	ctor := s.child()
+	ctor.enclosingClass = class
+	ctor.declaredTypeParameters = class.TypeParameters
+	for _, parameter := range class.PrimaryParameters {
+		r.reportUnknownTypes(parameter.TypeAnnotation, ctor)
+		inferred := r.expression(parameter.DefaultValue, ctor)
+		r.bind(ctor, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, inferred))
+	}
+	for _, argument := range class.ExtendsArguments {
+		r.expression(argument, ctor)
+	}
+	if !r.skipTypeChecks && class.ExtendsType != nil && (class.PrimaryParameters != nil || len(class.ExtendsArguments) > 0) {
+		base, arguments := typeReference(class.ExtendsType.Name)
+		if parent, origin := ctor.classType(base); parent != nil {
+			if parameters, known := classConstructorParameters(parent); known {
+				origin = specializeClass(parent, origin, arguments, ctor)
+				r.validateCallArguments(class.ExtendsArguments, class.ExtendsType, parameters, origin, ctor)
+			}
+		}
+	}
+
+	local := s.child()
+	local.enclosingClass = class
+	local.declaredTypeParameters = class.TypeParameters
+	name := class.Name.Name
+	local.names["this"] = &Binding{Type: name}
+	parent := r.classes[name].Parent
+	if parent != "" {
+		local.names["super"] = &Binding{Type: parent}
+	}
+	for checked := 0; checked < len(r.classes) && name != ""; checked++ {
+		info := r.classes[name]
+		for key, binding := range info.Members {
+			if local.names[key] == nil {
+				local.names[key] = binding
+				r.Bindings[binding.Name] = binding
+			}
+		}
+		name = info.Parent
+	}
+	r.trackScope(class, local)
+	for _, delegate := range class.Delegates {
+		r.expression(delegate.Expression, local)
+	}
+	for _, node := range class.Members {
+		if field, ok := node.(*syntax.Field); ok {
+			r.checkNodeAnnotations(field, local)
+			if !class.Declared && !field.Declared && field.Initializer == nil && (field.DeclarationKind == "val" || field.DeclarationKind == "const") {
+				r.addIssue(field.Name, "MYL2000", "'%s' declarations must be initialized", field.DeclarationKind)
+			}
+			unknownType := r.reportUnknownTypes(field.TypeAnnotation, local)
+			inferred := r.expression(field.Initializer, local)
+			if !unknownType && field.TypeAnnotation != nil && field.Initializer != nil && !r.skipTypeChecks {
+				name := field.TypeAnnotation.Name
+				if field.Optional {
+					name += " | undefined"
+				}
+				r.checkWriteType(field.Name, field.Initializer, inferred, typeMember{name: name, scope: local}, local)
+			}
+			local.names[field.Name.Name].Type = typeName(field.TypeAnnotation, inferred)
+		}
+	}
+	for _, init := range class.InitBlocks {
+		body := local.child()
+		body.control = controlFlowContext{allowsReturn: true}
+		r.statements(init.Body.Body, body)
+	}
+	for _, node := range class.Members {
+		if method, ok := node.(*syntax.Method); ok {
+			r.checkNodeAnnotations(method, local)
+			if method.Abstract && !class.Abstract && !class.Declared {
+				r.addIssue(method.Name, "MYL2000", "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
+			}
+			if method.MissingBody && !class.Declared && !method.Abstract {
+				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
+			}
+			if method.Accessor == "get" && len(method.Parameters) != 0 {
+				r.addIssue(method.Name, "MYL2000", "Getter '%s' cannot declare parameters", method.Name.Name)
+			}
+			if method.Accessor == "set" && len(method.Parameters) != 1 {
+				r.addIssue(method.Name, "MYL2000", "Setter '%s' must declare exactly one parameter", method.Name.Name)
+			}
+			if method.Operator != "" && !r.skipTypeChecks {
+				r.checkOperatorArity(method.Name, method.Operator, len(method.Parameters))
+			}
+			r.expression(method.ComputedKey, s)
+			methodScope := r.parameterScope(method.Parameters, local, true, method.TypeParameters, method.ReturnType)
+			methodScope.enclosingMethod = method
+			methodScope.synchronous = method.Sync
+			async := method.Async || method.Sync
+			if method.Generator && method.ReturnType == nil {
+				if binding := r.Bindings[method.Name]; binding != nil && binding.Declaration == method {
+					methodScope.returns.yield = &yieldInference{binding: binding, async: async}
+				}
+			}
+			if (r.scopedBindings != nil || method.Accessor == "get") && method.Name.Name != "constructor" &&
+				method.ReturnType == nil && !method.Generator && !method.MissingBody {
+				methodScope.returns.inferred = &returnInference{}
+			}
+			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, async, method.Generator,
+				class.Declared || method.Abstract || method.MissingBody)
+			if inference := methodScope.returns.inferred; inference != nil {
+				if r.methodResults == nil {
+					r.methodResults = make(map[*syntax.Method]string)
+				}
+				inferred := inference.result(async)
+				r.methodResults[method] = inferred
+				if method.Accessor == "get" {
+					if binding := r.Bindings[method.Name]; binding != nil && binding.Declaration == method {
+						binding.Type = inferred
+					}
+				}
+			}
+			if inference := methodScope.returns.yield; inference != nil {
+				inference.update()
+				r.generators = append(r.generators, inference)
+			}
+		}
+	}
+	if !r.skipTypeChecks {
+		r.checkExplicitOverrides(class, s)
+		r.checkMissingOverrides(class, s)
+		r.checkInterfaceContracts(class, s)
+		r.checkAbstractMembers(class, s)
+	}
+}
+
+func setterOnly(binding *Binding) bool {
+	return binding.setter != nil && binding.Declaration == binding.setter
+}

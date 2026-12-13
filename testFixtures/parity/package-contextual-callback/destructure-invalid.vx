@@ -1,0 +1,11 @@
+import type { Connection } from "callable-api"
+
+interface Options {
+  connection: Connection
+}
+fun start({ connection :: client }: Options): string {
+  return client.onRequest(params => {
+    val flag: boolean = params.line
+    return params.textDocument.uri
+  })
+}

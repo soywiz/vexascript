@@ -1,0 +1,6 @@
+fun scale(value = 0.5): number {
+  const typed: number = value
+  return typed
+}
+scale()
+scale("invalid")

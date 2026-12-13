@@ -1,0 +1,42 @@
+[
+  {
+    "message": "Member 'area' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 8,
+    "column": 2
+  },
+  {
+    "message": "Member 'perimeter' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 9,
+    "column": 2
+  },
+  {
+    "message": "Member 'describe' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 10,
+    "column": 2
+  },
+  {
+    "message": "Class 'Rectangle' incorrectly implements interface 'Shape'. Property 'area' is of type '() => number' but expected 'number'",
+    "line": 8,
+    "column": 2
+  },
+  {
+    "message": "Class 'Rectangle' incorrectly implements interface 'Shape'. Property 'perimeter' is of type '() => number' but expected 'number'",
+    "line": 9,
+    "column": 2
+  },
+  {
+    "message": "Member 'area' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 14,
+    "column": 2
+  },
+  {
+    "message": "Member 'perimeter' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 15,
+    "column": 2
+  },
+  {
+    "message": "Member 'describe' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 16,
+    "column": 2
+  }
+]

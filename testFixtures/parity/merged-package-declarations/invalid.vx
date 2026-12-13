@@ -1,0 +1,6 @@
+import type { Document } from "doc-kit"
+import { type Range, open } from "doc-kit/node.js"
+fun impossible(document: Document, range: Range) {
+  return document.create(range.start.line)
+}
+val invalid = open().length

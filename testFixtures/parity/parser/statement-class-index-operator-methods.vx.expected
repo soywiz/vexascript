@@ -1,0 +1,113 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Bag"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator[]"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "x"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "y"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "string"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 12,
+                  "value": "item"
+                }
+              }
+            ]
+          },
+          "operator": "[]"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator[]="
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "string"
+              },
+              "name": {
+                "kind": 8,
+                "name": "value"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "x"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "y"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "void"
+          },
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "operator": "[]="
+        }
+      ]
+    }
+  ]
+}

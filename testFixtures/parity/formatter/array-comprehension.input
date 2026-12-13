@@ -1,0 +1,1 @@
+val doubled=[for(item of items)item*2]

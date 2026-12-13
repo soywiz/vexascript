@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":null,"capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/semanticTokens/full","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/semantic.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/semantic.vx","languageId":"vexa","version":1,"text":"fun add(delta: int): int {\n  return delta + 1i\n}\nclass Counter(val number: int) {\n  move(step: int) => add(number + step)\n}\nconst result = Counter(2i).move(1i)\nconst pattern = /^[a-z]+\\d?$/i\nconsole.log(result, pattern.test(\"abc4\"))\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/semantic.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/semanticTokens/full","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/semantic.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/semanticTokens/range","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/semantic.vx"},"range":{"start":{"line":7,"character":17},"end":{"line":7,"character":28}}}}
+{"jsonrpc":"2.0","method":"shutdown","id":6}
+{"jsonrpc":"2.0","method":"exit"}

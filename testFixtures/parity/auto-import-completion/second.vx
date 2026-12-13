@@ -1,0 +1,1 @@
+fun makeWidget(): string { return "second" }

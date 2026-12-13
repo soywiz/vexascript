@@ -1,0 +1,5 @@
+import { readSettings } from "fixture-settings"
+import type { Settings } from "fixture-settings"
+import banner from "fixture-banner?text"
+val settings: Settings = readSettings()
+console.log(banner, settings.name)

@@ -1,0 +1,2 @@
+@FFIStruct("4")
+class NativeInt(var value: int)

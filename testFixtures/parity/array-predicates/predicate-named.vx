@@ -1,0 +1,10 @@
+class Label(val text: string) {}
+class Counter(val amount: number) {}
+fun isLabel(value: Label | Counter): value is Label => value instanceof Label
+fun labels(values: (Label | Counter)[]): string {
+  val selected = values.filter(isLabel)
+  return selected[0].text
+}
+console.log(labels([Counter(3), Label("ok")]))
+val permitted: boolean = isLabel(Label("confirmed"))
+console.log(permitted)

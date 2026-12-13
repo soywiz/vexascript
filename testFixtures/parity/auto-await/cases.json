@@ -1,0 +1,60 @@
+[
+  {
+    "name": "marks-lines-where-a-promise-is-implicitly-awaited-inside-a-sync-function",
+    "range": {
+      "start": {
+        "line": 0,
+        "character": 0
+      },
+      "end": {
+        "line": 20,
+        "character": 0
+      }
+    }
+  },
+  {
+    "name": "does-not-auto-await-inside-an-async-function-async-behaves-like-typescript",
+    "range": {
+      "start": {
+        "line": 0,
+        "character": 0
+      },
+      "end": {
+        "line": 20,
+        "character": 0
+      }
+    }
+  },
+  {
+    "name": "emits-a-single-decoration-per-line-even-with-multiple-auto-awaited-expressions"
+  },
+  {
+    "name": "anchors-chained-implicit-awaits-to-the-line-of-the-chained-member-call"
+  },
+  {
+    "name": "does-not-mark-go-protected-expressions-local-references-or-non-sync-functions"
+  },
+  {
+    "name": "marks-explicit-await-expressions-in-async-and-sync-functions"
+  },
+  {
+    "name": "anchors-explicit-multiline-await-decorations-to-the-await-keyword-line-only"
+  },
+  {
+    "name": "marks-implicit-awaits-of-a-promise-returning-function-imported-from-another-file",
+    "dependency": "dep.vx"
+  },
+  {
+    "name": "restricts-decorations-to-the-requested-range",
+    "range": {
+      "start": {
+        "line": 3,
+        "character": 0
+      },
+      "end": {
+        "line": 3,
+        "character": 0
+      }
+    }
+  }
+]

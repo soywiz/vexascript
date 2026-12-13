@@ -1,0 +1,24 @@
+class Item(val name: string)
+
+fun inspect(items: readonly Item[], chosen: Item): number {
+  return count(items, chosen)
+}
+
+fun count(items: readonly Item[], chosen: (Item)?): number {
+  if (chosen == undefined) {
+    return 0
+  }
+  return items.length
+}
+
+console.log(inspect([Item("first"), Item("second")], Item("first")))
+
+fun inspectMatrix(matrix: readonly Item[][]): number {
+  return width(matrix)
+}
+
+fun width(matrix: readonly Item[][]): number {
+  return matrix[0]!.length
+}
+
+console.log(inspectMatrix([[Item("first"), Item("second"), Item("third")]]))

@@ -1,0 +1,21 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "let",
+      "name": {
+        "kind": 8,
+        "name": "name"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "Type"
+      },
+      "initializer": {
+        "kind": 8,
+        "name": "value"
+      }
+    }
+  ]
+}

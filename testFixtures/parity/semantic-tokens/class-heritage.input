@@ -1,0 +1,4 @@
+class Map<K, V> extends Base<K> implements Iterable<V> {
+  override a: K
+  a: K
+}

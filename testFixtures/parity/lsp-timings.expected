@@ -1,0 +1,13 @@
+{"message":"[Timing] initialize self @TIME@ms","method":"window/logMessage"}
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"message":"[Timing] textDocument/diagnostic cache miss v1","method":"window/logMessage"}
+{"id":2,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"message":"[Timing] textDocument/diagnostic cache hit v1","method":"window/logMessage"}
+{"id":3,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"message":"[Timing] textDocument/semanticTokens/full cache miss v1","method":"window/logMessage"}
+{"id":4,"result":{"data":[0,0,3,2,0,0,4,5,5,0,0,5,1,17,0,0,2,3,13,0,0,4,1,17,0,0,2,2,15,0,1,0,7,5,0,0,8,3,8,0,0,4,5,5,0]}}
+{"message":"[Timing] textDocument/semanticTokens/full cache hit v1","method":"window/logMessage"}
+{"id":5,"result":{"data":[0,0,3,2,0,0,4,5,5,0,0,5,1,17,0,0,2,3,13,0,0,4,1,17,0,0,2,2,15,0,1,0,7,5,0,0,8,3,8,0,0,4,5,5,0]}}
+{"message":"[Timing] textDocument/hover self @TIME@ms","method":"window/logMessage"}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst value: int\n```"},"range":{"end":{"character":17,"line":1},"start":{"character":12,"line":1}}}}
+{"id":7,"result":null}

@@ -1,0 +1,1 @@
+val example = factory<Array<Map<string, Point>>>(points)

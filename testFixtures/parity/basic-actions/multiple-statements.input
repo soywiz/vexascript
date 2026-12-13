@@ -1,0 +1,4 @@
+fun demo() {
+  let value = 1
+  return value
+}

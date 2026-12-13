@@ -1,0 +1,12 @@
+
+class User {
+  constructor(public readonly id: string, private age: int) {}
+  birthday() {
+    this.age = this.age + 1
+    this.id = "changed"
+  }
+}
+let user = new User("a", 1)
+let id: string = user.id
+let hidden = user.age
+let bad: int = user.id

@@ -1,0 +1,4 @@
+import { Point } from "./a"
+fun first() {
+  return new Point()
+}

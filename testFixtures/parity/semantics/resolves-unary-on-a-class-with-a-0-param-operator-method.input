@@ -1,0 +1,5 @@
+class Point(val x: number, val y: number) {
+  operator-(): Point => Point(-x, -y)
+}
+val p = Point(1, 2)
+val neg = -p

@@ -1,0 +1,11 @@
+const flag: boolean = true
+const union = match {
+  flag -> 1i
+  else -> "fallback"
+}
+const optional = match {
+  flag -> 1i
+}
+const fallbackOnly = match {
+  default -> 2i
+}

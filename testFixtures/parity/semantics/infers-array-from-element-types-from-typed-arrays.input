@@ -1,0 +1,1 @@
+const values = Array.from(new Uint8Array([1, 2]))

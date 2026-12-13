@@ -1,0 +1,11 @@
+class Stream {
+  sync *[Symbol.asyncIterator]() {
+    yield 1
+    yield 2
+  }
+}
+sync fun demo() {
+  for (item of Stream()) {
+    ^^^item
+  }
+}

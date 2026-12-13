@@ -1,0 +1,49 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 64,
+        "name": {
+          "kind": 8,
+          "name": "AssertEqual"
+        },
+        "targetType": {
+          "kind": 8,
+          "name": "(<V>() => V extends T ? 1 : 2) extends <V>() => V extends U ? 1 : 2 ? true : false"
+        },
+        "typeParameters": [
+          {
+            "kind": 11,
+            "name": {
+              "kind": 8,
+              "name": "T"
+            }
+          },
+          {
+            "kind": 11,
+            "name": {
+              "kind": 8,
+              "name": "U"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 64,
+        "name": {
+          "kind": 8,
+          "name": "Callback"
+        },
+        "targetType": {
+          "kind": 8,
+          "name": "<T>(item:T) => T"
+        }
+      }
+    }
+  ]
+}

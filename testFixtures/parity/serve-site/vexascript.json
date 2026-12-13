@@ -1,0 +1,7 @@
+{
+  "entrypoint": "main.vx",
+  "serveMappings": {
+    "vendor/client.js": "/mapped/page/../client.js",
+    "public": "from-public"
+  }
+}

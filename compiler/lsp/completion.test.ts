@@ -1,6 +1,7 @@
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
+import { readLspFixtureDocument } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
@@ -21,6 +22,14 @@ import { Vfs } from "compiler/vfs";
 import { resolveTypeNameFromPath } from "./memberCompletionPathTypes";
 import { resolveExtensionMemberTypeName } from "./memberCompletionExtensionMembers";
 
+function readMemberCompletionFixture(name: string): Promise<string> {
+  return readMemberCompletionFile(name + ".input");
+}
+
+function readMemberCompletionFile(path: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/member-completions/" + path, import.meta.url), "utf8");
+}
+
 function parseAmbientModule(src: string, moduleName: string) {
   const result = parseSource(src, { language: "typescript" });
   const ns = result.ast?.body?.find(
@@ -36,7 +45,8 @@ function recoverSessionFrom(source: string, session: ReturnType<typeof createAna
 
 describe("createCompletionItemsForPosition", () => {
   it("completes the nearest pending JSX closing tag", async () => {
-    const cursor = sourceWithCursor("func View() { return <button><div></^^^");
+    const source = await readLspFixtureDocument("lsp-jsx-completion.input", "view6.vx");
+    const cursor = sourceWithCursor(source.replace("</", "</^^^"));
     const items = await createCompletionItemsForPosition(
       null,
       cursor.line,
@@ -57,17 +67,12 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("completes intrinsic JSX tags while the opening tag is still parser-incomplete", async () => {
-    const cursor = sourceWithCursor("func View() { return <di^^^");
-    const ambient = parseSource(dedent`
-      namespace JSX {
-        interface IntrinsicElements {
-          div: any
-          h1: any
-        }
-      }
-    `, { language: "typescript" }).ast!.body;
+    const source = await readLspFixtureDocument("lsp-jsx-opening.input", "ambient.vx");
+    const cursor = sourceWithCursor(source + "^^^");
+    const declarations = await readFile(new URL("../../testFixtures/parity/jsx-opening/fixture-jsx/index.d.ts", import.meta.url), "utf8");
+    const ambient = parseSource(declarations, { language: "typescript" }).ast!.body;
 
-    expect(recoverSourceForJsxTagCompletion(cursor.source)).toBe("func View() { return <di />");
+    expect(recoverSourceForJsxTagCompletion(cursor.source)).toBe(source + " />");
     const items = await createCompletionItemsForPosition(
       null,
       cursor.line,
@@ -81,23 +86,18 @@ describe("createCompletionItemsForPosition", () => {
     );
     const byLabel = new Map(items.map((item) => [item.label, item]));
 
-    expect(byLabel.get("div")?.textEdit).toEqual({
+    expect(byLabel.get("meter")?.textEdit).toEqual({
       range: {
-        start: { line: cursor.line, character: cursor.character - 2 },
+        start: { line: cursor.line, character: cursor.character - 3 },
         end: { line: cursor.line, character: cursor.character }
       },
-      newText: "div"
+      newText: "meter"
     });
   });
 
   it("does not open generic completions for contextual space and comma triggers", async () => {
     for (const triggerCharacter of [" ", ","]) {
-      const { source, line, character } = sourceWithCursor(dedent`
-        function App() {
-          const value = 1${triggerCharacter}^^^
-          return value
-        }
-      `);
+      const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture(triggerCharacter === " " ? "space-trigger" : "comma-trigger"));
       const session = createAnalysisSession(source);
       const items = await createCompletionItemsForPosition(
         session.ast!,
@@ -113,13 +113,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers snippets that open and close JSX for and if blocks", async () => {
-    const forCursor = sourceWithCursor(dedent`
-      func View({ items: number[] }) {
-        return <ul>
-          {#^^^
-        </ul>
-      }
-    `);
+    const forSource = await readLspFixtureDocument("lsp-jsx-completion.input", "view2.vx");
+    const forCursor = sourceWithCursor(forSource.replace("{#", "{#^^^"));
     const forSession = createAnalysisSession(forCursor.source);
     const forItems = await createCompletionItemsForPosition(
       forSession.ast!,
@@ -139,13 +134,8 @@ describe("createCompletionItemsForPosition", () => {
     );
     expect(forByLabel.get("for block")?.insertTextFormat).toBe(2);
 
-    const closeCursor = sourceWithCursor(dedent`
-      func View() {
-        return <div>
-          {/^^^
-        </div>
-      }
-    `);
+    const closeSource = await readLspFixtureDocument("lsp-jsx-completion.input", "view4.vx");
+    const closeCursor = sourceWithCursor(closeSource.replace("{/", "{/^^^"));
     const closeSession = createAnalysisSession(closeCursor.source);
     const closeItems = await createCompletionItemsForPosition(
       closeSession.ast!,
@@ -162,13 +152,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("consumes the auto-inserted closing brace when completing a JSX block", async () => {
-    const cursor = sourceWithCursor(dedent`
-      func View({ items: number[] }) {
-        return <ul>
-          {#for^^^}
-        </ul>
-      }
-    `);
+    const source = await readLspFixtureDocument("lsp-jsx-completion.input", "view3.vx");
+    const cursor = sourceWithCursor(source.replace("{#for}", "{#for^^^}"));
     const session = createAnalysisSession(cursor.source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -247,14 +232,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes in-scope variables and parameters inside function body", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      let top = 1
-      fun demo(a, b: int) {
-        let inner = a
-        ^^^return inner
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("visible-parameters"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(ast, line, character);
     const labels = items.map((item) => item.label);
@@ -272,15 +250,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("shows narrowed types for in-scope symbols inside smart-cast branches", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(value: any) {
-        if (value is string) {
-          value.charCodeAt(0)
-          val^^^
-        }
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("narrowed-branch"));
     const ast = parseFile(tokenizeReader(source));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(ast, line, character, session.analysis, [], { text: source });
@@ -290,15 +260,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("shows narrowed types for incomplete symbols inside subject match arms", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun classify(value: any): string {
-        return match (value) {
-          string -> va^^^
-          else -> "unknown"
-        }
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("narrowed-match-arm"));
     const ast = parseFile(tokenizeReader(source));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(ast, line, character, session.analysis, [], { text: source });
@@ -308,12 +270,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers contextually typed Promise executor parameters", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      let promise = new Promise((resolve, reject) => {
-        ^^^resolve(1)
-      })
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("promise-executor"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(ast, line, character);
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -337,11 +294,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not suggest existing symbols while typing an incomplete function declaration name", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number)
-
-      fun poin^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("incomplete-function-name"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -433,11 +386,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("suggests named arguments for new expressions", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number)
-      val p = new Point(^^^)
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("named-constructor-arguments"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(ast, line, character);
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -447,14 +396,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("suggests named arguments for a base constructor in an extends clause", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class GameObject {
-        constructor(scene: string, name: string) {
-        }
-      }
-      class BlockEnemy extends GameObject(^^^) {
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("named-base-arguments"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -502,7 +444,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes auto-import completion items with additional text edits", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  return ^^^Poi\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/before-identifier-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -530,12 +472,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("suggests annotations after '@'", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      annotation LocalTag(val value: string)
-
-      @^^^
-      fun demo() {}
-    `);
+    const fixture = await readLspFixtureDocument("lsp-completion-annotations.input", "main.vx");
+    const { source, line, character } = sourceWithCursor(fixture.replace("@\n", "@^^^\n"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -554,12 +492,8 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("inserts zero-argument annotations without parentheses", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      annotation DemoAnnotation
-
-      @^^^
-      fun demo() {}
-    `);
+    const fixture = await readLspFixtureDocument("lsp-completion-annotations.input", "main.vx");
+    const { source, line, character } = sourceWithCursor(fixture.replace("@\n", "@^^^\n"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -575,7 +509,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("computes auto-import completion items from exported-symbol callbacks", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  return Poi^^^\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/local-class-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -602,17 +536,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not resolve workspace auto-imports for contextual object property completion", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface Style {
-        display?: string
-      }
-
-      function renderStyle(style: Style) {}
-
-      function App() {
-        renderStyle({ test^^^: "test" })
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("existing-object-property"));
     const session = createAnalysisSession(source);
     let exportedSymbolRequests = 0;
 
@@ -638,18 +562,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not scan the workspace to prepare every contextual object property", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface Style {
-        display?: string
-        overflow?: string
-      }
-
-      function renderStyle(style: Style) {}
-
-      function App() {
-        renderStyle({ ^^^ })
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-properties"));
     const session = createAnalysisSession(source);
     let directoryReads = 0;
 
@@ -679,17 +592,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("does not scan the workspace for open primitive object property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface Style {
-        accentColor?: string | number | null
-      }
-
-      function renderStyle(style: Style) {}
-
-      function App() {
-        renderStyle({ accentColor: "^^^" })
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("open-object-value"));
     const session = createAnalysisSession(source);
     let directoryReads = 0;
 
@@ -719,7 +622,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("computes auto-import completion items for ambient module exports", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  return gre^^^\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/ambient-function-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -746,12 +649,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("reuses an existing import from the same module when auto-import completion inserts another symbol", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { readFile } from "fs/promises"
-      fun demo() {
-        return rea^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/merge-ambient-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -779,12 +677,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("adds a separate named import when the module is already imported as a namespace", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import * as THREE from "three"
-      fun demo() {
-        return WebGL^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-namespace-auto-import"));
     const ast = parseFile(tokenizeReader(source));
     const items = await createCompletionItemsForPosition(
       ast,
@@ -817,16 +710,11 @@ describe("createCompletionItemsForPosition", () => {
     const packageJson = join(packageDir, "package.json");
     const typings = join(packageDir, "index.d.ts");
     const consumerFile = join(root, "consumer.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { h } from "preact"
-      fun demo(props: { children: Compon^^^ }) {
-        return h()
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-type-auto-import"));
 
     await mkdir(packageDir, { recursive: true });
-    await writeFile(packageJson, JSON.stringify({ name: "preact", types: "index.d.ts" }), "utf8");
-    await writeFile(typings, 'export function h(): void;\nexport type ComponentChildren = string | number;\n', "utf8");
+    await writeFile(packageJson, await readMemberCompletionFile("project/package-type-auto-import/packages/preact/package.json"), "utf8");
+    await writeFile(typings, await readMemberCompletionFile("project/package-type-auto-import/packages/preact/index.d.ts"), "utf8");
     await writeFile(consumerFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -855,28 +743,22 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dependency-"));
     const packageDir = join(root, "node_modules", "three");
     const consumerFile = join(root, "extensions.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun Vector3.operator+(other: Vector3) {
-        return Vector3().addVectors(this, other)
-      }
-
-      Vec^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-dependency-auto-import"));
 
     await mkdir(packageDir, { recursive: true });
     await writeFile(
       join(root, "package.json"),
-      JSON.stringify({ dependencies: { "@types/three": "0.180.0", three: "0.180.0" } }),
+      await readMemberCompletionFile("project/package-dependency-auto-import/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "package.json"),
-      JSON.stringify({ name: "three", types: "index.d.ts" }),
+      await readMemberCompletionFile("project/package-dependency-auto-import/packages/three/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "index.d.ts"),
-      "export class Vector3 { x: number; y: number; z: number; }\n",
+      await readMemberCompletionFile("project/package-dependency-auto-import/packages/three/index.d.ts"),
       "utf8"
     );
     await writeFile(consumerFile, source, "utf8");
@@ -911,40 +793,15 @@ describe("createCompletionItemsForPosition", () => {
     await mkdir(packageDir, { recursive: true });
     await writeFile(
       join(packageDir, "package.json"),
-      JSON.stringify({ name: "preact", types: "index.d.ts" }),
+      await readMemberCompletionFile("project/package-jsx-event-parameter/packages/preact/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "index.d.ts"),
-      dedent`
-        export namespace JSXInternal {
-          export type TargetedEvent<Target extends EventTarget> = {
-            readonly currentTarget: Target
-          }
-          export type EventHandler<E> = {
-            bivarianceHack(event: E): void
-          }["bivarianceHack"]
-          export type MouseEventHandler<Target extends EventTarget> = EventHandler<TargetedEvent<Target>>
-          export interface DOMAttributes<Target extends EventTarget> {
-            onClick?: MouseEventHandler<Target> | undefined
-          }
-          export interface ButtonHTMLAttributes<Target extends EventTarget> extends DOMAttributes<Target> {}
-          export interface IntrinsicElements {
-            button: ButtonHTMLAttributes<HTMLButtonElement>
-          }
-        }
-
-        export function render(value: unknown, parent: Element): void
-      `,
+      await readMemberCompletionFile("project/package-jsx-event-parameter/packages/preact/index.d.ts"),
       "utf8"
     );
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <button onClick={event => eve^^^nt}>Add</button>
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-jsx-event-parameter"));
     await writeFile(consumerFile, source, "utf8");
     const baseSession = createAnalysisSession(source);
     const context = {
@@ -970,13 +827,7 @@ describe("createCompletionItemsForPosition", () => {
     expect(event?.detail).not.toBe("In-scope parameter: unknown");
     expect(event?.detail).toContain("currentTarget: HTMLButtonElement");
 
-    const memberSource = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <button onClick={event => event.curr^^^}>Add</button>
-      }
-    `);
+    const memberSource = sourceWithCursor(await readMemberCompletionFixture("project/package-jsx-event-member"));
     await writeFile(consumerFile, memberSource.source, "utf8");
     const memberBaseSession = createAnalysisSession(memberSource.source);
     const memberCollected = await collectAllImportedDeclarations(memberBaseSession.ast!, context);
@@ -1002,11 +853,7 @@ describe("createCompletionItemsForPosition", () => {
     const packageDir = join(root, "node_modules", "zod");
     const libDir = join(packageDir, "lib");
     const consumerFile = join(root, "consumer.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { z } from "zod"
-
-      val schema: z.inf^^^ = z.string()
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-type-namespace"));
 
     await mkdir(libDir, { recursive: true });
     await writeFile(join(packageDir, "package.json"), JSON.stringify({ name: "zod", types: "index.d.ts" }), "utf8");
@@ -1113,9 +960,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers exported runtime namespace members for member access", async () => {
-    const { source, line, character } = sourceWithCursor(
-      "namespace Tools { export const version = 1; const hidden = 2; export function read() { return version } }\nTools.^^^"
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("namespace-exports"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["version", "read"]));
@@ -1123,7 +968,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers ECMAScript runtime members for built-in globals", async () => {
-    const { source, line, character } = sourceWithCursor("fun demo() {\n  Math.^^^\n}\n");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("math"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1136,11 +981,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun createDocument(): Document => document
-      const root: HTMLElement = createDocument().createElement("main")
-      root.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-element"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -1155,13 +996,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers local extension members for numeric literal member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number)
-      val number.milliseconds => TimeSpan(this)
-      val number.seconds => TimeSpan(this * 1000)
-      10.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("numbers-with-extensions"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1170,16 +1005,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers only the in-scope extension member when it shadows a class member of the same name", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Box { var position: number = 0 }
-      var Box.position: string {
-        get => "x"
-        set { }
-      }
-      val b = Box()
-      b.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("shadowed-field"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const positionItems = items.filter((item) => item.label === "position");
@@ -1192,18 +1018,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("merges boxed Number members with extension members for class numeric properties", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number)
-      class Adler32 {
-        value: int => checksum
-        private checksum = 1
-      }
-      val number.milliseconds => TimeSpan(this)
-      val number.seconds => TimeSpan(this * 1000)
-      const adler = Adler32()
-      adler.value.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("numeric-property-extensions"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1215,15 +1030,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("infers getter shorthand property types in class member completions", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Adler32 {
-        private checksum = 1
-        value => checksum
-      }
-      val adler = Adler32()
-      adler.v^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("inferred-getter"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1232,13 +1039,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers generic Array extension members for array member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun <T> Array<T>.second(): T { return this[1] }
-      val <T> Array<T>.doubledLength => length * 2
-      let xs = [1, 2, 3]
-      xs.^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("array-extensions"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1250,15 +1051,9 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-imported-ts-extension-"));
     const durationFile = join(root, "duration.ts");
     const consumerFile = join(root, "consumer.vx");
-    const durationSource = dedent`
-      class TimeSpan(val ms: number)
-      export val number.seconds => TimeSpan(this * 1000)
-    `;
+    const durationSource = await readMemberCompletionFile("project/imported-extension/duration.ts");
     await writeFile(durationFile, durationSource, "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { seconds } from "./duration"
-      10.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-extension"));
     await writeFile(consumerFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -1280,15 +1075,9 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-"));
     const durationFile = join(root, "duration.vx");
     const consumerFile = join(root, "consumer.vx");
-    await writeFile(
-      durationFile, dedent`
-      class TimeSpan(val ms: number)
-      export val number.milliseconds => TimeSpan(this)
-      export val number.seconds => TimeSpan(this * 1000)
-      `,
-      "utf8"
-    );
-    const { source, line, character } = sourceWithCursor("10.^^^\n");
+    const durationSource = await readMemberCompletionFile("project/auto-import-extension/duration.vx");
+    await writeFile(durationFile, durationSource, "utf8");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/auto-import-extension"));
     await writeFile(consumerFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -1298,12 +1087,7 @@ describe("createCompletionItemsForPosition", () => {
       sourceRoots: [root],
       getSessionForFilePath: (filePath) => {
         if (filePath === durationFile) {
-          return createAnalysisSession(dedent`
-            class TimeSpan(val ms: number)
-            export val number.milliseconds => TimeSpan(this)
-            export val number.seconds => TimeSpan(this * 1000)
-            `
-          );
+          return createAnalysisSession(durationSource);
         }
         return filePath === consumerFile ? session : null;
       }
@@ -1332,11 +1116,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties inside template interpolation", async () => {
-    const source = dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`\${m}\`
-      }
-      `;
+    const { source } = sourceWithCursor(await readMemberCompletionFixture("template-expression"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, 1, 20, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1346,11 +1126,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties inside shorthand template interpolation", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`$m^^^\`
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("short-template-expression"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1360,11 +1136,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties after the shorthand interpolation marker", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`$^^^\`
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("short-template-empty"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1374,11 +1146,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers constructor properties inside empty template interpolation", async () => {
-    const source = dedent`
-      class TimeSpan(val ms: number) {
-        toString() => \`\${}\`
-      }
-      `;
+    const { source } = sourceWithCursor(await readMemberCompletionFixture("template-empty"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, 1, 18, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1405,15 +1173,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers enum members for enum member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      enum Demo {
-        HELLO,
-        WORLD
-      }
-
-      Demo.HE^^^
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("enum"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1443,12 +1203,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers String members for variables annotated as string", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(str: string) {
-        str.toLo^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("string"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1458,7 +1213,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers RegExp members for regular-expression literal receivers", async () => {
-    const { source, line, character } = sourceWithCursor("/.el.*/.^^^");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("regexp"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1474,12 +1229,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Number members for variables annotated as number", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(value: number) {
-        value.toLoc^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("number"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1489,12 +1239,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Boolean members for variables annotated as boolean", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo(flag: boolean) {
-        flag.val^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("boolean"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1503,18 +1248,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("prioritizes class member completions for member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: int, val y: int) {
-        sum() {
-          return 0
-        }
-      }
-      fun demo() {
-        const point = new Point(1, 2)
-        point.^^^x
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("class-members"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -1536,18 +1270,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers receiver members for property-reference completion", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: int, val y: int) {
-        sum() {
-          return x + y
-        }
-      }
-      fun demo() {
-        const point = new Point(1, 2)
-        point::^^^x
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("property-reference"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1568,19 +1291,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("matches camelCase member completions with lowercase typed prefixes", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Stage {
-        addChild() {
-        }
-        addChildAt(index: int) {
-        }
-      }
-      fun demo() {
-        const stage = new Stage()
-        stage.addc^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("case-insensitive-prefix"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -1601,22 +1312,8 @@ describe("createCompletionItemsForPosition", () => {
   it("resolves imported class member completions through the configured VFS", async () => {
     const mainPath = "/workspace/main.vx";
     const stagePath = "/workspace/stage.vx";
-    const source = dedent`
-      import { Stage } from "./stage"
-
-      fun demo() {
-        val stage = Stage()
-        stage.addc
-      }
-    `;
-    const cursorCharacter = source.lastIndexOf("addc") + "addc".length;
-    const cursorLine = source.split("\n").findIndex((line) => line.includes("stage.addc"));
-    const stageSource = dedent`
-      export class Stage {
-        addChild() {}
-        addChildAt(index: int) {}
-      }
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-class-method"));
+    const stageSource = await readMemberCompletionFile("project/imported-class-method/stage.vx");
 
     class TestVfs extends Vfs {
       override async readFile(filePath: string): Promise<string> {
@@ -1660,8 +1357,8 @@ describe("createCompletionItemsForPosition", () => {
 
     const items = await createCompletionItemsForPosition(
       session.ast!,
-      cursorLine,
-      cursorCharacter,
+      line,
+      character,
       session.analysis!,
       [],
       {
@@ -1683,15 +1380,8 @@ describe("createCompletionItemsForPosition", () => {
   it("resolves imported class member completions for property references", async () => {
     const mainPath = "/workspace/main.vx";
     const vectorPath = "/workspace/vector.vx";
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Vec2 } from "./vector"
-
-      const center = Vec2(1, 2)
-      center::^^^x
-    `);
-    const vectorSource = dedent`
-      export class Vec2(val x: number, val y: number)
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-property-reference"));
+    const vectorSource = await readMemberCompletionFile("project/imported-property-reference/vector.vx");
 
     class TestVfs extends Vfs {
       override async readFile(filePath: string): Promise<string> {
@@ -1758,15 +1448,8 @@ describe("createCompletionItemsForPosition", () => {
   it("resolves imported class member completions after a bare property-reference operator", async () => {
     const mainPath = "/workspace/main.vx";
     const vectorPath = "/workspace/vector.vx";
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Vec2 } from "./vector"
-
-      const center = Vec2(1, 2)
-      center::^^^
-    `);
-    const vectorSource = dedent`
-      export class Vec2(val x: number, val y: number)
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/bare-imported-property-reference"));
+    const vectorSource = await readMemberCompletionFile("project/imported-property-reference/vector.vx");
 
     class TestVfs extends Vfs {
       override async readFile(filePath: string): Promise<string> {
@@ -1834,14 +1517,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-merged-interface-"));
     const pkgDir = join(root, "node_modules", "pixi-like");
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Container } from "pixi-like"
-
-      fun demo() {
-        val stage = Container()
-        stage.addc^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-merged-interface"));
     const pkgSource = dedent`
       export interface ChildrenHelperMixin {
         addChild(): void;
@@ -1934,18 +1610,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Array<T> members for array-typed variable member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare class Array<T> {
-        length: number
-        push(item: T): number
-        map<R>(callback: (value: T) => R): Array<R>
-      }
-      fun demo() {
-        const items: int[] = []
-        items.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("local-array-overloads"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1957,16 +1622,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Array<T> members for unknown[] member access", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare class Array<T> {
-        push(item: T): number
-      }
-      fun demo() {
-        const items: unknown[] = []
-        items.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("local-array-unknown"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -1975,13 +1631,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("surfaces builtin array length as a number property", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo() {
-        const items: int[] = []
-        items.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("array"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const byLabel = new Map(items.map((item) => [item.label, item]));
@@ -1990,9 +1640,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Array<T> members after chained trailing-lambda calls", async () => {
-    const { source, line, character } = sourceWithCursor(
-      'val res = [1, 2, 3, 4, 5, 6].map { it * 2 }.filter { it % 3 == 0 }.map { "value" }.ma^^^'
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("chained-array-callbacks"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2023,16 +1671,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers members after a bare dot on an auto-awaited call receiver inside a sync function", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare class Response {
-        arrayBuffer(): Promise<ArrayBuffer>
-      }
-      declare fun fetch(url: string): Promise<Response>
-      sync fun demo() {
-        fetch("https://hello.world/demo.txt").^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("auto-awaited-response"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2129,10 +1768,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-child-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.firstChild.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-nullable-child"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2150,9 +1786,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-document-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      document.crea^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-document-prefix"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2192,9 +1826,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-document-dot-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      document.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-document"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2265,17 +1897,10 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("returns call snippets for callable named imports", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { readFile } from "node:fs/promises"
-
-      readFi^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("ambient-import-completion"));
     const ambientModuleDeclarations = new Map<string, import("compiler/ast/ast").Statement[]>([
       ["node:fs/promises", parseAmbientModule(
-        `declare module "node:fs/promises" {
-          export type PathLike = string;
-          export function readFile(path: PathLike, encoding?: string): Promise<string>;
-        }`,
+        await readMemberCompletionFile("project/ambient-import-completion/fixture.d.ts"),
         "node:fs/promises"
       )]
     ]);
@@ -2304,19 +1929,10 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes documentation for directly imported ambient module functions", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { readFile } from "node:fs/promises"
-
-      readFi^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("ambient-import-documentation"));
     const ambientModuleDeclarations = new Map<string, import("compiler/ast/ast").Statement[]>([
       ["node:fs/promises", parseAmbientModule(
-        `declare module "node:fs/promises" {
-          /**
-           * Reads the entire contents of a file.
-           */
-          export function readFile(path: string): Promise<string>;
-        }`,
+        await readMemberCompletionFile("project/ambient-import-documentation/fixture.d.ts"),
         "node:fs/promises"
       )]
     ]);
@@ -2341,20 +1957,10 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers contextual interface properties inside object literal arguments", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      import util from "node:util"
-
-      util.formatWithOptions({ ^^^}, "%s", "test")
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("ambient-object-properties"));
     const ambientModuleDeclarations = new Map<string, import("compiler/ast/ast").Statement[]>([
       ["node:util", parseAmbientModule(
-        `declare module "node:util" {
-          export interface InspectOptions {
-            showHidden?: boolean;
-            depth?: number;
-          }
-          export function formatWithOptions(inspectOptions: InspectOptions, format?: any, ...param: any[]): string;
-        }`,
+        await readMemberCompletionFile("project/ambient-object-properties/fixture.d.ts"),
         "node:util"
       )]
     ]);
@@ -2380,18 +1986,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers string literal union values inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface ApplicationOptions {
-        preference?: "webgl" | "webgpu" | "canvas" | undefined
-        failIfMajorPerformanceCaveat?: boolean
-      }
-
-      declare function init(options?: Partial<ApplicationOptions>): Promise<void>
-
-      init({
-        preference: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-string-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2410,17 +2005,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers string literal union values in member assignments", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      type CrusherState = "idle" | "falling" | "returning"
-
-      class BlockCrusher {
-        private state: CrusherState = "idle"
-
-        update(): void {
-          this.state = "^^^"
-        }
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("member-assignment-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2435,20 +2020,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("only offers the remaining string literal union values inside equality strings", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      type FixtureKind = "player" | "ground" | "solid" | "oneway" | "question" | "enemy" | "coin" | "goal" | "water"
-
-      fun color(kind: FixtureKind): number {
-        if (kind === "player") return 1
-        if (kind === "enemy") return 2
-        if (kind === "oneway") return 3
-        if (kind === "question") return 4
-        if (kind === "coin") return 5
-        if (kind === "goal") return 6
-        if (kind === "^^^") return 1
-        return 0
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("narrowed-equality-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2459,18 +2031,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("resolves object property value suggestions lazily after accepting a property", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      interface ApplicationOptions {
-        preference?: "webgl" | "webgpu" | "canvas" | undefined
-        failIfMajorPerformanceCaveat?: boolean
-      }
-
-      declare function init(options?: Partial<ApplicationOptions>): Promise<void>
-
-      init({
-        ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-mapped-properties"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2492,13 +2053,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers numeric literal union values inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      declare function useConfig(config: { retryMs: 100 | 250 | 500 }): void
-
-      useConfig({
-        retryMs: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-number-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2516,19 +2071,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers enum values inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      enum Renderer {
-        WebGL,
-        WebGPU,
-        Canvas,
-      }
-
-      declare function useConfig(config: { renderer: Renderer }): void
-
-      useConfig({
-        renderer: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-enum-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2546,18 +2089,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers mixed literal and enum values across unions inside object literal property values", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      enum Renderer {
-        WebGL,
-        WebGPU,
-      }
-
-      declare function useConfig(config: { mode: Renderer | "auto" | 60 }): void
-
-      useConfig({
-        mode: ^^^
-      })
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("object-mixed-values"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
       text: source,
@@ -2583,36 +2115,17 @@ describe("createCompletionItemsForPosition", () => {
     const sceneDir = join(libDir, "scene");
     const textDir = join(sceneDir, "text");
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { TextStyle } from "pixi-like"
-
-      val style = TextStyle({
-        align: ^^^
-      })
-    `);
-    const textStyleSource = dedent`
-      export type TextStyleAlign = 'left' | 'center' | 'right' | 'justify';
-
-      export interface TextStyleOptions {
-        align?: TextStyleAlign;
-      }
-
-      export declare class TextStyle {
-        constructor(options?: Partial<TextStyleOptions>);
-      }
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-contextual-literals"));
+    const textStyleSource = await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/lib/scene/text/TextStyle.d.ts");
 
     await mkdir(textDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "pixi-like",
-        types: "lib/index.d.ts"
-      }),
+      await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/package.json"),
       "utf8"
     );
-    await writeFile(join(libDir, "index.d.ts"), "export * from './scene';\n", "utf8");
-    await writeFile(join(sceneDir, "index.d.ts"), "export * from './text/TextStyle';\n", "utf8");
+    await writeFile(join(libDir, "index.d.ts"), await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/lib/index.d.ts"), "utf8");
+    await writeFile(join(sceneDir, "index.d.ts"), await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/lib/scene/index.d.ts"), "utf8");
     await writeFile(join(textDir, "TextStyle.d.ts"), textStyleSource, "utf8");
     await writeFile(mainPath, source, "utf8");
 
@@ -2669,12 +2182,7 @@ describe("createCompletionItemsForPosition", () => {
     const counterFile = join(root, "counter.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
     await writeFile(counterFile, 'export fun increment(value: int): int => value + 1\n', "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { increment } from "./counter.vx"
-
-      val current = increment(41)
-      document.crea^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-imported-document"));
     await writeFile(file, source, "utf8");
 
     const baseSession = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2712,10 +2220,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-query-selector-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo").^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-query-selector"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2731,10 +2236,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("keeps DOM property completions as plain text", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("dom-element"));
     const ambientDeclarations = (await ensureDomProgram()).body;
     const session = createAnalysisSession(source, { ambientDeclarations: ambientDeclarations });
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], {
@@ -2752,10 +2254,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-optional-query-selector-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo")?.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-optional-query-selector"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2774,10 +2273,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-non-null-query-selector-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo")!.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-non-null-query-selector"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2796,10 +2292,7 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dom-non-null-query-selector-child-"));
     const file = join(root, "main.vx");
     await writeFile(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { lib: ["es2025", "dom"] } }), "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      const root: HTMLElement = document.createElement("main")
-      root.querySelector(".demo")!.firstChild.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/dom-non-null-child"));
     await writeFile(file, source, "utf8");
 
     const session = createAnalysisSession(source, { ambientDeclarations: (await ensureDomProgram()).body });
@@ -2830,11 +2323,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("offers Function members through an instance constructor", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Demo {}
-      const demo = Demo()
-      demo.constructor.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("function-constructor"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
 
@@ -2867,13 +2356,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("returns no global completions when a class has no static members", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Vector3 {
-        x: number
-        normalize(): Vector3 { return this }
-      }
-      Vector3.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("empty-static-members"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(
       session.ast!,
@@ -2908,16 +2391,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("prioritizes primary constructor properties ahead of methods in member completion", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number) {
-        operator+(other: Point): Point => Point(x + other.x, y + other.y)
-        operator*(scale: number): Point => Point(x * scale, y * scale)
-      }
-      fun demo(point: Point) {
-        point.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("operator-members"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2926,16 +2400,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("keeps operator member completions visible and edits member access safely", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Point(val x: number, val y: number) {
-        operator+(other: Point): Point => Point(x + other.x, y + other.y)
-        operator*(scale: number): Point => Point(x * scale, y * scale)
-      }
-      fun demo(point: Point) {
-        point.^^^
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("operator-members"));
     const session = createAnalysisSession(source);
     const items = await createCompletionItemsForPosition(session.ast!, line, character, session.analysis!, [], { text: source });
     const labels = items.map((item) => item.label);
@@ -2992,18 +2457,7 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("resolves specialized generic member types in completion details", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Map<K, V> {
-        a: K
-        b: V
-        get(key: K): V { }
-      }
-      fun demo() {
-        const map = new Map<string, int>()
-        map.^^^a
-      }
-      `
-    );
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("generic-members"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -3022,41 +2476,9 @@ describe("createCompletionItemsForPosition", () => {
   });
 
   it("includes inherited generic members in completion details", async () => {
-    const { source, valueLine, valueCharacter } = (() => {
-      const first = sourceWithCursor(dedent`
-        class Base<T> {
-          value: T
-          getValue(): T { }
-        }
-        class Child extends Base<string> {
-        }
-        fun demo() {
-          const child = new Child()
-          child.^^^v
-          child.g
-        }
-        `
-      );
-      return {
-        source: first.source,
-        valueLine: first.line,
-        valueCharacter: first.character
-      };
-    })();
-    const { line: methodLine, character: methodCharacter } = sourceWithCursor(dedent`
-      class Base<T> {
-        value: T
-        getValue(): T { }
-      }
-      class Child extends Base<string> {
-      }
-      fun demo() {
-        const child = new Child()
-        child.v
-        child.^^^g
-      }
-      `
-    );
+    const input = await readMemberCompletionFixture("inherited-generics");
+    const { source, line: valueLine, character: valueCharacter } = sourceWithCursor(input.replace("child.v", "child.^^^v"));
+    const { line: methodLine, character: methodCharacter } = sourceWithCursor(input.replace("child.g", "child.^^^g"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -3207,10 +2629,7 @@ describe("createCompletionItemsForPosition", () => {
     );
 
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import pkg from "pkg"
-      pkg.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-namespace"));
     await writeFile(mainPath, source, "utf8");
 
     const baseSession = createAnalysisSession(source);
@@ -3238,15 +2657,7 @@ describe("createCompletionItemsForPosition", () => {
         showTree?: boolean
       }
     `, "utf8");
-    const first = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function lex(source: string) {}
-
-      function summarizeScenario(scenario: Scenario): string {
-        const tokens = lex(scenario.sou^^^)
-      }
-    `);
+    const first = sourceWithCursor(await readMemberCompletionFixture("project/alias-source"));
     await writeFile(mainPath, first.source, "utf8");
 
     const session = createAnalysisSession(first.source);
@@ -3266,13 +2677,7 @@ describe("createCompletionItemsForPosition", () => {
 
     expect(labels).toContain("source");
 
-    const labelPrefix = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function summarizeScenario(scenario: Scenario): string {
-        return scenario.lab^^^
-      }
-    `);
+    const labelPrefix = sourceWithCursor(await readMemberCompletionFixture("project/alias-label"));
     await writeFile(mainPath, labelPrefix.source, "utf8");
     const labelSession = createAnalysisSession(labelPrefix.source);
     const labelItems = await createCompletionItemsForPosition(
@@ -3291,13 +2696,7 @@ describe("createCompletionItemsForPosition", () => {
 
     expect(labelLabels).toContain("label");
 
-    const second = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function summarizeScenario(scenario: Scenario): string {
-        return scenario.^^^
-      }
-    `);
+    const second = sourceWithCursor(await readMemberCompletionFixture("project/alias-all"));
     await writeFile(mainPath, second.source, "utf8");
     const secondSession = createAnalysisSession(second.source);
     const secondItems = await createCompletionItemsForPosition(
@@ -3332,15 +2731,7 @@ describe("createCompletionItemsForPosition", () => {
         readonly kind = "unary"
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-
-      export function foldConstants(expression: any): any {
-        if (expression is UnaryExpr) {
-          return expression.opera^^^
-        }
-      }
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-is-guard"));
     await writeFile(optimizerPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3387,11 +2778,7 @@ describe("createCompletionItemsForPosition", () => {
         static create(): Box3 { return new Box3() }
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { Box3 } from "./Box3.vx"
-
-      Box3.^^^
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-static-inheritance"));
     await writeFile(mainPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3454,15 +2841,7 @@ describe("createCompletionItemsForPosition", () => {
         readonly kind = "unary"
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-
-      export function foldConstants(expression: any): any {
-        if (expression instanceof UnaryExpr) {
-          return expression.opera^^^
-        }
-      }
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-instanceof-guard"));
     await writeFile(optimizerPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3506,19 +2885,7 @@ describe("createCompletionItemsForPosition", () => {
         readonly kind = "unary"
       }
     `, "utf8");
-    const marked = sourceWithCursor(dedent`
-      import { NumberExpr, UnaryExpr } from "./ast.vx"
-
-      export function foldConstants(expression: any): any {
-        if (expression is UnaryExpr) {
-          const operand = foldConstants(expression.operand)
-          if (operand is NumberExpr) {
-            return NumberExpr(expression.operat^^^)
-          }
-          return UnaryExpr(expression.operator, operand)
-        }
-      }
-    `);
+    const marked = sourceWithCursor(await readMemberCompletionFixture("project/imported-incomplete-member"));
     await writeFile(optimizerPath, marked.source, "utf8");
 
     const baseSession = createAnalysisSession(marked.source);
@@ -3560,15 +2927,7 @@ describe("createCompletionItemsForPosition", () => {
         showTree?: boolean
       }
     `, "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { Scenario } from "./scenarios.vx"
-
-      function lex(source: string) {}
-
-      function summarizeScenario(scenario: Scenario): string {
-        const tokens = lex(scenario.lab^^^)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-structural-member"));
     await writeFile(mainPath, source, "utf8");
 
     const baseSession = createAnalysisSession(source);

@@ -1,0 +1,131 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_module_0": {},
+"__vexa_entry__": {"./lib/vector.vx":"__vexa_module_0"}
+};
+const __vexaModules = {
+"__vexa_module_0": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_0", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_0", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./lib/vector.vx";
+  const __dirname = "lib";
+  class Vector {
+  constructor(x, y) {
+  this.x = x;
+  this.y = y;
+  }
+  static origin = new Vector(0, 0);
+  shift(dx, dy) {
+  return new Vector(this.x + dx, this.y + dy);
+  }
+  operator$plus$$Vector(other) {
+  return new Vector(this.x + other.x, this.y + other.y);
+  }
+  }
+  exports.Vector = Vector;
+  function Vector$$size$$void($this) {
+  return $this.x + $this.y;
+  }
+  exports.Vector$$size$$void = Vector$$size$$void;
+  function describe$$int(value) {
+  return "int:" + value + "";
+  }
+  exports.describe$$int = describe$$int;
+  function describe$$string(value) {
+  return "string:" + value + "";
+  }
+  exports.describe$$string = describe$$string;
+},
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./main.vx";
+  const __dirname = ".";
+  const { Vector, describe$$int, describe$$string, Vector$$size$$void } = require("./lib/vector.vx");
+  function createState(value) {
+  return [() => value, (next) => {
+  value = next;
+  }];
+  }
+  class Slider {
+  constructor(x) { this.x = x; }
+  }
+  class Target {
+  constructor(property, next) { this.property = property; this.next = next; }
+  }
+  function Property$$operator$get$$number($this, next) {
+  return new Target($this, next);
+  }
+  const start = new Vector(1, 2);
+  const shifted = start.shift(3, 4);
+  const added = start.operator$plus$$Vector(shifted);
+  const __$delegate_state = createState(1);
+  __$delegate_state[1](__$delegate_state[0]() + 2);
+  __$delegate_state[1](__$delegate_state[0]() + 1);
+  const target = Property$$operator$get$$number((($$propertyReceiver_0) => ({name: "x", get value() { return $$propertyReceiver_0.x; }, set value(__$propertyValue) { $$propertyReceiver_0.x = __$propertyValue; }}))(new Slider(5)), 9);
+  target.property.value = target.next;
+  console.log(shifted.x, shifted.y, Vector$$size$$void(added), Vector$$size$$void(Vector.origin), describe$$int(4), describe$$string("x"), __$delegate_state[0](), target.property.value);
+  exports.createState = createState;
+  exports.Slider = Slider;
+  exports.Target = Target;
+  exports.Property$$operator$get$$number = Property$$operator$get$$number;
+  exports.start = start;
+  exports.shifted = shifted;
+  exports.added = added;
+  exports.target = target;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_createState = __vexaEntry["createState"];
+const __vexa_export_Slider = __vexaEntry["Slider"];
+const __vexa_export_Target = __vexaEntry["Target"];
+const __vexa_export_Property$$operator$get$$number = __vexaEntry["Property$$operator$get$$number"];
+const __vexa_export_start = __vexaEntry["start"];
+const __vexa_export_shifted = __vexaEntry["shifted"];
+const __vexa_export_added = __vexaEntry["added"];
+const __vexa_export_target = __vexaEntry["target"];
+export { __vexa_export_createState as createState, __vexa_export_Slider as Slider, __vexa_export_Target as Target, __vexa_export_Property$$operator$get$$number as Property$$operator$get$$number, __vexa_export_start as start, __vexa_export_shifted as shifted, __vexa_export_added as added, __vexa_export_target as target };

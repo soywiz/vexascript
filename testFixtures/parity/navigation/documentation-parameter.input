@@ -1,0 +1,3 @@
+/// Returns the distance between two points.
+/// [^^^a] and [b] must be in the same coordinate space.
+fun distance(a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)

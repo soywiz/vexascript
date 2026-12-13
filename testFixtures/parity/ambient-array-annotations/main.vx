@@ -1,0 +1,5 @@
+val empty: Array<string | null> = []
+val pending: Array<{ id: string }> = [{ id: "entry" }]
+val names: ReadonlyArray<string> = ["first"]
+val concat: ConcatArray<string> = ["second"]
+console.log(empty.length, pending.length, names.length, concat.length)

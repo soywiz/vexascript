@@ -1,0 +1,14 @@
+fun inspect(value: "" | "present" | undefined) {
+  val fallback = value || ("fallback" as "fallback")
+  val chained = value && (1 as 1)
+  val nullish = value ?? ("fallback" as "fallback")
+  val knownTruthy = ("yes" as "yes") || (1 as 1)
+  val knownFalsy = (0 as 0) || ("fallback" as "fallback")
+  val falseBranch = (false as false) && (1 as 1)
+  val booleanOr = (true as boolean) || (1 as 1)
+  val booleanAnd = (false as boolean) && (1 as 1)
+  val nullFallback = (null as null) ?? ("fallback" as "fallback")
+  val undefinedBranch = (undefined as undefined) && (1 as 1)
+  val guarded = value || throw Error("missing")
+  guarded
+}

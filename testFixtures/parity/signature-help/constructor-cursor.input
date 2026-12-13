@@ -1,0 +1,4 @@
+class Rectangle(val width: int, val height: int)
+fun demo() {
+  return new Rectangle(^^^10, 20)
+}

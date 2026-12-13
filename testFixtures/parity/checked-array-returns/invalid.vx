@@ -1,0 +1,4 @@
+fun wrong(): string[] => [1, 2]
+fun optionalList(): number[]? => null
+fun mutableResult(values: readonly string[]): string[] => values
+fun wrongTuple(): [string, number] => [true, 4]

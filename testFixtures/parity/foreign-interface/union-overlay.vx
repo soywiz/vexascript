@@ -1,0 +1,11 @@
+
+@FFIStruct(8i)
+@FFIAlign(4i)
+class Event {
+  @FFIOffset(0i) var! type: int
+  @FFIOffset(0i) @FFISize(2i) var! code: int
+  @FFIOffset(4i) var! value: int
+}
+const event = Event()
+event.type = 7i
+console.log(event.code)

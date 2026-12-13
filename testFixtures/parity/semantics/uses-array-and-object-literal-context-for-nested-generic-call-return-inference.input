@@ -1,0 +1,9 @@
+interface Box {
+  value: string
+}
+fun make<T>(): T {
+}
+let values: string[] = [make()]
+let boxed: Box = { value: make() }
+let badValues: int[] = [make<string>()]
+let badBox: Box = { value: make<number>() }

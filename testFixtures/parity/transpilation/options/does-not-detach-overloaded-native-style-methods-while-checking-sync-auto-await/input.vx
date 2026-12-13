@@ -1,0 +1,3 @@
+sync fun example() {
+  val app = document.querySelector("#app")!
+}

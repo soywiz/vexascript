@@ -1,0 +1,4 @@
+match (value) {
+  { payload: val pay^^^load } -> payload
+  else -> null
+}

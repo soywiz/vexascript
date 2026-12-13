@@ -1,0 +1,14 @@
+fun target(a: number): int {
+  return 1
+}
+fun compatible(a: int, b?: int): int {
+  return a
+}
+fun incompatible(a: string): int {
+  return 1
+}
+fun demo() {
+  let callback = target
+  callback = compatible
+  callback = incompatible
+}

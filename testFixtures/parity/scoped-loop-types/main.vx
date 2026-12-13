@@ -1,0 +1,7 @@
+import { Catalog, Named } from "./model"
+
+val catalog = new Catalog()
+for (val entry of catalog.entries) {
+  val named = entry as Named
+  console.log(named.name)
+}

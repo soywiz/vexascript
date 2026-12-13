@@ -1,0 +1,2 @@
+val point = Vector3(1, 2, 3)
+console.log(sum(point), globalThis.Vector3 === Vector3)

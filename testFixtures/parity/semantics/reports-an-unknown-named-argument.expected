@@ -1,0 +1,12 @@
+[
+  {
+    "message": "No parameter named 'protocol'",
+    "line": 1,
+    "column": 27
+  },
+  {
+    "message": "Missing required argument for parameter 'port'",
+    "line": 1,
+    "column": 0
+  }
+]

@@ -1,0 +1,8 @@
+const score = 2
+const fromIf = match (score) {
+  1 -> "one"
+  2 -> "two"
+  else -> "other"
+}
+const fromMatch = if (score == 1) "one" else if (score == 2) "two" else "other"
+console.log(fromIf, fromMatch)

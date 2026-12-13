@@ -1,3 +1,4 @@
+import { NodeKind } from "compiler/ast/ast";
 import type { Identifier, JsxAttribute, JsxElement, MemberExpression, Node, ObjectLiteral, VarStatement } from "compiler/ast/ast";
 import type { AnalysisRange } from "./Analysis";
 import type { AnalysisType, FunctionType } from "./types";
@@ -66,15 +67,27 @@ export interface BoundAnalysis {
 export function resolveScopeSymbol(
   name: string,
   scope: Scope,
-  usageOffset: number | undefined
+  usageOffset: number | undefined,
+  allowForwardCaptures = false,
 ): AnalysisSymbol | null {
   let current: Scope | undefined = scope;
+  let crossedFunctionBoundary = false;
   while (current) {
     const symbol = current.symbols.get(name);
     if (symbol) {
-      if (!current.parent || symbol.implicitReceiver === true || usageOffset === undefined ||
-          symbol.declaredOffset < 0 || symbol.declaredOffset <= usageOffset) {
+      if (!current.parent || crossedFunctionBoundary || symbol.kind === "function" || symbol.implicitReceiver === true ||
+          usageOffset === undefined || symbol.declaredOffset < 0 || symbol.declaredOffset <= usageOffset) {
         return symbol;
+      }
+    }
+    if (allowForwardCaptures && !crossedFunctionBoundary) {
+      switch (current.node.kind) {
+        case NodeKind.ArrowFunctionExpression:
+        case NodeKind.FunctionExpression:
+        case NodeKind.FunctionStatement:
+        case NodeKind.ClassMethodMember:
+          crossedFunctionBoundary = true;
+          break;
       }
     }
     current = current.parent;
@@ -129,6 +142,7 @@ export class ReceiverLambdaInfo {
 }
 
 export interface CheckedAnalysis {
+  topLevelTypeAliases: ReadonlyMap<string, AnalysisType>;
   issues: AnalysisIssue[];
   identifierResolutions: IdentifierResolution[];
   jsxAttributeResolutions: JsxAttributeResolution[];

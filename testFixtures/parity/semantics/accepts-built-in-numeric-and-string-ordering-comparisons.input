@@ -1,0 +1,4 @@
+val n = 1 < 2
+val m = 3 >= 4
+val s = "a" < "b"
+val o = 5 <=> 6

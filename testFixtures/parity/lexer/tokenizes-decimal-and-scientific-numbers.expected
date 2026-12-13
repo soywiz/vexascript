@@ -1,0 +1,6 @@
+[
+  {"type":1,"value":"10.573","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":6,"line":0,"column":6}}},
+  {"type":5,"value":"+","index":1,"range":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":8,"line":0,"column":8}}},
+  {"type":1,"value":"10e-3","index":2,"range":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":14,"line":0,"column":14}}},
+  {"type":7,"value":"<eof>","index":3,"range":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":14,"line":0,"column":14}}}
+]

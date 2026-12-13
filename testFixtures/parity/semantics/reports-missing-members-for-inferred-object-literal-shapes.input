@@ -1,0 +1,4 @@
+fun demo() {
+  let pair = { x: 1i, y: 2i }
+  return pair.z
+}

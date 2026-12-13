@@ -18,12 +18,29 @@ import {
   collectMemberExpressions,
   resolveCanonicalMemberSymbol
 } from "./crossFileTypeResolution";
-import { pathToUri } from "./importFixes";
+import { pathToUri, uriToFilePath } from "./importFixes";
 import {
   getProjectIndex,
   scanProjectMyFiles
 } from "./projectAnalysis";
 import { nodeRange } from "./ranges";
+
+async function scanReferenceFiles(context: ResolveContext, roots: string[]): Promise<string[]> {
+  const files = await scanProjectMyFiles(roots, context.vfs);
+  const currentFile = uriToFilePath(context.uri);
+  if (currentFile && !files.some((file) => resolve(file) === resolve(currentFile))) {
+    return [...files, currentFile];
+  }
+  return files;
+}
+
+async function getReferenceSession(filePath: string, context: ResolveContext) {
+  const currentFile = uriToFilePath(context.uri);
+  if (currentFile && resolve(filePath) === resolve(currentFile)) {
+    return context.session;
+  }
+  return getSessionForFilePath(filePath, context);
+}
 
 export async function resolveMemberReferencesAcrossFiles(
   context: ResolveContext,
@@ -35,7 +52,7 @@ export async function resolveMemberReferencesAcrossFiles(
   }
 
   const roots = effectiveSourceRoots(context.sourceRoots, memberSymbol.filePath);
-  const files = await scanProjectMyFiles(roots, context.vfs);
+  const files = await scanReferenceFiles(context, roots);
   const locations: Location[] = [];
   const seen = new Set<string>();
 
@@ -53,7 +70,7 @@ export async function resolveMemberReferencesAcrossFiles(
   }
 
   for (const filePath of files) {
-    const session = await getSessionForFilePath(filePath, context);
+    const session = await getReferenceSession(filePath, context);
     if (!session?.ast || !session.analysis) {
       continue;
     }
@@ -103,7 +120,7 @@ export async function resolveReferencesAcrossFiles(
 
   const roots = effectiveSourceRoots(context.sourceRoots, symbol.filePath);
   const projectIndex = getProjectIndex(roots, context.vfs);
-  const files = await scanProjectMyFiles(roots, context.vfs);
+  const files = await scanReferenceFiles(context, roots);
   const locations: Location[] = [];
   const seen = new Set<string>();
 
@@ -127,7 +144,7 @@ export async function resolveReferencesAcrossFiles(
   }
 
   for (const filePath of files) {
-    const session = await getSessionForFilePath(filePath, context);
+    const session = await getReferenceSession(filePath, context);
     if (!session?.ast || !session.analysis) {
       continue;
     }

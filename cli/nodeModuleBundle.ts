@@ -1,5 +1,6 @@
+import { isNodeBuiltin } from "../compiler/moduleResolution";
+import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/ast/ast";
-import { builtinModules } from "node:module";
 import type { Program, Statement } from "../compiler/ast/ast";
 import { bindingIdentifiers } from "../compiler/ast/bindingPatterns";
 import { parseSource } from "../compiler/pipeline/parse";
@@ -85,10 +86,6 @@ interface ResolutionContext {
   resolvedDependencyByKey: Map<string, ResolvedDependency>;
 }
 
-const NODE_BUILTIN_SET = new Set([
-  ...builtinModules,
-  ...builtinModules.map((specifier) => specifier.startsWith("node:") ? specifier : `node:${specifier}`)
-]);
 
 const bundledModuleArtifactCache = new Map<string, CachedBundledModuleArtifact>();
 const incrementalBundleStates = new WeakMap<NodeModuleBundleIncrementalCache, NodeModuleBundleIncrementalState>();
@@ -194,10 +191,6 @@ async function statInVfs(path: string, vfs: Vfs, context: ResolutionContext): Pr
   }
   context.statByPath.set(path, stat);
   return stat;
-}
-
-function isBuiltinSpecifier(specifier: string): boolean {
-  return NODE_BUILTIN_SET.has(specifier) || NODE_BUILTIN_SET.has(`node:${specifier}`);
 }
 
 function isRelativeOrAbsoluteSpecifier(specifier: string): boolean {
@@ -544,7 +537,7 @@ async function resolveDependency(
   if (cached) {
     return cached;
   }
-  if (isBuiltinSpecifier(specifier)) {
+  if (isNodeBuiltin(specifier)) {
     const resolved = { kind: "external" } satisfies ResolvedDependency;
     context.resolvedDependencyByKey.set(cacheKey, resolved);
     return resolved;
@@ -1280,10 +1273,10 @@ async function createCachedBundledModuleArtifact(
   }
   let transpiled: TranspiledModuleSource;
   try {
-    transpiled = extension === ".json"
-      ? new TranspiledModuleSource(`module.exports = ${source.trim()};`, ["default"])
-      : extension === ".txt" || isTextModulePath(filePath)
-        ? new TranspiledModuleSource(`module.exports = ${JSON.stringify(source)};`, ["default"])
+    transpiled = isTextModulePath(filePath) || extension === ".txt"
+      ? new TranspiledModuleSource(`module.exports = ${JSON.stringify(source)};`, ["default"])
+      : extension === ".json"
+        ? new TranspiledModuleSource(`module.exports = ${source.trim()};`, ["default"])
         : transpileModuleSource(source, filePath);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -1661,51 +1654,9 @@ export async function bundleNodeModuleGraph(
     `const __vexaModules = {`,
     moduleFactoriesLiteral,
     `};`,
-    `const __vexaCache = Object.create(null);`,
-    `const process = globalThis.process ?? { env: { NODE_ENV: "production" } };`,
-    `function __vexaMissingExternal(specifier) {`,
-    `  throw new Error(\`Unbundled external dependency '\${specifier}' is not available in browser-safe Vexa bundles.\`);`,
-    `}`,
-    `function __vexaRequireFrom(importerId, specifier) {`,
-    `  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;`,
-    `  if (mapped !== null) {`,
-    `    return __vexaRequireModule(mapped);`,
-    `  }`,
-    externalDependencyStrategy === "node-require"
-      ? `  return __vexaExternalRequire(specifier);`
-      : `  return __vexaMissingExternal(specifier);`,
-    `}`,
-    `async function __vexaImportFrom(importerId, specifier) {`,
-    `  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;`,
-    `  if (mapped !== null) {`,
-    `    return await __vexaAwaitModule(mapped);`,
-    `  }`,
-    externalDependencyStrategy === "node-require"
-      ? `  return __vexaExternalRequire(specifier);`
-      : `  return __vexaMissingExternal(specifier);`,
-    `}`,
-    `function __vexaRequireModule(moduleId) {`,
-    `  const cached = __vexaCache[moduleId];`,
-    `  if (cached) {`,
-    `    return cached.exports;`,
-    `  }`,
-    `  const module = { exports: {} };`,
-    `  __vexaCache[moduleId] = module;`,
-    `  const factory = __vexaModules[moduleId];`,
-    `  if (!factory) {`,
-    `    throw new Error(\`Unknown bundled module '\${moduleId}'\`);`,
-    `  }`,
-    `  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);`,
-    `  return module.exports;`,
-    `}`,
-    `async function __vexaAwaitModule(moduleId) {`,
-    `  __vexaRequireModule(moduleId);`,
-    `  const module = __vexaCache[moduleId];`,
-    `  if (module?.__vexaPromise) {`,
-    `    await module.__vexaPromise;`,
-    `  }`,
-    `  return module?.exports;`,
-    `}`,
+    BUNDLE_RUNTIME.trimEnd().replace(/__VEXA_EXTERNAL__/g, externalDependencyStrategy === "node-require"
+      ? "__vexaExternalRequire"
+      : "__vexaMissingExternal"),
     `const __vexaEntry = await __vexaAwaitModule(${JSON.stringify(entryId)});`,
     exportLines,
     namedExportClause.length > 0 ? `export { ${namedExportClause} };` : `export {};`,

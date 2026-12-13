@@ -1,0 +1,3 @@
+import { wrap } from "./binder.ts"
+import { Identifier } from "./types/ast.ts"
+console.log(wrap(new Identifier("sample")).node.name)

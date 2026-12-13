@@ -1,0 +1,5 @@
+class Snapshot {
+  val title: string = "hello"
+  get caption(): string { return this.title }
+  summarize(): string { return this.caption }
+}

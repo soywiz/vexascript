@@ -1,0 +1,22 @@
+@WORK@/invalid.vx:5:7 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number?'
+5 scale("invalid")
+        ~~~~~~~~~
+@WORK@/invalid.vx:5:7 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'number?'
+5 scale("invalid")
+        ~~~~~~~~~
+@WORK@/invalid.vx:6:5 - error MYL2006: Expected at most 0 argument(s), but got 1
+6 new Builder(1i)
+      ~~~~~~~
+@WORK@/invalid.vx:6:13 - error MYL2007: Unexpected argument 1; function expects at most 0 argument(s)
+6 new Builder(1i)
+              ~~
+@WORK@/invalid.vx:7:4 - error MYL2006: Expected at most 1 argument(s), but got 3
+7 10.toFixed(1, 2, 3)
+     ~~~~~~~
+@WORK@/invalid.vx:7:15 - error MYL2007: Unexpected argument 2; function expects at most 1 argument(s)
+7 10.toFixed(1, 2, 3)
+                ~
+@WORK@/invalid.vx:7:18 - error MYL2007: Unexpected argument 3; function expects at most 1 argument(s)
+7 10.toFixed(1, 2, 3)
+                   ~
+Compilation failed for @WORK@/invalid.vx

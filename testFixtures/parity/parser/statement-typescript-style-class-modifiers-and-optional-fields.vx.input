@@ -1,0 +1,5 @@
+abstract class Demo {
+public readonly id?: string
+private static count: int = 0
+protected abstract run(): void
+}

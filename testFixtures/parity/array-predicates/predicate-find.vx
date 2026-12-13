@@ -1,0 +1,6 @@
+class Label(val text: string) {}
+class Counter(val amount: number) {}
+fun firstLabel(values: (Label | Counter)[]): string? {
+  return values.find((item): item is Label => item instanceof Label)?.text
+}
+console.log(firstLabel([Counter(3), Label("ok")]), firstLabel([Counter(4)]))

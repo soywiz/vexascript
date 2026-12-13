@@ -1,0 +1,40 @@
+let $$temp_0, $$temp_2, $$temp_3;
+const person = {name: "Ada", age: 36};
+const payload = {value: 1};
+let pair = ["first", 1];
+pair = ["second", 2];
+const frames = [pair, ["third", 3]];
+let holder = {inner: {age: 0}};
+const updated = ($$temp_0 = holder?.inner, $$temp_0 != null ? $$temp_0.age = 4 : undefined);
+const callback = (age) => age;
+console.log(person.name, payload.value, frames[0][1], updated, callback(5));
+function write(age) {
+let $$temp_1;
+if (age > 0) {
+($$temp_1 = holder?.inner, $$temp_1 != null ? $$temp_1.age = age : undefined);
+}
+return holder?.inner?.age;
+}
+const update = (age) => {
+let $$temp_1;
+return ($$temp_1 = holder?.inner, $$temp_1 != null ? $$temp_1.age = age : undefined);
+};
+class Writer {
+constructor() {
+let $$temp_1;
+($$temp_1 = holder?.inner, $$temp_1 != null ? $$temp_1.age = 6 : undefined);
+}
+run() {
+let $$temp_2;
+return ($$temp_2 = holder?.inner, $$temp_2 != null ? $$temp_2.age = 7 : undefined);
+}
+}
+console.log(write(5), new Writer().run(), update(8), holder?.inner?.age);
+if (true) {
+($$temp_2 = holder?.inner, $$temp_2 != null ? $$temp_2.age = 9 : undefined);
+}
+if (true) {
+($$temp_3 = holder?.inner, $$temp_3 != null ? $$temp_3.age = 10 : undefined);
+}
+console.log(holder?.inner?.age);
+//# sourceMappingURL=single.js.map

@@ -1,0 +1,10 @@
+const props = { shade: "blue" }
+const UI = { Title: 1 }
+const view = <>
+  <article data-kind="test" hidden {...props}>
+    Header
+    <UI.Title size={2} />
+    {/* comment */}
+    {1 + 2}
+  </article>
+</>

@@ -1,0 +1,39 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 37,
+        "elements": [
+          {
+            "kind": 0,
+            "value": 1
+          },
+          {
+            "kind": 0,
+            "value": 2
+          },
+          {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 0,
+                "value": 3
+              },
+              {
+                "kind": 0,
+                "value": 4
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+type Broken = MissingAlias
+interface Some { member: MissingInterface; call(x: MissingInterfaceParameter): MissingInterfaceResult }
+class Generic<T>(val data: T) {
+  var state: T = data
+  fun assignee(value: MissingMethodParam): MissingMethodReturn => value
+}
+val typed: MissingOptional? = undefined
+val compound: int | MissingUnion = 1i
+val generic: Array<MissingGeneric> = []
+val callback = (value: MissingLambda) => value
+fun Box.nope(value: MissingExtension): MissingExtensionReturn => value

@@ -1,0 +1,5 @@
+fun consume(value: int): void {}
+let literal: int = 10
+let decimal: int = 10.0
+let expression: int = 5 + 5
+consume(10)

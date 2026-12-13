@@ -19,7 +19,7 @@ import {
 } from "./classResolver";
 import { getProjectSessionForFilePath } from "./projectAnalysis";
 import { importableTopLevelDeclarationNames } from "./declarationResolver";
-import { resolveImportTargetFilePath, resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
+import { isNodeBuiltin, resolveImportTargetFilePath, resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
 import { uriToFilePath } from "./importFixes";
 import { ambientModuleHasNamedExport } from "./importedDeclarations";
 
@@ -33,6 +33,7 @@ export interface CollectCrossFileTypeDiagnosticsParams {
 export interface CollectModuleNotFoundDiagnosticsParams {
   uri: string;
   session: AnalysisSession;
+  importMappings?: Readonly<Record<string, string>>;
   getSessionForFilePath?: (filePath: string) => ClassResolverSessionLike | null | Promise<ClassResolverSessionLike | null>;
 }
 
@@ -60,16 +61,17 @@ export async function collectModuleNotFoundDiagnostics(
     return [];
   }
   const diagnostics: Diagnostic[] = [];
-  const resolutionOptions = params.getSessionForFilePath
-    ? { getSessionForFilePath: params.getSessionForFilePath }
-    : {};
+  const resolutionOptions = {
+    importMappings: params.importMappings,
+    getSessionForFilePath: params.getSessionForFilePath
+  };
   for (const importStatement of collectImportStatements(session.ast)) {
     const importPath = importStatement.from.value;
     const targetFilePath =
       await resolveImportTargetFilePath(currentFilePath, importPath, resolutionOptions)
       ?? await resolveNodeModulesTypingsPath(currentFilePath, importPath, resolutionOptions)
       ?? (hasAmbientModuleForImportPath(params.session.ambientModuleDeclarations, importPath) ? "ambient" : null);
-    if (!targetFilePath) {
+    if (!targetFilePath && !isNodeBuiltin(importPath)) {
       const diagnostic = diagnosticForNode(
         importStatement.from,
         `Cannot find module '${importPath}'`,

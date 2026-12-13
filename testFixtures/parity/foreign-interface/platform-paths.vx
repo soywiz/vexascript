@@ -1,0 +1,2 @@
+@FFILibrary("native.dll", "libnative.so", "Native.framework/Native")
+declare class Native { static add(left: int, right: int): int }

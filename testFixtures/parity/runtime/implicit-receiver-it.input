@@ -1,0 +1,9 @@
+
+class Counter(var value: number)
+fun <T> T.applyWithValue(block: T.(amount: number) -> void): T {
+  block(this, 10)
+  return this
+}
+
+val result = Counter(1).applyWithValue { value += it * 2 }
+console.log(result.value)

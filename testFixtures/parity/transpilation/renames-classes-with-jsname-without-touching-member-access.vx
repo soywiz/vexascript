@@ -1,0 +1,4 @@
+@JsName("rgba")
+class Color(val value: int)
+val c = new Color(1i)
+c.value

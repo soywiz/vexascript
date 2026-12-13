@@ -1,0 +1,10 @@
+import { Component } from "preact"
+
+class Clock extends Compo^^^nent<{ label: string }, { time: number }> {
+  state: { time: number }
+
+  constructor() {
+    super()
+    this.state = { time: Date.now() }
+  }
+}

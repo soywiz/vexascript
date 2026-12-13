@@ -1,0 +1,7 @@
+let arrow: (flag: boolean) => int = (flag) => {
+  if (flag) return 1i
+}
+let expression: () => string = function(): string {
+  return 1i
+}
+let concise: () => int = () => "bad"

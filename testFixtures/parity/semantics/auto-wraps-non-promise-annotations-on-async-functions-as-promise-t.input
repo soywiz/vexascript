@@ -1,0 +1,10 @@
+async function inferred(): number {
+  return 10
+}
+class Box {
+  async load(): string {
+    return "x"
+  }
+}
+let a: () => Promise<number> = inferred
+let b: () => Promise<string> = () => new Box().load()

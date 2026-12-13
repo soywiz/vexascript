@@ -1,0 +1,9 @@
+interface NodeLike {
+  firstChild: unknown
+}
+interface ElementLike {
+  querySelector(value: string): ElementLike | null
+  firstChild: NodeLike | null
+}
+let root: ElementLike
+root.querySelector(".demo")?.firstChild?.firstChild2?.test?.lol

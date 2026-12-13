@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Unknown type 'number2'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 0,
+    "column": 18
+  }
+]

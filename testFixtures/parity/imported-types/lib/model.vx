@@ -1,0 +1,10 @@
+console.log("type-only modules must not execute")
+
+export type Caption = string
+export type Field = "text" | "label"
+export type Pair<T> = [left: T, right: T]
+export type Element<T> = T extends (infer U)[] ? U : T
+export type Quantity = int
+export interface Display {
+  text: string
+}

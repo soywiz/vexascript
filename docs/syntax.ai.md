@@ -25,6 +25,10 @@ match (str.codePointAt(0)) {
 Backtick templates accept both `${expression}` and `$identifier`; use `\$` for
 a literal dollar sign.
 
+In TypeScript mode, a tag directly before a template receives the JavaScript
+template strings and substitution values. In VexaScript, a template after a
+callable uses string-argument shorthand.
+
 ## Variables
 
 | VexaScript | TypeScript | Notes |
@@ -99,13 +103,15 @@ function tsStyle(): void {}                              // supported alias
 - Memoize local imported-declaration collection per graph traversal. A shared or
   cyclic module is collected once and reused rather than recursively expanded
   from every incoming path.
-- Preserve matching literal arguments during constrained generic inference.
+- Preserve matching literal arguments during constrained generic inference. Infer unseen constructor type arguments from the actual array elements. An expected instance type supplies the constructor argument types when it refers to the same class.
 - When a class identifier is passed to an `abstract new (...) => T` or
   `new (...) => T` parameter, infer `T` as that class's instance type.
 - Apply generic alias defaults before indexed access and preserve chained type
   queries such as `typeof DIRECTIONS[number][2]`. Imported getters such as
   `Application<R = Renderer>.canvas: R["canvas"]` keep their concrete type.
 - Arrow function field initializers capture the instance `this` lexically.
+- Declare local VexaScript variables before any closure that captures them.
+  TypeScript source files allow capture of later local declarations.
 - `if`, `while`, and classic `for` share smart-cast logic. A compound guard
   whose branch continues, breaks, returns, or throws narrows the following
   path.
@@ -264,7 +270,7 @@ class Rect(const w: number, const h: number) {
 ```
 
 Annotations can precede class fields, accessors, and methods as well as top-level
-declarations. Compound accessors write the property once:
+declarations. A compound accessor block has at least one `get` or `set`. Write the property name once and use a newline between an expression getter and the next accessor:
 
 ```vexa
 class Counter {
@@ -323,6 +329,11 @@ const number.seconds: Duration => Duration(this * 1000)
 Must be imported before use.
 
 ## Nullable types
+
+- A callback type `() => T | null | undefined` has a nullable return type.
+- Compare a class instance to an anonymous object type using public instance properties and the inherited members' specialized types.
+
+- `User?` and `(User)?` accept a `User` value or `undefined`.
 
 `T?` in a type position means exactly `T | undefined`; it is valid in nested
 type forms and generic arguments such as `T?[]`, `Context<User?>`, and
@@ -395,6 +406,11 @@ tuples. Completion proposes string-literal union members both for assignments
 and for the right operand of `==`, `!=`, `===`, and `!==`. While the cursor is
 inside quotes, return only those contextually valid literals; do not mix in
 ordinary visible symbols. Respect flow narrowing when determining the members.
+
+Narrow stable values in primitive `typeof` comparisons, including negated
+and short-circuit conditions. Match `int` with `"number"` and `long` with
+`"bigint"`, preserving the original subtype. Apply the left-hand guard to
+right-hand enum comparisons in `&&` and `||`.
 
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;
@@ -517,5 +533,7 @@ Inside JSX children, control blocks are expressions:
 - `vexa test` discovers `.test.vx`; `test("name") { ... }` and strict
   `assert(condition)` are available without imports.
 - Local `.ts`, `.tsx`, `.json`, and `.txt` files can be imported. Add `?text` to
-  load any local file through one default string binding in JavaScript.
+  load any local file through one default string binding in JavaScript. A named
+  import can carry both a TypeScript value and a same-name type alias. The
+  alias target is resolved in its source module, including after an `as` rename.
 - Delegated variables: `var count by useState(0)` routes reads/writes through the delegate.

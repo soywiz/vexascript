@@ -1,0 +1,7 @@
+class Demo {
+  private var _x = 0
+  var x: int {
+    set { _x = newValue }
+    get { return _x }
+  }
+}

@@ -1,0 +1,13 @@
+interface Options { it: int }
+fun transform(fn: (value: int) => int): int { return fn(1i) }
+fun consume(options: Options): int { return options.it }
+class Cat {}
+let it = 4i
+let a = transform({ it })
+let b = transform({ value -> value + 1i })
+let c = consume({ it })
+let cat: Cat | string = new Cat()
+if (cat is Cat) { transform({ it }) }
+if (cat instanceof Cat) { transform({ it }) }
+let primitive: any = "cat"
+if (primitive is string) { transform({ it }) }

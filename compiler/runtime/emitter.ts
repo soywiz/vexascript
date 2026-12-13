@@ -30,6 +30,8 @@ import {
   type CommonJsRuntimeExportBinding
 } from "./commonJsEmitter";
 import { operatorBaseRuntimeName, operatorMethodRuntimeName, sanitizeManglePart } from "./operatorNames";
+import foreignLibraryRuntime from "./foreign-library-runtime.txt?text";
+import hostIntrinsicExpressions from "./host-intrinsics.json";
 import { foreignDenoType, foreignLibraryForClass, foreignReturnDefinition, foreignSymbolName } from "./foreignLibrary";
 import { foreignStructForClass, isForeignStructClass } from "./foreignStruct";
 
@@ -1181,7 +1183,8 @@ function replaceChainReceiver(expression: Expr, receiver: Expr, replacement: Ide
         replaceChainReceiver(call.callee, receiver, replacement),
         call.args.map((argument) => replaceChainReceiver(argument, receiver, replacement)),
         call.typeArguments,
-        call.optional
+        call.optional,
+        call.templateParts
       );
       if (call.receiverBlockShorthand) {
         rewritten.receiverBlockShorthand = true;
@@ -1682,17 +1685,23 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
       }
       case NodeKind.CallExpression: {
         const call = expression as CallExpression;
+        if (call.templateParts) {
+          let template = emitExpression(call.callee, PREC_MEMBER) + "`";
+          for (let index = 0; index < call.templateParts.length; index += 1) {
+            if (index > 0) {
+              template += "${" + emitExpression(call.args[index - 1]!) + "}";
+            }
+            template += call.templateParts[index]!;
+          }
+          return template + "`";
+        }
         if (call.callee instanceof Identifier && (call.callee as Identifier).name === "int" && call.args.length === 1) {
           return `(${emitExpression(call.args[0]!, PREC_ASSIGNMENT)} | 0)`;
         }
         if (call.callee instanceof Identifier && call.args.length === 0) {
           const intrinsicName = (call.callee as Identifier).name;
-          if (intrinsicName === "vexaRuntime") {
-            return `(typeof Deno !== "undefined" ? "deno" : typeof process !== "undefined" && process?.versions?.node ? "node" : "browser")`;
-          }
-          if (intrinsicName === "vexaPlatform") {
-            return `(typeof Deno !== "undefined" ? ({ darwin: "macos", windows: "windows", linux: "linux" }[Deno.build.os] ?? Deno.build.os) : typeof process !== "undefined" && process?.platform ? ({ darwin: "macos", win32: "windows" }[process.platform] ?? process.platform) : typeof navigator !== "undefined" ? (navigator.platform || "browser") : "unknown")`;
-          }
+          const intrinsic = hostIntrinsics.get(intrinsicName);
+          if (intrinsic) return intrinsic;
         }
         if (
           call.receiverBlockShorthand === true &&
@@ -2284,6 +2293,8 @@ function emitClassMember(
   });
 }
 
+const hostIntrinsics = new Map(Object.entries(hostIntrinsicExpressions));
+
 function emitForeignLibraryClass(statement: ClassStatement, resolvedName: string): string {
   const library = foreignLibraryForClass(statement)!;
   const methods = statement.members.filter((member): member is ClassMethodMember => member instanceof ClassMethodMember);
@@ -2343,21 +2354,7 @@ function emitForeignLibraryClass(statement: ClassStatement, resolvedName: string
     `const ${resolvedName} = (() => {`,
     `const __vexa_paths = ${JSON.stringify(library.paths)};`,
     `const __vexa_symbols = { ${descriptors.join(", ")} };`,
-    "let __vexa_memory_library;",
-    "const __vexa_write_pointer = (pointer, offset, method, size, value) => { if (!globalThis.Deno?.dlopen) throw new Error(\"Pointer writes require Deno FFI\"); if (!__vexa_memory_library) { const paths = Deno.build.os === \"windows\" ? [\"msvcrt.dll\"] : Deno.build.os === \"darwin\" ? [\"/usr/lib/libSystem.B.dylib\"] : [\"libc.so.6\", \"libc.so\"]; let error; for (const path of paths) { try { __vexa_memory_library = Deno.dlopen(path, { memcpy: { parameters: [\"pointer\", \"buffer\", \"usize\"], result: \"pointer\" } }); break; } catch (candidateError) { error = candidateError; } } if (!__vexa_memory_library) throw error; } const bytes = new Uint8Array(size); new DataView(bytes.buffer)[method](0, value, true); __vexa_memory_library.symbols.memcpy(Deno.UnsafePointer.offset(pointer, offset), bytes, BigInt(size)); };",
-    "const __vexa_pointer = pointer => pointer == null ? null : (() => { const view = new Deno.UnsafePointerView(pointer); return { pointer, get address() { return Deno.UnsafePointer.value(pointer); }, getInt8: offset => view.getInt8(offset), getInt16: offset => view.getInt16(offset), getInt32: offset => view.getInt32(offset), getInt64: offset => view.getBigInt64(offset), getFloat32: offset => view.getFloat32(offset), getFloat64: offset => view.getFloat64(offset), setInt8: (offset, value) => __vexa_write_pointer(pointer, offset, \"setInt8\", 1, value), setInt16: (offset, value) => __vexa_write_pointer(pointer, offset, \"setInt16\", 2, value), setInt32: (offset, value) => __vexa_write_pointer(pointer, offset, \"setInt32\", 4, value), setInt64: (offset, value) => __vexa_write_pointer(pointer, offset, \"setBigInt64\", 8, BigInt(value)), setFloat32: (offset, value) => __vexa_write_pointer(pointer, offset, \"setFloat32\", 4, value), setFloat64: (offset, value) => __vexa_write_pointer(pointer, offset, \"setFloat64\", 8, value) }; })();",
-    "let __vexa_handle;",
-    "const __vexa_library = () => {",
-    "if (__vexa_handle) return __vexa_handle;",
-    "let __vexa_error;",
-    "for (const __vexa_path of __vexa_paths) {",
-    "try {",
-    "if (globalThis.Deno?.dlopen) __vexa_handle = globalThis.Deno.dlopen(__vexa_path, __vexa_symbols);",
-    "else if (globalThis.VexaFFI?.open) __vexa_handle = globalThis.VexaFFI.open(__vexa_path, __vexa_symbols);",
-    "else throw new Error(\"No FFI provider is available; use Deno --allow-ffi or install globalThis.VexaFFI\");",
-    "if (__vexa_handle) return __vexa_handle;",
-    "} catch (__vexa_candidate_error) { __vexa_error = __vexa_candidate_error; }",
-    "}",
+    foreignLibraryRuntime.trimEnd(),
     `throw new Error("Unable to open native library for ${resolvedName}: " + String(__vexa_error ?? __vexa_paths.join(", ")));`,
     "};",
     `return class ${resolvedName} { ${methodLines.join(" ")} };`,
@@ -2447,6 +2444,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
 }
 
 function isAsyncFor(statement: ForStatement): boolean {
+  if (statement.isAwait) return true;
   // lowerProgram creates new ForStatement objects but copies firstToken by reference via copyNodeBounds,
   // so we match by firstToken identity rather than node identity.
   if (!statement.firstToken) return false;
@@ -2621,7 +2619,10 @@ function reserveOptionalAssignmentTemp(): string | null {
   if (!scope) {
     return null;
   }
-  const symbol = nextGeneratedSymbol("$$temp");
+  let symbol = nextGeneratedSymbol("$$temp");
+  while (scope.includes(symbol)) {
+    symbol = nextGeneratedSymbol("$$temp");
+  }
   scope.push(symbol);
   return symbol;
 }
@@ -2818,6 +2819,9 @@ export function emitStatement(statement: Statement): string {
       }
       const namedImports: string[] = [];
       for (const specifier of importStatement.specifiers) {
+        if (specifier.typeOnly) {
+          continue;
+        }
         const localName = specifier.local?.name ?? specifier.imported.name;
         const overloadRuntimeNames = importedOverloadRuntimeNames(specifier.imported.name, localName);
         if (overloadRuntimeNames.length > 0) {
@@ -2846,7 +2850,7 @@ export function emitStatement(statement: Statement): string {
           namedImports.push(specifier.local ? `${specifier.imported.name} as ${specifier.local.name}` : specifier.imported.name);
         }
       }
-      const hadOperatorImport = importStatement.specifiers.some((specifier) => isOperatorImportName(specifier.imported.name));
+      const hadOperatorImport = importStatement.specifiers.some((specifier) => !specifier.typeOnly && isOperatorImportName(specifier.imported.name));
       if (importStatement.namespaceImport) {
         clauses.push(`* as ${importStatement.namespaceImport.name}`);
       } else if (namedImports.length > 0) {
@@ -3517,6 +3521,7 @@ function collectEmitProgramRuntimeContext(
     }
   }
 
+
   const overloads = new Map<string, RuntimeOverloadInfo[]>();
   for (const [name, functions] of overloadBuckets) {
     if (functions.length <= 1) {
@@ -3533,6 +3538,13 @@ function collectEmitProgramRuntimeContext(
   for (const { importedName, localName } of importedOverloadAliases) {
     if (localName === importedName) {
       continue;
+    }
+    if (classNames.has(importedName)) {
+      classNames.add(localName);
+      const parameters = parameterNames.get(importedName);
+      if (parameters && !parameterNames.has(localName)) {
+        parameterNames.set(localName, parameters);
+      }
     }
     const functions = overloadBuckets.get(importedName);
     if (!functions || functions.length <= 1) {
@@ -3555,6 +3567,7 @@ function collectEmitProgramRuntimeContext(
           if (
             !extensionProperties.has(name) &&
             importedNames.has(name) &&
+            !classNames.has(name) &&
             !importedExtensionRuntimeNames.has(name)
           ) {
             const objectType = expressionTypes?.get(member.object);
@@ -3575,7 +3588,7 @@ function collectEmitProgramRuntimeContext(
         const member = assignment.left as MemberExpression;
         if (!member.computed && member.property instanceof Identifier) {
           const name = (member.property as Identifier).name;
-          if (!extensionPropertySetters.has(name) && importedNames.has(name)) {
+          if (!extensionPropertySetters.has(name) && importedNames.has(name) && !classNames.has(name)) {
             const objectType = expressionTypes?.get(member.object);
             if (objectType instanceof BuiltinType) {
               extensionPropertySetters.set(name, objectType.name === "int" ? "number" : objectType.name);

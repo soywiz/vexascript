@@ -1,0 +1,28 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 44,
+      "specifiers": [
+        {
+          "kind": 41,
+          "imported": {
+            "kind": 8,
+            "name": "Point"
+          }
+        },
+        {
+          "kind": 41,
+          "imported": {
+            "kind": 8,
+            "name": "operator+"
+          }
+        }
+      ],
+      "from": {
+        "kind": 12,
+        "value": "./other"
+      }
+    }
+  ]
+}

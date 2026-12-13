@@ -1,0 +1,12 @@
+fun message(value: string): string {
+  return decorate(value)
+  fun decorate(label: string): string => "[" + label + "]"
+}
+
+async fun show(): Promise<void> {
+  val dependency = await import("./dep.vx")
+  console.log(message(dependency.banner()))
+  console.log(import.meta.url.startsWith("file:"))
+}
+
+show()

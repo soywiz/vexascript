@@ -1,0 +1,231 @@
+package analysis
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func unparenthesizedType(name string) string {
+	for strings.HasPrefix(name, "(") && strings.HasSuffix(name, ")") && topLevelTypeIndex(name[1:], ")") == len(name)-2 {
+		name = strings.TrimSpace(name[1 : len(name)-1])
+	}
+	return name
+}
+
+func (shape *typeShape) keys() string {
+	keys := make([]string, len(shape.fields))
+	for i, field := range shape.fields {
+		if field.name == "[string]" {
+			keys[i] = "string"
+		} else {
+			keys[i] = strconv.Quote(propertyKey(field.name))
+		}
+	}
+	if len(keys) == 0 {
+		return "never"
+	}
+	slices.Sort(keys)
+	return strings.Join(slices.Compact(keys), " | ")
+}
+
+func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool) {
+	return member.recordShape(seen, false)
+}
+
+func (member typeMember) recordShape(seen map[aliasReference]bool, includeStringIndex bool) (*typeShape, bool) {
+	if member.shape != nil {
+		return member.shape, true
+	}
+	member.name = unparenthesizedType(member.name)
+	if argument := member.scope.scopedArgument(member.name, seen); argument != member {
+		return argument.recordShape(seen, includeStringIndex)
+	}
+	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
+		shape := &typeShape{}
+		for _, part := range parts {
+			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, includeStringIndex)
+			if !known {
+				return nil, false
+			}
+			shape.fields = append(shape.fields, fields.fields...)
+		}
+		return shape, true
+	}
+	if record, known := recordTypeOf(member); known {
+		shape := &typeShape{}
+		if record.open && includeStringIndex {
+			shape.fields = append(shape.fields, typeField{name: "[string]", member: record.value})
+			return shape, true
+		}
+		if !record.open {
+			for _, key := range record.keys {
+				shape.fields = append(shape.fields, typeField{name: key, member: record.value})
+			}
+			return shape, true
+		}
+	}
+	if shape, known := member.scope.mappedShape(member.name, seen); known {
+		return shape, true
+	}
+	if shape, known := objectShape(member.name, member.scope); known {
+		for _, field := range shape.fields {
+			if strings.HasPrefix(field.name, "[") {
+				return nil, false
+			}
+		}
+		return shape, true
+	}
+	base, args := typeReference(member.name)
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		alias, known := owner.aliasAt(base)
+		if !known {
+			continue
+		}
+		origin, valid := alias.specialize(member.scope, args, seen)
+		if !valid {
+			continue
+		}
+		reference := alias.reference(origin)
+		if reference.active(seen) {
+			return nil, false
+		}
+		seen[reference] = true
+		defer delete(seen, reference)
+		if alias.object != nil {
+			return interfaceShape(alias.object, origin, seen, includeStringIndex)
+		}
+		return (typeMember{name: alias.target, scope: origin}).recordShape(seen, includeStringIndex)
+	}
+	return nil, false
+}
+
+func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool, includeStringIndex bool) (*typeShape, bool) {
+	shape := &typeShape{}
+	for _, parent := range declaration.ExtendsTypes {
+		fields, known := (typeMember{name: parent.Name, scope: origin}).recordShape(seen, includeStringIndex)
+		if !known {
+			return nil, false
+		}
+		shape.fields = append(shape.fields, fields.fields...)
+	}
+	for _, child := range declaration.Members {
+		if field, declared := interfaceField(child, origin); declared {
+			if strings.HasPrefix(field.name, "[") {
+				if !includeStringIndex {
+					return nil, false
+				}
+				if field.name != "[string]" {
+					continue
+				}
+			}
+			shape.fields = append(shape.fields, field)
+		}
+	}
+	return shape, true
+}
+
+func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeShape, bool) {
+	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") {
+		return nil, false
+	}
+	body := strings.TrimSpace(name[1 : len(name)-1])
+	readonly := strings.HasPrefix(body, "readonly ") || strings.HasPrefix(body, "+readonly ")
+	removeReadonly := strings.HasPrefix(body, "-readonly ")
+	for _, modifier := range []string{"-readonly ", "+readonly ", "readonly "} {
+		body = strings.TrimPrefix(body, modifier)
+	}
+	header, bracket := strings.CutPrefix(body, "[")
+	if !bracket {
+		return nil, false
+	}
+	end := topLevelTypeIndex(header, "]")
+	if end < 0 {
+		return nil, false
+	}
+	parameter, domain, mapped := strings.Cut(header[:end], " in ")
+	if !mapped || !typeIdentifier(parameter) {
+		return nil, false
+	}
+	remapping := ""
+	if split := topLevelTypeIndex(domain, " as "); split >= 0 {
+		remapping, domain = domain[split+len(" as "):], domain[:split]
+	}
+	modifier, value, annotated := strings.Cut(header[end+1:], ":")
+	if !annotated || modifier != "" && modifier != "?" && modifier != "-?" && modifier != "+?" {
+		return nil, false
+	}
+	value = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), ","))
+	shape := &typeShape{}
+	var sourceShape *typeShape
+	if source, homomorphic := strings.CutPrefix(domain, "keyof "); homomorphic {
+		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
+	}
+	keys := s.resolveAlias(domain, seen)
+	if keys == "never" {
+		return shape, true
+	}
+	if keys == "string" && remapping == "" && modifier == "" {
+		origin := s.child()
+		origin.arguments = map[string]typeMember{parameter: {name: "string", scope: s}}
+		shape.fields = append(shape.fields, typeField{
+			name: "[string]", member: typeMember{name: value, scope: origin}, readonly: readonly,
+		})
+		return shape, true
+	}
+	for _, key := range splitTypeList(keys, '|') {
+		if _, literal := strconv.Unquote(key); literal != nil {
+			return nil, false
+		}
+		origin := s.child()
+		origin.arguments = map[string]typeMember{parameter: {name: key, scope: s}}
+		name := key
+		if remapping != "" {
+			name = origin.resolveAlias(remapping, seen)
+			if name == "never" {
+				continue
+			}
+			if _, err := strconv.Unquote(name); err != nil {
+				return nil, false
+			}
+		}
+		member := typeMember{name: value, scope: origin}
+		if source, indices := indexedType(value); len(indices) == 1 && indices[0] == parameter {
+			if original, known := (typeMember{name: source, scope: s}).at(key, seen); known {
+				member.declarationPath, member.declaration = original.source()
+			}
+		}
+		if member.declaration == nil && sourceShape != nil {
+			if original, known := sourceShape.field(key); known {
+				member.declarationPath, member.declaration = original.member.source()
+			}
+		}
+		optional := modifier == "?" || modifier == "+?"
+		readOnlyMember := readonly
+		if sourceShape != nil {
+			if field, found := sourceShape.field(key); found {
+				optional = optional || modifier == "" && field.optional
+				readOnlyMember = readOnlyMember || !removeReadonly && field.readonly
+			}
+		}
+		if modifier == "-?" {
+			resolved := strings.TrimSuffix(member.resolvedName(seen), "?")
+			var present []string
+			for _, alternative := range splitTypeList(unparenthesizedType(resolved), '|') {
+				if keepsNonNullish(alternative) {
+					present = append(present, alternative)
+				}
+			}
+			if len(present) == 0 {
+				present = append(present, "never")
+			}
+			member.name = strings.Join(present, " | ")
+		}
+		shape.fields = append(shape.fields, typeField{
+			name: name, optional: optional, member: member, readonly: readOnlyMember,
+		})
+	}
+	return shape, true
+}

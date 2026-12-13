@@ -1,5 +1,6 @@
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
-import dedent from "compiler/utils/dedent";
+import { readParitySource } from "../test/parityProtocol";
+import { sourceWithCursor } from "../test/sourceWithCursor";
 import { createAnalysisSession } from "./analysisSession";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { resolveContextualObjectLiteralPropertyDefinition } from "./objectLiteralCompletion";
@@ -10,25 +11,13 @@ describe("object-literal property definition through node_modules barrel", () =>
     const pkgDir = join(root, "node_modules", "text-pkg");
     const textDir = join(pkgDir, "text");
     await mkdir(textDir, { recursive: true });
-    await writeFile(
-      join(pkgDir, "package.json"),
-      JSON.stringify({ name: "text-pkg", types: "./index.d.ts", typings: "./index.d.ts" }),
-      "utf8"
-    );
-    await writeFile(join(pkgDir, "index.d.ts"), `export * from "./text";\n`, "utf8");
-    await writeFile(
-      join(textDir, "index.d.ts"),
-      `export interface TextOptions {\n  fontSize: number;\n}\nexport declare function makeText(options: TextOptions): void;\n`,
-      "utf8"
-    );
+    const fixture = "object-literal-package-definition";
+    for (const file of ["package.json", "index.d.ts", "text/index.d.ts"]) {
+      await writeFile(join(pkgDir, file), await readParitySource(`${fixture}/package/${file}`), "utf8");
+    }
 
     const mainPath = join(root, "main.vx");
-    const mainSource = dedent`
-      import { makeText } from "text-pkg"
-      fun demo() {
-        makeText({ fontSize: 24 })
-      }
-    `;
+    const { source: mainSource, line, character } = sourceWithCursor(await readParitySource(`${fixture}/main.vx.input`));
     await writeFile(mainPath, mainSource, "utf8");
 
     const uri = pathToFileURL(mainPath).toString();
@@ -39,8 +28,6 @@ describe("object-literal property definition through node_modules barrel", () =>
       importedSymbols: collected.importedSymbols
     });
 
-    const line = 2;
-    const character = mainSource.split("\n")[2]!.indexOf("fontSize") + 2;
     const location = await resolveContextualObjectLiteralPropertyDefinition({
       uri,
       line,

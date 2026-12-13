@@ -1,0 +1,4 @@
+class Box<T>(var current: T) {
+  get value(): T => current
+  set value(newValue: T) { current = newValue }
+}

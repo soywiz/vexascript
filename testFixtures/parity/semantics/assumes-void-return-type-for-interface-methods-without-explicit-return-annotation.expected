@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Not all code paths return a value",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Member 'run' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Class 'BadRunner' incorrectly implements interface 'Runner'. Property 'run' is of type '(step: int) => int' but expected '(step: int) => void'",
+    "line": 4,
+    "column": 2
+  }
+]

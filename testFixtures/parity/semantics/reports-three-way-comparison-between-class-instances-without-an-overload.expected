@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Operator '<=>' is not defined for types 'Test' and 'Test'",
+    "line": 1,
+    "column": 15
+  }
+]

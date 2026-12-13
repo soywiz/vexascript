@@ -1,0 +1,17 @@
+interface Entity {
+  id: string
+}
+class User implements Entity {
+  id: string
+}
+class Box<T extends Entity> {
+  value: T
+}
+fun readId<T extends Entity>(value: T): string {
+}
+fun demo() {
+  const okBox: Box<User> = new Box<User>()
+  const badBox: Box<string> = new Box<string>()
+  const ok = readId(new User())
+  const bad = readId("nope")
+}

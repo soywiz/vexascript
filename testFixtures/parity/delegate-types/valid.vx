@@ -1,0 +1,21 @@
+class Counter {
+  var stored: int = 0i
+  get value(): int {
+    return stored
+  }
+  set value(next: int) {
+    stored = next
+  }
+}
+var cell by Counter()
+val initial: int = cell
+cell = 5i
+
+fun state() {
+  return [() => 2i, (value: int) => { console.log(value) }]
+}
+
+var item by state()
+val fetched: int = item
+item = 9i
+console.log(initial, fetched, cell)

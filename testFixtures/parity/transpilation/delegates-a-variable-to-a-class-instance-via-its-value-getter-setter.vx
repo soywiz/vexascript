@@ -1,0 +1,7 @@
+class Counter(var current: int) {
+  get value(): int => current
+  set value(n: int) { current = n }
+}
+let c by Counter(0i)
+c++
+c += 5i

@@ -1,0 +1,18 @@
+class Base {
+  value: string
+  read(v: int): string {
+  }
+}
+class Child extends Base {
+  override value: string
+  override read(v: int): string {
+  }
+}
+class NoBase {
+  override name: string
+}
+class Wrong extends Base {
+  override missing: int
+  override read(v: string): string {
+  }
+}

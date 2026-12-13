@@ -1,0 +1,7 @@
+class Demo {
+  var! value: int
+  init {
+    value = 1
+    console.log(value)
+  }
+}

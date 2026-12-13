@@ -1,0 +1,135 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Point"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "sum"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "int"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 17,
+                  "operator": "+",
+                  "left": {
+                    "kind": 8,
+                    "name": "x"
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "y"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "x"
+          }
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "declarationKind": "val",
+          "name": {
+            "kind": 8,
+            "name": "y"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "point"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "Point"
+        },
+        "args": [
+          {
+            "kind": 0,
+            "value": 2,
+            "explicitInt": true
+          },
+          {
+            "kind": 0,
+            "value": 5,
+            "explicitInt": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "point"
+              },
+              "property": {
+                "kind": 8,
+                "name": "sum"
+              },
+              "computed": false
+            },
+            "args": []
+          }
+        ]
+      }
+    }
+  ]
+}

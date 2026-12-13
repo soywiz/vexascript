@@ -1,0 +1,17 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":null,"capabilities":{"workspace":{"configuration":true,"inlayHint":{"refreshSupport":true},"codeLens":{"refreshSupport":true},"diagnostics":{"refreshSupport":true}}}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":12,"character":0}}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx","languageId":"vexa","version":1,"text":"fun getValue() {\n  return 2i\n}\nfun add(left: int, right = 1i): int {\n  return left + right\n}\nclass Counter(val number: int)\nconst result = add(2i, 3i)\nconst named = add(2i, right: 3i)\nconst counter = new Counter(4i)\nconsole.log(result, named, counter.number)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":12,"character":0}}}}
+{"jsonrpc":"2.0","method":"textDocument/codeLens","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"}}}
+{"jsonrpc":"2.0","method":"workspace/didChangeConfiguration","params":{"settings":{}}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":12,"character":0}}}}
+{"jsonrpc":"2.0","method":"textDocument/codeLens","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx","languageId":"vexa","version":1,"text":"import { current } from \"./dependency\"\nval value: int = current()\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":8,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}}}
+{"jsonrpc":"2.0","method":"workspace/didChangeWatchedFiles","params":{"changes":[{"uri":"@ROOT_URI@/dependency.vx","type":2}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":11,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}}}
+{"jsonrpc":"2.0","method":"codeAction/resolve","id":9,"params":{"title":"Restore edit","kind":"quickfix","data":{"kind":"vexa.deferredEdit","priorData":{"source":"fixture"},"edit":{"changes":{"@ROOT_URI@/inlay.vx":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"// comment\n"}]}}}}}
+{"jsonrpc":"2.0","method":"shutdown","id":10}
+{"jsonrpc":"2.0","method":"exit"}

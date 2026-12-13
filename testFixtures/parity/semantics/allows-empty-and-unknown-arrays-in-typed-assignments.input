@@ -1,0 +1,8 @@
+fun demo() {
+  const a: int[] = []
+  const b: string[] = []
+  let c: int[]
+  c = []
+  const u: unknown[] = []
+  const d: int[] = u
+}

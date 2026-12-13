@@ -1,0 +1,779 @@
+export const vexaMonacoSyntax = {
+  "language": {
+    "defaultToken": "",
+    "keywords": [
+      "let",
+      "var",
+      "val",
+      "const",
+      "override",
+      "readonly",
+      "public",
+      "private",
+      "protected",
+      "static",
+      "abstract",
+      "get",
+      "set",
+      "init",
+      "async",
+      "sync",
+      "function",
+      "fun",
+      "func",
+      "type",
+      "fn",
+      "declare",
+      "namespace",
+      "class",
+      "interface",
+      "annotation",
+      "enum",
+      "extends",
+      "implements",
+      "import",
+      "export",
+      "from",
+      "by",
+      "keyof",
+      "infer",
+      "if",
+      "else",
+      "return",
+      "throw",
+      "while",
+      "for",
+      "switch",
+      "case",
+      "match",
+      "when",
+      "default",
+      "break",
+      "continue",
+      "do",
+      "try",
+      "catch",
+      "finally",
+      "defer",
+      "new",
+      "in",
+      "is",
+      "and",
+      "or",
+      "instanceof",
+      "typeof",
+      "void",
+      "delete",
+      "await",
+      "yield",
+      "true",
+      "false",
+      "null",
+      "undefined"
+    ],
+    "declarationKeywords": [
+      "let",
+      "var",
+      "val",
+      "const"
+    ],
+    "modifierKeywords": [
+      "override",
+      "readonly",
+      "public",
+      "private",
+      "protected",
+      "static",
+      "abstract",
+      "get",
+      "set",
+      "init",
+      "async",
+      "sync",
+      "function",
+      "fun",
+      "func",
+      "type",
+      "fn"
+    ],
+    "functionKeywords": [],
+    "typeKeywords": [
+      "declare",
+      "namespace",
+      "class",
+      "interface",
+      "annotation",
+      "enum",
+      "extends",
+      "implements",
+      "import",
+      "export",
+      "from",
+      "by",
+      "keyof",
+      "infer"
+    ],
+    "controlKeywords": [
+      "if",
+      "else",
+      "return",
+      "throw",
+      "while",
+      "for",
+      "switch",
+      "case",
+      "match",
+      "when",
+      "default",
+      "break",
+      "continue",
+      "do",
+      "try",
+      "catch",
+      "finally",
+      "defer",
+      "new",
+      "in",
+      "is",
+      "and",
+      "or",
+      "instanceof",
+      "typeof",
+      "void",
+      "delete",
+      "await",
+      "yield",
+      "true",
+      "false",
+      "null",
+      "undefined"
+    ],
+    "tokenizer": {
+      "root": [
+        {
+          "match": "^#!.*$",
+          "token": "comment"
+        },
+        {
+          "match": "\\/\\/\\/",
+          "token": "comment.doc",
+          "next": "@doc_line_comment"
+        },
+        {
+          "match": "\\/\\/.*$",
+          "token": "comment"
+        },
+        {
+          "match": "\\/\\*\\*",
+          "token": "comment.doc",
+          "next": "@doc_block_comment"
+        },
+        {
+          "match": "\\/\\*",
+          "token": "comment",
+          "next": "@block_comment"
+        },
+        {
+          "match": "\\boperator(?:\\[\\]=?|[+\\-*/\\\\%&|^~<>!=?:]+)",
+          "token": "identifier"
+        },
+        {
+          "match": "/(?![/*])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\])*\\]|[^/\\\\\\r\\n])+/[dgimsuvy]*",
+          "token": "regexp"
+        },
+        {
+          "match": "@[A-Za-z_$][\\w$]*",
+          "token": "annotation"
+        },
+        {
+          "match": "\\bvar!(?=\\s|[_$A-Za-z])",
+          "token": "keyword.declaration"
+        },
+        {
+          "match": "(?:fun|fn|func|function|val|var|let|const)(?=\\s*<)",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          },
+          "next": "@generic_declaration"
+        },
+        {
+          "match": "(?<![\\w)\\]])<>",
+          "token": "tag",
+          "next": "@jsx_children"
+        },
+        {
+          "match": "(?<![\\w)\\]])<\\/?[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*",
+          "token": "tag",
+          "next": "@jsx_tag"
+        },
+        {
+          "match": "`",
+          "token": "string",
+          "next": "@template_string"
+        },
+        {
+          "match": "#(?:\"([^\"\\\\]|\\\\.)*\"|'([^'\\\\]|\\\\.)*')",
+          "token": "number"
+        },
+        {
+          "match": "\"([^\"\\\\]|\\\\.)*\"",
+          "token": "string"
+        },
+        {
+          "match": "'([^'\\\\]|\\\\.)*'",
+          "token": "string"
+        },
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?:[inNL])?\\b",
+          "token": "number.float"
+        },
+        {
+          "match": "[A-Za-z_$][\\w$]*",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          }
+        },
+        {
+          "match": "[{}()\\[\\]]",
+          "token": "delimiter"
+        },
+        {
+          "match": "(\\.\\.\\.|\\.\\.<|\\.\\.)",
+          "token": "operator"
+        },
+        {
+          "match": "[;,.]",
+          "token": "delimiter"
+        },
+        {
+          "match": "[+\\-*/\\\\%&|^~<>!=?:]+",
+          "token": "operator"
+        }
+      ],
+      "generic_declaration": [
+        {
+          "match": "\\s+",
+          "token": ""
+        },
+        {
+          "match": "<",
+          "token": "operator",
+          "switchTo": "@type_parameters"
+        }
+      ],
+      "template_string": [
+        {
+          "match": "`",
+          "token": "string",
+          "next": "@pop"
+        },
+        {
+          "match": "\\\\.",
+          "token": "string"
+        },
+        {
+          "match": "\\$\\{",
+          "token": "delimiter",
+          "next": "@template_expression"
+        },
+        {
+          "match": "\\$(?=[A-Za-z_$])",
+          "token": "operator",
+          "next": "@template_shorthand"
+        },
+        {
+          "match": "[^`\\\\$]+",
+          "token": "string"
+        },
+        {
+          "match": "\\$",
+          "token": "string"
+        }
+      ],
+      "template_shorthand": [
+        {
+          "match": "[A-Za-z_$][\\w$]*",
+          "token": "identifier",
+          "next": "@pop"
+        }
+      ],
+      "template_expression": [
+        {
+          "match": "\\}",
+          "token": "delimiter",
+          "next": "@pop"
+        },
+        {
+          "match": "\\{",
+          "token": "delimiter",
+          "next": "@template_expression"
+        },
+        {
+          "match": "`",
+          "token": "string",
+          "next": "@template_string"
+        },
+        {
+          "match": "\\/\\/.*$",
+          "token": "comment"
+        },
+        {
+          "match": "\\/\\*",
+          "token": "comment",
+          "next": "@block_comment"
+        },
+        {
+          "match": "\\boperator(?:\\[\\]=?|[+\\-*/\\\\%&|^~<>!=?:]+)",
+          "token": "identifier"
+        },
+        {
+          "match": "/(?![/*])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\])*\\]|[^/\\\\\\r\\n])+/[dgimsuvy]*",
+          "token": "regexp"
+        },
+        {
+          "match": "@[A-Za-z_$][\\w$]*",
+          "token": "annotation"
+        },
+        {
+          "match": "\\bvar!(?=\\s|[_$A-Za-z])",
+          "token": "keyword.declaration"
+        },
+        {
+          "match": "(?:fun|fn|func|function|val|var|let|const)(?=\\s*<)",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          },
+          "next": "@generic_declaration"
+        },
+        {
+          "match": "#(?:\"([^\"\\\\]|\\\\.)*\"|'([^'\\\\]|\\\\.)*')",
+          "token": "number"
+        },
+        {
+          "match": "\"([^\"\\\\]|\\\\.)*\"",
+          "token": "string"
+        },
+        {
+          "match": "'([^'\\\\]|\\\\.)*'",
+          "token": "string"
+        },
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?:[inNL])?\\b",
+          "token": "number.float"
+        },
+        {
+          "match": "[A-Za-z_$][\\w$]*",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          }
+        },
+        {
+          "match": "[{}()\\[\\]]",
+          "token": "delimiter"
+        },
+        {
+          "match": "(\\.\\.\\.|\\.\\.<|\\.\\.)",
+          "token": "operator"
+        },
+        {
+          "match": "[;,.]",
+          "token": "delimiter"
+        },
+        {
+          "match": "[+\\-*/\\\\%&|^~<>!=?:]+",
+          "token": "operator"
+        }
+      ],
+      "type_parameters": [
+        {
+          "match": "\\s+",
+          "token": ""
+        },
+        {
+          "match": "<",
+          "token": "operator",
+          "next": "@type_parameters"
+        },
+        {
+          "match": ">",
+          "token": "operator",
+          "next": "@pop"
+        },
+        {
+          "match": "[A-Za-z_$][\\w$]*",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          }
+        },
+        {
+          "match": "[{}()\\[\\]]",
+          "token": "delimiter"
+        },
+        {
+          "match": "[;,.]",
+          "token": "delimiter"
+        },
+        {
+          "match": "[+\\-*/\\\\%&|^~!=?:]+",
+          "token": "operator"
+        }
+      ],
+      "block_comment": [
+        {
+          "match": "[^/*]+",
+          "token": "comment"
+        },
+        {
+          "match": "\\*\\/",
+          "token": "comment",
+          "next": "@pop"
+        },
+        {
+          "match": "[/*]",
+          "token": "comment"
+        }
+      ],
+      "doc_line_comment": [
+        {
+          "match": "\\[[A-Za-z_][A-Za-z0-9_]*\\]",
+          "token": "comment.doc.param"
+        },
+        {
+          "match": "[^\\[\\r\\n]+",
+          "token": "comment.doc"
+        },
+        {
+          "match": "(?:\\r\\n|\\r|\\n)",
+          "token": "",
+          "next": "@pop"
+        },
+        {
+          "match": "\\[",
+          "token": "comment.doc"
+        }
+      ],
+      "doc_block_comment": [
+        {
+          "match": "\\[[A-Za-z_][A-Za-z0-9_]*\\]",
+          "token": "comment.doc.param"
+        },
+        {
+          "match": "[^/*\\[]+",
+          "token": "comment.doc"
+        },
+        {
+          "match": "\\*\\/",
+          "token": "comment.doc",
+          "next": "@pop"
+        },
+        {
+          "match": "[/*]",
+          "token": "comment.doc"
+        },
+        {
+          "match": "\\[",
+          "token": "comment.doc"
+        }
+      ],
+      "jsx_tag": [
+        {
+          "match": "\\s+",
+          "token": ""
+        },
+        {
+          "match": "\\/>",
+          "token": "tag",
+          "next": "@pop"
+        },
+        {
+          "match": ">",
+          "token": "tag",
+          "switchTo": "@jsx_children"
+        },
+        {
+          "match": "[A-Za-z_$][\\w$:-]*(?=\\s*=)",
+          "token": "attribute.name"
+        },
+        {
+          "match": "=",
+          "token": "operator"
+        },
+        {
+          "match": "\"([^\"\\\\]|\\\\.)*\"",
+          "token": "string"
+        },
+        {
+          "match": "'([^'\\\\]|\\\\.)*'",
+          "token": "string"
+        },
+        {
+          "match": "\\{",
+          "token": "delimiter.bracket",
+          "next": "@jsx_expression"
+        }
+      ],
+      "jsx_children": [
+        {
+          "match": "<\\/>",
+          "token": "tag",
+          "next": "@pop"
+        },
+        {
+          "match": "</[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*\\s*>",
+          "token": "tag",
+          "next": "@pop"
+        },
+        {
+          "match": "(?<![\\w)\\]])<>",
+          "token": "tag",
+          "next": "@jsx_children"
+        },
+        {
+          "match": "(?<![\\w)\\]])<\\/?[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*",
+          "token": "tag",
+          "next": "@jsx_tag"
+        },
+        {
+          "match": "\\{",
+          "token": "delimiter.bracket",
+          "next": "@jsx_expression"
+        },
+        {
+          "match": "[^<{]+",
+          "token": ""
+        }
+      ],
+      "jsx_expression": [
+        {
+          "match": "\\{",
+          "token": "delimiter.bracket",
+          "next": "@jsx_expression"
+        },
+        {
+          "match": "\\}",
+          "token": "delimiter.bracket",
+          "next": "@pop"
+        },
+        {
+          "match": "(?<![\\w)\\]])<>",
+          "token": "tag",
+          "next": "@jsx_children"
+        },
+        {
+          "match": "(?<![\\w)\\]])<\\/?[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*",
+          "token": "tag",
+          "next": "@jsx_tag"
+        },
+        {
+          "match": "\\/\\/.*$",
+          "token": "comment"
+        },
+        {
+          "match": "\\/\\*",
+          "token": "comment",
+          "next": "@block_comment"
+        },
+        {
+          "match": "\\boperator(?:\\[\\]=?|[+\\-*/\\\\%&|^~<>!=?:]+)",
+          "token": "identifier"
+        },
+        {
+          "match": "/(?![/*])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\])*\\]|[^/\\\\\\r\\n])+/[dgimsuvy]*",
+          "token": "regexp"
+        },
+        {
+          "match": "#(?:\"([^\"\\\\]|\\\\.)*\"|'([^'\\\\]|\\\\.)*')",
+          "token": "number"
+        },
+        {
+          "match": "\"([^\"\\\\]|\\\\.)*\"",
+          "token": "string"
+        },
+        {
+          "match": "'([^'\\\\]|\\\\.)*'",
+          "token": "string"
+        },
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?:[inNL])?\\b",
+          "token": "number.float"
+        },
+        {
+          "match": "\\bvar!(?=\\s|[_$A-Za-z])",
+          "token": "keyword.declaration"
+        },
+        {
+          "match": "(?:fun|fn|func|function|val|var|let|const)(?=\\s*<)",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          },
+          "next": "@generic_declaration"
+        },
+        {
+          "match": "[A-Za-z_$][\\w$]*",
+          "token": "@cases",
+          "cases": {
+            "@modifierKeywords": "keywordModifier",
+            "@functionKeywords": "keywordFunction",
+            "@typeKeywords": "keywordType",
+            "@declarationKeywords": "keyword.declaration",
+            "@controlKeywords": "keyword.control",
+            "@default": "identifier"
+          }
+        },
+        {
+          "match": "[{}()\\[\\]]",
+          "token": "delimiter"
+        },
+        {
+          "match": "(\\.\\.\\.|\\.\\.<|\\.\\.)",
+          "token": "operator"
+        },
+        {
+          "match": "[;,.]",
+          "token": "delimiter"
+        },
+        {
+          "match": "[+\\-*/\\\\%&|^~<>!=?:]+",
+          "token": "operator"
+        }
+      ]
+    }
+  },
+  "configuration": {
+    "comments": {
+      "lineComment": "//",
+      "blockComment": [
+        "/*",
+        "*/"
+      ]
+    },
+    "brackets": [
+      [
+        "{",
+        "}"
+      ],
+      [
+        "[",
+        "]"
+      ],
+      [
+        "(",
+        ")"
+      ]
+    ],
+    "autoClosingPairs": [
+      {
+        "open": "{",
+        "close": "}"
+      },
+      {
+        "open": "[",
+        "close": "]"
+      },
+      {
+        "open": "(",
+        "close": ")"
+      },
+      {
+        "open": "\"",
+        "close": "\"",
+        "notIn": [
+          "string"
+        ]
+      },
+      {
+        "open": "'",
+        "close": "'",
+        "notIn": [
+          "string"
+        ]
+      }
+    ],
+    "surroundingPairs": [
+      {
+        "open": "{",
+        "close": "}"
+      },
+      {
+        "open": "[",
+        "close": "]"
+      },
+      {
+        "open": "(",
+        "close": ")"
+      },
+      {
+        "open": "<",
+        "close": ">"
+      },
+      {
+        "open": "\"",
+        "close": "\""
+      },
+      {
+        "open": "'",
+        "close": "'"
+      }
+    ],
+    "indentationRules": {
+      "increaseIndentPattern": "^.*(?:\\{[^}\"']*|->|<(?:>|(?!/)(?![^<>]*\\/>)[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*(?:\\s+[^<>]*)?>))\\s*$",
+      "decreaseIndentPattern": "^\\s*(?:\\}|<\\/(?:>|[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*\\s*>))"
+    },
+    "onEnterRules": [
+      {
+        "afterText": "^\\s*<\\/(?:>|[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*\\s*>)",
+        "beforeText": "<(?:>|(?!/)(?![^<>]*\\/>)[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*(?:\\s+[^<>]*)?>)\\s*$",
+        "indentAction": "indentOutdent"
+      },
+      {
+        "beforeText": "<(?:>|(?!/)(?![^<>]*\\/>)[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*(?:\\s+[^<>]*)?>)\\s*$",
+        "indentAction": "indent"
+      },
+      {
+        "afterText": "^\\s*[)\\]}]",
+        "beforeText": "->\\s*$",
+        "indentAction": "indentOutdent"
+      },
+      {
+        "beforeText": "->\\s*$",
+        "indentAction": "indent"
+      }
+    ]
+  }
+};

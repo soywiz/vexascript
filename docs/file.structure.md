@@ -116,6 +116,102 @@ This section is the fast onboarding map for agents and contributors.
 
 ### Tooling and Integration Pieces
 
+- Go implementation (`cmd/vexa/`, `internal/`). The native lexer and parser feed primitive analysis, the JavaScript emitter, and shared editor navigation. The LSP and MCP servers own the corresponding transports, and the Go esbuild adapter builds the TypeScript bootstrap seed. The Go module graph resolves local source, package and asset imports, and the native formatter and dev server share the Go compiler pipeline. Both emitters use the operator naming table in `compiler/operator-names.json`. The Go JSX parser and emitter live in `internal/syntax/jsx.go` and `internal/jsemit/jsx.go`, with factory configuration resolved by the CLI. Go folding and selection ranges use the AST traversal in `internal/syntax/walk.go`. The LSP shares diagnostic reporting between notifications and pull requests. Go class completion uses member declarations resolved by the analyzer. Go type-only declarations are defined in `internal/syntax/type_declarations.go`. The Go analyzer reads ECMAScript global declarations in `internal/analysis/runtime.go`. The JavaScript module transformer in `internal/jsmodule/` rewrites imports and exports for the shared bundle runtime.
+- Foreign library and struct emission is implemented in `compiler/runtime/foreignLibrary.ts`, `compiler/runtime/foreignStruct.ts`, `compiler/runtime/emitter.ts`, and the Go files `internal/jsemit/foreign_library.go` and `internal/jsemit/foreign_struct.go`. Both compilers embed the loader and pointer wrappers from `compiler/runtime/foreign-library-runtime.txt`. The shared parser and bundle cases live in `testFixtures/parity/foreign-interface/`.
+- Both emitters load the environment detection expressions from `compiler/runtime/host-intrinsics.json`. Native JavaScript emission warnings are collected in `internal/analysis/lowering_warnings.go`.
+- Shared CLI contract cases, input files, generated artifact snapshots, and JSON-RPC recordings live in `testFixtures/parity/` and are executed by `cli/parity.test.ts` against both backends. Runtime cases share the log-capture harness in `compiler/test/runtimeFixtures.ts`. Lexer fixtures hold full token streams and lexical diagnostics in `testFixtures/parity/lexer/`. The TypeScript and Go lexer tests read those files directly.
+- The standalone analysis suites read the sources and diagnostic snapshots in `testFixtures/parity/semantics/`. TypeScript tests reuse those sources through `compiler/test/semanticFixtures.ts`.
+- Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `compiler/syntax-assets/`.
+- CLI help for unknown topics uses the expanded command listing in `cli/help-all.txt`. The Go CLI fills in the package version when printing it.
+
+- The Go module graph reads imported JSON shapes and property locations in `internal/modulegraph/asset_types.go`. The editor uses these locations to navigate from nested member accesses to JSON keys.
+
+- The TypeScript and Go test commands share the declarations in `cli/test-declarations.txt` and use Node's test runner. Their discovery and compilation paths live in `cli/testRunner.ts`, `cli/io.ts` and `cmd/vexa/test.go`.
+- Native project compiler-option discovery is in `internal/project/options.go`. The CLI and module graph share its JSX factory selection. The graph resolves automatic JSX runtime imports along with ordinary imports, and also reads `baseUrl` and import mappings.
+- Native runtime dependency discovery is in `internal/project/dependencies.go`. The CLI uses `cmd/vexa/dependencies.go` to install missing packages before bundling, running or serving a project.
+- Go variable delegation is classified in `internal/analysis/delegates.go` and emitted from `internal/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
+- Go variable declaration lists use `internal/syntax/variables.go` for the shared AST shape and `internal/jsemit/variables.go` for JavaScript emission.
+- Go extension property accessors are parsed in `internal/syntax/extension_properties.go` and resolved in `internal/analysis/extensions.go`. The JavaScript emitter shares getter and setter resolution across local and imported extensions.
+- Go enum declarations and constant-expression checks live in `internal/analysis/enum.go`. JavaScript emission and enum indexing consume the same declarations from the analyzer.
+- Configured ambient type packages, their external modules, and their triple-slash declaration references are resolved in `internal/modulegraph/ambient_types.go`.
+- Go resolves installed package exports and their declaration provenance in `internal/modulegraph/package_types.go`. Package aliases, interfaces and constructor declarations share that resolver.
+- Go import diagnostics use the module graph's declaration resolver in `internal/modulegraph/import_diagnostics.go`. `internal/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
+- Go LSP handles workspace settings changes, file watchers and client responses in `internal/lsp/client_settings.go`.
+- Go LSP dependency installation actions live in `internal/editor/dependency_actions.go` and execute from `internal/lsp/dependency_commands.go`.
+- Go LSP code actions use the source ranges and bindings in `internal/editor/code_actions.go` to produce workspace edits.
+- Call signature fixes live in `internal/editor/call_actions.go`. JSX prop fixes use the analyzer's component declarations and live in `internal/editor/jsx_actions.go`. Missing-member fixes use workspace class resolution in `internal/editor/member_actions.go`.
+- Declaration spelling fixes live in `internal/editor/declaration_keyword_actions.go`. Unused-import diagnostics use binding and type resolution from `internal/analysis/unused_imports.go`, and their fixes live in `internal/editor/unused_import_actions.go`.
+- Template edits live in `internal/editor/template_actions.go`. Character literal repairs use recovered parser ranges in `internal/editor/character_actions.go`.
+- Go LSP fixes for legacy member keywords live in `internal/editor/member_keyword_actions.go` and use the project's canonical declaration settings.
+- Override checks live in `internal/analysis/overrides.go`. The LSP adds missing modifiers in `internal/editor/override_actions.go` and fixes inherited signatures in `internal/editor/interface_actions.go`.
+- Go checks class interface contracts in `internal/analysis/interface_contracts.go`. The LSP shares class member insertion between `internal/editor/interface_actions.go` and `internal/editor/abstract_actions.go`.
+- Import quick fixes use `compiler/lsp/importFixes.ts` and `internal/editor/import_actions.go`. They rank workspace declarations and generate the import edit.
+- The LSP servers share `compiler/lsp/jsx-block-completions.json` for JSX block snippets. Go handles the snippets and closing-tag suggestions in `internal/editor/jsx_completion.go`.
+- Go resolves declared JSX tags and attributes in `internal/analysis/jsx_members.go`. `internal/editor/jsx_opening.go` recovers unfinished tags for completions, and `internal/editor/jsx_attributes.go` builds attribute edits.
+- Go resolves documentation links in `internal/editor/documentation_navigation.go` and JSX prop navigation in `internal/editor/jsx_navigation.go`. Shared local navigation sources live in `testFixtures/parity/navigation/`.
+- Go resolves signature-help call labels, generic substitutions and overloads from the standard library or project declarations in `internal/analysis/invocation_signatures.go`. Its editor translates those signatures to protocol responses in `internal/editor/navigation.go`. Portable signature-help sources use cursor markers in `testFixtures/parity/signature-help/`.
+- Go resolves member completions through `internal/analysis/member_completion.go` and reads ECMAScript and DOM interface members from `internal/analysis/runtime_members.go`. Configured DOM globals and expression types are resolved in `internal/analysis/dom_members.go`. The editor formats completion items and edits in `internal/editor/completion.go`. Shared member-completion inputs live in `testFixtures/parity/member-completions/`.
+- Go lists lexical symbols, named arguments and workspace imports in `internal/editor/symbol_completion.go`. It reads scope bindings from `internal/analysis/scope_bindings.go` and standard symbols from `compiler/lsp/standard-symbols.json`. After changing the default libraries, regenerate the standard symbols by running `scripts/generateLspStandardSymbols.ts` with tsx and `scripts/registerTextModuleLoader.cjs`.
+- Go resolves literal unions for assignment and comparison completions in `internal/analysis/literal_completions.go` and inserts their values in `internal/editor/literal_completion.go`.
+- The LSP conversions between `if` chains and `match` live in `compiler/lsp/matchConditionalFixes.ts` and `internal/editor/match_actions.go`. Both read the cases under `testFixtures/parity/match-actions/`.
+- Go parses match patterns in `internal/syntax/match.go`, projects their lowered AST in `internal/syntax/match_preview.go`, and emits the corresponding runtime tests and bindings in `internal/jsemit/match.go`.
+- Go annotation parsing lives in `internal/syntax/annotations.go`. JavaScript names and inline calls are emitted from `internal/jsemit/annotations.go`. The named-argument ordering used by Go call emission lives in `internal/jsemit/call_arguments.go`.
+- Go function overload groups, import bindings, and call selection live in `internal/analysis/overloads.go`.
+- Go checks local function, method and class constructor arguments in `internal/analysis/call_diagnostics.go`, including named argument binding, explicit generic calls and generic class receiver context.
+- Go checks duplicate variables, function signatures and class fields in `internal/analysis/declarations.go`. The LSP offers field removal edits in `internal/editor/duplicate_field_actions.go`.
+- Go validates annotation applications in `internal/analysis/annotation_diagnostics.go` using local, imported and shared runtime declarations.
+- Go compares array, literal and class shapes in `internal/analysis/type_shapes.go`. `internal/analysis/runtime.go` loads standard utility aliases, and `internal/analysis/type_queries.go` resolves their conditional types.
+- Go specializes inherited class members and constructor types in `internal/analysis/class_instances.go`.
+- Go checks delegated property values and tuple accessors in `internal/analysis/delegates.go`.
+- Go resolves and validates object method calls in `internal/analysis/generic_calls.go` and `internal/analysis/call_diagnostics.go`. Primitive member checks read boxed interface declarations in `internal/analysis/primitive_members.go`.
+- Go resolves standard Promise construction, executor calls and static Promise methods in `internal/analysis/promises.go`.
+- Go expands template literal types and infers conditional template captures in `internal/analysis/template_types.go`.
+- Go evaluates constructor, receiver and intrinsic string utility types in `internal/analysis/type_utilities.go`.
+- Go checks inferred and explicit type arguments against supported generic constraints in `internal/analysis/type_constraints.go`.
+- Go checks arithmetic operands in `internal/analysis/arithmetic.go`. `internal/analysis/index_diagnostics.go` substitutes receiver type arguments for index operators and reports missing getter and setter overloads.
+- Go reports unresolved names in type annotations in `internal/analysis/type_use_diagnostics.go`. The declaration names for `compilerOptions.lib` DOM come from the shared runtime source. `internal/analysis/ordering.go` checks operator declaration arity.
+- Go validates assignment and increment targets in `internal/analysis/write_targets.go`. Readonly checks use resolved tuple, array, mapped type and class member declarations. Primitive assignment and class initializer checks report mismatches against declared types.
+- Go tracks definite assignment in `internal/analysis/definite_assignment.go`. The LSP uses the shared diagnostic offsets in `internal/editor/initialization_actions.go` to insert `var!`.
+- Go validates the placement of return, yield and labeled branches, and checks switch case exit paths in `internal/analysis/control_diagnostics.go`.
+- Contextual parameter and return types for function expressions and arrows are checked in `internal/analysis/callable_bodies.go`.
+- Function signatures used as values are parsed and compared in `internal/analysis/function_values.go`.
+- Go emits temporary declarations for optional-chain writes in `internal/jsemit/optional_assignment.go`.
+- Go generator yield inference and validation live in `internal/analysis/generators.go`. Iterator element types and asynchronous loop lowering are determined in `internal/analysis/iteration.go`.
+- Go validates explicit primitive return types and exit paths in `internal/analysis/returns.go`. Semantic messages use the parsed source tokens for expression excerpts and CLI highlighting.
+- Go narrows literal unions in numeric and regular-expression match patterns in `internal/analysis/match_flow.go`. Assertion-signature calls narrow their arguments in `internal/analysis/assertion_flow.go`.
+- Go tracks narrowed bindings and properties across null checks, short-circuit conditions, loop conditions, match arms and early exits in `internal/analysis/flow.go`. Literal discriminants can identify a union branch while retaining its declaration scope.
+- Go checks nullable member access, class member visibility, and missing properties on explicitly unknown values and local classes in `internal/analysis/member_diagnostics.go`.
+- Go presents overloaded operator hover and definitions in `internal/editor/operator_navigation.go` using the declarations selected by semantic analysis.
+- Go resolves annotation hover, definition and signature help in `internal/editor/annotation_navigation.go` and uses the same declarations for completion.
+- Go LSP and MCP share constructor signature help in `internal/editor/navigation.go`, using the project declaration resolver for imported classes.
+- Go offers explicit parameter annotations and field type corrections in `internal/editor/type_actions.go`. Field edits use the declaration’s file, including for imported classes.
+- Go generates optional access and non-null assertion edits from the operator range in `internal/editor/nullable_actions.go`.
+- Go checks inherited abstract members and abstract class construction in `internal/analysis/abstract_classes.go`. Built-in ordering comparisons are checked in `internal/analysis/ordering.go`.
+- Go generates missing abstract member implementations in `internal/editor/abstract_actions.go` using the inherited signature and the project's canonical function keyword.
+- Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.
+- Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
+- Go registers namespace declarations, exported types and runtime members in `internal/analysis/namespaces.go`. Namespace JavaScript emission lives in `internal/jsemit/namespace.go`.
+- Go evaluates finite `keyof` queries and mapped types in `internal/analysis/mapped_types.go`. Inferred and mapped object fields retain the scope needed to resolve their declarations.
+- Go checks open string-indexed and finite literal-key record assignments in `internal/analysis/record_assignments.go`.
+- Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
+- Await decorations use the same Promise and iteration metadata as JavaScript emission. The editor implementations live in `compiler/lsp/autoAwaitDecorations.ts` and `internal/editor/auto_await.go` and share the fixtures in `testFixtures/parity/auto-await/`.
+- Editor keyword completions use `compiler/lsp/keyword-completions.json`. Annotation completion uses the declarations in `compiler/runtime/vexascript.d.vx` and each open document, with the Go implementation in `internal/editor/annotation_completion.go`.
+- Go LSP request timings and versioned diagnostic and semantic token results live in `internal/lsp/timings.go`.
+- Go semantic token classification, deprecation modifiers, and range slicing live in `internal/editor/semantic_tokens.go`. JSX recovery for highlighting uses `internal/syntax/jsx.go`. Shared highlighting inputs live in `testFixtures/parity/semantic-tokens/`.
+- Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.
+- Method implementation and override navigation are handled by `compiler/lsp/memberHierarchyNavigation.ts` and `internal/editor/method_navigation.go`. Both are exercised with shared LSP transcripts for local and imported methods.
+- Go on-type indentation and JSX tag closing live in `internal/editor/on_type_formatting.go`. The Go LSP serves the standard request and the custom form that accepts unsaved source text.
+- Go LSP and MCP navigate import specifiers through `internal/editor/import_navigation.go` and the export graph in `internal/modulegraph/navigation.go`. `internal/editor/call_navigation.go` resolves named arguments and base constructors. `internal/editor/runtime_navigation.go` locates embedded runtime declarations for standard constructors, members and types.
+- Go LSP and MCP share cross-file reference and rename resolution in `internal/editor/workspace_references.go`. MCP writes the requested edits through `internal/mcp/workspace_edit.go`.
+- Go named import formatting uses declaration spans in `internal/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
+- Go uses parsed expression spans to choose spacing in `internal/formatting/spacing.go`, including ranges, comprehensions and match arms.
+- The Go formatter uses token-based layout for source that the parser cannot complete. Its parser entrypoint also recovers a generic type closer joined to an assignment operator.
+- Go emits statements for value-producing `if` branches and early exits in `internal/jsemit/control_expressions.go`.
+- Shared parser inputs and AST snapshots live in `testFixtures/parity/parser/`. The TypeScript and Go parser tests infer the parser mode from each fixture's source extension.
+- Native export parsing lives in `internal/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `internal/jsemit/export.go`.
+- Native module resolution in `internal/modulegraph/` uses `packages.go` for installed packages and the pnpm virtual store, and `node_builtins.go` for Node built-in modules. The TypeScript resolver and Go module graph read the same list from `compiler/node-builtins.json`.
+- Go support status and local verification live in `docs/go-port.md`. `scripts/selfHostCi.ts` records the TypeScript and native Go bootstrap attempts, the independent seed built by `cmd/vexa-esbuild-bootstrap/`, and side-by-side timings in transpile-only and VexaScript checking modes. The default CLI check for TypeScript source is implemented in `cmd/vexa/typescript_check.go`. `cli/parityFiles.ts` stages the files used by the shared CLI fixtures.
+
 - Distribution builds: `scripts/build.ts` bundles both the Node CLI and the dependency-free `vexascript/vite` package entrypoint with esbuild, copies the Vite public declaration file plus compiler runtime declarations through asynchronous Node APIs, while `scripts/buildVscodeServer.ts` performs the equivalent plugin-aware server bundle for the VS Code extension; `scripts/build.test.ts` and `compiler/vscodeext-packaging.test.ts` validate the emitted package contracts.
 - Release publishing: `scripts/bumpVersion.ts`, exposed as `pnpm bump <version>`, requires a clean attached Git branch, validates and synchronizes the root package plus VS Code extension versions, creates a release commit when needed, creates an annotated version tag, and pushes that tag to `origin`; `scripts/bumpVersion.test.ts` covers manifest synchronization and the Git release sequence.
 - Compilation pipeline (separate shared parse and parse + analysis artifacts):
@@ -214,7 +310,7 @@ This section is the fast onboarding map for agents and contributors.
 - GitHub automation:
   - Continuous-integration workflow that runs the complete repository suite with LCOV coverage on Ubuntu, uploads same-repository coverage reports to Codecov, and performs JavaScript compiler self-hosting on an isolated runner on pushes to `main` and relevant pull requests: `.github/workflows/tests.yml`
   - Coverage job-summary renderer that aggregates LCOV line, function, and branch totals and links the tested commit to Codecov: `scripts/coverageSummary.ts` (tests: `scripts/coverageSummary.test.ts`)
-  - Self-hosting CI driver that performs two byte-identical JavaScript generations and publishes the stage result to the GitHub Actions step summary: `scripts/selfHostCi.ts`
+  - Self-hosting CI driver that verifies byte-stable JavaScript generations and publishes the compilation timing comparison and verification to the GitHub Actions step summary: `scripts/selfHostCi.ts`
 
 ### Docs and Specs
 

@@ -1,0 +1,37 @@
+@WORK@/invalid-extension.vx:1:5 - error MYL2003: Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+      ~~~~~
+@WORK@/invalid-extension.vx:1:28 - error MYL2003: Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+                             ~~~~~
+@WORK@/invalid-extension.vx:1:38 - error MYL2001: Undefined variable 'Point'
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+                                       ~~~~~
+@WORK@/invalid-extension.vx:1:44 - error MYL2001: Undefined variable 'x'
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+                                             ~
+@WORK@/invalid-extension.vx:1:46 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+                                               ~
+@WORK@/invalid-extension.vx:1:57 - error MYL2001: Undefined variable 'y'
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+                                                          ~
+@WORK@/invalid-extension.vx:1:59 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+1 fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+                                                            ~
+@WORK@/invalid-extension.vx:2:5 - error MYL2003: Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)
+      ~~~~~
+@WORK@/invalid-extension.vx:2:29 - error MYL2003: Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+2 fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)
+                              ~~~~~
+@WORK@/invalid-extension.vx:2:54 - error MYL2017: Operator '-' is not defined for types 'unknown' and 'unknown'
+2 fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)
+                                                       ~
+@WORK@/invalid-extension.vx:2:74 - error MYL2017: Operator '-' is not defined for types 'unknown' and 'unknown'
+2 fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)
+                                                                           ~
+@WORK@/invalid-extension.vx:2:64 - error MYL2017: Operator '+' is not defined for types 'unknown' and 'unknown'
+2 fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)
+                                                                 ~
+Compilation failed for @WORK@/invalid-extension.vx

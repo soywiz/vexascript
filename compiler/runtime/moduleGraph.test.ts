@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { Script, createContext, describe, expect, it, join, mkdir, mkdtemp, rm, tmpdir, writeFile } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import {
@@ -253,8 +254,8 @@ describe("bundleModuleGraph", () => {
     await ensureEcmaScriptRuntimeProgram();
     await withTempProject(
       {
-        "runtime/myengine-runtime.vx": "class Vector3(val x: number, val y: number, val z: number)\n",
-        "example/main.vx": "const p = Vector3(1, 2, 3)\n"
+        "runtime/myengine-runtime.vx": await readParitySource("global-symbols/geometry.vx"),
+        "example/main.vx": await readParitySource("global-symbols/main.vx")
       },
       async (dir) => {
         const runtimePath = join(dir, "runtime", "myengine-runtime.vx");
@@ -268,7 +269,7 @@ describe("bundleModuleGraph", () => {
         expect(result.errors).toEqual([]);
         expect(result.code).toContain("class Vector3 {");
         expect(result.code).toContain("globalThis.Vector3 = Vector3;");
-        expect(result.code).toContain("const p = new Vector3(1, 2, 3);");
+        expect(result.code).toContain("const point = new Vector3(1, 2, 3);");
       }
     );
   });
@@ -970,22 +971,8 @@ describe("bundleModuleGraph", () => {
     await withTempProject(
       {
         "node_modules/@types/node/package.json": JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
-        "node_modules/@types/node/index.d.ts": dedent`
-          declare module "fs/promises" {
-            export function writeFile(path: string, data: string): Promise<void>;
-            export function readFile(path: string, encoding: string): Promise<string>;
-          }
-        `,
-        "main.vx": dedent`
-          import { readFile, writeFile } from "fs/promises"
-
-          sync fun main() {
-            writeFile("demo.txt", "test")
-            console.log(readFile("demo.txt", "utf-8"))
-          }
-
-          await main()
-        `
+        "node_modules/@types/node/index.d.ts": await readParitySource("node-ambient-await/index.d.ts"),
+        "main.vx": await readParitySource("node-ambient-await/main.vx")
       },
       async (dir) => {
         const result = await bundleModuleGraph(join(dir, "main.vx"), "conservative");

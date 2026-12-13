@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Class 'Map' incorrectly implements interface 'Readable'. Property 'say' is missing",
+    "line": 3,
+    "column": 6
+  }
+]

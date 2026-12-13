@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"Expected string argument \"file\""}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\n  \"contents\": {\n    \"kind\": \"markdown\",\n    \"value\": \"```typescript\\nconst answer: int\\n```\"\n  },\n  \"range\": {\n    \"start\": {\n      \"line\": 0,\n      \"character\": 6\n    },\n    \"end\": {\n      \"line\": 0,\n      \"character\": 12\n    }\n  }\n}"}]}}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Expected non-negative integer argument \"line\""}}
+{"jsonrpc":"2.0","id":4,"error":{"code":-32000,"message":"Unknown MCP tool \"unknown\"tool\""}}
+{"jsonrpc":"2.0","id":5,"error":{"code":-32000,"message":"Expected non-negative integer argument \"character\""}}

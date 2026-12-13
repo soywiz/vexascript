@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Member 'min' is not static and cannot be accessed on class 'Box3'",
+    "line": 6,
+    "column": 5
+  },
+  {
+    "message": "Member 'clone' is not static and cannot be accessed on class 'Box3'",
+    "line": 7,
+    "column": 5
+  }
+]

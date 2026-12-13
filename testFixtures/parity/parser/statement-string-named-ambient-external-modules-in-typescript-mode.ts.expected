@@ -1,0 +1,26 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 65,
+      "declarationKind": "module",
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 68,
+            "expression": {
+              "kind": 8,
+              "name": "PIXI"
+            }
+          }
+        ]
+      },
+      "declared": true,
+      "externalModuleName": {
+        "kind": 12,
+        "value": "pixi.js"
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "../test/expect";
 import dedent from "compiler/utils/dedent";
+import { readParitySource } from "../test/parityProtocol";
 import { createAnalysisSession } from "./analysisSession";
 import { createStringTemplateCodeActions } from "./stringTemplateFixes";
 
@@ -35,8 +36,8 @@ function applyEdit(
 }
 
 describe("string template quick fixes", () => {
-  it("removes braces from a simple template interpolation", () => {
-    const source = "val message = `Hello, ${name}!`\n";
+  it("removes braces from a simple template interpolation", async () => {
+    const source = await readParitySource("template-actions/remove-braces.input");
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
       uri: URI,
@@ -52,8 +53,8 @@ describe("string template quick fixes", () => {
     expect(edit ? applyEdit(source, edit) : source).toBe("val message = `Hello, $name!`\n");
   });
 
-  it("adds braces to a shorthand template interpolation", () => {
-    const source = "val message = `Hello, $name!`\n";
+  it("adds braces to a shorthand template interpolation", async () => {
+    const source = await readParitySource("template-actions/add-braces.input");
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
       uri: URI,
@@ -69,8 +70,8 @@ describe("string template quick fixes", () => {
     expect(edit ? applyEdit(source, edit) : source).toBe("val message = `Hello, ${name}!`\n");
   });
 
-  it("does not offer a brace toggle for compound template expressions", () => {
-    const source = "val message = `Hello, ${user.name}!`\n";
+  it("does not offer a brace toggle for compound template expressions", async () => {
+    const source = await readParitySource("template-actions/compound.input");
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
       uri: URI,
@@ -82,8 +83,8 @@ describe("string template quick fixes", () => {
     expect(actions).toEqual([]);
   });
 
-  it("does not offer brace removal in TypeScript files", () => {
-    const source = "const message = `Hello, ${name}!`\n";
+  it("does not offer brace removal in TypeScript files", async () => {
+    const source = await readParitySource("template-actions/typescript.input");
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
       uri: "file:///demo.ts",
@@ -95,14 +96,8 @@ describe("string template quick fixes", () => {
     expect(actions).toEqual([]);
   });
 
-  it("converts string concatenation chains into template literals", () => {
-    const source = dedent`
-      class Rectangle {
-        describe() {
-          return "Rectangle(" + this.width + "x" + this.height + ")"
-        }
-      }
-      `;
+  it("converts string concatenation chains into template literals", async () => {
+    const source = await readParitySource("template-actions/concatenate.input");
 
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
@@ -126,8 +121,8 @@ describe("string template quick fixes", () => {
     );
   });
 
-  it("escapes template-sensitive characters from string segments", () => {
-    const source = "let label = \"a`\" + value + \"${b}\"\n";
+  it("escapes template-sensitive characters from string segments", async () => {
+    const source = await readParitySource("template-actions/escaping.input");
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
       uri: URI,
@@ -140,8 +135,8 @@ describe("string template quick fixes", () => {
     expect(edit?.newText).toBe("`a\\`${value}\\${b}`");
   });
 
-  it("does not offer the fix for numeric addition", () => {
-    const source = "let total = width + height\n";
+  it("does not offer the fix for numeric addition", async () => {
+    const source = await readParitySource("template-actions/numeric.input");
     const session = createAnalysisSession(source);
     const actions = createStringTemplateCodeActions({
       uri: URI,

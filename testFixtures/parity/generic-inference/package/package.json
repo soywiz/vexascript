@@ -1,0 +1,5 @@
+{
+  "name": "fixture-generics",
+  "main": "./index.cjs",
+  "types": "./types/index.d.cts"
+}

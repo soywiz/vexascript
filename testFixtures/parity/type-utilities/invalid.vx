@@ -1,0 +1,10 @@
+class Box(val value: int)
+type ConstructorArgs = ConstructorParameters<Box>
+type Instance = InstanceType<Box>
+type Method = Box.(value: string) => boolean
+type Receiver = ThisParameterType<Method>
+type Label = NoInfer<Uppercase<"straße">>
+val argumentsList: ConstructorArgs = ["wrong"]
+val instance: Instance = "wrong"
+val receiver: Receiver = "wrong"
+val label: Label = "straße"

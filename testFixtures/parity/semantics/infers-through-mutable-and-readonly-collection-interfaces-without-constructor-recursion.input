@@ -1,0 +1,3 @@
+declare function first<T>(values: ReadonlySet<T>): T | undefined
+const values = new Set<string>()
+const result: string | undefined = first(values)

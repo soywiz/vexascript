@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Expected at least 1 argument(s), but got 0",
+    "line": 1,
+    "column": 29
+  },
+  {
+    "message": "Expected at least 1 argument(s), but got 0",
+    "line": 2,
+    "column": 39
+  }
+]

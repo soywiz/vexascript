@@ -1,0 +1,12 @@
+class Base(val name: string)
+class Derived(name: string) extends Base(name)
+fun unwrap(value?: Base): string {
+  return value?.name ?? "missing"
+}
+fun choose(flag: boolean): Derived | undefined {
+  return if (flag) { Derived("derived") } else { undefined }
+}
+fun size(values: readonly int[]): int => int(values.length)
+val result = choose(true)
+val values: int[] = [1i, 2i]
+console.log(unwrap(result), unwrap(undefined), size(values), false as false)

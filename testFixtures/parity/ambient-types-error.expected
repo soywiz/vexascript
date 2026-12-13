@@ -1,0 +1,7 @@
+@WORK@/negative.vx:2:3 - error MYL2015: Type 'string' is not assignable to return type 'int'
+2   return process.title
+    ~~~~~~
+@WORK@/negative.vx:4:13 - error MYL2001: Undefined variable 'internalMarker'
+4 console.log(internalMarker)
+              ~~~~~~~~~~~~~~
+Compilation failed for @WORK@/negative.vx

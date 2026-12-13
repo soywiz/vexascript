@@ -1,0 +1,4 @@
+class User {
+  constructor(public readonly id: string, private age: int = 0) {
+  }
+}

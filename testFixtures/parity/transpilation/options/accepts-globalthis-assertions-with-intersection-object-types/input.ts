@@ -1,0 +1,1 @@
+const host = globalThis as typeof globalThis & { document?: { createElement(tagName: string): string } }

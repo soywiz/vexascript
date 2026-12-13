@@ -1,4 +1,5 @@
 import { describe, expect, it } from "../test/expect";
+import { readParitySource } from "../test/parityProtocol";
 import { createAnalysisSession } from "./analysisSession";
 import { createReturnTypeCodeActions } from "./returnTypeFixes";
 
@@ -40,7 +41,7 @@ function applyEdits(
 
 describe("explicit return type quick fixes", () => {
   it("adds an inferred return type to a function declaration", async () => {
-    const source = "function add(a: number, b: number) {\n  return a + b\n}\n";
+    const source = await readParitySource("return-actions/add.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -58,7 +59,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("offers the fix while the cursor is inside the parameter list", async () => {
-    const source = "function add(a: number, b: number) {\n  return a + b\n}\n";
+    const source = await readParitySource("return-actions/add.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -71,7 +72,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("wraps the inferred type in Promise for async functions", async () => {
-    const source = "async function load() {\n  return 1\n}\n";
+    const source = await readParitySource("return-actions/async-literal.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -88,7 +89,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("does not double-wrap Promise values returned by async functions", async () => {
-    const source = "async function load() {\n  return Promise.resolve(1)\n}\n";
+    const source = await readParitySource("return-actions/async-promise.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -105,7 +106,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("distributes awaiting across mixed async return unions", async () => {
-    const source = "async function load(ok: boolean) {\n  return ok ? Promise.resolve(1) : 2\n}\n";
+    const source = await readParitySource("return-actions/async-union.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -122,7 +123,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("uses a union when return statements infer different types", async () => {
-    const source = "function format(ok: boolean) {\n  if (ok) return 1\n  return \"fallback\"\n}\n";
+    const source = await readParitySource("return-actions/return-union.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -139,7 +140,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("deduplicates members contributed by union return expressions", async () => {
-    const source = "function format(ok: boolean, other: boolean) {\n  if (ok) return 1\n  return other ? 2 : \"fallback\"\n}\n";
+    const source = await readParitySource("return-actions/dedup-union.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -156,7 +157,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("adds a return type to a class method", async () => {
-    const source = "class C {\n  greet() {\n    return \"hi\"\n  }\n}\n";
+    const source = await readParitySource("return-actions/method.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -173,7 +174,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("does not offer the fix when a return type already exists", async () => {
-    const source = "function add(a: number, b: number): number {\n  return a + b\n}\n";
+    const source = await readParitySource("return-actions/annotated.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -186,7 +187,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("does not offer the fix when the return type cannot be inferred", async () => {
-    const source = "function noop() {\n}\n";
+    const source = await readParitySource("return-actions/uninferred.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,
@@ -199,7 +200,7 @@ describe("explicit return type quick fixes", () => {
   });
 
   it("does not offer the fix outside the signature header", async () => {
-    const source = "function add(a: number, b: number) {\n  return a + b\n}\n";
+    const source = await readParitySource("return-actions/outside-header.input");
     const session = createAnalysisSession(source);
     const actions = await createReturnTypeCodeActions({
       uri: URI,

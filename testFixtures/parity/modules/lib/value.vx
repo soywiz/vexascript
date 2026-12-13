@@ -1,0 +1,2 @@
+import { square } from "./math"
+const answer: int = square(4i)

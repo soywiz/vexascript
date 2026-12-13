@@ -1,0 +1,16 @@
+namespace core {
+  export type output<T> = T extends { _zod: { output: any } }
+    ? T["_zod"]["output"]
+    : unknown
+}
+interface Schema<Output = unknown> {
+  _zod: { output: Output }
+  transform<Next>(fn: (value: core.output<this>) => Next): Schema<Next>
+  parseAsync(value: unknown): Promise<core.output<this>>
+}
+interface StringSchema extends Schema<string> {}
+declare const schema: StringSchema
+const transformed = schema.transform((value) => value.toUpperCase())
+async fun parse(): Promise<string> {
+  return await schema.parseAsync("ready")
+}

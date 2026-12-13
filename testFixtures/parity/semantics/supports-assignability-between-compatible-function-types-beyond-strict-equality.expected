@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 1,
+    "column": 2
+  },
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 7,
+    "column": 2
+  },
+  {
+    "message": "Type '(a: string) => int' is not assignable to type '(a: number) => int'",
+    "line": 12,
+    "column": 13
+  }
+]

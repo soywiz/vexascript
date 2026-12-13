@@ -1,0 +1,13 @@
+@WORK@/negative.vx:2:21 - error MYL2017: Operator '<' is not defined for types 'Box' and 'Box'
+2 val boxes = (Box()) < Box()
+                      ~
+@WORK@/negative.vx:3:21 - error MYL2017: Operator '<=>' is not defined for types 'Box' and 'Box'
+3 val triplet = Box() <=> Box()
+                      ~~~
+@WORK@/negative.vx:5:20 - error MYL2017: Operator '>=' is not defined for types 'string' and 'int'
+5 val invalid = text >= 2i
+                     ~~
+@WORK@/negative.vx:6:21 - error MYL2017: Operator '<=' is not defined for types 'boolean' and 'boolean'
+6 val booleans = true <= false
+                      ~~
+Compilation failed for @WORK@/negative.vx

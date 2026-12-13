@@ -1,0 +1,1 @@
+outer: while (ok) { with (scope) { break outer }; continue outer }; done

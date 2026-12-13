@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Invalid assignment target: left side must be an identifier or member access",
+    "line": 0,
+    "column": 0
+  }
+]

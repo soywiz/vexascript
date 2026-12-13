@@ -2,7 +2,7 @@ import { Analysis } from "compiler/analysis/Analysis";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import { describe, expect, it } from "../test/expect";
-import dedent from "compiler/utils/dedent";
+import { readSemanticTokenFixture } from "../test/semanticTokenFixtures";
 import { createAnalysisSession } from "./analysisSession";
 import {
   createSemanticTokens,
@@ -57,22 +57,8 @@ function decodeTokens(source: string, data: number[]): DecodedToken[] {
 }
 
 describe("semantic tokens", () => {
-  it("continues highlighting declarations after multiline self-closing JSX", () => {
-    const source = dedent`
-      export func SearchBox() {
-        return (
-          <label>
-            <input
-              value="query"
-            />
-          </label>
-        )
-      }
-
-      export func FilterControls() {
-        return <fieldset />
-      }
-    `;
+  it("continues highlighting declarations after multiline self-closing JSX", async () => {
+    const source = await readSemanticTokenFixture("jsx-multiline.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -85,21 +71,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "FilterControls" && token.tokenType === "function")).toBe(true);
   });
 
-  it("keeps semantic colors after an unclosed nested JSX element", () => {
-    const source = dedent`
-      export func View() {
-        return (
-          <button>
-            <div>
-          </button>
-        )
-      }
-
-      export func Later() {
-        const value = compute()
-        return <span>{value}</span>
-      }
-    `;
+  it("keeps semantic colors after an unclosed nested JSX element", async () => {
+    const source = await readSemanticTokenFixture("jsx-recovery.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -112,19 +85,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "value" && token.line === 10 && token.tokenType === "variable")).toBe(true);
   });
 
-  it("preserves JSX-specific attribute and string colors after semantic tokens arrive", () => {
-    const source = dedent`
-      export func Form() {
-        return (
-          <input
-            class="field"
-            aria-label="Task"
-            disabled
-            onInput={() => {}}
-          />
-        )
-      }
-    `;
+  it("preserves JSX-specific attribute and string colors after semantic tokens arrive", async () => {
+    const source = await readSemanticTokenFixture("jsx-attributes.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -140,17 +102,8 @@ describe("semantic tokens", () => {
     }
   });
 
-  it("distinguishes JSX component references from intrinsic tags", () => {
-    const source = dedent`
-      export func View() {
-        return (
-          <Fragment>
-            <Widget />
-            <div />
-          </Fragment>
-        )
-      }
-    `;
+  it("distinguishes JSX component references from intrinsic tags", async () => {
+    const source = await readSemanticTokenFixture("jsx-components.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -163,8 +116,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "div" && token.tokenType === "function")).toBe(false);
   });
 
-  it("visits iterator, iterable, and result expressions in array comprehensions", () => {
-    const source = "val labels = [for (value of values) value.toString()]\n";
+  it("visits iterator, iterable, and result expressions in array comprehensions", async () => {
+    const source = await readSemanticTokenFixture("comprehension.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -176,8 +129,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "toString" && token.tokenType === "method")).toBe(true);
   });
 
-  it("highlights valid character literals as numbers and invalid ones as strings", () => {
-    const source = "val code = #'a'\nval invalid = #\"aaa\"\nval text = 'a'\n";
+  it("highlights valid character literals as numbers and invalid ones as strings", async () => {
+    const source = await readSemanticTokenFixture("character-literals.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -190,16 +143,16 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "'a'" && token.tokenType === "string")).toBe(true);
   });
 
-  it("keeps regular-expression literals distinct from strings", () => {
-    const source = "val matcher = /^user-[0-9]+$/i\n";
+  it("keeps regular-expression literals distinct from strings", async () => {
+    const source = await readSemanticTokenFixture("regexp.input");
     const decoded = decodeTokens(source, createSemanticTokens({ text: source }).data);
 
     expect(decoded.some((token) => token.lexeme === "user-" && token.tokenType === "regexp")).toBe(true);
     expect(decoded.some((token) => token.lexeme === "/^user-[0-9]+$/i" && token.tokenType === "string")).toBe(false);
   });
 
-  it("colors regular-expression syntax parts separately", () => {
-    const source = "val matcher = /^user-[0-9]+$/i\nval escaped = /\\d+\\.com/g\n";
+  it("colors regular-expression syntax parts separately", async () => {
+    const source = await readSemanticTokenFixture("regexp-parts.input");
     const decoded = decodeTokens(source, createSemanticTokens({ text: source }).data);
 
     for (const [lexeme, tokenType] of [["^", "regexpSpecial"], ["+", "regexpSpecial"], ["$", "regexpSpecial"], ["\\d", "regexpEscape"], ["\\.", "regexpEscape"]]) {
@@ -209,8 +162,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "i" && token.tokenType === "regexpFlag")).toBe(true);
   });
 
-  it("highlights VexaScript matcher keywords and arrow operators", () => {
-    const source = "match (value) { /^user$/i -> \"user\"; >= 10 and < 20 -> \"teen\" }\n";
+  it("highlights VexaScript matcher keywords and arrow operators", async () => {
+    const source = await readSemanticTokenFixture("match-control.input");
     const decoded = decodeTokens(source, createSemanticTokens({ text: source }).data);
 
     for (const keyword of ["match", "and"]) {
@@ -221,17 +174,8 @@ describe("semantic tokens", () => {
     }
   });
 
-  it("highlights control-flow keywords nested inside expressions", () => {
-    const source = dedent`
-      fun read(value: string | undefined): string {
-        value || throw "missing"
-        return if (value) value else throw "missing"
-      }
-      while (true) {
-        ready || continue
-        valid || break
-      }
-    `;
+  it("highlights control-flow keywords nested inside expressions", async () => {
+    const source = await readSemanticTokenFixture("nested-control.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -244,8 +188,8 @@ describe("semantic tokens", () => {
     }
   });
 
-  it("highlights debugger as a keyword", () => {
-    const source = "debugger\n";
+  it("highlights debugger as a keyword", async () => {
+    const source = await readSemanticTokenFixture("debugger.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -257,8 +201,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "debugger" && token.tokenType === "keywordControl")).toBe(true);
   });
 
-  it("highlights constructor parameter properties as properties", () => {
-    const source = "class User { constructor(public readonly id: string, age: int) {} }\n";
+  it("highlights constructor parameter properties as properties", async () => {
+    const source = await readSemanticTokenFixture("constructor-properties.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({ text: source, ast: session.ast, analysis: session.analysis });
     const decoded = decodeTokens(source, semantic.data);
@@ -269,8 +213,8 @@ describe("semantic tokens", () => {
     expect(age?.tokenType).toBe("parameter");
   });
 
-  it("highlights primary constructor property modifiers and names", () => {
-    const source = "class User(private val secret: string, public readonly const id: string)\n";
+  it("highlights primary constructor property modifiers and names", async () => {
+    const source = await readSemanticTokenFixture("primary-constructor.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({ text: source, ast: session.ast, analysis: session.analysis });
     const decoded = decodeTokens(source, semantic.data);
@@ -282,8 +226,8 @@ describe("semantic tokens", () => {
       .every((token) => token.tokenType === "property")).toBe(true);
   });
 
-  it("highlights angle-bracket assertion type names", () => {
-    const source = "let value = <Point>raw\n";
+  it("highlights angle-bracket assertion type names", async () => {
+    const source = await readSemanticTokenFixture("angle-assertion.input");
     // Angle-bracket casts are TypeScript-only (VexaScript reserves `<...>` for JSX).
     const ast = parseFile(tokenizeReader(source, { jsx: false }), { language: "typescript" });
     const analysis = new Analysis(ast);
@@ -298,20 +242,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "Point" && token.tokenType === "type")).toBe(true);
   });
 
-  it("splits semantic keyword families for declarations, callables, types, and control flow", () => {
-    const source = dedent`
-      declare class Console {
-        log(a: number)
-      }
-      declare var console: Console
-      type Element<T> = T extends (infer U)[] ? U : keyof T
-      switch (new Console()) {
-        case console:
-          break
-        default:
-          break
-      }
-      `;
+  it("splits semantic keyword families for declarations, callables, types, and control flow", async () => {
+    const source = await readSemanticTokenFixture("keyword-families.input");
 
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
@@ -337,8 +269,8 @@ describe("semantic tokens", () => {
     expect(byPosition.get("8:2")).toBe("keywordControl");
   });
 
-  it("highlights type in exported type aliases as a type keyword", () => {
-    const source = "export type Role = string";
+  it("highlights type in exported type aliases as a type keyword", async () => {
+    const source = await readSemanticTokenFixture("exported-type.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -349,14 +281,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "type" && token.tokenType === "keywordType")).toBe(true);
   });
 
-  it("highlights class modifiers as keywords so semantic tokens do not gray them out", () => {
-    const source = dedent`
-      class Demo {
-        static var answer = 42
-        private val id: string
-        init { }
-      }
-      `;
+  it("highlights class modifiers as keywords so semantic tokens do not gray them out", async () => {
+    const source = await readSemanticTokenFixture("class-modifiers.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -372,14 +298,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "init" && token.tokenType === "keywordModifier")).toBe(true);
   });
 
-  it("highlights this and super as receiver keywords instead of variables", () => {
-    const source = dedent`
-      class Parent { fun value(): int = 1 }
-      class Child extends Parent {
-        fun value(): int = this.offset + super.value()
-        val offset = 1
-      }
-    `;
+  it("highlights this and super as receiver keywords instead of variables", async () => {
+    const source = await readSemanticTokenFixture("receiver-keywords.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -392,8 +312,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "this" && token.tokenType === "variable")).toBe(false);
   });
 
-  it("highlights var! as one semantic keyword token", () => {
-    const source = "class Demo { var! value: int }";
+  it("highlights var! as one semantic keyword token", async () => {
+    const source = await readSemanticTokenFixture("unchecked-field.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({
       text: source,
@@ -409,8 +329,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "!")).toBe(false);
   });
 
-  it("highlights operators and primitive literals", () => {
-    const source = "let a: int = 1 + 2\na += 3\nlet re = /a+/g\n";
+  it("highlights operators and primitive literals", async () => {
+    const source = await readSemanticTokenFixture("operator-tokens.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -436,16 +356,8 @@ describe("semantic tokens", () => {
     );
   });
 
-  it("highlights annotation names without swallowing annotation arguments", () => {
-    const source = dedent`
-      annotation Description(val description: string)
-      annotation Range(val min: number, val max: number)
-      class Test {
-        @Description("Multiplier applied by the script.")
-        @Range(0.1, 10.0)
-        var scale: number
-      }
-      `;
+  it("highlights annotation names without swallowing annotation arguments", async () => {
+    const source = await readSemanticTokenFixture("annotations.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -461,15 +373,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "10.0" && token.tokenType === "number")).toBe(true);
   });
 
-  it("highlights chain expression members like ordinary member accesses", () => {
-    const source = dedent`
-      class View {
-        addTo(stage: any) {}
-      }
-      val view = View()
-        ..addTo(stage)
-        ..point = 1
-      `;
+  it("highlights chain expression members like ordinary member accesses", async () => {
+    const source = await readSemanticTokenFixture("chains.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -483,8 +388,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "point" && token.tokenType === "property")).toBe(true);
   });
 
-  it("highlights object methods and their parameters", () => {
-    const source = "let obj = { add(a: number): number { return a } }\n";
+  it("highlights object methods and their parameters", async () => {
+    const source = await readSemanticTokenFixture("object-methods.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -497,11 +402,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "a" && token.tokenType === "parameter")).toBe(true);
   });
 
-  it("highlights expanded import bindings", () => {
-    const source = dedent`
-      import React, { useState as useLocalState } from "react"
-      import * as fs from "fs"
-      `;
+  it("highlights expanded import bindings", async () => {
+    const source = await readSemanticTokenFixture("expanded-imports.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -516,17 +418,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "fs" && token.tokenType === "namespace")).toBe(true);
   });
 
-  it("highlights constructor calls, methods, properties, and type-only imports distinctly", () => {
-    const source = dedent`
-      import { Application, Graphics, type Point } from "pixi.js"
-
-      val app = Application()
-      await app.init({ width: 480 })
-      app.renderer.resize(width, height)
-      val badge = new Graphics()
-      badge.position = app.stage
-      stage.addChild(badge)
-      `;
+  it("highlights constructor calls, methods, properties, and type-only imports distinctly", async () => {
+    const source = await readSemanticTokenFixture("constructor-calls.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -545,8 +438,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "addChild" && token.tokenType === "method")).toBe(true);
   });
 
-  it("emits deprecated token modifiers for matching token ranges", () => {
-    const source = "value.oldMethod()\n";
+  it("emits deprecated token modifiers for matching token ranges", async () => {
+    const source = await readSemanticTokenFixture("deprecated-injected.input");
     const session = createAnalysisSession(source);
     const deprecatedRangeKey = semanticTokenRangeKey({
       start: { offset: "value.".length, line: 0, column: "value.".length },
@@ -565,8 +458,8 @@ describe("semantic tokens", () => {
     expect(token?.tokenModifiers).toContain("deprecated");
   });
 
-  it("highlights ambient namespace paths and parsed body declarations", () => {
-    const source = "declare namespace Company.Tools {\nexport const version: string;\n}";
+  it("highlights ambient namespace paths and parsed body declarations", async () => {
+    const source = await readSemanticTokenFixture("ambient-namespace.input");
     const ast = parseFile(tokenizeReader(source), { language: "typescript" });
     const semantic = createSemanticTokens({ text: source, ast, analysis: new Analysis(ast), jsx: false });
     const decoded = decodeTokens(source, semantic.data);
@@ -575,8 +468,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "version" && token.tokenType === "variable")).toBe(true);
   });
 
-  it("highlights exported ambient declarations", () => {
-    const source = "declare type Id = string;\nexport declare function read(id: Id): Id;";
+  it("highlights exported ambient declarations", async () => {
+    const source = await readSemanticTokenFixture("ambient-export.input");
     const ast = parseFile(tokenizeReader(source), { language: "typescript" });
     const semantic = createSemanticTokens({ text: source, ast, analysis: new Analysis(ast) });
     const decoded = decodeTokens(source, semantic.data);
@@ -586,8 +479,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "id" && token.tokenType === "parameter")).toBe(true);
   });
 
-  it("highlights export-as-namespace names as namespaces", () => {
-    const source = "export as namespace MyLib\n";
+  it("highlights export-as-namespace names as namespaces", async () => {
+    const source = await readSemanticTokenFixture("export-as-namespace.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -599,15 +492,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "MyLib" && token.tokenType === "namespace")).toBe(true);
   });
 
-  it("supports range requests", () => {
-    const source = dedent`
-      switch (a) {
-        case 1:
-          break
-        default:
-          break
-      }
-      `;
+  it("supports range requests", async () => {
+    const source = await readSemanticTokenFixture("range.input");
 
     const semantic = createSemanticTokens({
       text: source,
@@ -625,12 +511,8 @@ describe("semantic tokens", () => {
     expect(lexemes).not.toContain("default");
   });
 
-  it("does not fail with parser errors", () => {
-    const source = dedent`
-      asdsa declare class Console {
-      declare var console: Console
-      switch (new Console()) {
-      `;
+  it("does not fail with parser errors", async () => {
+    const source = await readSemanticTokenFixture("parser-errors.input");
     const session = createAnalysisSession(source);
 
     const semantic = createSemanticTokens({
@@ -651,13 +533,8 @@ describe("semantic tokens", () => {
     );
   });
 
-  it("highlights soft class keywords extends/implements/override", () => {
-    const source = dedent`
-      class Map<K, V> extends Base<K> implements Iterable<V> {
-        override a: K
-        a: K
-      }
-      `;
+  it("highlights soft class keywords extends/implements/override", async () => {
+    const source = await readSemanticTokenFixture("class-heritage.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -677,12 +554,8 @@ describe("semantic tokens", () => {
     ).toBe(true);
   });
 
-  it("highlights interface as keyword", () => {
-    const source = dedent`
-      interface Readable {
-        say(): number
-      }
-      `;
+  it("highlights interface as keyword", async () => {
+    const source = await readSemanticTokenFixture("interface.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -696,11 +569,8 @@ describe("semantic tokens", () => {
     ).toBe(true);
   });
 
-  it("highlights annotation and enum declaration keywords as type keywords", () => {
-    const source = dedent`
-      annotation Demo(val value: int)
-      enum Axis { x, y }
-      `;
+  it("highlights annotation and enum declaration keywords as type keywords", async () => {
+    const source = await readSemanticTokenFixture("annotation-and-enum.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -713,15 +583,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "enum" && token.tokenType === "keywordType")).toBe(true);
   });
 
-  it("highlights every function declaration spelling like a declaration modifier", () => {
-    const source = dedent`
-      class Demo {
-        fun update(): void {
-        }
-        fn load(): void {}
-        func save(): void {}
-      }
-      `;
+  it("highlights every function declaration spelling like a declaration modifier", async () => {
+    const source = await readSemanticTokenFixture("function-spellings.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({
       text: source,
@@ -735,8 +598,8 @@ describe("semantic tokens", () => {
     expect(decoded.some((token) => token.lexeme === "fn" && token.tokenType === "keywordModifier")).toBe(true);
     expect(decoded.some((token) => token.lexeme === "func" && token.tokenType === "keywordModifier")).toBe(true);
   });
-  it("highlights identifiers introduced by destructuring as variables", () => {
-    const source = "let { source :: target, nested :: { value }, ...rest } = input\nconst [first, , ...tail] = values";
+  it("highlights identifiers introduced by destructuring as variables", async () => {
+    const source = await readSemanticTokenFixture("destructured-variables.input");
     const session = createAnalysisSession(source);
     const semantic = createSemanticTokens({ text: source, ast: session.ast, analysis: session.analysis });
     const decoded = decodeTokens(source, semantic.data);
@@ -750,8 +613,8 @@ describe("semantic tokens", () => {
 });
 
 describe("destructured parameter semantic tokens", () => {
-  it("highlights introduced names as parameters and property keys as properties", () => {
-    const source = "function unpack({ source :: target, nested :: { value }, ...rest }, [first, , ...tail]) { return target }";
+  it("highlights introduced names as parameters and property keys as properties", async () => {
+    const source = await readSemanticTokenFixture("destructured-parameters.input");
     const session = createAnalysisSession(source);
     const decoded = decodeTokens(source, createSemanticTokens({ text: source, ast: session.ast, analysis: session.analysis }).data);
     for (const name of ["target", "value", "rest", "first", "tail"]) {

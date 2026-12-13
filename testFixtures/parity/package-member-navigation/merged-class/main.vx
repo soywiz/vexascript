@@ -1,0 +1,7 @@
+import { Widget } from "pkg"
+
+fun demo() {
+  val widget = new Widget()
+  widget.drawRoundedRect(0, 0, 10, 20, 5)
+  widget.x = 1
+}

@@ -1,0 +1,6 @@
+import { Container } from "pixi-like"
+
+fun demo() {
+  val stage = Container()
+  stage.addc^^^
+}

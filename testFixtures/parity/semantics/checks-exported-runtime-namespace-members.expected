@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type 'int'",
+    "line": 0,
+    "column": 31
+  },
+  {
+    "message": "Nested type mismatch: expression '1' is 'number' but expected 'int'",
+    "line": 0,
+    "column": 46
+  },
+  {
+    "message": "Property 'hidden' does not exist on type 'Tools'",
+    "line": 2,
+    "column": 16
+  }
+]

@@ -1,0 +1,2 @@
+warning: Integer literal division 1 \ 60 truncates to 0; use / if a fractional result is intended at 8:18
+warning: Integer literal division 1i / 60i truncates to 0; convert either operand to number if a fractional result is intended at 9:23

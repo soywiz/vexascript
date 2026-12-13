@@ -1,0 +1,6 @@
+var stored = 1
+var fromFunction by () => stored
+var fromObject by { value: 2 }
+fromObject += fromFunction
+fromObject++
+let result = fromObject

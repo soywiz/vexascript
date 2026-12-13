@@ -1,0 +1,87 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "input.vx";
+  const __dirname = ".";
+  let a = 9;
+  let b = 4;
+  let product = Math.imul(a, b);
+  let ratio = (a / b) | 0;
+  let bigintRatio = 9n / 4n;
+  let longRatio = BigInt.asIntN(64, 9n / 4n);
+  const fixedStep = 1 / 60;
+  const quotient = (1 / 60) | 0;
+  const typedQuotient = (1 / 60) | 0;
+  const converted = (4.9 | 0);
+  exports.a = a;
+  exports.b = b;
+  exports.product = product;
+  exports.ratio = ratio;
+  exports.bigintRatio = bigintRatio;
+  exports.longRatio = longRatio;
+  exports.fixedStep = fixedStep;
+  exports.quotient = quotient;
+  exports.typedQuotient = typedQuotient;
+  exports.converted = converted;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_a = __vexaEntry["a"];
+const __vexa_export_b = __vexaEntry["b"];
+const __vexa_export_product = __vexaEntry["product"];
+const __vexa_export_ratio = __vexaEntry["ratio"];
+const __vexa_export_bigintRatio = __vexaEntry["bigintRatio"];
+const __vexa_export_longRatio = __vexaEntry["longRatio"];
+const __vexa_export_fixedStep = __vexaEntry["fixedStep"];
+const __vexa_export_quotient = __vexaEntry["quotient"];
+const __vexa_export_typedQuotient = __vexaEntry["typedQuotient"];
+const __vexa_export_converted = __vexaEntry["converted"];
+export { __vexa_export_a as a, __vexa_export_b as b, __vexa_export_product as product, __vexa_export_ratio as ratio, __vexa_export_bigintRatio as bigintRatio, __vexa_export_longRatio as longRatio, __vexa_export_fixedStep as fixedStep, __vexa_export_quotient as quotient, __vexa_export_typedQuotient as typedQuotient, __vexa_export_converted as converted };

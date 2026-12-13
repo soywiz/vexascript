@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert if chain to subject match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 14
+              },
+              "end": {
+                "line": 0,
+                "character": 75
+              }
+            },
+            "newText": "match (value) {\n  1 -> \"one\"\n  2 -> \"two\"\n  else -> \"other\"\n}"
+          }
+        ]
+      }
+    }
+  }
+]

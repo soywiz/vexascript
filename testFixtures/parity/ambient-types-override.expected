@@ -1,0 +1,7 @@
+@WORK@/positive.vx:2:10 - error MYL2001: Undefined variable 'process'
+2   return process.title
+           ~~~~~~~
+@WORK@/positive.vx:4:36 - error MYL2001: Undefined variable 'process'
+4 console.log(typeof title(), typeof process.pid)
+                                     ~~~~~~~
+Compilation failed for @WORK@/positive.vx

@@ -1,0 +1,4 @@
+type Result = { value: string | int }
+let numeric: Result = { value: 1i }
+let textual: Result = { value: "ok" }
+let invalid: Result = { value: true }

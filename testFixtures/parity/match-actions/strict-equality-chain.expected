@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert if chain to subject match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 0
+              },
+              "end": {
+                "line": 2,
+                "character": 20
+              }
+            },
+            "newText": "match (kind) {\n  'player' -> return 0xffffff\n  'enemy' -> return 0xff6b6b\n  else -> return 0x44556f\n}"
+          }
+        ]
+      }
+    }
+  }
+]

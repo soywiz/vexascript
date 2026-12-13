@@ -1,0 +1,12 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 81,
+      "expression": {
+        "kind": 8,
+        "name": "value"
+      }
+    }
+  ]
+}

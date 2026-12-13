@@ -1,0 +1,19 @@
+import { model } from "fixture-namespace"
+import type { Status } from "fixture-namespace"
+import * as other from "fixture-namespace"
+
+val status: model.Status = "bad"
+val title: model.Title = 42
+val pair: model.Pair = [1, 2]
+val titles: model.Title[] = [1, 2]
+val profile: model.ObjectAlias = { name: 7 }
+val direct: Status = "bad"
+val inline: import("fixture-namespace").model.Status = "bad"
+val forwarded: other.model.Status = "bad"
+var statusValue: model.Status = "ready"
+statusValue = "bad"
+val size: number = statusValue
+function convert(): model.Status { return "bad" }
+function accept(x: model.Status?): void { console.log(x) }
+accept("bad")
+console.log(model != null)

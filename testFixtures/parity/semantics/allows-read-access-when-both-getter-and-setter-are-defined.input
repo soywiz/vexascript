@@ -1,0 +1,6 @@
+class Demo {
+  get value(): int { return 1 }
+  set value(v: int) {}
+}
+var demo = Demo()
+demo.value

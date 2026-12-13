@@ -1,0 +1,20 @@
+enum Kind { Open, Close }
+class Token(val type: Kind, val value: string)
+func compare(token: Token?, expected: Kind) {
+  if (token?.type === Kind.Open && token.value === "(") {
+    console.log(token.value)
+  }
+  if (expected === token?.type) {
+    console.log(token.value)
+  }
+  if (token?.type !== Kind.Close) {
+    console.log("other")
+  } else {
+    console.log(token.value)
+  }
+  if (token?.type != null) {
+    console.log(token.value)
+  }
+}
+val sample = new Token(Kind.Open, "(")
+compare(sample, Kind.Open)

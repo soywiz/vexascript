@@ -1,0 +1,539 @@
+package syntax
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
+
+// Precedence reports parser precedence, with assignment as the lowest
+// supported binary precedence and power the highest.
+func Precedence(operator string) int {
+	switch operator {
+	case "=", "+=", "-=", "%=", "*=", "/=", "&=", "|=", "^=", "&&=", "||=", "??=", "<<=", ">>=", ">>>=":
+		return 1
+	case "||", "??":
+		return 2
+	case "&&":
+		return 3
+	case "|":
+		return 4
+	case "^":
+		return 5
+	case "&":
+		return 6
+	case "==", "!=", "===", "!==":
+		return 7
+	case "<", ">", "<=", ">=", "<=>", "in", "instanceof", "is":
+		return 8
+	case "<<", ">>", ">>>":
+		return 9
+	case "...", "..<":
+		return 10
+	case "+", "-":
+		return 11
+	case "*", "/", "\\", "%":
+		return 12
+	case "**":
+		return 13
+	default:
+		return 0
+	}
+}
+
+func RightAssociative(operator string) bool { return operator == "**" || Precedence(operator) == 1 }
+
+func (p *parser) expression(minimum int) Node {
+	p.enter()
+	defer func() { p.depth-- }()
+
+	start := p.position()
+	var left Node
+	if p.is("++") || p.is("--") {
+		operator := p.advance().Value.String()
+		child := p.expression(14)
+		left = &Update{p.location(UpdateExpression, start), operator, child, true}
+	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") || p.is("yield") || p.is("go") && p.isGoExpression() {
+		operator := p.advance().Value.String()
+		if operator == "yield" && p.take("*") {
+			operator = "yield*"
+		}
+		child := p.expression(14)
+		left = &Unary{p.location(UnaryExpression, start), operator, child}
+	} else {
+		left = p.postfix(p.primary(), start)
+	}
+	for !p.startsMatchArm() && (p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier) {
+		operator := p.value()
+		if minimum <= 2 && operator == "?" {
+			p.advance()
+			consequent := p.expression(1)
+			p.expect(":")
+			alternate := p.expression(1)
+			left = &Conditional{p.location(ConditionalExpression, start), left, consequent, alternate}
+			continue
+		}
+		if minimum <= 2 && (operator == "as" || operator == "satisfies") {
+			p.advance()
+			annotation := p.typeAnnotation()
+			kind := AsExpression
+			if operator == "satisfies" {
+				kind = SatisfiesExpression
+			}
+			left = &Assertion{p.location(kind, start), left, annotation}
+			continue
+		}
+		if minimum == 1 && operator == ".." && !p.typeScript && p.suppressChain == 0 {
+			return p.chain(left)
+		}
+		precedence := Precedence(operator)
+		if precedence < minimum {
+			break
+		}
+		p.advance()
+		if operator == "is" {
+			pattern := p.pattern(1)
+			left = &Is{p.location(BinaryExpression, start), operator, left, pattern}
+			continue
+		}
+		rightMin := precedence + 1
+		if RightAssociative(operator) {
+			rightMin = precedence
+		}
+		right := p.expression(rightMin)
+		kind := BinaryExpression
+		switch {
+		case operator == "..." || operator == "..<":
+			left = &Range{p.location(RangeExpression, start), left, right, operator == "..<"}
+			continue
+		case precedence == 1:
+			kind = AssignmentExpression
+		}
+		left = &Binary{p.location(kind, start), operator, left, right}
+	}
+	return left
+}
+
+type Chain struct {
+	Base
+	Receiver   Node   `json:"receiver"`
+	Operations []Node `json:"operations"`
+}
+
+func (p *parser) chain(receiver Node) *Chain {
+	operations := make([]Node, 0)
+	for p.take("..") {
+		start := p.tokens[p.index-1].Range.Start
+		property := p.identifier()
+		member := &Member{Base: p.location(MemberExpression, start), Object: receiver, Property: property}
+		operation := p.postfix(member, start)
+		if operator := p.value(); Precedence(operator) == 1 {
+			p.advance()
+			p.suppressChain++
+			right := p.expression(1)
+			p.suppressChain--
+			operation = &Binary{p.location(AssignmentExpression, start), operator, operation, right}
+		}
+		operations = append(operations, operation)
+	}
+	return &Chain{p.location(ChainExpression, receiver.Location().Start), receiver, operations}
+}
+
+type Assertion struct {
+	Base
+	Expression     Node        `json:"expression"`
+	TypeAnnotation *Identifier `json:"typeAnnotation"`
+}
+
+type NonNull struct {
+	Base
+	Expression Node `json:"expression"`
+}
+
+type Conditional struct {
+	Base
+	Test       Node `json:"test"`
+	Consequent Node `json:"consequent"`
+	Alternate  Node `json:"alternate"`
+}
+
+func (p *parser) postfix(left Node, start lexer.Position) Node {
+	for !p.startsMatchArm() {
+		if template := p.peek().Template; template != nil && p.typeScript {
+			left = p.taggedTemplate(left, start, template)
+			continue
+		}
+		optional := p.take("?.")
+		var typeArguments []*Identifier
+		if p.is("<") {
+			typeArguments = p.typeArgumentsFollowedBy("(")
+		}
+		switch {
+		case p.take("("):
+			args := p.callArguments()
+			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: args, TypeArguments: typeArguments, Optional: optional}
+		case !optional && (p.peek().Kind == lexer.String || p.peek().Kind == lexer.Character) &&
+			p.position().Line == left.Location().End.Line:
+			argument := p.primary()
+			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{argument}}
+		case p.is("[") && (optional || p.position().Line == left.Location().End.Line):
+			p.advance()
+			property := p.sequenceExpression()
+			p.expect("]")
+			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Computed: true, Optional: optional}
+		case p.is("!") && p.position().Line == left.Location().End.Line:
+			p.advance()
+			left = &NonNull{p.location(NonNullExpression, start), left}
+		case p.is("::") && p.position().Line == left.Location().End.Line:
+			p.advance()
+			property := p.identifier()
+			left = &PropertyReference{p.location(PropertyReferenceExpression, start), left, property}
+		case optional || p.take(".") || p.is("!."):
+			nonNull := p.take("!.")
+			if !optional && p.is("{") {
+				if nonNull {
+					left = &NonNull{p.location(NonNullExpression, start), left}
+				}
+				body := p.trailingLambda()
+				left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{body}, ReceiverBlockShorthand: true}
+				continue
+			}
+			property := p.memberIdentifier()
+			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Optional: optional, NonNullAsserted: nonNull}
+		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
+			operator := p.advance().Value.String()
+			return &Update{p.location(UpdateExpression, start), operator, left, false}
+		case p.suppressTrailingLambda == 0 && p.startsTrailingLambda() && p.position().Line == left.Location().End.Line:
+			if construct, ok := left.(*New); ok && !p.typeScript {
+				construct.Args = append(construct.Args, p.trailingLambda())
+				construct.Base = p.location(NewExpression, start)
+				continue
+			}
+			call, ok := left.(*Call)
+			if !ok {
+				switch left.(type) {
+				case *Identifier, *Member:
+					call = &Call{Callee: left}
+					left = call
+				default:
+					return left
+				}
+			}
+			call.Args = append(call.Args, p.trailingLambda())
+			call.Base = p.location(CallExpression, start)
+		default:
+			return left
+		}
+	}
+	return left
+}
+
+func (p *parser) taggedTemplate(tag Node, start lexer.Position, template *lexer.Template) *Call {
+	args := make([]Node, 0, len(template.ArgumentOffsets))
+	for _, offset := range template.ArgumentOffsets {
+		p.moveToTemplateArgument(offset)
+		args = append(args, p.primary())
+	}
+	for p.position().Offset < template.End.Offset {
+		p.advance()
+	}
+	return &Call{
+		Base:   Base{Kind: CallExpression, Range: lexer.Range{Start: start, End: template.End}},
+		Callee: tag, Args: args, TemplateParts: template.Parts,
+	}
+}
+
+func (p *parser) moveToTemplateArgument(offset int) {
+	for p.position().Offset < offset || p.position().Offset == offset && !p.is("(") {
+		p.advance()
+	}
+	if p.position().Offset != offset || !p.is("(") {
+		p.fail("Expected template interpolation")
+	}
+}
+
+func (p *parser) typeArgumentsFollowedBy(next string) (arguments []*Identifier) {
+	probe := *p
+	probe.advance()
+	defer func() {
+		if failure := recover(); failure != nil {
+			if _, parseError := failure.(*Error); !parseError {
+				panic(failure)
+			}
+			arguments = nil
+		}
+	}()
+	arguments = probe.typeIdentifiers()
+	if !probe.is(next) {
+		return nil
+	}
+	p.index, p.tokens = probe.index, probe.tokens
+	return arguments
+}
+
+func (p *parser) elements(close string, holes bool) []Node {
+	elements := make([]Node, 0)
+	for !p.take(close) {
+		if holes && p.is(",") {
+			elements = append(elements, p.location(ArrayHole, p.position()))
+		} else {
+			elements = append(elements, p.listElement())
+		}
+		if !p.take(",") {
+			p.expect(close)
+			break
+		}
+	}
+	return elements
+}
+
+func (p *parser) sequenceExpression() Node {
+	start := p.position()
+	first := p.expression(1)
+	if !p.take(",") {
+		return first
+	}
+	indices := []Node{first, p.expression(1)}
+	for p.take(",") {
+		indices = append(indices, p.expression(1))
+	}
+	return &Comma{p.location(CommaExpression, start), indices}
+}
+
+func (p *parser) callArguments() []Node {
+	args := make([]Node, 0)
+	for !p.take(")") {
+		if p.peek().Kind == lexer.Identifier && p.tokenAfterIs(":") {
+			start := p.position()
+			name := p.identifier()
+			p.expect(":")
+			value := p.expression(1)
+			args = append(args, &NamedArgument{p.location(NamedArgumentKind, start), name, value})
+		} else {
+			bareBrace := p.is("{")
+			argument := p.listElement()
+			if lambda, ok := argument.(*Arrow); bareBrace && ok && lambda.ContextualObjectLiteral != nil {
+				start := lambda.Range.Start
+				base := Base{Kind: IdentifierKind, Range: lexer.Range{Start: start, End: start}}
+				lambda.Parameters = []*Parameter{{
+					Base: Base{Kind: FunctionParameter, Range: base.Range}, Name: &Identifier{Base: base, Name: "it"},
+				}}
+				lambda.ImplicitParameter = true
+			}
+			args = append(args, argument)
+		}
+		if !p.take(",") {
+			p.expect(")")
+			break
+		}
+	}
+	return args
+}
+
+func (p *parser) primary() Node {
+	start := p.position()
+	switch {
+	case p.is("function") || (p.is("async") || p.is("sync")) && p.tokenAfterIs("function"):
+		return p.functionExpression()
+	case !p.typeScript && (p.is("async") || p.is("sync")) && p.tokenAfterIs("{"):
+		return p.trailingLambda()
+	case (p.is("async") || p.is("sync")) && p.hasAsyncArrow():
+		modifier := p.advance().Value.String()
+		var parameters []*Parameter
+		var returnType *Identifier
+		if p.is("(") {
+			parameters = p.parameters()
+			returnType = p.returnAnnotation()
+		} else {
+			name := p.identifier()
+			parameters = []*Parameter{{Base: p.location(FunctionParameter, name.Range.Start), Name: name}}
+		}
+		p.expect("=>")
+		return p.arrow(start, parameters, returnType, modifier == "async", modifier == "sync")
+	case p.is("(") && p.hasArrowParameters():
+		parameters := p.parameters()
+		returnType := p.returnAnnotation()
+		p.expect("=>")
+		return p.arrow(start, parameters, returnType, false, false)
+	case p.take("("):
+		if p.take(")") {
+			return p.location(MissingExpression, start)
+		}
+		value := p.expression(1)
+		if p.take(",") {
+			expressions := []Node{value}
+			for {
+				expressions = append(expressions, p.expression(1))
+				if !p.take(",") {
+					break
+				}
+			}
+			value = &Comma{p.location(CommaExpression, start), expressions}
+		}
+		p.expect(")")
+		return value
+	case p.take("{"):
+		return p.braceExpression(start)
+	case p.take("new"):
+		return p.newExpression(start)
+	case p.take("["):
+		return p.array(start)
+	case p.take("if"):
+		return p.ifExpression(start)
+	case !p.typeScript && p.take("return"):
+		return p.returnExpression(start)
+	case !p.typeScript && p.take("throw"):
+		value := p.expression(1)
+		return &Expression{p.location(ThrowStatement, start), value}
+	case !p.typeScript && p.take("break"):
+		return p.branchExpression(BreakStatement, start)
+	case !p.typeScript && p.take("continue"):
+		return p.branchExpression(ContinueStatement, start)
+	case p.jsxEnabled && p.take("<"):
+		return p.jsx(start)
+	case !p.typeScript && p.take("match"):
+		return p.match(start)
+	case p.is("import") && (p.tokenAfterIs("(") || p.tokenAfterIs(".")):
+		return p.identifier()
+	}
+	token := p.peek()
+	base := Base{Range: token.Range}
+	switch token.Kind {
+	case lexer.Identifier:
+		switch token.Value.String() {
+		case "true", "false":
+			p.advance()
+			base.Kind = BooleanLiteral
+			return &Literal{Base: base, Value: token.Value.String() == "true"}
+		case "null":
+			p.advance()
+			base.Kind = NullLiteral
+			return base
+		case "undefined":
+			p.advance()
+			base.Kind = UndefinedLiteral
+			return base
+		case "class", "interface", "import", "enum", "switch", "new", "yield", "await":
+			p.fail("Unsupported syntax '" + token.Value.String() + "'")
+		}
+		id := p.identifier()
+		if id.Name == "this" && p.take("@") {
+			name := p.identifier()
+			return &ReceiverLabel{p.location(IdentifierKind, start), "this", name.Name}
+		}
+		if p.take("=>") {
+			return p.arrow(start, []*Parameter{{Base: p.location(FunctionParameter, start), Name: id}}, nil, false, false)
+		}
+		return id
+	case lexer.Number:
+		p.advance()
+		return p.number(token)
+	case lexer.RegExp:
+		p.advance()
+		base.Kind = RegExpLiteral
+		value := token.Value.String()
+		slash := strings.LastIndex(value, "/")
+		return &RegExp{base, value[1:slash], value[slash+1:]}
+	case lexer.Character:
+		text := []rune(token.Value.String())
+		if len(text) != 1 {
+			if !p.editorRecovery {
+				p.fail(CharacterLiteralLengthError)
+			}
+			p.recovered = append(p.recovered, &Error{CharacterLiteralLengthError, token})
+			p.advance()
+			base.Kind = StringLiteral
+			return &Literal{Base: base, Value: slices.Clone(token.Value)}
+		}
+		p.advance()
+		value := int(text[0])
+		if len(token.Value) == 1 {
+			value = int(token.Value[0])
+		}
+		base.Kind = CharacterLiteral
+		return &Literal{Base: base, Value: value}
+	case lexer.String:
+		p.advance()
+		base.Kind = StringLiteral
+		return &Literal{Base: base, Value: slices.Clone(token.Value)}
+	default:
+		p.fail("Expected expression")
+		return nil
+	}
+}
+
+func (p *parser) hasArrowParameters() (matches bool) {
+	next := p.afterParentheses(p.index)
+	if next < 0 {
+		return false
+	}
+	probe := *p
+	probe.index = next
+	if !probe.is(":") {
+		return probe.is("=>")
+	}
+	defer func() {
+		if failure := recover(); failure != nil {
+			if _, parseError := failure.(*Error); !parseError {
+				panic(failure)
+			}
+			matches = false
+		}
+	}()
+	probe.returnAnnotation()
+	return probe.is("=>")
+}
+
+func (p *parser) afterParentheses(start int) int {
+	depth := 0
+	for i := start; i < len(p.tokens)-1; i++ {
+		token := p.tokens[i]
+		if token.Kind != lexer.Symbol {
+			continue
+		}
+		switch token.Value.String() {
+		case "(":
+			depth++
+		case ")":
+			depth--
+			if depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return -1
+}
+
+func (p *parser) hasAsyncArrow() bool {
+	probe := *p
+	keyword := probe.advance()
+	if probe.position().Line != keyword.Range.End.Line {
+		return false
+	}
+	if probe.is("(") {
+		return probe.hasArrowParameters()
+	}
+	if probe.peek().Kind != lexer.Identifier {
+		return false
+	}
+	probe.advance()
+	return probe.is("=>")
+}
+
+func (p *parser) isGoExpression() bool {
+	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	return next.Kind == lexer.Identifier && next.Range.Start.Line == p.peek().Range.End.Line &&
+		!slices.Contains([]string{"in", "instanceof", "is", "as"}, next.Value.String())
+}
+
+func (p *parser) arrow(start lexer.Position, parameters []*Parameter, returnType *Identifier, async, synchronous bool) *Arrow {
+	var body Node
+	if p.is("{") {
+		body = p.block()
+	} else {
+		body = p.expression(1)
+	}
+	return &Arrow{Base: p.location(ArrowFunctionExpression, start), Parameters: parameters,
+		Async: async, Sync: synchronous, Body: body, ReturnType: returnType}
+}

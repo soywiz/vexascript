@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:14 - error MYL2000: Type 'Person' has no property 'missing'
+2 val missing: Person["missing"] = "Ada"
+               ~~~~~~
+Compilation failed for @WORK@/invalid.vx

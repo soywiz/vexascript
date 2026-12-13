@@ -1,0 +1,20 @@
+namespace core {
+  export interface SomeType { _zod: { output: unknown } }
+  export type output<T> = T extends { _zod: { output: any } }
+    ? T["_zod"]["output"]
+    : unknown
+}
+interface Schema<Output = unknown> extends core.SomeType {
+  _zod: { output: Output }
+}
+interface StringSchema extends Schema<string> {}
+type Shape = Record<string, core.SomeType>
+type ObjectOutput<T extends Shape> = {
+  [K in keyof T]: core.output<T[K]>
+}
+interface ObjectSchema<T extends Shape> extends Schema<ObjectOutput<T>> {
+  shape: T
+}
+type User = core.output<ObjectSchema<{ name: StringSchema }>>
+const user: User = { name: "Ada" }
+const upper: string = user.name.toUpperCase()

@@ -1,0 +1,19 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 64,
+        "name": {
+          "kind": 8,
+          "name": "Name"
+        },
+        "targetType": {
+          "kind": 8,
+          "name": "string"
+        }
+      }
+    }
+  ]
+}

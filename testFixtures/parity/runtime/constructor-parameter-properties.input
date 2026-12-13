@@ -1,0 +1,7 @@
+
+class User {
+  constructor(public readonly id: string, private age: number = 1) {}
+  describe() { return this.id + ":" + this.age }
+}
+let user = new User("ada", 37)
+console.log(user.describe())

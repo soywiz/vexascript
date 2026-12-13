@@ -1,0 +1,63 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 19,
+        "receiver": {
+          "kind": 8,
+          "name": "badge"
+        },
+        "operations": [
+          {
+            "kind": 20,
+            "operator": "=",
+            "left": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "badge"
+              },
+              "property": {
+                "kind": 8,
+                "name": "point"
+              },
+              "computed": false
+            },
+            "right": {
+              "kind": 8,
+              "name": "target"
+            }
+          },
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "badge"
+              },
+              "property": {
+                "kind": 8,
+                "name": "beginFill"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 0,
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

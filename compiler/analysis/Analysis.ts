@@ -149,6 +149,7 @@ export class Analysis {
   private readonly autoAwaitExpressions: Set<Node>;
   private readonly asyncForStatements: Set<Node>;
   private readonly narrowedScopes: readonly Scope[];
+  private readonly topLevelTypeAliases: ReadonlyMap<string, AnalysisType>;
   private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution>;
 
   constructor(program: Program, options: AnalysisOptions = {}) {
@@ -190,6 +191,7 @@ export class Analysis {
       this.autoAwaitExpressions = new Set();
       this.asyncForStatements = new Set();
       this.narrowedScopes = [];
+      this.topLevelTypeAliases = new Map();
       return;
     }
 
@@ -203,7 +205,8 @@ export class Analysis {
       invalidImportedBindings,
       options.language ?? "vexascript",
       options.externalDeclarationLocations ?? new Map(),
-      validateTypes
+      validateTypes,
+      importedSymbols
     ).check();
     options.profile?.({
       phase: validateTypes ? "type-checking" : "type-inference",
@@ -231,6 +234,7 @@ export class Analysis {
     this.autoAwaitExpressions = checked.autoAwaitExpressions;
     this.asyncForStatements = checked.asyncForStatements;
     this.narrowedScopes = checked.narrowedScopes;
+    this.topLevelTypeAliases = checked.topLevelTypeAliases;
   }
 
   getVisibleSymbolsAt(line: number, character: number): AnalysisSymbol[] {
@@ -450,6 +454,10 @@ export class Analysis {
     return this.rootScope.symbols.get(name)?.type;
   }
 
+  getTopLevelTypeAlias(name: string): AnalysisType | undefined {
+    return this.topLevelTypeAliases.get(name);
+  }
+
   getExtensionMethodType(receiverName: string, name: string): AnalysisType | undefined {
     return this.extensionMethodsByReceiver.get(receiverName)?.get(name);
   }
@@ -659,7 +667,7 @@ export class Analysis {
 
   getDefinitionAt(line: number, character: number): AnalysisSymbolMatch | null {
     const at = this.getSymbolAt(line, character) ?? this.getOperatorSymbolAt(line, character);
-    if (!at) {
+    if (!at || at.symbol.node === this.program) {
       return null;
     }
 

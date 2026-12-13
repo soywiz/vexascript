@@ -1,0 +1,9 @@
+declare class Graphics {
+  /** @deprecated since 8.0.0 Use fill instead */
+  beginFill(color: number): Graphics
+  fill(color: number): Graphics
+}
+
+val badge = Graphics()
+badge.beginFill(0xffb635)
+badge.fill(0xffb635)

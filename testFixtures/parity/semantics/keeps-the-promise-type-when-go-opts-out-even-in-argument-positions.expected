@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 1,
+    "column": 29
+  },
+  {
+    "message": "Argument 1 of type 'Promise<int>' is not assignable to parameter 'value' of type 'int'",
+    "line": 3,
+    "column": 6
+  },
+  {
+    "message": "Nested type mismatch: expression 'go ... )' is 'Promise<int>' but expected 'int'",
+    "line": 3,
+    "column": 6
+  }
+]

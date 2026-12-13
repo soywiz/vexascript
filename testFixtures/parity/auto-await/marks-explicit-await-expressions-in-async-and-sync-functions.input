@@ -1,0 +1,8 @@
+async fun fetchValue(): Promise<int> { return 1 }
+async fun usesAsync(): Promise<int> {
+  return await fetchValue()
+}
+sync fun usesSync(): int {
+  let pending = go fetchValue()
+  return await pending
+}

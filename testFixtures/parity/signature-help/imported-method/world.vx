@@ -1,0 +1,6 @@
+class Logger {
+  /**
+   * Writes a number in the output stream.
+   */
+  log(value: number): int { return 0 }
+}

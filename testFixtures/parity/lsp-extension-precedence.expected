@@ -1,0 +1,20 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":3,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":4,"result":{"range":{"end":{"character":16,"line":2},"start":{"character":8,"line":2}},"uri":"file://@WORK@/imported-property/ext.vx"}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nposition: string\n```"},"range":{"end":{"character":18,"line":3},"start":{"character":10,"line":3}}}}
+{"id":6,"result":[{"range":{"end":{"character":16,"line":2},"start":{"character":8,"line":2}},"uri":"file://@WORK@/imported-property/ext.vx"},{"range":{"end":{"character":18,"line":3},"start":{"character":10,"line":3}},"uri":"file://@WORK@/imported-property/main.vx"}]}
+{"id":7,"result":null}
+{"id":8,"result":{"items":[{"code":"MYL3002","message":"Imported symbol 'touch' is never used.","range":{"end":{"character":14,"line":1},"start":{"character":9,"line":1}},"severity":4,"source":"vexa-ls","tags":[1]}],"kind":"full","resultId":"1"}}
+{"id":9,"result":{"range":{"end":{"character":10,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/class-property/node_modules/shapes-pkg/index.d.ts"}}
+{"id":10,"result":{"contents":{"kind":"markdown","value":"```typescript\nposition: number\n```"},"range":{"end":{"character":18,"line":3},"start":{"character":10,"line":3}}}}
+{"id":11,"result":[{"range":{"end":{"character":10,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/class-property/node_modules/shapes-pkg/index.d.ts"},{"range":{"end":{"character":18,"line":3},"start":{"character":10,"line":3}},"uri":"file://@WORK@/class-property/main.vx"}]}
+{"id":12,"result":null}
+{"id":13,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":14,"result":{"range":{"end":{"character":16,"line":2},"start":{"character":8,"line":2}},"uri":"file://@WORK@/cascade-write/ext.vx"}}
+{"id":15,"result":{"contents":{"kind":"markdown","value":"```typescript\nposition: string\n```"},"range":{"end":{"character":12,"line":3},"start":{"character":4,"line":3}}}}
+{"id":16,"result":[{"range":{"end":{"character":16,"line":2},"start":{"character":8,"line":2}},"uri":"file://@WORK@/cascade-write/ext.vx"},{"range":{"end":{"character":12,"line":3},"start":{"character":4,"line":3}},"uri":"file://@WORK@/cascade-write/main.vx"}]}
+{"id":17,"result":null}
+{"id":18,"result":{"items":[{"code":"MYL2005","message":"Expected at least 1 argument(s), but got 0","range":{"end":{"character":10,"line":3},"start":{"character":2,"line":3}},"severity":1,"source":"vexa-sema"}],"kind":"full","resultId":"1"}}
+{"id":19,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"describe(label: string): string","parameters":[{"label":"label: string"}]}]}}
+{"id":20,"result":null}

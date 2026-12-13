@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/bare.vx","languageId":"vexa","version":1}},"sourceFixture":"local-diagnostics/tags-unused-imported-bindings-as-unnecessary-so-the-editor-can-fade-them.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/bare.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/bare.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/prefixed.vx","languageId":"vexa","version":1}},"sourceFixture":"builtin-modules/prefixed.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/prefixed.vx"}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/prefixed.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/unknown.vx","languageId":"vexa","version":1}},"sourceFixture":"builtin-modules/unknown.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/unknown.vx"}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/unknown.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/tagged-template.ts","languageId":"typescript","version":1}},"sourceFixture":"builtin-modules/tagged-template.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/tagged-template.ts"}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/tagged-template.ts"}}}
+{"jsonrpc":"2.0","method":"shutdown","id":6}
+{"jsonrpc":"2.0","method":"exit"}

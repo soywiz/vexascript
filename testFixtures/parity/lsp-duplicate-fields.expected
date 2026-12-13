@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"items":[{"code":"MYL2028","message":"Duplicate class variable 'title'","range":{"end":{"character":11,"line":1},"start":{"character":6,"line":1}},"severity":1,"source":"vexa-sema"},{"code":"MYL2028","message":"Duplicate class variable 'title'","range":{"end":{"character":11,"line":2},"start":{"character":6,"line":2}},"severity":1,"source":"vexa-sema"}],"kind":"full","resultId":"1"}}
+{"id":3,"result":[{"diagnostics":[{"code":"MYL2028","message":"Duplicate class variable 'title'","range":{"end":{"character":11,"line":2},"start":{"character":6,"line":2}},"severity":1,"source":"vexa-sema"}],"edit":{"changes":{"file://@WORK@/main.vx":[{"newText":"","range":{"end":{"character":0,"line":3},"start":{"character":0,"line":2}}}]}},"kind":"quickfix","title":"Remove duplicate class variable 'title'"}]}
+{"id":4,"result":null}

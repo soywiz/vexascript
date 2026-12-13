@@ -1,0 +1,4 @@
+import { View, point, position } from "./main.vx"
+val view = View(8, 9)
+view.position = 7
+console.log(view.point.x, view.point.y, view.position)

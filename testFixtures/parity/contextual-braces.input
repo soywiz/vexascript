@@ -1,0 +1,9 @@
+interface Options { it: int }
+fun transform(fn: (value: int) => int): int => fn(9i)
+fun consume(options: Options): int => options.it
+val it = 4i
+val functionArgument = transform({ it })
+val objectArgument = consume({ it })
+val standalone = { it }
+val forceObject = { it, }
+console.log(functionArgument, objectArgument, standalone.it, forceObject.it)

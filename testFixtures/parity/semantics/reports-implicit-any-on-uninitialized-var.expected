@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Variable 'a' implicitly has an 'any' type",
+    "line": 0,
+    "column": 4
+  }
+]

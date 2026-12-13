@@ -1,0 +1,62 @@
+[
+  {
+    "message": "Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 0,
+    "column": 4
+  },
+  {
+    "message": "Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 0,
+    "column": 27
+  },
+  {
+    "message": "Undefined variable 'Point'",
+    "line": 0,
+    "column": 37
+  },
+  {
+    "message": "Undefined variable 'x'",
+    "line": 0,
+    "column": 43
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 0,
+    "column": 45
+  },
+  {
+    "message": "Undefined variable 'y'",
+    "line": 0,
+    "column": 56
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 0,
+    "column": 58
+  },
+  {
+    "message": "Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 1,
+    "column": 4
+  },
+  {
+    "message": "Unknown type 'Point'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 1,
+    "column": 28
+  },
+  {
+    "message": "Operator '-' is not defined for types 'unknown' and 'unknown'",
+    "line": 1,
+    "column": 53
+  },
+  {
+    "message": "Operator '-' is not defined for types 'unknown' and 'unknown'",
+    "line": 1,
+    "column": 73
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 1,
+    "column": 63
+  }
+]

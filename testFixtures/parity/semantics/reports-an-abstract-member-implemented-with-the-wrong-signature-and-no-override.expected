@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Member 'demo' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Class 'Demo' does not correctly implement abstract member 'demo' from class 'Test'. Expected signature '(a: int) => void'",
+    "line": 4,
+    "column": 2
+  }
+]

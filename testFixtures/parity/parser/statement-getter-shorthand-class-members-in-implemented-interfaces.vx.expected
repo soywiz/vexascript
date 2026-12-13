@@ -1,0 +1,69 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Rectangle"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "area"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "number"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 17,
+                  "operator": "*",
+                  "left": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "this"
+                    },
+                    "property": {
+                      "kind": 8,
+                      "name": "width"
+                    },
+                    "computed": false
+                  },
+                  "right": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "this"
+                    },
+                    "property": {
+                      "kind": 8,
+                      "name": "height"
+                    },
+                    "computed": false
+                  }
+                }
+              }
+            ]
+          },
+          "accessorKind": "get"
+        }
+      ],
+      "implementsTypes": [
+        {
+          "kind": 8,
+          "name": "Shape"
+        }
+      ]
+    }
+  ]
+}

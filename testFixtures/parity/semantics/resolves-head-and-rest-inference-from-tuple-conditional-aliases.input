@@ -1,0 +1,6 @@
+type NestedMap<Value, Keys extends unknown[]> =
+  Keys extends [infer First, ...infer Rest]
+    ? Map<First, NestedMap<Value, Rest>>
+    : Value
+declare const grouped: NestedMap<int[], [string]>
+const first: int = grouped.get("north")![0]

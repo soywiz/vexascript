@@ -1,0 +1,10 @@
+@WORK@/constructor.vx:3:24 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'id' of type 'int'
+3 val valid = Box(Entity(1))
+                         ~
+@WORK@/constructor.vx:3:24 - error MYL2000: Nested type mismatch: expression '1' is 'number' but expected 'int'
+3 val valid = Box(Entity(1))
+                         ~
+@WORK@/constructor.vx:4:15 - error MYL2000: Type argument 'string' does not satisfy constraint 'Entity' for type parameter 'T'
+4 val invalid = Box("nope")
+                ~~~
+Compilation failed for @WORK@/constructor.vx

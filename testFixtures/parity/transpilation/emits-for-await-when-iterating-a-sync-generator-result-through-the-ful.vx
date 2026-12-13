@@ -1,0 +1,9 @@
+sync fun * produce() {
+  yield 1
+}
+sync fun consume() {
+  val gen = produce()
+  for (v in gen) {
+    console.log(v)
+  }
+}

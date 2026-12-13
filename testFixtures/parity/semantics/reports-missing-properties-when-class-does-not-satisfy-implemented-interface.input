@@ -1,0 +1,5 @@
+interface Readable {
+  value: string
+}
+class Reader implements Readable {
+}

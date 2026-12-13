@@ -1,0 +1,5 @@
+{
+  "entrypoint": "main.vx",
+  "outDir": "site",
+  "serveMappings": { "media": "static" }
+}

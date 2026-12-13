@@ -32,7 +32,7 @@ import {
   LANGUAGE_AUTO_AWAIT_REQUEST
 } from "compiler/language";
 import { parseSource } from "compiler/pipeline/parse";
-import { AnalysisSessionCache, createAnalysisSession } from "./analysisSession";
+import { AnalysisSessionCache, createAnalysisSession, editorParserOptions } from "./analysisSession";
 import type { AnalysisSession } from "./analysisSession";
 import { collectCodeActions } from "./codeActionsAggregate";
 import { resolveDeferredCodeAction } from "./codeActions";
@@ -69,7 +69,7 @@ import { createAutoAwaitDecorations } from "./autoAwaitDecorations";
 import { createDocumentSymbols, createWorkspaceSymbols } from "./symbols";
 export { candidateCharacters } from "./navigation";
 import {
-  createSemanticTokens,
+  createDocumentSemanticTokens,
   sliceSemanticTokensByRange,
   VEXA_SEMANTIC_TOKENS_LEGEND
 } from "./semanticTokens";
@@ -523,9 +523,8 @@ export function startLspServer(options: LspServerOptions): void {
       const [moduleNotFoundDiagnostics, crossFileTypeDiagnostics] = await Promise.all([
         logTimedPhase("textDocument/diagnostic", "moduleNotFoundDiagnostics", () =>
           collectModuleNotFoundDiagnostics({
-            uri: doc.uri,
-            session,
-            getSessionForFilePath: environment.getSessionForFilePath
+            ...featureContext(doc.uri),
+            session
           })
         ),
         logTimedPhase("textDocument/diagnostic", "crossFileTypeDiagnostics", () =>
@@ -703,6 +702,7 @@ export function startLspServer(options: LspServerOptions): void {
       externalDeclarations: session.externalDeclarations,
       externalDeclarationLocations: session.externalDeclarationLocations,
       recoverAnalysisSession: (source: string) => createAnalysisSession(source, {
+        parserOptions: editorParserOptions(currentDoc.uri),
         externalDeclarations: session.externalDeclarations,
         externalDeclarationLocations: session.externalDeclarationLocations,
         ambientDeclarations: session.ambientDeclarations,
@@ -899,7 +899,9 @@ export function startLspServer(options: LspServerOptions): void {
     const pendingSession = cachedSession
       ? undefined
       : analysisSessions.peekPendingForDocument(doc);
-    const session = cachedSession ?? await pendingSession ?? createAnalysisSession(doc.getText());
+    const session = cachedSession ?? await pendingSession ?? createAnalysisSession(doc.getText(), {
+      parserOptions: editorParserOptions(doc.uri)
+    });
     if (!session) {
       return [];
     }
@@ -1264,10 +1266,7 @@ export function startLspServer(options: LspServerOptions): void {
       logTimingMessage(
         "textDocument/semanticTokens/full work localSyntaxFastPaths=1 analysisSessionRequests=0"
       );
-      return createSemanticTokens({
-        text: currentDoc.getText(),
-        ast: parseSource(currentDoc.getText()).ast
-      });
+      return createDocumentSemanticTokens(currentDoc);
     }
     const cacheKey = `${currentDoc.uri}|full`;
     const cached = semanticTokensCache.get(cacheKey);
@@ -1284,8 +1283,7 @@ export function startLspServer(options: LspServerOptions): void {
         getDeprecatedSemanticTokenModifiers(currentDoc, session)
       );
       return logTimedPhase("textDocument/semanticTokens/full", "buildTokens", () =>
-        createSemanticTokens({
-          text: currentDoc.getText(),
+        createDocumentSemanticTokens(currentDoc, {
           ast: session.ast,
           analysis: session.analysis,
           tokenModifiersByRangeKey
@@ -1311,11 +1309,7 @@ export function startLspServer(options: LspServerOptions): void {
       logTimingMessage(
         "textDocument/semanticTokens/range work localSyntaxFastPaths=1 analysisSessionRequests=0"
       );
-      return createSemanticTokens({
-        text: currentDoc.getText(),
-        ast: parseSource(currentDoc.getText()).ast,
-        range: params.range
-      });
+      return createDocumentSemanticTokens(currentDoc, { range: params.range });
     }
     const cacheKey = `${currentDoc.uri}|range:${params.range.start.line}:${params.range.start.character}:${params.range.end.line}:${params.range.end.character}`;
     const cached = semanticTokensCache.get(cacheKey);
@@ -1340,8 +1334,7 @@ export function startLspServer(options: LspServerOptions): void {
         getDeprecatedSemanticTokenModifiers(currentDoc, session)
       );
       return logTimedPhase("textDocument/semanticTokens/range", "buildTokens", () =>
-        createSemanticTokens({
-          text: currentDoc.getText(),
+        createDocumentSemanticTokens(currentDoc, {
           ast: session.ast,
           analysis: session.analysis,
           range: params.range,

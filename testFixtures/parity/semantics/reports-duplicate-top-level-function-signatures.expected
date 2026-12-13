@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Duplicate function signature for 'example'",
+    "line": 1,
+    "column": 4
+  }
+]

@@ -1,0 +1,1 @@
+for (item of 42) { console.log(item) }

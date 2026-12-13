@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:49 - error MYL2004: Property 'name' does not exist on type 'Node'
+3 console.log(wrap(new Identifier("sample")).node.name)
+                                                  ~~~~
+Compilation failed for @WORK@/invalid.vx

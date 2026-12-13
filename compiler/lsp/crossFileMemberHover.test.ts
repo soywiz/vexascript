@@ -1,16 +1,11 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
-import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { resolveMemberHoverAcrossFiles } from "./crossFileMemberHover";
 
 describe("crossFileMemberHover", () => {
   it("returns structural member hover when no class declaration is available", async () => {
-    const source = dedent`
-      type Box = { value: string }
-      fun demo(box: Box) {
-        box.value
-      }
-    `;
+    const source = await readParitySource("navigation-corpus/projects/structural-member-hover/main.vx");
     const session = createAnalysisSession(source);
     const hover = await resolveMemberHoverAcrossFiles({
       uri: "file:///virtual/main.vx",
@@ -27,15 +22,7 @@ describe("crossFileMemberHover", () => {
   });
 
   it("includes resolved documentation in member hover", async () => {
-    const source = dedent`
-      class Box {
-        /// Box value docs
-        value: string
-      }
-      fun demo(box: Box) {
-        box.value
-      }
-    `;
+    const source = await readParitySource("navigation-corpus/projects/member-docs-hover/main.vx");
     const session = createAnalysisSession(source);
     const hover = await resolveMemberHoverAcrossFiles({
       uri: "file:///virtual/main.vx",
@@ -52,13 +39,7 @@ describe("crossFileMemberHover", () => {
   });
 
   it("shows the instantiated return type for a generic member call", async () => {
-    const source = dedent`
-      interface Mapper {
-        map<T>(value: T): T
-      }
-      declare const mapper: Mapper
-      const value = mapper.map("ready")
-    `;
+    const source = await readParitySource("navigation-corpus/projects/generic-call-hover/main.vx");
     const session = createAnalysisSession(source);
     const callLine = source.split("\n").findIndex((line) => line.includes("mapper.map"));
     const hover = await resolveMemberHoverAcrossFiles({

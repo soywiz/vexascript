@@ -1,0 +1,5 @@
+import { Other } from "./definitions";
+import type { Payload } from "./definitions";
+function show(value: Payload): void {}
+const other = new Other();
+show(other);

@@ -1,0 +1,2 @@
+fun Point.operator+(other: Point) => Point(x + other.x, y + other.y)
+fun Point.distanceTo(other: Point): number => this.x - other.x + (this.y - other.y)

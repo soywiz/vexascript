@@ -1,0 +1,8 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/match-actions.vx","languageId":"vexa","version":1,"text":"const score = 2\nconst fromIf = if (score == 1) \"one\" else if (score == 2) \"two\" else \"other\"\nconst fromMatch = match (score) {\n  1 -> \"one\"\n  2 -> \"two\"\n  else -> \"other\"\n}\nconsole.log(fromIf, fromMatch)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/match-actions.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/match-actions.vx"},"range":{"start":{"line":1,"character":46},"end":{"line":1,"character":46}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/match-actions.vx"},"range":{"start":{"line":4,"character":2},"end":{"line":4,"character":2}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","method":"shutdown","id":5,"params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

@@ -1,0 +1,6 @@
+fun accepts(value: string) {
+}
+
+fun produce(): int => 1
+
+accepts(produce())

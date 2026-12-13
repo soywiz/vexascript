@@ -1,0 +1,609 @@
+{
+  "name": "VexaScript",
+  "scopeName": "source.vexa",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#operator-names"
+    },
+    {
+      "include": "#regexps"
+    },
+    {
+      "include": "#jsx"
+    },
+    {
+      "include": "#annotations"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#members"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#identifiers"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.shebang.vexa",
+          "match": "^#!.*$\\n?"
+        },
+        {
+          "name": "comment.line.documentation.vexa",
+          "begin": "///",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.vexa"
+            }
+          },
+          "end": "$\\n?",
+          "patterns": [
+            {
+              "include": "#doc-comment-params"
+            }
+          ]
+        },
+        {
+          "name": "comment.block.documentation.vexa",
+          "begin": "/\\*\\*",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.begin.vexa"
+            }
+          },
+          "end": "\\*/",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.end.vexa"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#doc-comment-params"
+            }
+          ]
+        },
+        {
+          "name": "comment.line.double-slash.vexa",
+          "begin": "//",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.vexa"
+            }
+          },
+          "end": "$\\n?"
+        },
+        {
+          "name": "comment.block.vexa",
+          "begin": "/\\*",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.begin.vexa"
+            }
+          },
+          "end": "\\*/",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.end.vexa"
+            }
+          }
+        }
+      ]
+    },
+    "doc-comment-params": {
+      "patterns": [
+        {
+          "name": "variable.parameter.documentation.vexa",
+          "match": "\\[[_$A-Za-z][_$A-Za-z0-9]*\\]"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "constant.numeric.character.vexa",
+          "begin": "#\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.character.begin.vexa"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.character.end.vexa"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.vexa",
+              "match": "\\\\(?:[nrt'\"\\\\]|u[0-9A-Fa-f]{4})"
+            }
+          ]
+        },
+        {
+          "name": "constant.numeric.character.vexa",
+          "begin": "#'",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.character.begin.vexa"
+            }
+          },
+          "end": "'",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.character.end.vexa"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.vexa",
+              "match": "\\\\(?:[nrt'\"\\\\]|u[0-9A-Fa-f]{4})"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.vexa",
+          "begin": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.vexa"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.vexa"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.vexa",
+              "match": "\\\\(?:[nrt'\"\\\\]|u[0-9A-Fa-f]{4})"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.vexa",
+          "begin": "'",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.vexa"
+            }
+          },
+          "end": "'",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.vexa"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.vexa",
+              "match": "\\\\(?:[nrt'\"\\\\]|u[0-9A-Fa-f]{4})"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.template.vexa",
+          "begin": "`",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.vexa"
+            }
+          },
+          "end": "`",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.vexa"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.vexa",
+              "match": "\\\\(?:[nrt'\"\\\\`$]|u[0-9A-Fa-f]{4})"
+            },
+            {
+              "include": "#template-shorthand-interpolation"
+            },
+            {
+              "include": "#template-interpolation"
+            }
+          ]
+        }
+      ]
+    },
+    "template-interpolation": {
+      "name": "meta.template.expression.vexa",
+      "begin": "\\$\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.vexa"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.vexa"
+        }
+      },
+      "patterns": [
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "template-shorthand-interpolation": {
+      "name": "meta.template.expression.vexa",
+      "match": "(\\$)([_$A-Za-z][_$A-Za-z0-9]*)",
+      "captures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.vexa"
+        },
+        "2": {
+          "name": "variable.other.readwrite.vexa"
+        }
+      }
+    },
+    "annotations": {
+      "patterns": [
+        {
+          "match": "(@)([_$A-Za-z][_$A-Za-z0-9]*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.annotation.vexa"
+            },
+            "2": {
+              "name": "entity.name.annotation.vexa"
+            }
+          }
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(function|fun|fn|func)\\s+([_$A-Za-z][_$A-Za-z0-9]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.vexa"
+            },
+            "2": {
+              "name": "entity.name.function.vexa"
+            }
+          }
+        },
+        {
+          "match": "\\b(class|interface|annotation|enum|type)\\s+([_$A-Za-z][_$A-Za-z0-9]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.vexa"
+            },
+            "2": {
+              "name": "entity.name.type.vexa"
+            }
+          }
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.vexa",
+          "match": "\\b(string|number|boolean|int|long|bigint|numeric|unknown|any|void|never|object)\\b"
+        },
+        {
+          "name": "entity.name.type.vexa",
+          "match": "\\b[A-Z][_$A-Za-z0-9]*\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.declaration.vexa",
+          "match": "\\bvar!(?=\\s|[_$A-Za-z])"
+        },
+        {
+          "name": "keyword.declaration.vexa",
+          "match": "\\b(import|export|from|let|var|val|const|by|function|fun|fn|func|declare|namespace|class|interface|annotation|enum|extends|implements|override|readonly|public|private|protected|static|abstract|get|set|init|keyof|infer|async|sync)\\b"
+        },
+        {
+          "name": "keyword.control.vexa",
+          "match": "\\b(if|else|return|throw|while|for|switch|case|match|when|default|break|continue|do|try|catch|finally|defer|new|in|is|and|or|instanceof|typeof|void|delete|await|yield)\\b"
+        },
+        {
+          "name": "storage.type.vexa",
+          "match": "\\b(type|fn)\\b"
+        },
+        {
+          "name": "constant.language.vexa",
+          "match": "\\b(true|false|null|undefined)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.vexa",
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?:[inN]|L)?\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.assignment.compound.vexa",
+          "match": "(\\+=|-=|%=|\\*=|/=|&=|\\|=|&&=|\\|\\|=|\\?\\?=)"
+        },
+        {
+          "name": "keyword.operator.range.vexa",
+          "match": "(\\.\\.\\.|\\.\\.<)"
+        },
+        {
+          "name": "keyword.operator.chain.vexa",
+          "match": "\\.\\."
+        },
+        {
+          "name": "keyword.operator.arithmetic.vexa",
+          "match": "(\\*\\*|\\+|-|\\*|/|\\\\|%)"
+        },
+        {
+          "name": "keyword.operator.relational.vexa",
+          "match": "(<=>|<=|>=|<|>)"
+        },
+        {
+          "name": "keyword.operator.equality.vexa",
+          "match": "(===|!==|==|!=)"
+        },
+        {
+          "name": "keyword.operator.member.vexa",
+          "match": "(\\?\\.|!\\.)"
+        },
+        {
+          "name": "keyword.operator.rename.vexa",
+          "match": "::"
+        },
+        {
+          "name": "keyword.operator.logical.vexa",
+          "match": "(\\|\\||&&|\\?\\?)"
+        },
+        {
+          "name": "keyword.operator.bitwise.vexa",
+          "match": "(&|\\||\\^)"
+        },
+        {
+          "name": "keyword.operator.assignment.vexa",
+          "match": "="
+        }
+      ]
+    },
+    "operator-names": {
+      "patterns": [
+        {
+          "name": "entity.name.function.operator.vexa",
+          "match": "\\boperator(?:\\[\\]=?|[+\\-*/\\\\%&|^~<>!=?:]+)"
+        }
+      ]
+    },
+    "members": {
+      "patterns": [
+        {
+          "name": "variable.other.property.vexa",
+          "match": "\\b[_$A-Za-z][_$A-Za-z0-9]*\\b(?=\\s*:)"
+        },
+        {
+          "name": "variable.other.property.vexa",
+          "match": "(?<=\\.)[_$A-Za-z][_$A-Za-z0-9]*\\b"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.vexa",
+          "match": "(?<!\\.)\\b(?!(?:import|export|from|let|var|val|const|by|function|fun|fn|func|declare|namespace|class|interface|annotation|enum|extends|implements|override|readonly|public|private|protected|static|abstract|get|set|init|keyof|infer|async|sync|if|else|return|throw|while|for|switch|case|match|when|default|break|continue|do|try|catch|finally|defer|new|in|is|and|or|instanceof|typeof|void|delete|await|yield|type|fn|true|false|null|undefined|string|number|boolean|int|long|bigint|numeric|unknown|any|void|never|object)\\b)[_$A-Za-z][_$A-Za-z0-9]*\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "identifiers": {
+      "patterns": [
+        {
+          "name": "variable.other.vexa",
+          "match": "\\b[_A-Za-z][_A-Za-z0-9]*\\b"
+        }
+      ]
+    },
+    "regexps": {
+      "patterns": [
+        {
+          "name": "string.regexp.vexa",
+          "match": "/(?![/*])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\])*\\]|[^/\\\\\\r\\n])+/[dgimsuvy]*"
+        }
+      ]
+    },
+    "jsx": {
+      "patterns": [
+        {
+          "include": "#jsx-fragment"
+        },
+        {
+          "include": "#jsx-self-closing-element"
+        },
+        {
+          "include": "#jsx-paired-element"
+        }
+      ]
+    },
+    "jsx-fragment": {
+      "name": "meta.jsx.fragment.vexa",
+      "begin": "(?<![\\w)\\]])(<)(>)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.vexa"
+        },
+        "2": {
+          "name": "punctuation.definition.tag.end.vexa"
+        }
+      },
+      "end": "(</)(>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.vexa"
+        },
+        "2": {
+          "name": "punctuation.definition.tag.end.vexa"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#jsx-children"
+        }
+      ]
+    },
+    "jsx-self-closing-element": {
+      "name": "meta.tag.self-closing.vexa",
+      "begin": "(?<![\\w)\\]])(<)([_$A-Za-z][-_$A-Za-z0-9.]*)(?=[^<>]*/>)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.vexa"
+        },
+        "2": {
+          "name": "entity.name.tag.vexa"
+        }
+      },
+      "end": "(/>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.end.vexa"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#jsx-attributes"
+        }
+      ]
+    },
+    "jsx-paired-element": {
+      "name": "meta.tag.vexa",
+      "begin": "(?<![\\w)\\]])(<)([_$A-Za-z][-_$A-Za-z0-9.]*)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.vexa"
+        },
+        "2": {
+          "name": "entity.name.tag.vexa"
+        }
+      },
+      "end": "(/>)|(</)(\\2)\\s*(>)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.end.vexa"
+        },
+        "2": {
+          "name": "punctuation.definition.tag.begin.vexa"
+        },
+        "3": {
+          "name": "entity.name.tag.vexa"
+        },
+        "4": {
+          "name": "punctuation.definition.tag.end.vexa"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#jsx-attributes"
+        },
+        {
+          "name": "punctuation.definition.tag.end.vexa",
+          "match": ">"
+        },
+        {
+          "include": "#jsx-children"
+        }
+      ]
+    },
+    "jsx-children": {
+      "patterns": [
+        {
+          "include": "#jsx-fragment"
+        },
+        {
+          "include": "#jsx-self-closing-element"
+        },
+        {
+          "include": "#jsx-paired-element"
+        },
+        {
+          "include": "#jsx-expression"
+        }
+      ]
+    },
+    "jsx-attributes": {
+      "patterns": [
+        {
+          "match": "([_$A-Za-z][-_:$A-Za-z0-9]*)(?=\\s*=)",
+          "name": "entity.other.attribute-name.vexa"
+        },
+        {
+          "match": "=",
+          "name": "keyword.operator.assignment.vexa"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#jsx-expression"
+        }
+      ]
+    },
+    "jsx-expression": {
+      "name": "meta.embedded.expression.vexa",
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.vexa"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.vexa"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#jsx-expression"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    }
+  }
+}
+

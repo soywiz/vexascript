@@ -1,0 +1,6 @@
+import { fromPackage } from "./nested/names.vx"
+import label, { suffix } from "fixture-esm"
+import { tag } from "./local.cjs"
+
+const result = [4].map((value) => ({ text: `${fromPackage(value as number)}${label}${suffix}${tag}` }))
+console.log(result[0].text)

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property 'ADA' does not exist on type 'StrEnum'",
+    "line": 2,
+    "column": 20
+  }
+]

@@ -1,0 +1,25 @@
+@WORK@/invalid.vx:7:5 - error MYL2002: Type '[string]' is not assignable to type '[int]'
+7 val argumentsList: ConstructorArgs = ["wrong"]
+      ~~~~~~~~~~~~~
+@WORK@/invalid.vx:7:38 - error MYL2000: Nested type mismatch: expression '[ ... ]' is '[string]' but expected '[int]'
+7 val argumentsList: ConstructorArgs = ["wrong"]
+                                       ~
+@WORK@/invalid.vx:8:5 - error MYL2002: Type 'string' is not assignable to type 'Box'
+8 val instance: Instance = "wrong"
+      ~~~~~~~~
+@WORK@/invalid.vx:8:26 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'Box'
+8 val instance: Instance = "wrong"
+                           ~~~~~~~
+@WORK@/invalid.vx:9:5 - error MYL2002: Type 'string' is not assignable to type 'Box'
+9 val receiver: Receiver = "wrong"
+      ~~~~~~~~
+@WORK@/invalid.vx:9:26 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'Box'
+9 val receiver: Receiver = "wrong"
+                           ~~~~~~~
+@WORK@/invalid.vx:10:5 - error MYL2002: Type 'string' is not assignable to type '"STRASSE"'
+10 val label: Label = "straße"
+       ~~~~~
+@WORK@/invalid.vx:10:20 - error MYL2000: Nested type mismatch: expression 'straße' is 'string' but expected '"STRASSE"'
+10 val label: Label = "straße"
+                      ~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

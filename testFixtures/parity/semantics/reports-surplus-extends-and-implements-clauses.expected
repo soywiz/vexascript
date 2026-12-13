@@ -1,0 +1,12 @@
+[
+  {
+    "message": "A class can only extend a single class",
+    "line": 4,
+    "column": 28
+  },
+  {
+    "message": "A class can only have one 'implements' clause; list multiple interfaces separated by commas",
+    "line": 4,
+    "column": 54
+  }
+]

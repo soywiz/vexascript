@@ -39,6 +39,8 @@ export const enum TokenCommentKind {
 }
 
 export class Token {
+  declare template?: TemplateTokenData;
+
   constructor(
     public type: TokenType,
     public value: string,
@@ -47,6 +49,12 @@ export class Token {
     public leadingComments?: TokenComment[],
     public stringQuote?: StringLiteralQuote
   ) {}
+}
+
+interface TemplateTokenData {
+  parts: string[];
+  argumentOffsets: number[];
+  endOffset: number;
 }
 
 export type StringLiteralQuote = "single" | "double";
@@ -633,7 +641,8 @@ class TokenFragment {
     public value: string,
     public range: SourceRange,
     public leadingComments?: TokenComment[],
-    public stringQuote?: StringLiteralQuote
+    public stringQuote?: StringLiteralQuote,
+    public template?: TemplateTokenData
   ) {}
 }
 
@@ -677,6 +686,8 @@ function readTemplateAsConcatenation(
   vexaExtensionsEnabled: boolean
 ): TokenFragment[] {
   const fragments: TokenFragment[] = [];
+  const parts: string[] = [];
+  const argumentOffsets: number[] = [];
   const pushFragment = (fragment: TokenFragment): void => {
     fragments.push(fragment);
   };
@@ -716,6 +727,8 @@ function readTemplateAsConcatenation(
       } else {
         pushLiteralString("", start, snapshot(reader));
       }
+      parts.push(reader.str.slice(literalStart.offset, charStart.offset));
+      fragments[0]!.template = { parts, argumentOffsets, endOffset: reader.offset };
       return fragments;
     }
 
@@ -776,6 +789,7 @@ function readTemplateAsConcatenation(
       literalValue += reader.str.slice(segmentStart, reader.offset - 1);
       hadInterpolation = true;
       const interpolationStart = charStart;
+      parts.push(reader.str.slice(literalStart.offset, interpolationStart.offset));
       if (literalValue.length > 0 || fragments.length === 0) {
         pushPlusIfNeeded(interpolationStart);
         pushLiteralString(literalValue, literalStart, interpolationStart);
@@ -783,6 +797,7 @@ function readTemplateAsConcatenation(
       literalValue = "";
 
       if (isShorthandInterpolation) {
+        argumentOffsets.push(interpolationStart.offset);
         const identifierStart = snapshot(reader);
         const identifier = readIdentifier(reader);
         pushPlusIfNeeded(interpolationStart);
@@ -799,6 +814,7 @@ function readTemplateAsConcatenation(
       }
 
       const interpolationOpen = snapshot(reader);
+      argumentOffsets.push(interpolationOpen.offset);
       advanceCode(reader);
 
       pushPlusIfNeeded(interpolationOpen);
@@ -889,7 +905,8 @@ function readTemplateAsConcatenation(
               interpolationPendingComments.length > 0
                 ? interpolationPendingComments
                 : fragment.leadingComments,
-              fragment.stringQuote
+              fragment.stringQuote,
+              fragment.template
             ));
             interpolationPendingComments = [];
             interpolationPreviousToken = new Token(
@@ -1201,6 +1218,9 @@ export function tokenize(input: string, options: TokenizeOptions = {}): Token[] 
       leadingComments && leadingComments.length > 0 ? leadingComments : undefined,
       fragment.stringQuote
     );
+    if (fragment.template) {
+      Object.defineProperty(token, "template", { value: fragment.template });
+    }
     tokens.push(token);
     previousSignificantToken = token;
     pendingComments = [];

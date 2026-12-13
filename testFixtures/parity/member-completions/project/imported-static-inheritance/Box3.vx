@@ -1,0 +1,10 @@
+export class BoundsBase {
+  baseValue: number
+  static empty(): BoundsBase { return new BoundsBase() }
+}
+export class Box3 extends BoundsBase {
+  readonly isBox3: true
+  min: number
+  clone(): Box3 { return this }
+  static create(): Box3 { return new Box3() }
+}

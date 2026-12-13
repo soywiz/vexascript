@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Property 'firstChild2' does not exist on type 'NodeLike | null | undefined'",
+    "line": 8,
+    "column": 41
+  },
+  {
+    "message": "Property 'test' does not exist on type 'unknown'",
+    "line": 8,
+    "column": 54
+  },
+  {
+    "message": "Property 'lol' does not exist on type 'unknown'",
+    "line": 8,
+    "column": 60
+  }
+]

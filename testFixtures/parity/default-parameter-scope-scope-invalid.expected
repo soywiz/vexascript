@@ -1,0 +1,7 @@
+@WORK@/scope-invalid.vx:1:22 - error MYL2001: Undefined variable 'later'
+1 fun tooEarly(first = later, later: string = "late"): string => first
+                       ~~~~~
+@WORK@/scope-invalid.vx:2:21 - error MYL2001: Undefined variable 'absent'
+2 fun missing(first = absent): string => first
+                      ~~~~~~
+Compilation failed for @WORK@/scope-invalid.vx

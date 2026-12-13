@@ -1,0 +1,67 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "A"
+      },
+      "members": []
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "B"
+      },
+      "members": []
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "I"
+      },
+      "members": []
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "J"
+      },
+      "members": []
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Bad"
+      },
+      "members": [],
+      "extendsType": {
+        "kind": 8,
+        "name": "A"
+      },
+      "implementsTypes": [
+        {
+          "kind": 8,
+          "name": "I"
+        }
+      ],
+      "extraExtendsTypes": [
+        {
+          "kind": 8,
+          "name": "B"
+        }
+      ],
+      "extraImplementsTypes": [
+        {
+          "kind": 8,
+          "name": "J"
+        }
+      ]
+    }
+  ]
+}

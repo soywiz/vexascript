@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{"workspace":{"diagnostics":{"refreshSupport":true}}}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1,"text":"val result: int = \"bad\""}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":2},"contentChanges":[{"text":"val result: int = 1i"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}}}
+{"jsonrpc":"2.0","method":"shutdown","id":4}
+{"jsonrpc":"2.0","method":"exit"}

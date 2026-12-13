@@ -1,0 +1,1 @@
+val value = items[key] || throw Error("Not found")

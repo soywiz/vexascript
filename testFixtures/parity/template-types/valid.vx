@@ -1,0 +1,15 @@
+type Kind = "key" | "focus"
+type Code = 2 | 4
+type Tagged<T> = `tag:${T}:${Code}`
+type Wild = `${string}:${Kind}`
+type Suffix<T> = T extends `tag:${infer K}:${number}` ? K : "missing"
+type FieldKeys = "open" | "close"
+type Flags = { [K in FieldKeys as `handle${Capitalize<K>}`]: int }
+
+val key: Tagged<Kind> = "tag:key:2"
+val focus: Tagged<Kind> = "tag:focus:4"
+val dynamic: Wild = "arbitrary"
+val recovered: Suffix<"tag:key:2"> = "key"
+val fallback: Suffix<"absent"> = "missing"
+val flags: Flags = { handleOpen: 2i, handleClose: 4i }
+console.log(key, focus, dynamic, recovered, fallback, flags.handleClose)

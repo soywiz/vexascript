@@ -1,0 +1,4 @@
+const props = {shade: "blue"};
+const UI = {Title: 1};
+const view = h(Fragment, null, h("article", { "data-kind": "test", hidden: true, ...props }, "Header", h(UI.Title, { size: 2 }), 1 + 2));
+//# sourceMappingURL=view.js.map

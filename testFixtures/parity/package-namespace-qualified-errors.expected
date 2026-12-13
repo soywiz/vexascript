@@ -1,0 +1,67 @@
+@WORK@/package-namespace/qualified-errors.vx:5:5 - error MYL2002: Type 'string' is not assignable to type 'Status'
+5 val status: model.Status = "bad"
+      ~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:5:28 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'Status'
+5 val status: model.Status = "bad"
+                             ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:6:5 - error MYL2002: Type 'number' is not assignable to type 'Title'
+6 val title: model.Title = 42
+      ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:6:26 - error MYL2000: Nested type mismatch: expression '42' is 'number' but expected 'Title'
+6 val title: model.Title = 42
+                           ~~
+@WORK@/package-namespace/qualified-errors.vx:7:5 - error MYL2002: Type 'number[]' is not assignable to type 'Pair'
+7 val pair: model.Pair = [1, 2]
+      ~~~~
+@WORK@/package-namespace/qualified-errors.vx:7:24 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'number[]' but expected 'Pair'
+7 val pair: model.Pair = [1, 2]
+                         ~
+@WORK@/package-namespace/qualified-errors.vx:8:5 - error MYL2002: Type 'number[]' is not assignable to type 'Title[]'
+8 val titles: model.Title[] = [1, 2]
+      ~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:8:29 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'number[]' but expected 'Title[]'
+8 val titles: model.Title[] = [1, 2]
+                              ~
+@WORK@/package-namespace/qualified-errors.vx:9:5 - error MYL2002: Type '{ name: number }' is not assignable to type 'ObjectAlias'
+9 val profile: model.ObjectAlias = { name: 7 }
+      ~~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:9:34 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ name: number }' but expected 'ObjectAlias'
+9 val profile: model.ObjectAlias = { name: 7 }
+                                   ~
+@WORK@/package-namespace/qualified-errors.vx:10:5 - error MYL2002: Type 'string' is not assignable to type '"ready" | "pending"'
+10 val direct: Status = "bad"
+       ~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:10:22 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected '"ready" | "pending"'
+10 val direct: Status = "bad"
+                        ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:11:5 - error MYL2002: Type 'string' is not assignable to type 'Status'
+11 val inline: import("fixture-namespace").model.Status = "bad"
+       ~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:11:56 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'Status'
+11 val inline: import("fixture-namespace").model.Status = "bad"
+                                                          ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:12:5 - error MYL2002: Type 'string' is not assignable to type 'Status'
+12 val forwarded: other.model.Status = "bad"
+       ~~~~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:12:37 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'Status'
+12 val forwarded: other.model.Status = "bad"
+                                       ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:14:15 - error MYL2002: Type 'string' is not assignable to type 'Status'
+14 statusValue = "bad"
+                 ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:14:15 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'Status'
+14 statusValue = "bad"
+                 ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:15:5 - error MYL2002: Type 'Status' is not assignable to type 'number'
+15 val size: number = statusValue
+       ~~~~
+@WORK@/package-namespace/qualified-errors.vx:16:36 - error MYL2015: Type 'string' is not assignable to return type 'Status'
+16 function convert(): model.Status { return "bad" }
+                                      ~~~~~~
+@WORK@/package-namespace/qualified-errors.vx:18:8 - error MYL2008: Argument 1 of type '"bad"' is not assignable to parameter 'x' of type 'Status?'
+18 accept("bad")
+          ~~~~~
+@WORK@/package-namespace/qualified-errors.vx:18:8 - error MYL2000: Nested type mismatch: expression 'bad' is '"bad"' but expected 'Status?'
+18 accept("bad")
+          ~~~~~
+Compilation failed for @WORK@/package-namespace/qualified-errors.vx

@@ -1,0 +1,13 @@
+type Success<T> = { success: true, error?: never, value: T }
+type Failure = { success: false, value?: never, error: { issues: string[] } }
+type Outcome<T> = Success<T> | Failure
+fun firstIssue(result: Outcome<number>): string {
+  if (result.success) return "valid"
+  return result.error.issues[0]
+}
+fun label(result: Outcome<number>): string {
+  if (result.success === false) return result.error.issues[0]
+  return "valid"
+}
+const failed: Outcome<number> = { success: false, error: { issues: ["first"] } }
+console.log(firstIssue(failed), label(failed))

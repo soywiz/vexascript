@@ -1,0 +1,20 @@
+annotation JsName(val name: string)
+@JsName("renamed")
+fun greet(name: string): string => "Hello, " + name
+
+class Point
+var point = new Point()
+let value = 1 + 2
+fun dynamic(props: any) {
+  return props.style
+}
+point
+
+annotation Limits(val min: number, val max: number)
+class Options {
+  @Limits(0, 10)
+  var size: number = 1
+}
+fun run() {
+  greet("Ada")
+}

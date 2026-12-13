@@ -1,0 +1,6 @@
+const answer = 42;
+function square(value) {
+return Math.imul(value, value);
+}
+console.log(square(answer));
+//# sourceMappingURL=program.js.map

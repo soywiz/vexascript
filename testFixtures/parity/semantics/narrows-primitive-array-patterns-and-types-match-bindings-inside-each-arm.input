@@ -1,0 +1,24 @@
+type Packet = [string, int, 3] | [int, string, 3]
+fun inspect(packet: Packet): string {
+  return match (packet) {
+    [string, val value: number, 3] -> {
+      const tag: string = packet[0i]
+      const bound: number = value
+      bound.toString()
+    }
+    [int, val value: string, 3] -> {
+      const tag: int = packet[0i]
+      const bound: string = value
+      bound
+    }
+    else -> "none"
+  }
+}
+
+val captured = match ([1i, 2i, 3i]) {
+  [1i, val value, 3i] -> {
+    const inferred: int = value
+    inferred
+  }
+  else -> 0i
+}

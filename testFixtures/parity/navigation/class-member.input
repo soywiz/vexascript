@@ -1,0 +1,6 @@
+class Counter(var value: int) {
+  increment(): int => value
+}
+
+val counter = Counter(41)
+counter.increment()

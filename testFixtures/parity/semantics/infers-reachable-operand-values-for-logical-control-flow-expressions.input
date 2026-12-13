@@ -1,0 +1,15 @@
+fun lookup<T>(array: (T | undefined)[], index: int): T {
+  val result = array[index] || throw Error("Not found")
+  return result
+}
+fun early(value: string | undefined): string {
+  val result = value || return "fallback"
+  return result
+}
+fun scan<T>(array: T?[]) {
+  for (item of array) {
+    val continued: T = item ?? continue
+    val broken: T = item ?? break
+    continued
+  }
+}

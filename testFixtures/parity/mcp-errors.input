@@ -1,0 +1,6 @@
+{"id":1,"method":"tools/call","params":{"name":"vexa_hover","arguments":[]}}
+{"id":2,"method":"tools/call","params":{"name":"vexa_hover","arguments":{"file":"program.input.vx","line":0.0,"character":6.0}}}
+{"id":3,"method":"tools/call","params":{"name":"vexa_hover","arguments":{"file":"program.input.vx","line":"0","character":6}}}
+{"id":4,"method":"tools/call","params":{"name":"unknown\"tool"}}
+{"id":5,"method":"tools/call","params":{"name":"vexa_hover","arguments":{"file":"program.input.vx","line":0,"character":null}}}
+{"id":null,"method":"tools/list"}

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Switch statement cannot contain multiple default clauses",
+    "line": 6,
+    "column": 2
+  }
+]

@@ -1,0 +1,294 @@
+package analysis
+
+import (
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+type InvocationSignature struct {
+	Name       string
+	Parameters []string
+	ReturnType string
+	Comments   []lexer.Comment
+}
+
+func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
+	caller := r.lexicalScope(call.Range.Start.Offset)
+	if caller == nil {
+		return nil
+	}
+	if signatures := r.importedInvocationSignatures(call.Callee, caller); len(signatures) > 0 {
+		return signatures
+	}
+	signature, origin := r.callSignature(call.Callee, caller)
+	var name *syntax.Identifier
+	var comments []lexer.Comment
+	switch callee := call.Callee.(type) {
+	case *syntax.Identifier:
+		name = callee
+		value := r.expressionType(callee, caller).comparisonType()
+		receiver, _ := splitReceiverFunctionType(value.name)
+		if receiver != "" || signature.returnType == nil {
+			if callable, known := callableValueSignature(value); known {
+				signature, origin = callable, value.scope
+				if receiver != "" && len(signature.parameters) > 0 {
+					signature.parameters[0].Name = &syntax.Identifier{Name: "this"}
+				}
+			}
+		}
+	case *syntax.Member:
+		name, _ = callee.Property.(*syntax.Identifier)
+		if binding := r.Bindings[name]; binding != nil {
+			if method, ok := binding.Declaration.(*syntax.Method); ok {
+				comments = method.Comments
+				if signature.returnType == nil {
+					signature, origin = genericSignatureOf(method), binding.declaredIn
+				}
+			}
+		}
+		if name != nil && signature.returnType == nil {
+			receiver := primitiveBox(r.Types[callee.Object])
+			if receiver == "" {
+				if id, ok := callee.Object.(*syntax.Identifier); ok {
+					if binding := r.Bindings[id]; binding != nil {
+						receiver = binding.runtimeType
+					}
+				}
+			}
+			return runtimeInvocationSignatures(receiver, name.Name)
+		}
+	}
+	if name == nil || signature.returnType == nil {
+		return nil
+	}
+	return []InvocationSignature{invocationSignature(name.Name, signature, origin, comments)}
+}
+
+func (r *Result) importedInvocationSignatures(callee syntax.Node, caller *scope) []InvocationSignature {
+	item, _ := r.importedCalleeType(callee, caller)
+	var signatures []InvocationSignature
+	for _, declaration := range item.AmbientSignatures {
+		signatures = append(signatures, invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, declaration.Comments))
+	}
+	return signatures
+}
+
+// ImportedFunctionSignatures returns the ambient overloads visible at a named import or use.
+func (r *Result) ImportedFunctionSignatures(identifier *syntax.Identifier) []InvocationSignature {
+	if origin := r.lexicalScope(identifier.Range.Start.Offset); origin != nil {
+		return r.importedInvocationSignatures(identifier, origin)
+	}
+	return nil
+}
+
+// RuntimeConstructorSignature returns the declaration used for a standard constructor.
+func (r *Result) RuntimeConstructorSignature(callee syntax.Node) *InvocationSignature {
+	name, ok := callee.(*syntax.Identifier)
+	if !ok {
+		return nil
+	}
+	if binding := r.Bindings[name]; binding != nil && binding.constructor != nil {
+		declaration := binding.constructor
+		signature := invocationSignature(name.Name, genericSignatureOf(declaration), nil, declaration.Comments)
+		return &signature
+	}
+	return nil
+}
+
+// RuntimeConstructorDeclaration finds the standard constructor selected by arity.
+func (r *Result) RuntimeConstructorDeclaration(
+	callee syntax.Node,
+	argumentCount int,
+) (InvocationSignature, RuntimeDeclarationLocation, bool) {
+	identifier, ok := callee.(*syntax.Identifier)
+	if !ok {
+		return InvocationSignature{}, RuntimeDeclarationLocation{}, false
+	}
+	binding := r.Bindings[identifier]
+	if binding == nil || binding.Kind != "class" || binding.runtimeType == "" {
+		return InvocationSignature{}, RuntimeDeclarationLocation{}, false
+	}
+	for _, declaration := range runtimeInterfaceDeclarations(binding.runtimeType) {
+		for _, node := range declaration.Members {
+			method, ok := node.(*syntax.InterfaceMethod)
+			if !ok || method.Name.Name != "new" {
+				continue
+			}
+			required, variadic := 0, false
+			for _, parameter := range method.Parameters {
+				if parameter.Rest {
+					variadic = true
+				} else if !parameter.Optional && parameter.DefaultValue == nil {
+					required++
+				}
+			}
+			if argumentCount < required || !variadic && argumentCount > len(method.Parameters) {
+				continue
+			}
+			if span, known := runtimeDeclarationLocations.Load(method.Name); known {
+				return invocationSignature(identifier.Name, genericSignatureOf(method), nil, method.Comments),
+					span.(RuntimeDeclarationLocation), true
+			}
+		}
+	}
+	return InvocationSignature{}, RuntimeDeclarationLocation{}, false
+}
+
+func invocationSignature(name string, signature genericSignature, origin *scope, comments []lexer.Comment) InvocationSignature {
+	result := InvocationSignature{Name: name, Comments: comments}
+	for _, parameter := range signature.parameters {
+		label := bindingNameText(parameter.Name)
+		if parameter.Rest {
+			label = "..." + label
+		} else if parameter.Optional || parameter.DefaultValue != nil {
+			label += "?"
+		}
+		annotation := typeName(parameter.TypeAnnotation, "unknown")
+		if origin != nil {
+			annotation = origin.resolveType(annotation)
+		}
+		result.Parameters = append(result.Parameters, label+": "+annotation)
+	}
+	result.ReturnType = typeName(signature.returnType, "")
+	if result.ReturnType != "" && origin != nil {
+		result.ReturnType = origin.resolveType(result.ReturnType)
+	}
+	return result
+}
+
+func runtimeInvocationSignatures(receiver, method string) []InvocationSignature {
+	if receiver == "" {
+		return nil
+	}
+	var signatures []InvocationSignature
+	for _, declaration := range runtimeInterfaceDeclarations(receiver) {
+		for _, node := range declaration.Members {
+			if candidate, ok := node.(*syntax.InterfaceMethod); ok && candidate.Name.Name == method {
+				signatures = append(signatures, invocationSignature(method, genericSignatureOf(candidate), nil, candidate.Comments))
+			}
+		}
+	}
+	return signatures
+}
+
+// ResolvedMemberInvocation reports the signature of a resolved member, using
+// the call's instantiated type arguments when available.
+func (r *Result) ResolvedMemberInvocation(member *syntax.Member) *InvocationSignature {
+	resolved := r.typeMembers[member]
+	var name string
+	var comments []lexer.Comment
+	switch method := resolved.method.(type) {
+	case *syntax.InterfaceMethod:
+		name, comments = method.Name.Name, method.Comments
+	case *syntax.Method:
+		name, comments = method.Name.Name, method.Comments
+	default:
+		return nil
+	}
+	origin := resolved.scope
+	for _, call := range r.Calls {
+		if call.Callee == member && r.typeMembers[call].scope != nil {
+			origin = r.typeMembers[call].scope
+			break
+		}
+	}
+	if origin == nil {
+		return nil
+	}
+	signature := invocationSignature(name, genericSignatureOf(resolved.method), origin, comments)
+	if signature.ReturnType == "this" {
+		signature.ReturnType, _ = typeReference(r.TextualType(member.Object))
+	}
+	return &signature
+}
+
+// RuntimeMemberInvocation returns the first declared signature of a runtime member.
+func (r *Result) RuntimeMemberInvocation(member *syntax.Member) *InvocationSignature {
+	name, ok := member.Property.(*syntax.Identifier)
+	if !ok || member.Computed {
+		return nil
+	}
+	receiver, _ := r.runtimeReceiver(member.Object)
+	signatures := runtimeInvocationSignatures(receiver, name.Name)
+	if len(signatures) == 0 {
+		return nil
+	}
+	return &signatures[0]
+}
+
+// CallHintParameters resolves parameter names used in the editor.
+func (r *Result) CallHintParameters(call *syntax.Call) []string {
+	if local := r.ParameterNames(call.Callee); len(local) != 0 {
+		return local
+	}
+	caller := r.lexicalScope(call.Location().Start.Offset)
+	if caller == nil {
+		return nil
+	}
+	if imported, origin := r.importedCalleeType(call.Callee, caller); origin != nil && len(imported.AmbientSignatures) > 1 {
+		return nil
+	}
+	signature, _ := r.callSignature(call.Callee, caller)
+	if from, known := r.arrayFromSignature(call); known {
+		signature = from
+		if len(call.Args) == 1 {
+			for _, declaration := range runtimeInterfaceDeclarations("ArrayConstructor") {
+				for _, entry := range declaration.Members {
+					if method, ok := entry.(*syntax.InterfaceMethod); ok && method.Name.Name == "from" && len(method.Parameters) == 1 {
+						return hintParameterNames(method.Parameters)
+					}
+				}
+			}
+		}
+	}
+	return hintParameterNames(signature.parameters)
+}
+
+func hintParameterNames(parameters []*syntax.Parameter) []string {
+	names := make([]string, len(parameters))
+	for index, parameter := range parameters {
+		names[index] = bindingNameText(parameter.Name)
+	}
+	return names
+}
+
+// ConstructorHintParameters uses the declared iterable overload for standard constructors.
+func (r *Result) ConstructorHintParameters(call *syntax.New) []string {
+	if local := r.ParameterNames(call.Callee); len(local) != 0 {
+		return local
+	}
+	name, ok := call.Callee.(*syntax.Identifier)
+	if !ok || len(call.Args) == 0 {
+		return nil
+	}
+	binding := r.Bindings[name]
+	if binding == nil || binding != standardGlobals().names[name.Name] {
+		return nil
+	}
+	var parameters []*syntax.Parameter
+	for _, declaration := range runtimeInterfaceDeclarations(binding.runtimeType) {
+		for _, entry := range declaration.Members {
+			if method, ok := entry.(*syntax.InterfaceMethod); ok && method.Name.Name == "new" && len(method.Parameters) >= len(call.Args) {
+				parameters = method.Parameters
+			}
+		}
+	}
+	return hintParameterNames(parameters)
+}
+
+// InlayValueType preserves an alias in the type of an automatically awaited call.
+func (r *Result) InlayValueType(node syntax.Node) string {
+	resolved := r.Types[node]
+	if !r.AutoAwaited[node] {
+		return resolved
+	}
+	member := r.typeMembers[node]
+	if typeIdentifier(member.name) {
+		for owner := member.scope; owner != nil; owner = owner.parent {
+			if _, known := owner.aliasAt(member.name); known {
+				return member.name
+			}
+		}
+	}
+	return resolved
+}

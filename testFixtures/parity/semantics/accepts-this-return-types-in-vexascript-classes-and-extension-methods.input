@@ -1,0 +1,11 @@
+class Builder {
+  fun next(): this {
+    return this
+  }
+}
+
+fun Builder.wrap(): this {
+  return this.next()
+}
+
+val builder: Builder = Builder().wrap()

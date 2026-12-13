@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property 'z' does not exist on type '{ x: int, y: int }'",
+    "line": 2,
+    "column": 14
+  }
+]

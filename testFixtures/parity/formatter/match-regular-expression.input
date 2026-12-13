@@ -1,0 +1,1 @@
+val label=match(value){/^ready-[0-9]+$/i->"hit" else->"other"}

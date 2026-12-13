@@ -1,0 +1,6 @@
+annotation Label(val value: string)
+@Label(1i)
+fun bad() {}
+class Point(val x: number)
+val number.point: Point => this
+val invalid = -Point(1)

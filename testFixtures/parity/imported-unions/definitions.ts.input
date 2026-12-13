@@ -1,0 +1,6 @@
+export class Root { title = "root"; }
+export class Leaf extends Root { size = 5; }
+export class Other { flag = true; }
+export type Payload = Root | string | null;
+export type Origin = Leaf | string;
+export class Carrier { value: Origin = new Leaf(); }

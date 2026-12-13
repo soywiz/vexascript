@@ -1,0 +1,4 @@
+
+@FFILibrary("native.dll", "libnative.so", "Native.framework/Native")
+declare class NativeMath { static abs(value: int): int }
+console.log(NativeMath.abs(-3i))

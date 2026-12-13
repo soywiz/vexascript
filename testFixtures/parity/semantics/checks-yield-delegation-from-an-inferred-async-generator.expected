@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'string | int' is not assignable to type 'int'",
+    "line": 3,
+    "column": 11
+  }
+]

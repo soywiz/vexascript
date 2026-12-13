@@ -1,0 +1,16 @@
+@WORK@/invalid.vx:3:12 - error MYL2029: Variable 'self' is used before being initialized
+3 var self = self
+             ~~~~
+@WORK@/invalid.vx:4:13 - error MYL2029: Variable 'observed' is used before being initialized
+4 console.log(observed, self)
+              ~~~~~~~~
+@WORK@/invalid.vx:5:13 - error MYL2029: Variable 'observed' is used before being initialized
+5 console.log(observed)
+              ~~~~~~~~
+@WORK@/invalid.vx:10:17 - error MYL2029: Variable 'fromInit' is used before being initialized
+10     console.log(fromInit)
+                   ~~~~~~~~
+@WORK@/invalid.vx:7:7 - error MYL2030: Class field 'missing' is not initialized
+7   var missing: number
+        ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

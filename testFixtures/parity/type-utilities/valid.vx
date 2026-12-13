@@ -1,0 +1,26 @@
+class Box<T>(val value: T)
+type Params = ConstructorParameters<Box<int>>
+type Instance = InstanceType<Box<int>>
+type Factory = abstract new (value: string) => Box<string>
+type FactoryParams = ConstructorParameters<Factory>
+type FactoryInstance = InstanceType<Factory>
+type Method = (this: Box<int>, value: string) => boolean
+type Receiver = ThisParameterType<Method>
+type Plain = OmitThisParameter<Method>
+type Literal = NoInfer<Uppercase<"straße" | "groß">>
+type Context = ThisType<{ name: string }>
+type Greek = Lowercase<"ΟΣ">
+type Title = Capitalize<"ßeta">
+
+val argumentsList: Params = [5i]
+val instance: Instance = new Box<int>(5i)
+val factory: FactoryParams = ["sample"]
+val constructed: FactoryInstance = new Box<string>("sample")
+val receiver: Receiver = instance
+val method: Plain = (value: string) => value != ""
+val label: Literal = "STRASSE"
+val otherLabel: Literal = "GROSS"
+val context: Context = { name: "Ada" }
+val greek: Greek = "ος"
+val title: Title = "SSeta"
+console.log(instance.value, constructed.value, label, otherLabel, context.name, greek, title)

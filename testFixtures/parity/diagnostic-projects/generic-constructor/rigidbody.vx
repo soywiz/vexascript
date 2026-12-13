@@ -1,0 +1,4 @@
+import { Component } from "./core"
+export class Rigidbody extends Component {
+  wake(): void {}
+}

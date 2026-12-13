@@ -1,3 +1,4 @@
+import toolDefinitions from "./mcp-tools.json";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import type { WorkspaceEdit } from "vscode-languageserver/node.js";
@@ -31,87 +32,7 @@ interface ToolDefinition {
 
 type ToolArguments = Record<string, unknown>;
 
-const POSITION_PROPERTIES = {
-  file: { type: "string", description: "VexaScript source file path." },
-  line: { type: "number", description: "Zero-based line number." },
-  character: { type: "number", description: "Zero-based UTF-16 character offset." },
-  root: { type: "string", description: "Optional workspace root. Defaults to the current working directory." }
-};
-
-const TOOL_DEFINITIONS: ToolDefinition[] = [
-  {
-    name: "vexa_workspace_symbols",
-    description: "Search top-level symbols and class members across a VexaScript codebase.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Case-insensitive symbol-name filter. Empty string returns all symbols." },
-        root: { type: "string", description: "Workspace root to scan. Defaults to the current working directory." }
-      }
-    }
-  },
-  {
-    name: "vexa_document_symbols",
-    description: "List document symbols for a single VexaScript file.",
-    inputSchema: {
-      type: "object",
-      properties: { file: POSITION_PROPERTIES.file },
-      required: ["file"]
-    }
-  },
-  {
-    name: "vexa_hover",
-    description: "Return hover/type information at a source position.",
-    inputSchema: {
-      type: "object",
-      properties: POSITION_PROPERTIES,
-      required: ["file", "line", "character"]
-    }
-  },
-  {
-    name: "vexa_definition",
-    description: "Navigate to the definition at a source position, including imported symbols and cross-file members.",
-    inputSchema: {
-      type: "object",
-      properties: POSITION_PROPERTIES,
-      required: ["file", "line", "character"]
-    }
-  },
-  {
-    name: "vexa_references",
-    description: "Find references for the symbol at a source position across the codebase.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        ...POSITION_PROPERTIES,
-        includeDeclaration: { type: "boolean", description: "Whether to include the declaration location. Defaults to true." }
-      },
-      required: ["file", "line", "character"]
-    }
-  },
-  {
-    name: "vexa_signature_help",
-    description: "Return call signature help for the invocation around a source position.",
-    inputSchema: {
-      type: "object",
-      properties: POSITION_PROPERTIES,
-      required: ["file", "line", "character"]
-    }
-  },
-  {
-    name: "vexa_rename",
-    description: "Build or apply a cross-file rename for the symbol at a source position.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        ...POSITION_PROPERTIES,
-        newName: { type: "string", description: "Replacement symbol name." },
-        apply: { type: "boolean", description: "When true, writes the rename to disk. Defaults to false and only returns the workspace edit." }
-      },
-      required: ["file", "line", "character", "newName"]
-    }
-  }
-];
+const TOOL_DEFINITIONS = toolDefinitions as ToolDefinition[];
 
 function asObject(value: unknown): ToolArguments {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as ToolArguments : {};
@@ -297,6 +218,7 @@ export class VexaMcpCodebaseServer {
           return textResult({ edit });
         }
         const changedFiles = await applyWorkspaceEdit(edit);
+        this.sessionCache.clear();
         return textResult({ edit, changedFiles });
       }
       default:

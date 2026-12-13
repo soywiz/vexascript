@@ -1,0 +1,162 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Point"
+      },
+      "members": [],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "const",
+          "name": {
+            "kind": 8,
+            "name": "x"
+          }
+        },
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "const",
+          "name": {
+            "kind": 8,
+            "name": "y"
+          }
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Demo"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "value"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "int"
+          },
+          "uncheckedInitialization": true
+        }
+      ],
+      "initBlocks": [
+        {
+          "kind": 57,
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "value"
+                  },
+                  "right": {
+                    "kind": 0,
+                    "value": 1
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "later"
+      },
+      "typeAnnotation": {
+        "kind": 8,
+        "name": "int"
+      },
+      "uncheckedInitialization": true
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Decorated"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "scale"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "Range"
+              },
+              "args": [
+                {
+                  "kind": 1,
+                  "value": 0.1
+                },
+                {
+                  "kind": 1,
+                  "value": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "init"
+          },
+          "parameters": [],
+          "body": {
+            "kind": 71,
+            "body": []
+          },
+          "declarationKind": "fun",
+          "annotations": [
+            {
+              "kind": 54,
+              "name": {
+                "kind": 8,
+                "name": "Deprecated"
+              },
+              "args": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

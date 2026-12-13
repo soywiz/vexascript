@@ -1,0 +1,7 @@
+class Box {
+  /// Box value docs
+  value: string
+}
+fun demo(box: Box) {
+  box.value
+}

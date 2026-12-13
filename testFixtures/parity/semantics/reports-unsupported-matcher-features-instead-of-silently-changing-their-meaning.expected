@@ -1,0 +1,32 @@
+[
+  {
+    "message": "Computed object keys are not supported in matcher patterns yet",
+    "line": 3,
+    "column": 29
+  },
+  {
+    "message": "Object rest patterns are not supported yet",
+    "line": 4,
+    "column": 42
+  },
+  {
+    "message": "Array rest bindings are not supported; use a standalone '...' wildcard",
+    "line": 5,
+    "column": 31
+  },
+  {
+    "message": "The right side of 'is' must be a class name or built-in matcher pattern",
+    "line": 6,
+    "column": 24
+  },
+  {
+    "message": "The right side of 'is' must be a class name or built-in matcher pattern",
+    "line": 7,
+    "column": 30
+  },
+  {
+    "message": "Regular-expression matcher patterns only support the portable 'g' and 'i' flags",
+    "line": 8,
+    "column": 34
+  }
+]

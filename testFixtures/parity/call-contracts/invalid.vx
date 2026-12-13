@@ -1,0 +1,7 @@
+fun scale(value = 0.5): number {
+  return value
+}
+class Builder {}
+scale("invalid")
+new Builder(1i)
+10.toFixed(1, 2, 3)

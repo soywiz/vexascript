@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.vx"],"sourcesContent":["declare class Console {\n  log(a: number)\n}\n\ndeclare var console: Console\n\ndeclare class Error\n\nconsole.log(42)\n\ntry {\n  throw new Error();\n} catch (e) {\n  console.log(e)\n}"],"names":[],"mappings":"AAQA;AAEA;AACA;AACA;AACA;AACA"}

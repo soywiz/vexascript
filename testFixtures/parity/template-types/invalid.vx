@@ -1,0 +1,5 @@
+type Events = `on-${"click" | "focus"}`
+type Key<T> = T extends `key:${infer K}` ? K : "missing"
+val event: Events = "on-load"
+val key: Key<"key:target"> = "wrong"
+val missing: Key<"invalid"> = "target"

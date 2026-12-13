@@ -1,0 +1,7 @@
+
+val doubled = [for (item of [1, 2, 3]) item * 2]
+val normal = [for (n in 0 ..< 10) n]
+val labels = [for (val [name, score] of [["Ada", 2], ["Lin", 3]]) name + ":" + score]
+console.log(doubled.join(","))
+console.log(normal.join(","))
+console.log(labels.join(","))

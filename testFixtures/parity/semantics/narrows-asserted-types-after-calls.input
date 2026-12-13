@@ -1,0 +1,5 @@
+fun assertString(value: unknown): asserts value is string {}
+
+let maybe: unknown = "Ada"
+assertString(maybe)
+let ok: string = maybe

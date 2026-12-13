@@ -1,0 +1,110 @@
+{
+  "comments": {
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ]
+  },
+  "brackets": [
+    [
+      "{",
+      "}"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "(",
+      ")"
+    ]
+  ],
+  "autoClosingPairs": [
+    {
+      "open": "{",
+      "close": "}"
+    },
+    {
+      "open": "[",
+      "close": "]"
+    },
+    {
+      "open": "(",
+      "close": ")"
+    },
+    {
+      "open": "\"",
+      "close": "\"",
+      "notIn": [
+        "string"
+      ]
+    },
+    {
+      "open": "'",
+      "close": "'",
+      "notIn": [
+        "string"
+      ]
+    }
+  ],
+  "surroundingPairs": [
+    [
+      "{",
+      "}"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "(",
+      ")"
+    ],
+    [
+      "<",
+      ">"
+    ],
+    [
+      "\"",
+      "\""
+    ],
+    [
+      "'",
+      "'"
+    ]
+  ],
+  "indentationRules": {
+    "increaseIndentPattern": "^.*(?:\\{[^}\"']*|->|<(?:>|(?!/)(?![^<>]*\\/>)[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*(?:\\s+[^<>]*)?>))\\s*$",
+    "decreaseIndentPattern": "^\\s*(?:\\}|<\\/(?:>|[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*\\s*>))"
+  },
+  "onEnterRules": [
+    {
+      "beforeText": "<(?:>|(?!/)(?![^<>]*\\/>)[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*(?:\\s+[^<>]*)?>)\\s*$",
+      "afterText": "^\\s*<\\/(?:>|[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*\\s*>)",
+      "action": {
+        "indent": "indentOutdent"
+      }
+    },
+    {
+      "beforeText": "<(?:>|(?!/)(?![^<>]*\\/>)[A-Za-z_$][\\w$:-]*(?:\\.[A-Za-z_$][\\w$:-]*)*(?:\\s+[^<>]*)?>)\\s*$",
+      "action": {
+        "indent": "indent"
+      }
+    },
+    {
+      "beforeText": "->\\s*$",
+      "afterText": "^\\s*[)\\]}]",
+      "action": {
+        "indent": "indentOutdent"
+      }
+    },
+    {
+      "beforeText": "->\\s*$",
+      "action": {
+        "indent": "indent"
+      }
+    }
+  ]
+}
+

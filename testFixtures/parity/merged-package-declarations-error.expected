@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:19 - error MYL2004: Property 'create' does not exist on type 'Document'
+4   return document.create(range.start.line)
+                    ~~~~~~
+@WORK@/invalid.vx:6:22 - error MYL2004: Property 'length' does not exist on type 'Range'
+6 val invalid = open().length
+                       ~~~~~~
+Compilation failed for @WORK@/invalid.vx

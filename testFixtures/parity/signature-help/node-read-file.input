@@ -1,0 +1,2 @@
+import { readFile } from "fs/promises"
+await readFile(^^^"hello", { encoding: "utf-8" })

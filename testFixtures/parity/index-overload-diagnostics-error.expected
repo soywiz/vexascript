@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:6:15 - error MYL2017: Operator '[]' is not defined for types 'Bag' and 'string'
+6 val missing = bag["name"]
+                ~~~
+@WORK@/invalid.vx:7:1 - error MYL2000: Operator '[]=' is not defined for types 'Bag', 'int', and 'int'
+7 bag[0i] = 42i
+  ~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,2 @@
+class Vector3(val x: number, val y: number, val z: number)
+fun sum(value: Vector3): number => value.x + value.y + value.z

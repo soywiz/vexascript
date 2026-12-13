@@ -1,0 +1,5 @@
+fun show(values: Map<string, int>, tags: Set<string>): void {}
+val values = new Map<string, string>()
+val tags = new Set<int>()
+show(values, tags)
+show(Map<string, int>(), new Set())

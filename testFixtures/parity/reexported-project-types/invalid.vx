@@ -1,0 +1,9 @@
+import type { ProjectOptions } from "./barrel"
+
+interface AppOptions extends ProjectOptions {
+  readonly label: string
+}
+
+fun check(options: AppOptions): void {
+  val invalid: boolean = options.count
+}

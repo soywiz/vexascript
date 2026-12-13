@@ -1,0 +1,290 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 52,
+      "declarationKind": "fun",
+      "name": {
+        "kind": 8,
+        "name": "apply"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "name": {
+            "kind": 8,
+            "name": "value"
+          }
+        },
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "any"
+          },
+          "name": {
+            "kind": 8,
+            "name": "action"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": [
+          {
+            "kind": 80,
+            "expression": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "action"
+              },
+              "args": [
+                {
+                  "kind": 8,
+                  "name": "value"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "first"
+      },
+      "initializer": {
+        "kind": 34,
+        "operator": "await",
+        "argument": {
+          "kind": 31,
+          "callee": {
+            "kind": 8,
+            "name": "Promise"
+          },
+          "args": [
+            {
+              "kind": 28,
+              "parameters": [
+                {
+                  "kind": 45,
+                  "name": {
+                    "kind": 8,
+                    "name": "resolve"
+                  }
+                }
+              ],
+              "body": {
+                "kind": 27,
+                "callee": {
+                  "kind": 8,
+                  "name": "resolve"
+                },
+                "args": [
+                  {
+                    "kind": 0,
+                    "value": 7
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "second"
+      },
+      "initializer": {
+        "kind": 34,
+        "operator": "await",
+        "argument": {
+          "kind": 27,
+          "callee": {
+            "kind": 8,
+            "name": "apply"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 4
+            },
+            {
+              "kind": 28,
+              "parameters": [
+                {
+                  "kind": 45,
+                  "name": {
+                    "kind": 8,
+                    "name": "item"
+                  }
+                }
+              ],
+              "sync": true,
+              "body": {
+                "kind": 17,
+                "operator": "*",
+                "left": {
+                  "kind": 8,
+                  "name": "item"
+                },
+                "right": {
+                  "kind": 0,
+                  "value": 2
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "third"
+      },
+      "initializer": {
+        "kind": 34,
+        "operator": "await",
+        "argument": {
+          "kind": 27,
+          "callee": {
+            "kind": 8,
+            "name": "apply"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 5
+            },
+            {
+              "kind": 28,
+              "parameters": [
+                {
+                  "kind": 45,
+                  "name": {
+                    "kind": 8,
+                    "name": "it"
+                  }
+                }
+              ],
+              "async": true,
+              "body": {
+                "kind": 17,
+                "operator": "*",
+                "left": {
+                  "kind": 8,
+                  "name": "it"
+                },
+                "right": {
+                  "kind": 0,
+                  "value": 2
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "fourth"
+      },
+      "initializer": {
+        "kind": 34,
+        "operator": "await",
+        "argument": {
+          "kind": 27,
+          "callee": {
+            "kind": 8,
+            "name": "apply"
+          },
+          "args": [
+            {
+              "kind": 0,
+              "value": 6
+            },
+            {
+              "kind": 28,
+              "parameters": [
+                {
+                  "kind": 45,
+                  "name": {
+                    "kind": 8,
+                    "name": "it"
+                  }
+                }
+              ],
+              "sync": true,
+              "body": {
+                "kind": 17,
+                "operator": "*",
+                "left": {
+                  "kind": 8,
+                  "name": "it"
+                },
+                "right": {
+                  "kind": 0,
+                  "value": 2
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "first"
+          },
+          {
+            "kind": 8,
+            "name": "second"
+          },
+          {
+            "kind": 8,
+            "name": "third"
+          },
+          {
+            "kind": 8,
+            "name": "fourth"
+          }
+        ]
+      }
+    }
+  ]
+}

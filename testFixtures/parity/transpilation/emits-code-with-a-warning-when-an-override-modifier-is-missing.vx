@@ -1,0 +1,6 @@
+class Base {
+  fun run(): void {}
+}
+class Demo extends Base {
+  fun run(): void {}
+}

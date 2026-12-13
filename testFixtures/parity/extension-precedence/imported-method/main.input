@@ -1,0 +1,4 @@
+import { Box } from "./box.vx"
+import { describe } from "./ext.vx"
+val b = Box()
+b.describe(^^^)

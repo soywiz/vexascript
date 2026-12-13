@@ -1,0 +1,9 @@
+class Counter {
+#value = 1;
+read() {
+return this.#value;
+}
+}
+const counter = new Counter();
+counter.read();
+//# sourceMappingURL=out.js.map

@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Duplicate function signature for 'demo'",
+    "line": 1,
+    "column": 9
+  },
+  {
+    "message": "Type 'number' is not assignable to return type 'Promise<int>'",
+    "line": 0,
+    "column": 33
+  },
+  {
+    "message": "Type 'number' is not assignable to return type 'int'",
+    "line": 1,
+    "column": 23
+  }
+]

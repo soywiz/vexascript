@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property delegate tuple must have 1 or 2 elements, got 3",
+    "line": 1,
+    "column": 9
+  }
+]

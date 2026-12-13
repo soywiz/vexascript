@@ -1,0 +1,2 @@
+let values = [1, 2] as const
+let count: number = 1 as const

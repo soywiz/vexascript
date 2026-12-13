@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'",
+    "line": 8,
+    "column": 57
+  }
+]

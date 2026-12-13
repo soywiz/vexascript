@@ -1,0 +1,10 @@
+class Expr {}
+class Identifier extends Expr {
+  constructor(public name: string) {}
+}
+function isNamed(expression: Expr): boolean {
+  return expression instanceof Identifier && expression.name === "value"
+}
+function nameOf(expression: Expr): string {
+  return expression instanceof Identifier ? expression.name : ""
+}

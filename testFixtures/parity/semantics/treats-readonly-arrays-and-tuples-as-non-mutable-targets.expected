@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Type 'readonly string[]' is not assignable to type 'string[]'",
+    "line": 5,
+    "column": 4
+  },
+  {
+    "message": "Cannot assign through readonly index access",
+    "line": 8,
+    "column": 14
+  },
+  {
+    "message": "Cannot assign through readonly index access",
+    "line": 9,
+    "column": 13
+  }
+]

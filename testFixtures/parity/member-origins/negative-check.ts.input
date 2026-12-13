@@ -1,0 +1,5 @@
+import { Carrier } from "./definitions";
+import type { Root } from "./definitions";
+function show(value: Root): void {}
+const carrier = new Carrier();
+show(carrier.unrelated);

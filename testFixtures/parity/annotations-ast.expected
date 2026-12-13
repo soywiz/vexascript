@@ -1,0 +1,499 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 53,
+      "name": {
+        "kind": 8,
+        "name": "Tag"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "name": {
+            "kind": 8,
+            "name": "label"
+          },
+          "accessModifier": "public",
+          "isReadonly": true
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "annotations": [
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "Tag"
+          },
+          "args": [
+            {
+              "kind": 12,
+              "value": "sample"
+            }
+          ]
+        },
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "JsName"
+          },
+          "args": [
+            {
+              "kind": 12,
+              "value": "runtimeLabel"
+            }
+          ]
+        }
+      ],
+      "jsName": "runtimeLabel",
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "label"
+      },
+      "initializer": {
+        "kind": 12,
+        "value": "VEXA"
+      }
+    },
+    {
+      "kind": 52,
+      "annotations": [
+        {
+          "kind": 54,
+          "name": {
+            "kind": 8,
+            "name": "JsInline"
+          },
+          "args": [
+            {
+              "kind": 12,
+              "value": "String(value).toLowerCase()"
+            }
+          ]
+        }
+      ],
+      "declarationKind": "func",
+      "name": {
+        "kind": 8,
+        "name": "lowercase"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "name": {
+            "kind": 8,
+            "name": "value"
+          }
+        }
+      ],
+      "body": {
+        "kind": 71,
+        "body": []
+      },
+      "missingBody": true,
+      "jsInline": "String(value).toLowerCase()",
+      "returnType": {
+        "kind": 8,
+        "name": "string"
+      }
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Counter"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "text"
+          },
+          "definiteAssignment": true,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "add"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "number"
+              },
+              "defaultValue": {
+                "kind": 0,
+                "value": 1
+              },
+              "name": {
+                "kind": 8,
+                "name": "first"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "number"
+              },
+              "defaultValue": {
+                "kind": 0,
+                "value": 2
+              },
+              "name": {
+                "kind": 8,
+                "name": "second"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "number"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "+=",
+                  "left": {
+                    "kind": 8,
+                    "name": "value"
+                  },
+                  "right": {
+                    "kind": 17,
+                    "operator": "+",
+                    "left": {
+                      "kind": 8,
+                      "name": "first"
+                    },
+                    "right": {
+                      "kind": 8,
+                      "name": "second"
+                    }
+                  }
+                }
+              },
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 8,
+                  "name": "value"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "primaryConstructorParameters": [
+        {
+          "kind": 58,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "declarationKind": "var",
+          "name": {
+            "kind": 8,
+            "name": "value"
+          }
+        }
+      ],
+      "initBlocks": [
+        {
+          "kind": 57,
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 8,
+                    "name": "text"
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "label"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "counter"
+      },
+      "initializer": {
+        "kind": 19,
+        "receiver": {
+          "kind": 27,
+          "callee": {
+            "kind": 8,
+            "name": "Counter"
+          },
+          "args": [
+            {
+              "kind": 33,
+              "name": {
+                "kind": 8,
+                "name": "value"
+              },
+              "value": {
+                "kind": 0,
+                "value": 2
+              }
+            }
+          ]
+        },
+        "operations": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 27,
+                "callee": {
+                  "kind": 8,
+                  "name": "Counter"
+                },
+                "args": [
+                  {
+                    "kind": 33,
+                    "name": {
+                      "kind": 8,
+                      "name": "value"
+                    },
+                    "value": {
+                      "kind": 0,
+                      "value": 2
+                    }
+                  }
+                ]
+              },
+              "property": {
+                "kind": 8,
+                "name": "add"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 0,
+                "value": 3
+              }
+            ]
+          },
+          {
+            "kind": 20,
+            "operator": "=",
+            "left": {
+              "kind": 25,
+              "object": {
+                "kind": 27,
+                "callee": {
+                  "kind": 8,
+                  "name": "Counter"
+                },
+                "args": [
+                  {
+                    "kind": 33,
+                    "name": {
+                      "kind": 8,
+                      "name": "value"
+                    },
+                    "value": {
+                      "kind": 0,
+                      "value": 2
+                    }
+                  }
+                ]
+              },
+              "property": {
+                "kind": 8,
+                "name": "text"
+              },
+              "computed": false
+            },
+            "right": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "lowercase"
+              },
+              "args": [
+                {
+                  "kind": 8,
+                  "name": "label"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "counter"
+          },
+          "property": {
+            "kind": 8,
+            "name": "add"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 33,
+            "name": {
+              "kind": 8,
+              "name": "second"
+            },
+            "value": {
+              "kind": 0,
+              "value": 4
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "describe"
+      },
+      "initializer": {
+        "kind": 29,
+        "parameters": [
+          {
+            "kind": 45,
+            "typeAnnotation": {
+              "kind": 8,
+              "name": "string"
+            },
+            "name": {
+              "kind": 8,
+              "name": "prefix"
+            }
+          }
+        ],
+        "returnType": {
+          "kind": 8,
+          "name": "string"
+        },
+        "body": {
+          "kind": 71,
+          "body": [
+            {
+              "kind": 80,
+              "expression": {
+                "kind": 17,
+                "operator": "+",
+                "left": {
+                  "kind": 8,
+                  "name": "prefix"
+                },
+                "right": {
+                  "kind": 25,
+                  "object": {
+                    "kind": 8,
+                    "name": "counter"
+                  },
+                  "property": {
+                    "kind": 8,
+                    "name": "text"
+                  },
+                  "computed": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 8,
+              "name": "describe"
+            },
+            "args": [
+              {
+                "kind": 12,
+                "value": "label:"
+              }
+            ]
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "counter"
+            },
+            "property": {
+              "kind": 8,
+              "name": "value"
+            },
+            "computed": false
+          }
+        ]
+      }
+    }
+  ]
+}

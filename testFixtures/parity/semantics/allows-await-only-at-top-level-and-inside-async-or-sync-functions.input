@@ -1,0 +1,23 @@
+declare function promised(): Promise<int>
+await promised()
+async function okAsync() {
+  await promised()
+}
+sync function okSync(): int {
+  await promised()
+  return 1
+}
+function badNormal() {
+  await promised()
+}
+function* badGenerator() {
+  await promised()
+}
+class Service {
+  async okMethod() {
+    await promised()
+  }
+  badMethod() {
+    await promised()
+  }
+}

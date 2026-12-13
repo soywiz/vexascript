@@ -1,0 +1,15 @@
+declare class Console {
+  log(a: number)
+}
+
+declare var console: Console
+
+console.log(42)
+
+declare class Error
+
+try {
+  throw new Error();
+} catch (e) {
+  console.log(e);
+}

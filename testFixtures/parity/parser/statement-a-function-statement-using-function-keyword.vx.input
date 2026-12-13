@@ -1,0 +1,1 @@
+function demo(a, b, c: optType): optType { return c }

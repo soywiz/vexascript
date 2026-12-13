@@ -1,0 +1,2 @@
+import * as THREE from "three-like"
+val camera = new THREE.Pe^^^rspectiveCamera()

@@ -1,0 +1,6 @@
+import { render } from "preact"
+
+function App() {
+  const count = 1
+  return <div onAbort={} style={{ display: "flex", gap: "20px",^^^ }} />
+}

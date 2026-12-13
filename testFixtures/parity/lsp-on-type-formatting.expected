@@ -1,0 +1,18 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"documentOnTypeFormattingProvider":{"firstTriggerCharacter":"\n","moreTriggerCharacter":["}",">"]}}}}
+{"id":2,"result":[]}
+{"id":3,"result":[{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":0}},"newText":"  "}]}
+{"id":4,"result":[{"range":{"start":{"line":2,"character":0},"end":{"line":2,"character":2}},"newText":""}]}
+{"id":5,"result":[{"range":{"start":{"line":0,"character":22},"end":{"line":0,"character":22}},"newText":"</SignalCounter>"}]}
+{"id":6,"result":[{"range":{"start":{"line":0,"character":12},"end":{"line":0,"character":12}},"newText":"</div>"}]}
+{"id":7,"result":[{"range":{"start":{"line":2,"character":9},"end":{"line":2,"character":9}},"newText":"</div>"}]}
+{"id":8,"result":[]}
+{"id":9,"result":[]}
+{"id":10,"result":[]}
+{"id":11,"result":[]}
+{"id":12,"result":[]}
+{"id":13,"result":[]}
+{"id":14,"result":[]}
+{"id":15,"result":[]}
+{"id":16,"result":[{"range":{"start":{"line":0,"character":23},"end":{"line":0,"character":23}},"newText":"</span>"}]}
+{"id":17,"result":[]}
+{"id":18,"result":null}

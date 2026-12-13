@@ -1,0 +1,577 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Grid"
+      },
+      "members": [
+        {
+          "kind": 55,
+          "name": {
+            "kind": 8,
+            "name": "cells"
+          },
+          "declarationKind": "var",
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number[]"
+          },
+          "initializer": {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 0,
+                "value": 0
+              },
+              {
+                "kind": 0,
+                "value": 0
+              },
+              {
+                "kind": 0,
+                "value": 0
+              },
+              {
+                "kind": 0,
+                "value": 0
+              }
+            ]
+          }
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator[]"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "x"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "y"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "number"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 25,
+                  "object": {
+                    "kind": 8,
+                    "name": "cells"
+                  },
+                  "property": {
+                    "kind": 17,
+                    "operator": "+",
+                    "left": {
+                      "kind": 17,
+                      "operator": "*",
+                      "left": {
+                        "kind": 8,
+                        "name": "y"
+                      },
+                      "right": {
+                        "kind": 0,
+                        "value": 2
+                      }
+                    },
+                    "right": {
+                      "kind": 8,
+                      "name": "x"
+                    }
+                  },
+                  "computed": true
+                }
+              }
+            ]
+          },
+          "operator": "[]"
+        },
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator[]="
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "number"
+              },
+              "name": {
+                "kind": 8,
+                "name": "value"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "x"
+              }
+            },
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int"
+              },
+              "name": {
+                "kind": 8,
+                "name": "y"
+              }
+            }
+          ],
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 68,
+                "expression": {
+                  "kind": 20,
+                  "operator": "=",
+                  "left": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "cells"
+                    },
+                    "property": {
+                      "kind": 17,
+                      "operator": "+",
+                      "left": {
+                        "kind": 17,
+                        "operator": "*",
+                        "left": {
+                          "kind": 8,
+                          "name": "y"
+                        },
+                        "right": {
+                          "kind": 0,
+                          "value": 2
+                        }
+                      },
+                      "right": {
+                        "kind": 8,
+                        "name": "x"
+                      }
+                    },
+                    "computed": true
+                  },
+                  "right": {
+                    "kind": 8,
+                    "name": "value"
+                  }
+                }
+              }
+            ]
+          },
+          "operator": "[]="
+        }
+      ]
+    },
+    {
+      "kind": 60,
+      "name": {
+        "kind": 8,
+        "name": "Path"
+      },
+      "members": [
+        {
+          "kind": 56,
+          "name": {
+            "kind": 8,
+            "name": "operator[]"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "int[]"
+              },
+              "name": {
+                "kind": 8,
+                "name": "segments"
+              },
+              "rest": true
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "string"
+          },
+          "body": {
+            "kind": 71,
+            "body": [
+              {
+                "kind": 80,
+                "expression": {
+                  "kind": 27,
+                  "callee": {
+                    "kind": 25,
+                    "object": {
+                      "kind": 8,
+                      "name": "segments"
+                    },
+                    "property": {
+                      "kind": 8,
+                      "name": "join"
+                    },
+                    "computed": false
+                  },
+                  "args": [
+                    {
+                      "kind": 12,
+                      "value": ":"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "operator": "[]"
+        }
+      ]
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "grid"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "Grid"
+        },
+        "args": []
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "grid"
+          },
+          "property": {
+            "kind": 16,
+            "expressions": [
+              {
+                "kind": 0,
+                "value": 0,
+                "explicitInt": true
+              },
+              {
+                "kind": 0,
+                "value": 1,
+                "explicitInt": true
+              }
+            ]
+          },
+          "computed": true
+        },
+        "right": {
+          "kind": 0,
+          "value": 4
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 20,
+        "operator": "=",
+        "left": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "grid"
+          },
+          "property": {
+            "kind": 16,
+            "expressions": [
+              {
+                "kind": 0,
+                "value": 1,
+                "explicitInt": true
+              },
+              {
+                "kind": 0,
+                "value": 0,
+                "explicitInt": true
+              }
+            ]
+          },
+          "computed": true
+        },
+        "right": {
+          "kind": 0,
+          "value": 9
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "var",
+      "name": {
+        "kind": 8,
+        "name": "total"
+      },
+      "initializer": {
+        "kind": 0,
+        "value": 0
+      }
+    },
+    {
+      "kind": 74,
+      "label": {
+        "kind": 8,
+        "name": "outer"
+      },
+      "body": {
+        "kind": 76,
+        "body": {
+          "kind": 71,
+          "body": [
+            {
+              "kind": 77,
+              "condition": {
+                "kind": 17,
+                "operator": "==",
+                "left": {
+                  "kind": 8,
+                  "name": "i"
+                },
+                "right": {
+                  "kind": 0,
+                  "value": 1
+                }
+              },
+              "thenBranch": {
+                "kind": 83,
+                "label": {
+                  "kind": 8,
+                  "name": "outer"
+                }
+              }
+            },
+            {
+              "kind": 77,
+              "condition": {
+                "kind": 17,
+                "operator": "==",
+                "left": {
+                  "kind": 8,
+                  "name": "i"
+                },
+                "right": {
+                  "kind": 0,
+                  "value": 3
+                }
+              },
+              "thenBranch": {
+                "kind": 84,
+                "label": {
+                  "kind": 8,
+                  "name": "outer"
+                }
+              }
+            }
+          ]
+        },
+        "initializer": {
+          "kind": 50,
+          "declarationKind": "let",
+          "name": {
+            "kind": 8,
+            "name": "i"
+          },
+          "initializer": {
+            "kind": 0,
+            "value": 0
+          }
+        },
+        "condition": {
+          "kind": 17,
+          "operator": "<",
+          "left": {
+            "kind": 8,
+            "name": "i"
+          },
+          "right": {
+            "kind": 0,
+            "value": 5
+          }
+        },
+        "update": {
+          "kind": 16,
+          "expressions": [
+            {
+              "kind": 35,
+              "operator": "++",
+              "argument": {
+                "kind": 8,
+                "name": "i"
+              },
+              "prefix": false
+            },
+            {
+              "kind": 20,
+              "operator": "+=",
+              "left": {
+                "kind": 8,
+                "name": "total"
+              },
+              "right": {
+                "kind": 8,
+                "name": "i"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "grid"
+            },
+            "property": {
+              "kind": 16,
+              "expressions": [
+                {
+                  "kind": 0,
+                  "value": 0,
+                  "explicitInt": true
+                },
+                {
+                  "kind": 0,
+                  "value": 1,
+                  "explicitInt": true
+                }
+              ]
+            },
+            "computed": true
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 8,
+              "name": "grid"
+            },
+            "property": {
+              "kind": 16,
+              "expressions": [
+                {
+                  "kind": 0,
+                  "value": 1,
+                  "explicitInt": true
+                },
+                {
+                  "kind": 0,
+                  "value": 0,
+                  "explicitInt": true
+                }
+              ]
+            },
+            "computed": true
+          },
+          {
+            "kind": 25,
+            "object": {
+              "kind": 27,
+              "callee": {
+                "kind": 8,
+                "name": "Path"
+              },
+              "args": []
+            },
+            "property": {
+              "kind": 16,
+              "expressions": [
+                {
+                  "kind": 0,
+                  "value": 1,
+                  "explicitInt": true
+                },
+                {
+                  "kind": 0,
+                  "value": 2,
+                  "explicitInt": true
+                },
+                {
+                  "kind": 0,
+                  "value": 3,
+                  "explicitInt": true
+                }
+              ]
+            },
+            "computed": true
+          },
+          {
+            "kind": 8,
+            "name": "total"
+          }
+        ]
+      }
+    }
+  ]
+}

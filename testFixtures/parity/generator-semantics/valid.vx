@@ -1,0 +1,25 @@
+class Stream {
+  sync *[Symbol.asyncIterator]() {
+    yield 1i
+    yield 2i
+  }
+}
+sync fun * mixedValues() {
+  yield "test"
+  yield 3i
+}
+sync fun * values() {
+  yield* mixedValues()
+}
+sync fun main() {
+  val stream: Stream = Stream()
+  for (item of stream) {
+    val value: int = item
+    console.log(value)
+  }
+  val mixed: AsyncGenerator<string | int> = values()
+  for (item of mixed) {
+    console.log(item)
+  }
+}
+await main()

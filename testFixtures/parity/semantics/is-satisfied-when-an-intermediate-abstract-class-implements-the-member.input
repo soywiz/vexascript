@@ -1,0 +1,9 @@
+abstract class Test {
+  abstract fun demo()
+}
+abstract class Middle extends Test {
+  fun demo() {
+  }
+}
+class Leaf extends Middle {
+}

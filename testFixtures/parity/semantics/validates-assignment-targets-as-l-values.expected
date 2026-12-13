@@ -1,0 +1,42 @@
+[
+  {
+    "message": "Type '{ b: { c: number } }' is not assignable to type '{ b: { c: int }? }'",
+    "line": 0,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression '{ ... }' is '{ b: { c: number } }' but expected '{ b: { c: int }? }'",
+    "line": 0,
+    "column": 28
+  },
+  {
+    "message": "Type 'number' is not assignable to type 'int?'",
+    "line": 1,
+    "column": 10
+  },
+  {
+    "message": "Nested type mismatch: expression '20' is 'number' but expected 'int?'",
+    "line": 1,
+    "column": 10
+  },
+  {
+    "message": "Type 'number' is not assignable to type 'int?'",
+    "line": 2,
+    "column": 30
+  },
+  {
+    "message": "Nested type mismatch: expression '30' is 'number' but expected 'int?'",
+    "line": 2,
+    "column": 30
+  },
+  {
+    "message": "Type 'number?' is not assignable to type 'int?'",
+    "line": 2,
+    "column": 4
+  },
+  {
+    "message": "Nested type mismatch: expression 'a ... 30' is 'number?' but expected 'int?'",
+    "line": 2,
+    "column": 20
+  }
+]

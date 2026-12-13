@@ -21,6 +21,7 @@ import {
 } from "./cliShared";
 import {
   astForCli,
+  exitAfterStdio,
   executeJavaScriptModule,
   formatForCli,
   isBootstrappedCliExecution,
@@ -864,11 +865,11 @@ async function runDirectExecution(): Promise<void> {
       const message: string = String(errorValue?.message ?? errorValue);
       console.error(message);
     }
-    process.exit(1 as number);
+    await exitAfterStdio(1);
   }
   const exitCode: number = typeof process.exitCode === "number" ? process.exitCode : 0;
   if (exitCode !== 0) {
-    process.exit(exitCode);
+    await exitAfterStdio(exitCode);
   }
 }
 

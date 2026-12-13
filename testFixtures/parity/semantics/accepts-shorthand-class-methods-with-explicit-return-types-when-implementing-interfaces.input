@@ -1,0 +1,8 @@
+interface Shape {
+  describe(): string
+}
+class Rectangle implements Shape {
+  width: number
+  height: number
+  override describe(): string => `Rectangle(${this.width}x${this.height})`
+}

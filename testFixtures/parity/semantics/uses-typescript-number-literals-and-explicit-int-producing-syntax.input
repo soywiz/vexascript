@@ -1,0 +1,5 @@
+let plain = 10
+let explicit = 10i
+let ratio = 1 / 60
+let quotient = 10 \ 3
+let converted = int(4.9)

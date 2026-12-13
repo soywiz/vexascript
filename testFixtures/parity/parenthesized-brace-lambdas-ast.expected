@@ -1,0 +1,368 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "objectLambda"
+      },
+      "initializer": {
+        "kind": 28,
+        "parameters": [
+          {
+            "kind": 45,
+            "typeAnnotation": {
+              "kind": 8,
+              "name": "{ amount: number, points: number }"
+            },
+            "name": {
+              "kind": 48,
+              "elements": [
+                {
+                  "kind": 46,
+                  "name": {
+                    "kind": 8,
+                    "name": "amount"
+                  },
+                  "shorthand": true
+                },
+                {
+                  "kind": 46,
+                  "name": {
+                    "kind": 8,
+                    "name": "points"
+                  },
+                  "shorthand": true
+                }
+              ]
+            }
+          }
+        ],
+        "body": {
+          "kind": 17,
+          "operator": "+",
+          "left": {
+            "kind": 8,
+            "name": "amount"
+          },
+          "right": {
+            "kind": 8,
+            "name": "points"
+          }
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "arrayLambda"
+      },
+      "initializer": {
+        "kind": 28,
+        "parameters": [
+          {
+            "kind": 45,
+            "typeAnnotation": {
+              "kind": 8,
+              "name": "[number, number]"
+            },
+            "name": {
+              "kind": 49,
+              "elements": [
+                {
+                  "kind": 46,
+                  "name": {
+                    "kind": 8,
+                    "name": "left"
+                  }
+                },
+                {
+                  "kind": 46,
+                  "name": {
+                    "kind": 8,
+                    "name": "right"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "body": {
+          "kind": 17,
+          "operator": "+",
+          "left": {
+            "kind": 8,
+            "name": "left"
+          },
+          "right": {
+            "kind": 8,
+            "name": "right"
+          }
+        }
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "recovered"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "Promise"
+              },
+              "property": {
+                "kind": 8,
+                "name": "reject"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 12,
+                "value": "failure"
+              }
+            ]
+          },
+          "property": {
+            "kind": 8,
+            "name": "catch"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 28,
+            "parameters": [
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "it"
+                }
+              }
+            ],
+            "body": {
+              "kind": 12,
+              "value": "fallback"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "flattened"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 0,
+                "value": 1,
+                "explicitInt": true
+              },
+              {
+                "kind": 0,
+                "value": 3,
+                "explicitInt": true
+              }
+            ]
+          },
+          "property": {
+            "kind": 8,
+            "name": "flatMap"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 28,
+            "parameters": [
+              {
+                "kind": 45,
+                "name": {
+                  "kind": 8,
+                  "name": "it"
+                }
+              }
+            ],
+            "body": {
+              "kind": 37,
+              "elements": [
+                {
+                  "kind": 8,
+                  "name": "it"
+                },
+                {
+                  "kind": 17,
+                  "operator": "+",
+                  "left": {
+                    "kind": 8,
+                    "name": "it"
+                  },
+                  "right": {
+                    "kind": 0,
+                    "value": 1,
+                    "explicitInt": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "result"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "objectLambda"
+        },
+        "args": [
+          {
+            "kind": 40,
+            "properties": [
+              {
+                "kind": 38,
+                "key": {
+                  "kind": 8,
+                  "name": "amount"
+                },
+                "value": {
+                  "kind": 0,
+                  "value": 1
+                }
+              },
+              {
+                "kind": 38,
+                "key": {
+                  "kind": 8,
+                  "name": "points"
+                },
+                "value": {
+                  "kind": 0,
+                  "value": 2
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": 50,
+      "declarationKind": "const",
+      "name": {
+        "kind": 8,
+        "name": "sum"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "arrayLambda"
+        },
+        "args": [
+          {
+            "kind": 37,
+            "elements": [
+              {
+                "kind": 0,
+                "value": 3
+              },
+              {
+                "kind": 0,
+                "value": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "console"
+          },
+          "property": {
+            "kind": 8,
+            "name": "log"
+          },
+          "computed": false
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "result"
+          },
+          {
+            "kind": 8,
+            "name": "sum"
+          },
+          {
+            "kind": 34,
+            "operator": "await",
+            "argument": {
+              "kind": 8,
+              "name": "recovered"
+            }
+          },
+          {
+            "kind": 27,
+            "callee": {
+              "kind": 25,
+              "object": {
+                "kind": 8,
+                "name": "flattened"
+              },
+              "property": {
+                "kind": 8,
+                "name": "join"
+              },
+              "computed": false
+            },
+            "args": [
+              {
+                "kind": 12,
+                "value": ","
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

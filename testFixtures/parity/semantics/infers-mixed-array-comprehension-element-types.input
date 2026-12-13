@@ -1,0 +1,1 @@
+const values = [1i, for (value in 0i ..< 3i) value, ...[4i, 5i], 6i]

@@ -1,0 +1,1 @@
+<!doctype html><html><body><script type="module" src="/__vexa_bundle__.js"></script><script>(() => {  const source = new EventSource("/__vexa_live_reload");  source.addEventListener("reload", () => window.location.reload());})();</script></body></html>

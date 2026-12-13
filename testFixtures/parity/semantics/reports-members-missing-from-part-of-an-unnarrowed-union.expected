@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Property 'toFixed' does not exist on type 'int | string'",
+    "line": 1,
+    "column": 8
+  }
+]

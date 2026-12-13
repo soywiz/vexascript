@@ -1,0 +1,8 @@
+class Point(val x: number, val y: number) {
+  operator-(): Point => Point(-x, -y)
+  operator-(other: Point): Point => Point(x - other.x, y - other.y)
+}
+val p = Point(1, 2)
+val q = Point(3, 4)
+val neg = -p
+val diff = p - q

@@ -1,0 +1,2 @@
+val marker = "first"
+fun makeWidget(): string { return "first" }

@@ -1,0 +1,3 @@
+class Base(val value: int)
+class Valid(value: int) : Base(value)
+class Invalid(value: string) : Base(value)

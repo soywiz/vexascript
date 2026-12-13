@@ -1,0 +1,32 @@
+[
+  {
+    "message": "Undefined variable 'missing'",
+    "line": 2,
+    "column": 13
+  },
+  {
+    "message": "Undefined variable 'obj'",
+    "line": 2,
+    "column": 23
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 2,
+    "column": 21
+  },
+  {
+    "message": "Undefined variable 'obj'",
+    "line": 2,
+    "column": 34
+  },
+  {
+    "message": "Undefined variable 'dynamic'",
+    "line": 2,
+    "column": 38
+  },
+  {
+    "message": "Operator '+' is not defined for types 'unknown' and 'unknown'",
+    "line": 2,
+    "column": 32
+  }
+]

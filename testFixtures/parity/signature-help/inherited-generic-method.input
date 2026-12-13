@@ -1,0 +1,9 @@
+class Base<T> {
+  get(key: T): T { }
+}
+class Child extends Base<string> {
+}
+fun demo() {
+  const child = new Child()
+  child.get("^^^id")
+}

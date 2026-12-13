@@ -1,0 +1,11 @@
+class Stream {
+  sync *[Symbol.asyncIterator](): AsyncGenerator<int> {
+    yield 1i
+    yield* mixedValues()
+  }
+}
+
+sync fun * mixedValues() {
+  yield "test"
+  yield 2i
+}

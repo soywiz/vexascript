@@ -1,0 +1,7 @@
+fun echo(prefix: string, suffix = prefix): string => suffix
+
+class Formatter {
+  format(prefix: string, suffix = prefix.toUpperCase()): string => suffix
+}
+
+console.log(echo("ready"), Formatter().format("go"))

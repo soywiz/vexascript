@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Not all code paths return a value",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Member 'save' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 4,
+    "column": 2
+  },
+  {
+    "message": "Class 'NumberStore' incorrectly implements interface 'Store'. Property 'save' is of type '(value: int) => int' but expected '(value: string) => string'",
+    "line": 4,
+    "column": 2
+  }
+]

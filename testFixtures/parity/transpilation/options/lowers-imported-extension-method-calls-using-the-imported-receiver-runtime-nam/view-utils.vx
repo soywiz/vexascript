@@ -1,0 +1,3 @@
+export class View {}
+export class Container {}
+export fun View.addTo(container: Container): void {}

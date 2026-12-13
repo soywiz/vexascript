@@ -1,0 +1,7 @@
+class Demo2 {
+  constructor(x: number, y: number) {
+  }
+}
+fun demo() {
+  return new Demo2(^^^10, 20)
+}

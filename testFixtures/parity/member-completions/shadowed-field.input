@@ -1,0 +1,7 @@
+class Box { var position: number = 0 }
+var Box.position: string {
+  get => "x"
+  set { }
+}
+val b = Box()
+b.^^^

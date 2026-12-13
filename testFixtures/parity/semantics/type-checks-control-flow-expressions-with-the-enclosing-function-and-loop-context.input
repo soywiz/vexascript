@@ -1,0 +1,16 @@
+fun ensure(value: string | undefined) {
+  value || throw "Not found"
+}
+fun pick(flag: boolean): int {
+  return if (flag) 1i else throw "No value"
+}
+fun early(flag: boolean): int {
+  flag || return 0i
+  return 1i
+}
+fun scan(values: int[]) {
+  for (val value of values) {
+    value > 0i || continue
+    value < 10i || break
+  }
+}

@@ -1,0 +1,4 @@
+declare namespace Company.Tools {
+export interface Config { name: string }
+export const version: string;
+}

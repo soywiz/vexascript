@@ -1,0 +1,6 @@
+/// A point.
+class Point(val x: int, val y: int) {
+  sum(): int { return x + y }
+}
+const point = Point(2i, 5i)
+console.log(point.sum())

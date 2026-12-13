@@ -1,0 +1,6 @@
+import type { Root, Unrelated } from "./ancestor";
+import type { Leaf } from "./leaf";
+
+export function narrow(ancestor: Root): Unrelated {
+  return (ancestor as Leaf) as Unrelated;
+}

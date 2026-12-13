@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:1:12 - error MYL2023: Parameter 'value' must declare an explicit type annotation
+1 fun accept(value) => value
+             ~~~~~
+@WORK@/invalid.vx:2:24 - error MYL2000: Rest parameter 'values' must have an array type
+2 fun collect(...values: string) {}
+                         ~~~~~~
+Compilation failed for @WORK@/invalid.vx

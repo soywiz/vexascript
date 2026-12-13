@@ -1,0 +1,2 @@
+let re=/a\/b+/gi
+let quotient=total/count

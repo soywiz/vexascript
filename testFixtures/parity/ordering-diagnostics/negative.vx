@@ -1,0 +1,6 @@
+class Box
+val boxes = (Box()) < Box()
+val triplet = Box() <=> Box()
+val text: string = "two"
+val invalid = text >= 2i
+val booleans = true <= false

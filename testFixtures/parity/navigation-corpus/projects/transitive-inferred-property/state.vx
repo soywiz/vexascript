@@ -1,0 +1,2 @@
+import { computed } from "signals-like"
+export const visible = computed(() => ["Ada"])

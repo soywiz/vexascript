@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:20 - error MYL2008: Argument 1 of type '{ id: number }' is not assignable to parameter 'options' of type 'Options<string>'
+2 console.log(readId({ id: 42 }))
+                     ~
+@WORK@/invalid.vx:2:20 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ id: number }' but expected 'Options<string>'
+2 console.log(readId({ id: 42 }))
+                     ~
+Compilation failed for @WORK@/invalid.vx

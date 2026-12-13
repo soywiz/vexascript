@@ -1,0 +1,21 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":null}
+{"id":3,"result":[{"kind":3,"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}}},{"kind":3,"range":{"end":{"character":5,"line":1},"start":{"character":0,"line":1}}},{"kind":3,"range":{"end":{"character":13,"line":1},"start":{"character":8,"line":1}}}]}
+{"id":4,"result":null}
+{"id":5,"result":[{"kind":3,"range":{"end":{"character":11,"line":1},"start":{"character":6,"line":1}}},{"kind":3,"range":{"end":{"character":26,"line":2},"start":{"character":21,"line":2}}},{"kind":3,"range":{"end":{"character":18,"line":4},"start":{"character":13,"line":4}}},{"kind":3,"range":{"end":{"character":11,"line":5},"start":{"character":6,"line":5}}}]}
+{"id":6,"result":null}
+{"id":7,"result":[{"kind":3,"range":{"end":{"character":17,"line":1},"start":{"character":10,"line":1}}},{"kind":3,"range":{"end":{"character":15,"line":3},"start":{"character":8,"line":3}}},{"kind":3,"range":{"end":{"character":11,"line":4},"start":{"character":4,"line":4}}},{"kind":3,"range":{"end":{"character":16,"line":7},"start":{"character":9,"line":7}}}]}
+{"id":8,"result":[{"endCharacter":1,"endLine":4,"kind":"region","startCharacter":0,"startLine":0},{"endCharacter":3,"endLine":3,"kind":"region","startCharacter":8,"startLine":1}]}
+{"id":9,"result":[{"endCharacter":1,"endLine":9,"kind":"region","startCharacter":21,"startLine":0},{"endCharacter":12,"endLine":5,"kind":"region","startCharacter":16,"startLine":1},{"endCharacter":13,"endLine":4,"kind":"region","startCharacter":4,"startLine":2},{"endCharacter":5,"endLine":8,"kind":"region","startCharacter":17,"startLine":6}]}
+{"id":10,"result":[{"parent":{"parent":{"parent":{"range":{"end":{"character":26,"line":0},"start":{"character":0,"line":0}}},"range":{"end":{"character":26,"line":0},"start":{"character":10,"line":0}}},"range":{"end":{"character":24,"line":0},"start":{"character":12,"line":0}}},"range":{"end":{"character":24,"line":0},"start":{"character":19,"line":0}}}]}
+{"id":11,"result":null}
+{"id":12,"result":[{"command":{"arguments":["file://@WORK@/reference-lens.vx",{"character":4,"line":0},[{"range":{"end":{"character":3,"line":1},"start":{"character":0,"line":1}},"uri":"file://@WORK@/reference-lens.vx"}]],"command":"vexa.showReferences","title":"1 reference"},"range":{"end":{"character":7,"line":0},"start":{"character":4,"line":0}}}]}
+{"id":13,"result":[{"kind":12,"name":"target","range":{"end":{"character":15,"line":0},"start":{"character":0,"line":0}},"selectionRange":{"end":{"character":10,"line":0},"start":{"character":4,"line":0}},"uri":"file://@WORK@/call-hierarchy.vx"}]}
+{"id":14,"result":[{"kind":12,"name":"caller","range":{"end":{"character":25,"line":1},"start":{"character":0,"line":1}},"selectionRange":{"end":{"character":10,"line":1},"start":{"character":4,"line":1}},"uri":"file://@WORK@/call-hierarchy.vx"}]}
+{"id":15,"result":[{"newText":"let a = 1\na += 2\n","range":{"end":{"character":4,"line":1},"start":{"character":0,"line":0}}}]}
+{"id":16,"result":[{"newText":"","range":{"end":{"character":0,"line":0},"start":{"character":0,"line":0}}}]}
+{"id":17,"result":[{"newText":"let a = 1\n","range":{"end":{"character":0,"line":1},"start":{"character":0,"line":0}}}]}
+{"id":18,"result":[{"newText":"let b = 2","range":{"end":{"character":7,"line":1},"start":{"character":0,"line":1}}}]}
+{"id":19,"result":[{"newText":"  let a = 1\n  a += 2\n","range":{"end":{"character":0,"line":3},"start":{"character":0,"line":1}}}]}
+{"id":20,"result":[{"newText":"  if (x) {\n    y = 1\n  }\n","range":{"end":{"character":0,"line":4},"start":{"character":0,"line":1}}}]}
+{"id":21,"result":null}

@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1,"text":"import { RecordValue } from \"./model.vx\"\nclass Local {\n  var progress: int = 0.5\n}\nfun accept(value?) {\n  return value\n}\nval entry = RecordValue(1i)\nentry.score = \"ready\"\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":2,"character":6},"end":{"line":2,"character":14}},"context":{"diagnostics":[{"range":{"start":{"line":2,"character":6},"end":{"line":2,"character":14}},"source":"vexa-sema","severity":1,"message":"Type 'number' is not assignable to type 'int'","code":"MYL2002"}]}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":4,"character":11},"end":{"line":4,"character":16}},"context":{"diagnostics":[{"range":{"start":{"line":4,"character":11},"end":{"line":4,"character":16}},"source":"vexa-sema","severity":1,"message":"Parameter 'value' must declare an explicit type annotation","code":"MYL2023"}]}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":8,"character":14},"end":{"line":8,"character":21}},"context":{"diagnostics":[{"range":{"start":{"line":8,"character":14},"end":{"line":8,"character":21}},"source":"vexa-sema","severity":1,"message":"Type 'string' is not assignable to type 'int'","code":"MYL2002"}]}},"id":5}
+{"jsonrpc":"2.0","method":"workspace/executeCommand","params":{"command":"vexa.refreshDiagnostics"},"id":6}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":7}
+{"jsonrpc":"2.0","method":"exit","params":null}

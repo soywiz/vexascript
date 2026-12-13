@@ -1,0 +1,296 @@
+package jsemit
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/modulegraph"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (string, error) {
+	var out strings.Builder
+	external := "__vexaMissingExternal"
+	if nodePlatform {
+		external = "__vexaExternalRequire"
+		out.WriteString("import { createRequire as __vexaCreateRequire } from \"node:module\";\n")
+		out.WriteString("const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);\n")
+	}
+
+	var globalCode, globalExports []string
+	if !graph.AssumeGlobals {
+		for _, module := range graph.GlobalModules {
+			if module.GlobalSpecifier != "" {
+				globalCode = append(globalCode, "await __vexaImport("+quoted(module.GlobalSpecifier)+");")
+				continue
+			}
+			code, names, err := moduleCode(module, options, true, true)
+			if err != nil {
+				return "", err
+			}
+			globalExports = append(globalExports, names...)
+			if code != "" {
+				globalCode = append(globalCode, code)
+			}
+		}
+	}
+
+	out.WriteString("const __vexaDependencyMaps = {\n")
+	for index, module := range graph.Modules {
+		if index > 0 {
+			out.WriteString(",\n")
+		}
+		fmt.Fprintf(&out, "%q: {%s}", module.ID, dependencyMap(module.Dependencies))
+	}
+	out.WriteString("\n};\nconst __vexaModules = {\n")
+	root := graph.Root()
+	var exported []string
+	for index, module := range graph.Modules {
+		if index > 0 {
+			out.WriteString(",\n")
+		}
+		entry := module == graph.Entry
+		code, names, err := moduleCode(module, options, entry, false)
+		if err != nil {
+			return "", err
+		}
+		if entry {
+			exported = append(globalExports, names...)
+			if len(globalCode) > 0 {
+				if code != "" {
+					globalCode = append(globalCode, code)
+				}
+				code = strings.Join(globalCode, "\n")
+			}
+		}
+		writeModule(&out, module, displayFilename(root, module.Path), code)
+	}
+
+	out.WriteString("\n};\n")
+	out.WriteString(strings.ReplaceAll(vexascript.BundleRuntime, "__VEXA_EXTERNAL__", external))
+	fmt.Fprintf(&out, "const __vexaEntry = await __vexaAwaitModule(%q);\n", graph.Entry.ID)
+	writeExports(&out, exported)
+	return out.String(), nil
+}
+
+func dependencyMap(dependencies []modulegraph.Dependency) string {
+	var parts []string
+	for _, dependency := range dependencies {
+		id := "null"
+		if dependency.Module != nil {
+			id = quoted(dependency.Module.ID)
+		}
+		parts = append(parts, quoted(dependency.Specifier)+":"+id)
+	}
+	return strings.Join(parts, ",")
+}
+
+func displayFilename(root, module string) string {
+	relative, err := filepath.Rel(root, module)
+	if err != nil || relative == "." {
+		return filepath.Base(module)
+	}
+	relative = filepath.ToSlash(relative)
+	if !strings.HasPrefix(relative, ".") {
+		relative = "./" + relative
+	}
+	return relative
+}
+
+func writeModule(out *strings.Builder, module *modulegraph.Module, filename, code string) {
+	id := module.ID
+	fmt.Fprintf(out, "%q: async function (module, exports, __requireFrom) {\n", id)
+	var external []string
+	for _, dependency := range module.Dependencies {
+		if dependency.NodeExternal {
+			external = append(external, quoted(dependency.Specifier))
+		}
+	}
+	fallback := fmt.Sprintf("__requireFrom(%q, specifier)", id)
+	resolve := "specifier"
+	if len(external) > 0 {
+		fmt.Fprintf(out, "  const __vexaRequireHere = __vexaCreateRequire(%s);\n", quoted(module.Path))
+		fmt.Fprintf(out, "  const __vexaIsExternal = (specifier) => [%s].includes(specifier);\n", strings.Join(external, ", "))
+		fallback = "__vexaIsExternal(specifier) ? __vexaRequireHere(specifier) : " + fallback
+		resolve = "__vexaIsExternal(specifier) ? __vexaRequireHere.resolve(specifier) : " + resolve
+	}
+	fmt.Fprintf(out, `  const require = (specifier) => %s;
+  const __vexaImport = (specifier) => __vexaImportFrom(%q, specifier);
+  require.resolve = (specifier) => %s;
+  const __filename = %s;
+  const __dirname = %s;
+`, fallback, id, resolve, quoted(filename), quoted(filepath.ToSlash(filepath.Dir(filename))))
+	for line := range strings.SplitSeq(code, "\n") {
+		if line != "" {
+			out.WriteString("  " + line)
+		}
+		out.WriteByte('\n')
+	}
+	out.WriteByte('}')
+}
+
+func writeExports(out *strings.Builder, names []string) {
+	var clause []string
+	seen := make(map[string]bool)
+	for _, name := range names {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		if name == "default" {
+			continue
+		}
+		fmt.Fprintf(out, "const __vexa_export_%s = __vexaEntry[%q];\n", name, name)
+		clause = append(clause, "__vexa_export_"+name+" as "+name)
+	}
+	if len(clause) == 0 {
+		out.WriteString("export {};")
+	} else {
+		fmt.Fprintf(out, "export { %s };", strings.Join(clause, ", "))
+	}
+	if seen["default"] {
+		out.WriteString("\nexport default __vexaEntry.default;")
+	}
+}
+
+func moduleCode(module *modulegraph.Module, options Options, entry, global bool) (string, []string, error) {
+	if module.JavaScript != nil {
+		return module.JavaScript.Code, module.JavaScript.Exports, nil
+	}
+	result := module.Analysis
+	extension := strings.ToLower(filepath.Ext(module.Path))
+	typeScript := extension == ".ts" || extension == ".tsx"
+	if !module.Static && typeScript {
+		result = &analysis.Result{}
+	}
+	e := newEmitter(result, options).withOptionalAssignmentScope()
+	e.prepareForeignStructs(module.Program)
+	e.bundled = true
+	e.reemitStaticDependency = module.Static && !entry
+	e.importedExtensions = module.ImportedExtensions
+	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
+	e.compactEnumWrapper = !entry && (implicitExports || module.Static && typeScript)
+	if implicitExports {
+		e.prepareControlFlow(module.Program)
+	}
+	var assets, body, exported, implicit []string
+	var implicitValues []string
+	for _, statement := range module.Program.Body {
+		if dependency, ok := statement.(*syntax.Import); ok {
+			if asset, exists := module.Assets[dependency]; exists {
+				assets = append(assets, "const "+dependency.DefaultImport.Name+" = "+e.assetLiteral(asset)+";")
+				continue
+			}
+			code := e.importCode(dependency, true, false)
+			if code != "" {
+				body = append(body, code)
+			}
+			continue
+		}
+		if export, ok := statement.(*syntax.Export); ok {
+			code, names := e.commonJSExport(export)
+			if code != "" {
+				body = append(body, code)
+			}
+			exported = append(exported, names...)
+			continue
+		}
+		if code := e.statement(statement); code != "" {
+			body = append(body, code)
+		}
+		if implicitExports {
+			for _, name := range e.runtimeExportNames(statement, false) {
+				implicit = append(implicit, name)
+				implicitValues = append(implicitValues, annotatedName(statement, name))
+			}
+		}
+	}
+	destination := "exports."
+	if global {
+		destination = "globalThis."
+	}
+	for index, name := range implicit {
+		if !global {
+			exported = append(exported, name)
+		}
+		body = append(body, destination+name+" = "+implicitValues[index]+";")
+	}
+	if module.GlobalSpecifier != "" {
+		body = append(body, "Object.assign(globalThis, exports);")
+	}
+	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
+		body = append([]string{declaration}, body...)
+	}
+	if err := *e.emissionError; err != nil {
+		return "", nil, err
+	}
+	if module.JSXImportSource != "" {
+		binding := fmt.Sprintf("const { h: %s, Fragment: %s } = require(%s);",
+			e.options.JSXFactory, e.options.JSXFragmentFactory, quoted(module.JSXImportSource))
+		assets = append(assets, binding)
+	}
+	return strings.Join(append(assets, body...), "\n"), exported, nil
+}
+
+func (e emitter) assetLiteral(asset modulegraph.Asset) string {
+	if asset.Text != nil {
+		return quoted(*asset.Text)
+	}
+	program, err := syntax.Parse("const value = "+string(asset.JSON), lexer.Options{TypeScript: true})
+	if err != nil {
+		// JSON was already validated when the graph loaded the asset.
+		return string(asset.JSON)
+	}
+	return e.expression(program.Body[0].(*syntax.Variable).Initializer, 0)
+}
+
+func (e emitter) runtimeExportNames(node syntax.Node, explicit bool) []string {
+	switch n := node.(type) {
+	case *syntax.Variable:
+		if n.Declared {
+			return nil
+		}
+		if n.ReceiverType != nil {
+			names := []string{n.GetterRuntimeName()}
+			for _, accessor := range n.Accessors {
+				if accessor.Accessor == "set" {
+					return append(names, n.SetterRuntimeName())
+				}
+			}
+			return names
+		}
+		var names []string
+		for _, declarator := range n.Declarators() {
+			if name, ok := declarator.Name.(*syntax.Identifier); ok && declarator.Delegate == nil {
+				names = append(names, name.Name)
+			}
+		}
+		return names
+	case *syntax.Function:
+		if n.Declared || n.MissingBody {
+			return nil
+		}
+		if name := e.analysis.OverloadedFunctions[n]; name != "" {
+			return []string{name}
+		}
+		return []string{n.RuntimeName()}
+	case *syntax.Class:
+		if !n.Declared || explicit && (syntax.FindAnnotation(n, "FFILibrary") != nil || syntax.FindAnnotation(n, "FFIStruct") != nil) {
+			return []string{n.Name.Name}
+		}
+		return nil
+	case *syntax.Enum:
+		return []string{n.Name.Name}
+	case *syntax.Namespace:
+		if n.Declared {
+			return nil
+		}
+		return []string{n.Names[0].Name}
+	default:
+		return nil
+	}
+}

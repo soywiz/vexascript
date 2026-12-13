@@ -1,0 +1,7 @@
+class Duration(val ms: number) {
+  val seconds => ms / 1000
+}
+val number.seconds => Duration(this * 1000)
+fun move(delta: Duration) {
+  let scalar = 1 * delta.seconds
+}

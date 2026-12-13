@@ -1,0 +1,6 @@
+import { Child } from "./world"
+fun demo() {
+  const child = new Child()
+  const ok: string = child.get("id")
+  const badArg: string = child.get(1)
+}

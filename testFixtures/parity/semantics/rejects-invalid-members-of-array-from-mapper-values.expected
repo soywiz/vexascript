@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Property 'toFixed' does not exist on type 'int | string'",
+    "line": 0,
+    "column": 56
+  },
+  {
+    "message": "Argument 2 of type '(v: int | string) => unknown' is not assignable to parameter 'mapfn' of type '(v: int | string, k: number) => U'",
+    "line": 0,
+    "column": 39
+  },
+  {
+    "message": "Nested type mismatch: expression '( ... )' is '(v: int | string) => unknown' but expected '(v: int | string, k: number) => U'",
+    "line": 0,
+    "column": 39
+  }
+]

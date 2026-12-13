@@ -1,0 +1,6 @@
+abstract class Shape {
+  abstract fun area(): number
+  abstract fun perimeter(): number
+}
+class Square extends Shape {
+}

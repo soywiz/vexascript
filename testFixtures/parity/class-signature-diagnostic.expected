@@ -1,0 +1,4 @@
+@WORK@/signature.vx:2:3 - error MYL2000: Class method 'say' must have a body
+2   say(): number
+    ~~~
+Compilation failed for @WORK@/signature.vx

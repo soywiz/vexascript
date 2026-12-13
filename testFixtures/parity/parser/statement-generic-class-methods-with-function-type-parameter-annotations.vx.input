@@ -1,0 +1,1 @@
+class Array<T> { map<R>(mapper: (item: T) => T): Array<R> {} }

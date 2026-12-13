@@ -1,0 +1,9 @@
+import { model } from "fixture-generics"
+fun first<T>(values: T[]): T => values[0]
+const title: string = model.identity("label")
+const numberValue: number = first([7, 8])
+const enabled: boolean = model.identity<boolean>(true)
+const fallback: string = model.fallback()
+const profile = model.identity({ name: "vexa", level: 7 })
+const nextLevel: typeof profile.level = 8
+console.log(title, numberValue, enabled, fallback, profile.name, nextLevel)

@@ -1,0 +1,15 @@
+fun use(value: string | undefined, nested: { name: string } | undefined, payload: { name: string | undefined }): int {
+  value || throw Error("missing")
+  val length: int = int(value.length)
+  nested ?? return 0i
+  val nestedLength: int = int(nested.name.length)
+  payload.name ?? throw Error("missing name")
+  val memberLength: int = int(payload.name.length)
+  return length + nestedLength + memberLength
+}
+fun scan(values: (string | undefined)[]) {
+  for (value of values) {
+    value ?? continue
+    val length: int = int(value.length)
+  }
+}

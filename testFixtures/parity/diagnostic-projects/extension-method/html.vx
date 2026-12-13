@@ -1,0 +1,4 @@
+import { View, Container, addTo } from "./utils"
+val stage = Container<any>()
+val view = View()
+  ..addTo(stage)

@@ -244,7 +244,7 @@ export abstract class Expr extends Statement {
 export type VariableDeclarationKind = "let" | "var" | "val" | "const";
 export class IntLiteral extends Expr {
     declare kind: NodeKind.IntLiteral
-    explicitInt?: true
+    declare explicitInt?: true
 
     constructor(public value: number, explicitInt: boolean = false) {
         super(NodeKind.IntLiteral)
@@ -369,9 +369,9 @@ export class CommaExpression extends Expr {
 export class BinaryExpression extends Expr {
     declare kind: NodeKind.BinaryExpression
     /** `and` / `or` inside the right-hand matcher pattern of an `is` expression. */
-    matcherCombinator?: boolean
+    declare matcherCombinator?: boolean
     /** A matcher comparison with the subject supplied by the surrounding `is`. */
-    matcherRelational?: boolean
+    declare matcherRelational?: boolean
 
     constructor(public operator: "+" | "-" | "*" | "/" | "\\" | "%" | "**" | "<<" | ">>" | ">>>" | "<" | ">" | "<=" | ">=" | "<=>" | "in" | "is" | "instanceof" | "==" | "!=" | "===" | "!==" | "&" | "|" | "^" | "||" | "&&" | "??", public left: Expr, public right: Expr, public operatorToken?: Token) {
         super(NodeKind.BinaryExpression)
@@ -479,7 +479,7 @@ export class CallExpression extends Expr {
     /** `match (subject) { ... }`, lowered to an immediately invoked arrow. */
     matchSubjectLowering?: boolean
 
-    constructor(public callee: Expr, public args: Expr[], public typeArguments?: Identifier[], public optional?: boolean) {
+    constructor(public callee: Expr, public args: Expr[], public typeArguments?: Identifier[], public optional?: boolean, public templateParts?: string[]) {
         super(NodeKind.CallExpression)
     }
 }

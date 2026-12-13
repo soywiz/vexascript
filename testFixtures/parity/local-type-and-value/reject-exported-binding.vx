@@ -1,0 +1,2 @@
+import { Kind as Role } from "./exported-binding"
+val selected: Role = 5

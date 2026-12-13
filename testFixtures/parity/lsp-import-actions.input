@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1,"text":"val location = Point()\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":1,"character":0}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":0,"character":15},"end":{"line":0,"character":20}},"context":{"diagnostics":[{"severity":1,"source":"vexa-sema","message":"Undefined variable 'Point'","range":{"start":{"line":0,"character":15},"end":{"line":0,"character":20}}}]}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":2},"contentChanges":[{"text":"import { Point } from \"./models.vx\"\nval vector = Vector()\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":0}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":1,"character":13},"end":{"line":1,"character":19}},"context":{"diagnostics":[{"severity":1,"source":"vexa-sema","message":"Undefined variable 'Vector'","range":{"start":{"line":1,"character":13},"end":{"line":1,"character":19}}}]}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":3},"contentChanges":[{"text":"import * as Models from \"./models.vx\"\nlet shape: Shape\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":0}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":1,"character":11},"end":{"line":1,"character":16}},"context":{"diagnostics":[{"severity":1,"source":"vexa-sema","message":"Unknown type 'Shape'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface","range":{"start":{"line":1,"character":11},"end":{"line":1,"character":16}}}]}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":4},"contentChanges":[{"text":"import { Point } from \"./models.vx\"\nval location = Point()\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":0}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"range":{"start":{"line":1,"character":15},"end":{"line":1,"character":20}},"context":{"diagnostics":[{"severity":1,"source":"vexa-sema","message":"Undefined variable 'Point'","range":{"start":{"line":1,"character":15},"end":{"line":1,"character":20}}}]}},"id":9}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":10}
+{"jsonrpc":"2.0","method":"exit","params":null}

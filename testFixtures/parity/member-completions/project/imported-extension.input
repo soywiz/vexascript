@@ -1,0 +1,2 @@
+import { seconds } from "./duration"
+10.^^^

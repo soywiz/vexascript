@@ -1,0 +1,11 @@
+class Base<T> {
+  value: T
+  getValue(): T { }
+}
+class Child extends Base<string> {
+}
+fun demo() {
+  const child = new Child()
+  child.v
+  child.g
+}

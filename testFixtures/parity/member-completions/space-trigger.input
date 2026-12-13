@@ -1,0 +1,4 @@
+function App() {
+  const value = 1 ^^^
+  return value
+}

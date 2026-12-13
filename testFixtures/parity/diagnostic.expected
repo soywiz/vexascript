@@ -1,0 +1,10 @@
+@WORK@/diagnostic.input.vx:1:7 - error MYL2002: Type 'string' is not assignable to type 'int'
+1 const greeting: int = "hello"
+        ~~~~~~~~
+@WORK@/diagnostic.input.vx:1:23 - error MYL2000: Nested type mismatch: expression 'hello' is 'string' but expected 'int'
+1 const greeting: int = "hello"
+                        ~~~~~~~
+@WORK@/diagnostic.input.vx:2:13 - error MYL2001: Undefined variable 'missing'
+2 console.log(missing)
+              ~~~~~~~
+Compilation failed for @WORK@/diagnostic.input.vx

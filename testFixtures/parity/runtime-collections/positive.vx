@@ -1,0 +1,10 @@
+fun sizes(a: ReadonlySet<int>, b: ReadonlyMap<string, int>): void {
+  console.log(a.size, b.size)
+}
+val items = new Set([1i, 2i])
+val index = new Map([["first", 1i], ["second", 2i]])
+sizes(items, index)
+sizes(new Set<int>(), new Map<string, int>())
+sizes(Set([3i]), Map([["third", 3i]]))
+val numbers: readonly int[] = [4i]
+sizes(new Set(numbers), index)

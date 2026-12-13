@@ -1,0 +1,7 @@
+class Grid {
+  operator[](x: int, y: int): string => "cell"
+  operator[]=(value: string, x: int, y: int): void { }
+}
+val grid = Grid()
+val item = grid[1i, 2i]
+grid[1i, 2i] = "next"

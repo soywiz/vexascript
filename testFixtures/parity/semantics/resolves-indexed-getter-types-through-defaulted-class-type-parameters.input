@@ -1,0 +1,10 @@
+interface Canvas { focus(): void }
+class WebRenderer<T extends Canvas = Canvas> { canvas: T }
+class GpuRenderer<T extends Canvas = Canvas> { canvas: T }
+type Renderer<T extends Canvas = Canvas> = WebRenderer<T> | GpuRenderer<T>
+class Application<R extends Renderer = Renderer> {
+  get canvas(): R["canvas"] { return this.renderer.canvas }
+  renderer: R
+}
+const app = new Application()
+app.canvas.focus()

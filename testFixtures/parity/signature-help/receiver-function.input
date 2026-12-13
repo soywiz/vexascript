@@ -1,0 +1,4 @@
+fun <T> T.apply(block: T.(a: int) -> void): T {
+  block(this, ^^^10)
+  return this
+}

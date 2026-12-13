@@ -1,0 +1,6 @@
+sync fun demo(): int {
+  return Promise.resolve(10i)
+}
+async function fetchStr(): string {
+  return Promise.resolve("hi")
+}

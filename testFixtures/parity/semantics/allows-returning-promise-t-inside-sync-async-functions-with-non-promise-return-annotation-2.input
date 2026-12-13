@@ -1,0 +1,3 @@
+sync fun bad(): int {
+  return Promise.resolve("oops")
+}

@@ -1,0 +1,10 @@
+class Animation {
+  private playing = false
+  func play(): void {
+    if (playing) return
+    playing = true
+  }
+  func lateUpdate(): void {
+    if (!playing) return
+  }
+}

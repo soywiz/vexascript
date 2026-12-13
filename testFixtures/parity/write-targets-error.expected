@@ -1,0 +1,28 @@
+@WORK@/invalid.vx:2:1 - error MYL2009: Cannot assign to 'constant' because it is a constant
+2 constant++
+  ~~~~~~~~
+@WORK@/invalid.vx:4:1 - error MYL2009: Cannot assign to 'fixed' because it is a constant
+4 fixed = 3
+  ~~~~~
+@WORK@/invalid.vx:6:1 - error MYL2021: Operator '++' cannot be applied to type 'string'
+6 text++
+  ~~~~
+@WORK@/invalid.vx:7:1 - error MYL2000: The left-hand side of an increment/decrement operator must be a variable or property access
+7 3++
+  ~
+@WORK@/invalid.vx:10:9 - error MYL2000: Cannot assign to readonly member 'value'
+10 counter.value = 2
+           ~~~~~
+@WORK@/invalid.vx:12:9 - error MYL2000: Cannot assign through readonly index access
+12   items[0i] = 5
+           ~~
+@WORK@/invalid.vx:15:8 - error MYL2000: Cannot assign through readonly index access
+15   pair[1i]++
+          ~~
+@WORK@/invalid.vx:22:8 - error MYL2000: Cannot assign to readonly member 'id'
+22 frozen.id = 1i
+          ~~
+@WORK@/invalid.vx:23:8 - error MYL2000: Cannot assign to readonly member 'id'
+23 mapped["id"]++
+          ~~~~
+Compilation failed for @WORK@/invalid.vx

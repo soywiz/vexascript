@@ -1,0 +1,3 @@
+interface NumericScale { (value: number): number | never }
+declare const scale: NumericScale
+const height: number = 100 - scale(42)

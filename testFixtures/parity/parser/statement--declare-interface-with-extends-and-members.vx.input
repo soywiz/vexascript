@@ -1,0 +1,1 @@
+declare interface Repo<T> extends Iterable<T> { find(id: int): T; items: T[] }

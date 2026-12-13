@@ -1,0 +1,2 @@
+class Base(val value: string)
+class Child(value: string) : Base(^^^value)

@@ -1,0 +1,7 @@
+interface Contract<T> {
+  val title: string
+  fun update(value: T): T
+}
+interface Readable extends Contract<string> {
+  val label: string
+}

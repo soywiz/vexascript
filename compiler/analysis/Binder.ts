@@ -1,5 +1,5 @@
-import { AnnotationStatement, ArrayTypeAnnotation, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, VarStatement } from "compiler/ast/ast";
-import type { BlockStatement, CatchClause, DoWhileStatement, ForStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, VarStatement } from "compiler/ast/ast";
+import type { CatchClause, DoWhileStatement, ForStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 
 
@@ -16,7 +16,16 @@ import {
   unionType,
   BUILTIN_TYPE_NAMES, UnionType, FunctionType, FunctionTypeParameter, NamedType
 } from "./types";
-import { parseFunctionTypeAnnotation, parseTypeNameShape, splitArraySuffixTypeName, splitOptionalTypeSuffix, splitTopLevelDelimitedTypeText, tupleElementTypeText } from "./typeNames";
+import {
+  parseFunctionTypeAnnotation,
+  parseReadonlyContainerTypeText,
+  parseTypeNameShape,
+  splitArraySuffixTypeName,
+  splitOptionalTypeSuffix,
+  splitTopLevelDelimitedTypeText,
+  stripEnclosingTypeParens,
+  tupleElementTypeText
+} from "./typeNames";
 import type { AnalysisType, BuiltinTypeName } from "./types";
 import { AnalysisSymbol, Scope } from "./model";
 import type { AnalysisSymbolKind, BoundAnalysis } from "./model";
@@ -24,6 +33,7 @@ import type { AnalysisIssue } from "./model";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
+import { childNodes } from "compiler/ast/traversal";
 import { bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
 import { declarationIndexForStatements } from "./declarationIndex";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
@@ -152,11 +162,25 @@ export class Binder {
     this.bindGlobalDeclarations(this.ambientDeclarations, this.rootScope, -1);
     this.bindGlobalDeclarations(this.program.body, this.rootScope);
     this.bindStatements(this.program.body, this.rootScope);
+    this.bindNestedCallables(this.program, this.rootScope);
     return {
       rootScope: this.rootScope,
       scopeByNode: this.scopeByNode,
       issues: [...this.issues]
     };
+  }
+
+  private bindNestedCallables(node: Node, parent: Scope): void {
+    let scope = this.scopeByNode.get(node) ?? parent;
+    if ((node instanceof ArrowFunctionExpression || node instanceof FunctionExpression) && node.body instanceof BlockStatement) {
+      if (scope === parent) {
+        scope = this.createScope(parent, node);
+        this.bindStatements(node.body.body, scope);
+      }
+    }
+    for (const child of childNodes(node)) {
+      this.bindNestedCallables(child, scope);
+    }
   }
 
   private createScope(parent: Scope | undefined, node: Node): Scope {
@@ -363,6 +387,10 @@ export class Binder {
 
       if (statement instanceof TypeAliasStatement) {
         const typeAliasStatement = statement as TypeAliasStatement;
+        const existing = scope.symbols.get(typeAliasStatement.name.name);
+        if (existing?.kind === "variable" || existing?.kind === "function") {
+          continue;
+        }
         const symbolType = this.typeFromAnnotationLoose(typeAliasStatement.targetType) ?? namedType(typeAliasStatement.name.name);
         this.declare(scope, new AnalysisSymbol(typeAliasStatement.name.name, "class", typeAliasStatement.name, -1, undefined, undefined, undefined, undefined, symbolType, typeToString(symbolType)), declaredOffsetOverride);
         continue;
@@ -537,8 +565,10 @@ export class Binder {
         this.bindStatements(namespaceStatement.body.body, namespaceScope);
         return;
       }
-      case NodeKind.InterfaceStatement:
       case NodeKind.TypeAliasStatement:
+        this.scopeByNode.set(statement, scope);
+        return;
+      case NodeKind.InterfaceStatement:
       case NodeKind.AnnotationStatement:
         return;
       case NodeKind.BlockStatement: {
@@ -1275,18 +1305,31 @@ export class Binder {
   }
 
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
-    const functionAnnotation = this.functionTypeFromAnnotationText(typeName);
+    const normalizedTypeName = stripEnclosingTypeParens(typeName.trim());
+    const functionAnnotation = this.functionTypeFromAnnotationText(normalizedTypeName);
     if (functionAnnotation) {
       return functionAnnotation;
     }
-    const optionalSuffix = splitOptionalTypeSuffix(typeName);
+    const optionalSuffix = splitOptionalTypeSuffix(normalizedTypeName);
     if (optionalSuffix.optional) {
       return unionType([
         this.typeFromTypeNameLoose(optionalSuffix.typeName),
         builtinType("undefined")
       ]);
     }
-    const arraySuffix = splitArraySuffixTypeName(typeName);
+    const readonlyContainer = parseReadonlyContainerTypeText(normalizedTypeName);
+    if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
+      return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
+    }
+    if (readonlyContainer?.kind === "tuple") {
+      return tupleType(
+        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType =>
+          this.typeFromTypeNameLoose(tupleElementTypeText(part))
+        ),
+        true
+      );
+    }
+    const arraySuffix = splitArraySuffixTypeName(normalizedTypeName);
     if (arraySuffix) {
       let elementType = this.typeFromTypeNameLoose(arraySuffix.elementTypeName);
       for (let i = 0; i < arraySuffix.arrayDepth; i += 1) {
@@ -1294,7 +1337,6 @@ export class Binder {
       }
       return elementType;
     }
-    const normalizedTypeName = typeName.trim();
     if (normalizedTypeName.startsWith("[") && normalizedTypeName.endsWith("]")) {
       const tupleBody = normalizedTypeName.slice(1, -1).trim();
       return tupleType(
@@ -1305,7 +1347,7 @@ export class Binder {
           )
       );
     }
-    const parsed = parseTypeNameShape(typeName);
+    const parsed = parseTypeNameShape(normalizedTypeName);
     let resolved: AnalysisType = BUILTIN_TYPE_NAMES.has(parsed.baseName)
       ? builtinType(parsed.baseName as BuiltinTypeName)
       : namedType(

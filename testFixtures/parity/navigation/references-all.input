@@ -1,0 +1,5 @@
+let value = 1
+fun demo() {
+  let local = value
+  return value + local
+}

@@ -1,0 +1,9 @@
+class Point(val x: int, val y: int) {
+  sum() {
+    return x + y
+  }
+}
+fun demo() {
+  const point = new Point(1, 2)
+  point::^^^x
+}

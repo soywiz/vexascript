@@ -1,0 +1,12 @@
+class Base {
+  label(): string { return "base" }
+}
+class Child extends Base {
+  label(): string {
+    return super.label()
+  }
+  mismatch(): number {
+    let value: number = super.label()
+    return value
+  }
+}

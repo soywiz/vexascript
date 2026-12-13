@@ -1,0 +1,9 @@
+class Vault(private val secret: int, protected val token: int) {
+  static fun nameOfVault(): string => "vault"
+  fun read(): int => this.secret
+}
+class Child(secret: int, token: int) extends Vault(secret, token) {
+  fun readToken(): int => this.token
+}
+val child = Child(3i, 7i)
+console.log(Vault.nameOfVault(), child.read(), child.readToken())

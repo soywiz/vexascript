@@ -1,0 +1,3 @@
+declare const nested: Promise<Promise<int>>
+const raced = Promise.race([nested])
+const any = Promise.any([nested])

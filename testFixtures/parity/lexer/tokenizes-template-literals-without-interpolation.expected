@@ -1,0 +1,4 @@
+[
+  {"type":2,"value":"hello world","index":0,"range":{"start":{"offset":1,"line":0,"column":1},"end":{"offset":12,"line":0,"column":12}}},
+  {"type":7,"value":"<eof>","index":1,"range":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":13,"line":0,"column":13}}}
+]

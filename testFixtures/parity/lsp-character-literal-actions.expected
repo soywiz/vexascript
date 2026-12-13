@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"items":[{"code":"MYL1000","message":"Character literals must contain exactly one Unicode code point; remove # for strings","range":{"end":{"character":24,"line":0},"start":{"character":11,"line":0}},"severity":1,"source":"vexa-ls"}],"kind":"full","resultId":"1"}}
+{"id":3,"result":[{"diagnostics":[{"code":"MYL1000","message":"Character literals must contain exactly one Unicode code point; remove # for strings","range":{"end":{"character":24,"line":0},"start":{"character":11,"line":0}},"severity":1,"source":"vexa-ls"}],"edit":{"changes":{"file://@WORK@/lsp-character-literal-actions-0.vx":[{"newText":"\"say \\\"hi\\\"\"","range":{"end":{"character":24,"line":0},"start":{"character":11,"line":0}}}]}},"kind":"quickfix","title":"Convert to double-quoted string"}]}
+{"id":4,"result":{"items":[{"code":"MYL1000","message":"Character literals must contain exactly one Unicode code point; remove # for strings","range":{"end":{"character":34,"line":0},"start":{"character":29,"line":0}},"severity":1,"source":"vexa-ls"}],"kind":"full","resultId":"1"}}
+{"id":5,"result":[{"diagnostics":[{"code":"MYL1000","message":"Character literals must contain exactly one Unicode code point; remove # for strings","range":{"end":{"character":34,"line":0},"start":{"character":29,"line":0}},"severity":1,"source":"vexa-ls"}],"edit":{"changes":{"file://@WORK@/lsp-character-literal-actions-1.vx":[{"newText":"\"xy\"","range":{"end":{"character":34,"line":0},"start":{"character":29,"line":0}}}]}},"kind":"quickfix","title":"Convert to double-quoted string"}]}
+{"id":6,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":7,"result":[]}
+{"id":8,"result":null}

@@ -1,0 +1,8 @@
+class Pair(val x: int, val y: int)
+fun sum(pair: Pair): int {
+  return pair.x + pair.y
+}
+fun demo() {
+  let pair: Pair = { x: 1i, y: 2i }
+  return sum({ x: 3i, y: 4i })
+}

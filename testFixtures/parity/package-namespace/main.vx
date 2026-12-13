@@ -1,0 +1,6 @@
+import { model } from "fixture-namespace"
+import type { ImportedState } from "./exported.vx"
+val a: model.Status = "ready"
+val b: model.Envelope<string> = ["entry", 7]
+val c: ImportedState = "pending"
+console.log(a, b[0], b[1], c, model != null)

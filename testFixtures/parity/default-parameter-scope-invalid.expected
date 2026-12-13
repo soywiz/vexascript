@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:2:27 - error MYL2008: Argument 2 of type 'boolean' is not assignable to parameter 'suffix' of type 'string?'
+2 console.log(echo("ready", true))
+                            ~~~~
+@WORK@/invalid.vx:2:27 - error MYL2000: Nested type mismatch: expression 'true' is 'boolean' but expected 'string?'
+2 console.log(echo("ready", true))
+                            ~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,11 @@
+#!/usr/bin/env vexa
+/// Documentation
+val name = "Ada"
+val numbers = [0xffn, 0b10, 0o755, 10_000L, .5e-2, 1., 1..<4]
+val re = /[a-z\/]+/gi
+val number = 20 / 4
+val text = `Hello $name, ${/* inner */ `you have ${2 + 3}`}!`
+val char = #'\u00E9'
+val emoji = "🙂\uD83D\uDE42\uD83D"
+val ranges = numbers?.length ?? 0
+// EOF trivia

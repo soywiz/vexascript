@@ -1,0 +1,14 @@
+class User {
+  constructor(name: string, age: int) {}
+}
+
+type UserCtorArgs = ConstructorParameters<User>
+type UserInstance = InstanceType<User>
+type Method = (this: User, value: string) => boolean
+type Receiver = ThisParameterType<Method>
+type BoundMethod = OmitThisParameter<Method>
+
+let ctorArgs: UserCtorArgs = ["Ada", 1i]
+let user: UserInstance = new User("Ada", 1i)
+let receiver: Receiver = user
+let bound: BoundMethod = (value: string) => true

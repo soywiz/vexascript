@@ -1,0 +1,20 @@
+[
+  {"label": "fn", "detail": "Keyword"},
+  {"label": "func", "detail": "Keyword"},
+  {"label": "fun", "detail": "Keyword"},
+  {"label": "type", "detail": "Keyword"},
+  {"label": "annotation", "detail": "Keyword"},
+  {"label": "interface", "detail": "Keyword"},
+  {"label": "enum", "detail": "Keyword"},
+  {"label": "namespace", "detail": "Keyword"},
+  {"label": "module", "detail": "Keyword"},
+  {"label": "declare", "detail": "Keyword"},
+  {"label": "debugger", "detail": "Keyword"},
+  {"label": "int", "detail": "Builtin type"},
+  {"label": "number", "detail": "Builtin type"},
+  {"label": "numeric", "detail": "Builtin type"},
+  {"label": "bigint", "detail": "Builtin type"},
+  {"label": "long", "detail": "Builtin type"},
+  {"label": "string", "detail": "Builtin type"},
+  {"label": "boolean", "detail": "Builtin type"}
+]

@@ -1,0 +1,7 @@
+import { Map } from "./world"
+fun demo() {
+  const map = new Map<string, int>()
+  const ok: int = map.get("id")
+  const badArg: int = map.get(1)
+  const badReturn: string = map.get("id")
+}

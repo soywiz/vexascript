@@ -1,0 +1,4 @@
+@WORK@/negative-check.ts:5:6 - error MYL2008: Argument 1 of type 'Other' is not assignable to parameter 'value' of type 'Root | string | null'
+5 show(other);
+       ~~~~~
+Compilation failed for @WORK@/negative.vx

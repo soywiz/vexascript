@@ -1,0 +1,3 @@
+export class Point
+export const p: Point = new Point()
+let again = new Point()

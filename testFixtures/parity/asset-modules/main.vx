@@ -1,0 +1,3 @@
+import data from "./data.json"
+import message from "./message.txt?text"
+console.log(data.answer, message.trim())

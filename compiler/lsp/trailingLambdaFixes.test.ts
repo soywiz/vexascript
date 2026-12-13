@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import { createAnalysisSession } from "./analysisSession";
 import { createTrailingLambdaCodeActions } from "./trailingLambdaFixes";
@@ -39,8 +40,8 @@ function applyEdits(
 }
 
 describe("trailing lambda quick fixes", () => {
-  it("moves a sole lambda argument out of the parentheses", () => {
-    const source = "const result = run({ resolve, reject -> resolve(1) })\n";
+  it("moves a sole lambda argument out of the parentheses", async () => {
+    const source = await readParitySource("basic-actions/sole-lambda.input");
     const session = createAnalysisSession(source);
     const actions = createTrailingLambdaCodeActions({
       uri: URI,
@@ -55,8 +56,8 @@ describe("trailing lambda quick fixes", () => {
     expect(applyEdits(source, edits)).toBe("const result = run { resolve, reject -> resolve(1) }\n");
   });
 
-  it("moves a lambda out of a new expression with a sole argument", () => {
-    const source = "const p = new Promise({ resolve, reject -> resolve(1) })\n";
+  it("moves a lambda out of a new expression with a sole argument", async () => {
+    const source = await readParitySource("basic-actions/constructor-lambda.input");
     const session = createAnalysisSession(source);
     const actions = createTrailingLambdaCodeActions({
       uri: URI,
@@ -70,8 +71,8 @@ describe("trailing lambda quick fixes", () => {
     expect(applyEdits(source, edits)).toBe("const p = new Promise { resolve, reject -> resolve(1) }\n");
   });
 
-  it("keeps the remaining arguments inside the parentheses", () => {
-    const source = "demo(1, 2, { a, b -> a + b })\n";
+  it("keeps the remaining arguments inside the parentheses", async () => {
+    const source = await readParitySource("basic-actions/trailing-with-arguments.input");
     const session = createAnalysisSession(source);
     const actions = createTrailingLambdaCodeActions({
       uri: URI,
@@ -85,15 +86,15 @@ describe("trailing lambda quick fixes", () => {
     expect(applyEdits(source, edits)).toBe("demo(1, 2) { a, b -> a + b }\n");
   });
 
-  it("preserves sync and async modifiers when moving lambdas outside", () => {
+  it("preserves sync and async modifiers when moving lambdas outside", async () => {
     const cases = [
       {
-        source: "demo(1, sync { it })\n",
+        source: await readParitySource("basic-actions/sync-lambda.input"),
         character: 15,
         expected: "demo(1) sync { it }\n"
       },
       {
-        source: "demo(async { await work() })\n",
+        source: await readParitySource("basic-actions/async-lambda.input"),
         character: 13,
         expected: "demo async { await work() }\n"
       }
@@ -114,8 +115,8 @@ describe("trailing lambda quick fixes", () => {
     }
   });
 
-  it("does not offer the fix when the lambda is already trailing", () => {
-    const source = "demo(1, 2) { a, b -> a + b }\n";
+  it("does not offer the fix when the lambda is already trailing", async () => {
+    const source = await readParitySource("basic-actions/already-trailing.input");
     const session = createAnalysisSession(source);
     const actions = createTrailingLambdaCodeActions({
       uri: URI,
@@ -127,8 +128,8 @@ describe("trailing lambda quick fixes", () => {
     expect(actions).toEqual([]);
   });
 
-  it("does not offer the fix for a non-lambda last argument", () => {
-    const source = "demo(1, 2, 3)\n";
+  it("does not offer the fix for a non-lambda last argument", async () => {
+    const source = await readParitySource("basic-actions/non-lambda.input");
     const session = createAnalysisSession(source);
     const actions = createTrailingLambdaCodeActions({
       uri: URI,

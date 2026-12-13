@@ -1,0 +1,15 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 72,
+      "condition": {
+        "kind": 8,
+        "name": "ready"
+      },
+      "body": {
+        "kind": 69
+      }
+    }
+  ]
+}

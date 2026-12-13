@@ -1,0 +1,39 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 50,
+      "declarationKind": "val",
+      "name": {
+        "kind": 8,
+        "name": "example"
+      },
+      "initializer": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "fn"
+        },
+        "args": [
+          {
+            "kind": 8,
+            "name": "a"
+          },
+          {
+            "kind": 16,
+            "expressions": [
+              {
+                "kind": 8,
+                "name": "b"
+              },
+              {
+                "kind": 8,
+                "name": "c"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

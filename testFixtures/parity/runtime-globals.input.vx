@@ -1,0 +1,5 @@
+const bytes = Uint8Array(7)
+const scores = Map<string, number>([["Ada", 3]])
+const values = Array(1, 2)
+const key = Symbol("key")
+console.log(bytes.length, scores.get("Ada"), values.length, typeof key)

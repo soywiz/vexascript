@@ -1,0 +1,51 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 50,
+        "declarationKind": "const",
+        "name": {
+          "kind": 8,
+          "name": "star"
+        },
+        "initializer": {
+          "kind": 12,
+          "value": "star"
+        }
+      }
+    },
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 67,
+        "name": {
+          "kind": 8,
+          "name": "Message"
+        },
+        "members": [
+          {
+            "kind": 66,
+            "name": {
+              "kind": 8,
+              "name": "Basic"
+            },
+            "initializer": {
+              "kind": 0,
+              "value": 1
+            }
+          },
+          {
+            "kind": 66,
+            "name": {
+              "kind": 8,
+              "name": "Detailed"
+            }
+          }
+        ],
+        "isConst": true
+      }
+    }
+  ]
+}

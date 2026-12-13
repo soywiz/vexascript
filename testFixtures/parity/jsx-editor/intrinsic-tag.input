@@ -1,0 +1,5 @@
+import { render } from "preact"
+
+function App() {
+  return <but^^^ton onClick={event => event.currentTarget}>Add</button>
+}

@@ -1,0 +1,5 @@
+fun greet(name: string): void {
+}
+fun demo() {
+  greet(^^^)
+}

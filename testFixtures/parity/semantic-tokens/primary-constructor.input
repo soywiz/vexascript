@@ -1,0 +1,1 @@
+class User(private val secret: string, public readonly const id: string)

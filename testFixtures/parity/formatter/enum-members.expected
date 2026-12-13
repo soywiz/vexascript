@@ -1,0 +1,3 @@
+enum Direction {
+  Up, Down = 4, Right = "right"
+}

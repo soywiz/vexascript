@@ -1,0 +1,6 @@
+annotation DemoTag(val label: string)
+@DemoTag("ok")
+@DemoTag(1i)
+@DemoTag()
+@DemoTag("a", "b")
+fun demo() {}

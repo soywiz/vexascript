@@ -1,0 +1,1 @@
+{"version":3,"file":"out.js","sources":["input.ts"],"sourcesContent":["const values = [1].map((value) => ({ kind: \"item\", value } as const))"],"names":[],"mappings":"AAAA"}

@@ -1,0 +1,7 @@
+interface Options { it: int }
+declare function transform(fn: (value: int) => int): int
+declare function consume(options: Options): int
+let it = 4i
+let doubled = transform({ it })
+let incremented = transform({ value -> value + 1i })
+let consumed = consume({ it })

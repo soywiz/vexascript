@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\n  \"uri\": \"file://@WORK@/modules/lib/value.vx\",\n  \"range\": {\n    \"start\": {\n      \"line\": 1,\n      \"character\": 6\n    },\n    \"end\": {\n      \"line\": 1,\n      \"character\": 12\n    }\n  }\n}"}]}}

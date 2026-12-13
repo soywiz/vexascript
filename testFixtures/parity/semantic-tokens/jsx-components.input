@@ -1,0 +1,8 @@
+export func View() {
+  return (
+    <Fragment>
+      <Widget />
+      <div />
+    </Fragment>
+  )
+}

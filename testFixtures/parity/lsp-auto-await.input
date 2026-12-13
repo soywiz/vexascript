@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/awaits.vx","languageId":"vexa","version":1,"text":"declare class Fetch { arrayBuffer(): Promise<ArrayBuffer> }\ndeclare fun download(path: string): Promise<Fetch>\nsync fun load(): void {\n  let res = download(\"file.bin\")\n    .arrayBuffer()\n  let pending = go download(\"next\")\n  let same = pending\n  let explicit = await pending\n  console.log(res, same, explicit)\n}\nasync fun collect(values: AsyncIterable<number>): number {\n  var total: number = 0\n  for (val value of values) {\n    total += value\n  }\n  return total\n}\nasync fun unchanged(): void {\n  download(\"untouched\")\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/awaits.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"vexa/autoAwaitDecorations","params":{"textDocument":{"uri":"@ROOT_URI@/awaits.vx"}},"id":3}
+{"jsonrpc":"2.0","method":"vexa/autoAwaitDecorations","params":{"textDocument":{"uri":"@ROOT_URI@/awaits.vx"},"range":{"start":{"line":4,"character":0},"end":{"line":4,"character":0}}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/awaits.vx"}}}
+{"jsonrpc":"2.0","method":"vexa/autoAwaitDecorations","params":{"textDocument":{"uri":"@ROOT_URI@/awaits.vx"}},"id":5}
+{"jsonrpc":"2.0","method":"shutdown","params":null,"id":6}
+{"jsonrpc":"2.0","method":"exit","params":null}

@@ -1,0 +1,4 @@
+const point = 1
+point = 2
+val count = 1
+count += 1

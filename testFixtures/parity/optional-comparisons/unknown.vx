@@ -1,0 +1,19 @@
+enum Kind { Open, Close }
+interface Token {
+  type: Kind
+  value: string
+}
+func compare(token: Token?, expected: Kind?) {
+  if (token?.type === expected) {
+    console.log(token.value)
+  }
+  if (token?.type !== Kind.Close) {
+    console.log(token.value)
+  }
+  if (token?.type == null) {
+    console.log(token.value)
+  }
+  if (token?.type === undefined) {
+    console.log(token.value)
+  }
+}

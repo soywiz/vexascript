@@ -1,0 +1,3 @@
+import { model } from "fixture-namespace"
+val invalid: model.Envelope<string> = ["entry", "invalid"]
+console.log(model != null)

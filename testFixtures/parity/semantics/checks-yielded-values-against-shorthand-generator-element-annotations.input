@@ -1,0 +1,6 @@
+fun * values(): int {
+  yield "test"
+}
+sync fun * asyncValues(): int {
+  yield "test"
+}

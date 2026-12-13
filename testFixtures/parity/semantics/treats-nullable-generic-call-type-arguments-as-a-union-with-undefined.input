@@ -1,0 +1,7 @@
+interface CounterContextValue {
+  count: number
+}
+fun createContext<T>(defaultValue: T): T {
+  return defaultValue
+}
+let context = createContext<CounterContextValue?>(undefined)

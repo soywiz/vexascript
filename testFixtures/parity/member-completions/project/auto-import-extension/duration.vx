@@ -1,0 +1,3 @@
+class TimeSpan(val ms: number)
+export val number.milliseconds => TimeSpan(this)
+export val number.seconds => TimeSpan(this * 1000)

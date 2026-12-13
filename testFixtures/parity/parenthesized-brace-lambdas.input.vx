@@ -1,0 +1,7 @@
+const objectLambda = { { amount, points }: { amount: number, points: number } -> amount + points }
+const arrayLambda = { [left, right]: [number, number] -> left + right }
+const recovered = Promise.reject("failure").catch({ "fallback" })
+const flattened = [1i, 3i].flatMap({ [it, it + 1i] })
+const result = objectLambda({ amount: 1, points: 2 })
+const sum = arrayLambda([3, 4])
+console.log(result, sum, await recovered, flattened.join(","))

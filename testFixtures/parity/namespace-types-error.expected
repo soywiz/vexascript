@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:7:5 - error MYL2002: Type 'boolean' is not assignable to type 'string'
+7 val label: Model.Value<Model.Entry> = false
+      ~~~~~
+@WORK@/invalid.vx:7:39 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'string'
+7 val label: Model.Value<Model.Entry> = false
+                                        ~~~~~
+@WORK@/invalid.vx:8:20 - error MYL2004: Property 'hidden' does not exist on type 'Model'
+8 val hidden = Model.hidden
+                     ~~~~~~
+@WORK@/invalid.vx:9:10 - error MYL2001: Undefined variable 'missing'
+9 export { missing }
+           ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

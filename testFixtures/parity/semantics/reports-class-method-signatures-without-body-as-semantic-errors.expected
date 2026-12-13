@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Class method 'say' must have a body",
+    "line": 1,
+    "column": 2
+  }
+]

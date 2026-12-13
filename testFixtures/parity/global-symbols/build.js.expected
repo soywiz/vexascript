@@ -1,0 +1,3 @@
+const point = new Vector3(1, 2, 3);
+console.log(sum(point), globalThis.Vector3 === Vector3);
+//# sourceMappingURL=out.js.map

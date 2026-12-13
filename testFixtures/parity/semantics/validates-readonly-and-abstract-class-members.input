@@ -1,0 +1,13 @@
+abstract class Base {
+  public readonly id: string
+  abstract run(): void
+  constructor() {
+    this.id = "init"
+  }
+  rename() {
+    this.id = "next"
+  }
+}
+class Bad {
+  abstract missing(): void
+}

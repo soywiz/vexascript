@@ -1,0 +1,6 @@
+fun label(value: int): string {
+  match (value) {
+    1 -> { ret^^^urn "one" }
+    else -> { return "other" }
+  }
+}

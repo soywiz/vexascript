@@ -1,0 +1,128 @@
+package syntax
+
+import "github.com/soywiz/vexascript/internal/lexer"
+
+type Object struct {
+	Base
+	Properties    []Node `json:"properties"`
+	TrailingComma bool   `json:"trailingComma,omitempty"`
+}
+
+type ObjectEntry struct {
+	Base
+	Key       Node `json:"key"`
+	Value     Node `json:"value"`
+	Shorthand bool `json:"shorthand,omitempty"`
+	Computed  bool `json:"computed,omitempty"`
+	Method    bool `json:"method,omitempty"`
+}
+
+type FunctionValue struct {
+	Base
+	Parameters     []*Parameter     `json:"parameters"`
+	Async          bool             `json:"async,omitempty"`
+	Sync           bool             `json:"sync,omitempty"`
+	ReturnType     *Identifier      `json:"returnType,omitempty"`
+	Body           *Block           `json:"body"`
+	Generator      bool             `json:"generator,omitempty"`
+	Name           *Identifier      `json:"name,omitempty"`
+	TypeParameters []*TypeParameter `json:"typeParameters,omitempty"`
+}
+
+type ObjectSpread struct {
+	Base
+	Argument Node `json:"argument"`
+}
+
+func (p *parser) object(start lexer.Position) *Object {
+	properties := make([]Node, 0)
+	trailingComma := false
+	for !p.take("}") {
+		properties = append(properties, p.objectProperty())
+		if !p.take(",") {
+			p.expect("}")
+			break
+		}
+		trailingComma = p.is("}")
+	}
+	return &Object{Base: p.location(ObjectLiteral, start), Properties: properties, TrailingComma: trailingComma}
+}
+
+func (p *parser) objectProperty() Node {
+	propertyStart := p.position()
+	if p.take("...") {
+		argument := p.expression(1)
+		return &ObjectSpread{p.location(ObjectSpreadProperty, propertyStart), argument}
+	}
+	modifier := p.objectMethodModifier()
+	if modifier != "" {
+		p.advance()
+	}
+	computed := p.take("[")
+	var key Node
+	if computed {
+		key = p.expression(1)
+		p.expect("]")
+	} else if p.peek().Kind == lexer.String || p.peek().Kind == lexer.Number {
+		key = p.primary()
+	} else {
+		key = p.identifier()
+	}
+	var typeParameters []*TypeParameter
+	if p.take("<") {
+		typeParameters = p.typeParameters()
+	}
+	if p.is("(") || modifier != "" || typeParameters != nil {
+		parameters := p.parameters()
+		returnType := p.returnAnnotation()
+		body := p.block()
+		var name *Identifier
+		if !computed {
+			name, _ = key.(*Identifier)
+		}
+		function := &FunctionValue{
+			Base: p.location(FunctionExpression, propertyStart), Parameters: parameters, ReturnType: returnType,
+			Body: body, Name: name, TypeParameters: typeParameters, Async: modifier == "async", Sync: modifier == "sync",
+		}
+		return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, function, false, computed, true}
+	}
+	value := key
+	shorthand := false
+	if p.take(":") {
+		value = p.expression(1)
+	} else if _, ok := key.(*Identifier); ok && !computed {
+		shorthand = true
+	} else {
+		p.fail("Expected ':'")
+	}
+	return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, value, shorthand, computed, false}
+}
+
+func (p *parser) objectMethodModifier() string {
+	if p.is("async") || p.is("sync") {
+		next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+		if next.Kind == lexer.Identifier || next.Kind == lexer.String || next.Kind == lexer.Number {
+			return p.value()
+		}
+	}
+	return ""
+}
+
+func (p *parser) functionExpression() *FunctionValue {
+	start := p.position()
+	async := p.take("async")
+	synchronous := p.take("sync")
+	p.expect("function")
+	generator := p.take("*")
+	var name *Identifier
+	if !p.is("(") {
+		name = p.identifier()
+	}
+	parameters := p.parameters()
+	returnType := p.returnAnnotation()
+	body := p.block()
+	return &FunctionValue{
+		Base: p.location(FunctionExpression, start), Name: name, Parameters: parameters, Body: body,
+		ReturnType: returnType, Async: async, Sync: synchronous, Generator: generator,
+	}
+}

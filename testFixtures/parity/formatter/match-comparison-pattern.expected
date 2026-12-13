@@ -1,0 +1,4 @@
+val label = match (value) {
+  >= 10 and < 20 -> "range"
+  else -> "other"
+}

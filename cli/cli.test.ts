@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, readdir, resolve, rm, spawn, tmpdir, vi, writeFile } from "../compiler/test/expect";
-import { createServer as createNetServer } from "node:net";
 import { chmod } from "node:fs/promises";
 import { build as buildWithEsbuild } from "esbuild";
 import { ensureLspTransportArg, runCli } from "./cli";
@@ -78,30 +77,6 @@ async function fetchText(url: string): Promise<string> {
     headers: { Connection: "close" }
   });
   return await response.text();
-}
-
-async function listenNetServer(port: number): Promise<import("node:net").Server> {
-  const server = createNetServer();
-  await new Promise<void>((resolvePromise, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolvePromise();
-    });
-  });
-  return server;
-}
-
-async function closeNetServer(server: import("node:net").Server): Promise<void> {
-  await new Promise<void>((resolvePromise, reject) => {
-    server.close((error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolvePromise();
-    });
-  });
 }
 
 describe("CLI", () => {
@@ -232,19 +207,6 @@ describe("CLI", () => {
     expect((await readFile(jsOutput, "utf8")).length).toBeGreaterThan(0);
     await expect(runCli(["node", "vexa", "build", invalidInput, "--out", join(dir, "invalid.js")]))
       .rejects.toThrow("TypeScript semantic analysis failed");
-  });
-
-  it("build command uses JSX factories from vexascript.json", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-"));
-    const input = join(dir, "input-jsx.vx");
-    const output = join(dir, "output-jsx.js");
-    await writeFile(join(dir, "vexascript.json"), JSON.stringify({ compilerOptions: { jsxFactory: "h", jsxFragmentFactory: "Fragment" } }), "utf8");
-    await writeFile(input, "const view = <><span>hi</span></>", "utf8");
-
-    await runCli(["node", "vexa", "build", input, "--out", output]);
-
-    const outputCode = await readFile(output, "utf8");
-    expect(outputCode).toContain('h(Fragment, null, h("span", null, "hi"))');
   });
 
   it("build command creates an ESM bundle inlining VexaScript, JavaScript, and node_modules dependencies", async () => {
@@ -625,34 +587,6 @@ describe("CLI", () => {
     }
   });
 
-  it("serve command falls back to the next available port when the requested port is already in use", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-serve-port-fallback-"));
-    const entry = join(dir, "main.vx");
-    const html = join(dir, "index.html");
-    await writeFile(entry, 'console.log("hello")\n', "utf8");
-    await writeFile(html, "<!doctype html><html><body><script type=\"module\" src=\"%VEXA_ENTRYPOINT%\"></script></body></html>", "utf8");
-
-    const blocker = await listenNetServer(0);
-    const blockedPort = Number((blocker.address() as { port: number } | null)?.port ?? 0);
-    let session: Awaited<ReturnType<typeof startServeSession>> | null = null;
-    try {
-      session = await startServeSession({
-        rootDir: dir,
-        bundleInput: entry,
-        port: blockedPort
-      });
-      expect(session.port).toBeGreaterThan(blockedPort);
-
-      const htmlText = await fetchText(`http://127.0.0.1:${session.port}`);
-      expect(htmlText).toContain("/__vexa_bundle__.js");
-    } finally {
-      if (session) {
-        await session.close();
-      }
-      await closeNetServer(blocker);
-    }
-  });
-
   it("serve command exposes mapped files and directories from vexascript.json", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vexa-cli-serve-mappings-"));
     const entry = join(dir, "main.vx");
@@ -761,6 +695,25 @@ describe("CLI", () => {
     expect(run.stderr).toBe("");
   });
 
+  it("writes all compiler diagnostics before exiting with piped stderr", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "vexa-cli-diagnostic-stream-"));
+    const entry = join(directory, "main.vx");
+    const diagnosticCount = 4096;
+    try {
+      await writeFile(entry, Array.from({ length: diagnosticCount }, (_, index) => `missingValue${index}\n`).join(""));
+      const run = await runCommandCapture(process.execPath, [
+        "--import", "tsx", "--import", "./scripts/registerTextModuleLoader.cjs", "./cli/cli.ts",
+        "bundle", entry, "--platform", "node",
+      ]);
+      expect(run.code).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr.match(/ - error MYL2001:/g) ?? []).toHaveLength(diagnosticCount);
+      expect(run.stderr.trimEnd().endsWith(`Compilation failed for ${entry}`)).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("built CLI starts without unsettled top-level await warnings", async () => {
     const distPath = join(process.cwd(), "dist");
     await rm(distPath, { recursive: true, force: true });
@@ -844,8 +797,7 @@ describe("CLI", () => {
 
     const run = await runCommandCapture(process.execPath, ["dist/vexa.js", "help", "build"], { cwd: process.cwd() });
     expect(run.code).toBe(0);
-    expect(run.stdout).toContain("Usage: vexa build [options] [input]");
-    expect(run.stdout).not.toContain("--emit <language>");
+    expect(run.stdout).toBe(await readFile(join(process.cwd(), "cli", "command-help", "build.txt"), "utf8"));
     expect(run.stderr).toBe("");
   });
 
@@ -925,68 +877,6 @@ describe("CLI", () => {
     expect(await readFile(input, "utf8")).toBe("let a = 1\na += 2\n");
     expect(logSpy).toHaveBeenCalledTimes(1);
     expect(String(logSpy.mock.calls[0]?.[0] ?? "")).toContain("Formatted:");
-  });
-
-  it("test command discovers and executes .test.vx files with Node's test runner", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-tests-"));
-    const testFile = join(dir, "math.test.vx");
-    await writeFile(testFile, 'test("arithmetic") { assert(1 + 1 == 2) }', "utf8");
-
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await runCli(["node", "vexa", "test", dir]);
-
-    const logs = logSpy.mock.calls.map((call) => String(call[0])).join("\n");
-    expect(logs).toContain("arithmetic");
-    expect(logs).toContain("1 test file passed");
-  });
-
-  it("test command preserves explicit Node test imports", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-tests-"));
-    const nodeTypesDir = join(dir, "node_modules", "@types", "node");
-    await mkdir(nodeTypesDir, { recursive: true });
-    await writeFile(
-      join(nodeTypesDir, "package.json"),
-      JSON.stringify({ name: "@types/node", types: "index.d.ts" }),
-      "utf8"
-    );
-    await writeFile(
-      join(nodeTypesDir, "index.d.ts"),
-      `declare module "node:test" {
-        function test(name?: string, fn?: TestFn): Promise<void>;
-        function test(fn?: TestFn): Promise<void>;
-        namespace test {
-          export { test };
-        }
-        namespace test {
-          type TestFn = (context: TestContext) => void | Promise<void>;
-          interface TestContext {}
-        }
-      }`,
-      "utf8"
-    );
-    const testFile = join(dir, "node-import.test.vx");
-    await writeFile(
-      testFile,
-      'import { test } from "node:test"\n\ntest("explicit import") {\n}',
-      "utf8"
-    );
-
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await runCli(["node", "vexa", "test", testFile]);
-
-    const logs = logSpy.mock.calls.map((call) => String(call[0])).join("\n");
-    expect(logs).toContain("explicit import");
-    expect(logs).toContain("1 test file passed");
-  });
-
-  it("test command fails when an inline assertion fails", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vexa-cli-tests-"));
-    const testFile = join(dir, "failure.test.vx");
-    await writeFile(testFile, 'test("failure", () => { assert(false, "expected true") })', "utf8");
-
-    await expect(runCli(["node", "vexa", "test", testFile])).rejects.toThrow("expected true");
   });
 
   it("adds --stdio when starting language server without transport arg", () => {

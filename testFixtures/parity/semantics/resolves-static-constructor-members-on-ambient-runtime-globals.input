@@ -1,0 +1,7 @@
+fun demo() {
+  console.log(Date.now())
+  console.log(Date.parse("2024-01-01"))
+  let d = new Date()
+  console.log(d.getTime())
+  console.log(new Date(Date.now()).toLocaleTimeString())
+}

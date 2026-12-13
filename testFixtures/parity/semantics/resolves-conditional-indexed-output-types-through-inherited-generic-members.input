@@ -1,0 +1,11 @@
+interface SomeType { _zod: { output: unknown } }
+interface Schema<Output = unknown> extends SomeType {
+  _zod: { output: Output }
+}
+interface StringSchema extends Schema<string> {}
+type output<T> = T extends { _zod: { output: any } }
+  ? T["_zod"]["output"]
+  : unknown
+type StringOutput = output<StringSchema>
+const value: StringOutput = "ready"
+const upper: string = value.toUpperCase()

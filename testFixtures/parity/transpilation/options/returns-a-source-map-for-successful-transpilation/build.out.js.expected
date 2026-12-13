@@ -1,0 +1,3 @@
+let value = 1;
+let doubled = value * 2;
+//# sourceMappingURL=out.js.map

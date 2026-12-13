@@ -1,0 +1,4 @@
+import { makeText } from "text-pkg"
+fun demo() {
+  makeText({ fo^^^ntSize: 24 })
+}

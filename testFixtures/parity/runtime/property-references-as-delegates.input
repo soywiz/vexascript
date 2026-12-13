@@ -1,0 +1,11 @@
+class View(var x: number)
+let view = View(1)
+let property = view::x
+console.log(property.name)
+console.log(property.value)
+property.value = 3
+console.log(view.x)
+var delegated by property
+delegated += 4
+console.log(property.value)
+console.log(view.x)

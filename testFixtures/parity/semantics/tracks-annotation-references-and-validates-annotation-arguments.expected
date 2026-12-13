@@ -1,0 +1,27 @@
+[
+  {
+    "message": "Argument 1 of type 'int' is not assignable to parameter 'label' of type 'string'",
+    "line": 2,
+    "column": 9
+  },
+  {
+    "message": "Nested type mismatch: expression '1i' is 'int' but expected 'string'",
+    "line": 2,
+    "column": 9
+  },
+  {
+    "message": "Expected at least 1 argument(s), but got 0",
+    "line": 3,
+    "column": 1
+  },
+  {
+    "message": "Expected at most 1 argument(s), but got 2",
+    "line": 4,
+    "column": 1
+  },
+  {
+    "message": "Unexpected argument 2; annotation expects at most 1 argument(s)",
+    "line": 4,
+    "column": 14
+  }
+]

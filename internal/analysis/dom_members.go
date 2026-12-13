@@ -1,0 +1,153 @@
+package analysis
+
+import (
+	"strings"
+	"sync"
+
+	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/lexer"
+	"github.com/soywiz/vexascript/internal/syntax"
+)
+
+var domBindings = sync.OnceValue(func() map[string]*Binding {
+	bindings := make(map[string]*Binding)
+	name, instance, callable := "", "", false
+	for line := range strings.SplitSeq(vexascript.DOMDeclarations, "\n") {
+		if name != "" {
+			member := strings.TrimSpace(line)
+			if strings.HasPrefix(line, "}") {
+				if instance != "" && !callable {
+					bindings[name] = &Binding{Type: instance, Kind: "class"}
+				}
+				name, instance, callable = "", "", false
+			} else if strings.HasPrefix(member, "(") || strings.HasPrefix(member, "<") {
+				callable = true
+			} else if instance == "" && (strings.HasPrefix(member, "new(") || strings.HasPrefix(member, "new ")) {
+				if _, result, found := strings.Cut(member, "):"); found {
+					instance = declarationWord(strings.TrimSpace(result))
+				}
+			}
+			continue
+		}
+		declaration, variable := strings.CutPrefix(line, "declare var ")
+		if !variable {
+			if strings.HasPrefix(line, "declare function ") {
+				program := syntax.ParseDeclarations(line)
+				if program != nil && len(program.Body) == 1 {
+					if function, ok := program.Body[0].(*syntax.Function); ok && function.ReturnType != nil {
+						bindings[function.Name.Name] = &Binding{Type: function.ReturnType.Name, Kind: "function", Declaration: function}
+					}
+				}
+			}
+			continue
+		}
+		binding, annotation, typed := strings.Cut(declaration, ":")
+		annotation = strings.TrimSuffix(strings.TrimSpace(annotation), ";")
+		if !typed || !typeIdentifier(binding) {
+			continue
+		}
+		if annotation == "{" {
+			name = binding
+		} else if typeIdentifier(annotation) {
+			bindings[binding] = &Binding{Type: annotation, runtimeType: annotation, Kind: "var"}
+		}
+	}
+	return bindings
+})
+
+func (r *Result) domInterfaceMember(receiver syntax.Node, property string, caller *scope) (typeMember, bool) {
+	if !r.domLibrary {
+		return typeMember{}, false
+	}
+	name, arguments := typeReference(assertedNonNullType(r.receiverTypeWithArguments(receiver)))
+	if !domTypeNames()[name] {
+		return typeMember{}, false
+	}
+	var result typeMember
+	walkRuntimeMembers(name, arguments, func(node syntax.Node, replacements map[string]string) bool {
+		switch declaration := node.(type) {
+		case *syntax.InterfaceProperty:
+			if declaration.Name.Name != property {
+				return true
+			}
+			name := substituteTypeNames(declaration.TypeAnnotation.Name, replacements)
+			if declaration.Optional {
+				name = joinedTypeUnion([]string{name, "undefined"})
+			}
+			result = typeMember{name: name, scope: caller}
+			return false
+		case *syntax.InterfaceMethod:
+			if declaration.Name.Name != property || declaration.ReturnType == nil {
+				return true
+			}
+			origin := caller.child()
+			if len(replacements) > 0 {
+				origin.arguments = make(map[string]typeMember, len(replacements))
+				for name, value := range replacements {
+					origin.arguments[name] = typeMember{name: value, scope: caller}
+				}
+			}
+			if result.method == nil {
+				result = typeMember{name: "function", scope: origin, method: declaration}
+			}
+			for _, parameter := range declaration.TypeParameters {
+				if parameter.DefaultType == nil {
+					return true
+				}
+			}
+			result = typeMember{name: "function", scope: origin, method: declaration}
+			return false
+		}
+		return true
+	})
+	return result, result.scope != nil
+}
+
+// domIndexedReturn resolves DOM overloads whose return type is indexed by a
+// literal tag name. Both the key constraint and result come from the declarations.
+func (r *Result) domIndexedReturn(call *syntax.Call) string {
+	if !r.domLibrary || len(call.Args) == 0 {
+		return ""
+	}
+	member, ok := call.Callee.(*syntax.Member)
+	if !ok || member.Computed {
+		return ""
+	}
+	property, ok := member.Property.(*syntax.Identifier)
+	if !ok {
+		return ""
+	}
+	receiver, args := typeReference(assertedNonNullType(r.receiverTypeWithArguments(member.Object)))
+	if !domTypeNames()[receiver] {
+		return ""
+	}
+	literal, ok := call.Args[0].(*syntax.Literal)
+	if !ok {
+		return ""
+	}
+	tag, ok := literal.Value.(lexer.Text)
+	if !ok {
+		return ""
+	}
+	result := ""
+	walkRuntimeMembers(receiver, args, func(node syntax.Node, _ map[string]string) bool {
+		method, ok := node.(*syntax.InterfaceMethod)
+		if !ok || method.Name.Name != property.Name || method.ReturnType == nil || len(method.TypeParameters) == 0 {
+			return true
+		}
+		indexed, indexes := indexedType(method.ReturnType.Name)
+		if len(indexes) != 1 || indexes[0] != method.TypeParameters[0].Name.Name {
+			return true
+		}
+		for _, declaration := range runtimeInterfaceDeclarations(indexed) {
+			for _, node := range declaration.Members {
+				if field, ok := node.(*syntax.InterfaceProperty); ok && propertyKey(field.Name.Name) == tag.String() {
+					result = field.TypeAnnotation.Name
+					return false
+				}
+			}
+		}
+		return true
+	})
+	return result
+}

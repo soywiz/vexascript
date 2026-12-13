@@ -1,0 +1,1 @@
+Syntax output expects exactly one target. Supported targets: monaco, monaco-language, monaco-configuration, vscode-grammar, vscode-configuration, codemirror-legacy, textmate

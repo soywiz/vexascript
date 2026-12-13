@@ -1,0 +1,8 @@
+function identity(value) {
+return value;
+}
+const count = 2;
+const get = async () => identity({value: {value: count}});
+const result = await get();
+console.log(result.value.value);
+//# sourceMappingURL=types.js.map

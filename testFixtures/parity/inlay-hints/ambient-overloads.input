@@ -1,0 +1,5 @@
+import { readFile } from "fs/promises"
+sync fun main() {
+  val bytes = readFile("hello")
+  val hex = readFile("hello", "hex")
+}

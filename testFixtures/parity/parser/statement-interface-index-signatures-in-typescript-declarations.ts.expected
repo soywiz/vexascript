@@ -1,0 +1,36 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "ParsedArgs"
+      },
+      "members": [
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "[string]"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "any"
+          }
+        },
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "_"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string[]"
+          }
+        }
+      ]
+    }
+  ]
+}

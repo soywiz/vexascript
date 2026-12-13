@@ -1,0 +1,5 @@
+class Base<T> {
+  value: T
+}
+class Child extends Base<int> {
+}

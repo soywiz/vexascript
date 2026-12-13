@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Class 'Reader' incorrectly implements interface 'Readable'. Property 'value' is missing",
+    "line": 3,
+    "column": 6
+  }
+]

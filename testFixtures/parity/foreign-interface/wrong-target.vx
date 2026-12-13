@@ -1,0 +1,2 @@
+@FFILibrary("libnative.so")
+declare fun native()

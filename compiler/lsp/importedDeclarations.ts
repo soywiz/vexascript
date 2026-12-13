@@ -4,7 +4,7 @@ import type { FunctionParameter, InterfaceMember, Program, Statement, TypeParame
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { getProjectSessionForFilePath, type ProjectContext } from "./projectAnalysis";
 import { uriToFilePath } from "./importFixes";
-import { nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/moduleResolution";
+import { isNodeBuiltin, nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/moduleResolution";
 import { extname } from "compiler/utils/path";
 import { pathToFileURL } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
@@ -67,6 +67,7 @@ import {
 import {
   collectInvalidImportedBindings,
   getImportedSymbolResolution,
+  inlineTypeImports,
   type ImportedSymbolDeclarationOrigin,
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
@@ -702,17 +703,16 @@ function resolveNodeModuleNamedImportType(
         resolutionCache.namedImportTypes.set(importedName, resolved);
         return resolved;
       }
-      if (declaration instanceof InterfaceStatement) {
-        const resolved = namedType(importedName);
+      if (declaration instanceof InterfaceStatement || declaration instanceof TypeAliasStatement) {
+        // The merged namespace provides the value of a type-only declaration.
+        const namespace = declarationIndex.declarationsByName.get(candidateName)
+          ?.map((statement) => unwrapExportedDeclaration(statement) ?? statement)
+          .find((statement): statement is NamespaceStatement => statement instanceof NamespaceStatement);
+        const resolved = namespace ? nodeModuleNamespaceStatementType(namespace) : namedType(importedName);
         resolutionCache.namedImportTypes.set(importedName, resolved);
         return resolved;
       }
       if (declaration instanceof EnumStatement) {
-        const resolved = namedType(importedName);
-        resolutionCache.namedImportTypes.set(importedName, resolved);
-        return resolved;
-      }
-      if (declaration instanceof TypeAliasStatement) {
         const resolved = namedType(importedName);
         resolutionCache.namedImportTypes.set(importedName, resolved);
         return resolved;
@@ -3212,7 +3212,7 @@ function markInvalidImportedBinding(
   localName: string
 ): void {
   const resolution = getImportedSymbolResolution(importedSymbols, localName);
-  if (resolution.type || resolution.displayType || resolution.declarationOrigin) {
+  if (resolution.type || resolution.typeAlias || resolution.displayType || resolution.declarationOrigin) {
     return;
   }
   resolution.invalid = true;
@@ -3495,7 +3495,7 @@ async function collectAllImportedDeclarationsUncached(
   const resolvingFilePaths = new Set(context.resolvingFilePaths ?? []);
   resolvingFilePaths.add(currentFilePath);
 
-  for (const statement of ast.body) {
+  for (const statement of [...ast.body, ...inlineTypeImports(ast)]) {
     if (!(statement instanceof ImportStatement)) {
       continue;
     }
@@ -3664,7 +3664,29 @@ async function collectAllImportedDeclarationsUncached(
             : null;
           const namespaceImportType = importStatement.namespaceImport
             ? (() => {
-              const namespaceExportProperties = collectNodeModuleNamespaceExportedProperties(nodeModuleTypings.declarations);
+              const namespaceExportProperties = {
+                ...collectNodeModuleNamespaceExportedProperties(nodeModuleTypings.declarations)
+              };
+              // An export list can forward a local namespace import without
+              // providing a direct value declaration in the package barrel.
+              for (const entry of nodeModuleTypings.declarationEntries) {
+                const statement = entry.statement;
+                if (!(statement instanceof ExportStatement) || statement.from || statement.declaration ||
+                    (entry.typingsPath !== nodeModuleTypings.typingsPath &&
+                      !entry.reexportedFrom?.includes(nodeModuleTypings.typingsPath))) {
+                  continue;
+                }
+                for (const specifier of statement.specifiers ?? []) {
+                  const name = specifier.exported.name;
+                  if (Object.prototype.hasOwnProperty.call(namespaceExportProperties, name)) {
+                    continue;
+                  }
+                  const type = resolveNodeModuleNamedImportType(declarationsForExport(name), name);
+                  if (type) {
+                    namespaceExportProperties[name] = type;
+                  }
+                }
+              }
               return Object.keys(namespaceExportProperties).length > 0
                 ? objectTypeWithProperties(namespaceExportProperties)
                 : null;
@@ -3766,6 +3788,12 @@ async function collectAllImportedDeclarationsUncached(
         // from @types/node via tsconfig compilerOptions.types).
         const importPath = importStatement.from.value;
         const ambientDecls = ambientModuleDeclarationCandidates(importPath, context.ambientModuleDeclarations);
+        if (!ambientDecls && isNodeBuiltin(importPath)) {
+          for (const binding of importStatementBindings(importStatement)) {
+            setImportedSymbolType(importedSymbols, binding.localName, builtinType("any"));
+          }
+          continue;
+        }
         if (ambientDecls) {
           for (const targetStatement of ambientDecls) {
             if (!seen.has(targetStatement as ImportableDeclaration)) {
@@ -3952,6 +3980,12 @@ async function collectAllImportedDeclarationsUncached(
           )
           : undefined;
         const importedType = targetAnalysis.getTopLevelSymbolType(specifier.imported.name) ?? extensionType;
+        const typeAlias = targetAnalysis.getTopLevelTypeAlias(specifier.imported.name);
+        if (typeAlias) {
+          const resolution = getImportedSymbolResolution(importedSymbols, localName);
+          resolution.typeAlias = typeAlias;
+          delete resolution.invalid;
+        }
         if (importedType) {
           setImportedSymbolType(importedSymbols, localName, importedType);
           if (declaration) {

@@ -1,0 +1,1 @@
+type SchemaFactory = typeof import("shape-kit").def^^^ault

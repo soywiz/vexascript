@@ -1,0 +1,7 @@
+@WORK@/negative.vx:4:14 - error MYL2008: Argument 2 of type 'Set<int>' is not assignable to parameter 'tags' of type 'Set<string>'
+4 show(values, tags)
+               ~~~~
+@WORK@/negative.vx:5:6 - error MYL2000: Expected at most 0 type argument(s), but got 2
+5 show(Map<string, int>(), new Set())
+       ~~~
+Compilation failed for @WORK@/negative.vx

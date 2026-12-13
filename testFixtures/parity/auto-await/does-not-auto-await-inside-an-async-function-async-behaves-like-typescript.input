@@ -1,0 +1,5 @@
+async fun fetchValue(): Promise<int> { return 1 }
+async fun main(): Promise<void> {
+  let x = fetchValue()
+  fetchValue()
+}

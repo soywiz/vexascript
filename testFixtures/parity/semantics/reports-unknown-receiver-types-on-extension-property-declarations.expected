@@ -1,0 +1,17 @@
+[
+  {
+    "message": "Unknown type 'View2'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter",
+    "line": 1,
+    "column": 4
+  },
+  {
+    "message": "Undefined variable 'x'",
+    "line": 2,
+    "column": 14
+  },
+  {
+    "message": "Undefined variable 'y'",
+    "line": 2,
+    "column": 17
+  }
+]

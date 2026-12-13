@@ -1,0 +1,4 @@
+class Box(val n: int) {
+  operator<(other: Box): boolean => n < other.n
+}
+val r = Box(1) < Box(2)

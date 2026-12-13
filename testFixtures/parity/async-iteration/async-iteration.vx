@@ -1,0 +1,12 @@
+async fun* values(): AsyncGenerator<number> {
+  yield 3
+  yield 4
+}
+async fun total(): number {
+  var sum: number = 0
+  for (val value of values()) {
+    sum += value
+  }
+  return sum
+}
+console.log(await total())

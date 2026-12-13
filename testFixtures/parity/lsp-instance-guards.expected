@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter value: Dog\n```"},"range":{"end":{"character":40,"line":6},"start":{"character":35,"line":6}}}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter value: Cat\n```"},"range":{"end":{"character":32,"line":7},"start":{"character":27,"line":7}}}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter value: Dog\n```"},"range":{"end":{"character":14,"line":9},"start":{"character":9,"line":9}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter value: Cat\n```"},"range":{"end":{"character":14,"line":15},"start":{"character":9,"line":15}}}}
+{"id":6,"result":null}

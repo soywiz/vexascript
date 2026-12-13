@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Second element of property delegate tuple must be a setter function, got 'number'",
+    "line": 1,
+    "column": 9
+  }
+]

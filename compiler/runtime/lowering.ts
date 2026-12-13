@@ -623,7 +623,8 @@ function lowerControlExpression(
                 ), member),
                 args,
                 call.typeArguments,
-                call.optional
+                call.optional,
+                call.templateParts
               ), call),
               continuation
             );
@@ -637,7 +638,7 @@ function lowerControlExpression(
       return lowerExpressionSequence(
         [call.callee, ...call.args],
         state,
-        ([callee, ...args]) => copyNodeBounds(new CallExpression(callee!, args, call.typeArguments, call.optional), call),
+        ([callee, ...args]) => copyNodeBounds(new CallExpression(callee!, args, call.typeArguments, call.optional, call.templateParts), call),
         continuation
       );
     }

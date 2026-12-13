@@ -1,0 +1,4 @@
+@WORK@/satisfies-error.input.vx:2:28 - error MYL2000: Type 'string' does not satisfy target type 'number'
+2     return value satisfies number;
+                             ~~~~~~
+Compilation failed for @WORK@/satisfies-error.input.vx

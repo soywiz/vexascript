@@ -1,0 +1,4 @@
+@WORK@/predicate-member-invalid.vx:5:22 - error MYL2004: Property 'amount' does not exist on type 'Label'
+5   return selected[0].amount
+                       ~~~~~~
+Compilation failed for @WORK@/predicate-member-invalid.vx

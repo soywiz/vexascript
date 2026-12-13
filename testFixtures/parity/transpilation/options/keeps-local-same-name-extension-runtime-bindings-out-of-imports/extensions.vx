@@ -1,0 +1,2 @@
+export class Element(val tagName: string)
+export fun Element.addTo(other: Element): void {}

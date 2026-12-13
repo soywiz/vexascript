@@ -1,0 +1,4 @@
+fun makePlatform(material: "grass" | "snow" = "grass"): void {}
+fun build(material: "grass" | "ice"): void {
+  makePlatform(material === "ice" ? "snow" : "grass")
+}

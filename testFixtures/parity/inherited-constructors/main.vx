@@ -1,0 +1,4 @@
+import { Child } from "./models"
+
+val child = new Child("label")
+console.log(child.label)

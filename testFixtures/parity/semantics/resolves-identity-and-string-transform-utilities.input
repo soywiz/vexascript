@@ -1,0 +1,14 @@
+type Literal = "hello world"
+type Alias = NoInfer<Literal>
+type Context = ThisType<{ name: string }>
+type Loud = Uppercase<Literal>
+type Quiet = Lowercase<"HELLO WORLD">
+type Title = Capitalize<"hello">
+type Camel = Uncapitalize<"Hello">
+
+let alias: Alias = "hello world"
+let context: Context = { name: "Ada" }
+let loud: Loud = "HELLO WORLD"
+let quiet: Quiet = "hello world"
+let title: Title = "Hello"
+let camel: Camel = "hello"

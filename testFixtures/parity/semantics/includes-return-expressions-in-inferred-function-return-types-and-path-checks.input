@@ -1,0 +1,8 @@
+fun mixed(flag: boolean) {
+  flag || return "early"
+  return 1
+}
+val numeric: int = mixed(false)
+fun incomplete(flag: boolean): int {
+  flag || return 1
+}

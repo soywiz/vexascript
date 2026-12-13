@@ -1,0 +1,8 @@
+class Rect {
+  width: number
+  height: number
+  area: number => this.width * this.height
+}
+let rect: Rect
+const ok: number = rect.area
+const fail: string = rect.area

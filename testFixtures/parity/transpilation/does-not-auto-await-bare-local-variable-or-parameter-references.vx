@@ -1,0 +1,6 @@
+async fun demo2(): Promise<number> { return 10 }
+sync fun demo(): void {
+  let stored = go demo2()
+  let alias = stored
+  let inline = demo2()
+}

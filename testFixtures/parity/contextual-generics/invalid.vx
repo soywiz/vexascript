@@ -1,0 +1,6 @@
+interface Box { value: string }
+fun make<T>(): T {}
+fun empty<T>(): T[] {}
+val badDirect: string = make<number>()
+val badArray: int[] = empty<string>()
+val badBox: Box = { value: make<number>() }

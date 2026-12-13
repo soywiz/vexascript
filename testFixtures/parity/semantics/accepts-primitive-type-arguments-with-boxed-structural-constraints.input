@@ -1,0 +1,2 @@
+declare function band<Domain extends { toString(): string }>(): Domain
+const value: string = band<string>()

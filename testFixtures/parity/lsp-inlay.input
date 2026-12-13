@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"processId":null,"rootUri":null,"capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":12,"character":0}}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx","languageId":"vexa","version":1,"text":"fun getValue() {\n  return 2i\n}\nfun add(left: int, right = 1i): int {\n  return left + right\n}\nclass Counter(val number: int)\nconst result = add(2i, 3i)\nconst named = add(2i, right: 3i)\nconst counter = new Counter(4i)\nconsole.log(result, named, counter.number)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":12,"character":0}}}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/inlay.vx"},"range":{"start":{"line":8,"character":0},"end":{"line":9,"character":0}}}}
+{"jsonrpc":"2.0","method":"shutdown","id":6}
+{"jsonrpc":"2.0","method":"exit"}

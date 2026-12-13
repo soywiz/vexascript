@@ -15,6 +15,16 @@ const total = `${x + y}`
 
 In VexaScript, `$x` is equivalent to `${x}`. Use braces for member access, calls, operators, and other compound expressions. Escape the dollar sign as `\$` when it should remain literal. TypeScript mode deliberately keeps the TypeScript rule and requires `${x}`; `$x` remains literal text in `.ts` and `.tsx` files.
 
+In TypeScript mode, a tag before the opening backtick receives the template
+strings and interpolated values. The JavaScript emitter preserves the raw
+segments, so tags such as `String.raw` receive the original escapes. In
+VexaScript, a backtick template after a callable uses string-argument shorthand.
+
+```ts
+const property = "title"
+const pattern = String.raw`\b${property}\b`
+```
+
 ## Variables
 
 ### Declaration keywords
@@ -782,6 +792,8 @@ play(0.5)
 
 VexaScript parser supports TypeScript-style function expressions and arrow functions in expression position. An arrow used as a class field initializer captures the instance `this` lexically, matching JavaScript and TypeScript class-field semantics.
 
+TypeScript source files can capture a binding declared later in an enclosing function. Initialize the binding before calling code that reads it. In VexaScript source files, declare local variables before any closure that captures them.
+
 Examples:
 
 ```vexa
@@ -957,6 +969,8 @@ console.log(config.title)
 console.log(readme.trim())
 ```
 
+A local TypeScript module can export a value and a type alias under the same name. A named import, including one with an `as` rename, preserves both declarations. Value expressions use the runtime value and annotations use the alias, whose target is resolved in the declaring module. For example, a constant object can expose named numeric options as properties and an alias can derive their literal union with `(typeof Options)[keyof typeof Options]`.
+
 Extension operator overloads declared in another file (for example `fun Point.operator+`) can be imported by their `operator` name so the operator resolves across files:
 
 ```vexa
@@ -1100,7 +1114,7 @@ class Box<T extends Entity> extends Base<T> {
 
 Class bodies support TypeScript-style property accessors. Getter accessors must not declare parameters, and setter accessors must declare exactly one parameter. Accessor type annotations participate in member type analysis as property types. When a getter and setter intentionally use different types, reading the property uses the getter return type while direct assignment is checked against the setter parameter type. This also applies to imported TypeScript declarations such as a readable `ObservablePoint` whose setter accepts the wider `PointData` shape. Getters also support a shorthand form that omits `get` and the empty parameter list when the body is a single returned expression.
 
-VexaScript also supports a compound accessor block where the property name is written once and `get`/`set` sub-blocks are nested inside `{ }`. The setter parameter defaults to the implicit name `newValue` typed to the declared property type; it can be overridden by writing `set(name)` or `set(name: Type)`. Either `get`/`set` order is accepted.
+VexaScript also supports a compound accessor block where the property name is written once and `get`/`set` sub-blocks are nested inside `{ }`. The setter parameter defaults to the implicit name `newValue` typed to the declared property type; it can be overridden by writing `set(name)` or `set(name: Type)`. Either `get`/`set` order is accepted. A block must declare at least one accessor. A getter may use `get => expression`, with a line break before a following setter.
 
 Example:
 
@@ -1484,7 +1498,7 @@ Supported type annotation forms in declarations/members:
 - generic type references (`Map<K, V>`)
 - array suffixes (`K[]`, `Map<K, V>[]`, `[int, number, Animation][]`)
 - readonly container shorthand (`readonly string[]`, `readonly [string, int]`)
-- optional type suffixes (`User?`, `(() => void)?`), equivalent to `User | undefined`; the suffix may appear before an array suffix (`T?[]`) to describe an array of optional elements or inside a generic argument (`Context<User?>`, `createContext<User?>(undefined)`)
+- optional type suffixes (`User?`, `(User)?`, `(() => void)?`), equivalent to `User | undefined` for `User`; the suffix may appear before an array suffix (`T?[]`) to describe an array of optional elements or inside a generic argument (`Context<User?>`, `createContext<User?>(undefined)`)
 - union types (`string | number`)
 - intersection types (`Named & Serializable`)
 - function types (`(value: int) => string`, constructor signatures like `new (value: int) => Box`, and optional/rest parameters)
@@ -1690,6 +1704,10 @@ if (value is /^ready-[0-9]+$/i) {
 
 ### Type assertions
 
+Assertions in a loop retain the declaration scope of the iterator's inferred element type. For example, a union element from an imported collection can be asserted to one of its alternatives without importing the union's name. An instance matches an anonymous object annotation through its public instance properties, including properties inherited from a generic base class.
+
+A callback annotation such as `() => string | null | undefined` permits `null` and `undefined` as return values. The union is the result of the callable.
+
 VexaScript supports TypeScript-style `value as TypeName` assertions in expressions. Assertions are erased during JavaScript emission and the semantic checker treats the expression as the asserted target type. The checker reports an unsafe assertion when neither the source type nor target type is assignable to the other.
 
 ```vexa
@@ -1891,6 +1909,8 @@ let point = Point(1, 2)
 let scores = Map<string, number>([["Ada", 3]])
 ```
 
+Generic constructors infer type arguments from supplied values, including the concrete element types of array literal arguments. An explicit surrounding instance annotation can supply the constructor's type arguments and is used when checking the argument expressions.
+
 TypeScript-style `new` expressions are also supported, including constructor arguments, generic type arguments, and member-based constructor targets:
 
 ```vexa
@@ -1908,6 +1928,13 @@ Within `if`, `else`, and ordered `match` branches, stable identifier and
 member-expression types are narrowed by `is`, `instanceof`, and
 range-membership (`in`) checks. The false branch excludes definitely matched
 members from union types, and negated checks reverse the branch narrowing.
+
+Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
+`"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
+These comparisons preserve narrower numeric types such as `int` and work
+inside short-circuit conditions. In `!token || token.kind !== Kind.Number`,
+the right-hand comparison uses the non-nullish `token` type established by
+the left-hand guard.
 
 The basic nominal form of `is` remains a shorter spelling of `instanceof`:
 `value is Cat` emits a JavaScript `instanceof` check. `is` additionally accepts matcher patterns without

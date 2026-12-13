@@ -1,0 +1,9 @@
+class Counter(var total: int) {
+  var label?: string = undefined
+}
+var selected: -1 | 1 = 1
+selected = true ? -1 : 1
+val counter = Counter(2i)
+counter.total = 5i
+counter.label = "ready"
+console.log(counter.total, counter.label, selected)

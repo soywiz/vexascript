@@ -1,0 +1,41 @@
+class Token(val kind: number, val value: string)
+
+class Parser {
+  fun fail(): never {
+    throw Error("missing")
+  }
+
+  fun read(token: Token | undefined): string {
+    if (token?.kind !== 1 || token.value == "") this.fail()
+    return token.value
+  }
+
+  fun abort(): string {
+    this.fail()
+  }
+}
+
+console.log(Parser().read(Token(1, "ok")))
+
+fun missing(): never {
+  throw Error("missing")
+}
+
+fun validText(value: string | undefined): string {
+  value ?? missing()
+  return value
+}
+
+fun readSwitch(n: number, branch: number): string {
+  switch (n) {
+    case 1:
+      switch (branch) {
+        case 0: missing()
+        default: return "nested"
+      }
+    default: return "outer"
+  }
+}
+
+console.log(validText("present"))
+console.log(readSwitch(1, 1))

@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'Person' has no property 'missing'",
+    "line": 1,
+    "column": 11
+  }
+]

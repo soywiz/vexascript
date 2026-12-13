@@ -1,0 +1,5 @@
+import { Application } from "pixi-like"
+
+val app = new Application()
+app.canvas.setAttribute("aria-label", "game")
+app.canvas.style.width = "480px"

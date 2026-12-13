@@ -1,0 +1,5 @@
+[
+  {"type":2,"value":"hello\n\r\t...world","index":0,"range":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":21,"line":0,"column":21}},"stringQuote":"double"},
+  {"type":2,"value":"hi there","index":1,"range":{"start":{"offset":22,"line":0,"column":22},"end":{"offset":37,"line":0,"column":37}},"stringQuote":"double"},
+  {"type":7,"value":"<eof>","index":2,"range":{"start":{"offset":37,"line":0,"column":37},"end":{"offset":37,"line":0,"column":37}}}
+]

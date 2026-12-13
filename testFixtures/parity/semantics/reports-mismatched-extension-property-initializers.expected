@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type 'number' is not assignable to type 'Duration'",
+    "line": 1,
+    "column": 11
+  }
+]

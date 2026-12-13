@@ -1,5 +1,5 @@
 import { describe, expect, it, join, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
-import dedent from "compiler/utils/dedent";
+import { readParitySource } from "../test/parityProtocol";
 import { SymbolKind } from "vscode-languageserver/node.js";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
@@ -7,21 +7,7 @@ import { createDocumentSymbols, createWorkspaceSymbols } from "./symbols";
 
 describe("lsp symbols", () => {
   it("builds hierarchical document symbols", async () => {
-    const source = dedent`
-      class Point(val x: int, val y: int) {
-        move(dx: int, dy: int) {
-          return dx + dy
-        }
-        get label(): string {
-          return "point"
-        }
-      }
-      interface Drawable {}
-      type PointTuple = string
-      fun demo() {}
-      let a = 1
-      let b = 2, c = 3
-      `;
+    const source = await readParitySource("document-and-workspace-symbols/hierarchy.vx");
     const ast = parseFile(tokenizeReader(source));
 
     const symbols = createDocumentSymbols(ast);
@@ -36,11 +22,7 @@ describe("lsp symbols", () => {
 
 
   it("builds document symbols for exported declarations", async () => {
-    const ast = parseFile(tokenizeReader(dedent`
-      export class Point { move() {} }
-      export fun demo() {}
-      export const value = 1
-      `
+    const ast = parseFile(tokenizeReader(await readParitySource("document-and-workspace-symbols/exports.vx")
     ));
 
     const symbols = createDocumentSymbols(ast);
@@ -48,16 +30,8 @@ describe("lsp symbols", () => {
     expect(symbols[0]?.children?.map((child) => child.name)).toEqual(["move"]);
   });
 
-  it("ensures selectionRange is contained in range for compound accessor members", () => {
-    const source = dedent`
-      class Demo {
-        private var _x = 0
-        var x: int {
-          set { _x = newValue }
-          get { return _x }
-        }
-      }
-      `;
+  it("ensures selectionRange is contained in range for compound accessor members", async () => {
+    const source = await readParitySource("document-and-workspace-symbols/accessors.vx");
     const ast = parseFile(tokenizeReader(source));
     const symbols = createDocumentSymbols(ast);
     const classSymbol = symbols[0];
@@ -78,10 +52,10 @@ describe("lsp symbols", () => {
 
     await writeFile(
       worldFile,
-      "class MyPoint\ninterface PointLike {}\ntype PointName = string\nfun buildPoint() {}\n",
+      await readParitySource("document-and-workspace-symbols/workspace/world.vx"),
       "utf8"
     );
-    await writeFile(helloFile, "let value = 1\n", "utf8");
+    await writeFile(helloFile, await readParitySource("document-and-workspace-symbols/workspace/hello.vx"), "utf8");
 
     const symbols = await createWorkspaceSymbols({
       sourceRoots: [root],

@@ -1,0 +1,7 @@
+annotation Description(val description: string)
+annotation Range(val min: number, val max: number)
+class Test {
+  @Description("Multiplier applied by the script.")
+  @Range(0.1, 10.0)
+  var scale: number
+}

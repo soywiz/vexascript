@@ -1,0 +1,9 @@
+class Counter(val value: int) {
+  increment(amount: int): int { return value + amount }
+}
+fun Counter.doubled(): int { return value + value }
+val Counter.next => increment(1i)
+let counter = new Counter(5i)
+console.log(counter.increment(2i))
+console.log(counter.doubled())
+console.log(counter.next)

@@ -1,0 +1,16 @@
+@WORK@/negative.vx:2:23 - error MYL2000: Enum member 'Up' initializer must be assignable to int or string
+2 enum Direction { Up = true }
+                        ~~~~
+@WORK@/negative.vx:3:25 - error MYL2004: Property 'Missing' does not exist on type 'Direction'
+3 val missing = Direction.Missing
+                          ~~~~~~~
+@WORK@/negative.vx:4:22 - error MYL2004: Property 'Missing' does not exist on type 'Color'
+4 val imported = Color.Missing
+                       ~~~~~~~
+@WORK@/negative.vx:5:30 - error MYL2000: Enum member 'Waiting' must have an initializer because the previous member is not a numeric constant
+5 enum Text { Ready = "ready", Waiting }
+                               ~~~~~~~
+@WORK@/negative.vx:7:20 - error MYL2004: Property 'Ready' does not exist on type 'Text'
+7 val nested = ready.Ready
+                     ~~~~~
+Compilation failed for @WORK@/negative.vx

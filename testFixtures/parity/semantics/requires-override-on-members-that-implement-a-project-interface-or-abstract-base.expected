@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Member 'lol2' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 7,
+    "column": 6
+  },
+  {
+    "message": "Member 'demo' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 9,
+    "column": 6
+  }
+]

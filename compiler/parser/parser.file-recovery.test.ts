@@ -1,3 +1,4 @@
+import { readParitySource } from "../test/parityProtocol";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it } from "../test/expect";
 import dedent from "compiler/utils/dedent";
@@ -988,11 +989,9 @@ describe("JavaScript implementation annotations", () => {
 });
 
 describe("foreign library annotations", () => {
-    it("parses platform library names on ambient classes", () => {
-        const program = parseFile(tokenizeReader([
-            '@FFILibrary("native.dll", "libnative.so", "Native.framework/Native")',
-            'declare class Native { static add(left: int, right: int): int }'
-        ].join("\n")));
+    it("parses platform library names on ambient classes", async () => {
+        const source = await readParitySource("foreign-interface/platform-paths.vx");
+        const program = parseFile(tokenizeReader(source));
 
         expect(program.body[0]).toMatchObject({
             kind: NodeKind.ClassStatement,
@@ -1009,18 +1008,14 @@ describe("foreign library annotations", () => {
         });
     });
 
-    it("rejects @FFILibrary on functions", () => {
-        expect(() => parseFile(tokenizeReader('@FFILibrary("libnative.so")\ndeclare fun native()'))).toThrow();
+    it("rejects @FFILibrary on functions", async () => {
+        const source = await readParitySource("foreign-interface/wrong-target.vx");
+        expect(() => parseFile(tokenizeReader(source))).toThrow();
     });
 
-    it("parses FFI symbol names and explicit struct field layouts", () => {
-        const program = parseFile(tokenizeReader([
-            "@FFIStruct(4)",
-            "@FFIAlign(4)",
-            "class NativeInt(@FFIOffset(0) @FFISize(4) var value: int)",
-            '@FFILibrary("libnative.so")',
-            'declare class Native { @FFIName("native_abs") static Abs(value: int): int }'
-        ].join("\n")));
+    it("parses FFI symbol names and explicit struct field layouts", async () => {
+        const source = await readParitySource("foreign-interface/annotated-layout.vx");
+        const program = parseFile(tokenizeReader(source));
 
         expect(program.body[0]).toMatchObject({
             name: { name: "NativeInt" },
@@ -1040,8 +1035,10 @@ describe("foreign library annotations", () => {
         });
     });
 
-    it("rejects invalid FFIName and layout arguments", () => {
-        expect(() => parseFile(tokenizeReader('@FFIStruct("4")\nclass NativeInt(var value: int)'))).toThrow();
-        expect(() => parseFile(tokenizeReader('declare class Native { @FFIName(1) static Abs(value: int): int }'))).toThrow();
+    it("rejects invalid FFIName and layout arguments", async () => {
+        const layout = await readParitySource("foreign-interface/layout-argument.vx");
+        const name = await readParitySource("foreign-interface/name-argument.vx");
+        expect(() => parseFile(tokenizeReader(layout))).toThrow();
+        expect(() => parseFile(tokenizeReader(name))).toThrow();
     });
 });

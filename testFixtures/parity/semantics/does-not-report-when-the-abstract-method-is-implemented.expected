@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Member 'demo' must be declared with 'override' because it overrides a member from a base class or interface",
+    "line": 4,
+    "column": 6
+  }
+]

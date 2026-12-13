@@ -1,0 +1,16 @@
+Usage: vexa serve [options] [dir]
+
+Serve a static folder, inject the bundle into HTML, and live-reload on bundle changes
+
+Arguments:
+  [dir]
+
+Options:
+  --bundle <input>  Bundle entry VexaScript file
+  --open  Open the served site in the default browser
+  --port <number>  HTTP port
+  --target <mode>  Transpile target mode: conservative|optimized
+  --jsx-factory <factory>  Callee used for embedded XML/JSX elements (default: React.createElement)
+  --jsx-fragment-factory <factory>  Expression used for JSX fragments (default: React.Fragment)
+  --no-type-check  Skip semantic type checking while serving
+  -h, --help  Display help for command

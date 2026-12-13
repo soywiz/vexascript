@@ -1,0 +1,9 @@
+declare class Console {
+  log(value: string)
+}
+declare var console: Console
+fun demo(): void {
+  defer console.log("first")
+  defer console.log("second")
+  return
+}

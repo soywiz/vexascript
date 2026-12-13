@@ -1,0 +1,6 @@
+true || return 1
+true || break
+true || continue
+while (true) {
+  true || continue missing
+}

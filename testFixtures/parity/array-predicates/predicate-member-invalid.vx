@@ -1,0 +1,6 @@
+class Label(val text: string) {}
+class Counter(val amount: number) {}
+fun count(values: (Label | Counter)[]): number {
+  val selected = values.filter((value): value is Label => value instanceof Label)
+  return selected[0].amount
+}

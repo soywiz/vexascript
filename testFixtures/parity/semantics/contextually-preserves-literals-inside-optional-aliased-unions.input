@@ -1,0 +1,4 @@
+type Weight = "normal" | "700" | undefined
+interface Style { fontWeight?: Weight }
+declare function consume(style: Style): void
+consume({ fontWeight: "700" })

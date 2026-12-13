@@ -1,0 +1,14 @@
+fun collect(label: string, ...values: int[]): int {
+  return values[0i]
+}
+let numbers: int[] = [1i, 2i, 3i]
+let moreNumbers = [0i, ...numbers]
+let ok: int = collect("ok", 1i, 2i, ...numbers)
+let bad = collect("bad", "wrong")
+interface MaybeRunner {
+  run(): int
+}
+let maybe: MaybeRunner | undefined
+let optionalCall = maybe?.run()
+let optionalElement = numbers?.[0i]
+let badOptional: int = optionalCall

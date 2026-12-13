@@ -1,0 +1,15 @@
+Usage: vexa syntax [options]
+
+Print embedded VexaScript syntax definitions for editor integrations
+
+Options:
+  --target <name>  Syntax target: monaco|monaco-language|monaco-configuration|vscode-grammar|vscode-configuration|codemirror-legacy|textmate
+  --monaco  Print Monaco-ready bundle source
+  --monaco-language  Print Monaco Monarch language JSON
+  --monaco-configuration  Print Monaco language-configuration JSON
+  --vscode  Print VS Code/TextMate grammar JSON
+  --vscode-grammar  Print VS Code/TextMate grammar JSON
+  --vscode-configuration  Print VS Code language-configuration JSON
+  --codemirror  Print CodeMirror legacy mode source
+  --textmate  Print TextMate grammar JSON
+  -h, --help  Display help for command
