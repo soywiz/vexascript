@@ -1133,6 +1133,24 @@
     {"source":"extension-precedence/imported-method/box.vx","destination":"imported-method/box.vx"},
     {"source":"extension-precedence/imported-method/ext.vx","destination":"imported-method/ext.vx"}
   ]},
+  {"name": "merged-package-declarations-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source":"merged-package-declarations/main.vx","destination":"main.vx"},
+    {"source":"merged-package-declarations/package/package.json","destination":"node_modules/doc-kit/package.json"},
+    {"source":"merged-package-declarations/package/index.d.ts","destination":"node_modules/doc-kit/index.d.ts"},
+    {"source":"merged-package-declarations/package/index.cjs","destination":"node_modules/doc-kit/index.cjs"},
+    {"source":"merged-package-declarations/package/node.d.ts","destination":"node_modules/doc-kit/node.d.ts"},
+    {"source":"merged-package-declarations/package/node.cjs","destination":"node_modules/doc-kit/node.js"},
+    {"source":"merged-package-declarations/package/server/main.d.ts","destination":"node_modules/doc-kit/server/main.d.ts"}
+  ], "files": {"checked.mjs":"merged-package-declarations-bundle.output.expected"}, "execute": {"file":"checked.mjs","expected":"merged-package-declarations-bundle.run.expected"}},
+  {"name": "merged-package-declarations-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source":"merged-package-declarations/invalid.vx","destination":"invalid.vx"},
+    {"source":"merged-package-declarations/package/package.json","destination":"node_modules/doc-kit/package.json"},
+    {"source":"merged-package-declarations/package/index.d.ts","destination":"node_modules/doc-kit/index.d.ts"},
+    {"source":"merged-package-declarations/package/index.cjs","destination":"node_modules/doc-kit/index.cjs"},
+    {"source":"merged-package-declarations/package/node.d.ts","destination":"node_modules/doc-kit/node.d.ts"},
+    {"source":"merged-package-declarations/package/node.cjs","destination":"node_modules/doc-kit/node.js"},
+    {"source":"merged-package-declarations/package/server/main.d.ts","destination":"node_modules/doc-kit/server/main.d.ts"}
+  ], "exitCode": 1},
   {"name": "extension-precedence-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source":"extension-precedence/runtime/box.vx","destination":"box.vx"},
     {"source":"extension-precedence/runtime/ext.vx","destination":"ext.vx"},

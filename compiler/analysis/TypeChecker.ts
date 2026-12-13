@@ -17211,7 +17211,7 @@ export class TypeChecker {
     visited.add(visitKey);
 
     const namespaceStatement = this.namespaceStatementsByName.get(type.name);
-    if (namespaceStatement && !this.classStatementsByName.has(type.name)) {
+    if (namespaceStatement && !this.classStatementsByName.has(type.name) && !this.interfaceStatementsByName.has(type.name)) {
       const scope = this.bound.scopeByNode.get(namespaceStatement);
       const members = new Map<string, AnalysisType>();
       for (const child of namespaceStatement.body.body) {

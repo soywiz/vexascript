@@ -44,8 +44,17 @@ func (s *scope) queryValueType(name string) typeMember {
 			if binding.member.scope != nil {
 				return binding.member
 			}
-			if declared, ok := binding.Declaration.(*syntax.Variable); ok && binding.Type == "object" && declared.TypeAnnotation != nil {
-				return typeMember{name: declared.TypeAnnotation.Name, scope: current}
+			if binding.Type == "object" {
+				var annotation *syntax.Identifier
+				switch declaration := binding.Declaration.(type) {
+				case *syntax.Variable:
+					annotation = declaration.TypeAnnotation
+				case *syntax.Parameter:
+					annotation = declaration.TypeAnnotation
+				}
+				if annotation != nil {
+					return typeMember{name: annotation.Name, scope: current}
+				}
 			}
 			return typeMember{name: binding.Type, scope: current}
 		}

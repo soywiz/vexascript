@@ -1,0 +1,7 @@
+import { Document } from "doc-kit"
+import { Range, open } from "doc-kit/node.js"
+
+fun label(document: Document, range: Range): string => document.uri + ":" + document.getText() + ":" + range.start.line
+
+console.log(label(Document.create("file"), open()))
+console.log(label(Document.create("generated"), Range.create(6)))

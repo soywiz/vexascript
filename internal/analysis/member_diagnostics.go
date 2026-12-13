@@ -97,10 +97,19 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
-	if member := r.expressionType(expression.Object, scope); member.shape != nil && len(member.shape.fields) != 0 {
+	member := r.expressionType(expression.Object, scope)
+	if member.shape != nil && len(member.shape.fields) != 0 {
 		actual := member.resolvedName(make(map[aliasReference]bool))
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
 		return true
+	}
+	if member.shape == nil && member.hasPackageInterface() {
+		if record, known := member.record(make(map[aliasReference]bool)); known {
+			if _, exists := record.field(property.Name); !exists {
+				r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, member.name)
+				return true
+			}
+		}
 	}
 	actual := r.TextualType(expression.Object)
 	narrowed := assertedNonNullType(actual)
@@ -109,6 +118,16 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		if r.Interface(base) != nil {
 			r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
 			return true
+		}
+	}
+	return false
+}
+
+func (member typeMember) hasPackageInterface() bool {
+	base, _ := typeReference(member.name)
+	for origin := member.scope; origin != nil; origin = origin.parent {
+		if alias, known := origin.aliasAt(base); known {
+			return alias.object != nil && alias.scope.isPackageDependency()
 		}
 	}
 	return false

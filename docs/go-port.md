@@ -206,3 +206,5 @@ The shared document corpus compares reference highlights, code lenses, call hier
 Shared project diagnostic transcripts exercise 28 projects, including local declarations, installed packages, ambient module re-exports, imported member calls and inherited generic arguments.
 
 Shared extension precedence cases compare member types, definitions, references, signature help and cascade assignments. The checked bundle fixture verifies that both compilers call the imported getter, setter and method when their names match class members.
+
+Shared checked builds compare declared package subpaths with adjacent declaration files and re-exports. The successful bundle uses a namespace factory and a merged interface instance. The rejected bundle verifies that instance types exclude namespace functions and that subpath members do not come from the root package declaration.

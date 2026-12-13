@@ -703,7 +703,11 @@ function resolveNodeModuleNamedImportType(
         return resolved;
       }
       if (declaration instanceof InterfaceStatement) {
-        const resolved = namedType(importedName);
+        // The interface describes instances. The merged namespace is the imported value.
+        const namespace = declarationIndex.declarationsByName.get(candidateName)
+          ?.map((statement) => unwrapExportedDeclaration(statement) ?? statement)
+          .find((statement): statement is NamespaceStatement => statement instanceof NamespaceStatement);
+        const resolved = namespace ? nodeModuleNamespaceStatementType(namespace) : namedType(importedName);
         resolutionCache.namedImportTypes.set(importedName, resolved);
         return resolved;
       }

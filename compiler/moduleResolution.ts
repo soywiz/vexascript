@@ -121,7 +121,7 @@ export async function resolveImportTargetFilePath(
   return null;
 }
 
-async function declarationPathInPackage(pkgDir: string, vfs: Vfs): Promise<string | null> {
+async function declarationPathInPackage(pkgDir: string, vfs: Vfs, subpath: string | null): Promise<string | null> {
   const pkgJsonPath = resolve(pkgDir, "package.json");
   if (!(await vfs.fileExists(pkgJsonPath))) {
     return null;
@@ -133,9 +133,26 @@ async function declarationPathInPackage(pkgDir: string, vfs: Vfs): Promise<strin
       return null;
     }
     const pkg = JSON.parse(pkgText) as Record<string, unknown>;
-    const exportsTypingsPath = await declarationPathFromExports(pkgDir, pkg, null, vfs);
+    const exportsTypingsPath = await declarationPathFromExports(pkgDir, pkg, subpath, vfs);
     if (exportsTypingsPath) {
       return exportsTypingsPath;
+    }
+    if (subpath) {
+      const stem = subpath.replace(/\.(d\.)?(js|mjs|cjs|ts|mts|cts)$/i, "");
+      const candidates = [
+        ...declarationExportTargets(subpath),
+        stem + ".d.ts",
+        stem + ".d.mts",
+        stem + ".d.cts",
+        subpath + "/index.d.ts"
+      ];
+      for (const target of new Set(candidates)) {
+        const declaration = resolve(pkgDir, target);
+        if (await vfs.fileExists(declaration)) {
+          return declaration;
+        }
+      }
+      return null;
     }
     const typingsField = (pkg["typings"] ?? pkg["types"]) as string | undefined;
     if (typingsField) {
@@ -239,7 +256,7 @@ async function declarationPathFromExports(
   return null;
 }
 
-async function declarationPathInPnpmVirtualStore(nodeModulesDir: string, packageName: string, vfs: Vfs): Promise<string | null> {
+async function declarationPathInPnpmVirtualStore(nodeModulesDir: string, packageName: string, vfs: Vfs, subpath: string | null): Promise<string | null> {
   const storeDir = resolve(nodeModulesDir, ".pnpm");
   let entries: VfsDirEntry[];
   try {
@@ -252,7 +269,7 @@ async function declarationPathInPnpmVirtualStore(nodeModulesDir: string, package
       continue;
     }
     const packageDir = resolve(storeDir, entry.name, "node_modules", packageName);
-    const declarationPath = await declarationPathInPackage(packageDir, vfs);
+    const declarationPath = await declarationPathInPackage(packageDir, vfs, subpath);
     if (declarationPath) {
       return declarationPath;
     }
@@ -271,8 +288,8 @@ function typesPackageNameFor(packageName: string): string {
 /**
  * Given a bare specifier (package name, e.g. `"moment"`) and the path of the
  * importing file, walk up the directory tree looking for a `node_modules/<pkg>`
- * folder. When found, read the package's `typings`/`types` field (or fall back
- * to `index.d.ts`) and return the absolute path to the declaration file. If the
+ * folder. Resolve a subpath through package exports or its declaration sibling.
+ * For the package root, use its exports, `typings` or `types` field, or `index.d.ts`. If the
  * runtime package does not ship declarations, fall back to the matching
  * DefinitelyTyped package under `node_modules/@types`.
  *
@@ -303,34 +320,20 @@ export async function resolveNodeModulesTypingsPath(
   while (true) {
     const nodeModulesDir = resolve(dir, "node_modules");
     const pkgDir = resolve(nodeModulesDir, rootPackageName);
-    let packageTypings: string | null = null;
-    if (exportSubpath !== "" || await activeVfs.fileExists(resolve(pkgDir, "package.json"))) {
-      try {
-        const pkgText = await activeVfs.readFile(resolve(pkgDir, "package.json"));
-        if (pkgText !== null) {
-          const pkg = JSON.parse(pkgText) as Record<string, unknown>;
-          packageTypings = await declarationPathFromExports(pkgDir, pkg, exportSubpath, activeVfs);
-        }
-      } catch {
-        // malformed package.json
-      }
-    }
-    if (!packageTypings) {
-      packageTypings = await declarationPathInPackage(pkgDir, activeVfs);
-    }
+    const packageTypings = await declarationPathInPackage(pkgDir, activeVfs, exportSubpath);
     if (packageTypings) {
       nodeModulesTypingsPathCache.set(cacheKey, packageTypings);
       return packageTypings;
     }
 
     const typesPkgDir = resolve(nodeModulesDir, typesPackageNameFor(rootPackageName));
-    const definitelyTypedTypings = await declarationPathInPackage(typesPkgDir, activeVfs);
+    const definitelyTypedTypings = await declarationPathInPackage(typesPkgDir, activeVfs, exportSubpath);
     if (definitelyTypedTypings) {
       nodeModulesTypingsPathCache.set(cacheKey, definitelyTypedTypings);
       return definitelyTypedTypings;
     }
     if (options.pnpmVirtualStore !== false) {
-      const pnpmPackageTypings = await declarationPathInPnpmVirtualStore(nodeModulesDir, rootPackageName, activeVfs);
+      const pnpmPackageTypings = await declarationPathInPnpmVirtualStore(nodeModulesDir, rootPackageName, activeVfs, exportSubpath);
       if (pnpmPackageTypings) {
         nodeModulesTypingsPathCache.set(cacheKey, pnpmPackageTypings);
         return pnpmPackageTypings;
@@ -338,7 +341,8 @@ export async function resolveNodeModulesTypingsPath(
       const pnpmTypesTypings = await declarationPathInPnpmVirtualStore(
         nodeModulesDir,
         typesPackageNameFor(rootPackageName),
-        activeVfs
+        activeVfs,
+        exportSubpath
       );
       if (pnpmTypesTypings) {
         nodeModulesTypingsPathCache.set(cacheKey, pnpmTypesTypings);
