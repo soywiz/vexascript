@@ -1,0 +1,12 @@
+class User {
+  constructor(name: string, age: int) {}
+}
+type Token = unique symbol
+type AssertString = (value: unknown) => asserts value is string
+type UserCtorArgs = ConstructorParameters<abstract new (name: string, age: int) => User>
+type UserInstance = InstanceType<abstract new (name: string, age: int) => User>
+
+let token: Token = Symbol.iterator
+let assertString: AssertString = (value: unknown) => {}
+let args: UserCtorArgs = ["Ada", 1i]
+let user: UserInstance = new User("Ada", 1i)

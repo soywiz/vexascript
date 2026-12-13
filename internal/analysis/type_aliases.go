@@ -298,9 +298,9 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		delete(seen, reference)
 		return resolved
 	}
-	if !localAlias && len(args) == 1 && base == "Awaited" {
-		if class, _ := s.classType(base); class == nil {
-			return awaitedUtilityType(s.resolveAlias(args[0], seen))
+	if !localAlias && len(args) == 1 {
+		if resolved, known := s.utilityType(base, args[0], seen); known {
+			return resolved
 		}
 	}
 	if len(args) > 0 {

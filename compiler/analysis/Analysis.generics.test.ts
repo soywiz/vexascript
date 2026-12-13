@@ -468,23 +468,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves constructor and this-parameter utility aliases", () => {
-    const source = dedent`
-      class User {
-        constructor(name: string, age: int) {}
-      }
-
-      type UserCtorArgs = ConstructorParameters<User>
-      type UserInstance = InstanceType<User>
-      type Method = (this: User, value: string) => boolean
-      type Receiver = ThisParameterType<Method>
-      type BoundMethod = OmitThisParameter<Method>
-
-      let ctorArgs: UserCtorArgs = ["Ada", 1i]
-      let user: UserInstance = new User("Ada", 1i)
-      let receiver: Receiver = user
-      let bound: BoundMethod = (value: string) => true
-    `;
+  it("resolves constructor and this-parameter utility aliases", async () => {
+    const source = await readSemanticFixtureSource("resolves-constructor-and-this-parameter-utilities");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -492,23 +477,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves identity and string-transform utility aliases", () => {
-    const source = dedent`
-      type Literal = "hello world"
-      type Alias = NoInfer<Literal>
-      type Context = ThisType<{ name: string }>
-      type Loud = Uppercase<Literal>
-      type Quiet = Lowercase<"HELLO WORLD">
-      type Title = Capitalize<"hello">
-      type Camel = Uncapitalize<"Hello">
-
-      let alias: Alias = "hello world"
-      let context: Context = { name: "Ada" }
-      let loud: Loud = "HELLO WORLD"
-      let quiet: Quiet = "hello world"
-      let title: Title = "Hello"
-      let camel: Camel = "hello"
-    `;
+  it("resolves identity and string-transform utility aliases", async () => {
+    const source = await readSemanticFixtureSource("resolves-identity-and-string-transform-utilities");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
@@ -605,21 +575,8 @@ describe("Analysis", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
   });
 
-  it("resolves unique symbol, assertion signatures, and abstract constructor signatures", () => {
-    const source = dedent`
-      class User {
-        constructor(name: string, age: int) {}
-      }
-      type Token = unique symbol
-      type AssertString = (value: unknown) => asserts value is string
-      type UserCtorArgs = ConstructorParameters<abstract new (name: string, age: int) => User>
-      type UserInstance = InstanceType<abstract new (name: string, age: int) => User>
-
-      let token: Token = Symbol.iterator
-      let assertString: AssertString = (value: unknown) => {}
-      let args: UserCtorArgs = ["Ada", 1i]
-      let user: UserInstance = new User("Ada", 1i)
-    `;
+  it("resolves unique symbol, assertion signatures, and abstract constructor signatures", async () => {
+    const source = await readSemanticFixtureSource("resolves-abstract-constructor-signatures");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
