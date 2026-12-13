@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:6:31 - error MYL2004: Property 'toFixed' does not exist on type 'string'
+6   else console.log(value.text.toFixed())
+                                ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

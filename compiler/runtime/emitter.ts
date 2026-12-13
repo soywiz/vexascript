@@ -3572,8 +3572,8 @@ function collectEmitProgramRuntimeContext(
 
   if (unresolvedPropertyImports.size > 0) {
     walkAst(contextProgram, (node) => {
-      const assignment = node instanceof AssignmentExpression && node.operator === "=";
-      const member = assignment ? node.left : node;
+      const assignment = node instanceof AssignmentExpression && node.operator === "=" ? node : null;
+      const member = assignment ? assignment.left : node;
       if (!(member instanceof MemberExpression) || member.computed || !(member.property instanceof Identifier)) {
         return;
       }

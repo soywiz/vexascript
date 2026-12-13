@@ -356,12 +356,21 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 	return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
 }
 
+func (member typeMember) spreadFields() (*typeShape, bool) {
+	if fields, known := member.record(make(map[aliasReference]bool)); known {
+		return fields, true
+	}
+	member = member.comparisonType()
+	class, owner := member.scope.classType(member.name)
+	return classFieldAssignmentShape(class, owner, nil)
+}
+
 // A spread member is optional when one of the source alternatives has no such key.
 func (member typeMember) spreadShape() *typeShape {
-	if shape, known := member.record(make(map[aliasReference]bool)); known {
+	if shape, known := member.spreadFields(); known {
 		return shape
 	}
-	alternatives := splitTypeList(member.resolvedName(make(map[aliasReference]bool)), '|')
+	alternatives := member.comparisonType().unionAlternatives(make(map[aliasReference]bool))
 	if len(alternatives) < 2 {
 		return nil
 	}
@@ -369,7 +378,7 @@ func (member typeMember) spreadShape() *typeShape {
 	keys := make(map[string]bool)
 	var names []string
 	for index, option := range alternatives {
-		shape, _ := (typeMember{name: option, scope: member.scope}).record(make(map[aliasReference]bool))
+		shape, _ := option.spreadFields()
 		shapes[index] = shape
 		if shape == nil {
 			continue
@@ -452,6 +461,15 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			}
 			if signature, origin := r.runtimeArraySignature(node, name, s, false); origin != nil {
 				return signature, origin
+			}
+			if _, extension := r.extensionMembers[node]; name != nil && !extension {
+				member := primitiveMember(r.Types[node.Object], name.Name)
+				if member.method != nil {
+					return genericSignatureOf(member.method), standardGlobals()
+				}
+				if member.returnType != nil {
+					return genericSignature{returnType: member.returnType}, standardGlobals()
+				}
 			}
 		}
 	}

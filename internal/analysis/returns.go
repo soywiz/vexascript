@@ -158,8 +158,10 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 		return
 	}
 	if actual == "never" || actual == "unknown" || assignable(actual, contract.declared) ||
-		r.expressionAssignable(expression, actual, contract.value) ||
-		contract.async && assignable(awaitedType(actual), contract.value) {
+		r.expressionAssignable(expression, actual, contract.value) {
+		return
+	}
+	if contract.async && r.expressionAssignable(nil, awaitedUtilityType(actual), contract.value) {
 		return
 	}
 	if _, tuple := tupleElements(strings.TrimSuffix(contract.value, "?")); tuple {
@@ -167,7 +169,7 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 			actual = r.returnValueType(expression, actual)
 		}
 	}
-	for _, member := range splitTypeList(awaitedType(actual), '|') {
+	for _, member := range splitTypeList(awaitedUtilityType(actual), '|') {
 		if !checkedReturnType(member) && member != "object" && member != "null" &&
 			r.classes[member].Declaration == nil && r.Interfaces[member] == nil {
 			return

@@ -2553,9 +2553,34 @@ export class TypeChecker {
     const returnTypes = this.iteratorProtocolReturnTypes(type, memberName, new Set<string>());
     if (returnTypes.length === 0) return null;
     const elementTypes = returnTypes
-      .map((returnType) => elementTypeFromIterable(returnType))
+      .map((returnType) => this.iteratorResultElementType(returnType, new Set<string>()))
       .filter((elementType) => !isUnknownType(elementType));
     return elementTypes.length > 0 ? combineTypes(elementTypes) : UNKNOWN_TYPE;
+  }
+
+  private iteratorResultElementType(type: AnalysisType, visited: Set<string>): AnalysisType {
+    const expanded = this.expandTypeAliases(type);
+    const element = elementTypeFromIterable(expanded);
+    if (!isUnknownType(element) || !(expanded instanceof NamedType)) {
+      return element;
+    }
+    const declaration = this.interfaceStatementsByName.get(expanded.name);
+    const name = expanded.name;
+    if (!declaration || visited.has(name)) {
+      return UNKNOWN_TYPE;
+    }
+    visited.add(name);
+    try {
+      const substitutions = this.typeParameterSubstitutions(declaration.typeParameters, expanded);
+      for (const parent of declaration.extendsTypes ?? []) {
+        const baseType = this.typeFromTypeNameLooseWithSubstitutions(parent.name, substitutions);
+        const inherited = this.iteratorResultElementType(baseType, visited);
+        if (!isUnknownType(inherited)) return inherited;
+      }
+      return UNKNOWN_TYPE;
+    } finally {
+      visited.delete(name);
+    }
   }
 
   private iteratorProtocolReturnTypes(
@@ -4434,7 +4459,8 @@ export class TypeChecker {
           !isUnknownType(expressionType) &&
           !isUnknownType(assertedType) &&
           !this.isTypeAssignable(expressionType, assertedType) &&
-          !this.isTypeAssignable(assertedType, expressionType)
+          !this.isTypeAssignable(assertedType, expressionType) &&
+          !this.indexedTypeBoundIsAssignable(assertedType, expressionType)
         ) {
           this.issues.push({
             message: `Type assertion from '${typeToDiagnosticLabel(expressionType)}' to '${typeToDiagnosticLabel(assertedType)}' may be unsafe because neither type is assignable to the other`,
@@ -6815,12 +6841,21 @@ export class TypeChecker {
         return true;
       }
       if (
-        targetType.name === "ReadonlySetLike" &&
-        (sourceType.name === "Set" || sourceType.name === "ReadonlySet")
+        (targetType.name === "ReadonlySetLike" &&
+          (sourceType.name === "Set" || sourceType.name === "ReadonlySet")) ||
+        (targetType.name === "ReadonlySet" && sourceType.name === "Set" &&
+          !this.classStatementsByName.has("Set") && !this.privateModuleInterfaces.has("ReadonlySet"))
       ) {
         return this.isTypeAssignable(
           sourceType.typeArguments?.[0] ?? UNKNOWN_TYPE,
           targetType.typeArguments?.[0] ?? UNKNOWN_TYPE
+        );
+      }
+      if (targetType.name === "ReadonlyMap" && sourceType.name === "Map" &&
+        !this.classStatementsByName.has("Map") && !this.privateModuleInterfaces.has("ReadonlyMap")) {
+        return this.areNamedTypeArgumentsAssignable(
+          this.namedTypeArgumentsWithDefaults(sourceType),
+          this.namedTypeArgumentsWithDefaults(targetType)
         );
       }
       if (
@@ -8859,14 +8894,24 @@ export class TypeChecker {
 
     if (parameterType instanceof UnionType) {
       if (argumentType instanceof UnionType) {
+        const inferredTypes = new Map<string, AnalysisType[]>();
         for (const member of argumentType.types) {
+          const memberSubstitutions = new Map<string, AnalysisType>();
           this.inferTypeParameterSubstitutions(
             parameterType,
             member,
             typeParameters,
             explicitlyProvidedTypeParameters,
-            substitutions
+            memberSubstitutions
           );
+          for (const [name, inferredType] of memberSubstitutions) {
+            const types = inferredTypes.get(name);
+            if (types) types.push(inferredType);
+            else inferredTypes.set(name, [inferredType]);
+          }
+        }
+        for (const [name, types] of inferredTypes) {
+          this.mergeInferredTypeParameterSubstitution(name, combineTypes(types), substitutions);
         }
         return;
       }
@@ -8874,6 +8919,8 @@ export class TypeChecker {
       for (const branch of parameterType.types) {
         if (this.typeContainsTypeParameterReference(branch, typeParameters)) {
           branchesWithTypeParameters.push(branch);
+        } else if (this.isTypeAssignable(argumentType, branch)) {
+          return;
         }
       }
       const structurallyMatchingBranches: AnalysisType[] = [];
@@ -11692,17 +11739,16 @@ export class TypeChecker {
     asyncReturnValueType: AnalysisType | null,
     inAsync: boolean = false
   ): boolean {
-    if (asyncReturnValueType) {
-      return this.isTypeAssignable(actualReturnType, asyncReturnValueType) ||
-        this.isTypeAssignable(actualReturnType, expectedReturnType);
+    if (this.isTypeAssignable(actualReturnType, expectedReturnType)) {
+      return true;
     }
-    if (inAsync) {
-      const unwrappedActual = unwrapPromiseType(actualReturnType);
-      if (unwrappedActual !== null) {
-        return this.isTypeAssignable(unwrappedActual, expectedReturnType);
-      }
+    if (!inAsync) {
+      return false;
     }
-    return this.isTypeAssignable(actualReturnType, expectedReturnType);
+    return this.isTypeAssignable(
+      this.awaitedUtilityType(actualReturnType),
+      asyncReturnValueType ?? expectedReturnType
+    );
   }
 
   private asyncReturnValueIsOptional(
@@ -12260,6 +12306,22 @@ export class TypeChecker {
       return literalType("string", key);
     });
     return combineTypes(keyTypes);
+  }
+
+  private indexedTypeBoundIsAssignable(projectedType: AnalysisType, targetType: AnalysisType): boolean {
+    if (!(projectedType instanceof NamedType)) {
+      return false;
+    }
+    const projection = splitIndexedAccessTypeName(projectedType.name);
+    if (!projection) {
+      return false;
+    }
+    const constraint = this.activeTypeParameterConstraint(projection.objectTypeName);
+    if (!constraint) {
+      return false;
+    }
+    const bound = this.indexedAccessType(constraint, this.typeFromTypeNameLoose(projection.indexTypeName));
+    return !isUnknownType(bound) && this.isTypeAssignable(bound, targetType);
   }
 
   private indexedAccessType(objectType: AnalysisType, indexType: AnalysisType, node?: Node): AnalysisType {
@@ -14376,10 +14438,9 @@ export class TypeChecker {
   }
 
   private activeTypeParameterConstraint(name: string): AnalysisType | null {
-    for (let i = this.activeTypeParameterConstraintScopes.length - 1; i >= 0; i -= 1) {
-      const constraint = this.activeTypeParameterConstraintScopes[i]?.get(name);
-      if (constraint) {
-        return constraint;
+    for (let i = this.activeTypeParameterScopes.length - 1; i >= 0; i -= 1) {
+      if (this.activeTypeParameterScopes[i]?.has(name)) {
+        return this.activeTypeParameterConstraintScopes[i]?.get(name) ?? null;
       }
     }
     return null;
@@ -16330,16 +16391,28 @@ export class TypeChecker {
     if (!(type instanceof NamedType)) {
       return null;
     }
-    if (this.knownNamedTypeExists(type.name)) {
-      return null;
-    }
     const constrainedCall = this.constraintSourceCallExpression(expression);
-    if (!constrainedCall) {
-      return null;
+    const calleeType = constrainedCall && !this.knownNamedTypeExists(type.name)
+      ? this.expressionTypes.get(constrainedCall.callee)
+      : undefined;
+    let constrained = this.constraintForNamedTypeParameter(calleeType, type.name)
+      ?? this.activeTypeParameterConstraint(type.name);
+    if (!(constrained instanceof NamedType)) {
+      return constrained;
     }
-    const calleeType = this.expressionTypes.get(constrainedCall.callee);
-    const constrained = this.constraintForNamedTypeParameter(calleeType, type.name);
-    return constrained ?? null;
+    const seen = new Set([type.name]);
+    while (constrained instanceof NamedType) {
+      if (seen.has(constrained.name)) {
+        return null;
+      }
+      seen.add(constrained.name);
+      const constraint = this.activeTypeParameterConstraint(constrained.name);
+      if (!constraint) {
+        break;
+      }
+      constrained = constraint;
+    }
+    return constrained;
   }
 
   private constraintSourceCallExpression(expression: Expr): CallExpression | null {

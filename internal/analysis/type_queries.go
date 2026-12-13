@@ -296,6 +296,15 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if argument, exists := member.scope.typeParameter(member.name); exists {
 		return argument.at(index, seen)
 	}
+	if parameter, origin := member.scope.lexicalTypeParameter(member.name); parameter != nil && parameter.Constraint != nil {
+		reference := aliasReference{definition: parameter}
+		if reference.active(seen) {
+			return typeMember{}, false
+		}
+		seen[reference] = true
+		defer delete(seen, reference)
+		return (typeMember{name: parameter.Constraint.Name, scope: origin}).at(index, seen)
+	}
 	if reference, query := strings.CutPrefix(member.name, "typeof "); query {
 		if module, members, inline := inlineImportType(reference); inline && len(members) == 0 {
 			value := member.scope.importedQueryValue(member.scope.typeModule(module), propertyKey(index))

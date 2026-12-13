@@ -46,6 +46,11 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 				}
 			}
 		}
+		if name != nil && origin == standardGlobals() && signature.returnType != nil {
+			if method := primitiveMethod(r.Types[callee.Object], name.Name); method != nil && method.ReturnType == signature.returnType {
+				comments = method.Comments
+			}
+		}
 		if name != nil && signature.returnType == nil {
 			receiver := primitiveBox(r.Types[callee.Object])
 			if receiver == "" {

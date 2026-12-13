@@ -1,0 +1,10 @@
+interface LineIterator<T> extends AsyncIterator<T> {}
+class Lines {
+  [Symbol.asyncIterator](): LineIterator<string> {
+    throw new Error("type check only")
+  }
+}
+fun inspect(values: AsyncIterable<string>): void {
+  console.log(typeof values)
+}
+inspect(new Lines())

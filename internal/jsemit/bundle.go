@@ -284,6 +284,9 @@ func (e emitter) runtimeExportNames(node syntax.Node, explicit bool) []string {
 		}
 		return nil
 	case *syntax.Enum:
+		if n.Declared {
+			return nil
+		}
 		return []string{n.Name.Name}
 	case *syntax.Namespace:
 		if n.Declared {

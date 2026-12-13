@@ -1504,7 +1504,9 @@ export async function bundleNodeModuleGraph(
     cachedState.configurationKey === configurationKey &&
     sameStringArray(cachedState.entrySpecifiers, entrySpecifiers) &&
     sameVirtualSources(cachedState.virtualSources, dependencySources);
-  const reusableState = canReuseDependencies ? cachedState : undefined;
+  const reusableState: NodeModuleBundleIncrementalState | undefined = canReuseDependencies
+    ? cachedState
+    : undefined;
   const moduleById = reusableState
     ? new Map(reusableState.moduleById)
     : new Map<string, BundledModuleRecord>();

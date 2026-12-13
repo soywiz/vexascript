@@ -20,7 +20,8 @@ import {
   parseObjectTypeMemberInfo,
   resolveAmbientTypeDefinitionOfKind,
   resolveTypeDefinitionAcrossFiles,
-  type ClassMemberInfo
+  type ClassMemberInfo,
+  type TypeLikeDeclaration
 } from "./crossFileTypeResolution";
 import { uriToFilePath } from "./importFixes";
 import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
@@ -53,7 +54,7 @@ function instantiatedCallTypeLabel(typeLabel: string): string {
 
 function referencesUnsubstitutedTypeParameter(
   typeLabel: string | null | undefined,
-  declaration: ClassStatement | InterfaceStatement | null | undefined
+  declaration: TypeLikeDeclaration | null | undefined
 ): boolean {
   if (!typeLabel || !declaration?.typeParameters?.length) {
     return false;

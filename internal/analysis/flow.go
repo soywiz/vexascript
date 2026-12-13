@@ -272,11 +272,14 @@ func (r *Result) narrowPropertyMembership(expression syntax.Node, property strin
 			selected = append(selected, branch)
 		}
 	}
-	if len(selected) == 0 {
-		target.setNarrowedType(reference, typeMember{name: "never", scope: receiver.scope})
-		return
+	if len(selected) != len(branches) {
+		target.setNarrowedAlternatives(reference, selected, receiver.scope)
 	}
-	if len(selected) == len(branches) {
+}
+
+func (s *scope) setNarrowedAlternatives(reference flowReference, selected []typeMember, fallback *scope) {
+	if len(selected) == 0 {
+		s.setNarrowedType(reference, typeMember{name: "never", scope: fallback})
 		return
 	}
 	origin := selected[0].scope
@@ -287,7 +290,7 @@ func (r *Result) narrowPropertyMembership(expression syntax.Node, property strin
 		}
 		names[index] = member.name
 	}
-	target.setNarrowedType(reference, typeMember{name: joinedTypeUnion(names), scope: origin})
+	s.setNarrowedType(reference, typeMember{name: joinedTypeUnion(names), scope: origin})
 }
 
 func (member typeMember) hasKnownMembershipShape() bool {
@@ -626,9 +629,27 @@ func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, targ
 		return r.expressionAssignable(nil, source, destination) || classAssignable(source, target, destination, target)
 	}
 	if !truthy {
-		r.narrowReference(left, target, func(member string) bool {
-			return member == "any" || member == "unknown" || !assignableClass(member, checked)
-		})
+		prior := target.narrowedType(reference)
+		if prior.name == "" {
+			prior = r.expressionType(left, target)
+		}
+		branches := prior.unionAlternatives(make(map[aliasReference]bool))
+		if len(branches) > 1 {
+			var remaining []typeMember
+			for _, branch := range branches {
+				matches := branch.name == checked || classAssignable(branch.name, branch.scope, checked, target)
+				if !matches {
+					remaining = append(remaining, branch)
+				}
+			}
+			if len(remaining) != len(branches) {
+				target.setNarrowedAlternatives(reference, remaining, prior.scope)
+			}
+		} else {
+			r.narrowReference(left, target, func(member string) bool {
+				return member == "any" || member == "unknown" || !assignableClass(member, checked)
+			})
+		}
 		return
 	}
 	r.narrowOptionalReceivers(left, target)
@@ -660,9 +681,25 @@ func (s *scope) narrowBinding(binding *Binding, keep func(string) bool) {
 	if binding == nil {
 		return
 	}
-	if narrowed := flowSelection(s.bindingType(binding), keep); narrowed != "" {
-		s.narrowBindingTo(binding, narrowed)
+	reference := flowReference{binding: binding}
+	narrowed := flowSelection(s.bindingType(binding), keep)
+	if narrowed == "" {
+		return
 	}
+	if narrowed == "object" {
+		prior := s.narrowedType(reference)
+		if prior.scope == nil {
+			prior = binding.member
+		}
+		if selected := flowSelection(prior.name, keep); selected != "" && prior.scope != nil {
+			prior.name = selected
+			if fields, known := prior.record(make(map[aliasReference]bool)); known {
+				s.setNarrowedType(reference, typeMember{name: narrowed, scope: prior.scope, shape: fields})
+				return
+			}
+		}
+	}
+	s.narrowBindingTo(binding, narrowed)
 }
 
 func flowSelection(prior string, keep func(string) bool) string {

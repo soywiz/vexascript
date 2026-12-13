@@ -495,6 +495,23 @@ func (s *scope) typeParameter(name string) (typeMember, bool) {
 	return typeMember{}, false
 }
 
+func (s *scope) lexicalTypeParameter(name string) (*syntax.TypeParameter, *scope) {
+	if !typeIdentifier(name) {
+		return nil, nil
+	}
+	for current := s; current != nil; current = current.parent {
+		for _, parameter := range current.declaredTypeParameters {
+			if parameter.Name.Name == name {
+				return parameter, current
+			}
+		}
+		if _, shadowed := current.aliases[name]; shadowed || current.classDeclarations[name] != nil {
+			break
+		}
+	}
+	return nil, nil
+}
+
 func (s *scope) substituteArguments(name string, seen map[aliasReference]bool) string {
 	for current := s; current != nil; current = current.parent {
 		if len(current.arguments) != 0 {

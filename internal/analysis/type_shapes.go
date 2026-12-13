@@ -508,11 +508,11 @@ func (r *Result) arrayLiteralAssignable(array *syntax.Array, expected string, so
 		if !homogeneous {
 			elementType = elements[i]
 		}
-		actual := r.Types[element]
+		actual := typeMember{name: r.Types[element], scope: source}
 		if spread, ok := element.(*syntax.Spread); ok && homogeneous {
-			actual = r.arraySpreadElement(spread, source)
+			actual = r.arraySpreadElementType(spread, source).comparisonType()
 		}
-		if !r.expressionAssignableGuarded(element, actual, elementType, source, target, records) {
+		if !r.expressionAssignableGuarded(element, actual.name, elementType, actual.scope, target, records) {
 			return false
 		}
 	}

@@ -1,0 +1,5 @@
+fun count(): number { return 7 }
+async fun choice(flag: boolean): Promise<string> {
+  return flag ? "local" : Promise.resolve(count())
+}
+choice(false)

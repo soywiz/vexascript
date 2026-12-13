@@ -6,12 +6,9 @@ import type { ArrayComprehension } from "compiler/ast/ast";
 import { parseSource } from "compiler/pipeline/parse";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { Analysis } from "compiler/analysis/Analysis";
-import type { SourceRange, Token, TokenizeLanguage } from "compiler/parser/tokenizer";
-import { tokenize, TokenType } from "compiler/parser/tokenizer";
-import {
-  type SemanticTokens,
-  type SemanticTokensLegend
-} from "vscode-languageserver/node.js";
+import type { Token, TokenizeLanguage } from "compiler/parser/tokenizer";
+import { SourceRange, tokenize, TokenType } from "compiler/parser/tokenizer";
+import type { SemanticTokens, SemanticTokensLegend } from "vscode-languageserver";
 import { VEXA_KEYWORD_CONTROLS } from "../syntax";
 import { comparePosition, type Position } from "./ranges";
 
@@ -96,8 +93,8 @@ const TOKEN_TYPE_INDEX: Record<TokenTypeName, number> = TOKEN_TYPES.reduce(
 );
 
 export const VEXA_SEMANTIC_TOKENS_LEGEND: SemanticTokensLegend = {
-  tokenTypes: [...TOKEN_TYPES],
-  tokenModifiers: [...TOKEN_MODIFIERS]
+  tokenTypes: Array.from<string>(TOKEN_TYPES),
+  tokenModifiers: Array.from<string>(TOKEN_MODIFIERS)
 };
 
 const CONTROL_KEYWORDS = new Set([
@@ -1121,7 +1118,7 @@ export function createSemanticTokens(params: SemanticTokenParams): SemanticToken
       nextToken.value === "!" &&
       token.range.end.offset === nextToken.range.start.offset;
     const effectiveRange: SourceRange = isUncheckedVarKeyword
-      ? { start: token.range.start, end: nextToken.range.end }
+      ? new SourceRange(token.range.start, nextToken.range.end)
       : token.range;
     if (!intersectsRange(effectiveRange, params.range)) {
       continue;

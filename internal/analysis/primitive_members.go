@@ -1,65 +1,50 @@
 package analysis
 
 import (
-	"strings"
 	"sync"
 
-	"github.com/soywiz/vexascript"
-	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-var boxedMembers = sync.OnceValue(func() map[string]map[string]*syntax.InterfaceMethod {
-	boxes := make(map[string]map[string]*syntax.InterfaceMethod)
-	for _, name := range []string{"Object", "Number", "String", "Boolean", "BigInt", "Symbol"} {
-		boxes[name] = make(map[string]*syntax.InterfaceMethod)
-	}
-	var members map[string]*syntax.InterfaceMethod
-	for line := range strings.SplitSeq(vexascript.ECMAScriptDeclarations, "\n") {
-		if header, ok := strings.CutPrefix(line, "interface "); ok {
-			members = boxes[declarationWord(header)]
-			continue
+type boxedMember struct {
+	method     *syntax.InterfaceMethod
+	returnType *syntax.Identifier
+}
+
+var boxedMembers = sync.OnceValue(func() map[string]map[string]boxedMember {
+	boxes := make(map[string]map[string]boxedMember)
+	for _, box := range []string{"Object", "Number", "String", "Boolean", "BigInt", "Symbol"} {
+		members := make(map[string]boxedMember)
+		boxes[box] = members
+		for _, declaration := range runtimeInterfaceDeclarations(box) {
+			for _, node := range declaration.Members {
+				var name string
+				var member boxedMember
+				switch candidate := node.(type) {
+				case *syntax.InterfaceMethod:
+					name = candidate.Name.Name
+					member.method = candidate
+					if len(candidate.TypeParameters) == 0 {
+						member.returnType = candidate.ReturnType
+					}
+				case *syntax.InterfaceProperty:
+					name = candidate.Name.Name
+				}
+				if !typeIdentifier(name) {
+					continue
+				}
+				if previous, overloaded := members[name]; overloaded {
+					member.method = nil
+					if previous.returnType == nil || member.returnType == nil || previous.returnType.Name != member.returnType.Name {
+						member.returnType = nil
+					}
+				}
+				members[name] = member
+			}
 		}
-		if strings.HasPrefix(line, "}") {
-			members = nil
-		}
-		if members == nil {
-			continue
-		}
-		member := strings.TrimSpace(line)
-		member = strings.TrimPrefix(member, "readonly ")
-		if member == "" || strings.ContainsRune("/*[(", rune(member[0])) {
-			continue
-		}
-		name := declarationWord(member)
-		if !typeIdentifier(name) {
-			continue
-		}
-		if _, overloaded := members[name]; overloaded {
-			members[name] = nil
-			continue
-		}
-		members[name] = parsePrimitiveMethod(name, member)
 	}
 	return boxes
 })
-
-func parsePrimitiveMethod(name, declaration string) *syntax.InterfaceMethod {
-	suffix := strings.TrimPrefix(declaration, name)
-	if !strings.HasPrefix(suffix, "(") && !strings.HasPrefix(suffix, "<") {
-		return nil
-	}
-	parsed, err := syntax.Parse("interface Box { "+declaration+" }", lexer.Options{TypeScript: true})
-	if err != nil || len(parsed.Body) != 1 {
-		return nil
-	}
-	box, ok := parsed.Body[0].(*syntax.Interface)
-	if !ok || len(box.Members) != 1 {
-		return nil
-	}
-	method, _ := box.Members[0].(*syntax.InterfaceMethod)
-	return method
-}
 
 func primitiveBox(name string) string {
 	switch primitiveType(name) {
@@ -80,9 +65,13 @@ func primitiveBox(name string) string {
 }
 
 func primitiveMethod(receiver, name string) *syntax.InterfaceMethod {
+	return primitiveMember(receiver, name).method
+}
+
+func primitiveMember(receiver, name string) boxedMember {
 	box := primitiveBox(receiver)
 	if box == "" {
-		return nil
+		return boxedMember{}
 	}
 	boxes := boxedMembers()
 	if member, exists := boxes[box][name]; exists {

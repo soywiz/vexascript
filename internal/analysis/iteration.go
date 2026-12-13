@@ -59,22 +59,31 @@ func iterableElement(name string) (string, bool) {
 }
 
 func (r *Result) arraySpreadElement(spread *syntax.Spread, scope *scope) string {
+	return r.arraySpreadElementType(spread, scope).name
+}
+
+func (r *Result) arraySpreadElementType(spread *syntax.Spread, scope *scope) typeMember {
 	value := r.expressionType(spread.Argument, scope)
 	if element, _ := iterableElement(value.name); element != "" {
-		return rewriteTypeNames(element, func(name string) (string, bool) {
+		if parameter, known := value.scope.typeParameter(element); known {
+			parameter.name = runtimeTypeArgument(parameter)
+			return parameter
+		}
+		resolved := rewriteTypeNames(element, func(name string) (string, bool) {
 			argument, found := value.scope.typeParameter(name)
 			if !found {
 				return "", false
 			}
 			return runtimeTypeArgument(argument), true
 		})
+		return typeMember{name: resolved, scope: value.scope}
 	}
 	if value.scope != nil {
 		if element, async := r.iteratorProtocol(value); element != "" && !async {
-			return element
+			return typeMember{name: element, scope: value.scope}
 		}
 	}
-	return "unknown"
+	return typeMember{name: "unknown", scope: scope}
 }
 
 func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
@@ -89,13 +98,31 @@ func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
 		if !exists || !member.method {
 			continue
 		}
-		returned := member.typeRef.resolvedName(make(map[aliasReference]bool))
-		if element, _ := iterableElement(returned); element != "" {
+		if element := iteratorResultElement(member.typeRef, make(map[*syntax.Interface]bool)); element != "" {
 			return element, protocol == "[Symbol.asyncIterator]"
 		}
 		return "unknown", protocol == "[Symbol.asyncIterator]"
 	}
 	return "", false
+}
+
+func iteratorResultElement(result typeMember, visited map[*syntax.Interface]bool) string {
+	result = result.comparisonType()
+	if element, _ := iterableElement(result.name); element != "" {
+		return element
+	}
+	declaration, origin := resolveInterfaceContract(result.name, result.scope)
+	if declaration == nil || visited[declaration] {
+		return ""
+	}
+	visited[declaration] = true
+	defer delete(visited, declaration)
+	for _, base := range declaration.ExtendsTypes {
+		if element := iteratorResultElement(typeMember{name: base.Name, scope: origin}, visited); element != "" {
+			return element
+		}
+	}
+	return ""
 }
 
 func (r *Result) rangeElementType(interval *syntax.Range) string {

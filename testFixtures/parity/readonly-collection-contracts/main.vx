@@ -1,0 +1,7 @@
+enum Kind { First, Second }
+fun result(values: ReadonlySet<Kind>, labels: ReadonlyMap<Kind, string>): string {
+  return values.has(Kind.Second) ? (labels.get(Kind.Second) ?? "missing") : "missing"
+}
+val values = new Set<Kind>([Kind.Second])
+val labels = new Map<Kind, string>([[Kind.Second, "second"]])
+console.log(result(values, labels))

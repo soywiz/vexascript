@@ -1,0 +1,3 @@
+import { Point } from "./model.ts"
+val point: Point = { ...new Point(1, 2), x: 4 }
+console.log(point.x.toUpperCase())

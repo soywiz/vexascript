@@ -1,0 +1,4 @@
+@WORK@/invalid.ts:2:22 - error MYL2004: Property 'toFixed' does not exist on type 'string'
+2   return value.label.toFixed();
+                       ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:10:9 - error MYL2008: Argument 1 of type 'Lines' is not assignable to parameter 'values' of type 'AsyncIterable<number>'
+10 inspect(new Lines())
+           ~~~
+@WORK@/invalid.vx:10:9 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'Lines' but expected 'AsyncIterable<number>'
+10 inspect(new Lines())
+           ~~~
+Compilation failed for @WORK@/invalid.vx
