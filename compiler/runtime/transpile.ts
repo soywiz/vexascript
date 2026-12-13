@@ -198,14 +198,13 @@ function ecmaScriptRuntimeEmitSeed(): EmitProgramRuntimeSeed {
 
 export function createTranspileRuntimeSeed(
   declarations: readonly Statement[],
-  baseSeed?: EmitProgramRuntimeSeed
+  baseSeed?: EmitProgramRuntimeSeed,
+  includeOverload?: (statement: Statement) => boolean
 ): EmitProgramRuntimeSeed {
-  if (baseSeed) {
-    return createEmitProgramRuntimeSeed(new Program([...declarations]), baseSeed);
-  }
   return createEmitProgramRuntimeSeed(
     new Program([...declarations]),
-    ecmaScriptRuntimeEmitSeed()
+    baseSeed ?? ecmaScriptRuntimeEmitSeed(),
+    includeOverload
   );
 }
 

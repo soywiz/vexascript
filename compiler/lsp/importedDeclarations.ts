@@ -1,4 +1,4 @@
-import { ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
+import { BooleanLiteral, ClassMethodMember, ClassStatement, EnumStatement, FloatLiteral, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, StringLiteral, IntLiteral, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
 import type { FunctionParameter, InterfaceMember, Program, Statement, TypeParameter } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
@@ -60,6 +60,7 @@ import {
 } from "compiler/analysis/typeNames";
 import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
 import {
+  collectDeclarationNamespaceInterfaces,
   getNodeModuleTypings,
   getNodeModuleTypingsForImportNames,
   type NodeModuleDeclarationEntry,
@@ -70,6 +71,7 @@ import {
   collectInvalidImportedBindings,
   getImportedSymbolResolution,
   inlineTypeImports,
+  setDeclarationNamespaceInterfaces,
   type ImportedSymbolDeclarationOrigin,
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
@@ -2653,9 +2655,18 @@ function collectNodeModuleNamespaceExportedProperties(
     }
     if (declaration instanceof VarStatement) {
       const variable = declaration as VarStatement;
-      const bindings = variable.declarations?.flatMap((item) => bindingIdentifiers(item.name)) ?? bindingIdentifiers(variable.name);
-      for (const binding of bindings) {
-        properties[binding.name] = typeFromAnnotationText(variable.typeAnnotation?.name, statements);
+      for (const declarator of variable.declarations ?? [variable]) {
+        const initializer = declarator.initializer;
+        let type = typeFromAnnotationText(declarator.typeAnnotation?.name, statements);
+        if (!declarator.typeAnnotation && variable.declarationKind === "const") {
+          if (initializer instanceof StringLiteral) type = literalType("string", initializer.value);
+          if (initializer instanceof BooleanLiteral) type = literalType("boolean", initializer.value);
+          if (initializer instanceof IntLiteral && initializer.explicitInt !== true) type = literalType("number", initializer.value);
+          if (initializer instanceof FloatLiteral) type = literalType("number", initializer.value);
+        }
+        for (const binding of bindingIdentifiers(declarator.name)) {
+          properties[binding.name] = type;
+        }
       }
       continue;
     }
@@ -2951,6 +2962,22 @@ export function resolveAmbientNamedImportType(
       );
       resolutionCache.namedImportTypes.set(cacheKey, resolved);
       return resolved;
+    }
+
+    for (const statement of decls) {
+      if (!(statement instanceof ExportStatement) || statement.from || statement.declaration) continue;
+      const specifier = statement.specifiers?.find((binding) => binding.exported.name === symbolName);
+      if (!specifier || statement.typeOnly || specifier.typeOnly) continue;
+      const localName = (specifier.local ?? specifier.exported).name;
+      for (const match of ambientDirectExportMatches(ambientGlobalDeclarations, localName)) {
+        if (match.kind !== "var") continue;
+        const annotation = match.variable.typeAnnotation?.name;
+        // Preserve the name of an exported host global so its interface can
+        // merge declarations supplied by separate files in the ambient package.
+        const type = typeFromAnnotationText(annotation);
+        resolutionCache.namedImportTypes.set(cacheKey, type);
+        return type;
+      }
     }
 
     const direct = extractDirectTypeForName(decls, symbolName);
@@ -3523,6 +3550,7 @@ async function collectAllImportedDeclarationsUncached(
   const externalDeclarations: Statement[] = [];
   const externalDeclarationLocations = new Map<Statement, DeclarationLocation>();
   const externalDeclarationOriginKeys = new Set<string>();
+  const namespaceInterfacesByPath = new Map<string, ReadonlyMap<string, InterfaceStatement>>();
   const addExternalDeclaration = (declaration: Statement, filePath?: string): void => {
     const origin = declaration.firstToken?.range.start;
     const originKey = filePath && origin
@@ -3683,7 +3711,16 @@ async function collectAllImportedDeclarationsUncached(
           }
         }
         for (const declaration of importedNodeModuleDeclarations) {
-          addExternalDeclaration(declaration, importedNodeModuleDeclarationPaths.get(declaration));
+          const declarationPath = importedNodeModuleDeclarationPaths.get(declaration);
+          if (declarationPath) {
+            let interfaces = namespaceInterfacesByPath.get(declarationPath);
+            if (!interfaces) {
+              interfaces = await collectDeclarationNamespaceInterfaces(declarationPath, { vfs: context.vfs });
+              namespaceInterfacesByPath.set(declarationPath, interfaces);
+            }
+            if (interfaces.size > 0) setDeclarationNamespaceInterfaces(declaration, interfaces);
+          }
+          addExternalDeclaration(declaration, declarationPath);
           const recordNestedDeclarationLocations = (statement: Statement): void => {
             const rawStatement = unwrapExportedDeclaration(statement) ?? statement;
             const filePath = nodeModulePathByStatement.get(statement) ?? nodeModulePathByStatement.get(rawStatement);

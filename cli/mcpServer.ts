@@ -24,7 +24,7 @@ interface ToolDefinition {
   name: string;
   description: string;
   inputSchema: {
-    type: "object";
+    type: string;
     properties: Record<string, unknown>;
     required?: string[];
   };
@@ -32,7 +32,7 @@ interface ToolDefinition {
 
 type ToolArguments = Record<string, unknown>;
 
-const TOOL_DEFINITIONS = toolDefinitions as ToolDefinition[];
+const TOOL_DEFINITIONS: ToolDefinition[] = toolDefinitions;
 
 function asObject(value: unknown): ToolArguments {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as ToolArguments : {};

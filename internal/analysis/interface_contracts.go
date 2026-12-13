@@ -98,6 +98,42 @@ func resolveInterfaceContract(name string, origin *scope) (*syntax.Interface, *s
 	return nil, nil
 }
 
+func ambientInterfaceAssignable(from string, source *scope, to string, target *scope) bool {
+	expected, origin := resolveInterfaceContract(to, target)
+	if expected == nil || len(expected.TypeParameters) != 0 || !declarationModule(origin.filePath()) {
+		return false
+	}
+	return inheritsAmbientInterface(from, source, expected, make(map[syntax.Node]bool))
+}
+
+func inheritsAmbientInterface(name string, origin *scope, expected *syntax.Interface, seen map[syntax.Node]bool) bool {
+	if declaration, local := resolveInterfaceContract(name, origin); declaration != nil && !seen[declaration] {
+		if declaration == expected {
+			return true
+		}
+		seen[declaration] = true
+		for _, parent := range declaration.ExtendsTypes {
+			if inheritsAmbientInterface(parent.Name, local, expected, seen) {
+				return true
+			}
+		}
+	}
+	base, arguments := typeReference(name)
+	if class, local := origin.classType(base); class != nil && !seen[class] {
+		seen[class] = true
+		local = specializeClass(class, local, arguments, origin)
+		for _, implemented := range class.ImplementsTypes {
+			if inheritsAmbientInterface(implemented.Name, local, expected, seen) {
+				return true
+			}
+		}
+		if class.ExtendsType != nil {
+			return inheritsAmbientInterface(class.ExtendsType.Name, local, expected, seen)
+		}
+	}
+	return false
+}
+
 func inheritedInterfaceFields(declaration *syntax.Interface, origin *scope, seen map[*syntax.Interface]bool) []typeField {
 	if declaration == nil || seen[declaration] {
 		return nil

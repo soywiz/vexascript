@@ -1,0 +1,2 @@
+val formatter = await import("./invalid.ts")
+console.log(formatter.status)

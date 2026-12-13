@@ -231,10 +231,9 @@ func (sources *declarationSources) addAmbientImports(path string, ambient ambien
 	if program == nil {
 		return false
 	}
-	module := exportedDeclaration{path: path, program: program}
 	for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
 		if id != nil {
-			types[id.Name] = sources.namespaceTypeImport(module)
+			types[id.Name] = sources.ambientNamespaceTypeImport(path, specifier, ambient)
 		}
 	}
 	for _, item := range decl.Specifiers {
@@ -247,6 +246,12 @@ func (sources *declarationSources) addAmbientImports(path string, ambient ambien
 		}
 	}
 	return true
+}
+
+func (sources *declarationSources) ambientNamespaceTypeImport(path, specifier string, ambient ambientDeclarations) analysis.TypeImport {
+	return analysis.TypeImport{NamespaceProgram: ambient.module(specifier), Namespace: func(name string) analysis.TypeImport {
+		return sources.typeImport(ambient.namedExport(path, specifier, name, make(map[declarationKey]bool)))
+	}}
 }
 
 func (sources *declarationSources) typeModules(path string) func(string) analysis.TypeImport {
@@ -287,6 +292,9 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 		}
 	}
 	if found.node == nil && found.namespaceBody != nil {
+		if found.ambientModule != "" {
+			return sources.ambientNamespaceTypeImport(found.path, found.ambientModule, sources.projectAmbientTypes(found.path))
+		}
 		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
 	}
 	if namespace, ok := found.node.(*syntax.Namespace); ok {

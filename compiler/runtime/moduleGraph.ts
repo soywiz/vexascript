@@ -45,6 +45,7 @@ import {
   resolveTextModuleImportPath,
   textModuleSourceSpecifier
 } from "./textModuleImports";
+import type { EmitProgramRuntimeSeed } from "./emitter";
 import type { ModuleGraphIncrementalCache, ModuleGraphOptions } from "./moduleGraphModel";
 export type {
   GlobalSymbolSourceOptions,
@@ -216,7 +217,7 @@ interface CachedModuleTypeContext {
   importedSymbols: Map<string, ImportedSymbolResolution>;
   localExternalDeclarations: Statement[];
   localExternalDeclarationLocations: Map<Statement, ExternalDeclarationLocation>;
-  emitRuntimeSeed: ReturnType<typeof createTranspileRuntimeSeed>;
+  emitRuntimeSeed: EmitProgramRuntimeSeed;
 }
 
 interface CachedCompiledModule {
@@ -232,6 +233,17 @@ interface ExternalDeclarationLocation {
   filePath: string;
   line: number;
   character: number;
+}
+
+function moduleEmitRuntimeSeed(
+  declarations: readonly Statement[],
+  locations: ReadonlyMap<Statement, ExternalDeclarationLocation>,
+  baseSeed?: EmitProgramRuntimeSeed
+): EmitProgramRuntimeSeed {
+  return createTranspileRuntimeSeed(declarations, baseSeed, (statement) => {
+    const path = locations.get(statement)?.filePath;
+    return !path || parserOptionsForModulePath(path).language !== "typescript";
+  });
 }
 
 interface ModuleTypeContext {
@@ -907,6 +919,10 @@ export async function bundleModuleGraph(
       importedSymbols,
       ambientDeclarations: moduleAmbientDeclarations,
       typeCheck: options.typeCheck ?? true,
+      emitRuntimeSeed: moduleEmitRuntimeSeed(
+        [...moduleAmbientDeclarations, ...prioritizedExternalDeclarations],
+        externalDeclarationLocations
+      ),
       ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
       ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
       ...(options.jsxImportSource ? { jsxImportSource: options.jsxImportSource } : {})
@@ -1033,6 +1049,8 @@ export async function bundleModuleGraphAsModules(
   await ensureEcmaScriptRuntimeProgram();
 
   const emittedByPath = new Map<string, string>();
+  const runtimeDependenciesByPath = new Map<string, string[]>();
+  const runtimeRoots = new Set<string>([entryFilePath]);
   const analysisByPath = new Map<string, Analysis | null>();
   const reexportsByPath = new Map<string, readonly ProjectReexport[]>();
   const localTypeContextByPath = new Map<string, ModuleTypeContext>();
@@ -1118,6 +1136,10 @@ export async function bundleModuleGraphAsModules(
     const localImports = ast
       ? await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)
       : [];
+    runtimeDependenciesByPath.set(filePath, [
+      ...localImports.filter(({ statement }) => importHasRuntimeBindings(statement)).map(({ targetPath }) => targetPath),
+      ...dynamicImports.filter(({ targetPath }) => extname(targetPath).toLowerCase() === ".vx").map(({ targetPath }) => targetPath)
+    ]);
     const explicitlyImportedGlobals = new Set<Statement>();
     for (const { statement, targetPath } of localImports) {
       if (!globalSourceFileSet.has(targetPath) || !importHasRuntimeBindings(statement)) continue;
@@ -1253,10 +1275,12 @@ export async function bundleModuleGraphAsModules(
         localExternalDeclarations
       );
       if (!reusableTypeContext && incrementalState) {
-        emitRuntimeSeed = createTranspileRuntimeSeed(
+        const updatedRuntimeSeed = moduleEmitRuntimeSeed(
           prioritizedExternalDeclarations,
+          externalDeclarationLocations,
           moduleAmbientEmitRuntimeSeed
         );
+        emitRuntimeSeed = updatedRuntimeSeed;
         const typeContext: CachedModuleTypeContext = {
           importKey,
           externalDeclarations,
@@ -1264,7 +1288,7 @@ export async function bundleModuleGraphAsModules(
           importedSymbols: new Map<string, ImportedSymbolResolution>(importedSymbols),
           localExternalDeclarations,
           localExternalDeclarationLocations,
-          emitRuntimeSeed
+          emitRuntimeSeed: updatedRuntimeSeed
         };
         incrementalState.typeContextByPath.set(filePath, typeContext);
       }
@@ -1323,8 +1347,9 @@ export async function bundleModuleGraphAsModules(
 
     const emitStartedAt = monotonicNow();
     workCounts.emittedModuleCount += 1;
-    emitRuntimeSeed ??= createTranspileRuntimeSeed(
+    emitRuntimeSeed ??= moduleEmitRuntimeSeed(
       prioritizedExternalDeclarations,
+      externalDeclarationLocations,
       moduleAmbientEmitRuntimeSeed
     );
     const result = transpile(source, {
@@ -1406,6 +1431,7 @@ export async function bundleModuleGraphAsModules(
         );
         if (usesModules) await visit(filePath);
         if (emittedByPath.has(filePath)) {
+          runtimeRoots.add(filePath);
           const importPath = relative(dirname(entryFilePath), filePath);
           const specifier = importPath.startsWith(".") ? importPath : "./" + importPath;
           globalChunks.push(`await import(${JSON.stringify(specifier)});`);
@@ -1454,6 +1480,23 @@ export async function bundleModuleGraphAsModules(
   options.profile?.({ phase: "analysis", elapsedMs: phaseTimings.analysis, moduleCount, ...workCounts });
   options.profile?.({ phase: "emit", elapsedMs: phaseTimings.emit, moduleCount, ...workCounts });
 
+  if (moduleFormat === "commonjs") {
+    // The JavaScript bundler emits TypeScript modules reachable only through
+    // dynamic imports. Semantic analysis leaves that bundler's input intact.
+    const runtimeModules = new Set<string>();
+    const pending = [...runtimeRoots];
+    while (pending.length > 0) {
+      const filePath = pending.pop()!;
+      if (runtimeModules.has(filePath)) continue;
+      runtimeModules.add(filePath);
+      pending.push(...(runtimeDependenciesByPath.get(filePath) ?? []));
+    }
+    for (const filePath of emittedByPath.keys()) {
+      if (parserOptionsForModulePath(filePath).language === "typescript" && !runtimeModules.has(filePath)) {
+        emittedByPath.delete(filePath);
+      }
+    }
+  }
   return {
     entrySource: [...globalChunks, emittedByPath.get(entryFilePath) ?? ""].filter((chunk) => chunk.trim().length > 0).join("\n"),
     moduleSources: emittedByPath,

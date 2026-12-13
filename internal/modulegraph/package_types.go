@@ -192,6 +192,7 @@ type exportedDeclaration struct {
 	path          string
 	namespace     string
 	namespaceBody *syntax.Program
+	ambientModule string
 	localName     bool
 	typeOnly      bool
 }
@@ -338,7 +339,7 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 			if imported.NamespaceImport != nil && imported.NamespaceImport.Name == name {
 				if module := sources.projectAmbientTypes(path).module(imported.Path()); module != nil && !sources.navigation &&
 					sources.importPaths(path).Mappings[imported.Path()] == "" {
-					return exportedDeclaration{namespaceBody: module, location: imported.NamespaceImport, path: path, typeOnly: imported.TypeOnly}
+					return exportedDeclaration{namespaceBody: module, location: imported.NamespaceImport, path: path, typeOnly: imported.TypeOnly, ambientModule: imported.Path()}
 				}
 				return exportedDeclaration{namespace: sources.declarationEntry(path, imported.Path()), location: imported.NamespaceImport, path: path, typeOnly: imported.TypeOnly}
 			}

@@ -217,6 +217,29 @@ async function getTypingsFileIndex(
   }
 }
 
+export async function collectDeclarationNamespaceInterfaces(
+  filePath: string,
+  options: ModuleResolutionOptions
+): Promise<ReadonlyMap<string, InterfaceStatement>> {
+  const interfaces = new Map<string, InterfaceStatement>();
+  const owner = await getTypingsFileIndex(filePath, options);
+  if (!owner) return interfaces;
+  for (const statement of owner.ast.body) {
+    if (!(statement instanceof ImportStatement) || !statement.namespaceImport) continue;
+    const targetPath = owner.targetPathBySpecifier.get(statement.from.value);
+    if (!targetPath) continue;
+    const declarations = await getTypingsFileIndex(targetPath, options);
+    for (const entry of declarations?.directEntries ?? []) {
+      if (!(entry.statement instanceof ExportStatement)) continue;
+      const declaration = entry.statement.declaration;
+      if (declaration instanceof InterfaceStatement) {
+        interfaces.set(`${statement.namespaceImport.name}.${declaration.name.name}`, declaration);
+      }
+    }
+  }
+  return interfaces;
+}
+
 function extractImportedTypingsSpecifiers(ast: Program): string[] {
   const specifiers = new Set<string>();
 

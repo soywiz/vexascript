@@ -4,7 +4,7 @@ import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
 import { TokenType } from "compiler/parser/tokenizer";
 import { dynamicImportSymbolName } from "compiler/importedSymbols";
-import { getAmbientClassImport, type ImportedSymbolResolution } from "compiler/importedSymbols";
+import { getAmbientClassImport, getDeclarationNamespaceInterface, type ImportedSymbolResolution } from "compiler/importedSymbols";
 
 
 import { bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
@@ -538,6 +538,9 @@ export class TypeChecker {
     node: Node,
     scope: Scope
   ): AnalysisType | null {
+    const externalInterface = getDeclarationNamespaceInterface(node, qualifiedTypeName);
+    if (externalInterface) return namedType(externalInterface.name.name, resolvedTypeArguments, externalInterface);
+
     const path = qualifiedTypeName.split(".").map((segment) => segment.trim()).filter(Boolean);
     if (path.length < 2) {
       return null;
@@ -7162,7 +7165,8 @@ export class TypeChecker {
     if (classStatement) {
       const substitutions = this.typeParameterSubstitutions(classStatement.typeParameters, type);
       if (classStatement.extendsType?.name) {
-        const parentType = this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
+        const parentType = this.ambientImportedClassType(classStatement.extendsType.name, classStatement.extendsType)
+          ?? this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
         if (parentType instanceof NamedType) parents.push(parentType);
       }
       for (const implementedType of classStatement.implementsTypes ?? []) {
@@ -7175,9 +7179,16 @@ export class TypeChecker {
     const interfaceStatement = this.interfaceStatementsByName.get(type.name);
     if (interfaceStatement) {
       const substitutions = this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
+      const separator = type.name.lastIndexOf(".");
+      const namespace = separator >= 0 ? type.name.slice(0, separator) : "";
       for (const parentTypeName of interfaceStatement.extendsTypes ?? []) {
         if (!parentTypeName?.name) continue;
-        const parentType = this.typeFromTypeNameLooseWithSubstitutions(parentTypeName.name, substitutions);
+        const baseName = parseTypeNameShape(parentTypeName.name).baseName;
+        const reference = namespace && !baseName.includes(".") && this.knownNamedTypeExists(`${namespace}.${baseName}`)
+          ? `${namespace}.${parentTypeName.name}`
+          : parentTypeName.name;
+        const parentType = this.ambientImportedClassType(parentTypeName.name, parentTypeName)
+          ?? this.typeFromTypeNameLooseWithSubstitutions(reference, substitutions);
         if (parentType instanceof NamedType) parents.push(parentType);
       }
     }
@@ -17539,11 +17550,14 @@ export class TypeChecker {
     }
     if (candidate instanceof VarStatement) {
       const v = candidate as VarStatement;
-      if (v.declarations?.length) {
-        const type = this.typeFromAnnotationLoose(v.declarations[0]?.typeAnnotation) ?? this.typeFromAnnotationLoose(v.typeAnnotation) ?? UNKNOWN_TYPE;
-        return this.qualifyNamespaceType(type, namespaceName);
-      }
-      return this.qualifyNamespaceType(this.typeFromAnnotationLoose(v.typeAnnotation) ?? UNKNOWN_TYPE, namespaceName);
+      const declarator = v.declarations?.[0] ?? v;
+      const initializer = declarator.initializer ?? v.initializer;
+      const inferred = this.inferLooseInitializerType(initializer) ?? UNKNOWN_TYPE;
+      const inferredType = initializer && v.declarationKind === "const"
+        ? this.literalArgumentType(initializer, inferred)
+        : inferred;
+      const type = this.typeFromAnnotationLoose(declarator.typeAnnotation ?? v.typeAnnotation) ?? inferredType;
+      return this.qualifyNamespaceType(type, namespaceName);
     }
     if (candidate instanceof ClassStatement) {
       return namedType((candidate as ClassStatement).name.name);
@@ -17622,7 +17636,8 @@ export class TypeChecker {
     node: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
   ): InterfaceStatement | undefined {
     const path = node && this.externalDeclarationFilePathsByNode.get(node);
-    return path ? this.externalModuleInterfaces.get(path)?.get(name) : this.privateModuleInterfaces.get(name);
+    const imported = node && getDeclarationNamespaceInterface(node, name);
+    return imported ?? (path ? this.externalModuleInterfaces.get(path)?.get(name) : this.privateModuleInterfaces.get(name));
   }
 
   private namedTypeResolutionKey(type: NamedType): string {
@@ -18029,7 +18044,8 @@ export class TypeChecker {
       }
 
       if (classStatement.extendsType) {
-        const resolvedExtendsType = this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
+        const resolvedExtendsType = this.ambientImportedClassType(classStatement.extendsType.name, classStatement.extendsType)
+          ?? this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
         if (resolvedExtendsType instanceof NamedType) {
           const inheritedMembers = this.resolveNamedTypeMembersInternal(resolvedExtendsType, visited);
           if (inheritedMembers) {

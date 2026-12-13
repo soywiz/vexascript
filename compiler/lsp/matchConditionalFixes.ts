@@ -611,7 +611,7 @@ export function createMatchConditionalCodeActions(params: {
   if (!target) {
     return actions;
   }
-  const conversion = target.kind === "if-chain"
+  const conversion = "arms" in target
     ? ifChainToMatch(target, text)
     : matchToIfChain(target, text);
   if (!conversion) {

@@ -1,10 +1,10 @@
 import { ArrowFunctionExpression, CallExpression, NewExpression } from "compiler/ast/ast";
-import type { Node, Program } from "compiler/ast/ast";
+import type { Expr, Node, Program } from "compiler/ast/ast";
 
 import { type CodeAction, type TextEdit } from "vscode-languageserver/node.js";
 import { CodeActionKind } from "./codeActionKinds";
-import { findNodeAtPosition } from "./nodeSearch";
-import { offsetToPosition, tokenEndPosition, tokenStartPosition, type Position } from "./ranges";
+import { findBestMatchAtPosition } from "./nodeSearch";
+import { nodeRange, offsetToPosition, tokenEndPosition, tokenStartPosition, type Position } from "./ranges";
 
 interface RangedToken {
   value?: string;
@@ -14,10 +14,12 @@ interface RangedToken {
   };
 }
 
-type TrailingLambdaCall = (CallExpression | NewExpression) & {
-  args: Node[];
-  lastToken: RangedToken;
-};
+interface TrailingLambdaCandidate {
+  call: CallExpression | NewExpression;
+  args: Expr[];
+  closeParen: RangedToken;
+  lambda: ArrowFunctionExpression;
+}
 
 function isBraceLambda(node: Node | undefined): node is ArrowFunctionExpression {
   if (!node || !(node instanceof ArrowFunctionExpression)) {
@@ -35,26 +37,21 @@ function isBraceLambda(node: Node | undefined): node is ArrowFunctionExpression 
  * by checking that the node still ends on a `)` (the closing parenthesis sits
  * after the lambda) rather than on the lambda's closing `}`.
  */
-function isTrailingLambdaCandidate(node: Node): node is TrailingLambdaCall {
-  if (!(node instanceof CallExpression) && !(node instanceof NewExpression)) {
-    return false;
-  }
-  const args = (node as CallExpression | NewExpression).args;
-  if (!args || args.length === 0) {
-    return false;
-  }
-  const lastArg = args[args.length - 1];
-  if (!isBraceLambda(lastArg)) {
-    return false;
-  }
-  const lastToken = (node as { lastToken?: RangedToken }).lastToken;
-  return lastToken?.value === ")";
+function trailingLambdaCandidate(node: Node): TrailingLambdaCandidate | null {
+  if (!(node instanceof CallExpression) && !(node instanceof NewExpression)) return null;
+  const call = node as CallExpression | NewExpression;
+  const args = call.args;
+  if (!args || args.length === 0) return null;
+  const lambda = args[args.length - 1];
+  const closeParen = call.lastToken;
+  if (!isBraceLambda(lambda) || !closeParen || closeParen.value !== ")") return null;
+  return { call, args, closeParen, lambda };
 }
 
-function calleeSearchStartOffset(node: TrailingLambdaCall): number | null {
-  const callee = (node as CallExpression | NewExpression).callee as { lastToken?: RangedToken };
+function calleeSearchStartOffset(call: CallExpression | NewExpression): number | null {
+  const callee = call.callee;
   let offset = callee.lastToken?.range.end.offset ?? null;
-  const typeArguments = (node as CallExpression | NewExpression).typeArguments;
+  const typeArguments = call.typeArguments;
   if (typeArguments && typeArguments.length > 0) {
     const lastTypeArg = typeArguments[typeArguments.length - 1] as { lastToken?: RangedToken };
     const typeArgEnd = lastTypeArg.lastToken?.range.end.offset;
@@ -76,16 +73,17 @@ export function createTrailingLambdaCodeActions(params: {
     return [];
   }
 
-  const node = findNodeAtPosition(ast, position, isTrailingLambdaCandidate);
-  if (!node) {
-    return [];
-  }
+  const candidate = findBestMatchAtPosition<TrailingLambdaCandidate>(ast, position, (node) => {
+    const candidate = trailingLambdaCandidate(node);
+    if (!candidate) return null;
+    const range = nodeRange(node);
+    return range ? { range, build: () => candidate } : null;
+  });
+  if (!candidate) return [];
 
-  const args = node.args;
-  const lambda = args[args.length - 1] as ArrowFunctionExpression & { firstToken?: RangedToken; lastToken?: RangedToken };
+  const { call, args, closeParen, lambda } = candidate;
   const lambdaFirstToken = lambda.firstToken;
   const lambdaLastToken = lambda.lastToken;
-  const closeParen = node.lastToken;
   if (!lambdaFirstToken || !lambdaLastToken) {
     return [];
   }
@@ -111,7 +109,7 @@ export function createTrailingLambdaCodeActions(params: {
   } else {
     // The lambda is the only argument: drop the opening parenthesis entirely so
     // `foo({ x -> ... })` becomes `foo { x -> ... }`.
-    const searchStart = calleeSearchStartOffset(node);
+    const searchStart = calleeSearchStartOffset(call);
     if (searchStart === null) {
       return [];
     }

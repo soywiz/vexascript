@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/analysis"
@@ -51,7 +52,15 @@ func (declarations ambientDeclarations) namedExport(path, specifier, name string
 	defer delete(visiting, key)
 	for _, statement := range program.Body {
 		exported, ok := statement.(*syntax.Export)
-		if !ok || exported.From == nil {
+		if !ok {
+			continue
+		}
+		if exported.Assignment {
+			if found := ambientExportAssignmentMember(path, program, exported, name); found.exists() {
+				return found
+			}
+		}
+		if exported.From == nil {
 			continue
 		}
 		if exported.ExportAll {
@@ -65,6 +74,30 @@ func (declarations ambientDeclarations) namedExport(path, specifier, name string
 					return declarations.namedExport(path, exported.Path(), binding.LocalName(), visiting)
 				}
 			}
+		}
+	}
+	return exportedDeclaration{}
+}
+
+func ambientExportAssignmentMember(path string, program *syntax.Program, exported *syntax.Export, name string) exportedDeclaration {
+	expression, ok := exported.Declaration.(*syntax.Expression)
+	if !ok {
+		return exportedDeclaration{}
+	}
+	target, ok := expression.Expression.(*syntax.Identifier)
+	if !ok {
+		return exportedDeclaration{}
+	}
+	for _, sibling := range program.Body {
+		namespace, ok := sibling.(*syntax.Namespace)
+		if !ok || len(namespace.Names) != 1 || namespace.Names[0].Name != target.Name {
+			continue
+		}
+		nested := &syntax.Program{Body: namespace.Body.Body}
+		found := nestedDeclaration(exportedDeclaration{path: path, program: nested}, name)
+		if found.exists() {
+			found.program = &syntax.Program{Body: slices.Concat(nested.Body, program.Body)}
+			return found
 		}
 	}
 	return exportedDeclaration{}
@@ -192,12 +225,25 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 func (declarations *ambientDeclarations) addScopedGlobals(file string, program *syntax.Program, statements []syntax.Node) {
 	declarations.addGlobals(file, statements)
 	for _, statement := range statements {
-		declarations.scopes[statement] = program
-		if variables, ok := statement.(*syntax.Variable); ok {
-			for _, declarator := range variables.Declarators() {
-				declarations.scopes[declarator] = program
-				declarations.origins[declarator] = file
-			}
+		declarations.recordGlobalScope(file, program, statement)
+	}
+}
+
+func (declarations *ambientDeclarations) recordGlobalScope(file string, program *syntax.Program, statement syntax.Node) {
+	declarations.scopes[statement] = program
+	switch statement := statement.(type) {
+	case *syntax.Variable:
+		for _, declarator := range statement.Declarators() {
+			declarations.scopes[declarator] = program
+			declarations.origins[declarator] = file
+		}
+	case *syntax.Namespace:
+		for _, member := range statement.Body.Body {
+			declarations.recordGlobalScope(file, program, member)
+		}
+	case *syntax.Export:
+		if statement.Declaration != nil {
+			declarations.recordGlobalScope(file, program, statement.Declaration)
 		}
 	}
 }

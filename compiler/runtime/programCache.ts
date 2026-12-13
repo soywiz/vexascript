@@ -138,8 +138,18 @@ function reviveProgram(serialized: string): Program {
   return root as Program;
 }
 
+interface ProgramCacheHashHost {
+  crypto: {
+    subtle: {
+      digest(algorithm: "SHA-1", data: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer>;
+    };
+  };
+  TextEncoder: new () => { encode(source: string): Uint8Array<ArrayBuffer> };
+}
+
 async function hashText(source: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest("SHA-1", new globalThis.TextEncoder().encode(source));
+  const host = globalThis as ProgramCacheHashHost;
+  const digest = await host.crypto.subtle.digest("SHA-1", new host.TextEncoder().encode(source));
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 

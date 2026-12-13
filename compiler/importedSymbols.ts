@@ -1,5 +1,5 @@
 import { Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
-import type { ClassStatement, Node, Program, Statement } from "compiler/ast/ast";
+import type { ClassStatement, InterfaceStatement, Node, Program, Statement } from "compiler/ast/ast";
 import { walkAst } from "compiler/ast/traversal";
 import { inlineTypeReferences } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
@@ -17,6 +17,16 @@ export function setAmbientClassImports(statement: Statement, imports: ReadonlyMa
 
 export function getAmbientClassImport(node: Node, name: string): AmbientClassImport | undefined {
   return ambientClassImportsByNode.get(node)?.get(name);
+}
+
+const declarationNamespaceInterfacesByNode = new WeakMap<Node, ReadonlyMap<string, InterfaceStatement>>();
+
+export function setDeclarationNamespaceInterfaces(statement: Statement, interfaces: ReadonlyMap<string, InterfaceStatement>): void {
+  walkAst(statement, (node) => declarationNamespaceInterfacesByNode.set(node, interfaces));
+}
+
+export function getDeclarationNamespaceInterface(node: Node, name: string): InterfaceStatement | undefined {
+  return declarationNamespaceInterfacesByNode.get(node)?.get(name);
 }
 
 export interface ImportedSymbolDeclarationOrigin {

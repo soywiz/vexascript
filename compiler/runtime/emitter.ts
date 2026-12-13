@@ -3195,7 +3195,8 @@ function emptyEmitProgramRuntimeSeed(): EmitProgramRuntimeSeed {
 
 export function createEmitProgramRuntimeSeed(
   contextProgram: Program,
-  baseSeed?: EmitProgramRuntimeSeed
+  baseSeed?: EmitProgramRuntimeSeed,
+  includeOverload?: (statement: Statement) => boolean
 ): EmitProgramRuntimeSeed {
   const seed: EmitProgramRuntimeSeed = baseSeed
     ? cloneRuntimeSeed(baseSeed)
@@ -3248,7 +3249,7 @@ export function createEmitProgramRuntimeSeed(
         javaScriptImplementations.set(fn.name.name, { template: fn.jsInline, parameters: fn.parameters });
       }
       if (!fn.receiverType) {
-        if (!fn.declared) {
+        if (!fn.declared && (includeOverload?.(statement) ?? true)) {
           appendMapArrayValue(overloadBuckets, fn.name.name, fn);
         }
         if (!parameterNames.has(fn.name.name)) {
@@ -3415,6 +3416,23 @@ export function createEmitProgramRuntimeSeed(
   };
 }
 
+function distinctRuntimeOverloads(name: string, functions: readonly FunctionStatement[]): RuntimeOverloadInfo[] {
+  const overloads = new Map<string, RuntimeOverloadInfo>();
+  for (const fn of functions) {
+    const emittedName = overloadedFunctionName(name, fn.parameters);
+    const existing = overloads.get(emittedName);
+    if (!existing || !existing.hasBody && fn.missingBody !== true) {
+      overloads.set(emittedName, {
+        emittedName,
+        parameterTypes: visibleParameterTypeNames(fn.parameters),
+        hasBody: fn.missingBody !== true,
+        rest: fn.parameters.some((parameter) => parameter.rest === true)
+      });
+    }
+  }
+  return [...overloads.values()];
+}
+
 function collectEmitProgramRuntimeContext(
   contextProgram: Program,
   expressionTypes?: ReadonlyMap<Node, AnalysisType>,
@@ -3462,7 +3480,11 @@ function collectEmitProgramRuntimeContext(
       }
     }
 
-    const statementSeed = createEmitProgramRuntimeSeed(new Program([statement]));
+    const statementSeed = createEmitProgramRuntimeSeed(
+      new Program([statement]),
+      undefined,
+      () => options.sourceLanguage !== "typescript"
+    );
     for (const [name, functions] of statementSeed.overloadBuckets) {
       const existing = overloadBuckets.get(name);
       if (existing) {
@@ -3539,12 +3561,8 @@ function collectEmitProgramRuntimeContext(
     if (functions.length <= 1) {
       continue;
     }
-    overloads.set(name, functions.map((fn) => ({
-      emittedName: overloadedFunctionName(name, fn.parameters),
-      parameterTypes: visibleParameterTypeNames(fn.parameters),
-      hasBody: fn.missingBody !== true,
-      rest: fn.parameters.some((parameter) => parameter.rest === true)
-    })));
+    const distinct = distinctRuntimeOverloads(name, functions);
+    if (distinct.length > 1) overloads.set(name, distinct);
   }
 
   for (const { importedName, localName } of importedOverloadAliases) {
@@ -3562,12 +3580,8 @@ function collectEmitProgramRuntimeContext(
     if (!functions || functions.length <= 1) {
       continue;
     }
-    overloads.set(localName, functions.map((fn) => ({
-      emittedName: overloadedFunctionName(localName, fn.parameters),
-      parameterTypes: visibleParameterTypeNames(fn.parameters),
-      hasBody: fn.missingBody !== true,
-      rest: fn.parameters.some((parameter) => parameter.rest === true)
-    })));
+    const distinct = distinctRuntimeOverloads(localName, functions);
+    if (distinct.length > 1) overloads.set(localName, distinct);
   }
 
   if (unresolvedPropertyImports.size > 0) {

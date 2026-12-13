@@ -469,7 +469,7 @@ function resolveCalleeTarget(
     callee.firstToken.range.start.column,
     program
   );
-  return target?.kind === "analysis" ? target : null;
+  return target && "symbolAt" in target ? target : null;
 }
 
 async function buildSignaturesFromSymbol(

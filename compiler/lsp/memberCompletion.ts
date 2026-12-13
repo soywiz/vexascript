@@ -183,7 +183,8 @@ export async function buildMemberAccessCompletions(
     options,
     resolverOptions,
     resolverCache,
-    buildMemberCompletionItemsForType
+    (ast, analysis, name, prefix, line, dot, end, options, resolverOptions, cache) =>
+      buildMemberCompletionItemsForType(ast, analysis, name, prefix, line, dot, end, options, resolverOptions, cache, "instance")
   );
   if (analyzedReceiverResult.items.length > 0) {
     return analyzedReceiverResult.items;

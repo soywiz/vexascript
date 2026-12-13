@@ -1938,6 +1938,54 @@
     {"source": "ambient-imported-classes/package.json", "destination": "node_modules/@types/node/package.json"},
     {"source": "ambient-imported-classes/vexascript.json", "destination": "vexascript.json"}
   ]},
+  {"name": "node-ambient-stream-assignments-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "node-ambient-stream-assignments/bundle.expected", "files": {"checked.mjs": "node-ambient-stream-assignments/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "node-ambient-stream-assignments/run.expected"}, "setup": [
+    {"source": "node-ambient-stream-assignments/main.vx", "destination": "main.vx"},
+    {"source": "node-ambient-stream-assignments/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "node-ambient-stream-assignments/package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "node-ambient-stream-assignments/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "node-ambient-stream-assignments-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "node-ambient-stream-assignments/invalid.expected", "setup": [
+    {"source": "node-ambient-stream-assignments/invalid.vx", "destination": "invalid.vx"},
+    {"source": "node-ambient-stream-assignments/index.d.ts", "destination": "node_modules/@types/node/index.d.ts"},
+    {"source": "node-ambient-stream-assignments/package.json", "destination": "node_modules/@types/node/package.json"},
+    {"source": "node-ambient-stream-assignments/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "dynamic-typescript-runtime-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "dynamic-typescript-runtime/bundle.expected", "files": {"checked.mjs": "dynamic-typescript-runtime/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "dynamic-typescript-runtime/run.expected"}, "setup": [
+    {"source": "dynamic-typescript-runtime/main.vx", "destination": "main.vx"},
+    {"source": "dynamic-typescript-runtime/formatter.ts", "destination": "formatter.ts"},
+    {"source": "dynamic-typescript-runtime/title.txt", "destination": "title.txt"}
+  ]},
+  {"name": "dynamic-typescript-runtime-transpile-only", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs", "--transpile-only"], "expected": "dynamic-typescript-runtime/bundle.expected", "files": {"checked.mjs": "dynamic-typescript-runtime/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "dynamic-typescript-runtime/run.expected"}, "setup": [
+    {"source": "dynamic-typescript-runtime/main.vx", "destination": "main.vx"},
+    {"source": "dynamic-typescript-runtime/formatter.ts", "destination": "formatter.ts"},
+    {"source": "dynamic-typescript-runtime/title.txt", "destination": "title.txt"}
+  ]},
+  {"name": "dynamic-typescript-runtime-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "dynamic-typescript-runtime/invalid.expected", "setup": [
+    {"source": "dynamic-typescript-runtime/invalid.vx", "destination": "invalid.vx"},
+    {"source": "dynamic-typescript-runtime/invalid.ts", "destination": "invalid.ts"}
+  ]},
+  {"name": "typescript-constructor-lexical-default", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "typescript-constructor-lexical-default/bundle.expected", "files": {"checked.mjs": "typescript-constructor-lexical-default/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "typescript-constructor-lexical-default/run.expected"}, "setup": [
+    {"source": "typescript-constructor-lexical-default/main.vx", "destination": "main.vx"},
+    {"source": "typescript-constructor-lexical-default/config.ts", "destination": "config.ts"},
+    {"source": "typescript-constructor-lexical-default/format.ts", "destination": "format.ts"}
+  ]},
+  {"name": "typescript-constructor-lexical-default-transpile-only", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs", "--transpile-only"], "expected": "typescript-constructor-lexical-default/bundle.expected", "files": {"checked.mjs": "typescript-constructor-lexical-default/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "typescript-constructor-lexical-default/run.expected"}, "setup": [
+    {"source": "typescript-constructor-lexical-default/main.vx", "destination": "main.vx"},
+    {"source": "typescript-constructor-lexical-default/config.ts", "destination": "config.ts"},
+    {"source": "typescript-constructor-lexical-default/format.ts", "destination": "format.ts"}
+  ]},
+  {"name": "declaration-namespace-imports-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "declaration-namespace-imports/bundle.expected", "files": {"checked.mjs": "declaration-namespace-imports/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "declaration-namespace-imports/run.expected"}, "setup": [
+    {"source": "declaration-namespace-imports/main.vx", "destination": "main.vx"},
+    {"source": "declaration-namespace-imports/index.d.ts", "destination": "node_modules/scope-kit/index.d.ts"},
+    {"source": "declaration-namespace-imports/shapes.d.ts", "destination": "node_modules/scope-kit/shapes.d.ts"},
+    {"source": "declaration-namespace-imports/package.json", "destination": "node_modules/scope-kit/package.json"}
+  ]},
+  {"name": "declaration-namespace-imports-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "declaration-namespace-imports/invalid.expected", "setup": [
+    {"source": "declaration-namespace-imports/invalid.vx", "destination": "invalid.vx"},
+    {"source": "declaration-namespace-imports/index.d.ts", "destination": "node_modules/scope-kit/index.d.ts"},
+    {"source": "declaration-namespace-imports/shapes.d.ts", "destination": "node_modules/scope-kit/shapes.d.ts"},
+    {"source": "declaration-namespace-imports/package.json", "destination": "node_modules/scope-kit/package.json"}
+  ]},
   {"name": "declaration-query-scopes-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "declaration-query-scopes/bundle.expected", "files": {"checked.mjs": "declaration-query-scopes/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "declaration-query-scopes/run.expected"}, "setup": [
     {"source": "declaration-query-scopes/main.vx", "destination": "main.vx"},
     {"source": "declaration-query-scopes/model.d.ts", "destination": "model.d.ts"}

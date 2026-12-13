@@ -1,0 +1,2 @@
+val input: NodeJS.ReadableStream = "not a stream"
+console.log(input)

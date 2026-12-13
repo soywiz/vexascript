@@ -29,8 +29,8 @@ describe("self-hosting CI summary", () => {
     expect(timings).toContain("use `--noCheck` for unchecked builds and emit JavaScript per file");
     expect(timings).toContain("Official versions measured: TypeScript 6.0.3, TypeScript 7.0.2.");
     expect(timings).toContain("| VexaScript compiler (with type checks) | 4.800 s (11 diagnostics) | 2.400 s (15 diagnostics) | 7.000 s | 0.680 s |");
-    expect(timings).toContain("A diagnostic count marks a timed rejection before emission.");
-    expect(timings).toContain("including modules the normal entrypoint loads dynamically");
+    expect(timings).toContain("A diagnostic count means the checked compilation failed its CI requirement.");
+    expect(timings).toContain("use the same entrypoint, including modules the normal entrypoint loads dynamically");
     expect(timings).toContain("| Collections example (transpile only) | 0.900 s | 0.012 s | — | — |");
     expect(timings).toContain("| Collections example (with VexaScript checks) | 1.000 s | 0.018 s | — | — |");
     expect(timings).toContain("| Hello World (transpile only) | 0.800 s | 0.005 s | — | — |");

@@ -65,7 +65,7 @@ import {
 import { createSignatureHelp, hasSignatureHelpContext } from "./signatureHelp";
 import { createInlayHints } from "./inlayHints";
 import { clearAmbientTypesCache } from "./ambientTypesLoader";
-import { createAutoAwaitDecorations } from "./autoAwaitDecorations";
+import { createAutoAwaitDecorations, type AutoAwaitDecoration } from "./autoAwaitDecorations";
 import { createDocumentSymbols, createWorkspaceSymbols } from "./symbols";
 export { candidateCharacters } from "./navigation";
 import {
@@ -177,8 +177,8 @@ export function startLspServer(options: LspServerOptions): void {
   let workspaceSymbolExportsPromise: ReturnType<typeof buildSymbolExports> | null = null;
 
   function nowMs(): number {
-    return typeof globalThis.performance?.now === "function"
-      ? globalThis.performance.now()
+    return typeof performance !== "undefined" && typeof performance.now === "function"
+      ? performance.now()
       : Date.now();
   }
 
@@ -1145,7 +1145,7 @@ export function startLspServer(options: LspServerOptions): void {
 
   // Custom request: the editor asks for the lines that receive an implicit `await` so it can render
   // gutter icons (similar to Kotlin's suspend-call markers). Not part of the standard LSP protocol.
-  connection.onRequest(LANGUAGE_AUTO_AWAIT_REQUEST, (params: { textDocument: { uri: string }; range?: Range }) =>
+  connection.onRequest<AutoAwaitDecoration[] | null, void>(LANGUAGE_AUTO_AWAIT_REQUEST, (params: { textDocument: { uri: string }; range?: Range }) =>
     logTimedOperationSync("vexa/autoAwaitDecorations", () => {
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
@@ -1189,7 +1189,7 @@ export function startLspServer(options: LspServerOptions): void {
     })
   );
 
-  connection.onRequest("vexa/onTypeFormatting", (params: {
+  connection.onRequest<TextEdit[], void>("vexa/onTypeFormatting", (params: {
     textDocument: { uri: string };
     position: { line: number; character: number };
     ch: string;

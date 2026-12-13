@@ -1,0 +1,3 @@
+import { Config } from "./config.ts"
+import { format as display } from "./format.ts"
+console.log(display(new Config().get().toString()))

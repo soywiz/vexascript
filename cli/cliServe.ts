@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile, stat, watch } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
+import type { BundledModuleArtifacts } from "./model";
 import type { VexaServeMapping } from "../compiler/project";
 import type { TranspileDiagnostic, TranspileTarget } from "../compiler/runtime/transpile";
 import { basename, extname, relative, resolve } from "../compiler/utils/path";
@@ -287,7 +288,7 @@ export async function startServeSession(options: ServeOptions): Promise<RunningS
     const phaseTimings = { parseMs: 0, analysisMs: 0, emitMs: 0 };
     const versionsBeforeBuild = new Map<string, string | null>();
     for (const filePath of changedFiles) versionsBeforeBuild.set(filePath, await fileVersion(filePath));
-    const result = await createBundledModuleArtifacts(bundleInput, target, project, jsxOptions, {
+    const result: BundledModuleArtifacts = await createBundledModuleArtifacts(bundleInput, target, project, jsxOptions, {
       ambientDeclarations,
       moduleGraphIncrementalCache,
       nodeModuleIncrementalCache,
@@ -329,7 +330,7 @@ export async function startServeSession(options: ServeOptions): Promise<RunningS
     }
   };
 
-  const drainPendingRebuild = async (): Promise<void> => {
+  async function drainPendingRebuild(): Promise<void> {
     if (closed || rebuildInProgress) return;
     const candidates = [...pendingChangedFiles];
     pendingChangedFiles.clear();
@@ -350,7 +351,7 @@ export async function startServeSession(options: ServeOptions): Promise<RunningS
       rebuildInProgress = false;
       schedulePendingRebuild();
     }
-  };
+  }
 
   console.log(`Bundling ${bundleInput}...`);
   await rebuildBundle("initial", []);
@@ -392,13 +393,14 @@ export async function startServeSession(options: ServeOptions): Promise<RunningS
     }
 
     try {
-      const content = await readFile(filePath);
       const extension = extname(filePath).toLowerCase();
       const contentType = CONTENT_TYPES[extension] ?? "application/octet-stream";
       if (extension === ".html") {
-        respond(response, 200, injectedHtmlDocument(content.toString("utf8"), rootDir, bundleInput), contentType);
+        const html = await readFile(filePath, "utf8");
+        respond(response, 200, injectedHtmlDocument(html, rootDir, bundleInput), contentType);
         return;
       }
+      const content = await readFile(filePath);
       response.writeHead(200, {
         "Content-Type": contentType,
         "Cache-Control": "no-cache"

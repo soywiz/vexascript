@@ -373,6 +373,9 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 		return true
 	}
+	if ambientInterfaceAssignable(from, source, to, target) {
+		return true
+	}
 	if right, known := objectShape(to, target); known {
 		instance := typeMember{name: from, scope: source}
 		left, object := objectShape(from, source)

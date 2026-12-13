@@ -1,0 +1,2 @@
+val formatter = await import("./formatter.ts")
+console.log(formatter.display("ready"))

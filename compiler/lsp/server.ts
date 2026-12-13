@@ -11,19 +11,22 @@ import {
   createConnection,
   ProposedFeatures,
   TextDocuments,
+  type Connection,
   type InitializeParams
 } from "vscode-languageserver/node.js";
-import { TextDocument as LspTextDocument } from "vscode-languageserver-textdocument";
-import { AnalysisSessionCache, createAnalysisSession } from "./analysisSession";
+import { TextDocument as LspTextDocument, type TextDocument } from "vscode-languageserver-textdocument";
+import { AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "./analysisSession";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { loadGlobalSymbolDeclarationFiles } from "compiler/runtime/moduleGraph";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
 import { loadProject } from "compiler/project";
 import { DEFAULT_CANONICAL_SYNTAX, type CanonicalSyntax } from "compiler/canonicalSyntax";
-import { loadAmbientTypesForProject } from "./ambientTypesLoader";
+import { loadAmbientTypesForProject, type AmbientModuleLocation } from "./ambientTypesLoader";
+import type { Statement } from "compiler/ast/ast";
 import { getProjectIndex, type ProjectIndex } from "./projectAnalysis";
 import { uriToFilePath } from "./importFixes";
 import { startLspServer } from "./serverCore";
+import type { LspServerEnvironment } from "./serverCore";
 import { recoverSourceForJsxTagCompletion } from "./completion";
 import { relative, resolve as resolvePath } from "compiler/utils/path";
 import { fileWriteData, setVfs, vfs, Vfs, type VfsDirEntry, type VfsStat } from "compiler/vfs";
@@ -122,7 +125,7 @@ class NodeServerVfs extends Vfs {
 
 setVfs(new NodeServerVfs());
 
-const connection = createConnection(ProposedFeatures.all, process.stdin, process.stdout);
+const connection: Connection = createConnection(ProposedFeatures.all, process.stdin, process.stdout);
 const documents = new TextDocuments(LspTextDocument);
 let sourceRoots: string[] = [];
 let importMappings: Readonly<Record<string, string>> = {};
@@ -218,7 +221,7 @@ async function getSessionForFilePathFromOpenDocuments(filePath: string) {
   return projectIndex.getSessionForFilePath(resolvePath(filePath));
 }
 
-const analysisSessions = new AnalysisSessionCache(async (document, baseSession) => {
+const analysisSessions = new AnalysisSessionCache(async (document, baseSession): Promise<ResolvedExternals> => {
   const recoveredSource = baseSession.ast ? null : recoverSourceForJsxTagCompletion(document.getText());
   const importAst = baseSession.ast ?? (recoveredSource ? createAnalysisSession(recoveredSource).ast : null);
   if (!importAst) {
@@ -283,23 +286,23 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession) 
   } =
     await collectAllImportedDeclarations(importAst, context);
 
+  const ambientDeclarationLocations = new Map<Statement, AmbientModuleLocation>();
+  for (const [statement, location] of globalDeclarationLocations) ambientDeclarationLocations.set(statement, location);
+  for (const [statement, location] of domDeclarationLocations) ambientDeclarationLocations.set(statement, location);
+  for (const [statement, location] of ambientTypes.globalDeclarationLocations) ambientDeclarationLocations.set(statement, location);
   return {
     externalDeclarations,
     externalDeclarationLocations,
     importedSymbols,
     invalidImportedBindings,
     ambientDeclarations: [...globalDeclarations, ...domDeclarations, ...ambientTypes.globalDeclarations],
-    ambientDeclarationLocations: new Map([
-      ...globalDeclarationLocations,
-      ...domDeclarationLocations,
-      ...ambientTypes.globalDeclarationLocations
-    ]),
+    ambientDeclarationLocations,
     ambientModuleDeclarations: ambientTypes.moduleDeclarations,
     ambientModuleLocations: ambientTypes.moduleDeclarationLocations
   };
 });
 
-function syncOpenDocumentWithProjectIndex(document: LspTextDocument): void {
+function syncOpenDocumentWithProjectIndex(document: TextDocument): void {
   const filePath = uriToFilePath(document.uri);
   if (filePath) {
     loadProject(filePath).then((project) => {
@@ -313,33 +316,30 @@ function syncOpenDocumentWithProjectIndex(document: LspTextDocument): void {
   }
 }
 
-startLspServer({
-  connection,
-  documents,
-  analysisSessions,
-  environment: {
-    getSourceRoots: () => sourceRoots,
-    getImportMappings: () => importMappings,
-    getCanonicalSyntax: (uri) => canonicalSyntaxByUri.get(uri) ?? DEFAULT_CANONICAL_SYNTAX,
-    getSessionForFilePath: getSessionForFilePathFromOpenDocuments,
-    onInitialize: (params) => {
-      sourceRoots = resolveSourceRoots(params);
-      projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
-    },
-    onDocumentOpenedOrChanged: syncOpenDocumentWithProjectIndex,
-    onDocumentClosed: (document) => {
-      const filePath = uriToFilePath(document.uri);
-      canonicalSyntaxByUri.delete(document.uri);
-      if (filePath) {
-        projectIndex.clearOpenDocument(filePath);
-        projectIndex.invalidateFile(filePath);
-      }
-    },
-    workspace: {
-      refreshDiagnosticsCommand: REFRESH_DIAGNOSTICS_COMMAND,
-      installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
-      installDependencies,
-      onWatchedFileChanged: (filePath) => projectIndex.invalidateFile(filePath)
+const environment: LspServerEnvironment = {
+  getSourceRoots: () => sourceRoots,
+  getImportMappings: () => importMappings,
+  getCanonicalSyntax: (uri) => canonicalSyntaxByUri.get(uri) ?? DEFAULT_CANONICAL_SYNTAX,
+  getSessionForFilePath: getSessionForFilePathFromOpenDocuments,
+  onInitialize: (params) => {
+    sourceRoots = resolveSourceRoots(params);
+    projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
+  },
+  onDocumentOpenedOrChanged: syncOpenDocumentWithProjectIndex,
+  onDocumentClosed: (document) => {
+    const filePath = uriToFilePath(document.uri);
+    canonicalSyntaxByUri.delete(document.uri);
+    if (filePath) {
+      projectIndex.clearOpenDocument(filePath);
+      projectIndex.invalidateFile(filePath);
     }
+  },
+  workspace: {
+    refreshDiagnosticsCommand: REFRESH_DIAGNOSTICS_COMMAND,
+    installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
+    installDependencies,
+    onWatchedFileChanged: (filePath) => projectIndex.invalidateFile(filePath)
   }
-});
+};
+
+startLspServer({ connection, documents, analysisSessions, environment });

@@ -58,6 +58,7 @@ func (s *scope) registerNamespace(node *syntax.Namespace, ambient bool) *namespa
 		return nil
 	}
 	local := namespace.scope
+	local.namedInterfaces = local.namedInterfaces || ambient || node.Declared
 	for _, statement := range node.Body.Body {
 		declared := declaration(statement)
 		export, isExport := statement.(*syntax.Export)
@@ -75,14 +76,22 @@ func (s *scope) registerNamespace(node *syntax.Namespace, ambient bool) *namespa
 		case *syntax.Variable:
 			if ambient || node.Declared {
 				for _, declarator := range item.Declarators() {
-					if declarator.TypeAnnotation == nil {
+					valueType := "any"
+					if declarator.TypeAnnotation != nil {
+						valueType = declarator.TypeAnnotation.Name
+					} else if declarator.DeclarationKind == "const" {
+						if literal, ok := declarator.Initializer.(*syntax.Literal); ok {
+							valueType = argumentLiteralName(literal, literalType(literal))
+						}
+					}
+					if valueType == "any" {
 						continue
 					}
 					for _, name := range declarator.BindingIdentifiers() {
 						local.names[name.Name] = &Binding{
 							Name: name, Declaration: declarator, Kind: declarator.DeclarationKind, declaredIn: local,
-							Type:   declarator.TypeAnnotation.Name,
-							member: typeMember{name: declarator.TypeAnnotation.Name, scope: local},
+							Type:   valueType,
+							member: typeMember{name: valueType, scope: local},
 						}
 					}
 				}

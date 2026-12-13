@@ -9,6 +9,7 @@ import {
   readDtsSource
 } from "./dtsModuleGraph";
 import { resolveNodeModulesTypingsPath } from "compiler/moduleResolution";
+import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "./crossFileContext";
 import { dirname, resolve } from "compiler/utils/path";
 import { vfs, type Vfs } from "compiler/vfs";
 
@@ -103,6 +104,7 @@ async function parseAndCollect(
             continue;
           }
           moduleBody.push(moduleStatement);
+          lexicalScopes.set(moduleStatement, ns.body.body);
         }
         const existing = moduleDeclarations.get(name);
         if (existing) {
@@ -182,17 +184,23 @@ function ambientClassImports(
     if (!(statement instanceof ImportStatement)) continue;
     const moduleName = statement.from.value;
     const alternateName = moduleName.startsWith("node:") ? moduleName.slice(5) : `node:${moduleName}`;
-    for (const specifier of statement.specifiers) {
-      for (const name of [moduleName, alternateName]) {
-        const declarations = moduleDeclarations.get(name) ?? [];
-        const target = declarations.find((candidate) => {
-          const declaration = candidate instanceof ExportStatement ? candidate.declaration : candidate;
-          return declaration instanceof ClassStatement && declaration.name.name === specifier.imported.name;
-        });
-        const declaration = target instanceof ExportStatement ? target.declaration : target;
-        if (declaration instanceof ClassStatement) {
-          imports.set((specifier.local ?? specifier.imported).name, { moduleName: name, declaration });
-          break;
+    for (const name of [moduleName, alternateName]) {
+      const declarations = moduleDeclarations.get(name) ?? [];
+      const exportEquals = detectAmbientExportEqualsName(declarations);
+      const exportNamespace = exportEquals && findAmbientNamespaceBody(declarations, exportEquals);
+      for (const candidate of [...declarations, ...(exportNamespace || [])]) {
+        const declaration = candidate instanceof ExportStatement ? candidate.declaration : candidate;
+        if (!(declaration instanceof ClassStatement)) continue;
+        const exportedName = declaration.name.name;
+        for (const specifier of statement.specifiers) {
+          if (specifier.imported.name === exportedName) {
+            const alias = (specifier.local ?? specifier.imported).name;
+            if (!imports.has(alias)) imports.set(alias, { moduleName: name, declaration });
+          }
+        }
+        if (statement.namespaceImport) {
+          const alias = `${statement.namespaceImport.name}.${exportedName}`;
+          if (!imports.has(alias)) imports.set(alias, { moduleName: name, declaration });
         }
       }
     }
