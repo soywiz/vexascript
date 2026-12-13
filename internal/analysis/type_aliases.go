@@ -274,6 +274,12 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	if inner := unparenthesizedType(name); inner != name {
 		return s.resolveAlias(inner, seen)
 	}
+	if optionalBase, optional := strings.CutSuffix(name, "?"); optional {
+		if inner := unparenthesizedType(optionalBase); inner != optionalBase &&
+			topLevelTypeIndex(inner, "|") < 0 && topLevelTypeIndex(inner, "&") < 0 && topLevelTypeIndex(inner, "=>") < 0 {
+			return inner + "?"
+		}
+	}
 	if strings.HasPrefix(name, "`") {
 		if resolved, known := s.templateLiteralType(name, seen); known {
 			return resolved

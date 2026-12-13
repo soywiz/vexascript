@@ -330,6 +330,8 @@ Must be imported before use.
 
 ## Nullable types
 
+- `User?` and `(User)?` accept a `User` value or `undefined`.
+
 `T?` in a type position means exactly `T | undefined`; it is valid in nested
 type forms and generic arguments such as `T?[]`, `Context<User?>`, and
 `createContext<User?>(undefined)`. It does not include `null`.

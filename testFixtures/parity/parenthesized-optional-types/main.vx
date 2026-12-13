@@ -1,0 +1,15 @@
+import { readLabel } from "./reader"
+
+class Token(val label: string)
+
+class Reader {
+  fun parse(): string {
+    return this.read(new Token("ok"))
+  }
+
+  private fun read(token: (Token)?): string {
+    return token?.label ?? "none"
+  }
+}
+
+console.log(readLabel(), new Reader().parse())

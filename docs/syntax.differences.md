@@ -669,6 +669,8 @@ TypeScript has no direct property-reference expression. The closest equivalent i
 
 ## Nullable types
 
+VexaScript accepts both `User?` and `(User)?` in parameter annotations. In TypeScript sources, `(User) | undefined` accepts the same argument values.
+
 VexaScript accepts `T?` as shorthand for `T | undefined` in every type position,
 including nested generic arguments and explicit generic calls:
 

@@ -113,7 +113,7 @@ Both compilers parse ambient `val` declarations and normalize array shorthand re
 
 Comma-separated variable declarations share the same AST and checked bundle output. Fixtures cover multiple exported variables, destructuring, loop initializers, delegated variables, and diagnostics for a later declaration in the list.
 
-Optional parameters accept values typed as a compatible union with `undefined`. Shared fixtures also cover class inheritance, passing mutable arrays to read-only parameters, boolean literal assertions and the diagnostic labels for incompatible optional arguments.
+Optional parameters accept values typed as a compatible union with `undefined`. A shared fixture also checks parenthesized optional annotations in calls to methods declared later in the same class. Shared fixtures also cover class inheritance, passing mutable arrays to read-only parameters, boolean literal assertions and the diagnostic labels for incompatible optional arguments.
 
 Enum fixtures verify computed indexing after a named import, initializer type checks, and diagnostics for missing members. An omitted initializer is checked against the previous member's numeric constant value.
 

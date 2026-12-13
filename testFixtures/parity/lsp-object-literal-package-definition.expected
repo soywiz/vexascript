@@ -1,0 +1,3 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":10,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/node_modules/text-pkg/text/index.d.ts"}}
+{"id":3,"result":null}

@@ -11505,7 +11505,8 @@ export class TypeChecker {
     scope: Scope,
     captureResolution: boolean
   ): AnalysisType {
-    const optionalSuffix = splitOptionalTypeSuffix(typeName);
+    const normalizedTypeName = stripEnclosingTypeParens(typeName);
+    const optionalSuffix = splitOptionalTypeSuffix(normalizedTypeName);
     if (optionalSuffix.optional) {
       return unionType([
         this.resolveTypeNameText(optionalSuffix.typeName, node, scope, captureResolution),
@@ -11513,7 +11514,6 @@ export class TypeChecker {
       ]);
     }
 
-    const normalizedTypeName = stripEnclosingTypeParens(typeName);
     if (normalizedTypeName === "this") {
       const thisType = this.resolveContextualThisType(scope);
       if (thisType) {
@@ -18274,7 +18274,7 @@ export class TypeChecker {
   }
 
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
-    const normalizedTypeName = typeName.trim();
+    const normalizedTypeName = stripEnclosingTypeParens(typeName);
     if (this.activeTypeParameterScopes.length === 0 && this.activeTypeAliasNames.size === 0) {
       const cached = this.looseTypeNameCache.get(normalizedTypeName);
       if (cached) return cached;

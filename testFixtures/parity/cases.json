@@ -292,6 +292,9 @@
     {"source": "signature-help/ambient-overloads/index.d.ts", "destination": "ambient-overloads/node_modules/@types/node/index.d.ts"},
     {"source": "signature-help/node-types.package.json", "destination": "ambient-overloads/node_modules/@types/node/package.json"}
   ]},
+  {"name": "lsp-object-literal-package-definition", "args": ["lsp", "--stdio"], "input": "lsp-object-literal-package-definition.input", "protocol": "lsp", "setup": [
+    {"source": "object-literal-package-definition/package", "destination": "node_modules/text-pkg"}
+  ]},
   {"name": "lsp-signature-help-corpus", "args": ["lsp", "--stdio"], "input": "lsp-signature-help-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-timings", "args": ["lsp", "--stdio"], "input": "lsp-timings.input", "protocol": "lsp", "observeTimingMessages": ["initialize self", "textDocument/diagnostic cache", "textDocument/semanticTokens/full cache", "textDocument/hover self"], "setup": []},
   {"name": "lsp-diagnostic-notifications", "args": ["lsp", "--stdio"], "input": "lsp-diagnostic-notifications.input", "protocol": "lsp", "observeServerEvents": ["window/logMessage", "workspace/diagnostic/refresh", "vexa/autoAwaitDecorations/refresh"], "setup": []},
@@ -603,6 +606,12 @@
   {"name": "array-receiver-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "array-receiver-run.input", "destination": "main.vx"}
   ], "files": {"checked.mjs": "array-receiver-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-receiver-bundle.run.expected"}},
+  {"name": "parenthesized-optional-types-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "parenthesized-optional-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "parenthesized-optional-types-bundle.run.expected"}, "setup": [
+    {"source": "parenthesized-optional-types", "destination": "."}
+  ]},
+  {"name": "parenthesized-optional-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "setup": [
+    {"source": "parenthesized-optional-types", "destination": "."}
+  ]},
   {"name": "optional-types-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "optional-types/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "optional-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-types-bundle.run.expected"}},
