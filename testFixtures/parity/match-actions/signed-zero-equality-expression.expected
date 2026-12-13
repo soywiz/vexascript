@@ -1,0 +1,25 @@
+[
+  {
+    "title": "Convert if chain to condition match",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "file:///demo.vx": [
+          {
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 13
+              },
+              "end": {
+                "line": 0,
+                "character": 54
+              }
+            },
+            "newText": "match {\n  n === 0 -> 1\n  n === 2 -> 2\n  else -> 3\n}"
+          }
+        ]
+      }
+    }
+  }
+]

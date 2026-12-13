@@ -2269,6 +2269,9 @@
   {"name": "match-conversions-bundle", "args": ["bundle", "match-conversions.vx", "--platform", "node", "--out", "match-conversions.mjs"], "setup": [
     {"source": "control-expressions/match-conversions.vx", "destination": "match-conversions.vx"}
   ], "files": {"match-conversions.mjs": "match-conversions-bundle.output.expected"}, "execute": {"file": "match-conversions.mjs", "expected": "match-conversions-bundle.run.expected"}},
+  {"name": "match-quick-fix-equivalence", "args": ["run", "match-quick-fix-equivalence.vx"], "setup": [
+    {"source": "control-expressions/match-quick-fix-equivalence.vx", "destination": "match-quick-fix-equivalence.vx"}
+  ], "expected": "match-quick-fix-equivalence.expected"},
   {"name": "match-blocks-bundle", "args": ["bundle", "match-blocks.vx", "--platform", "node", "--out", "match-blocks.mjs"], "setup": [
     {"source": "control-expressions/match-blocks.vx", "destination": "match-blocks.vx"}
   ], "files": {"match-blocks.mjs": "match-blocks-bundle.output.expected"}, "execute": {"file": "match-blocks.mjs", "expected": "match-blocks-bundle.run.expected"}},

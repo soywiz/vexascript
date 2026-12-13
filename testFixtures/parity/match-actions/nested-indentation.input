@@ -1,7 +1,7 @@
 fun choose(value: int): string {
-  return if (value == 1) {
+  return if (value === 1) {
     "one"
-  } else if (value == 2) {
+  } else if (value === 2) {
     "t^^^wo"
   } else {
     "other"

@@ -4,7 +4,9 @@ import {
   BlockStatement,
   ContinueStatement,
   ExprStatement,
+  FloatLiteral,
   Identifier,
+  IntLiteral,
   IfStatement,
   MatcherBindingPattern,
   MemberExpression,
@@ -20,8 +22,9 @@ import { walkAst } from "compiler/ast/traversal";
 import { formatSource } from "compiler/runtime/formatter";
 
 import type { CodeAction, Range } from "vscode-languageserver/node.js";
+import { editorParserOptions } from "./analysisSession";
 import { CodeActionKind } from "./codeActionKinds";
-import { findBestMatchAtPosition } from "./nodeSearch";
+import { findBestMatchAtPosition, type PositionMatchCandidate } from "./nodeSearch";
 import { containsPosition, nodeRange, rangeSize, type Position } from "./ranges";
 
 interface IfChainArm {
@@ -155,7 +158,7 @@ function matchTarget(node: Node): MatchTarget | null {
   if (!syntax.arms.some((arm) => arm.condition)) {
     return null;
   }
-  if (syntax.subject && !stableSubject(syntax.subject)) {
+  if (syntax.subject && !(syntax.subject instanceof Identifier)) {
     return null;
   }
   if (syntax.arms.some((arm) => arm.condition && containsMatcherBinding(arm.condition))) {
@@ -177,9 +180,17 @@ function standaloneMatchTarget(node: Node): MatchTarget | null {
 
 function findStandaloneMatchTarget(ast: Program, position: Position): MatchTarget | null {
   return findBestMatchAtPosition<MatchTarget>(ast, position, (node) => {
-    const target = standaloneMatchTarget(node);
-    const range = target ? nodeRange(target.node) : null;
-    return target && range ? { range, build: () => target } : null;
+    if (node.kind !== NodeKind.Program && !(node instanceof BlockStatement)) {
+      return null;
+    }
+    const candidates: PositionMatchCandidate<MatchTarget>[] = [];
+    for (const statement of (node as Program | BlockStatement).body) {
+      const target = standaloneMatchTarget(statement);
+      if (!target) continue;
+      const range = nodeRange(target.node);
+      if (range) candidates.push({ range, build: () => target });
+    }
+    return candidates;
   });
 }
 
@@ -322,12 +333,12 @@ function subjectMatchParts(
   for (const arm of target.arms) {
     if (
       !(arm.condition instanceof BinaryExpression)
-      || (arm.condition.operator !== "==" && arm.condition.operator !== "===")
+      || arm.condition.operator !== "==="
     ) {
       return null;
     }
     const comparison = arm.condition as BinaryExpression;
-    if (!stableSubject(comparison.left)) {
+    if (!(comparison.left instanceof Identifier) || !canUseStrictComparisonAsPattern(comparison.right)) {
       return null;
     }
     const left = sourceText(text, comparison.left);
@@ -373,10 +384,12 @@ function ifChainToMatch(target: IfChainTarget, text: string): { title: string; n
   };
 }
 
-function isLiteralPattern(expression: Expr): boolean {
-  return expression.kind === NodeKind.IntLiteral
-    || expression.kind === NodeKind.FloatLiteral
-    || expression.kind === NodeKind.BigIntLiteral
+function canUseStrictComparisonAsPattern(expression: Expr): boolean {
+  if (expression instanceof IntLiteral || expression instanceof FloatLiteral) {
+    // Match uses Object.is, which distinguishes positive and negative zero.
+    return expression.value !== 0;
+  }
+  return expression.kind === NodeKind.BigIntLiteral
     || expression.kind === NodeKind.LongLiteral
     || expression.kind === NodeKind.StringLiteral
     || expression.kind === NodeKind.CharacterLiteral
@@ -385,7 +398,7 @@ function isLiteralPattern(expression: Expr): boolean {
     || expression.kind === NodeKind.UndefinedLiteral;
 }
 
-function matchToIfChain(target: MatchTarget, text: string): { title: string; newText: string } | null {
+function matchToIfChain(target: MatchTarget, text: string, standalone: boolean): { title: string; newText: string } | null {
   const subject = target.syntax.subject ? sourceText(text, target.syntax.subject) : null;
   if (target.syntax.subject && !subject) {
     return null;
@@ -395,7 +408,12 @@ function matchToIfChain(target: MatchTarget, text: string): { title: string; new
   let fallback: string | null = null;
   const targetIndent = lineIndent(text, target.node.firstToken?.range.start.offset ?? 0);
   for (const arm of target.syntax.arms) {
-    const body = rebasedSourceText(text, arm.body, targetIndent);
+    const nestedIf = arm.body.firstToken?.value === "if";
+    const implicitBlock = arm.body instanceof BlockStatement && arm.body.firstToken?.value !== "{";
+    const needsBlock = nestedIf || implicitBlock;
+    const bodyIndent = needsBlock ? `${targetIndent}  ` : targetIndent;
+    const fragment = rebasedSourceText(text, arm.body, bodyIndent);
+    const body = needsBlock && fragment ? `{\n${bodyIndent}${fragment}\n${targetIndent}}` : fragment;
     if (!body) {
       return null;
     }
@@ -407,11 +425,7 @@ function matchToIfChain(target: MatchTarget, text: string): { title: string; new
     if (!pattern) {
       return null;
     }
-    const condition = subject
-      ? isLiteralPattern(arm.condition)
-        ? `${subject} == ${pattern}`
-        : `${subject} is ${pattern}`
-      : pattern;
+    const condition = subject ? `${subject} is ${pattern}` : pattern;
     branches.push({ condition, body });
   }
 
@@ -430,7 +444,7 @@ function matchToIfChain(target: MatchTarget, text: string): { title: string; new
     title: subject
       ? "Convert subject match to if chain"
       : "Convert condition match to if chain",
-    newText: replacement
+    newText: standalone ? replacement : `(${replacement})`
   };
 }
 
@@ -584,7 +598,7 @@ export function createMatchConditionalCodeActions(params: {
   position: Position;
 }): CodeAction[] {
   const { uri, ast, text, position } = params;
-  if (!ast) {
+  if (!ast || editorParserOptions(uri).language === "typescript") {
     return [];
   }
 
@@ -613,7 +627,7 @@ export function createMatchConditionalCodeActions(params: {
   }
   const conversion = "arms" in target
     ? ifChainToMatch(target, text)
-    : matchToIfChain(target, text);
+    : matchToIfChain(target, text, standaloneMatch?.node === target.node);
   if (!conversion) {
     return actions;
   }

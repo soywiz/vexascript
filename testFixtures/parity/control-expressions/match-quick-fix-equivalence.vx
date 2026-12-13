@@ -1,0 +1,25 @@
+val score: int | string = "1"
+val looseIf = if (score == 1) "one" else if (score == 2) "two" else "other"
+val looseMatch = match {
+  score == 1 -> "one"
+  score == 2 -> "two"
+  else -> "other"
+}
+val subjectMatch = match (score) {
+  1 -> "one"
+  2 -> "two"
+  else -> "other"
+}
+val subjectIf = if (score is 1) "one" else if (score is 2) "two" else "other"
+console.log(looseIf, looseMatch, subjectMatch, subjectIf)
+
+fun verifyExpression(ready: boolean) {
+  val matchOperand = 10 * match {
+    ready -> 2
+    else -> 5
+  } + 1
+  val ifOperand = 10 * (if (ready) 2 else 5) + 1
+  console.log(matchOperand, ifOperand)
+}
+verifyExpression(true)
+verifyExpression(false)

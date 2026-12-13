@@ -16,7 +16,7 @@
                 "character": 1
               }
             },
-            "newText": "if (score is >= 10) \"high\" else if (score == 5) \"five\" else \"low\""
+            "newText": "(if (score is >= 10) \"high\" else if (score is 5) \"five\" else \"low\")"
           }
         ]
       }
