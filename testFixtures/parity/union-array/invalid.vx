@@ -1,0 +1,6 @@
+class Open(val name: string, val opening: number) {}
+class Close(val name: string, val closing: number) {}
+fun onlyOpen(tokens: Open[]): void {}
+fun check(open: boolean): void {
+  onlyOpen([open ? Open("open", 1) : Close("close", 2)])
+}

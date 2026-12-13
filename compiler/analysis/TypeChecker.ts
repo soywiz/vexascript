@@ -3636,11 +3636,12 @@ export class TypeChecker {
     narrowedType: AnalysisType
   ): Map<string, AnalysisType> {
     const result = new Map<string, AnalysisType>();
-    const stableKey = this.stableExpressionKey(expression);
+    const excludesNullish = !this.typeIncludesNullish(narrowedType);
+    const stableKey = this.stableExpressionKey(expression, excludesNullish);
     if (stableKey) {
       result.set(stableKey, narrowedType);
     }
-    if (!this.typeIncludesNullish(narrowedType)) {
+    if (excludesNullish) {
       for (const [key, type] of this.optionalChainReceiverNarrowings(expression, scope)) {
         result.set(key, type);
       }
@@ -3679,7 +3680,7 @@ export class TypeChecker {
       if (!receiver) {
         return;
       }
-      const stableKey = this.stableExpressionKey(receiver);
+      const stableKey = this.stableExpressionKey(receiver, true);
       if (!stableKey) {
         return;
       }
@@ -3854,16 +3855,16 @@ export class TypeChecker {
     return combineTypes(result);
   }
 
-  private stableExpressionKey(expression: Expr): string | null {
+  private stableExpressionKey(expression: Expr, allowOptional = false): string | null {
     switch (expression.kind) {
       case NodeKind.Identifier:
         return (expression as Identifier).name;
       case NodeKind.MemberExpression: {
         const member = expression as MemberExpression;
-        if (member.optional === true || member.computed) {
+        if (!allowOptional && member.optional === true || member.computed) {
           return null;
         }
-        const objectKey = this.stableExpressionKey(member.object);
+        const objectKey = this.stableExpressionKey(member.object, allowOptional);
         if (!objectKey) {
           return null;
         }
@@ -3879,11 +3880,11 @@ export class TypeChecker {
         return null;
       }
       case NodeKind.NonNullExpression:
-        return this.stableExpressionKey((expression as NonNullExpression).expression);
+        return this.stableExpressionKey((expression as NonNullExpression).expression, allowOptional);
       case NodeKind.AsExpression:
-        return this.stableExpressionKey((expression as AsExpression).expression);
+        return this.stableExpressionKey((expression as AsExpression).expression, allowOptional);
       case NodeKind.SatisfiesExpression:
-        return this.stableExpressionKey((expression as SatisfiesExpression).expression);
+        return this.stableExpressionKey((expression as SatisfiesExpression).expression, allowOptional);
       default:
         return null;
     }

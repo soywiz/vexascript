@@ -332,7 +332,7 @@ func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMembe
 					parts = append(parts, items...)
 					continue
 				}
-				parts = append(parts, "..."+r.arraySpreadElement(spread, caller)+"[]")
+				parts = append(parts, "..."+arrayTypeName(r.arraySpreadElement(spread, caller), false))
 				continue
 			}
 			parts = append(parts, r.inferConstType(element, caller).resolvedName(make(map[aliasReference]bool)))

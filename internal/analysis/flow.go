@@ -15,21 +15,25 @@ type flowReference struct {
 }
 
 func (r *Result) flowReference(expression syntax.Node) flowReference {
+	return r.stableFlowReference(expression, false)
+}
+
+func (r *Result) stableFlowReference(expression syntax.Node, allowOptional bool) flowReference {
 	switch node := expression.(type) {
 	case *syntax.Identifier:
 		return flowReference{binding: r.Bindings[node]}
 	case *syntax.Member:
-		if property, ok := node.Property.(*syntax.Identifier); ok && !node.Computed && !node.Optional {
-			reference := r.flowReference(node.Object)
+		if property, ok := node.Property.(*syntax.Identifier); ok && !node.Computed && (allowOptional || !node.Optional) {
+			reference := r.stableFlowReference(node.Object, allowOptional)
 			if reference.binding != nil {
 				reference.path += "." + property.Name
 				return reference
 			}
 		}
 	case *syntax.NonNull:
-		return r.flowReference(node.Expression)
+		return r.stableFlowReference(node.Expression, allowOptional)
 	case *syntax.Assertion:
-		return r.flowReference(node.Expression)
+		return r.stableFlowReference(node.Expression, allowOptional)
 	}
 	return flowReference{}
 }
@@ -137,7 +141,7 @@ func (r *Result) narrowPrimitiveTypeof(expression, tag syntax.Node, target *scop
 	default:
 		return false
 	}
-	reference := r.flowReference(unary.Argument)
+	reference := r.stableFlowReference(unary.Argument, matches && checked != "undefined")
 	if reference.binding == nil {
 		return true
 	}
@@ -550,7 +554,7 @@ func (r *Result) narrowReference(expression syntax.Node, target *scope, keep fun
 }
 
 func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, target *scope, truthy bool) {
-	reference := r.flowReference(left)
+	reference := r.stableFlowReference(left, truthy)
 	constructor := target.lookup(class.Name)
 	if reference.binding == nil || primitiveType(class.Name) == "" && (constructor == nil || constructor.Kind != "class") {
 		return
@@ -565,6 +569,7 @@ func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, targ
 		})
 		return
 	}
+	r.narrowOptionalReceivers(left, target)
 	prior := target.narrowedType(reference).name
 	if reference.path == "" {
 		prior = target.bindingType(reference.binding)

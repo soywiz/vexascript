@@ -1,0 +1,6 @@
+class Label(val name: string) {}
+class Entry(val label: Label?) {}
+fun render(value: Entry?): string {
+  if (!(value?.label instanceof Label)) return value.label!.name
+  return "ready"
+}

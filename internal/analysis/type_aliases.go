@@ -263,10 +263,7 @@ func (member typeMember) namespaceAliasLabel() (string, bool) {
 		if !found {
 			return "", false
 		}
-		if readOnly {
-			label = "readonly " + label
-		}
-		return label + "[]", true
+		return arrayTypeName(label, readOnly), true
 	}
 	if element, optional := strings.CutSuffix(name, "?"); optional {
 		if label, found := (typeMember{name: element, scope: member.scope}).namespaceAliasLabel(); found {
@@ -378,14 +375,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		return name
 	}
 	if element, readOnly, array := arrayType(name); array {
-		element = s.resolveAlias(element, seen)
-		if len(splitTypeList(element, '|')) > 1 || len(splitTypeList(element, '&')) > 1 {
-			element = "(" + element + ")"
-		}
-		if readOnly {
-			return "readonly " + element + "[]"
-		}
-		return element + "[]"
+		return arrayTypeName(s.resolveAlias(element, seen), readOnly)
 	}
 	if member, exists := s.indexedTypeMember(name, seen); exists {
 		return member.resolvedName(seen)

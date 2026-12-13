@@ -1517,6 +1517,18 @@
   {"name": "record-assignments-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "record-assignments/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "nominal-optional-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "nominal-optional/bundle.expected", "files": {"checked.mjs": "nominal-optional/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "nominal-optional/run.expected"}, "setup": [
+    {"source": "nominal-optional/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "nominal-optional-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "nominal-optional/invalid.expected", "setup": [
+    {"source": "nominal-optional/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "union-array-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "union-array/bundle.expected", "files": {"checked.mjs": "union-array/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "union-array/run.expected"}, "setup": [
+    {"source": "union-array/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "union-array-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "union-array/invalid.expected", "setup": [
+    {"source": "union-array/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "property-membership-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "property-membership/bundle.expected", "files": {"checked.mjs": "property-membership/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "property-membership/run.expected"}, "setup": [
     {"source": "property-membership/main.vx", "destination": "main.vx"}
   ]},

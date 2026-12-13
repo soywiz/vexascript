@@ -1436,7 +1436,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		valueType = r.expression(node.Argument, s)
 	case *syntax.Comprehension:
 		local, _ := r.iterationScope(node.Iterator, node.Iterable, s, "")
-		valueType = r.expression(node.Body, local) + "[]"
+		valueType = arrayTypeName(r.expression(node.Body, local), false)
 	case *syntax.If:
 		r.expression(node.Condition, s)
 		thenType := r.valueBranch(node.ThenBranch, r.conditionScope(node.Condition, s, true))
@@ -1475,7 +1475,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		if elementType == "" {
 			elementType = "any"
 		}
-		valueType = elementType + "[]"
+		valueType = arrayTypeName(elementType, false)
 	case *syntax.Range:
 		r.expression(node.Start, s)
 		r.expression(node.End, s)
