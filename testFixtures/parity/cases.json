@@ -858,6 +858,12 @@
   {"name": "optional-comparison-error", "args": ["bundle", "unknown.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "optional-comparisons/unknown.vx", "destination": "unknown.vx"}
   ], "exitCode": 1},
+  {"name": "never-guards-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source":"never-guards/main.vx","destination":"main.vx"}
+  ], "files": {"checked.mjs":"never-guards-bundle.output.expected"}, "execute": {"file":"checked.mjs","expected":"never-guards-bundle.run.expected"}},
+  {"name": "never-guards-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source":"never-guards/invalid.vx","destination":"invalid.vx"}
+  ], "exitCode": 1},
   {"name": "flow-guards-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "flow-guards/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "flow-guards-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "flow-guards-bundle.run.expected"}},

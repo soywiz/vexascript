@@ -75,37 +75,37 @@ func (r *Result) checkSwitchCases(statement *syntax.Switch) {
 			}
 			sawDefault = true
 		}
-		if i+1 < len(statement.Cases) && len(clause.Consequent) > 0 && !slices.ContainsFunc(clause.Consequent, preventsSwitchFallthrough) {
+		if i+1 < len(statement.Cases) && len(clause.Consequent) > 0 && !slices.ContainsFunc(clause.Consequent, r.statementStopsFlow) {
 			r.addIssue(clause, "MYL2018", "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit")
 		}
 	}
 }
 
-func preventsSwitchFallthrough(node syntax.Node) bool {
+func (r *Result) statementStopsFlow(node syntax.Node) bool {
 	switch node := node.(type) {
 	case *syntax.BranchStatement:
 		return true
 	case *syntax.Expression:
 		return node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement ||
-			node.Kind == syntax.ExpressionStatement && preventsSwitchFallthrough(node.Expression)
+			node.Kind == syntax.ExpressionStatement && r.statementStopsFlow(node.Expression)
 	case *syntax.Block:
-		return slices.ContainsFunc(node.Body, preventsSwitchFallthrough)
+		return slices.ContainsFunc(node.Body, r.statementStopsFlow)
 	case *syntax.If:
-		return preventsSwitchFallthrough(node.ThenBranch) && preventsSwitchFallthrough(node.ElseBranch)
+		return r.statementStopsFlow(node.ThenBranch) && r.statementStopsFlow(node.ElseBranch)
 	case *syntax.Conditional:
-		return preventsSwitchFallthrough(node.Consequent) && preventsSwitchFallthrough(node.Alternate)
+		return r.statementStopsFlow(node.Consequent) && r.statementStopsFlow(node.Alternate)
 	case *syntax.Try:
-		return node.FinallyBlock != nil && preventsSwitchFallthrough(node.FinallyBlock) ||
-			preventsSwitchFallthrough(node.TryBlock) && (node.CatchClause == nil || preventsSwitchFallthrough(node.CatchClause.Body))
+		return node.FinallyBlock != nil && r.statementStopsFlow(node.FinallyBlock) ||
+			r.statementStopsFlow(node.TryBlock) && (node.CatchClause == nil || r.statementStopsFlow(node.CatchClause.Body))
 	case *syntax.With:
-		return preventsSwitchFallthrough(node.Body)
+		return r.statementStopsFlow(node.Body)
 	case *syntax.Label:
-		return preventsSwitchFallthrough(node.Body)
+		return r.statementStopsFlow(node.Body)
 	case *syntax.Comma:
-		return slices.ContainsFunc(node.Expressions, preventsSwitchFallthrough)
+		return slices.ContainsFunc(node.Expressions, r.statementStopsFlow)
 	case *syntax.Binary:
-		return node.Kind == syntax.BinaryExpression && (preventsSwitchFallthrough(node.Left) ||
-			node.Operator != "&&" && node.Operator != "||" && node.Operator != "??" && preventsSwitchFallthrough(node.Right))
+		return node.Kind == syntax.BinaryExpression && (r.statementStopsFlow(node.Left) ||
+			node.Operator != "&&" && node.Operator != "||" && node.Operator != "??" && r.statementStopsFlow(node.Right))
 	}
-	return false
+	return r.statementExits(node)
 }

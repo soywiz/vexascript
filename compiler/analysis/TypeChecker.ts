@@ -2571,6 +2571,12 @@ export class TypeChecker {
     );
   }
 
+  private readonly callDoesNotReturn = (expression: Expr): boolean => {
+    if (!(expression instanceof CallExpression)) return false;
+    const result = this.expressionTypes.get(expression);
+    return result instanceof BuiltinType && result.name === "never";
+  };
+
   private visitIfStatement(statement: IfStatement, scope: Scope, flow: FlowContext): void {
     this.visitExpression(statement.condition, scope);
     const truthyNarrowings = this.conditionNarrowings(statement.condition, scope, true);
@@ -2583,15 +2589,15 @@ export class TypeChecker {
     if (statement.elseBranch) {
       const elseScope = this.scopeForConditionalBranch(statement.condition, statement.elseBranch, scope, false);
       this.visitStatement(statement.elseBranch, elseScope, flow);
-      if (statementPreventsSwitchFallthrough(statement.thenBranch) && !statementPreventsSwitchFallthrough(statement.elseBranch)) {
+      if (statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn) && !statementPreventsSwitchFallthrough(statement.elseBranch, this.callDoesNotReturn)) {
         this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
-      } else if (!statementPreventsSwitchFallthrough(statement.thenBranch) && statementPreventsSwitchFallthrough(statement.elseBranch)) {
+      } else if (!statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn) && statementPreventsSwitchFallthrough(statement.elseBranch, this.callDoesNotReturn)) {
         this.applyFlowNarrowings(scope, truthyNarrowings, truthyExpressionNarrowings);
       }
       return;
     }
 
-    if (statementPreventsSwitchFallthrough(statement.thenBranch)) {
+    if (statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn)) {
       this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
     }
   }
@@ -2826,7 +2832,7 @@ export class TypeChecker {
     const binary = expression as BinaryExpression;
     if (
       (binary.operator !== "||" && binary.operator !== "&&" && binary.operator !== "??") ||
-      !expressionPreventsFallthrough(binary.right)
+      !expressionPreventsFallthrough(binary.right, this.callDoesNotReturn)
     ) {
       return;
     }
@@ -3829,31 +3835,9 @@ export class TypeChecker {
 
   private visitSwitchStatement(statement: SwitchStatement, scope: Scope, flow: FlowContext): void {
     this.visitExpression(statement.discriminant, scope);
+    const issueStart = this.issues.length;
+    const switchIssues: AnalysisIssue[] = [];
     let sawDefaultCase = false;
-    for (let index = 0; index < statement.cases.length; index++) {
-      const switchCase = statement.cases[index]!;
-      if (!switchCase.test) {
-        if (sawDefaultCase) {
-          this.issues.push({
-            message: "Switch statement cannot contain multiple default clauses",
-            node: switchCase,
-            code: ANALYSIS_ISSUE_CODES.DUPLICATE_SWITCH_DEFAULT
-          });
-        }
-        sawDefaultCase = true;
-      }
-      if (
-        index < statement.cases.length - 1 &&
-        switchCase.consequent.length > 0 &&
-        !statementListPreventsSwitchFallthrough(switchCase.consequent)
-      ) {
-        this.issues.push({
-          message: "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit",
-          node: switchCase,
-          code: ANALYSIS_ISSUE_CODES.SWITCH_CASE_FALLTHROUGH
-        });
-      }
-    }
     const switchScope = this.scopeFor(statement, scope);
     const switchFlow = new FlowContext(
       flow.loopDepth,
@@ -3872,10 +3856,19 @@ export class TypeChecker {
         : null)
       .filter((type): type is LiteralType => type instanceof LiteralType);
 
-    for (const switchCase of statement.cases) {
+    for (const [index, switchCase] of statement.cases.entries()) {
       const caseScope = this.scopeFor(switchCase, switchScope);
       if (switchCase.test) {
         this.visitExpression(switchCase.test, caseScope);
+      } else {
+        if (sawDefaultCase) {
+          switchIssues.push({
+            message: "Switch statement cannot contain multiple default clauses",
+            node: switchCase,
+            code: ANALYSIS_ISSUE_CODES.DUPLICATE_SWITCH_DEFAULT
+          });
+        }
+        sawDefaultCase = true;
       }
       const caseType = switchCase.test
         ? this.literalArgumentType(switchCase.test, this.expressionTypeForNarrowing(switchCase.test, caseScope))
@@ -3886,7 +3879,20 @@ export class TypeChecker {
       for (const consequent of switchCase.consequent) {
         this.visitStatement(consequent, narrowedCaseScope, switchFlow);
       }
+      if (
+        index < statement.cases.length - 1 &&
+        switchCase.consequent.length > 0 &&
+        !statementListPreventsSwitchFallthrough(switchCase.consequent, this.callDoesNotReturn)
+      ) {
+        switchIssues.push({
+          message: "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit",
+          node: switchCase,
+          code: ANALYSIS_ISSUE_CODES.SWITCH_CASE_FALLTHROUGH
+        });
+      }
     }
+    // Preserve switch diagnostics ahead of diagnostics inside the case bodies.
+    this.issues.splice(issueStart, 0, ...switchIssues);
   }
 
   private remainingSwitchDiscriminantType(
@@ -11318,7 +11324,7 @@ export class TypeChecker {
       (inAsync
         ? this.asyncReturnValueIsOptional(returnType, asyncReturnValueType)
         : this.returnValueIsOptional(returnType)) ||
-      statementListAlwaysExits(body.body)
+      statementListAlwaysExits(body.body, this.callDoesNotReturn)
     ) {
       return;
     }

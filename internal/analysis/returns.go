@@ -97,7 +97,7 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 	}
 	r.trackScope(body, local)
 	r.statements(body.Body, local)
-	if local.returns.required() && !statementsExit(body.Body, false) {
+	if local.returns.required() && !r.statementsExit(body.Body, false) {
 		r.addIssue(name, "MYL2013", "Not all code paths return a value")
 	}
 }
@@ -137,9 +137,9 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 	r.addIssue(location, "MYL2015", "Type '%s' is not assignable to return type '%s'", actual, contract.declared)
 }
 
-func statementsExit(nodes []syntax.Node, followedByExit bool) bool {
+func (r *Result) statementsExit(nodes []syntax.Node, followedByExit bool) bool {
 	for _, node := range nodes {
-		if statementExits(node) {
+		if r.statementExits(node) {
 			return true
 		}
 		if _, branch := node.(*syntax.BranchStatement); branch {
@@ -149,49 +149,51 @@ func statementsExit(nodes []syntax.Node, followedByExit bool) bool {
 	return followedByExit
 }
 
-func statementExits(node syntax.Node) bool {
+func (r *Result) statementExits(node syntax.Node) bool {
 	switch node := node.(type) {
 	case *syntax.Expression:
-		return node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement || statementExits(node.Expression)
+		return node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement || r.statementExits(node.Expression)
+	case *syntax.Call:
+		return r.Types[node] == "never"
 	case *syntax.Block:
-		return node != nil && statementsExit(node.Body, false)
+		return node != nil && r.statementsExit(node.Body, false)
 	case *syntax.If:
-		return statementExits(node.ThenBranch) && statementExits(node.ElseBranch)
+		return r.statementExits(node.ThenBranch) && r.statementExits(node.ElseBranch)
 	case *syntax.Conditional:
-		return statementExits(node.Consequent) && statementExits(node.Alternate)
+		return r.statementExits(node.Consequent) && r.statementExits(node.Alternate)
 	case *syntax.Comma:
-		return slices.ContainsFunc(node.Expressions, statementExits)
+		return slices.ContainsFunc(node.Expressions, r.statementExits)
 	case *syntax.Binary:
-		return statementExits(node.Left) || node.Operator != "&&" && node.Operator != "||" && node.Operator != "??" && statementExits(node.Right)
+		return r.statementExits(node.Left) || node.Operator != "&&" && node.Operator != "||" && node.Operator != "??" && r.statementExits(node.Right)
 	case *syntax.Match:
 		hasFallback := false
 		for _, arm := range node.Arms {
-			if !statementExits(arm.Body) {
+			if !r.statementExits(arm.Body) {
 				return false
 			}
 			hasFallback = hasFallback || arm.Condition == nil && arm.Pattern == nil
 		}
 		return hasFallback
 	case *syntax.DoWhile:
-		return statementExits(node.Body)
+		return r.statementExits(node.Body)
 	case *syntax.Switch:
 		hasFallback := false
 		nextCaseExits := false
 		for _, branch := range slices.Backward(node.Cases) {
 			hasFallback = hasFallback || branch.Test == nil
-			nextCaseExits = statementsExit(branch.Consequent, nextCaseExits)
+			nextCaseExits = r.statementsExit(branch.Consequent, nextCaseExits)
 			if !nextCaseExits {
 				return false
 			}
 		}
 		return hasFallback
 	case *syntax.Try:
-		return statementExits(node.FinallyBlock) ||
-			statementExits(node.TryBlock) && (node.CatchClause == nil || statementExits(node.CatchClause.Body))
+		return r.statementExits(node.FinallyBlock) ||
+			r.statementExits(node.TryBlock) && (node.CatchClause == nil || r.statementExits(node.CatchClause.Body))
 	case *syntax.Label:
-		return statementExits(node.Body)
+		return r.statementExits(node.Body)
 	case *syntax.With:
-		return statementExits(node.Body)
+		return r.statementExits(node.Body)
 	default:
 		return false
 	}

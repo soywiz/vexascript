@@ -3,6 +3,7 @@ package analysis
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -571,7 +572,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.expression(node.Condition, s)
 		r.statement(node.ThenBranch, r.conditionScope(node.Condition, s, true))
 		r.statement(node.ElseBranch, r.conditionScope(node.Condition, s, false))
-		thenExits, elseExits := flowBranchExits(node.ThenBranch), flowBranchExits(node.ElseBranch)
+		thenExits, elseExits := r.statementStopsFlow(node.ThenBranch), r.statementStopsFlow(node.ElseBranch)
 		if thenExits != elseExits {
 			r.narrowCondition(node.Condition, s, elseExits)
 		}
@@ -591,16 +592,22 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.expression(node.Condition, s)
 	case *syntax.Switch:
 		r.expression(node.Discriminant, s)
-		r.checkSwitchCases(node)
+		issueStart := len(r.Issues)
 		local := s.child()
 		local.control.inSwitch = true
 		for i, clause := range node.Cases {
 			r.expression(clause.Test, local)
 			body := local
-			if i == 0 || statementsExit(node.Cases[i-1].Consequent, true) {
+			if i == 0 || r.statementsExit(node.Cases[i-1].Consequent, true) {
 				body = r.switchClauseScope(node.Discriminant, clause, node.Cases, local)
 			}
 			r.statements(clause.Consequent, body)
+		}
+		bodyIssuesEnd := len(r.Issues)
+		r.checkSwitchCases(node)
+		// Switch diagnostics precede the case body diagnostics.
+		if switchIssues := slices.Clone(r.Issues[bodyIssuesEnd:]); len(switchIssues) > 0 {
+			r.Issues = slices.Insert(r.Issues[:bodyIssuesEnd], issueStart, switchIssues...)
 		}
 	case *syntax.ForEach:
 		local, async := r.iterationScope(node.Iterator, node.Iterable, s, node.IterationKind)

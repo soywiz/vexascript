@@ -325,25 +325,6 @@ func (r *Result) narrowAfterLogicalGuard(guard *syntax.Binary, target *scope) {
 	}
 }
 
-func flowBranchExits(statement syntax.Node) bool {
-	if statementExits(statement) {
-		return true
-	}
-	switch node := statement.(type) {
-	case *syntax.BranchStatement:
-		return true
-	case *syntax.Block:
-		for _, child := range node.Body {
-			if flowBranchExits(child) {
-				return true
-			}
-		}
-	case *syntax.If:
-		return flowBranchExits(node.ThenBranch) && flowBranchExits(node.ElseBranch)
-	}
-	return false
-}
-
 func (r *Result) narrowReference(expression syntax.Node, target *scope, keep func(string) bool) {
 	reference := r.flowReference(expression)
 	if reference.binding == nil {

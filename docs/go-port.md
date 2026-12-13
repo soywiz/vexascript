@@ -210,3 +210,5 @@ Shared extension precedence cases compare member types, definitions, references,
 Shared checked builds compare declared package subpaths with adjacent declaration files and re-exports. The successful bundle uses a namespace factory and a merged interface instance. The rejected bundle verifies that instance types exclude namespace functions and that subpath members do not come from the root package declaration.
 
 Shared JSX editor requests compare intrinsic tag and attribute navigation, event parameter member definitions, opening and closing component names, and property completion and navigation for mapped style types. Both editors use declarations from the project and its dependencies.
+
+The shared control-flow fixtures compare type narrowing after calls that return never, required return paths and nested switch statements. A guard that calls a regular function still leaves the nullable branch reachable.
