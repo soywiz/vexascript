@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:21:55 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'count' of type 'number'
+21     child.on("close", (code, signal) => { acceptCount(stdout); resolvePromise({ code, signal, stdout, stderr }) })
+                                                         ~~~~~~
+Compilation failed for @WORK@/invalid.vx

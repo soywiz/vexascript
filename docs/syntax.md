@@ -1931,6 +1931,8 @@ members from union types, and negated checks reverse the branch narrowing.
 
 The object property check `"body" in value` narrows a union on both branches. A known shape without `body` is excluded from the true branch, and a shape that guarantees `body` is excluded from the false branch. A shape with optional `body` can remain on both branches.
 
+A local nullable variable can narrow after a single guarded initialization such as `if (!value) { value = fallback }` or `value ??= fallback`. The continuing paths must both establish a non-nullish value for the same binding.
+
 Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
 `"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
 These comparisons preserve narrower numeric types such as `int` and work

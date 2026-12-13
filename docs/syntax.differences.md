@@ -872,6 +872,8 @@ Like TypeScript, VexaScript uses the left-hand guard when checking the right-han
 
 A string-literal property check such as `"body" in value` also narrows unions as in TypeScript. `in` with a VexaScript range checks numeric membership instead.
 
+With a single guarded initialization, the checker can retain a non-nullish type after a fallback assignment in an `if` or a standalone `??=`. It follows the initialized local binding through shadowing.
+
 Primitive `typeof` comparisons narrow values as in TypeScript. VexaScript
 preserves `int` under the runtime `"number"` tag and `long` under `"bigint"`.
 

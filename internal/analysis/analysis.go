@@ -62,6 +62,7 @@ type Issue struct {
 }
 
 type Result struct {
+	assignmentCounts        map[string]int
 	integerDivisionWarnings map[*syntax.Binary]Issue
 	program                 *syntax.Program
 	skipTypeChecks          bool
@@ -597,8 +598,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			r.checkReturn(node, actual, s.returns)
 		} else if call, ok := node.Expression.(*syntax.Call); ok && node.Kind == syntax.ExpressionStatement {
 			r.narrowAssertionCall(call, s)
-		} else if guard, ok := node.Expression.(*syntax.Binary); ok && r.Types[guard.Right] == "never" {
-			r.narrowAfterLogicalGuard(guard, s)
+		} else if binary, ok := node.Expression.(*syntax.Binary); ok {
+			if binary.Operator == "??=" {
+				left := assertedNonNullType(r.Types[binary.Left])
+				r.narrowAfterInitialization(binary, s, typeMember{name: left, scope: s})
+			} else if r.Types[binary.Right] == "never" {
+				r.narrowAfterLogicalGuard(binary, s)
+			}
 		}
 	case *syntax.If:
 		r.expression(node.Condition, s)
@@ -607,6 +613,8 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		thenExits, elseExits := r.statementStopsFlow(node.ThenBranch), r.statementStopsFlow(node.ElseBranch)
 		if thenExits != elseExits {
 			r.narrowCondition(node.Condition, s, elseExits)
+		} else if node.ElseBranch == nil {
+			r.narrowAfterGuardInitialization(node, s)
 		}
 	case *syntax.While:
 		r.expression(node.Condition, s)

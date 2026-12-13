@@ -453,6 +453,74 @@ func (r *Result) narrowOptionalReceivers(expression syntax.Node, target *scope) 
 	}
 }
 
+func (r *Result) narrowAfterGuardInitialization(statement *syntax.If, target *scope) {
+	last := statement.ThenBranch
+	if block, ok := last.(*syntax.Block); ok {
+		if len(block.Body) == 0 {
+			return
+		}
+		last = block.Body[len(block.Body)-1]
+	}
+	expression, ok := last.(*syntax.Expression)
+	if !ok || expression.Kind != syntax.ExpressionStatement {
+		return
+	}
+	assignment, ok := expression.Expression.(*syntax.Binary)
+	if !ok || assignment.Operator != "=" {
+		return
+	}
+	alternate := r.conditionScope(statement.Condition, target, false).narrowedType(r.flowReference(assignment.Left))
+	if alternate.name != "" {
+		r.narrowAfterInitialization(assignment, target, alternate)
+	}
+}
+
+func (r *Result) narrowAfterInitialization(assignment *syntax.Binary, target *scope, alternate typeMember) {
+	identifier, ok := assignment.Left.(*syntax.Identifier)
+	if !ok {
+		return
+	}
+	binding := r.Bindings[identifier]
+	if binding == nil || binding.Kind != "let" && binding.Kind != "var" || !nullishUnion(binding.Type) {
+		return
+	}
+	assigned := r.Types[assignment.Right]
+	knownValue := func(name string) bool {
+		return name != "" && name != "any" && name != "unknown" && keepsNonNullish(name) && !nullishUnion(name)
+	}
+	if !knownValue(assigned) || !knownValue(alternate.name) ||
+		!r.expressionAssignableIn(assignment.Right, assigned, binding.Type, target, binding.declaredIn) || !r.hasSingleAssignment(identifier.Name) {
+		return
+	}
+	if !r.expressionAssignableIn(assignment.Right, assigned, alternate.name, target, alternate.scope) {
+		alternate = typeMember{name: joinedTypeUnion([]string{alternate.name, assigned}), scope: target}
+	}
+	target.setNarrowedType(flowReference{binding: binding}, alternate)
+}
+
+func (r *Result) hasSingleAssignment(name string) bool {
+	if r.assignmentCounts == nil {
+		r.assignmentCounts = make(map[string]int)
+		syntax.Walk(r.program, func(node syntax.Node) {
+			var written syntax.Node
+			switch node := node.(type) {
+			case *syntax.Binary:
+				if node.Kind == syntax.AssignmentExpression {
+					written = node.Left
+				}
+			case *syntax.Update:
+				written = node.Argument
+			case *syntax.ForEach:
+				written = node.Iterator
+			}
+			if identifier, ok := written.(*syntax.Identifier); ok {
+				r.assignmentCounts[identifier.Name]++
+			}
+		})
+	}
+	return r.assignmentCounts[name] == 1
+}
+
 func (r *Result) narrowAfterLogicalGuard(guard *syntax.Binary, target *scope) {
 	switch guard.Operator {
 	case "&&", "||":

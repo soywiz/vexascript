@@ -239,6 +239,7 @@ export class TypeChecker {
   private readonly topLevelTypeAliases = new Map<string, AnalysisType>();
   private readonly expressionTypes: Map<Node, AnalysisType> = new Map();
   private readonly declaredIdentifierTypesByNode = new WeakMap<Node, AnalysisType>();
+  private assignmentCounts: Map<string, number> | undefined;
   private readonly contextualObjectLiteralProperties: Map<ObjectLiteral, ReadonlyMap<string, AnalysisType>> = new Map();
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: Map<ObjectLiteral, ReadonlyMap<string, string>> = new Map();
   private readonly autoAwaitExpressions: Set<Node> = new Set();
@@ -1026,6 +1027,11 @@ export class TypeChecker {
   private visitExprStatement(statement: ExprStatement, scope: Scope): void {
     this.visitExpression(statement.expression, scope);
     this.applyExpressionContinuationNarrowings(statement.expression, scope);
+    if (statement.expression instanceof AssignmentExpression && statement.expression.operator === "??=") {
+      const assignment = statement.expression;
+      const left = this.expressionTypes.get(assignment.left) ?? UNKNOWN_TYPE;
+      this.narrowAfterInitialization(assignment, scope, removeNullishFromType(left));
+    }
     if (!(statement.expression instanceof CallExpression)) {
       return;
     }
@@ -2655,7 +2661,55 @@ export class TypeChecker {
 
     if (statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn)) {
       this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
+    } else {
+      const last = statement.thenBranch instanceof BlockStatement
+        ? statement.thenBranch.body.at(-1)
+        : statement.thenBranch;
+      if (last instanceof ExprStatement && last.expression instanceof AssignmentExpression &&
+        last.expression.operator === "=" && last.expression.left instanceof Identifier) {
+        const alternate = falsyNarrowings.get(last.expression.left.name) ?? falsyExpressionNarrowings.get(last.expression.left.name);
+        if (alternate) this.narrowAfterInitialization(last.expression, scope, alternate, thenScope);
+      }
     }
+  }
+
+  private narrowAfterInitialization(
+    assignment: AssignmentExpression,
+    scope: Scope,
+    alternate: AnalysisType,
+    assignmentScope = scope
+  ): void {
+    const identifier = assignment.left;
+    if (!(identifier instanceof Identifier)) return;
+    const symbol = this.resolve(identifier.name, scope, nodeStartOffset(identifier));
+    if (!symbol || symbol.kind !== "variable" || symbol.isReadonly || symbol.implicitReceiver ||
+      this.resolve(identifier.name, assignmentScope, nodeStartOffset(identifier))?.node !== symbol.node) return;
+    const declared = this.declaredIdentifierAssignmentType(identifier, scope);
+    const assigned = this.expressionTypes.get(assignment.right);
+    const isKnownValue = (type: AnalysisType): boolean =>
+      !isUnknownType(type) && !(type instanceof BuiltinType && type.name === "any") && !this.typeIncludesNullish(type);
+    if (!declared || !this.typeIncludesNullish(declared) || !assigned || !isKnownValue(assigned) ||
+      !isKnownValue(alternate) || !this.isTypeAssignable(assigned, declared) || !this.hasSingleAssignment(identifier.name)) {
+      return;
+    }
+    const type = this.isTypeAssignable(assigned, alternate) ? alternate : this.combineReachableTypes([alternate, assigned]);
+    this.applyFlowNarrowings(scope, this.singleNarrowing(identifier.name, type), this.singleNarrowing(identifier.name, type));
+  }
+
+  private hasSingleAssignment(name: string): boolean {
+    if (!this.assignmentCounts) {
+      const counts = new Map<string, number>();
+      walkAst(this.program, (node) => {
+        const target = node instanceof AssignmentExpression ? node.left
+          : node instanceof UpdateExpression ? node.argument
+          : node instanceof ForStatement && node.iterationKind ? node.iterator : undefined;
+        if (target instanceof Identifier) {
+          counts.set(target.name, (counts.get(target.name) ?? 0) + 1);
+        }
+      });
+      this.assignmentCounts = counts;
+    }
+    return this.assignmentCounts.get(name) === 1;
   }
 
   private activeFlowContext(): FlowContext {
@@ -4894,7 +4948,8 @@ export class TypeChecker {
           this.inferPromiseConstructorTypeArgumentFromExecutor(
             call,
             substitutions,
-            explicitTypeParameterNames
+            explicitTypeParameterNames,
+            { scope, signature: constructableOnlyType }
           );
           const instantiatedConstructorType = this.substituteTypeParameters(
             constructableOnlyType,
@@ -4970,7 +5025,8 @@ export class TypeChecker {
             this.inferPromiseConstructorTypeArgumentFromExecutor(
               newExpression,
               substitutions,
-              explicitTypeParameterNames
+              explicitTypeParameterNames,
+              { scope, signature: constructorInterfaceType }
             );
           }
           if (expectedType) {
@@ -11076,120 +11132,36 @@ export class TypeChecker {
   private inferPromiseConstructorTypeArgumentFromExecutor(
     newExpression: NewExpression | CallExpression,
     substitutions: Map<string, AnalysisType>,
-    explicitTypeParameterNames: Set<string>
+    explicitTypeParameterNames: Set<string>,
+    contextual?: { scope: Scope; signature: FunctionType }
   ): void {
-    if (explicitTypeParameterNames.has("T")) {
-      return;
-    }
+    if (explicitTypeParameterNames.has("T")) return;
     const executor = newExpression.args?.[0];
-    if (!executor || !this.isFunctionLikeExpression(executor)) {
-      return;
+    if (!executor || !this.isFunctionLikeExpression(executor)) return;
+    const resolver = (executor as ArrowFunctionExpression | FunctionExpression).parameters[0]?.name;
+    if (!(resolver instanceof Identifier)) return;
+
+    if (contextual) {
+      const provisional = this.substituteTypeParameters(contextual.signature, new Map([["T", UNKNOWN_TYPE]])) as FunctionType;
+      const issueStart = this.issues.length;
+      this.visitConstructorArgumentsWithContext(newExpression, contextual.scope, provisional);
+      this.issues.length = issueStart;
     }
-    const parameters = (executor as ArrowFunctionExpression | FunctionExpression).parameters;
-    const resolveParameter = parameters[0];
-    if (!resolveParameter) {
-      return;
-    }
-    const resolveName = bindingNameText(resolveParameter.name);
-    if (!resolveName) {
-      return;
+
+    const references = new Set<Identifier>();
+    for (const resolution of this.identifierResolutions) {
+      if (resolution.symbol.node === resolver) references.add(resolution.identifier);
     }
     const resolvedTypes: AnalysisType[] = [];
-    this.collectCallArgumentTypes(executor, resolveName, resolvedTypes);
-    if (resolvedTypes.length === 0) {
-      return;
-    }
-    substitutions.set("T", combineTypes(resolvedTypes));
-  }
-
-  private collectCallArgumentTypes(expression: Expr, calleeName: string, collected: AnalysisType[]): void {
-    const visitExpression = (candidate: Expr | undefined): void => {
-      if (!candidate) {
-        return;
+    walkAst(executor, (node) => {
+      if (node instanceof CallExpression && node.callee instanceof Identifier && references.has(node.callee)) {
+        const argument = node.args[0];
+        const type = argument ? this.expressionTypes.get(argument) : undefined;
+        if (type) resolvedTypes.push(type);
       }
-      this.collectCallArgumentTypes(candidate, calleeName, collected);
-    };
-    switch (expression.kind) {
-      case NodeKind.CallExpression: {
-        const call = expression as CallExpression;
-        if (call.callee instanceof Identifier && (call.callee as Identifier).name === calleeName && call.args[0]) {
-          const argument = call.args[0]!;
-          collected.push(this.expressionTypes.get(argument) ?? this.visitExpression(argument, this.bound.rootScope));
-        }
-        visitExpression(call.callee);
-        for (const argument of call.args) visitExpression(argument);
-        return;
-      }
-      case NodeKind.ArrowFunctionExpression: {
-        const arrow = expression as ArrowFunctionExpression;
-        if (arrow.body instanceof BlockStatement) {
-          this.collectCallArgumentTypesFromStatements((arrow.body as BlockStatement).body, calleeName, collected);
-        }
-        else visitExpression(arrow.body as Expr);
-        return;
-      }
-      case NodeKind.FunctionExpression:
-        this.collectCallArgumentTypesFromStatements(
-          (expression as FunctionExpression).body.body,
-          calleeName,
-          collected
-        );
-        return;
-      case NodeKind.BinaryExpression:
-        visitExpression((expression as BinaryExpression).left);
-        visitExpression((expression as BinaryExpression).right);
-        return;
-      case NodeKind.AssignmentExpression:
-        visitExpression((expression as AssignmentExpression).left);
-        visitExpression((expression as AssignmentExpression).right);
-        return;
-      case NodeKind.MemberExpression:
-        visitExpression((expression as MemberExpression).object);
-        visitExpression((expression as MemberExpression).property);
-        return;
-      default:
-        return;
-    }
-  }
-
-  private collectCallArgumentTypesFromStatements(
-    statements: Statement[],
-    calleeName: string,
-    collected: AnalysisType[]
-  ): void {
-    for (const statement of statements) {
-      this.collectCallArgumentTypesFromStatement(statement, calleeName, collected);
-    }
-  }
-
-  private collectCallArgumentTypesFromStatement(
-    statement: Statement,
-    calleeName: string,
-    collected: AnalysisType[]
-  ): void {
-    switch (statement.kind) {
-      case NodeKind.ExprStatement:
-        this.collectCallArgumentTypes((statement as ExprStatement).expression, calleeName, collected);
-        return;
-      case NodeKind.ReturnStatement: {
-        const expression = (statement as ReturnStatement).expression;
-        if (expression) this.collectCallArgumentTypes(expression, calleeName, collected);
-        return;
-      }
-      case NodeKind.BlockStatement:
-        this.collectCallArgumentTypesFromStatements((statement as BlockStatement).body, calleeName, collected);
-        return;
-      case NodeKind.IfStatement: {
-        const conditional = statement as IfStatement;
-        this.collectCallArgumentTypes(conditional.condition, calleeName, collected);
-        this.collectCallArgumentTypesFromStatement(conditional.thenBranch, calleeName, collected);
-        if (conditional.elseBranch) {
-          this.collectCallArgumentTypesFromStatement(conditional.elseBranch, calleeName, collected);
-        }
-        return;
-      }
-      default:
-        return;
+    });
+    if (resolvedTypes.length > 0) {
+      substitutions.set("T", combineTypes(resolvedTypes));
     }
   }
 

@@ -1694,6 +1694,18 @@
   {"name": "nullish-result-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "nullish-result/invalid.expected", "setup": [
     {"source": "nullish-result/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "promise-executor-captures-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "promise-executor-captures/bundle.expected", "files": {"checked.mjs": "promise-executor-captures/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "promise-executor-captures/run.expected"}, "setup": [
+    {"source": "promise-executor-captures/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "promise-executor-captures-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "promise-executor-captures/invalid.expected", "setup": [
+    {"source": "promise-executor-captures/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "guarded-initialization-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "guarded-initialization/bundle.expected", "files": {"checked.mjs": "guarded-initialization/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "guarded-initialization/run.expected"}, "setup": [
+    {"source": "guarded-initialization/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "guarded-initialization-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "guarded-initialization/invalid.expected", "setup": [
+    {"source": "guarded-initialization/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "nullish-guards-bundle", "args": ["bundle", "nullish-guards.vx", "--platform", "node", "--out", "nullish-guards.mjs"], "setup": [
     {"source": "control-expressions/nullish-guards.vx", "destination": "nullish-guards.vx"}
   ], "files": {"nullish-guards.mjs": "nullish-guards-bundle.output.expected"}, "execute": {"file": "nullish-guards.mjs", "expected": "nullish-guards-bundle.run.expected"}},
