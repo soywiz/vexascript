@@ -22,7 +22,8 @@ const ASYNC_ITERATOR_TYPE_NAMES = new Set([
 const ITERABLE_TYPE_NAMES = new Set([
   "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject",
   "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable",
-  "Array", "ReadonlyArray", "Set", "ReadonlySet"
+  "Array", "ReadonlyArray", "Set", "ReadonlySet",
+  "ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator"
 ]);
 
 const TYPED_ARRAY_ELEMENT_TYPES = new Map<string, "number" | "bigint">([

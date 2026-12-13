@@ -15,6 +15,7 @@ const __vexaModules = {
   }
   show(new Map(), new Set());
   show(new Map(), new Set());
+  show(new Map(), new Set());
   exports.show = show;
 }
 };

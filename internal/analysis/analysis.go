@@ -1170,6 +1170,12 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				}
 				if element, _, array := arrayType(of); array {
 					valueType = element
+					if receiver := r.typeMembers[node.Object]; receiver.scope != nil {
+						if member, found := receiver.at("number", make(map[aliasReference]bool)); found {
+							r.typeMembers[node] = member
+							valueType = member.resolvedName(make(map[aliasReference]bool))
+						}
+					}
 				} else if name := writePropertyName(node); name != "" {
 					if binding := r.member(of, name); binding != nil {
 						valueType = binding.Type
@@ -1220,7 +1226,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node) || node.NonNullAsserted || nullishUnion(of)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
-			} else if member, found := r.domInterfaceMember(node.Object, name.Name, s); found {
+			} else if member, found := r.declaredRuntimeMember(node.Object, name.Name, s); found {
 				valueType = member.name
 				r.typeMembers[node] = member
 			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {

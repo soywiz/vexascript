@@ -10955,6 +10955,20 @@ export class TypeChecker {
     newExpression: NewExpression | CallExpression,
     scope: Scope
   ): InterfaceMethodMember {
+    const explicitTypeArgumentCount = newExpression.typeArguments?.length ?? 0;
+    if (explicitTypeArgumentCount > 0) {
+      const candidates = overloads.filter((overload) =>
+        (overload.typeParameters?.length ?? 0) >= explicitTypeArgumentCount
+      );
+      if (candidates.length > 0) {
+        overloads = candidates;
+      } else {
+        const largestOverload = overloads.reduce((largest, overload) =>
+          (overload.typeParameters?.length ?? 0) > (largest.typeParameters?.length ?? 0) ? overload : largest
+        );
+        return largestOverload;
+      }
+    }
     if (overloads.length === 1) {
       return overloads[0]!;
     }
@@ -14555,7 +14569,10 @@ export class TypeChecker {
     if (!elementIsUnknown) {
       return;
     }
-    const elementType = this.widenForArrayElement(argumentTypes[0]!);
+    const firstArgument = argumentTypes[0]!;
+    const elementType = this.widenForArrayElement(call.args[0] instanceof SpreadExpression
+      ? spreadArgumentElementType(firstArgument)
+      : firstArgument);
     if (isUnknownType(elementType) || (elementType instanceof BuiltinType && elementType.name === "unknown")) {
       return;
     }

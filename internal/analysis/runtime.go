@@ -299,7 +299,7 @@ func (r *Result) runtimeConstructorType(binding *Binding, typeArguments []*synta
 		return fallback
 	}
 	constructor := binding.constructor
-	if len(values) > 0 {
+	if len(values) > 0 || len(typeArguments) > 0 && len(constructor.TypeParameters) == 0 {
 		constructor = binding.valueConstructor
 		if constructor == nil {
 			if len(typeArguments) == 0 {
@@ -307,7 +307,7 @@ func (r *Result) runtimeConstructorType(binding *Binding, typeArguments []*synta
 			}
 			arguments := make([]string, len(typeArguments))
 			for i, argument := range typeArguments {
-				arguments[i] = s.annotationType(argument, "any")
+				arguments[i] = runtimeTypeArgument(s.scopedArgument(argument.Name, make(map[aliasReference]bool)))
 			}
 			return binding.Type + "<" + strings.Join(arguments, ", ") + ">"
 		}
@@ -317,7 +317,7 @@ func (r *Result) runtimeConstructorType(binding *Binding, typeArguments []*synta
 		name := parameter.Name.Name
 		arguments[name] = ""
 		if i < len(typeArguments) {
-			arguments[name] = s.annotationType(typeArguments[i], "any")
+			arguments[name] = runtimeTypeArgument(s.scopedArgument(typeArguments[i].Name, make(map[aliasReference]bool)))
 		}
 	}
 	if len(typeArguments) == 0 {
@@ -333,6 +333,22 @@ func (r *Result) runtimeConstructorType(binding *Binding, typeArguments []*synta
 		}
 	}
 	return substituteTypeNames(constructor.ReturnType.Name, arguments)
+}
+
+func runtimeTypeArgument(member typeMember) string {
+	if member.scope == nil {
+		return member.name
+	}
+	base, _ := typeReference(member.name)
+	for owner := member.scope; owner != nil; owner = owner.parent {
+		if alias, found := owner.aliasAt(base); found {
+			if alias.object != nil {
+				return member.name
+			}
+			break
+		}
+	}
+	return member.resolvedName(make(map[aliasReference]bool))
 }
 
 func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, actual string, arguments map[string]string) {

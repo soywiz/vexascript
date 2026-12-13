@@ -1,0 +1,7 @@
+@WORK@/iterator-invalid.vx:10:5 - error MYL2002: Type 'string' is not assignable to type 'number'
+10 val invalid: number = sorted[0]!.name
+       ~~~~~~~
+@WORK@/iterator-invalid.vx:10:23 - error MYL2000: Nested type mismatch: expression 'sorted ... name' is 'string' but expected 'number'
+10 val invalid: number = sorted[0]!.name
+                         ~~~~~~
+Compilation failed for @WORK@/iterator-invalid.vx

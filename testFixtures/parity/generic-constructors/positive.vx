@@ -3,3 +3,4 @@ fun show(values: Map<string, int>, tags: Set<string>): void {
 }
 show(new Map(), new Set())
 show(new Map<string, int>(), Set<string>())
+show(Map<string, int>(), new Set())

@@ -40,7 +40,8 @@ func iterableElement(name string) (string, bool) {
 			return arguments[0], true
 		}
 		return "unknown", true
-	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable", "Array", "ReadonlyArray", "Set", "ReadonlySet":
+	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable", "Array", "ReadonlyArray", "Set", "ReadonlySet",
+		"ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator":
 		if len(arguments) > 0 {
 			return arguments[0], false
 		}
@@ -59,7 +60,13 @@ func iterableElement(name string) (string, bool) {
 func (r *Result) arraySpreadElement(spread *syntax.Spread, scope *scope) string {
 	value := r.expressionType(spread.Argument, scope)
 	if element, _ := iterableElement(value.name); element != "" {
-		return element
+		return rewriteTypeNames(element, func(name string) (string, bool) {
+			argument, found := value.scope.typeParameter(name)
+			if !found {
+				return "", false
+			}
+			return runtimeTypeArgument(argument), true
+		})
 	}
 	if value.scope != nil {
 		if element, async := r.iteratorProtocol(value); element != "" && !async {

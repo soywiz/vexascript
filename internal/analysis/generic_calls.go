@@ -463,7 +463,9 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 			if len(declaration.TypeParameters) > 0 {
 				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: {name: element, scope: caller}}
 			}
-			return genericSignatureOf(method), origin
+			signature := genericSignatureOf(method)
+			signature.receiver = r.expressionType(member.Object, caller)
+			return signature, origin
 		}
 	}
 	return genericSignature{}, nil
