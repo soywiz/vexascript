@@ -25,6 +25,7 @@ type Options struct {
 	Types               map[string]TypeImport
 	AmbientDeclarations []syntax.Node
 	DOMLibrary          bool
+	JSXIntrinsicTypes   []TypeImport
 	TrackScopes         bool
 	SkipTypeChecks      bool
 }
@@ -62,6 +63,7 @@ type Result struct {
 	JSXElements          []*syntax.JSX
 	scopedBindings       []scopedBindings
 	LiteralContexts      []*syntax.Binary
+	objectValueTypes     map[*syntax.ObjectEntry]typeMember
 	Types                map[syntax.Node]string
 	typeMembers          map[syntax.Node]typeMember
 	Bindings             map[*syntax.Identifier]*Binding
@@ -211,8 +213,14 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	file.global = true
 	if options.TrackScopes {
 		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
+		result.objectValueTypes = make(map[*syntax.ObjectEntry]typeMember)
 	}
 	result.installTypeImports(file, options.Types)
+	for _, intrinsic := range options.JSXIntrinsicTypes {
+		if declaration, ok := intrinsic.Declaration.(*syntax.Interface); ok {
+			result.addJSXIntrinsicElements(declaration, file.importScope(intrinsic))
+		}
+	}
 	result.skipTypeChecks = options.SkipTypeChecks
 	result.statements(program.Body, file)
 	result.resolveGeneratorTypes()
@@ -481,6 +489,11 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 		}
 		local := r.parameterScope(node.Parameters, s, true, node.TypeParameters, node.ReturnType)
+		for _, parameter := range node.Parameters {
+			if parameter.TypeAnnotation != nil {
+				r.trackScope(parameter.TypeAnnotation, local)
+			}
+		}
 		local.synchronous = node.Sync
 		binding := r.Bindings[node.Name]
 		if binding != nil && node.ReturnType == nil && !binding.overloaded && !node.Declared && !node.MissingBody {
@@ -1127,6 +1140,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		for _, child := range node.Children {
 			r.expression(child, s)
 		}
+		if r.scopedBindings != nil {
+			valueType = "JSX.Element"
+		}
 	case *syntax.Fragment:
 		for _, child := range node.Children {
 			r.expression(child, s)
@@ -1150,6 +1166,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			r.typeMembers[node] = shape
 		}
 	case *syntax.ObjectEntry:
+		if r.objectValueTypes != nil && expected.scope != nil {
+			r.objectValueTypes[node] = expected
+		}
 		if node.Computed {
 			r.expression(node.Key, s)
 		}

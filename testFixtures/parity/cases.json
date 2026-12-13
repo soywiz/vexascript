@@ -187,6 +187,27 @@
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
   {"name": "lsp-contextual-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-contextual-completions-corpus.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-package-import-completions", "args": ["lsp", "--stdio"], "input": "lsp-package-import-completions.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/package-type-auto-import/packages/preact/index.d.ts", "destination": "package-type-auto-import/node_modules/preact/index.d.ts"},
+    {"source": "member-completions/project/package-type-auto-import/packages/preact/package.json", "destination": "package-type-auto-import/node_modules/preact/package.json"},
+    {"source": "member-completions/project/package-dependency-auto-import/packages/three/index.d.ts", "destination": "package-dependency-auto-import/node_modules/three/index.d.ts"},
+    {"source": "member-completions/project/package-dependency-auto-import/packages/three/package.json", "destination": "package-dependency-auto-import/node_modules/three/package.json"},
+    {"source": "member-completions/project/package-dependency-auto-import/package.json", "destination": "package-dependency-auto-import/package.json"},
+    {"source": "member-completions/project/package-jsx-event-parameter/packages/preact/index.d.ts", "destination": "package-jsx-event-parameter/node_modules/preact/index.d.ts"},
+    {"source": "member-completions/project/package-jsx-event-parameter/packages/preact/package.json", "destination": "package-jsx-event-parameter/node_modules/preact/package.json"},
+    {"source": "member-completions/project/package-jsx-event-parameter/packages/preact/index.d.ts", "destination": "package-jsx-event-member/node_modules/preact/index.d.ts"},
+    {"source": "member-completions/project/package-jsx-event-parameter/packages/preact/package.json", "destination": "package-jsx-event-member/node_modules/preact/package.json"},
+    {"source": "member-completions/project/package-contextual-literals/packages/pixi-like/lib/index.d.ts", "destination": "package-contextual-literals/node_modules/pixi-like/lib/index.d.ts"},
+    {"source": "member-completions/project/package-contextual-literals/packages/pixi-like/lib/scene/index.d.ts", "destination": "package-contextual-literals/node_modules/pixi-like/lib/scene/index.d.ts"},
+    {"source": "member-completions/project/package-contextual-literals/packages/pixi-like/lib/scene/text/TextStyle.d.ts", "destination": "package-contextual-literals/node_modules/pixi-like/lib/scene/text/TextStyle.d.ts"},
+    {"source": "member-completions/project/package-contextual-literals/packages/pixi-like/package.json", "destination": "package-contextual-literals/node_modules/pixi-like/package.json"}
+  ]},
+  {"name": "lsp-imported-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-imported-extension-completions.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/imported-extension/duration.ts", "destination": "imported-extension/duration.ts"}
+  ]},
+  {"name": "lsp-auto-import-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-auto-import-extension-completions.input", "protocol": "lsp", "setup": [
+    {"source": "member-completions/project/auto-import-extension/duration.vx", "destination": "auto-import-extension/duration.vx"}
+  ]},
   {"name": "lsp-project-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-project-completions-corpus.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/package-type-namespace/packages/zod/index.d.ts", "destination": "package-type-namespace/node_modules/zod/index.d.ts"},
     {"source": "member-completions/project/package-type-namespace/packages/zod/lib/external.d.ts", "destination": "package-type-namespace/node_modules/zod/lib/external.d.ts"},

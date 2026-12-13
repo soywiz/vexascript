@@ -422,6 +422,10 @@ func objectShape(name string, origin *scope) (*typeShape, bool) {
 		key = strings.TrimSpace(key)
 		key, optional := strings.CutSuffix(key, "?")
 		value := strings.TrimSpace(field[separator+1:])
+		if open := topLevelTypeIndex(key, "("); open > 0 && strings.HasSuffix(key, ")") {
+			value = key[open:] + " => " + value
+			key, optional = strings.CutSuffix(key[:open], "?")
+		}
 		shape.fields = append(shape.fields, typeField{
 			name: key, member: typeMember{name: value, scope: origin}, optional: optional, readonly: readonly,
 		})

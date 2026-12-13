@@ -29,7 +29,7 @@ func callableContextFor(expected typeMember) callableContext {
 	if expected.method != nil {
 		expected.name = fieldContractMember(typeField{member: expected}).label()
 	}
-	receiver, function := splitReceiverFunctionType(expected.scope.resolveType(expected.name))
+	receiver, function := splitReceiverFunctionType(expected.scope.resolveType(assertedNonNullType(expected.name)))
 	parameters, result, callable := functionTypeParts(function)
 	if result == "unknown" || result == "any" {
 		result = ""

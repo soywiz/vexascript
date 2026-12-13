@@ -14,10 +14,14 @@ func (r *Result) collectJSXIntrinsicElements(namespace *syntax.Namespace, origin
 	}
 	for _, statement := range namespace.Body.Body {
 		if declared, ok := declaration(statement).(*syntax.Interface); ok && declared.Name.Name == "IntrinsicElements" {
-			if shape, known := interfaceShape(declared, origin, make(map[aliasReference]bool)); known {
-				r.jsxIntrinsicElements = append(r.jsxIntrinsicElements, shape.fields...)
-			}
+			r.addJSXIntrinsicElements(declared, origin)
 		}
+	}
+}
+
+func (r *Result) addJSXIntrinsicElements(declaration *syntax.Interface, origin *scope) {
+	if shape, known := interfaceShape(declaration, origin, make(map[aliasReference]bool)); known {
+		r.jsxIntrinsicElements = append(r.jsxIntrinsicElements, shape.fields...)
 	}
 }
 
@@ -135,7 +139,7 @@ func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
 		var expected typeMember
 		if known {
 			if field, found := shape.field(attribute.Name); found {
-				expected = field.readType().comparisonType()
+				expected = field.readType()
 			}
 		}
 		value := attribute.Value

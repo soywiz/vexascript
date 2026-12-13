@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -61,4 +62,47 @@ func (d *Document) insideLiteralQuotes(position Position) bool {
 	match := literalOpeningQuote.FindStringSubmatch(d.Source[line:offset])
 	after, _, _ := strings.Cut(d.Source[offset:], "\n")
 	return match != nil && strings.Contains(after, match[1])
+}
+
+func (w Workspace) objectValueCompletions(d *Document, position Position, offset int) []CompletionItem {
+	after := strings.TrimSpace(d.Source[offset:])
+	before := strings.TrimSpace(d.Source[:offset])
+	if d.Program == nil && strings.HasSuffix(before, ":") &&
+		(strings.HasPrefix(after, "}") || strings.HasPrefix(after, ",")) {
+		d = OpenWithImports(d.URI, d.Source[:offset]+"null"+d.Source[offset:], w.openProgram)
+	}
+	if d.Program == nil || d.Analysis == nil {
+		return nil
+	}
+	var entry *syntax.ObjectEntry
+	syntax.Walk(d.Program, func(node syntax.Node) {
+		if property, ok := node.(*syntax.ObjectEntry); ok && !property.Computed && property.Value != nil &&
+			LSPRange(property.Value).contains(position) && (entry == nil || rangeSize(LSPRange(property)) < rangeSize(LSPRange(entry))) {
+			entry = property
+		}
+	})
+	if entry == nil {
+		return nil
+	}
+	key, ok := entry.Key.(*syntax.Identifier)
+	if !ok {
+		return nil
+	}
+	var items []CompletionItem
+	for _, literal := range d.Analysis.ObjectValueLiteralTypes(entry) {
+		value, err := strconv.Unquote(literal)
+		if err != nil {
+			continue
+		}
+		item := CompletionItem{Label: value, Kind: 12, Detail: "String literal value for " + key.Name,
+			InsertText: strconv.Quote(value), SortText: fmt.Sprintf("0-%04d-%s", len(items), value)}
+		if candidate, ok := entry.Value.(*syntax.Literal); ok && d.insideLiteralQuotes(position) {
+			span := LSPRange(candidate)
+			span.Start.Character++
+			span.End.Character--
+			item.TextEdit = &Edit{Range: span, NewText: value}
+		}
+		items = append(items, item)
+	}
+	return items
 }

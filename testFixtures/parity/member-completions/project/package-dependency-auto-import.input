@@ -1,0 +1,5 @@
+fun Vector3.operator+(other: Vector3) {
+  return Vector3().addVectors(this, other)
+}
+
+Vec^^^

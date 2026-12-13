@@ -3,6 +3,7 @@ package editor
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -73,6 +74,9 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
 	prefix := symbolPrefix.FindString(d.Source[start:offset])
+	if literals := w.objectValueCompletions(d, position, offset); literals != nil {
+		return literals
+	}
 	if d.Program == nil {
 		line := d.Source[byteOffset(d.Source, Position{Line: position.Line}):offset]
 		if incompleteFunctionName.MatchString(line) {
@@ -160,8 +164,16 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		}
 		return results, true
 	}
+	var extensions []CompletionItem
 	for _, member := range d.Analysis.ExtensionMembers(receiver) {
-		add(extensionCompletionItem(member))
+		extensions = append(extensions, extensionCompletionItem(member))
+	}
+	extensions = append(extensions, w.extensionAutoImportCompletions(d, receiver, prefix, extensions)...)
+	slices.SortStableFunc(extensions, func(left, right CompletionItem) int {
+		return strings.Compare(strings.ToLower(left.Label), strings.ToLower(right.Label))
+	})
+	for _, item := range extensions {
+		add(item)
 	}
 	for _, member := range d.Analysis.ClassMembers(receiver) {
 		item := classCompletionItem(member)
@@ -218,6 +230,33 @@ func extensionCompletionItem(member analysis.Extension) CompletionItem {
 		addCompletionCall(&item)
 	}
 	return item
+}
+
+func (w Workspace) extensionAutoImportCompletions(d *Document, receiver syntax.Node, prefix string, scope []CompletionItem) []CompletionItem {
+	path, ok := FilePath(d.URI)
+	if !ok || len(w.Roots) == 0 {
+		return nil
+	}
+	imported, _ := d.importedNamesAndPaths()
+	for _, item := range scope {
+		imported[item.Label] = true
+	}
+	var items []CompletionItem
+	for importPath, module := range w.importSources(path) {
+		for _, extension := range analysis.ExtensionDeclarations(module.Program) {
+			name := extension.Name
+			if imported[name] || !strings.HasPrefix(strings.ToLower(name), prefix) || !d.Analysis.OffersExtension(receiver, extension) {
+				continue
+			}
+			item := extensionCompletionItem(extension)
+			item.Detail = "Auto import extension from " + importPath
+			item.SortText = "4-" + name
+			item.AdditionalTextEdits = []Edit{d.importEdit(importCandidate{name: name, path: importPath})}
+			items = append(items, item)
+			imported[name] = true
+		}
+	}
+	return items
 }
 
 func addCompletionCall(item *CompletionItem) {

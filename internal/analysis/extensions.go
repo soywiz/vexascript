@@ -76,10 +76,7 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 			"Unknown type '%s'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter", receiver)
 	}
 	local := r.extensionScope(receiver, parent)
-	extension := Extension{
-		Declaration: property, Name: property.Name.(*syntax.Identifier).Name, Receiver: receiver, RuntimeName: property.GetterRuntimeName(),
-		Argument: "any", Type: typeName(property.TypeAnnotation, "any"), Getter: len(property.Accessors) == 0,
-	}
+	extension := propertyExtension(property)
 	if property.Initializer != nil {
 		target := typeMember{name: extension.Type, scope: local}.comparisonType()
 		actual := r.expressionInContext(property.Initializer, local, false, target)
@@ -90,15 +87,50 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 		}
 	}
 	for _, accessor := range property.Accessors {
+		accessorScope := r.parameterScope(accessor.Parameters, local, true, property.TypeParameters, accessor.ReturnType)
+		r.callableBody(accessor.Body, accessor.Name, accessor.ReturnType, accessorScope, false, false, false)
+	}
+	r.installExtension(extension, true)
+}
+
+func propertyExtension(property *syntax.Variable) Extension {
+	extension := Extension{
+		Declaration: property, Name: property.Name.(*syntax.Identifier).Name, Receiver: property.ReceiverType.Name,
+		RuntimeName: property.GetterRuntimeName(), Argument: "any", Type: typeName(property.TypeAnnotation, "any"),
+		Getter: len(property.Accessors) == 0,
+	}
+	for _, accessor := range property.Accessors {
 		if accessor.Accessor == "get" {
 			extension.Getter = true
 		} else {
 			extension.Setter = property.SetterRuntimeName()
 		}
-		accessorScope := r.parameterScope(accessor.Parameters, local, true, property.TypeParameters, accessor.ReturnType)
-		r.callableBody(accessor.Body, accessor.Name, accessor.ReturnType, accessorScope, false, false, false)
 	}
-	r.installExtension(extension, true)
+	return extension
+}
+
+// ExtensionDeclarations lists the source extensions available for auto-import.
+func ExtensionDeclarations(program *syntax.Program) []Extension {
+	var extensions []Extension
+	for _, statement := range program.Body {
+		if export, ok := statement.(*syntax.Export); ok {
+			if export.TypeOnly {
+				continue
+			}
+			statement = export.Declaration
+		}
+		switch node := statement.(type) {
+		case *syntax.Variable:
+			if node.ReceiverType != nil {
+				extensions = append(extensions, propertyExtension(node))
+			}
+		case *syntax.Function:
+			if node.ReceiverType != nil {
+				extensions = append(extensions, functionExtension(node))
+			}
+		}
+	}
+	return extensions
 }
 
 func (r *Result) knownExtensionReceiver(property *syntax.Variable, scope *scope) bool {
@@ -117,6 +149,10 @@ func (r *Result) knownExtensionReceiver(property *syntax.Variable, scope *scope)
 }
 
 func (r *Result) registerFunctionExtension(node *syntax.Function) {
+	r.installExtension(functionExtension(node), true)
+}
+
+func functionExtension(node *syntax.Function) Extension {
 	result := typeName(node.ReturnType, "any")
 	receiver := node.ReceiverType.Name
 	name := node.Name.Name
@@ -133,10 +169,10 @@ func (r *Result) registerFunctionExtension(node *syntax.Function) {
 			generic = true
 		}
 	}
-	r.installExtension(Extension{
+	return Extension{
 		Declaration: node, Name: name, Receiver: receiver, RuntimeName: node.RuntimeName(),
 		Argument: firstParameterType(node.Parameters), Type: result, Callback: callback, Visible: visible, Generic: generic,
-	}, true)
+	}
 }
 
 func (r *Result) registerClassOperators(node *syntax.Class) {

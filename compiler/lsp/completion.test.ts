@@ -23,7 +23,11 @@ import { resolveTypeNameFromPath } from "./memberCompletionPathTypes";
 import { resolveExtensionMemberTypeName } from "./memberCompletionExtensionMembers";
 
 function readMemberCompletionFixture(name: string): Promise<string> {
-  return readFile(new URL("../../testFixtures/parity/member-completions/" + name + ".input", import.meta.url), "utf8");
+  return readMemberCompletionFile(name + ".input");
+}
+
+function readMemberCompletionFile(path: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/member-completions/" + path, import.meta.url), "utf8");
 }
 
 function parseAmbientModule(src: string, moduleName: string) {
@@ -747,16 +751,11 @@ describe("createCompletionItemsForPosition", () => {
     const packageJson = join(packageDir, "package.json");
     const typings = join(packageDir, "index.d.ts");
     const consumerFile = join(root, "consumer.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { h } from "preact"
-      fun demo(props: { children: Compon^^^ }) {
-        return h()
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-type-auto-import"));
 
     await mkdir(packageDir, { recursive: true });
-    await writeFile(packageJson, JSON.stringify({ name: "preact", types: "index.d.ts" }), "utf8");
-    await writeFile(typings, 'export function h(): void;\nexport type ComponentChildren = string | number;\n', "utf8");
+    await writeFile(packageJson, await readMemberCompletionFile("project/package-type-auto-import/packages/preact/package.json"), "utf8");
+    await writeFile(typings, await readMemberCompletionFile("project/package-type-auto-import/packages/preact/index.d.ts"), "utf8");
     await writeFile(consumerFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -785,28 +784,22 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-dependency-"));
     const packageDir = join(root, "node_modules", "three");
     const consumerFile = join(root, "extensions.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun Vector3.operator+(other: Vector3) {
-        return Vector3().addVectors(this, other)
-      }
-
-      Vec^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-dependency-auto-import"));
 
     await mkdir(packageDir, { recursive: true });
     await writeFile(
       join(root, "package.json"),
-      JSON.stringify({ dependencies: { "@types/three": "0.180.0", three: "0.180.0" } }),
+      await readMemberCompletionFile("project/package-dependency-auto-import/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "package.json"),
-      JSON.stringify({ name: "three", types: "index.d.ts" }),
+      await readMemberCompletionFile("project/package-dependency-auto-import/packages/three/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "index.d.ts"),
-      "export class Vector3 { x: number; y: number; z: number; }\n",
+      await readMemberCompletionFile("project/package-dependency-auto-import/packages/three/index.d.ts"),
       "utf8"
     );
     await writeFile(consumerFile, source, "utf8");
@@ -841,40 +834,15 @@ describe("createCompletionItemsForPosition", () => {
     await mkdir(packageDir, { recursive: true });
     await writeFile(
       join(packageDir, "package.json"),
-      JSON.stringify({ name: "preact", types: "index.d.ts" }),
+      await readMemberCompletionFile("project/package-jsx-event-parameter/packages/preact/package.json"),
       "utf8"
     );
     await writeFile(
       join(packageDir, "index.d.ts"),
-      dedent`
-        export namespace JSXInternal {
-          export type TargetedEvent<Target extends EventTarget> = {
-            readonly currentTarget: Target
-          }
-          export type EventHandler<E> = {
-            bivarianceHack(event: E): void
-          }["bivarianceHack"]
-          export type MouseEventHandler<Target extends EventTarget> = EventHandler<TargetedEvent<Target>>
-          export interface DOMAttributes<Target extends EventTarget> {
-            onClick?: MouseEventHandler<Target> | undefined
-          }
-          export interface ButtonHTMLAttributes<Target extends EventTarget> extends DOMAttributes<Target> {}
-          export interface IntrinsicElements {
-            button: ButtonHTMLAttributes<HTMLButtonElement>
-          }
-        }
-
-        export function render(value: unknown, parent: Element): void
-      `,
+      await readMemberCompletionFile("project/package-jsx-event-parameter/packages/preact/index.d.ts"),
       "utf8"
     );
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <button onClick={event => eve^^^nt}>Add</button>
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-jsx-event-parameter"));
     await writeFile(consumerFile, source, "utf8");
     const baseSession = createAnalysisSession(source);
     const context = {
@@ -900,13 +868,7 @@ describe("createCompletionItemsForPosition", () => {
     expect(event?.detail).not.toBe("In-scope parameter: unknown");
     expect(event?.detail).toContain("currentTarget: HTMLButtonElement");
 
-    const memberSource = sourceWithCursor(dedent`
-      import { render } from "preact"
-
-      function App() {
-        return <button onClick={event => event.curr^^^}>Add</button>
-      }
-    `);
+    const memberSource = sourceWithCursor(await readMemberCompletionFixture("project/package-jsx-event-member"));
     await writeFile(consumerFile, memberSource.source, "utf8");
     const memberBaseSession = createAnalysisSession(memberSource.source);
     const memberCollected = await collectAllImportedDeclarations(memberBaseSession.ast!, context);
@@ -1130,15 +1092,9 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-imported-ts-extension-"));
     const durationFile = join(root, "duration.ts");
     const consumerFile = join(root, "consumer.vx");
-    const durationSource = dedent`
-      class TimeSpan(val ms: number)
-      export val number.seconds => TimeSpan(this * 1000)
-    `;
+    const durationSource = await readMemberCompletionFile("project/imported-extension/duration.ts");
     await writeFile(durationFile, durationSource, "utf8");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { seconds } from "./duration"
-      10.^^^
-    `);
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/imported-extension"));
     await writeFile(consumerFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -1160,15 +1116,9 @@ describe("createCompletionItemsForPosition", () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-completion-"));
     const durationFile = join(root, "duration.vx");
     const consumerFile = join(root, "consumer.vx");
-    await writeFile(
-      durationFile, dedent`
-      class TimeSpan(val ms: number)
-      export val number.milliseconds => TimeSpan(this)
-      export val number.seconds => TimeSpan(this * 1000)
-      `,
-      "utf8"
-    );
-    const { source, line, character } = sourceWithCursor("10.^^^\n");
+    const durationSource = await readMemberCompletionFile("project/auto-import-extension/duration.vx");
+    await writeFile(durationFile, durationSource, "utf8");
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/auto-import-extension"));
     await writeFile(consumerFile, source, "utf8");
 
     const session = createAnalysisSession(source);
@@ -1178,12 +1128,7 @@ describe("createCompletionItemsForPosition", () => {
       sourceRoots: [root],
       getSessionForFilePath: (filePath) => {
         if (filePath === durationFile) {
-          return createAnalysisSession(dedent`
-            class TimeSpan(val ms: number)
-            export val number.milliseconds => TimeSpan(this)
-            export val number.seconds => TimeSpan(this * 1000)
-            `
-          );
+          return createAnalysisSession(durationSource);
         }
         return filePath === consumerFile ? session : null;
       }
@@ -2339,36 +2284,17 @@ describe("createCompletionItemsForPosition", () => {
     const sceneDir = join(libDir, "scene");
     const textDir = join(sceneDir, "text");
     const mainPath = join(root, "main.vx");
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { TextStyle } from "pixi-like"
-
-      val style = TextStyle({
-        align: ^^^
-      })
-    `);
-    const textStyleSource = dedent`
-      export type TextStyleAlign = 'left' | 'center' | 'right' | 'justify';
-
-      export interface TextStyleOptions {
-        align?: TextStyleAlign;
-      }
-
-      export declare class TextStyle {
-        constructor(options?: Partial<TextStyleOptions>);
-      }
-    `;
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("project/package-contextual-literals"));
+    const textStyleSource = await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/lib/scene/text/TextStyle.d.ts");
 
     await mkdir(textDir, { recursive: true });
     await writeFile(
       join(pkgDir, "package.json"),
-      JSON.stringify({
-        name: "pixi-like",
-        types: "lib/index.d.ts"
-      }),
+      await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/package.json"),
       "utf8"
     );
-    await writeFile(join(libDir, "index.d.ts"), "export * from './scene';\n", "utf8");
-    await writeFile(join(sceneDir, "index.d.ts"), "export * from './text/TextStyle';\n", "utf8");
+    await writeFile(join(libDir, "index.d.ts"), await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/lib/index.d.ts"), "utf8");
+    await writeFile(join(sceneDir, "index.d.ts"), await readMemberCompletionFile("project/package-contextual-literals/packages/pixi-like/lib/scene/index.d.ts"), "utf8");
     await writeFile(join(textDir, "TextStyle.d.ts"), textStyleSource, "utf8");
     await writeFile(mainPath, source, "utf8");
 

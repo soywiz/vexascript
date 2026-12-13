@@ -3,6 +3,7 @@ package analysis
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -89,4 +90,31 @@ func (b Binding) HasTypeName(name string) bool {
 		}
 	}
 	return false
+}
+
+// ImportedFunction resolves the declaration used to display a named import.
+func (b Binding) ImportedFunction() *syntax.Function {
+	if _, ok := b.Declaration.(*syntax.Import); !ok {
+		return nil
+	}
+	item := b.declaredIn.importedType(b.Name.Name)
+	function, _ := item.Declaration.(*syntax.Function)
+	return function
+}
+
+// CompletionParameterType renders unresolved parts of structural annotations.
+func (b Binding) CompletionParameterType() string {
+	if !strings.HasPrefix(b.Type, "{") {
+		return b.Type
+	}
+	shape, known := objectShape(b.Type, b.declaredIn)
+	if !known {
+		return b.Type
+	}
+	return shape.render(func(field typeMember) string {
+		if typeIdentifier(field.name) && !b.HasTypeName(field.name) {
+			return "unknown"
+		}
+		return field.name
+	})
 }

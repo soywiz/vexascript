@@ -1,0 +1,4 @@
+import { h } from "preact"
+fun demo(props: { children: Compon^^^ }) {
+  return h()
+}

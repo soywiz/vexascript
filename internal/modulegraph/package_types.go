@@ -7,6 +7,69 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
+// PackageExport describes a declaration available through a package's public entry.
+type PackageExport struct {
+	Name        string
+	Declaration syntax.Node
+	TypeOnly    bool
+}
+
+func PackageExports(importer, specifier string, matches func(string) bool) []PackageExport {
+	sources := newDeclarationSources()
+	entry := sources.declarationEntry(importer, specifier)
+	if entry == "" {
+		return nil
+	}
+	names := make(map[string]bool)
+	sources.exportNames(entry, names, make(map[string]bool))
+	var exports []PackageExport
+	for name := range names {
+		if !matches(name) {
+			continue
+		}
+		found := sources.exportedDeclaration(entry, name, make(map[declarationKey]bool))
+		if found.node != nil {
+			exports = append(exports, PackageExport{name, found.node, found.typeOnly})
+		}
+	}
+	return exports
+}
+
+func (sources *declarationSources) exportNames(path string, names, visited map[string]bool) {
+	if path == "" || visited[sources.identity(path)] {
+		return
+	}
+	visited[sources.identity(path)] = true
+	program := sources.program(path)
+	if program == nil {
+		return
+	}
+	for _, statement := range program.Body {
+		exported, ok := statement.(*syntax.Export)
+		if !ok || exported.Default {
+			continue
+		}
+		if exported.Specifiers != nil {
+			for _, item := range *exported.Specifiers {
+				names[item.Exported.Name] = true
+			}
+		}
+		switch decl := exported.Declaration.(type) {
+		case *syntax.Variable:
+			for _, name := range decl.BindingIdentifiers() {
+				names[name.Name] = true
+			}
+		default:
+			if name := declarationIdentifier(decl); name != nil {
+				names[name.Name] = true
+			}
+		}
+		if exported.ExportAll && exported.NamespaceExport == nil {
+			sources.exportNames(sources.declarationEntry(path, exported.Path()), names, visited)
+		}
+	}
+}
+
 func resolvePackageDeclaration(root, subpath string) string {
 	pkg := readPackageManifest(root)
 	entry := pkg.Types

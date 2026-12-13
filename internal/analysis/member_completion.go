@@ -168,22 +168,36 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 	return member
 }
 
-// ExtensionMembers returns the declared extension members visible on a receiver.
-func (r *Result) ExtensionMembers(receiver syntax.Node) []Extension {
-	name := extensionReceiverBase(r.TextualType(receiver))
+func (r *Result) extensionReceiverMatches(receiver syntax.Node, extension Extension) bool {
+	name := extensionReceiverBase(r.receiverTypeWithArguments(receiver))
 	if name == "" {
-		return nil
-	}
-	families := make(map[string]bool)
-	for current := name; current != "" && !families[current]; current = r.classes[current].Parent {
-		families[current] = true
+		return false
 	}
 	box := primitiveBox(name)
+	if extension.Generic || box != "" && primitiveBox(extension.Receiver) == box {
+		return true
+	}
+	for checked, current := 0, name; current != "" && checked <= len(r.classes); checked++ {
+		if current == extension.Receiver {
+			return true
+		}
+		current = r.classes[current].Parent
+	}
+	return false
+}
+
+// OffersExtension reports whether a declaration is eligible for member completion.
+func (r *Result) OffersExtension(receiver syntax.Node, extension Extension) bool {
+	return extension.Declaration != nil && !extension.Instance && !strings.HasPrefix(extension.Name, "operator") &&
+		r.extensionReceiverMatches(receiver, extension)
+}
+
+// ExtensionMembers returns the declared extension members visible on a receiver.
+func (r *Result) ExtensionMembers(receiver syntax.Node) []Extension {
 	var members []Extension
 	for _, overloads := range r.extensions {
 		for _, member := range overloads {
-			if member.Declaration != nil && !member.Instance && !strings.HasPrefix(member.Name, "operator") &&
-				(families[member.Receiver] || box != "" && primitiveBox(member.Receiver) == box || member.Generic) {
+			if r.OffersExtension(receiver, member) {
 				members = append(members, member)
 			}
 		}

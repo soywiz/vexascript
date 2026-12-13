@@ -26,8 +26,9 @@ type declarationSources struct {
 }
 
 type declarationValues struct {
-	local    map[string]analysis.ImportedType
-	imported map[string]analysis.ImportedType
+	local      map[string]analysis.ImportedType
+	imported   map[string]analysis.ImportedType
+	extensions map[string][]analysis.Extension
 }
 
 func (values declarationValues) lookup(name string) analysis.ImportedType {
@@ -57,7 +58,82 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	sources.openProgram = openProgram
 	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
-	return analysis.Options{Imports: imports, Types: types, AmbientDeclarations: sources.projectAmbient(path), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path))}
+	return analysis.Options{
+		Imports: imports, Types: types, Extensions: sources.editorExtensionImports(path, program),
+		AmbientDeclarations: sources.projectAmbient(path), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
+		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
+	}
+}
+
+func (sources *declarationSources) importedJSXIntrinsicTypes(path string, program *syntax.Program) []analysis.TypeImport {
+	var intrinsicTypes []analysis.TypeImport
+	seen := make(map[string]bool)
+	paths := sources.importPaths(path)
+	for _, statement := range program.Body {
+		imported, ok := statement.(*syntax.Import)
+		if !ok {
+			continue
+		}
+		entry, packageImport := declarationImportEntry(path, imported.Path(), paths)
+		if !packageImport || entry == "" || seen[entry] {
+			continue
+		}
+		seen[entry] = true
+		pkg := sources.program(entry)
+		if pkg == nil {
+			continue
+		}
+		for _, statement := range pkg.Body {
+			exported, ok := statement.(*syntax.Export)
+			if !ok {
+				continue
+			}
+			namespace, ok := exported.Declaration.(*syntax.Namespace)
+			if !ok {
+				continue
+			}
+			module := exportedDeclaration{path: entry, program: &syntax.Program{Body: namespace.Body.Body}}
+			if intrinsic := nestedDeclaration(module, "IntrinsicElements"); intrinsic.exists() {
+				intrinsicTypes = append(intrinsicTypes, sources.typeImport(intrinsic))
+			}
+		}
+	}
+	return intrinsicTypes
+}
+
+func (sources *declarationSources) editorExtensionImports(path string, program *syntax.Program) []analysis.Extension {
+	var extensions []analysis.Extension
+	paths := sources.importPaths(path)
+	for _, statement := range program.Body {
+		decl, ok := statement.(*syntax.Import)
+		if !ok || decl.TypeOnly || len(decl.Specifiers) == 0 {
+			continue
+		}
+		target, packageImport := declarationImportEntry(path, decl.Path(), paths)
+		if target == "" || packageImport {
+			continue
+		}
+		module := sources.program(target)
+		if module == nil && strings.EqualFold(filepath.Ext(target), ".ts") {
+			if content, err := os.ReadFile(target); err == nil {
+				module, _ = syntax.Parse(string(content), lexer.Options{JSX: true})
+			}
+		}
+		if module == nil {
+			continue
+		}
+		values := sources.valueTypes(target, module)
+		for _, specifier := range decl.Specifiers {
+			if specifier.TypeOnly {
+				continue
+			}
+			for _, extension := range values.extensions[specifier.Imported.Name] {
+				extension.Name = specifier.BoundName().Name
+				extensions = append(extensions, extension)
+			}
+		}
+	}
+	return extensions
 }
 
 func (sources *declarationSources) imports(path string, program *syntax.Program) (map[string]analysis.ImportedType, map[string]analysis.TypeImport) {
@@ -283,7 +359,7 @@ func (sources *declarationSources) valueTypes(path string, program *syntax.Progr
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
 	result := analysis.Analyze(program, analysis.Options{Imports: values, Types: types, AmbientDeclarations: sources.projectAmbient(path), SkipTypeChecks: true})
-	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values}
+	sources.values[program] = declarationValues{local: result.ExportTypes(program), imported: values, extensions: result.ExportedExtensions}
 	return sources.values[program]
 }
 

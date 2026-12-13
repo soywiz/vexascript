@@ -148,9 +148,7 @@ func (w Workspace) autoImportCompletions(doc *Document, prefix string, visible m
 				item.Kind = 8
 			case 12:
 				item.Kind = 3
-				item.InsertText = name + "($1)"
-				item.InsertTextFormat = 2
-				item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
+				addCompletionCall(&item)
 			}
 			items = append(items, item)
 		}
@@ -169,6 +167,11 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 		}
 		labels := d.parameterLabels(declaration.Parameters)
 		for i, label := range labels {
+			if name, ok := declaration.Parameters[i].Name.(*syntax.Identifier); ok {
+				if parameter := d.Analysis.Bindings[name]; parameter != nil && declaration.Parameters[i].TypeAnnotation != nil {
+					labels[i] = name.Name + ": " + parameter.CompletionParameterType()
+				}
+			}
 			if declaration.Parameters[i].TypeAnnotation == nil && strings.HasSuffix(label, ": any") {
 				labels[i] = strings.TrimSuffix(label, "any") + "unknown"
 			}
@@ -184,6 +187,9 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 			kind = "variable"
 		}
 	case *syntax.Parameter:
+		if declaration.TypeAnnotation != nil {
+			valueType = binding.CompletionParameterType()
+		}
 		if declaration.TypeAnnotation == nil && valueType == "any" {
 			valueType = "unknown"
 		}
@@ -204,6 +210,13 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 			symbolPrefix.FindString(valueType) == valueType && !binding.HasTypeName(valueType) &&
 			!slices.ContainsFunc(standardCompletionSymbols(), func(symbol symbolCompletion) bool { return symbol.Label == valueType }) {
 			valueType = "unknown"
+		}
+	case *syntax.Import:
+		if function := binding.ImportedFunction(); function != nil && function.ReturnType != nil {
+			kind, itemKind = "function", 3
+			valueType = "(" + strings.Join(d.parameterLabels(function.Parameters), ", ") + ") => " + function.ReturnType.Name
+		} else {
+			kind = "variable"
 		}
 	default:
 		if kind != "parameter" && kind != "method" {

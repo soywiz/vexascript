@@ -132,6 +132,20 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 	}
 	signature, origin := r.callSignature(node.Callee, s)
+	if r.objectValueTypes != nil && r.ImplicitConstructors[node] {
+		if name, ok := node.Callee.(*syntax.Identifier); ok {
+			if class, owner := s.classType(name.Name); class != nil {
+				if parameters, known := classConstructorParameters(class); known {
+					signature.parameters = parameters
+					arguments := make([]string, len(node.TypeArguments))
+					for index, argument := range node.TypeArguments {
+						arguments[index] = argument.Name
+					}
+					origin = specializeClass(class, owner, arguments, s)
+				}
+			}
+		}
+	}
 	arrayFrom, standardArrayCall := r.arrayFromSignature(node)
 	if standardArrayCall {
 		signature, origin = arrayFrom, standardGlobals()

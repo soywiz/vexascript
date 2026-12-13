@@ -3,6 +3,7 @@ package editor
 import (
 	"cmp"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -82,44 +83,54 @@ func (d *Document) importedNamesAndPaths() (map[string]bool, map[string]bool) {
 	return imported, paths
 }
 
-func (w Workspace) importCandidates(path string, imported map[string]bool, matches func(string) bool) map[string][]importCandidate {
-	root := filepath.Dir(path)
-	roots := w.Roots
-	if len(roots) == 0 && root != filepath.Dir(root) {
-		roots = []string{root}
-	}
-	files := workspaceSources(roots)
-	aliases := make(map[string]string)
-	for alias := range project.ResolveImportPaths(root).Mappings {
-		if target, err := modulegraph.Resolve(path, alias); err == nil && target != "" {
-			files = append(files, target)
-			if previous := aliases[target]; previous == "" || previous < alias {
-				aliases[target] = alias
+func (w Workspace) importSources(path string) iter.Seq2[string, *Document] {
+	return func(yield func(string, *Document) bool) {
+		root := filepath.Dir(path)
+		roots := w.Roots
+		if len(roots) == 0 && root != filepath.Dir(root) {
+			roots = []string{root}
+		}
+		files := workspaceSources(roots)
+		aliases := make(map[string]string)
+		for alias := range project.ResolveImportPaths(root).Mappings {
+			if target, err := modulegraph.Resolve(path, alias); err == nil && target != "" {
+				files = append(files, target)
+				if previous := aliases[target]; previous == "" || previous < alias {
+					aliases[target] = alias
+				}
 			}
 		}
-	}
-	candidates := make(map[string][]importCandidate)
-	seen := map[string]bool{path: true}
-	for _, target := range files {
-		if seen[target] {
-			continue
-		}
-		seen[target] = true
-		module := w.importDocument(target)
-		if module == nil || module.Program == nil {
-			continue
-		}
-		importPath := aliases[target]
-		if importPath == "" {
-			relative, err := filepath.Rel(root, target)
-			if err != nil {
+		seen := map[string]bool{path: true}
+		for _, target := range files {
+			if seen[target] {
 				continue
 			}
-			importPath = filepath.ToSlash(relative)
-			if !strings.HasPrefix(importPath, ".") {
-				importPath = "./" + importPath
+			seen[target] = true
+			module := w.importDocument(target)
+			if module == nil || module.Program == nil {
+				continue
+			}
+			importPath := aliases[target]
+			if importPath == "" {
+				relative, err := filepath.Rel(root, target)
+				if err != nil {
+					continue
+				}
+				importPath = filepath.ToSlash(relative)
+				if !strings.HasPrefix(importPath, ".") {
+					importPath = "./" + importPath
+				}
+			}
+			if !yield(importPath, module) {
+				return
 			}
 		}
+	}
+}
+
+func (w Workspace) importCandidates(path string, imported map[string]bool, matches func(string) bool) map[string][]importCandidate {
+	candidates := make(map[string][]importCandidate)
+	for importPath, module := range w.importSources(path) {
 		for _, symbol := range module.Symbols() {
 			if matches(symbol.Name) && !slices.ContainsFunc(candidates[symbol.Name], func(candidate importCandidate) bool {
 				return candidate.path == importPath
@@ -130,6 +141,41 @@ func (w Workspace) importCandidates(path string, imported map[string]bool, match
 			}
 		}
 	}
+	packages := make(map[string]bool)
+	for specifier := range imported {
+		if !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier) {
+			packages[specifier] = true
+		}
+	}
+	_, dependencies := project.RuntimeDependencies(filepath.Dir(path))
+	for _, dependency := range dependencies {
+		if !strings.HasPrefix(dependency.Name, "@types/") {
+			packages[dependency.Name] = true
+		}
+	}
+	for specifier := range packages {
+		for _, exported := range modulegraph.PackageExports(path, specifier, matches) {
+			candidate := importCandidate{name: exported.Name, path: specifier, typeOnly: exported.TypeOnly, preferred: imported[specifier]}
+			switch exported.Declaration.(type) {
+			case *syntax.Class:
+				candidate.kind = 5
+			case *syntax.Interface, *syntax.TypeAlias:
+				candidate.kind, candidate.typeOnly = 11, true
+			case *syntax.Function:
+				candidate.kind = 12
+			case *syntax.Variable:
+				candidate.kind = 13
+			default:
+				continue
+			}
+			if !slices.ContainsFunc(candidates[exported.Name], func(existing importCandidate) bool {
+				return existing.path == specifier
+			}) {
+				candidates[exported.Name] = append(candidates[exported.Name], candidate)
+			}
+		}
+	}
+
 	for _, matches := range candidates {
 		slices.SortFunc(matches, func(a, b importCandidate) int {
 			if a.preferred != b.preferred {
