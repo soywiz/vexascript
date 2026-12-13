@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -125,6 +126,11 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 	local := parent.child()
 	name, declarationKind := iterator, "const"
 	member := typeMember{name: valueType, scope: r.expressionScope(iterable, parent)}
+	if original := r.expressionType(iterable, parent); original.scope != nil {
+		if element, _ := iterableElement(original.name); element != "" {
+			member = typeMember{name: element, scope: original.scope}
+		}
+	}
 	switch variable := iterator.(type) {
 	case *syntax.LoopVariable:
 		name, declarationKind = variable.Name, variable.DeclarationKind
@@ -138,6 +144,20 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 	r.bindPattern(name, iterator, local, declarationKind, valueType)
 	if identifier, ok := name.(*syntax.Identifier); ok && member.scope != parent {
 		r.Bindings[identifier].member = member
+	} else if pattern, ok := name.(*syntax.ArrayBinding); ok && member.scope != nil {
+		for index, element := range pattern.Elements {
+			item, bound := element.(*syntax.BindingItem)
+			if !bound || item.Rest || item.TypeAnnotation != nil || item.Initializer != nil {
+				continue
+			}
+			identifier, named := item.Name.(*syntax.Identifier)
+			if !named {
+				continue
+			}
+			if field, found := member.at(strconv.Itoa(index), make(map[aliasReference]bool)); found {
+				r.Bindings[identifier].member = field.scope.scopedArgument(field.name, make(map[aliasReference]bool))
+			}
+		}
 	}
 	return local, async
 }

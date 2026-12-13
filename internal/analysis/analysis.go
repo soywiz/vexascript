@@ -49,6 +49,7 @@ type Binding struct {
 	constructor      *syntax.InterfaceMethod
 	valueConstructor *syntax.InterfaceMethod
 	runtimeType      string
+	runtimeInstance  bool
 }
 
 type Issue struct {
@@ -936,6 +937,15 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		return valueType
 	case *syntax.Literal:
 		valueType = literalType(node)
+		if expected.scope != nil {
+			target := expected.comparisonType()
+			if dependsOnLiteral(target.name) {
+				literal := argumentLiteralName(node, valueType)
+				if slices.Contains(splitTypeList(target.name, '|'), literal) {
+					valueType = literal
+				}
+			}
+		}
 	case syntax.Base:
 		switch node.Kind {
 		case syntax.NullLiteral:
@@ -1389,16 +1399,24 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			r.addIssue(node, "MYL2000", "Spread types may only be created from object types; got '%s'", valueType)
 		}
 	case *syntax.Assertion:
+		if node.Kind == syntax.SatisfiesExpression {
+			target := typeMember{name: typeName(node.TypeAnnotation, "unknown"), scope: s}
+			valueType = r.expressionInContext(node.Expression, s, false, target)
+			source := r.inferenceType(node.Expression, s)
+			r.typeMembers[node] = source
+			if !r.skipTypeChecks && !r.recordValueAssignable(source, target, nil) {
+				from, to := structuralAssignmentDiagnostic(source), structuralAssignmentDiagnostic(target.comparisonType())
+				if to == "object" && target.name != "object" {
+					to = target.name
+				}
+				r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", from, to)
+				r.nestedTypeMismatch(node.Expression, from, to)
+			}
+			break
+		}
 		valueType = r.expression(node.Expression, s)
 		asserted := s.annotationType(node.TypeAnnotation, valueType)
-		if node.Kind == syntax.SatisfiesExpression {
-			switch asserted {
-			case "int", "number", "bigint", "boolean", "string", "null", "undefined":
-				if !r.expressionAssignable(node.Expression, valueType, asserted) {
-					r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", valueType, asserted)
-				}
-			}
-		} else if asserted == "const" {
+		if asserted == "const" {
 			r.typeMembers[node] = r.inferConstType(node.Expression, s)
 		} else {
 			if !r.skipTypeChecks && valueType != "any" {
@@ -1471,7 +1489,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			if i == 0 {
 				elementType = childType
 			} else if childType != elementType {
-				elementType = "any"
+				if primitive := primitiveType(elementType); primitive != "" && primitive == primitiveType(childType) {
+					elementType = primitive
+				} else {
+					elementType = "any"
+				}
 			}
 		}
 		if elementType == "" {

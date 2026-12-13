@@ -1,0 +1,7 @@
+import type { Change } from "./changes.vx"
+fun describe(change: Change): number {
+  for (val [, edits] of Object.entries(change.changes ?? {})) {
+    return edits[0]!.text
+  }
+  return 0
+}

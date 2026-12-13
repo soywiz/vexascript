@@ -1,0 +1,7 @@
+interface Item { key: string; value: number }
+fun find(items: Item[], key: string): number {
+  val byKey = new Map(items.map(item => [item.key, item]))
+  val selected = byKey.get(key)
+  return selected?.value ?? -1
+}
+console.log(find([{ key: "k", value: 7 }], "k"))

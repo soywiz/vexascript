@@ -92,6 +92,14 @@ func primitiveMethod(receiver, name string) *syntax.InterfaceMethod {
 }
 
 func (r *Result) runtimeGlobalMethod(receiver syntax.Node, name string) *syntax.InterfaceMethod {
+	methods := r.runtimeGlobalOverloads(receiver, name)
+	if len(methods) != 1 {
+		return nil
+	}
+	return methods[0]
+}
+
+func (r *Result) runtimeGlobalOverloads(receiver syntax.Node, name string) []*syntax.InterfaceMethod {
 	id, ok := receiver.(*syntax.Identifier)
 	if !ok {
 		return nil
@@ -100,18 +108,15 @@ func (r *Result) runtimeGlobalMethod(receiver syntax.Node, name string) *syntax.
 	if binding == nil || binding != standardGlobals().names[id.Name] || binding.runtimeType == "" {
 		return nil
 	}
-	var signature *syntax.InterfaceMethod
+	var signatures []*syntax.InterfaceMethod
 	for _, declaration := range runtimeInterfaceDeclarations(binding.runtimeType) {
 		for _, member := range declaration.Members {
 			if method, ok := member.(*syntax.InterfaceMethod); ok && method.Name.Name == name {
-				if signature != nil {
-					return nil
-				}
-				signature = method
+				signatures = append(signatures, method)
 			}
 		}
 	}
-	return signature
+	return signatures
 }
 
 func missingPrimitiveMember(receiver, name string) bool {

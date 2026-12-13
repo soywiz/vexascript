@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:5:3 - error MYL2015: Type 'number' is not assignable to return type 'string'
+5   return selected?.value ?? -1
+    ~~~~~~
+Compilation failed for @WORK@/invalid.vx

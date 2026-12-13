@@ -1,0 +1,21 @@
+import type { Change } from "./changes.vx"
+fun describe(change: Change): string {
+  for (val [uri, edits] of Object.entries(change.changes ?? {})) {
+    val ordered = [...edits].sort((a, b) => a.range.start.line - b.range.start.line)
+    return uri + ordered[0]!.text
+  }
+  return "none"
+}
+fun firstText(change: Change): string {
+  for (val edits of Object.values(change.changes ?? {})) {
+    return edits[0]!.text
+  }
+  return "none"
+}
+val changed: Change = { changes: { doc: [
+  { range: { start: { line: 7 } }, text: "late" },
+  { range: { start: { line: 1 } }, text: "early" }
+] } }
+console.log(describe(changed))
+console.log(describe({}))
+console.log(firstText(changed))

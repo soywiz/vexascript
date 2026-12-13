@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:33 - error MYL2015: Type 'string' is not assignable to return type 'number'
+2   if (error instanceof Error) { return error.message }
+                                  ~~~~~~
+Compilation failed for @WORK@/invalid.vx

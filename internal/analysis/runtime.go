@@ -69,8 +69,8 @@ var standardGlobals = sync.OnceValue(func() *scope {
 
 	globals := &scope{names: make(map[string]*Binding, len(globalTypes))}
 	for name, declared := range globalTypes {
-		binding := &Binding{Type: "any", runtimeType: declared}
 		signature := constructors[declared]
+		binding := &Binding{Type: "any", runtimeType: declared, runtimeInstance: signature.construct && signature.instance}
 		if signature.construct && !signature.call {
 			if signature.instance {
 				binding.Type = name
@@ -323,7 +323,7 @@ func (r *Result) runtimeConstructorType(binding *Binding, typeArguments []*synta
 	if len(typeArguments) == 0 {
 		for i, value := range values[:min(len(values), len(constructor.Parameters))] {
 			if annotation := constructor.Parameters[i].TypeAnnotation; annotation != nil {
-				r.inferRuntimeArgument(annotation.Name, value, r.Types[value], arguments)
+				r.inferRuntimeArgument(annotation.Name, value, r.Types[value], arguments, s)
 			}
 		}
 	}
@@ -351,15 +351,23 @@ func runtimeTypeArgument(member typeMember) string {
 	return member.resolvedName(make(map[aliasReference]bool))
 }
 
-func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, actual string, arguments map[string]string) {
+func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, actual string, arguments map[string]string, origin *scope) {
 	for _, option := range splitTypeList(pattern, '|') {
 		if element, _, expectedArray := arrayType(option); expectedArray {
 			if literal, ok := expression.(*syntax.Array); ok {
 				for _, child := range literal.Elements {
-					r.inferRuntimeArgument(element, child, r.Types[child], arguments)
+					r.inferRuntimeArgument(element, child, r.Types[child], arguments, origin)
 				}
 			} else if from, _, actualArray := arrayType(actual); actualArray {
-				r.inferRuntimeArgument(element, nil, from, arguments)
+				var mappedTuple *syntax.Array
+				if _, tuple := tupleElements(element); tuple {
+					mappedTuple = r.tupleArrayCallback(expression, origin)
+				}
+				if mappedTuple != nil {
+					r.inferRuntimeArgument(element, mappedTuple, from, arguments, origin)
+				} else {
+					r.inferRuntimeArgument(element, nil, from, arguments, origin)
+				}
 			}
 			return
 		}
@@ -367,11 +375,11 @@ func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, ac
 	if parts, expectedTuple := tupleElements(strings.TrimPrefix(pattern, "readonly ")); expectedTuple {
 		if literal, ok := expression.(*syntax.Array); ok && len(literal.Elements) == len(parts) {
 			for i, item := range literal.Elements {
-				r.inferRuntimeArgument(parts[i], item, r.Types[item], arguments)
+				r.inferRuntimeArgument(parts[i], item, runtimeTypeArgument(r.inferenceType(item, origin)), arguments, origin)
 			}
 		} else if actualParts, actualTuple := tupleElements(strings.TrimPrefix(actual, "readonly ")); actualTuple && len(actualParts) == len(parts) {
 			for i, part := range actualParts {
-				r.inferRuntimeArgument(parts[i], nil, part, arguments)
+				r.inferRuntimeArgument(parts[i], nil, part, arguments, origin)
 			}
 		}
 		return
@@ -386,6 +394,46 @@ func (r *Result) inferRuntimeArgument(pattern string, expression syntax.Node, ac
 			arguments[pattern] = "any"
 		}
 	}
+}
+
+// A callback that supplies an array call's element type can also supply the
+// tuple positions of that element when a consumer expects an array of tuples.
+func (r *Result) tupleArrayCallback(expression syntax.Node, origin *scope) *syntax.Array {
+	call, ok := expression.(*syntax.Call)
+	if !ok {
+		return nil
+	}
+	signature, _ := r.callSignature(call.Callee, origin)
+	if signature.returnType == nil || len(signature.typeParameters) == 0 {
+		return nil
+	}
+	element, _, array := arrayType(signature.returnType.Name)
+	if !array || !slices.ContainsFunc(signature.typeParameters, func(parameter *syntax.TypeParameter) bool {
+		return parameter.Name.Name == element
+	}) {
+		return nil
+	}
+	for index, argument := range call.Args {
+		callback, ok := argument.(*syntax.Arrow)
+		if !ok || callback.ReturnType != nil || callback.Async || callback.Sync {
+			continue
+		}
+		parameter := callParameter(signature.parameters, argument, index)
+		if parameter == nil || parameter.TypeAnnotation == nil {
+			continue
+		}
+		_, returns, callable := functionTypeParts(parameter.TypeAnnotation.Name)
+		if !callable || returns != element {
+			continue
+		}
+		if tuple, ok := callback.Body.(*syntax.Array); ok && !slices.ContainsFunc(tuple.Elements, func(element syntax.Node) bool {
+			_, spread := element.(*syntax.Spread)
+			return spread
+		}) {
+			return tuple
+		}
+	}
+	return nil
 }
 
 func declarationWord(text string) string {

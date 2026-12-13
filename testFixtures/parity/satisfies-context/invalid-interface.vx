@@ -1,0 +1,2 @@
+interface Message { contents: number }
+val message = { contents: "wrong" } satisfies Message

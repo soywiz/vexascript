@@ -1,0 +1,7 @@
+@WORK@/invalid-interface.vx:2:47 - error MYL2000: Type '{ contents: string }' does not satisfy target type 'Message'
+2 val message = { contents: "wrong" } satisfies Message
+                                                ~~~~~~~
+@WORK@/invalid-interface.vx:2:15 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ contents: string }' but expected 'Message'
+2 val message = { contents: "wrong" } satisfies Message
+                ~
+Compilation failed for @WORK@/invalid-interface.vx

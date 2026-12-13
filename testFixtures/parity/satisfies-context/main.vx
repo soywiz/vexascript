@@ -1,0 +1,8 @@
+type Choice = { kind: "path", filePath: string } | { kind: "none" }
+fun label(choice: Choice): string {
+  if (choice.kind === "path") { return choice.filePath }
+  return "none"
+}
+val choice = { kind: "path", filePath: "docs.txt" } satisfies Choice
+val kind: "path" = choice.kind
+console.log(kind, label(choice))

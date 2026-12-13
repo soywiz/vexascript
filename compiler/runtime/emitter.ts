@@ -15,6 +15,7 @@ import {
   ObjectType,
   TupleType,
   UNKNOWN_TYPE,
+  isUnknownType,
   type AnalysisType,
   typeToString
 } from "compiler/analysis/types";
@@ -111,6 +112,7 @@ interface ActiveEmitState {
   interfaceNames: Set<string>;
   interfaceMembers: Map<string, InterfaceStatement["members"]>;
   constructableOnlyNames: Set<string>;
+  runtimeConstructorNames: Set<string>;
   moduleObjectNames: Set<string>;
   /**
    * Parameter names (in declaration order) keyed by callable name (top-level
@@ -160,6 +162,7 @@ function createEmptyEmitState(): ActiveEmitState {
     interfaceNames: new Set(),
     interfaceMembers: new Map(),
     constructableOnlyNames: new Set(),
+    runtimeConstructorNames: new Set(),
     moduleObjectNames: new Set(),
     parameterNames: new Map(),
     javaScriptImplementations: new Map(),
@@ -221,6 +224,7 @@ export interface EmitOptions {
    * Leave false when bundling, where local imports are stripped anyway.
    */
   rewriteImportExtensions?: boolean;
+  allowUnresolvedExtensionProperties?: boolean;
 }
 
 function asyncEmitPrefix(asyncValue?: boolean, syncValue?: boolean): string {
@@ -2400,7 +2404,8 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
   const runtimeBaseName = classLike.extendsType &&
     (activeState.sourceLanguage === "typescript" ||
       !activeState.interfaceNames.has(classLike.extendsType.name) ||
-      activeState.classNames.has(classLike.extendsType.name))
+      activeState.classNames.has(classLike.extendsType.name) ||
+      activeState.runtimeConstructorNames.has(eraseTypeArguments(classLike.extendsType.name)))
     ? eraseTypeArguments(classLike.extendsType.name)
     : null;
   const explicitConstructor = members.some(
@@ -3074,6 +3079,7 @@ interface EmitProgramRuntimeContext {
   interfaceNames: Set<string>;
   interfaceMembers: Map<string, InterfaceStatement["members"]>;
   constructableOnlyNames: Set<string>;
+  runtimeConstructorNames: Set<string>;
   moduleObjectNames: Set<string>;
   parameterNames: Map<string, string[]>;
   javaScriptImplementations: Map<string, JavaScriptImplementationInfo>;
@@ -3429,13 +3435,14 @@ function collectEmitProgramRuntimeContext(
   const interfaceMethodNames = seed.interfaceMethodNames;
   const enumInfos = seed.enumInfos;
   const constructableOnlyNames = new Set<string>();
+  const runtimeConstructorNames = new Set<string>();
   const moduleObjectNames = new Set<string>(seed.moduleObjectNames);
   const constructableCandidates = seed.constructableCandidates;
   const parameterNames = seed.parameterNames;
   const javaScriptImplementations = seed.javaScriptImplementations;
   const jsNames = seed.jsNames;
-  const importedNames = new Set<string>();
   const importedOverloadAliases: Array<{ importedName: string; localName: string }> = [];
+  const unresolvedPropertyImports = new Set<string>();
 
   for (const statement of contextProgram.body) {
     if (statement instanceof ImportStatement) {
@@ -3448,8 +3455,10 @@ function collectEmitProgramRuntimeContext(
       }
       for (const specifier of importStatement.specifiers) {
         const localName = (specifier.local ?? specifier.imported).name;
-        importedNames.add(localName);
         importedOverloadAliases.push({ importedName: specifier.imported.name, localName });
+        if (options.allowUnresolvedExtensionProperties && !importStatement.typeOnly && !specifier.typeOnly) {
+          unresolvedPropertyImports.add(localName);
+        }
       }
     }
 
@@ -3516,8 +3525,11 @@ function collectEmitProgramRuntimeContext(
 
   for (const candidate of constructableCandidates) {
     const methodNames = interfaceMethodNames.get(candidate.typeName);
-    if (methodNames?.has("constructor") && !methodNames.has("call") && candidate.variableName !== "Boolean") {
-      constructableOnlyNames.add(candidate.variableName);
+    if (methodNames?.has("constructor")) {
+      runtimeConstructorNames.add(candidate.variableName);
+      if (!methodNames.has("call") && candidate.variableName !== "Boolean") {
+        constructableOnlyNames.add(candidate.variableName);
+      }
     }
   }
 
@@ -3558,47 +3570,24 @@ function collectEmitProgramRuntimeContext(
     })));
   }
 
-  if (importedNames.size > 0) {
+  if (unresolvedPropertyImports.size > 0) {
     walkAst(contextProgram, (node) => {
-      if (node instanceof MemberExpression) {
-        const member = node as MemberExpression;
-        if (!member.computed && member.property instanceof Identifier) {
-          const name = (member.property as Identifier).name;
-          if (
-            !extensionProperties.has(name) &&
-            importedNames.has(name) &&
-            !classNames.has(name) &&
-            !importedExtensionRuntimeNames.has(name)
-          ) {
-            const objectType = expressionTypes?.get(member.object);
-            if (objectType instanceof BuiltinType) {
-              extensionProperties.set(name, objectType.name === "int" ? "number" : objectType.name);
-            } else if (objectType instanceof NamedType) {
-              extensionProperties.set(name, objectType.name);
-            } else if (objectType instanceof ArrayType || objectType instanceof TupleType) {
-              extensionProperties.set(name, "Array");
-            }
-          }
-        }
-      } else if (node instanceof AssignmentExpression) {
-        const assignment = node as AssignmentExpression;
-        if (assignment.operator !== "=" || !(assignment.left instanceof MemberExpression)) {
-          return;
-        }
-        const member = assignment.left as MemberExpression;
-        if (!member.computed && member.property instanceof Identifier) {
-          const name = (member.property as Identifier).name;
-          if (!extensionPropertySetters.has(name) && importedNames.has(name) && !classNames.has(name)) {
-            const objectType = expressionTypes?.get(member.object);
-            if (objectType instanceof BuiltinType) {
-              extensionPropertySetters.set(name, objectType.name === "int" ? "number" : objectType.name);
-            } else if (objectType instanceof NamedType) {
-              extensionPropertySetters.set(name, objectType.name);
-            } else if (objectType instanceof ArrayType || objectType instanceof TupleType) {
-              extensionPropertySetters.set(name, "Array");
-            }
-          }
-        }
+      const assignment = node instanceof AssignmentExpression && node.operator === "=";
+      const member = assignment ? node.left : node;
+      if (!(member instanceof MemberExpression) || member.computed || !(member.property instanceof Identifier)) {
+        return;
+      }
+      const name = member.property.name;
+      const properties = assignment ? extensionPropertySetters : extensionProperties;
+      if (!unresolvedPropertyImports.has(name) || properties.has(name) || classNames.has(name) ||
+          importedExtensionRuntimeNames.has(name) || !isUnknownType(expressionTypes?.get(member))) {
+        return;
+      }
+      const receiver = expressionTypes?.get(member.object);
+      if (receiver instanceof ArrayType || receiver instanceof TupleType) {
+        properties.set(name, "Array");
+      } else if (receiver instanceof BuiltinType || receiver instanceof NamedType) {
+        properties.set(name, receiver.name === "int" ? "number" : receiver.name);
       }
     });
   }
@@ -3628,6 +3617,7 @@ function collectEmitProgramRuntimeContext(
     interfaceNames,
     interfaceMembers,
     constructableOnlyNames,
+    runtimeConstructorNames,
     moduleObjectNames,
     parameterNames,
     javaScriptImplementations,
@@ -3708,6 +3698,7 @@ export function emitProgramStatementPairs(
     interfaceNames: runtimeContext.interfaceNames,
     interfaceMembers: runtimeContext.interfaceMembers,
     constructableOnlyNames: runtimeContext.constructableOnlyNames,
+    runtimeConstructorNames: runtimeContext.runtimeConstructorNames,
     moduleObjectNames: runtimeContext.moduleObjectNames,
     parameterNames: runtimeContext.parameterNames,
     javaScriptImplementations: runtimeContext.javaScriptImplementations,

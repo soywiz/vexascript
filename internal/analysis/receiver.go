@@ -229,6 +229,9 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	if result := r.domIndexedReturn(node); result != "" {
 		return result
 	}
+	if result, known := r.runtimeRecordCall(node, s); known {
+		return result
+	}
 	if result, known := r.standardPromiseCall(node, s); known {
 		return result
 	}

@@ -1,0 +1,5 @@
+import { readFile } from "./reader.vx"
+class Store {
+  fun readFile(path: string): string { return "stored:" + path }
+}
+fun broken(store: Store): number { return store.readFile("item") }

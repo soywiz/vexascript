@@ -582,7 +582,8 @@ func (r *Result) narrowReference(expression syntax.Node, target *scope, keep fun
 func (r *Result) narrowInstance(left syntax.Node, class *syntax.Identifier, target *scope, truthy bool) {
 	reference := r.stableFlowReference(left, truthy)
 	constructor := target.lookup(class.Name)
-	if reference.binding == nil || primitiveType(class.Name) == "" && (constructor == nil || constructor.Kind != "class") {
+	constructable := constructor != nil && (constructor.Kind == "class" || constructor.runtimeInstance)
+	if reference.binding == nil || primitiveType(class.Name) == "" && !constructable {
 		return
 	}
 	checked := class.Name

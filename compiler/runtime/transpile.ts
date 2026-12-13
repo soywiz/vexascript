@@ -523,6 +523,9 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     contextProgram,
     {
       sourceLanguage: parserOptions.language ?? "vexa",
+      ...(parserOptions.language !== "typescript" && externalDeclarations.length === 0 &&
+          !options.importedSymbols?.size
+        ? { allowUnresolvedExtensionProperties: true } : {}),
       ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
       ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
       ...(options.moduleFormat ? { moduleFormat: options.moduleFormat } : {}),

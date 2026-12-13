@@ -63,7 +63,12 @@ func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, ca
 			return typeMember{}, false
 		}
 	default:
-		if !r.domLibrary || !domTypeNames()[name] {
+		constructor := caller.lookup(name)
+		if constructor == nil || !constructor.runtimeInstance {
+			if !r.domLibrary || !domTypeNames()[name] {
+				return typeMember{}, false
+			}
+		} else if class, _ := caller.classType(name); class != nil || r.Interface(name) != nil || caller.importedType(name).Declaration != nil {
 			return typeMember{}, false
 		}
 	}

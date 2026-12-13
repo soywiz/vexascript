@@ -253,8 +253,6 @@ export class TypeChecker {
   private readonly genericReceiverExtensionMethods: Map<string, Array<{ receiverTypeParameter: string; type: AnalysisType; declaration: FunctionStatement }>> = new Map();
   private readonly extensionPropertiesByReceiver: Map<string, Map<string, ExtensionPropertyInfo>> = new Map();
   private readonly extensionReceiverNamesByNamedType: Map<string, string[]> = new Map();
-  private readonly importedExtensionPropertyNames: Set<string> = new Set();
-  private readonly importedExtensionPropertyTypes: Map<string, AnalysisType> = new Map();
   private readonly importedBindingNames = new Map<string, string>();
   private readonly externalNamedTypeNames: Set<string> = new Set();
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
@@ -300,6 +298,7 @@ export class TypeChecker {
   private readonly analysisTypeIds: WeakMap<object, number> = new WeakMap<object, number>();
   private readonly explicitlyUnknownIdentifiers: WeakSet<object> = new WeakSet<object>();
   private readonly unresolvedImportedIdentifiers: WeakSet<object> = new WeakSet<object>();
+  private readonly unresolvedExtensionPropertyImports = new Set<string>();
   private readonly unresolvedUnknownExpressions: WeakSet<object> = new WeakSet<object>();
   private readonly expandedTypeAliasCache = new Map<string, AnalysisType>();
   private readonly expandedTypesBySource = new WeakMap<object, AnalysisType>();
@@ -395,9 +394,8 @@ export class TypeChecker {
     this.collectClassStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectExtensionOperators(program);
     this.collectExtensionMethods(program);
-    this.collectImportedBindingNames(program);
+    this.collectImportedBindingNames(program, externalDeclarations.length === 0 && importedSymbols.size === 0);
     this.collectUnresolvedImportedIdentifiers(program);
-    this.collectImportedExtensionPropertyNames(program);
     this.collectEnumStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectNamespaceStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectInterfaceStatements(program.body, this.nonExternalNamedTypeNames);
@@ -4379,8 +4377,8 @@ export class TypeChecker {
       }
       case NodeKind.SatisfiesExpression: {
         const satisfies = expression as SatisfiesExpression;
-        const expressionType = this.visitExpression(satisfies.expression, scope);
         const targetType = this.resolveTypeAnnotation(satisfies.typeAnnotation, scope) ?? UNKNOWN_TYPE;
+        const expressionType = this.visitExpression(satisfies.expression, scope, targetType);
         if (
           !isUnknownType(expressionType) &&
           !isUnknownType(targetType) &&
@@ -8338,12 +8336,19 @@ export class TypeChecker {
     if (!expectedFunctionType) {
       return undefined;
     }
-    if (!this.typeContainsUnresolvedNamedReference(expectedFunctionType.returnType, scope, new Set(expectedFunctionType.typeParameters ?? []))) {
+    const localTypeParameters = new Set(expectedFunctionType.typeParameters ?? []);
+    const expectedReturnType = expectedFunctionType.returnType;
+    if (!this.typeContainsUnresolvedNamedReference(expectedReturnType, scope, localTypeParameters)) {
       return expectedFunctionType;
     }
+    const contextualReturnType = expectedReturnType instanceof TupleType
+      ? tupleType(expectedReturnType.elements.map((element) =>
+          this.typeContainsUnresolvedNamedReference(element, scope, localTypeParameters) ? UNKNOWN_TYPE : element
+        ), expectedReturnType.isReadonly === true)
+      : UNKNOWN_TYPE;
     return functionType(
       expectedFunctionType.parameters,
-      UNKNOWN_TYPE,
+      contextualReturnType,
       expectedFunctionType.typeParameters,
       expectedFunctionType.typeParameterConstraints,
       expectedFunctionType.typeParameterDefaults,
@@ -8403,9 +8408,12 @@ export class TypeChecker {
     }
 
     if (expectedReturnType && !isUnknownType(expectedReturnType)) {
+      const contextualReturnType = calleeType.returnType instanceof ArrayType
+        ? removeNullishFromType(expectedReturnType)
+        : expectedReturnType;
       this.inferTypeParameterSubstitutions(
         calleeType.returnType,
-        expectedReturnType,
+        contextualReturnType,
         typeParameterSet,
         explicitlyProvidedTypeParameters,
         substitutions
@@ -8886,7 +8894,7 @@ export class TypeChecker {
       const argumentObject = argumentType as ObjectType;
       for (const propertyName of parameterMembers.keys()) {
         const nestedParameterType = parameterMembers.get(propertyName)!;
-        const nestedArgumentType = argumentObject.properties.get(propertyName);
+        const nestedArgumentType = propertyTypeFrom(argumentObject.properties, propertyName);
         if (!nestedArgumentType) {
           continue;
         }
@@ -8909,7 +8917,7 @@ export class TypeChecker {
       const parameterObject = parameterType as ObjectType;
       for (const propertyName of parameterObject.properties.keys()) {
         const nestedParameterType = parameterObject.properties.get(propertyName)!;
-        const nestedArgumentType = argumentMembers.get(propertyName);
+        const nestedArgumentType = propertyTypeFrom(argumentMembers, propertyName);
         if (!nestedArgumentType) {
           continue;
         }
@@ -9131,7 +9139,7 @@ export class TypeChecker {
       const argumentObject = argumentType as ObjectType;
       for (const propertyName of parameterObject.properties.keys()) {
         const nestedParameterType = parameterObject.properties.get(propertyName)!;
-        const nestedArgumentType = argumentObject.properties.get(propertyName);
+        const nestedArgumentType = propertyTypeFrom(argumentObject.properties, propertyName);
         if (!nestedArgumentType) {
           continue;
         }
@@ -10946,7 +10954,8 @@ export class TypeChecker {
     }
     const candidateNames: string[] = [preferredInterfaceName];
     if (newExpression.callee instanceof Identifier) {
-      candidateNames.push(`${(newExpression.callee as Identifier).name}Constructor`);
+      const constructorName = newExpression.callee.name === "super" ? preferredInterfaceName : newExpression.callee.name;
+      candidateNames.push(`${constructorName}Constructor`);
     }
     let constructorMembers: InterfaceMethodMember[] = [];
     let constructorInterfaceName: string | null = null;
@@ -15425,21 +15434,7 @@ export class TypeChecker {
   }
 
 
-  private collectImportedExtensionPropertyNames(program: Program): void {
-    for (const statement of program.body) {
-      if (!(statement instanceof ImportStatement)) continue;
-      for (const specifier of (statement as ImportStatement).specifiers) {
-        const localName = (specifier.local ?? specifier.imported).name;
-        this.importedExtensionPropertyNames.add(localName);
-        const importedType = this.bound.rootScope.symbols.get(localName)?.type;
-        if (importedType) {
-          this.importedExtensionPropertyTypes.set(localName, importedType);
-        }
-      }
-    }
-  }
-
-  private collectImportedBindingNames(program: Program): void {
+  private collectImportedBindingNames(program: Program, allowUnresolvedExtensions: boolean): void {
     for (const statement of program.body) {
       if (!(statement instanceof ImportStatement)) continue;
       const importStatement = statement as ImportStatement;
@@ -15450,7 +15445,12 @@ export class TypeChecker {
         this.importedBindingNames.set(importStatement.namespaceImport.name, importStatement.namespaceImport.name);
       }
       for (const specifier of importStatement.specifiers) {
-        this.importedBindingNames.set((specifier.local ?? specifier.imported).name, specifier.imported.name);
+        const name = (specifier.local ?? specifier.imported).name;
+        this.importedBindingNames.set(name, specifier.imported.name);
+        if (allowUnresolvedExtensions && !statement.typeOnly && !specifier.typeOnly &&
+            !this.invalidImportedBindings.has(name) && isUnknownType(this.bound.rootScope.symbols.get(name)?.type)) {
+          this.unresolvedExtensionPropertyImports.add(name);
+        }
       }
     }
   }
@@ -16016,8 +16016,7 @@ export class TypeChecker {
 
     if (
       this.resolveExtensionMemberType(resolvedObjectType, propertyName) ||
-      this.resolveGenericReceiverExtensionMemberType(resolvedObjectType, propertyName) ||
-      this.importedExtensionPropertyNames.has(propertyName)
+      this.resolveGenericReceiverExtensionMemberType(resolvedObjectType, propertyName)
     ) {
       return;
     }
@@ -16060,7 +16059,8 @@ export class TypeChecker {
       return;
     }
 
-    if (this.memberTypeFromObjectType(resolvedObjectType, propertyName) !== null) {
+    if (this.memberTypeFromObjectType(resolvedObjectType, propertyName) !== null ||
+        this.unresolvedExtensionPropertyImports.has(propertyName)) {
       return;
     }
 
@@ -16346,32 +16346,16 @@ export class TypeChecker {
       return resolvedObjectType;
     }
     const memberName = (member.property as Identifier).name;
-    const importedExtensionType = (): AnalysisType | null => {
-      const propertyType = this.resolveExtensionPropertyType(resolvedObjectType, memberName, member);
-      if (propertyType) {
-        return propertyType;
-      }
-      const extensionType = this.resolveExtensionMemberType(resolvedObjectType, memberName);
-      if (extensionType) {
-        return extensionType;
-      }
-      const importedExtensionPropertyType = this.importedExtensionPropertyTypes.get(memberName);
-      if (importedExtensionPropertyType) {
-        return importedExtensionPropertyType;
-      }
-      if (this.importedExtensionPropertyNames.has(memberName)) {
-        return UNKNOWN_TYPE;
-      }
-      return null;
-    };
-    const fallbackExtensionType = (): AnalysisType | null =>
-      importedExtensionType() ?? this.resolveGenericReceiverExtensionMemberType(resolvedObjectType, memberName);
     if (this.enumValueMemberAccessType(member, resolvedObjectType) !== null) {
       return null;
     }
-    const preferredExtensionType = importedExtensionType();
-    if (preferredExtensionType && !isUnknownType(preferredExtensionType)) {
-      return preferredExtensionType;
+    const extensionType = this.resolveExtensionPropertyType(resolvedObjectType, memberName, member)
+      ?? this.resolveExtensionMemberType(resolvedObjectType, memberName);
+    const fallbackExtensionType = (): AnalysisType | null =>
+      extensionType ?? this.resolveGenericReceiverExtensionMemberType(resolvedObjectType, memberName)
+        ?? (this.unresolvedExtensionPropertyImports.has(memberName) ? UNKNOWN_TYPE : null);
+    if (extensionType && !isUnknownType(extensionType)) {
+      return extensionType;
     }
     if (resolvedObjectType instanceof UnionType) {
       const unionObjectType = resolvedObjectType as UnionType;
@@ -19748,6 +19732,9 @@ export class TypeChecker {
           outerSubstitutions.set(name, substitution);
         }
       }
+      const contextualResult = sourceType.returnType instanceof NamedType
+        ? outerSubstitutions.get(sourceType.returnType.name)
+        : undefined;
       return functionType(
         sourceType.parameters.map((parameter) => new FunctionTypeParameter(
           parameter.name,
@@ -19756,7 +19743,7 @@ export class TypeChecker {
           parameter.optional,
           parameter.rest || undefined
         )),
-        sourceType.returnType,
+        contextualResult instanceof TupleType ? contextualResult : sourceType.returnType,
         sourceType.typeParameters,
         sourceType.typeParameterConstraints,
         sourceType.typeParameterDefaults,
@@ -19869,6 +19856,19 @@ export class TypeChecker {
     });
   }
 
+  private canonicalIndexPropertyName(propertyName: string): string {
+    const indexName = normalizeIndexSignaturePropertyName(propertyName);
+    if (!indexName) {
+      return propertyName;
+    }
+    const keyName = indexName.slice(1, -1);
+    const keyType = this.expandTypeAliases(namedType(keyName));
+    if (!(keyType instanceof BuiltinType) || keyType.name === keyName) {
+      return propertyName;
+    }
+    return `[${keyType.name}]`;
+  }
+
   private resolveObjectTypeAnnotation(typeName: string, node: Node, scope: Scope): AnalysisType | null {
     const members = parseObjectTypeAnnotation(typeName);
     if (!members) {
@@ -19885,7 +19885,8 @@ export class TypeChecker {
         continue;
       }
       const propertyType = this.resolveTypeNameText(member.typeName, node, scope, false);
-      const propertyName = member.readonly ? toReadonlyPropertyName(member.name) : member.name;
+      const indexPropertyName = this.canonicalIndexPropertyName(member.name);
+      const propertyName = member.readonly ? toReadonlyPropertyName(indexPropertyName) : indexPropertyName;
       const resolvedPropertyType = member.optional
         ? unionType([propertyType, builtinType("undefined")])
         : propertyType;
@@ -20015,7 +20016,8 @@ export class TypeChecker {
       const propertyType = activeTypeParameterNames.size > 0
         ? this.typeFromTypeNameLooseWithTypeParameters(member.typeName, activeTypeParameterNames) ?? UNKNOWN_TYPE
         : this.typeFromTypeNameLoose(member.typeName);
-      const propertyName = member.readonly ? toReadonlyPropertyName(member.name) : member.name;
+      const indexPropertyName = this.canonicalIndexPropertyName(member.name);
+      const propertyName = member.readonly ? toReadonlyPropertyName(indexPropertyName) : indexPropertyName;
       const resolvedPropertyType = member.optional
         ? unionType([propertyType, builtinType("undefined")])
         : propertyType;

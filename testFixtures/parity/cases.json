@@ -1746,6 +1746,47 @@
   {"name": "promise-executor-captures-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "promise-executor-captures/invalid.expected", "setup": [
     {"source": "promise-executor-captures/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "member-identity-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "member-identity/bundle.expected", "files": {"checked.mjs": "member-identity/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "member-identity/run.expected"}, "setup": [
+    {"source": "member-identity/main.vx", "destination": "main.vx"},
+    {"source": "member-identity/reader.vx", "destination": "reader.vx"}
+  ]},
+  {"name": "member-identity-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "member-identity/invalid.expected", "setup": [
+    {"source": "member-identity/invalid.vx", "destination": "invalid.vx"},
+    {"source": "member-identity/reader.vx", "destination": "reader.vx"}
+  ]},
+  {"name": "runtime-inheritance-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "runtime-inheritance/bundle.expected", "files": {"checked.mjs": "runtime-inheritance/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "runtime-inheritance/run.expected"}, "setup": [
+    {"source": "runtime-inheritance/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "runtime-inheritance-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "runtime-inheritance/invalid.expected", "setup": [
+    {"source": "runtime-inheritance/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "contextual-map-tuples-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "contextual-map-tuples/bundle.expected", "files": {"checked.mjs": "contextual-map-tuples/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-map-tuples/run.expected"}, "setup": [
+    {"source": "contextual-map-tuples/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "contextual-map-tuples-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "contextual-map-tuples/invalid.expected", "setup": [
+    {"source": "contextual-map-tuples/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "satisfies-context-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "satisfies-context/bundle.expected", "files": {"checked.mjs": "satisfies-context/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "satisfies-context/run.expected"}, "setup": [
+    {"source": "satisfies-context/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "satisfies-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "satisfies-context/invalid.expected", "setup": [
+    {"source": "satisfies-context/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "satisfies-context-invalid-interface", "args": ["bundle", "invalid-interface.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "satisfies-context/invalid-interface.expected", "setup": [
+    {"source": "satisfies-context/invalid-interface.vx", "destination": "invalid-interface.vx"}
+  ]},
+  {"name": "record-iteration-aliased-index", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "record-iteration/bundle.expected", "files": {"checked.mjs": "record-iteration/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "record-iteration/run.expected"}, "setup": [
+    {"source": "record-iteration/main.vx", "destination": "main.vx"},
+    {"source": "record-iteration/aliased-changes.vx", "destination": "changes.vx"}
+  ]},
+  {"name": "record-iteration-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "record-iteration/bundle.expected", "files": {"checked.mjs": "record-iteration/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "record-iteration/run.expected"}, "setup": [
+    {"source": "record-iteration/main.vx", "destination": "main.vx"},
+    {"source": "record-iteration/changes.vx", "destination": "changes.vx"}
+  ]},
+  {"name": "record-iteration-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "record-iteration/invalid.expected", "setup": [
+    {"source": "record-iteration/invalid.vx", "destination": "invalid.vx"},
+    {"source": "record-iteration/changes.vx", "destination": "changes.vx"}
+  ]},
   {"name": "assignment-continuation-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "assignment-continuation/bundle.expected", "files": {"checked.mjs": "assignment-continuation/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "assignment-continuation/run.expected"}, "setup": [
     {"source": "assignment-continuation/main.vx", "destination": "main.vx"}
   ]},
