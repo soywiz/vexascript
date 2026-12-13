@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
@@ -8,6 +9,10 @@ import { loadAmbientTypesForProject } from "./ambientTypesLoader";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { parseSource } from "compiler/pipeline/parse";
 import type { Statement } from "compiler/ast/ast";
+
+function readSignatureHelpSource(name: string): Promise<string> {
+  return readFile(new URL("../../testFixtures/parity/signature-help/" + name + ".input", import.meta.url), "utf8");
+}
 
 function parseAmbientModule(src: string, moduleName: string): Statement[] {
   const result = parseSource(src, { language: "typescript" });
@@ -20,20 +25,13 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 
 describe("signature help", () => {
   it("provides function signature and active parameter index", async () => {
-    const source = dedent`
-      fun sum(a: int, b: int): int {
-        return a + b
-      }
-      fun demo() {
-        return sum(1, 2)
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("function"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 4, 15);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).toEqual({
       signatures: [
         {
@@ -47,13 +45,7 @@ describe("signature help", () => {
   });
 
   it("provides signature help inside an empty call argument list", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun greet(name: string): void {
-      }
-      fun demo() {
-        greet(^^^)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("empty-arguments"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -73,12 +65,7 @@ describe("signature help", () => {
   });
 
   it("includes a receiver function's first argument in call signature help", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun <T> T.apply(block: T.(a: int) -> void): T {
-        block(this, ^^^10)
-        return this
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("receiver-function"));
 
     const session = createAnalysisSession(source);
     const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
@@ -96,13 +83,7 @@ describe("signature help", () => {
   });
 
   it("does not provide signature help before the opening parenthesis", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun greet(name: string): void {
-      }
-      fun demo() {
-        greet^^^()
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("before-parenthesis"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -112,13 +93,7 @@ describe("signature help", () => {
   });
 
   it("does not provide signature help after the closing parenthesis", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun greet(name: string): void {
-      }
-      fun demo() {
-        greet()^^^
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("after-parenthesis"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -128,14 +103,7 @@ describe("signature help", () => {
   });
 
   it("keeps signature help available for calls with a trailing comma while editing the next argument", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun sum(a: int, b: int, c: int): int {
-        return a + b + c
-      }
-      fun demo() {
-        return sum(1, 2, ^^^)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("trailing-comma"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -155,18 +123,13 @@ describe("signature help", () => {
   });
 
   it("provides constructor signature for new expressions", async () => {
-    const source = dedent`
-      class Point(val x: int, val y: int)
-      fun demo() {
-        return new Point(1, 2)
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("new-primary-constructor"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 2, 22);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).toEqual({
       signatures: [
         {
@@ -180,15 +143,7 @@ describe("signature help", () => {
   });
 
   it("provides constructor signature help for class calls without new", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Demo2 {
-        constructor(x: number, y: number) {
-        }
-      }
-      fun demo() {
-        Demo2(^^^)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("implicit-constructor"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -208,14 +163,7 @@ describe("signature help", () => {
   });
 
   it("provides base-constructor signature help in an extends clause", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class GameObject {
-        constructor(scene: string, name: string, visible: boolean = true) {
-        }
-      }
-      class BlockEnemy extends GameObject(^^^) {
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("base-constructor"));
     const session = createAnalysisSession(source);
 
     const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
@@ -266,49 +214,37 @@ describe("signature help", () => {
   });
 
   it("provides signature help for static members on ambient runtime constructors", async () => {
-    const source = dedent`
-      fun script() {
-        Date.parse("2024-01-01")
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("static-ambient-constructor"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 13);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help?.signatures[0]?.label).toEqual("parse(s: string): number");
     expect(help?.signatures[0]?.parameters).toEqual([{ label: "s: string" }]);
     expect(help?.activeParameter).toEqual(0);
   });
 
   it("provides signature help for members on ambient runtime interface globals", async () => {
-    const source = dedent`
-      fun script() {
-        Math.max(1, 2)
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("ambient-interface-global"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 11);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help?.signatures[0]?.label).toEqual("max(...values: number[]): number");
   });
 
   it("provides boxed builtin member signature help with optional params and return type", async () => {
-    const source = dedent`
-      fun demo() {
-        10.toFixed()
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("boxed-member"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 13);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).toEqual({
       signatures: [
         {
@@ -323,14 +259,7 @@ describe("signature help", () => {
   });
 
   it("keeps the variadic parameter highlighted for extra arguments", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun format(first: string, ...rest: string[]): string {
-        return first
-      }
-      fun demo() {
-        format("a", "b", ^^^"c")
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("rest-parameters"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -350,24 +279,13 @@ describe("signature help", () => {
   });
 
   it("resolves the innermost call inside a tail/brace lambda argument", async () => {
-    const source = dedent`
-      fun inner(a: int, b: int): int {
-        return a + b
-      }
-      fun outer(callback: (x: int) => void) {
-      }
-      fun demo() {
-        outer({ value ->
-          inner(1, 2)
-        })
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("nested-brace-call"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 7, 13);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).toEqual({
       signatures: [
         {
@@ -381,21 +299,16 @@ describe("signature help", () => {
   });
 
   it("returns null when cursor is outside invocation", async () => {
-    const source = "fun demo() {\n  let value = 1\n}\n";
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("outside-call"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    expect(await createSignatureHelp(session.ast!, session.analysis!, 1, 6)).toBeNull();
+    expect(await createSignatureHelp(session.ast!, session.analysis!, line, character)).toBeNull();
   });
 
   it("provides signature help for annotations", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      annotation JsName(val name: string)
-
-      @JsName(^^^"rgba")
-      fun color() {}
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("annotation"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -414,14 +327,7 @@ describe("signature help", () => {
   });
 
   it("provides signature help for annotations applied to class members", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      annotation Range(val min: number, val max: number)
-
-      class Test {
-        @Range(^^^0.1, 10.0)
-        var scale: number = 1
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("class-annotation"));
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
@@ -492,21 +398,13 @@ describe("signature help", () => {
   });
 
   it("specializes generic method signature help from instantiated type", async () => {
-    const source = dedent`
-      class Map<K, V> {
-        get(key: K): V { }
-      }
-      fun demo() {
-        const map = new Map<string, int>()
-        map.get("id")
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("generic-method"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 5, 12);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).toEqual({
       signatures: [
         {
@@ -520,17 +418,7 @@ describe("signature help", () => {
   });
 
   it("reads triple-slash documentation comments from the next declaration", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Strings {
-        /// searches [sub] in [str]
-        /// and returns its index or -1
-        find(str: string, sub: string): int { }
-      }
-      fun demo() {
-        const strings = new Strings()
-        strings.find(^^^"abc", "b")
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("method-documentation"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -551,16 +439,7 @@ describe("signature help", () => {
   });
 
   it("reads triple-slash documentation comments for local function calls", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      /// searches [sub] in [str]
-      /// and returns its index or -1
-      fun demo(str: string, sub: string): int {
-      }
-
-      fun demo2() {
-        demo(^^^"abc", "b")
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("function-documentation"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -581,23 +460,13 @@ describe("signature help", () => {
   });
 
   it("specializes signature help for inherited generic methods", async () => {
-    const source = dedent`
-      class Base<T> {
-        get(key: T): T { }
-      }
-      class Child extends Base<string> {
-      }
-      fun demo() {
-        const child = new Child()
-        child.get("id")
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("inherited-generic-method"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
     expect(session.analysis).toBeTruthy();
 
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 7, 13);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).toEqual({
       signatures: [
         {
@@ -653,11 +522,7 @@ describe("signature help", () => {
   });
 
   it("shows all overloads for overloaded interface methods and selects the best matching signature", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      fun demo() {
-        Promise.resolve(^^^)
-      }
-      `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("overload-no-arguments"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -677,14 +542,10 @@ describe("signature help", () => {
   });
 
   it("selects the overload whose parameter count covers the active argument position", async () => {
-    const source = dedent`
-      fun demo() {
-        Promise.resolve(42)
-      }
-      `;
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("overload-with-argument"));
 
     const session = createAnalysisSession(source);
-    const help = await createSignatureHelp(session.ast!, session.analysis!, 1, 18);
+    const help = await createSignatureHelp(session.ast!, session.analysis!, line, character);
     expect(help).not.toBeNull();
     expect(help!.signatures.length).toBeGreaterThan(1);
     // With 1 active param, an overload that accepts a value should be selected
@@ -926,10 +787,7 @@ describe("signature help", () => {
     // When an imported function variable only has a display type string (no
     // structured AnalysisType), signatureInfosFromDisplayFunctionType should
     // parse the display string and produce the correct signature.
-    const { source, line, character } = sourceWithCursor(dedent`
-      import { transform } from "./helpers"
-      transform(^^^1, 2)
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("callable-type"));
 
     // Provide a display type string but no structured type — this forces the
     // display-string fallback path in buildSignaturesFromSymbol.
@@ -984,12 +842,7 @@ describe("signature help", () => {
   });
 
   it("provides constructor signature help with cursor markers", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Rectangle(val width: int, val height: int)
-      fun demo() {
-        return new Rectangle(^^^10, 20)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("constructor-cursor"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();
@@ -1009,15 +862,7 @@ describe("signature help", () => {
   });
 
   it("provides explicit constructor signature help with new", async () => {
-    const { source, line, character } = sourceWithCursor(dedent`
-      class Demo2 {
-        constructor(x: number, y: number) {
-        }
-      }
-      fun demo() {
-        return new Demo2(^^^10, 20)
-      }
-    `);
+    const { source, line, character } = sourceWithCursor(await readSignatureHelpSource("new-constructor"));
 
     const session = createAnalysisSession(source);
     expect(session.ast).toBeTruthy();

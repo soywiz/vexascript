@@ -42,6 +42,7 @@ type Binding struct {
 	setter           *syntax.Method
 	constructor      *syntax.InterfaceMethod
 	valueConstructor *syntax.InterfaceMethod
+	runtimeType      string
 }
 
 type Issue struct {

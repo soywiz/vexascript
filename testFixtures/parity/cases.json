@@ -70,6 +70,7 @@
     {"source": "import-navigation", "destination": "."},
     {"source": "import-navigation/types-package", "destination": "node_modules/fixture-navigation"}
   ]},
+  {"name": "lsp-signature-help-corpus", "args": ["lsp", "--stdio"], "input": "lsp-signature-help-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-timings", "args": ["lsp", "--stdio"], "input": "lsp-timings.input", "protocol": "lsp", "observeTimingMessages": ["initialize self", "textDocument/diagnostic cache", "textDocument/semanticTokens/full cache", "textDocument/hover self"], "setup": []},
   {"name": "lsp-diagnostic-notifications", "args": ["lsp", "--stdio"], "input": "lsp-diagnostic-notifications.input", "protocol": "lsp", "observeServerEvents": ["window/logMessage", "workspace/diagnostic/refresh", "vexa/autoAwaitDecorations/refresh"], "setup": []},
   {"name": "lsp-initialize-capabilities", "args": ["lsp", "--stdio"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": []},

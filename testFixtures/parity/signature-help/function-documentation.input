@@ -1,0 +1,8 @@
+/// searches [sub] in [str]
+/// and returns its index or -1
+fun demo(str: string, sub: string): int {
+}
+
+fun demo2() {
+  demo(^^^"abc", "b")
+}

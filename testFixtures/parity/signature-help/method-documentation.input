@@ -1,0 +1,9 @@
+class Strings {
+  /// searches [sub] in [str]
+  /// and returns its index or -1
+  find(str: string, sub: string): int { }
+}
+fun demo() {
+  const strings = new Strings()
+  strings.find(^^^"abc", "b")
+}

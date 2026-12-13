@@ -1,0 +1,4 @@
+class Point(val x: int, val y: int)
+fun demo() {
+  return new Point(1, ^^^2)
+}

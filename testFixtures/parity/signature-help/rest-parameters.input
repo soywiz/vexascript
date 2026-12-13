@@ -1,0 +1,6 @@
+fun format(first: string, ...rest: string[]): string {
+  return first
+}
+fun demo() {
+  format("a", "b", ^^^"c")
+}

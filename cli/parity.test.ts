@@ -5,6 +5,7 @@ import { delimiter, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assert, describe, it } from "../compiler/test/expect";
+import { sourceWithCursor } from "../compiler/test/sourceWithCursor";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
 import { runtimeFixtures, runJavaScriptFixture } from "../compiler/test/runtimeFixtures";
 import { runCommandCapture } from "./io";
@@ -85,12 +86,28 @@ async function exchangeLsp(
   const capabilities = fixture.capabilities ?? [];
   const observedMethods = new Set(fixture.observeServerEvents);
   const responses: string[] = [];
+  const cursors = new Map<string, { line: number; character: number }>();
   function send(line: string): void {
     child.stdin.write("Content-Length: " + Buffer.byteLength(line) + "\r\n\r\n" + line);
   }
   for (const line of input.trim().split("\n")) {
-    const request = JSON.parse(line) as LspMessage;
-    send(line);
+    const { sourceFixture, useFixtureCursor, ...request } = JSON.parse(line) as LspMessage & {
+      sourceFixture?: string;
+      useFixtureCursor?: boolean;
+    };
+    if (sourceFixture) {
+      const params = request.params as { textDocument: { uri: string; text?: string } };
+      const marked = sourceWithCursor(await readFile(resolve(fixtures, sourceFixture), "utf8"));
+      params.textDocument.text = marked.source;
+      cursors.set(params.textDocument.uri, { line: marked.line, character: marked.character });
+    }
+    if (useFixtureCursor) {
+      const params = request.params as { textDocument: { uri: string }; position?: { line: number; character: number } };
+      const position = cursors.get(params.textDocument.uri);
+      assert.ok(position, "No cursor for " + params.textDocument.uri);
+      params.position = position;
+    }
+    send(JSON.stringify(request));
     const pending = new Set(
       request.method === "workspace/didChangeConfiguration" && configuration
         ? ["workspace/configuration", ...configuration.refreshRequests]

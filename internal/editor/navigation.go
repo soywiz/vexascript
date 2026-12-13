@@ -193,35 +193,140 @@ func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
 		class := w.resolveConstructor(d, constructor.Callee)
 		return d.constructorSignature(class, constructor.Callee, constructor.Args, p, true)
 	}
-	if binding == nil {
+	if base, name := d.baseConstructorAt(p); base != nil {
+		class := w.resolveConstructor(d, base.ExtendsType)
+		if class == nil {
+			hierarchy := newMethodHierarchy(w, d)
+			if owner := hierarchy.resolveType(hierarchy.path, name, false); owner != nil {
+				class = hierarchy.document(owner.path).classDeclarations()[owner.name]
+			}
+		}
+		return d.constructorSignature(class, base.ExtendsType, base.ExtendsArguments, p, false)
+	}
+	if selected == nil {
 		return nil
+	}
+	if binding == nil {
+		return d.callableSignatureHelp(selected, p)
 	}
 	var labels []string
 	var name, result, documentation string
 	switch node := binding.Declaration.(type) {
 	case *syntax.Function:
 		name = node.Name.Name
-		labels = d.parameterLabels(node.Parameters)
+		labels = d.signatureParameterLabels(node.Parameters)
 		if node.ReturnType != nil {
 			result = ": " + node.ReturnType.Name
 		}
 		documentation = readDocumentation(node.Comments)
 	case *syntax.Method:
+		if help := d.callableSignatureHelp(selected, p); help != nil {
+			return help
+		}
 		name = node.Name.Name
-		labels = d.parameterLabels(node.Parameters)
+		labels = d.signatureParameterLabels(node.Parameters)
 		if node.ReturnType != nil {
 			result = ": " + node.ReturnType.Name
 		}
+		documentation = readDocumentation(node.Comments)
 	case *syntax.Class:
 		return d.constructorSignature(node, selected.Callee, selected.Args, p, false)
 	case *syntax.Import:
 		class := w.resolveConstructor(d, selected.Callee)
-		return d.constructorSignature(class, selected.Callee, selected.Args, p, false)
+		if class != nil {
+			return d.constructorSignature(class, selected.Callee, selected.Args, p, false)
+		}
+		return d.callableSignatureHelp(selected, p)
 	default:
-		return nil
+		return d.callableSignatureHelp(selected, p)
 	}
 
 	return buildSignatureHelp(name, labels, result, documentation, d.activeArgument(selected.Args, p))
+}
+
+func (d *Document) signatureParameterLabels(parameters []*syntax.Parameter) []string {
+	labels := d.parameterLabels(parameters)
+	for index, parameter := range parameters {
+		if name, annotation, typed := strings.Cut(labels[index], ":"); typed {
+			if parameter.Rest {
+				name = "..." + name
+			} else if parameter.Optional || parameter.DefaultValue != nil {
+				name += "?"
+			}
+			labels[index] = name + ":" + annotation
+		}
+	}
+	return labels
+}
+
+func (d *Document) callableSignatureHelp(call *syntax.Call, p Position) *SignatureHelp {
+	candidates := d.Analysis.InvocationSignatures(call)
+	if len(candidates) == 0 {
+		return nil
+	}
+	active := d.activeArgument(call.Args, p)
+	best := 0
+	found := false
+	signatures := make([]Signature, len(candidates))
+	for index, candidate := range candidates {
+		result := ""
+		if candidate.ReturnType != "" {
+			result = ": " + candidate.ReturnType
+		}
+		signatures[index] = buildSignatureHelp(candidate.Name, candidate.Parameters, result, readDocumentation(candidate.Comments), active).Signatures[0]
+		count := len(candidate.Parameters)
+		variadic := count > 0 && strings.HasPrefix(candidate.Parameters[count-1], "...")
+		if !found && (variadic || count >= len(call.Args) && (count > active || count == 0 && len(call.Args) == 0)) {
+			best, found = index, true
+		}
+	}
+	return &SignatureHelp{signatures, best, min(active, max(0, len(candidates[best].Parameters)-1))}
+}
+
+func (d *Document) baseConstructorAt(p Position) (*syntax.Class, string) {
+	var selected *syntax.Class
+	caret := byteOffset(d.Source, p)
+	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
+		if !LSPRange(node).contains(p) {
+			return false
+		}
+		class, ok := node.(*syntax.Class)
+		if !ok || class.ExtendsType == nil || class.ExtendsArguments == nil {
+			return true
+		}
+		start := class.ExtendsType.Range.End.Offset
+		end := class.Range.End.Offset
+		if start < 0 || caret <= start || end < caret || end > len(d.Source) {
+			return true
+		}
+		tokens, err := lexer.Tokenize(d.Source[start:end], lexer.Options{})
+		if err != nil || len(tokens) < 2 || tokens[0].Value.String() != "(" {
+			return true
+		}
+		depth := 0
+		for _, token := range tokens {
+			if token.Kind != lexer.Symbol {
+				continue
+			}
+			switch token.Value.String() {
+			case "(":
+				depth++
+			case ")":
+				depth--
+				if depth == 0 {
+					if caret <= start+token.Range.Start.Offset {
+						selected = class
+					}
+					return false
+				}
+			}
+		}
+		return true
+	}, nil)
+	if selected == nil {
+		return nil, ""
+	}
+	return selected, selected.BaseName()
 }
 
 func buildSignatureHelp(name string, labels []string, result, documentation string, active int) *SignatureHelp {
@@ -352,6 +457,15 @@ func (d *Document) activeArgument(arguments []syntax.Node, p Position) int {
 			}
 		}
 		break
+	}
+	if len(arguments) > 0 && active == len(arguments)-1 {
+		last := byteOffset(d.Source, LSPRange(arguments[active]).End)
+		if last <= offset {
+			tokens, err := lexer.Tokenize(d.Source[last:offset], lexer.Options{})
+			if err == nil && len(tokens) == 2 && tokens[0].Kind == lexer.Symbol && tokens[0].Value.String() == "," {
+				active++
+			}
+		}
 	}
 	return active
 }

@@ -73,6 +73,7 @@ type Field struct {
 
 type Method struct {
 	Base
+	Comments        []lexer.Comment  `json:"-"`
 	Name            *Identifier      `json:"name"`
 	Parameters      []*Parameter     `json:"parameters"`
 	ReturnType      *Identifier      `json:"returnType,omitempty"`
@@ -280,6 +281,7 @@ func (p *parser) classMember(declared bool) Node {
 	if p.is("@") {
 		return p.annotated(func() Node { return p.classMember(declared) })
 	}
+	comments := p.peek().LeadingComments
 	start := p.position()
 	modifiers := p.modifiers()
 	kind := p.declarationKind()
@@ -332,7 +334,7 @@ func (p *parser) classMember(declared bool) Node {
 			Body: body, DeclarationKind: kind, Accessor: accessor, Async: modifiers.async,
 			Sync: modifiers.sync, Generator: generator, Computed: key != nil, ComputedKey: key, Operator: operator,
 			Override: modifiers.override, AccessModifier: modifiers.access, Readonly: modifiers.readonly,
-			Static: modifiers.static, Abstract: modifiers.abstract,
+			Static: modifiers.static, Abstract: modifiers.abstract, Comments: comments,
 		}
 		if signatureOnly || declared || modifiers.abstract {
 			p.endStatement()

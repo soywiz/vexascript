@@ -1,0 +1,6 @@
+fun sum(a: int, b: int, c: int): int {
+  return a + b + c
+}
+fun demo() {
+  return sum(1, 2, ^^^)
+}

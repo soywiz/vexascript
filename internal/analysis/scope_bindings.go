@@ -19,9 +19,7 @@ func (r *Result) trackScope(node syntax.Node, scope *scope) {
 	}
 }
 
-// LexicalBindings returns each enclosing scope's symbols in declaration order,
-// starting with the innermost scope and ending with the source file.
-func (r *Result) LexicalBindings(offset int) [][]Binding {
+func (r *Result) lexicalScope(offset int) *scope {
 	var selected *scope
 	width := int(^uint(0) >> 1)
 	for _, candidate := range r.scopedBindings {
@@ -29,6 +27,13 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 			selected, width = candidate.scope, end-start
 		}
 	}
+	return selected
+}
+
+// LexicalBindings returns each enclosing scope's symbols in declaration order,
+// starting with the innermost scope and ending with the source file.
+func (r *Result) LexicalBindings(offset int) [][]Binding {
+	selected := r.lexicalScope(offset)
 	var result [][]Binding
 	for current := selected; current != nil; current = current.parent {
 		var bindings []Binding
