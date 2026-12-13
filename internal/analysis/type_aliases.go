@@ -223,6 +223,12 @@ func (member typeMember) comparisonType() typeMember {
 	if member.scope == nil || member.shape != nil {
 		return member
 	}
+	if element, readonly, array := arrayType(member.name); array {
+		item := (typeMember{name: element, scope: member.scope}).comparisonType()
+		member.name = arrayTypeName(item.name, readonly)
+		member.scope = item.scope
+		return member
+	}
 	base, arguments := typeReference(member.name)
 	if _, _, inline := inlineImportType(base); inline {
 		if _, isInterface := member.scope.importedType(base).Declaration.(*syntax.Interface); isInterface {

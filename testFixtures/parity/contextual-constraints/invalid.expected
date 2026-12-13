@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:9:3 - error MYL2000: Type argument 'string' does not satisfy constraint 'Item' for type parameter 'T'
+9   identity(value)
+    ~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -545,11 +545,16 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 				continue
 			}
 			origin := caller.child()
+			value := r.expressionType(member.Object, caller)
 			if len(declaration.TypeParameters) > 0 {
-				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: {name: element, scope: caller}}
+				item := typeMember{name: element, scope: caller}
+				if declared, _, known := arrayType(value.name); known && value.scope != nil {
+					item = typeMember{name: declared, scope: value.scope}
+				}
+				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: item}
 			}
 			signature := genericSignatureOf(method)
-			signature.receiver = r.expressionType(member.Object, caller)
+			signature.receiver = value
 			return signature, origin
 		}
 	}

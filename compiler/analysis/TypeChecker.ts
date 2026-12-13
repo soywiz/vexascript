@@ -3777,8 +3777,11 @@ export class TypeChecker {
   }
 
   private truthinessNarrowedType(type: AnalysisType, truthy: boolean): AnalysisType | null {
-    const narrowedType = this.narrowTypeByTruthiness(type, truthy);
-    return isSameType(narrowedType, type) ? null : narrowedType;
+    const original = type instanceof NamedType && type.name.includes("|")
+      ? this.typeFromTypeNameLoose(type.name)
+      : type;
+    const narrowedType = this.narrowTypeByTruthiness(original, truthy);
+    return isSameType(narrowedType, original) ? null : narrowedType;
   }
 
   private narrowTypeByTruthiness(type: AnalysisType, truthy: boolean): AnalysisType {
@@ -8483,13 +8486,30 @@ export class TypeChecker {
       const contextualReturnType = calleeType.returnType instanceof ArrayType
         ? removeNullishFromType(expectedReturnType)
         : expectedReturnType;
+      const constraints = calleeType.typeParameterConstraints;
+      const contextualSubstitutions = constraints?.size ? new Map(substitutions) : substitutions;
       this.inferTypeParameterSubstitutions(
         calleeType.returnType,
         contextualReturnType,
         typeParameterSet,
         explicitlyProvidedTypeParameters,
-        substitutions
+        contextualSubstitutions
       );
+      if (constraints?.size) {
+        for (const [parameter, inferredType] of contextualSubstitutions) {
+          const argumentType = substitutions.get(parameter);
+          const constraint = constraints.get(parameter);
+          if (argumentType && argumentType !== inferredType && constraint) {
+            const argumentBound = this.substituteTypeParameters(constraint, substitutions);
+            const contextualBound = this.substituteTypeParameters(constraint, contextualSubstitutions);
+            if (this.isTypeAssignable(argumentType, argumentBound) &&
+              !this.isTypeAssignable(inferredType, contextualBound)) {
+              continue;
+            }
+          }
+          substitutions.set(parameter, inferredType);
+        }
+      }
     }
 
     const deferredDefaults = !substituteReturnType && applyTypeParameterDefaults
@@ -11497,8 +11517,8 @@ export class TypeChecker {
 
 
   private returnExpressionType(expression: Expr): AnalysisType {
-    if (expression instanceof ArrayLiteral) {
-      return this.tupleTypeFromArrayLiteral(expression as ArrayLiteral);
+    if (expression instanceof ArrayLiteral && !expression.elements.some((element) => element instanceof SpreadExpression)) {
+      return this.tupleTypeFromArrayLiteral(expression);
     }
     return this.expressionTypes.get(expression) ?? UNKNOWN_TYPE;
   }

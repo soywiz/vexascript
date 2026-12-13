@@ -1,0 +1,7 @@
+fun withPrefix(values: string[]) {
+  return ["first", ...values]
+}
+fun third(values: string[]): string {
+  return withPrefix(values)[2].trim()
+}
+console.log(third(["second", " third "]))

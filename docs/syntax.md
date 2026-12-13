@@ -2527,6 +2527,7 @@ try {
 - When an array literal is checked against an expected array type, that element type is used as context for nested generic calls.
 - When an array literal is checked against an expected tuple type, each tuple element type is used as context for the corresponding array element.
 - Array literals returned from functions infer tuple return types, so generic helpers such as `useState<T>(value: T) { return [value, (newValue: T) => {}] }` preserve each destructured element type at call sites.
+- An array returned with a spread of an array of variable length keeps an array type. For example, `return ["first", ...values]` with `values: string[]` infers `string[]`.
 - Homogeneous arrays infer typed arrays; for example, `[1, 2]` is `number[]` and `[1i, 2i]` is `int[]`.
 - Mixed element types unify to their common supertype. Members of the numeric tower unify to `numeric`, so `[10i, 10L]` (an `int` and a `long`) infers `numeric[]`.
 - Mixed incompatible arrays (with no common supertype, for example `[10, "string"]`) fall back to `any[]`.

@@ -1677,24 +1677,44 @@ function ambientModuleCandidates(
   return candidates;
 }
 
-// Declaration modules can refer to types through imports inside the module body.
+function collectAmbientHeritageNames(declarations: readonly Statement[], names: Set<string>): void {
+  for (const statement of declarations) {
+    const declaration = unwrapExportedDeclaration(statement) ?? statement;
+    if (declaration instanceof NamespaceStatement) {
+      collectAmbientHeritageNames(declaration.body.body, names);
+    } else if (declaration instanceof ClassStatement || declaration instanceof InterfaceStatement) {
+      const parents = declaration instanceof ClassStatement
+        ? (declaration.extendsType ? [declaration.extendsType] : [])
+        : (declaration.extendsTypes ?? []);
+      for (const parent of parents) {
+        const [name] = parseTypeNameShape(parent.name).baseName.split(".");
+        if (name) names.add(name);
+      }
+    }
+  }
+}
+
+// Register imports used as base types so named members can follow inheritance.
 function* ambientDeclarationDependencies(
-  moduleNames: readonly string[],
+  moduleName: string,
   modules: ReadonlyMap<string, Statement[]> | undefined
 ): Iterable<Statement> {
-  const pending = [...moduleNames];
+  const pending = [moduleName];
   const visited = new Set<string>();
   while (pending.length > 0) {
     const name = pending.pop()!;
     if (visited.has(name)) continue;
     visited.add(name);
-    for (const declarations of ambientModuleCandidates(name, modules)) {
-      for (const declaration of declarations) {
-        yield declaration;
-        if (declaration instanceof ImportStatement) {
-          pending.push(declaration.from.value);
-        }
+    const candidates = ambientModuleCandidates(name, modules);
+    const heritageNames = new Set<string>();
+    for (const declarations of candidates) {
+      collectAmbientHeritageNames(declarations, heritageNames);
+    }
+    for (const declarations of candidates) {
+      for (const binding of importBindings(declarations)) {
+        if (heritageNames.has(binding.localName)) pending.push(binding.from);
       }
+      yield* declarations;
     }
   }
 }
@@ -3805,7 +3825,7 @@ async function collectAllImportedDeclarationsUncached(
           continue;
         }
         const declarations = isNodeBuiltin(importPath)
-          ? ambientDeclarationDependencies([importPath], context.ambientModuleDeclarations)
+          ? ambientDeclarationDependencies(importPath, context.ambientModuleDeclarations)
           : ambientModules.flat();
         for (const targetStatement of declarations) {
           if (!seen.has(targetStatement)) {

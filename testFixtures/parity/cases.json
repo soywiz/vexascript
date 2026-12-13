@@ -1822,6 +1822,32 @@
   {"name": "finite-record-context-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "finite-record-context/invalid.expected", "setup": [
     {"source": "finite-record-context/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "array-declaration-origins-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "array-declaration-origins/bundle.expected", "files": {"checked.mjs": "array-declaration-origins/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-declaration-origins/run.expected"}, "setup": [
+    {"source": "array-declaration-origins/main.vx", "destination": "main.vx"},
+    {"source": "array-declaration-origins/model.ts", "destination": "model.ts"}
+  ]},
+  {"name": "array-declaration-origins-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "array-declaration-origins/invalid.expected", "setup": [
+    {"source": "array-declaration-origins/invalid.vx", "destination": "invalid.vx"},
+    {"source": "array-declaration-origins/model.ts", "destination": "model.ts"}
+  ]},
+  {"name": "contextual-constraints-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "contextual-constraints/bundle.expected", "files": {"checked.mjs": "contextual-constraints/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-constraints/run.expected"}, "setup": [
+    {"source": "contextual-constraints/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "contextual-constraints-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "contextual-constraints/invalid.expected", "setup": [
+    {"source": "contextual-constraints/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "forward-union-returns-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "forward-union-returns/bundle.expected", "files": {"checked.mjs": "forward-union-returns/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "forward-union-returns/run.expected"}, "setup": [
+    {"source": "forward-union-returns/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "forward-union-returns-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "forward-union-returns/invalid.expected", "setup": [
+    {"source": "forward-union-returns/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "array-spread-return-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "array-spread-return/bundle.expected", "files": {"checked.mjs": "array-spread-return/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "array-spread-return/run.expected"}, "setup": [
+    {"source": "array-spread-return/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "array-spread-return-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "array-spread-return/invalid.expected", "setup": [
+    {"source": "array-spread-return/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "private-module-interfaces-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "private-module-interfaces/bundle.expected", "files": {"checked.mjs": "private-module-interfaces/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "private-module-interfaces/run.expected"}, "setup": [
     {"source": "private-module-interfaces/main.vx", "destination": "main.vx"},
     {"source": "private-module-interfaces/foreign.ts", "destination": "foreign.ts"},

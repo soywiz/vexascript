@@ -140,6 +140,7 @@ A constant numeric enum can supply numeric keys in a mapped type. A tuple must p
 `typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.
 
 In a ternary with an empty array literal branch, preserve the array element type from the other branch.
+An array returned with a variable-length spread infers an array type from its elements.
 
 An inline array passed to `Promise.all` or `Promise.allSettled` produces a
 positional tuple result after awaiting each element. A value already typed as a

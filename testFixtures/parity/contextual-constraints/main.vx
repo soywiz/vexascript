@@ -1,0 +1,12 @@
+class Item {
+  text: string = "item"
+}
+class Name extends Item {}
+fun identity<T extends Item>(value: T): T {
+  return value
+}
+fun choose(ready: boolean): Name | null {
+  if (!ready) return null
+  return identity(new Name())
+}
+console.log(choose(true)?.text, choose(false))

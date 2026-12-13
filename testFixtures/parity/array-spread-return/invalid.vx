@@ -1,0 +1,6 @@
+fun withPrefix(values: string[]) {
+  return ["first", ...values]
+}
+fun third(values: string[]): void {
+  withPrefix(values)[2].toFixed()
+}
