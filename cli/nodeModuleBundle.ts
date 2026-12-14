@@ -3,7 +3,7 @@ import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/ast/ast";
 import type { Program, Statement } from "../compiler/ast/ast";
 import { bindingIdentifiers } from "../compiler/ast/bindingPatterns";
-import { parseSource } from "../compiler/pipeline/parse";
+import { parseSource, type ParseArtifacts, type ParsedSource } from "../compiler/pipeline/parse";
 import { tokenize, TokenType, type Token } from "../compiler/parser/tokenizer";
 import { emitProgram } from "../compiler/runtime/emitter";
 import {
@@ -21,6 +21,7 @@ type ImportMappings = Readonly<Partial<Record<string, string>>>;
 export interface BundleNodeModulesOptions {
   vfs?: Vfs;
   virtualSources?: ReadonlyMap<string, string>;
+  parsedTypeScriptSources?: ReadonlyMap<string, ParsedSource>;
   importMappings?: ImportMappings;
   externalDependencyStrategy?: "runtime-error" | "node-require";
   baseUrl?: string;
@@ -72,6 +73,7 @@ type ResolvedDependency =
 
 interface ResolutionContext {
   pnpmVirtualStore: boolean;
+  parsedTypeScriptSources: ReadonlyMap<string, ParsedSource> | undefined;
   packageJsonByDir: Map<string, Record<string, unknown> | null>;
   statByPath: Map<string, VfsStatResult>;
   fileExistsByPath: Map<string, boolean>;
@@ -157,9 +159,10 @@ export class TranspiledModuleSource {
   ) {}
 }
 
-function createResolutionContext(pnpmVirtualStore = true): ResolutionContext {
+function createResolutionContext(pnpmVirtualStore = true, parsedTypeScriptSources?: ReadonlyMap<string, ParsedSource>): ResolutionContext {
   return {
     pnpmVirtualStore,
+    parsedTypeScriptSources,
     packageJsonByDir: new Map(),
     statByPath: new Map(),
     fileExistsByPath: new Map(),
@@ -1133,7 +1136,7 @@ export function shouldPreserveCommonJsSource(source: string, filePath: string): 
   return hasCommonJsMarkers && !hasEsmMarkers;
 }
 
-export function transpileModuleSource(source: string, filePath: string): TranspiledModuleSource {
+export function transpileModuleSource(source: string, filePath: string, parsedSource?: ParseArtifacts): TranspiledModuleSource {
   if (shouldPreserveCommonJsSource(source, filePath)) {
     return new TranspiledModuleSource(source, [], true);
   }
@@ -1141,7 +1144,7 @@ export function transpileModuleSource(source: string, filePath: string): Transpi
   if (extension === ".js" || extension === ".mjs" || extension === ".cjs") {
     return transformJavaScriptModuleSource(source);
   }
-  const parsed = parseSource(source, {
+  const parsed = parsedSource ?? parseSource(source, {
     language: "typescript",
     jsx: extension === ".tsx" || extension === ".jsx"
   });
@@ -1273,11 +1276,12 @@ async function createCachedBundledModuleArtifact(
   }
   let transpiled: TranspiledModuleSource;
   try {
+    const parsedSource = context.parsedTypeScriptSources?.get(filePath);
     transpiled = isTextModulePath(filePath) || extension === ".txt"
       ? new TranspiledModuleSource(`module.exports = ${JSON.stringify(source)};`, ["default"])
       : extension === ".json"
         ? new TranspiledModuleSource(`module.exports = ${source.trim()};`, ["default"])
-        : transpileModuleSource(source, filePath);
+        : transpileModuleSource(source, filePath, parsedSource?.source === source ? parsedSource.artifacts : undefined);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`Unable to transform bundled module '${filePath}': ${detail}`);
@@ -1475,7 +1479,7 @@ export async function bundleNodeModuleGraph(
   const virtualSources = options.virtualSources ?? new Map<string, string>();
   const importMappings = options.importMappings ?? {};
   const baseUrl = options.baseUrl;
-  const resolutionContext = createResolutionContext(pnpmVirtualStore);
+  const resolutionContext = createResolutionContext(pnpmVirtualStore, options.parsedTypeScriptSources);
   const externalDependencyStrategy = options.externalDependencyStrategy ?? "runtime-error";
   const entryId = "__vexa_entry__";
   const entryTranspiled = virtualSources.has(sourcePath)

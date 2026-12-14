@@ -195,7 +195,7 @@ func (p *parser) modifiers() modifiers {
 
 func (p *parser) classStatement(declared bool) *Class {
 	start := p.position()
-	comments := p.peek().LeadingComments
+	comments := p.peek().Comments()
 	abstract := p.take("abstract")
 	p.expect("class")
 	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared, Abstract: abstract, TypeScript: p.typeScript}
@@ -347,7 +347,7 @@ func (p *parser) classMembers(declared bool) []Node {
 		}
 		return members
 	}
-	comments := p.peek().LeadingComments
+	comments := p.peek().Comments()
 	start := p.position()
 	modifiers := p.modifiers()
 	kind := p.declarationKind()

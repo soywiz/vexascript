@@ -137,10 +137,17 @@ func (b Base) JavaScriptName() *string {
 
 type Program struct {
 	Base
-	Body            []Node   `json:"body"`
-	TypeScript      bool     `json:"-"`
-	RecoveredErrors []*Error `json:"-"`
-	tokens          []lexer.Token
+	Body             []Node   `json:"body"`
+	TypeScript       bool     `json:"-"`
+	RecoveredErrors  []*Error `json:"-"`
+	tokens           []lexer.Token
+	importExpression bool
+}
+
+// MayContainDynamicImports lets graph loading skip discovery when the parser
+// saw no import expressions. Synthetic programs still need to be inspected.
+func (p *Program) MayContainDynamicImports() bool {
+	return p.tokens == nil || p.importExpression
 }
 
 // BoundaryTokens recovers the first and last lexical tokens covered by a source range.

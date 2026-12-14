@@ -156,9 +156,9 @@ func (r *reader) quoted(start Position, kind Kind) Token {
 				value = append(value, span...)
 			}
 			token := r.fragment(start, kind, value)
-			token.StringQuote = "double"
+			token.StringQuote = DoubleQuote
 			if quote == '\'' {
-				token.StringQuote = "single"
+				token.StringQuote = SingleQuote
 			}
 			return token
 		}

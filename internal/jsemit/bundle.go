@@ -3,7 +3,9 @@ package jsemit
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/analysis"
@@ -49,12 +51,13 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 	out.WriteString("\n};\nconst __vexaModules = {\n")
 	root := graph.Root()
 	var exported []string
+	emissions := emitBundleModules(graph, options)
 	for index, module := range graph.Modules {
 		if index > 0 {
 			out.WriteString(",\n")
 		}
 		entry := module == graph.Entry
-		code, names, err := moduleCode(module, options, entry, false)
+		code, names, err := emissions[index].code, emissions[index].names, emissions[index].err
 		if err != nil {
 			return "", err
 		}
@@ -75,6 +78,37 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 	fmt.Fprintf(&out, "const __vexaEntry = await __vexaAwaitModule(%q);\n", graph.Entry.ID)
 	writeExports(&out, exported)
 	return out.String(), nil
+}
+
+type bundledModuleEmission struct {
+	code  string
+	names []string
+	err   error
+}
+
+// Module emission uses private state. Bundle assembly reads the results in
+// graph order so worker scheduling does not affect output or error order.
+func emitBundleModules(graph *modulegraph.Graph, options Options) []bundledModuleEmission {
+	emissions := make([]bundledModuleEmission, len(graph.Modules))
+	workers := min(runtime.GOMAXPROCS(0), len(graph.Modules))
+	var emitters sync.WaitGroup
+	emit := func(worker int) {
+		for index := worker; index < len(graph.Modules); index += workers {
+			module := graph.Modules[index]
+			code, names, err := moduleCode(module, options, module == graph.Entry, false)
+			emissions[index] = bundledModuleEmission{code, names, err}
+		}
+	}
+	for worker := 1; worker < workers; worker++ {
+		emitters.Add(1)
+		go func() {
+			defer emitters.Done()
+			emit(worker)
+		}()
+	}
+	emit(0)
+	emitters.Wait()
+	return emissions
 }
 
 func dependencyMap(dependencies []modulegraph.Dependency) string {

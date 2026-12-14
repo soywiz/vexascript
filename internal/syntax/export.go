@@ -24,7 +24,7 @@ func (e *Export) Path() string {
 }
 
 func (p *parser) exportStatement(start lexer.Position) *Export {
-	comments := p.tokens[p.index-1].LeadingComments
+	comments := p.tokens[p.index-1].Comments()
 	node := &Export{}
 	if p.is("type") && (p.tokenAfterIs("{") || p.tokenAfterIs("*")) {
 		p.advance()

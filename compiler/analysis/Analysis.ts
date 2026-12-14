@@ -114,6 +114,11 @@ export interface AnalysisProfileEvent {
   elapsedMs: number;
 }
 
+export interface TopLevelTypes {
+  getTopLevelSymbolType(name: string): AnalysisType | undefined;
+  getTopLevelTypeAlias(name: string): AnalysisType | undefined;
+}
+
 function collectBoundImplicitReceiverResolutions(
   node: Node,
   inheritedScope: Scope,
@@ -459,6 +464,16 @@ export class Analysis {
 
   getTopLevelTypeAlias(name: string): AnalysisType | undefined {
     return this.topLevelTypeAliases.get(name);
+  }
+
+  /** Keep the types needed by importing modules without retaining this file's analysis. */
+  getTopLevelTypes(): TopLevelTypes {
+    const symbols = this.rootScope.symbols;
+    const aliases = this.topLevelTypeAliases;
+    return {
+      getTopLevelSymbolType: (name: string) => symbols.get(name)?.type,
+      getTopLevelTypeAlias: (name: string) => aliases.get(name)
+    };
   }
 
   getExtensionMethodType(receiverName: string, name: string): AnalysisType | undefined {

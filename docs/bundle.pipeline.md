@@ -8,7 +8,7 @@ The CLI bundle flow is currently a two-stage pipeline coordinated by `cli/cliSha
 
 1. `createBundledModuleArtifacts(...)` in `cli/cliShared.ts` loads project/runtime context such as DOM ambient declarations and JSX settings.
 2. `bundleModuleGraphAsModules(...)` in `compiler/runtime/moduleGraph.ts` resolves and compiles the local source graph rooted at the entry file.
-3. `bundleNodeModuleGraph(...)` in `cli/nodeModuleBundle.ts` takes the already-emitted local entry source plus the local-module source map from step 2, then resolves and wraps remaining package/runtime dependencies into one final ESM bundle.
+3. `bundleNodeModuleGraph(...)` in `cli/nodeModuleBundle.ts` takes the already-emitted local entry source, local-module source map, and parsed TypeScript handed off from step 2, then resolves and wraps remaining package/runtime dependencies into one final ESM bundle.
 
 ## Current Phase Ownership
 
@@ -23,11 +23,13 @@ Responsibilities:
 - parse and compile local source files through the shared compiler pipeline
 - provide imported declarations/types from local dependencies and ambient packages to downstream local-module analysis
 - emit module-shaped local sources through the VexaScript emitter
+- collect diagnostics and retain the original parse artifacts for TypeScript files whose JavaScript is emitted by the Node bundler
 - strip now-internal local import/export syntax when local modules are bundled together
 - append Vexa/VexaScript-specific implicit runtime exports needed by downstream bundling/runtime consumers
 - return:
   - `entrySource`
   - `moduleSources`
+  - `parsedTypeScriptSources`
   - diagnostics/warnings/errors
   - watched files
 
@@ -43,6 +45,7 @@ Responsibilities:
 - resolve remaining `require(...)` and package specifiers across `node_modules`
 - pass through true CommonJS when possible
 - transpile remaining package modules when a format conversion is needed
+- reuse local TypeScript parse artifacts when the source bytes match
 - wrap all bundled modules into the final runtime loader/factory structure
 - emit the final single-file ESM bundle
 - optionally bridge true Node externals through `createRequire` for `--platform node`; browser-safe rejection remains the default

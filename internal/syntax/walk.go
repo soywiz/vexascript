@@ -1,6 +1,11 @@
 package syntax
 
-import "reflect"
+import (
+	"reflect"
+	"sync"
+)
+
+var astChildFields sync.Map
 
 // Walk visits an AST in preorder. It skips source metadata embedded in Base.
 func Walk(root Node, visit func(Node)) {
@@ -26,7 +31,8 @@ func walkValue(value reflect.Value, enter func(Node) bool, leave func(Node)) {
 		if value.IsNil() {
 			return
 		}
-		if node, ok := value.Interface().(Node); ok {
+		pointer := value.Interface()
+		if node, ok := pointer.(Node); ok {
 			if !enter(node) {
 				return
 			}
@@ -34,7 +40,7 @@ func walkValue(value reflect.Value, enter func(Node) bool, leave func(Node)) {
 				defer leave(node)
 			}
 		}
-		if variable, ok := value.Interface().(*Variable); ok && len(variable.Declarations) > 0 {
+		if variable, ok := pointer.(*Variable); ok && len(variable.Declarations) > 0 {
 			for _, declarator := range variable.Declarations {
 				walkValue(reflect.ValueOf(declarator), enter, leave)
 			}
@@ -70,10 +76,23 @@ func walkChildren(value reflect.Value, enter func(Node) bool, leave func(Node)) 
 	if value.Kind() != reflect.Struct {
 		return
 	}
-	for index := 0; index < value.NumField(); index++ {
-		field := value.Type().Field(index)
-		if field.IsExported() && !field.Anonymous && field.Tag.Get("json") != "-" {
-			walkValue(value.Field(index), enter, leave)
+	nodeType := value.Type()
+	cached, found := astChildFields.Load(nodeType)
+	if !found {
+		var indices []int
+		for index := range nodeType.NumField() {
+			field := nodeType.Field(index)
+			if !field.IsExported() || field.Anonymous || field.Tag.Get("json") == "-" {
+				continue
+			}
+			switch field.Type.Kind() {
+			case reflect.Interface, reflect.Pointer, reflect.Struct, reflect.Slice:
+				indices = append(indices, index)
+			}
 		}
+		cached, _ = astChildFields.LoadOrStore(nodeType, indices)
+	}
+	for _, index := range cached.([]int) {
+		walkValue(value.Field(index), enter, leave)
 	}
 }

@@ -33,7 +33,7 @@ import type { AnalysisIssue } from "./model";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
-import { childNodes } from "compiler/ast/traversal";
+import { appendChildNodes } from "compiler/ast/traversal";
 import { bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
 import { declarationIndexForStatements } from "./declarationIndex";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
@@ -171,15 +171,25 @@ export class Binder {
   }
 
   private bindNestedCallables(node: Node, parent: Scope): void {
-    let scope = this.scopeByNode.get(node) ?? parent;
-    if ((node instanceof ArrowFunctionExpression || node instanceof FunctionExpression) && node.body instanceof BlockStatement) {
-      if (scope === parent) {
-        scope = this.createScope(parent, node);
-        this.bindStatements(node.body.body, scope);
+    const nodes = [node];
+    const scopes = [parent];
+    const children: Node[] = [];
+    while (nodes.length > 0) {
+      const current = nodes.pop()!;
+      const enclosing = scopes.pop()!;
+      let scope = this.scopeByNode.get(current) ?? enclosing;
+      if ((current instanceof ArrowFunctionExpression || current instanceof FunctionExpression) && current.body instanceof BlockStatement) {
+        if (scope === enclosing) {
+          scope = this.createScope(enclosing, current);
+          this.bindStatements(current.body.body, scope);
+        }
       }
-    }
-    for (const child of childNodes(node)) {
-      this.bindNestedCallables(child, scope);
+      children.length = 0;
+      appendChildNodes(current, children);
+      for (let index = children.length - 1; index >= 0; index -= 1) {
+        nodes.push(children[index]!);
+        scopes.push(scope);
+      }
     }
   }
 
@@ -408,7 +418,7 @@ export class Binder {
   ): Array<{ name: Identifier; type: AnalysisType }> {
     const facades = [] as Array<{ name: Identifier; type: AnalysisType }>;
     const namespaceNames = new Set(
-      declarationIndexForStatements([...statements]).namespaces
+      declarationIndexForStatements(statements).namespaces
         .map((namespaceStatement) => {
           const firstName: Identifier | undefined = namespaceStatement.names?.[0];
           return firstName?.name;

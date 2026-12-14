@@ -99,12 +99,12 @@ func (l *lexer) templateExpression(fragments []Token, templateStart Position) []
 				}
 			}
 			token := l.fragment(start, Symbol, l.span(start))
-			token.LeadingComments = comments
+			token.setLeadingComments(comments)
 			fragments = append(fragments, token)
 		case '`':
 			for _, token := range l.template() {
 				if len(comments) > 0 {
-					token.LeadingComments = comments
+					token.setLeadingComments(comments)
 					comments = nil
 				}
 				fragments = append(fragments, token)
@@ -112,7 +112,7 @@ func (l *lexer) templateExpression(fragments []Token, templateStart Position) []
 			}
 		default:
 			token := l.codeToken(&previous, true)
-			token.LeadingComments = comments
+			token.setLeadingComments(comments)
 			fragments = append(fragments, token)
 			previous = token
 		}

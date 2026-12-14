@@ -330,18 +330,20 @@ func (m *Module) imports(jsxRuntime string) []moduleImport {
 				}
 			}
 		}
-		syntax.Walk(m.Program, func(node syntax.Node) {
-			switch node := node.(type) {
-			case *syntax.Call:
-				if specifier, ok := node.StaticImportPath(); ok {
-					imports = append(imports, moduleImport{specifier: specifier})
+		if m.Program.MayContainDynamicImports() || (m.Static && jsxRuntime != "") {
+			syntax.Walk(m.Program, func(node syntax.Node) {
+				switch node := node.(type) {
+				case *syntax.Call:
+					if specifier, ok := node.StaticImportPath(); ok {
+						imports = append(imports, moduleImport{specifier: specifier})
+					}
+				case *syntax.JSX, *syntax.Fragment:
+					if m.Static {
+						m.JSXImportSource = jsxRuntime
+					}
 				}
-			case *syntax.JSX, *syntax.Fragment:
-				if m.Static {
-					m.JSXImportSource = jsxRuntime
-				}
-			}
-		})
+			})
+		}
 		if m.JSXImportSource != "" {
 			imports = append([]moduleImport{{specifier: m.JSXImportSource}}, imports...)
 		}

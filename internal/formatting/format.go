@@ -54,7 +54,7 @@ func Format(source string) (string, error) {
 		if layout.skipped[token.Range.Start.Offset] {
 			continue
 		}
-		for i, comment := range token.LeadingComments {
+		for i, comment := range token.Comments() {
 			kind := lineBreak
 			if i == 0 && separators[token.Range.Start.Offset] == blankLine {
 				kind = blankLine
@@ -88,7 +88,7 @@ func Format(source string) (string, error) {
 			depth--
 		}
 		separator, marked := separators[token.Range.Start.Offset]
-		if len(token.LeadingComments) > 0 {
+		if len(token.Comments()) > 0 {
 			separator = lineBreak
 		} else if !marked {
 			separator = spacing(previous, value, beforePrevious, afterUnary)

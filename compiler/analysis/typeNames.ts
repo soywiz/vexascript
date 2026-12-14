@@ -199,6 +199,7 @@ export function splitTopLevelDelimitedTypeText(
 
 /** Finds a character that is outside all nested type structures. */
 export function findTopLevelTypeCharacter(text: string, target: string): number {
+  if (!text.includes(target)) return -1;
   let foundIndex = -1;
   scanTypeText(text, (character, index, isTopLevel) => {
     if (isTopLevel && character === target) {
@@ -448,6 +449,10 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
 }
 
 export function splitTopLevelTypeText(typeName: string, separator: "|" | "&" | "," | "."): string[] {
+  if (!typeName.includes(separator)) {
+    const trimmed = typeName.trim();
+    return trimmed ? [trimmed] : [];
+  }
   const key = `${separator}:${typeName}`;
   const cached = topLevelTypePartsCache.get(key);
   if (cached) return [...cached];
@@ -790,6 +795,7 @@ export interface ObjectTypeAnnotationMember {
  * into its structural parts. Returns null if the text does not look like a function type.
  */
 export function parseFunctionTypeAnnotation(typeName: string): FunctionTypeAnnotationShape | null {
+  if (!typeName.includes("=>") && !typeName.includes("->")) return null;
   const trimmed = typeName.trim();
   let working: string = trimmed;
   let constructor = false;

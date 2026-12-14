@@ -11,6 +11,24 @@ import (
 	"github.com/soywiz/vexascript/internal/lexer"
 )
 
+func TestDynamicImportDiscoveryHint(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		want   bool
+	}{
+		{`import "./dependency"`, false},
+		{`const lazy = import("./dependency")`, true},
+	} {
+		program, err := Parse(test.source, lexer.Options{TypeScript: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := program.MayContainDynamicImports(); got != test.want {
+			t.Errorf("MayContainDynamicImports(%q) = %t, want %t", test.source, got, test.want)
+		}
+	}
+}
+
 func TestSharedFixtures(t *testing.T) {
 	root := filepath.Join("..", "..", "testFixtures", "parity", "parser")
 	inputs, err := filepath.Glob(filepath.Join(root, "*.input"))

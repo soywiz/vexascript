@@ -86,7 +86,7 @@ func (p *parser) interfaceStatement(start lexer.Position) *Interface {
 }
 
 func (p *parser) interfaceMember() Node {
-	comments := p.peek().LeadingComments
+	comments := p.peek().Comments()
 	if p.is("(") || p.is("<") {
 		var typeParameters []*TypeParameter
 		if p.take("<") {
