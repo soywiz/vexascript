@@ -77,6 +77,7 @@ export interface ModuleResolutionOptions {
   vfs?: Vfs | undefined;
   importMappings?: Readonly<Record<string, string>> | undefined;
   getSessionForFilePath?: GetSessionForFilePath | undefined;
+  fileExistsCache?: Map<string, Promise<boolean>>;
   pnpmVirtualStore?: boolean | undefined;
 }
 
@@ -89,17 +90,22 @@ export function clearNodeModulesTypingsPathCache(): void {
 async function hasImportTarget(
   candidate: string,
   vfs: Vfs,
-  getSessionForFilePath?: GetSessionForFilePath
+  options: ModuleResolutionOptions
 ): Promise<boolean> {
-  if (await vfs.fileExists(candidate)) {
+  let exists = options.fileExistsCache?.get(candidate);
+  if (!exists) {
+    exists = vfs.fileExists(candidate);
+    options.fileExistsCache?.set(candidate, exists);
+  }
+  if (await exists) {
     return true;
   }
 
-  if (!getSessionForFilePath) {
+  if (!options.getSessionForFilePath) {
     return false;
   }
 
-  const session = await Promise.resolve(getSessionForFilePath(candidate)) as ModuleResolutionSessionLike | null;
+  const session = await Promise.resolve(options.getSessionForFilePath(candidate)) as ModuleResolutionSessionLike | null;
   return session?.ast != null;
 }
 
@@ -116,13 +122,13 @@ export async function resolveImportTargetFilePath(
       ? [mappedPath]
       : [`${mappedPath}${LANGUAGE_FILE_EXTENSION}`, `${mappedPath}.ts`, `${mappedPath}.tsx`, `${mappedPath}.json`, `${mappedPath}.txt`, mappedPath];
     for (const candidate of candidates) {
-      if (await hasImportTarget(candidate, activeVfs, options.getSessionForFilePath)) {
+      if (await hasImportTarget(candidate, activeVfs, options)) {
         return candidate;
       }
     }
   }
   for (const candidate of candidateImportTargetFilePaths(importerFilePath, importPath)) {
-    if (await hasImportTarget(candidate, activeVfs, options.getSessionForFilePath)) {
+    if (await hasImportTarget(candidate, activeVfs, options)) {
       return candidate;
     }
   }

@@ -163,6 +163,7 @@ export async function createBundledModuleArtifacts(
   const { bundleNodeModuleGraph } = await import("./nodeModuleBundle");
   const bundled = await bundleNodeModuleGraph(result.entrySource, sourcePath, {
     virtualSources: result.moduleSources,
+    parsedTypeScriptSources: result.parsedTypeScriptSources,
     importMappings: project?.importMappings ?? {},
     ...(project?.baseUrl ? { baseUrl: project.baseUrl } : {}),
     externalDependencyStrategy: options.externalDependencyStrategy ?? "runtime-error",

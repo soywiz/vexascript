@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-type Kind int
+type Kind uint8
 
 const (
 	Identifier Kind = iota
@@ -39,13 +39,45 @@ type Comment struct {
 }
 
 type Token struct {
-	Kind            Kind      `json:"type"`
-	Value           Text      `json:"value"`
-	Index           int       `json:"index"`
-	Range           Range     `json:"range"`
-	LeadingComments []Comment `json:"leadingComments,omitempty"`
-	StringQuote     string    `json:"stringQuote,omitempty"`
-	Template        *Template `json:"-"`
+	Kind            Kind       `json:"type"`
+	Value           Text       `json:"value"`
+	Index           int        `json:"index"`
+	Range           Range      `json:"range"`
+	LeadingComments *[]Comment `json:"leadingComments,omitempty"`
+	StringQuote     Quote      `json:"stringQuote,omitempty"`
+	Template        *Template  `json:"-"`
+}
+
+type Quote uint8
+
+const (
+	NoQuote Quote = iota
+	SingleQuote
+	DoubleQuote
+)
+
+func (quote Quote) MarshalJSON() ([]byte, error) {
+	switch quote {
+	case SingleQuote:
+		return []byte(`"single"`), nil
+	case DoubleQuote:
+		return []byte(`"double"`), nil
+	default:
+		return []byte(`""`), nil
+	}
+}
+
+func (t Token) Comments() []Comment {
+	if t.LeadingComments == nil {
+		return nil
+	}
+	return *t.LeadingComments
+}
+
+func (t *Token) setLeadingComments(comments []Comment) {
+	if len(comments) > 0 {
+		t.LeadingComments = &comments
+	}
 }
 
 // Template records the raw chunks and interpolation starts before the lexer
@@ -260,7 +292,7 @@ func Tokenize(source string, options Options) (tokens []Token, err error) {
 func (l *lexer) push(token Token) {
 	token.Index = len(l.tokens)
 	if len(l.pending) > 0 {
-		token.LeadingComments = l.pending
+		token.setLeadingComments(l.pending)
 		l.pending = nil
 	}
 	l.tokens = append(l.tokens, token)

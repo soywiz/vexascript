@@ -34,6 +34,7 @@ type parser struct {
 	typeScript             bool
 	declarationFile        bool
 	editorRecovery         bool
+	importExpression       bool
 	recovered              []*Error
 }
 
@@ -82,7 +83,7 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 			if parseError, ok := failure.(*Error); ok {
 				err = parseError
 				if mode == declarationSource {
-					program = &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, tokens: tokens}
+					program = &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, tokens: tokens, importExpression: p.importExpression}
 				}
 			} else {
 				panic(failure)
@@ -92,7 +93,7 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 	for p.peek().Kind != lexer.EndOfFile {
 		body = append(body, p.listStatement())
 	}
-	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, RecoveredErrors: p.recovered, tokens: tokens}, nil
+	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, RecoveredErrors: p.recovered, tokens: tokens, importExpression: p.importExpression}, nil
 }
 
 func (p *parser) peek() lexer.Token {
@@ -266,7 +267,7 @@ func (p *parser) statement() Node {
 		prefix := p.advance()
 		function := p.function(start, true)
 		if len(function.Comments) == 0 {
-			function.Comments = prefix.LeadingComments
+			function.Comments = prefix.Comments()
 		}
 		return function
 	case p.take("return"):
@@ -497,7 +498,7 @@ func (p *parser) functionKeyword(token lexer.Token) bool {
 }
 
 func (p *parser) function(start lexer.Position, declared bool) *Function {
-	comments := p.peek().LeadingComments
+	comments := p.peek().Comments()
 	async := p.take("async")
 	synchronous := !async && p.take("sync")
 	switch p.value() {

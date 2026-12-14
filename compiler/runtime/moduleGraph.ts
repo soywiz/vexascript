@@ -3,9 +3,9 @@ import type { Program, Statement } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/ast/traversal";
-import { parseSource, type ParseArtifacts } from "compiler/pipeline/parse";
+import { parseSource, type ParseArtifacts, type ParsedSource } from "compiler/pipeline/parse";
 import { compileParsedSource, compileSource } from "compiler/pipeline/compile";
-import type { Analysis } from "compiler/analysis/Analysis";
+import type { TopLevelTypes } from "compiler/analysis/Analysis";
 import { ExternalDeclarationIndex } from "compiler/analysis/declarationIndex";
 import { dynamicImportSymbolName, getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/importedSymbols";
 import {
@@ -35,12 +35,14 @@ import {
   type TranspileTarget
 } from "./transpile";
 import {
+  createLocalModuleResolver,
   isBundledLocalModulePath,
   localDynamicImportSpecifiers,
   localImportSpecifiers,
   localReexportSpecifiers,
   parserOptionsForModulePath,
-  type LocalDynamicImport
+  type LocalDynamicImport,
+  type LocalImportDependency
 } from "./localModuleResolution";
 import {
   resolveTextModuleImportPath,
@@ -102,7 +104,7 @@ interface ProjectExport {
 function projectExportType(
   filePath: string,
   name: string,
-  analyses: ReadonlyMap<string, Analysis | null>,
+  analyses: ReadonlyMap<string, TopLevelTypes | null>,
   parsedModules: ReadonlyMap<string, ParseArtifacts | null>,
   reexports: ReadonlyMap<string, readonly ProjectReexport[]>,
   visited: Set<string> = new Set()
@@ -223,7 +225,7 @@ interface CachedModuleTypeContext {
 
 interface CachedCompiledModule {
   source: string;
-  analysis: Analysis | null;
+  topLevelTypes: TopLevelTypes | null;
   emittedCode: string;
   errors: string[];
   warnings: string[];
@@ -723,10 +725,11 @@ export async function bundleModuleGraph(
   const activeVfs = options.vfs ?? vfs();
   const ambientDeclarations = options.ambientDeclarations ?? EMPTY_DECLARATIONS;
   const importMappings = options.importMappings ?? {};
+  const resolveModule = createLocalModuleResolver(activeVfs, importMappings, options.baseUrl);
   await ensureEcmaScriptRuntimeProgram();
 
   const emittedByPath = new Map<string, string>();
-  const analysisByPath = new Map<string, Analysis | null>();
+  const analysisByPath = new Map<string, TopLevelTypes | null>();
   const externalDeclarationIndex = new ExternalDeclarationIndex();
   const localTypeContextByPath = new Map<string, ModuleTypeContext>();
   const pendingTypeContextConsumersByPath = new Map<string, ModuleTypeContext[]>();
@@ -824,7 +827,7 @@ export async function bundleModuleGraph(
           errors.push(`Unable to load asset module '${targetPath}': ${message}`);
         }
       }
-      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)) {
+      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, resolveModule, options.typeCheck !== false)) {
         bundledSpecifiers.add(statement.from.value);
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
           continue;
@@ -911,7 +914,7 @@ export async function bundleModuleGraph(
           ambientDeclarations: moduleAmbientDeclarations,
           importedSymbols
         });
-    analysisByPath.set(filePath, compilationArtifacts.analysis);
+    analysisByPath.set(filePath, compilationArtifacts.analysis?.getTopLevelTypes() ?? null);
 
     const result = transpile(source, {
       compilationArtifacts,
@@ -1011,10 +1014,23 @@ export async function bundleModuleGraph(
 export interface ModuleGraphSourcesResult {
   entrySource: string;
   moduleSources: Map<string, string>;
+  parsedTypeScriptSources: ReadonlyMap<string, ParsedSource>;
   warnings: string[];
   errors: string[];
   diagnostics: TranspileResult["diagnostics"];
   watchedFiles: string[];
+}
+
+interface ModuleImportPaths {
+  localImports: LocalImportDependency[];
+  dynamicImports: LocalDynamicImport[];
+}
+
+function runtimeImportPaths({ localImports, dynamicImports }: ModuleImportPaths): string[] {
+  return [
+    ...localImports.filter(({ statement }) => importHasRuntimeBindings(statement)).map(({ targetPath }) => targetPath),
+    ...dynamicImports.filter(({ targetPath }) => extname(targetPath).toLowerCase() === ".vx").map(({ targetPath }) => targetPath)
+  ];
 }
 
 export async function bundleModuleGraphAsModules(
@@ -1042,6 +1058,7 @@ export async function bundleModuleGraphAsModules(
   const activeVfs = options.vfs ?? vfs();
   const ambientDeclarations = options.ambientDeclarations ?? EMPTY_DECLARATIONS;
   const importMappings = options.importMappings ?? {};
+  const resolveModule = createLocalModuleResolver(activeVfs, importMappings, options.baseUrl);
   const moduleFormat = options.moduleFormat ?? "esm";
   const incrementalState = incrementalModuleGraphState(
     entryFilePath,
@@ -1053,9 +1070,11 @@ export async function bundleModuleGraphAsModules(
   await ensureEcmaScriptRuntimeProgram();
 
   const emittedByPath = new Map<string, string>();
+  const moduleImportsByPath = new Map<string, ModuleImportPaths>();
+  const parsedTypeScriptSources = new Map<string, ParsedSource>();
   const runtimeDependenciesByPath = new Map<string, string[]>();
   const runtimeRoots = new Set<string>([entryFilePath]);
-  const analysisByPath = new Map<string, Analysis | null>();
+  const analysisByPath = new Map<string, TopLevelTypes | null>();
   const externalDeclarationIndex = new ExternalDeclarationIndex();
   const reexportsByPath = new Map<string, readonly ProjectReexport[]>();
   const localTypeContextByPath = new Map<string, ModuleTypeContext>();
@@ -1107,6 +1126,38 @@ export async function bundleModuleGraphAsModules(
     : [...ambientDeclarations, ...globalDeclarations];
   const ambientEmitRuntimeSeed = createTranspileRuntimeSeed(sharedAmbientDeclarations);
 
+  const loadModuleImports = async (filePath: string, ast: Program | null): Promise<ModuleImportPaths> => {
+    const cached = moduleImportsByPath.get(filePath);
+    if (cached) return cached;
+    if (!ast) return { localImports: [], dynamicImports: [] };
+    const [localImports, dynamicImports] = await Promise.all([
+      localImportSpecifiers(ast, filePath, resolveModule, options.typeCheck !== false),
+      localDynamicImportSpecifiers(ast, filePath, resolveModule)
+    ]);
+    const imports: ModuleImportPaths = { localImports, dynamicImports };
+    moduleImportsByPath.set(filePath, imports);
+    return imports;
+  };
+
+  const findRuntimeModules = async (): Promise<Set<string>> => {
+    const paths = new Set<string>();
+    const pending = [entryFilePath];
+    while (pending.length > 0) {
+      const filePath = pending.pop()!;
+      if (paths.has(filePath)) continue;
+      paths.add(filePath);
+      const parsed = await loadParsed(filePath, parserOptionsForModulePath(filePath));
+      const imports = await loadModuleImports(filePath, parsed?.ast ?? null);
+      pending.push(...runtimeImportPaths(imports));
+    }
+    return paths;
+  };
+  // The CommonJS bundler emits dynamic TypeScript dependencies from source.
+  // Check those modules here and avoid emitting JavaScript that it discards.
+  const runtimeModules = moduleFormat === "commonjs" && !initializeGlobalModules && !incrementalState
+    ? await findRuntimeModules()
+    : undefined;
+
   const visit = async (filePath: string): Promise<void> => {
     if (emittedByPath.has(filePath) || inProgress.has(filePath)) {
       return;
@@ -1123,7 +1174,8 @@ export async function bundleModuleGraphAsModules(
     const parsed = await loadParsed(filePath, parserOptions);
     const ast = parsed?.ast ?? null;
 
-    const dynamicImports = ast ? await localDynamicImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl) : [];
+    const imports = await loadModuleImports(filePath, ast);
+    const { localImports, dynamicImports } = imports;
     const importKey = ast ? moduleTypeContextImportKey(ast, dynamicImports) : "";
     const cachedTypeContext = ast
       ? incrementalState?.typeContextByPath.get(filePath)
@@ -1138,13 +1190,7 @@ export async function bundleModuleGraphAsModules(
     const localExternalDeclarationLocations = reusableTypeContext?.localExternalDeclarationLocations
       ?? new Map<Statement, ExternalDeclarationLocation>();
 
-    const localImports = ast
-      ? await localImportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl, options.typeCheck !== false)
-      : [];
-    runtimeDependenciesByPath.set(filePath, [
-      ...localImports.filter(({ statement }) => importHasRuntimeBindings(statement)).map(({ targetPath }) => targetPath),
-      ...dynamicImports.filter(({ targetPath }) => extname(targetPath).toLowerCase() === ".vx").map(({ targetPath }) => targetPath)
-    ]);
+    if (!runtimeModules) runtimeDependenciesByPath.set(filePath, runtimeImportPaths(imports));
     const explicitlyImportedGlobals = new Set<Statement>();
     for (const { statement, targetPath } of localImports) {
       if (!globalSourceFileSet.has(targetPath) || !importHasRuntimeBindings(statement)) continue;
@@ -1246,7 +1292,7 @@ export async function bundleModuleGraphAsModules(
         }
       }
       if (options.typeCheck !== false) {
-        const reexports = await localReexportSpecifiers(ast, filePath, activeVfs, importMappings, options.baseUrl);
+        const reexports = await localReexportSpecifiers(ast, filePath, resolveModule);
         if (reexports.length > 0) reexportsByPath.set(filePath, reexports);
         for (const { statement, targetPath } of reexports) {
           if (!globalSourceFileSet.has(targetPath) || ((initializeGlobalModules || assumeGlobals) && !statement.typeOnly)) {
@@ -1323,7 +1369,7 @@ export async function bundleModuleGraphAsModules(
       : undefined;
     if (cachedCompiledModule?.source === source) {
       workCounts.reusedModuleCount += 1;
-      analysisByPath.set(filePath, cachedCompiledModule.analysis);
+      analysisByPath.set(filePath, cachedCompiledModule.topLevelTypes);
       emittedByPath.set(filePath, cachedCompiledModule.emittedCode);
       errors.push(...cachedCompiledModule.errors);
       warnings.push(...cachedCompiledModule.warnings);
@@ -1350,20 +1396,25 @@ export async function bundleModuleGraphAsModules(
           importedSymbols
         });
     phaseTimings.analysis += monotonicNow() - analysisStartedAt;
-    analysisByPath.set(filePath, compilationArtifacts.analysis);
+    const topLevelTypes = compilationArtifacts.analysis?.getTopLevelTypes() ?? null;
+    analysisByPath.set(filePath, topLevelTypes);
 
     const emitStartedAt = monotonicNow();
-    workCounts.emittedModuleCount += 1;
-    emitRuntimeSeed ??= moduleEmitRuntimeSeed(
-      prioritizedExternalDeclarations,
-      externalDeclarationLocations,
-      moduleAmbientEmitRuntimeSeed
-    );
+    const checkOnly = runtimeModules !== undefined && parserOptions.language === "typescript" && !runtimeModules.has(filePath);
+    if (!checkOnly) {
+      workCounts.emittedModuleCount += 1;
+      emitRuntimeSeed ??= moduleEmitRuntimeSeed(
+        prioritizedExternalDeclarations,
+        externalDeclarationLocations,
+        moduleAmbientEmitRuntimeSeed
+      );
+    }
     const result = transpile(source, {
       compilationArtifacts,
       sourceFilePath: filePath,
       target,
       emitSourceMap: false,
+      emitCode: !checkOnly,
       moduleFormat,
       parserOptions,
       externalDeclarations: prioritizedExternalDeclarations,
@@ -1379,6 +1430,13 @@ export async function bundleModuleGraphAsModules(
     errors.push(...result.errors);
     diagnostics.push(...result.diagnostics);
     warnings.push(...result.warnings);
+
+    if (checkOnly) {
+      if (parsed) parsedTypeScriptSources.set(filePath, { source, artifacts: parsed });
+      emittedByPath.set(filePath, "");
+      inProgress.delete(filePath);
+      return;
+    }
 
     const assetBindingChunks: string[] = [];
     if (ast) {
@@ -1415,7 +1473,7 @@ export async function bundleModuleGraphAsModules(
     emittedByPath.set(filePath, emittedModuleCode);
     incrementalState?.compiledByPath.set(filePath, {
       source,
-      analysis: compilationArtifacts.analysis,
+      topLevelTypes,
       emittedCode: emittedModuleCode,
       errors: [...result.errors],
       warnings: [...result.warnings],
@@ -1490,16 +1548,18 @@ export async function bundleModuleGraphAsModules(
   if (moduleFormat === "commonjs") {
     // The JavaScript bundler emits TypeScript modules reachable only through
     // dynamic imports. Semantic analysis leaves that bundler's input intact.
-    const runtimeModules = new Set<string>();
-    const pending = [...runtimeRoots];
-    while (pending.length > 0) {
-      const filePath = pending.pop()!;
-      if (runtimeModules.has(filePath)) continue;
-      runtimeModules.add(filePath);
-      pending.push(...(runtimeDependenciesByPath.get(filePath) ?? []));
+    const reachable = runtimeModules ?? new Set<string>();
+    if (!runtimeModules) {
+      const pending = [...runtimeRoots];
+      while (pending.length > 0) {
+        const filePath = pending.pop()!;
+        if (reachable.has(filePath)) continue;
+        reachable.add(filePath);
+        pending.push(...(runtimeDependenciesByPath.get(filePath) ?? []));
+      }
     }
     for (const filePath of emittedByPath.keys()) {
-      if (parserOptionsForModulePath(filePath).language === "typescript" && !runtimeModules.has(filePath)) {
+      if (parserOptionsForModulePath(filePath).language === "typescript" && !reachable.has(filePath)) {
         emittedByPath.delete(filePath);
       }
     }
@@ -1507,6 +1567,7 @@ export async function bundleModuleGraphAsModules(
   return {
     entrySource: [...globalChunks, emittedByPath.get(entryFilePath) ?? ""].filter((chunk) => chunk.trim().length > 0).join("\n"),
     moduleSources: emittedByPath,
+    parsedTypeScriptSources,
     warnings,
     errors,
     diagnostics,

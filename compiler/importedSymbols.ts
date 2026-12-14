@@ -1,4 +1,4 @@
-import { Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
+import { CallExpression, Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
 import type { ClassStatement, InterfaceStatement, Node, Program, Statement } from "compiler/ast/ast";
 import { walkAst } from "compiler/ast/traversal";
 import { inlineTypeReferences } from "compiler/analysis/typeNames";
@@ -102,12 +102,27 @@ export function dynamicImportSymbolName(specifier: string): string {
   return `typeof import(${JSON.stringify(specifier)})`;
 }
 
-export function inlineTypeImports(ast: Program): ImportStatement[] {
+interface ModuleImportReferences {
+  inlineTypes: readonly ImportStatement[];
+  dynamicSpecifiers: readonly string[];
+}
+
+const moduleImportReferencesByAst = new WeakMap<Program, ModuleImportReferences>();
+
+export function moduleImportReferences(ast: Program): ModuleImportReferences {
+  const cached = moduleImportReferencesByAst.get(ast);
+  if (cached) return cached;
   const byModule = new Map<string, Map<string, ImportSpecifier>>();
+  const dynamicSpecifiers = new Set<string>();
   for (const statement of ast.body) {
-    if (statement instanceof ImportStatement) continue;
+    const collectInlineTypes = !(statement instanceof ImportStatement);
     walkAst(statement, (node) => {
-      if (!(node instanceof Identifier) || !node.name.includes("import(")) return;
+      if (node instanceof CallExpression && node.callee instanceof Identifier
+        && node.callee.name === "import" && node.args.length === 1) {
+        const argument = node.args[0];
+        if (argument instanceof StringLiteral) dynamicSpecifiers.add(argument.value);
+      }
+      if (!collectInlineTypes || !(node instanceof Identifier) || !node.name.includes("import(")) return;
       for (const { moduleName, exportedName, bindingName } of inlineTypeReferences(node.name)) {
         const specifiers = byModule.get(moduleName) ?? new Map<string, ImportSpecifier>();
         specifiers.set(exportedName, new ImportSpecifier(new Identifier(exportedName), new Identifier(bindingName), true));
@@ -115,7 +130,16 @@ export function inlineTypeImports(ast: Program): ImportStatement[] {
       }
     });
   }
-  return [...byModule].map(([moduleName, specifiers]) =>
-    new ImportStatement([...specifiers.values()], new StringLiteral(moduleName), undefined, undefined, true)
-  );
+  const references = {
+    inlineTypes: [...byModule].map(([moduleName, specifiers]) =>
+      new ImportStatement([...specifiers.values()], new StringLiteral(moduleName), undefined, undefined, true)
+    ),
+    dynamicSpecifiers: [...dynamicSpecifiers]
+  };
+  moduleImportReferencesByAst.set(ast, references);
+  return references;
+}
+
+export function inlineTypeImports(ast: Program): readonly ImportStatement[] {
+  return moduleImportReferences(ast).inlineTypes;
 }

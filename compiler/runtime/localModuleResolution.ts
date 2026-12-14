@@ -1,6 +1,5 @@
-import { CallExpression, ExportStatement, Identifier, ImportStatement, StringLiteral } from "compiler/ast/ast";
-import { walkAst } from "compiler/ast/traversal";
-import { inlineTypeImports } from "compiler/importedSymbols";
+import { ExportStatement, ImportStatement } from "compiler/ast/ast";
+import { inlineTypeImports, moduleImportReferences } from "compiler/importedSymbols";
 import type { Program } from "compiler/ast/ast";
 
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
@@ -25,69 +24,54 @@ export function parserOptionsForModulePath(filePath: string): ParserOptions {
   return {};
 }
 
-async function resolveLocalModulePath(
-  importerFilePath: string,
-  importPath: string,
+type LocalModuleResolver = (importerFilePath: string, importPath: string) => Promise<string | null>;
+
+export function createLocalModuleResolver(
   vfs: Vfs,
   importMappings: Readonly<Record<string, string>>,
-  baseUrl?: string,
-  includeAssets = false
-): Promise<string | null> {
-  const baseUrlTarget: string | undefined = baseUrl !== undefined && !importPath.startsWith(".")
-    ? resolve(baseUrl, importPath)
-    : undefined;
-  const hasImportMapping = importPath in importMappings;
-  if (!importPath.startsWith(".") && !hasImportMapping && baseUrlTarget === undefined) {
-    return null;
-  }
-  const effectiveImportMappings = baseUrlTarget !== undefined && !hasImportMapping
-    ? { ...importMappings, [importPath]: baseUrlTarget }
-    : importMappings;
-  const targetPath = await resolveImportTargetFilePath(importerFilePath, importPath, {
-    vfs,
-    importMappings: effectiveImportMappings
-  });
-  return targetPath && (isBundledLocalModulePath(targetPath) || (includeAssets && extname(targetPath).toLowerCase() === ".json"))
-    ? targetPath
-    : null;
+  baseUrl?: string
+): LocalModuleResolver {
+  const fileExistsCache = new Map<string, Promise<boolean>>();
+  return async (importerFilePath, importPath) => {
+    const relative = importPath.startsWith(".");
+    const hasImportMapping = importPath in importMappings;
+    if (!relative && !hasImportMapping && baseUrl === undefined) return null;
+    const effectiveImportMappings = !relative && baseUrl !== undefined && !hasImportMapping
+      ? { ...importMappings, [importPath]: resolve(baseUrl, importPath) }
+      : importMappings;
+    const targetPath = await resolveImportTargetFilePath(importerFilePath, importPath, {
+      vfs,
+      importMappings: effectiveImportMappings,
+      fileExistsCache
+    });
+    return targetPath && isBundledLocalModulePath(targetPath) ? targetPath : null;
+  };
 }
 
 export async function localImportSpecifiers(
   ast: Program,
   importerFilePath: string,
-  vfs: Vfs,
-  importMappings: Readonly<Record<string, string>>,
-  baseUrl?: string,
+  resolveModule: LocalModuleResolver,
   includeTypeReferences = false
 ): Promise<LocalImportDependency[]> {
-  const imports: LocalImportDependency[] = [];
   const statements = includeTypeReferences ? [...ast.body, ...inlineTypeImports(ast)] : ast.body;
-  for (const statement of statements) {
-    if (!(statement instanceof ImportStatement)) continue;
-    const importStatement = statement as ImportStatement;
-    const targetPath = await resolveLocalModulePath(
-      importerFilePath,
-      importStatement.from.value,
-      vfs,
-      importMappings,
-      baseUrl
-    );
-    if (targetPath) imports.push({ statement: importStatement, targetPath });
-  }
-  return imports;
+  const imports = statements.filter((statement): statement is ImportStatement => statement instanceof ImportStatement);
+  const targets = await Promise.all(imports.map(async (statement) => ({
+    statement,
+    targetPath: await resolveModule(importerFilePath, statement.from.value)
+  })));
+  return targets.filter((target): target is LocalImportDependency => target.targetPath !== null);
 }
 
 export async function localReexportSpecifiers(
   ast: Program,
   importerFilePath: string,
-  vfs: Vfs,
-  importMappings: Readonly<Record<string, string>>,
-  baseUrl?: string
+  resolveModule: LocalModuleResolver
 ): Promise<Array<{ statement: ExportStatement; targetPath: string }>> {
   const reexports: Array<{ statement: ExportStatement; targetPath: string }> = [];
   for (const statement of ast.body) {
     if (!(statement instanceof ExportStatement) || !statement.from) continue;
-    const targetPath = await resolveLocalModulePath(importerFilePath, statement.from.value, vfs, importMappings, baseUrl);
+    const targetPath = await resolveModule(importerFilePath, statement.from.value);
     if (targetPath) reexports.push({ statement, targetPath });
   }
   return reexports;
@@ -101,24 +85,12 @@ export interface LocalDynamicImport {
 export async function localDynamicImportSpecifiers(
   ast: Program,
   importerFilePath: string,
-  vfs: Vfs,
-  importMappings: Readonly<Record<string, string>>,
-  baseUrl?: string
+  resolveModule: LocalModuleResolver
 ): Promise<LocalDynamicImport[]> {
-  const specifiers = new Set<string>();
-  walkAst(ast, (node) => {
-    if (!(node instanceof CallExpression) || !(node.callee instanceof Identifier)
-      || node.callee.name !== "import" || node.args.length !== 1) {
-      return;
-    }
-    const argument = node.args[0];
-    if (argument instanceof StringLiteral) {
-      specifiers.add(argument.value);
-    }
-  });
-  const targets = await Promise.all([...specifiers].map(async (specifier) => ({
+  const { dynamicSpecifiers } = moduleImportReferences(ast);
+  const targets = await Promise.all(dynamicSpecifiers.map(async (specifier) => ({
     specifier,
-    targetPath: await resolveLocalModulePath(importerFilePath, specifier, vfs, importMappings, baseUrl)
+    targetPath: await resolveModule(importerFilePath, specifier)
   })));
   return targets.filter((target): target is LocalDynamicImport => target.targetPath !== null);
 }

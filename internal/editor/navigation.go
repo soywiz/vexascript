@@ -200,7 +200,7 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 							documentation := ""
 							if owner != nil && owner.Program != nil {
 								first, _, _ := owner.Program.BoundaryTokens(property.Location())
-								documentation = readDocumentation(first.LeadingComments)
+								documentation = readDocumentation(first.Comments())
 							}
 							result = markdownHover(name.Name+": "+doc.Analysis.MemberHoverType(member), documentation, LSPRange(name))
 							return false
@@ -262,7 +262,7 @@ func (w Workspace) boundMemberHover(doc *Document, name *syntax.Identifier, bind
 		}
 		if declaration != nil {
 			first, _, _ := owner.Program.BoundaryTokens(declaration.Location())
-			return markdownHover(name.Name+": "+valueType, readDocumentation(first.LeadingComments), location)
+			return markdownHover(name.Name+": "+valueType, readDocumentation(first.Comments()), location)
 		}
 	}
 	return nil

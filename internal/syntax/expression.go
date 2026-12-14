@@ -395,6 +395,7 @@ func (p *parser) primary() Node {
 	case !p.typeScript && p.take("match"):
 		return p.match(start)
 	case p.is("import") && (p.tokenAfterIs("(") || p.tokenAfterIs(".")):
+		p.importExpression = true
 		return p.identifier()
 	}
 	token := p.peek()

@@ -71,7 +71,7 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			close := firstToken(node.Range.End.Offset - 1)
 			if len(node.Elements) > 0 && !arrayElementIsHole(node.Elements[len(node.Elements)-1]) &&
 				close > 0 && close < len(tokens) && tokens[close].Value.String() == "]" &&
-				tokens[close-1].Value.String() == "," && len(tokens[close-1].LeadingComments) == 0 {
+				tokens[close-1].Value.String() == "," && len(tokens[close-1].Comments()) == 0 {
 				layout.skipped[tokens[close-1].Range.Start.Offset] = true
 			}
 		case *syntax.ObjectBinding:
@@ -259,7 +259,7 @@ func markTrailingLambda(call *syntax.Call, tokens []lexer.Token, firstToken func
 		return
 	}
 	before, after := tokens[begin-1], tokens[end]
-	if len(before.LeadingComments) != 0 || len(after.LeadingComments) != 0 {
+	if len(before.Comments()) != 0 || len(after.Comments()) != 0 {
 		return
 	}
 	switch before.Value.String() {

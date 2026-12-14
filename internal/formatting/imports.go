@@ -15,7 +15,7 @@ func namedImport(decl *syntax.Import, source []uint16, tokens []lexer.Token, fir
 	last := first
 	for last+1 < len(tokens) && tokens[last+1].Range.Start.Offset < span.End.Offset {
 		last++
-		if len(tokens[last].LeadingComments) > 0 {
+		if len(tokens[last].Comments()) > 0 {
 			return "", first, false
 		}
 	}

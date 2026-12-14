@@ -81,7 +81,7 @@ func (d *Document) parameterAtDefinition(definition Location, argument *syntax.I
 		result = &callNavigation{
 			location:      Location{d.URI, LSPRange(name)},
 			label:         "parameter " + name.Name + ": " + typeName,
-			documentation: readDocumentation(first.LeadingComments),
+			documentation: readDocumentation(first.Comments()),
 			span:          LSPRange(argument),
 		}
 	}

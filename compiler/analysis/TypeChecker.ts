@@ -212,6 +212,10 @@ type ExtensionPropertyInfo = {
   typeParameterNames: string[];
 };
 
+function isSimpleTypeName(name: string): boolean {
+  return /^[A-Za-z_$][\w$]*$/.test(name) && name !== "this" && name !== "true" && name !== "false";
+}
+
 export class TypeChecker {
   private readonly issues: AnalysisIssue[] = [];
   private readonly identifierResolutions: IdentifierResolution[] = [];
@@ -261,12 +265,14 @@ export class TypeChecker {
   private readonly activeTypeParameterConstraintScopes: Array<Map<string, AnalysisType>> = [];
   private readonly activeContextualThisTypes: AnalysisType[] = [];
   private readonly namedTypeMembersCache: Map<string, Map<string, AnalysisType> | null> = new Map();
+  private readonly interfaceMemberQueries = new Map<string, Map<string, Map<string, AnalysisType> | null>>();
   private readonly resolvingNamedTypeMembers: Set<string> = new Set();
   private readonly setterOnlyMembersCache: Map<string, Set<string>> = new Map();
   private readonly pureWriteTargetNodes = new WeakSet<Node>();
   private readonly activeTypeAliasNames: Set<string> = new Set();
   private readonly visibleExternalTypeArgumentNames: Map<string, number> = new Map();
   private readonly looseTypeNameCache: Map<string, AnalysisType> = new Map();
+  private readonly typeParameterWordPatterns = new Map<string, RegExp>();
   private readonly resolvingLooseTypeQueries: Set<string> = new Set();
   private readonly generatorFunctionStack: boolean[] = [];
   private readonly syncFunctionStack: boolean[] = [];
@@ -474,7 +480,7 @@ export class TypeChecker {
   }
 
   private collectAnnotationStatements(statements: readonly Statement[]): void {
-    for (const statement of declarationIndexForStatements([...statements]).annotations) {
+    for (const statement of declarationIndexForStatements(statements).annotations) {
       this.annotationStatementsByName.set(statement.name.name, statement);
     }
   }
@@ -7522,9 +7528,10 @@ export class TypeChecker {
       return undefined;
     }
     const normalizedTypeName = typeName.trim();
-    const referencesLocalTypeParameter = [...localTypeParameterNames].some((name) =>
-      new RegExp(`\\b${this.escapeRegexText(name)}\\b`).test(normalizedTypeName)
-    );
+    if (BUILTIN_TYPE_NAMES.has(normalizedTypeName)) {
+      return builtinType(normalizedTypeName as BuiltinTypeName);
+    }
+    const referencesLocalTypeParameter = this.referencesTypeParameterWord(normalizedTypeName, localTypeParameterNames);
     const functionType = this.functionTypeFromAnnotationText(
       typeName,
       localTypeParameterNames,
@@ -7545,9 +7552,7 @@ export class TypeChecker {
     if (
       mappedBody &&
       parseMappedTypeMemberText(mappedBody) &&
-      [...localTypeParameterNames].some((name) =>
-        new RegExp(`\\b${this.escapeRegexText(name)}\\b`).test(normalizedTypeName)
-      )
+      referencesLocalTypeParameter
     ) {
       return namedType(normalizedTypeName);
     }
@@ -7626,9 +7631,7 @@ export class TypeChecker {
     }
     if (normalizedTypeName.startsWith("keyof ")) {
       const keyofTargetText = normalizedTypeName.slice("keyof ".length).trim();
-      if ([...localTypeParameterNames].some((name) =>
-        new RegExp(`\\b${this.escapeRegexText(name)}\\b`).test(keyofTargetText)
-      )) {
+      if (this.referencesTypeParameterWord(keyofTargetText, localTypeParameterNames)) {
         return namedType(normalizedTypeName);
       }
       const targetType = this.typeFromTypeNameLooseWithTypeParameters(
@@ -9555,6 +9558,16 @@ export class TypeChecker {
 
   private escapeRegexText(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  private referencesTypeParameterWord(text: string, names: ReadonlySet<string>): boolean {
+    for (const name of names) {
+      const cached = this.typeParameterWordPatterns.get(name);
+      const pattern = cached ?? new RegExp(`\\b${this.escapeRegexText(name)}\\b`);
+      if (!cached) this.typeParameterWordPatterns.set(name, pattern);
+      if (pattern.test(text)) return true;
+    }
+    return false;
   }
 
   private typeContainsUnknown(type: AnalysisType): boolean {
@@ -11902,6 +11915,124 @@ export class TypeChecker {
     captureResolution: boolean
   ): AnalysisType {
     const normalizedTypeName = stripEnclosingTypeParens(typeName);
+    if (BUILTIN_TYPE_NAMES.has(normalizedTypeName)) {
+      return builtinType(normalizedTypeName as BuiltinTypeName);
+    }
+    if (!isSimpleTypeName(normalizedTypeName)) {
+      const compound = this.resolveCompoundTypeName(normalizedTypeName, node, scope, captureResolution);
+      if (compound) return compound;
+    }
+
+    const parsed = parseTypeNameShape(normalizedTypeName);
+    let resolvedBase: AnalysisType;
+
+    const resolvedTypeArguments = parsed.typeArguments.map((typeArgument): AnalysisType =>
+      this.resolveTypeNameText(typeArgument, node, scope, false)
+    );
+
+    if (parsed.baseName.startsWith("import(")) {
+      let type = this.resolveInlineModuleType(parsed.baseName, resolvedTypeArguments);
+      if (type) {
+        for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
+        return type;
+      }
+    }
+    const specialResolved = this.resolveSpecialNamedType(parsed.baseName, resolvedTypeArguments);
+
+    if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
+      resolvedBase = builtinType(
+        parsed.baseName as BuiltinTypeName
+      );
+    } else if (specialResolved) {
+      resolvedBase = specialResolved;
+    } else if (this.isActiveTypeParameter(parsed.baseName)) {
+      resolvedBase = namedType(parsed.baseName);
+    } else {
+      const qualifiedImportedType = this.resolveQualifiedTypeName(
+        parsed.baseName,
+        resolvedTypeArguments,
+        node,
+        scope
+      );
+      if (qualifiedImportedType) {
+        let resolved: AnalysisType = qualifiedImportedType;
+        for (let i = 0; i < parsed.arrayDepth; i += 1) {
+          resolved = arrayType(resolved);
+        }
+        return resolved;
+      }
+
+      const symbol = this.resolve(parsed.baseName, scope, undefined);
+      const typeAlias = this.typeAliasForResolution(parsed.baseName, node);
+      const hasKnownNamedType = this.knownNamedTypeExists(parsed.baseName)
+        && this.isNameVisibleFromExternalDeclarations(parsed.baseName, node);
+      const reexportedAliasType = !typeAlias && resolvedTypeArguments.length === 0 &&
+        !this.nonExternalNamedTypeNames.has(parsed.baseName) && this.importedBindingNames.has(parsed.baseName)
+        ? this.importedSymbols.get(parsed.baseName)?.typeAlias
+        : undefined;
+      if ((symbol && (symbol.kind === "class" || symbol.kind === "variable")) || hasKnownNamedType || reexportedAliasType) {
+        if (captureResolution && node instanceof Identifier && !this.isExternalDeclaration(node)) {
+          if (symbol) {
+            this.identifierResolutions.push(new IdentifierResolution(node as Identifier, symbol));
+          }
+        }
+        const deferAliasResolution = resolvedTypeArguments.some((argument) =>
+          this.typeContainsActiveTypeParameterReference(argument)
+        );
+        if (!deferAliasResolution) {
+          this.validateNamedTypeArgumentConstraints(parsed.baseName, resolvedTypeArguments, node, scope);
+        }
+        if (typeAlias) {
+          const isImportedAlias = resolvedTypeArguments.length === 0
+            && this.isExternalDeclaration(typeAlias);
+          const importedAliasType = isImportedAlias
+            ? this.importedSymbols.get(parsed.baseName)?.typeAlias
+            : undefined;
+          const importedSymbolType = isImportedAlias
+            && !this.namespaceStatementsByName.has(typeAlias.name.name)
+            && !this.varStatementsByName.has(typeAlias.name.name)
+            && symbol?.type
+            && !isUnknownType(symbol.type)
+            && !(symbol.type instanceof NamedType && symbol.type.name === parsed.baseName)
+            ? symbol.type
+            : null;
+          // A project import has already resolved its exported alias in the
+          // declaring module. Reusing that type preserves imports referenced by
+          // the alias instead of reinterpreting its text in the consumer scope.
+          resolvedBase = importedAliasType
+            ?? importedSymbolType
+            ?? (deferAliasResolution
+              ? namedType(parsed.baseName, resolvedTypeArguments)
+              : this.resolveTypeAliasTarget(typeAlias, resolvedTypeArguments, scope));
+        } else {
+          resolvedBase = reexportedAliasType ?? namedType(
+            parsed.baseName, resolvedTypeArguments, this.scopedInterface(parsed.baseName, node)
+          );
+        }
+      } else {
+        const unknownTypeRange = this.rangeWithinNodeText(node, parsed.baseName);
+        this.issues.push({
+          message: `Unknown type '${normalizedTypeName}'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter`,
+          node,
+          ...(unknownTypeRange ? { range: unknownTypeRange } : {})
+        });
+        return UNKNOWN_TYPE;
+      }
+    }
+
+    let resolved: AnalysisType = resolvedBase;
+    for (let i = 0; i < parsed.arrayDepth; i += 1) {
+      resolved = arrayType(resolved);
+    }
+    return resolved;
+  }
+
+  private resolveCompoundTypeName(
+    normalizedTypeName: string,
+    node: Node,
+    scope: Scope,
+    captureResolution: boolean
+  ): AnalysisType | null {
     if (parseTypePredicateTarget(normalizedTypeName)) return builtinType("boolean");
     const optionalSuffix = splitOptionalTypeSuffix(normalizedTypeName);
     if (optionalSuffix.optional) {
@@ -12015,109 +12146,7 @@ export class TypeChecker {
     if (looksLikeFunctionTypeAnnotation(normalizedTypeName)) {
       return UNKNOWN_TYPE;
     }
-
-    const parsed = parseTypeNameShape(normalizedTypeName);
-    let resolvedBase: AnalysisType;
-
-    const resolvedTypeArguments = parsed.typeArguments.map((typeArgument): AnalysisType =>
-      this.resolveTypeNameText(typeArgument, node, scope, false)
-    );
-
-    if (parsed.baseName.startsWith("import(")) {
-      let type = this.resolveInlineModuleType(parsed.baseName, resolvedTypeArguments);
-      if (type) {
-        for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
-        return type;
-      }
-    }
-    const specialResolved = this.resolveSpecialNamedType(parsed.baseName, resolvedTypeArguments);
-
-    if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
-      resolvedBase = builtinType(
-        parsed.baseName as BuiltinTypeName
-      );
-    } else if (specialResolved) {
-      resolvedBase = specialResolved;
-    } else if (this.isActiveTypeParameter(parsed.baseName)) {
-      resolvedBase = namedType(parsed.baseName);
-    } else {
-      const qualifiedImportedType = this.resolveQualifiedTypeName(
-        parsed.baseName,
-        resolvedTypeArguments,
-        node,
-        scope
-      );
-      if (qualifiedImportedType) {
-        let resolved: AnalysisType = qualifiedImportedType;
-        for (let i = 0; i < parsed.arrayDepth; i += 1) {
-          resolved = arrayType(resolved);
-        }
-        return resolved;
-      }
-
-      const symbol = this.resolve(parsed.baseName, scope, undefined);
-      const typeAlias = this.typeAliasForResolution(parsed.baseName, node);
-      const hasKnownNamedType = this.knownNamedTypeExists(parsed.baseName)
-        && this.isNameVisibleFromExternalDeclarations(parsed.baseName, node);
-      const reexportedAliasType = !typeAlias && resolvedTypeArguments.length === 0 &&
-        !this.nonExternalNamedTypeNames.has(parsed.baseName) && this.importedBindingNames.has(parsed.baseName)
-        ? this.importedSymbols.get(parsed.baseName)?.typeAlias
-        : undefined;
-      if ((symbol && (symbol.kind === "class" || symbol.kind === "variable")) || hasKnownNamedType || reexportedAliasType) {
-        if (captureResolution && node instanceof Identifier && !this.isExternalDeclaration(node)) {
-          if (symbol) {
-            this.identifierResolutions.push(new IdentifierResolution(node as Identifier, symbol));
-          }
-        }
-        const deferAliasResolution = resolvedTypeArguments.some((argument) =>
-          this.typeContainsActiveTypeParameterReference(argument)
-        );
-        if (!deferAliasResolution) {
-          this.validateNamedTypeArgumentConstraints(parsed.baseName, resolvedTypeArguments, node, scope);
-        }
-        if (typeAlias) {
-          const isImportedAlias = resolvedTypeArguments.length === 0
-            && this.isExternalDeclaration(typeAlias);
-          const importedAliasType = isImportedAlias
-            ? this.importedSymbols.get(parsed.baseName)?.typeAlias
-            : undefined;
-          const importedSymbolType = isImportedAlias
-            && !this.namespaceStatementsByName.has(typeAlias.name.name)
-            && !this.varStatementsByName.has(typeAlias.name.name)
-            && symbol?.type
-            && !isUnknownType(symbol.type)
-            && !(symbol.type instanceof NamedType && symbol.type.name === parsed.baseName)
-            ? symbol.type
-            : null;
-          // A project import has already resolved its exported alias in the
-          // declaring module. Reusing that type preserves imports referenced by
-          // the alias instead of reinterpreting its text in the consumer scope.
-          resolvedBase = importedAliasType
-            ?? importedSymbolType
-            ?? (deferAliasResolution
-              ? namedType(parsed.baseName, resolvedTypeArguments)
-              : this.resolveTypeAliasTarget(typeAlias, resolvedTypeArguments, scope));
-        } else {
-          resolvedBase = reexportedAliasType ?? namedType(
-            parsed.baseName, resolvedTypeArguments, this.scopedInterface(parsed.baseName, node)
-          );
-        }
-      } else {
-        const unknownTypeRange = this.rangeWithinNodeText(node, parsed.baseName);
-        this.issues.push({
-          message: `Unknown type '${normalizedTypeName}'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter`,
-          node,
-          ...(unknownTypeRange ? { range: unknownTypeRange } : {})
-        });
-        return UNKNOWN_TYPE;
-      }
-    }
-
-    let resolved: AnalysisType = resolvedBase;
-    for (let i = 0; i < parsed.arrayDepth; i += 1) {
-      resolved = arrayType(resolved);
-    }
-    return resolved;
+    return null;
   }
 
   private rangeWithinNodeText(
@@ -16115,8 +16144,8 @@ export class TypeChecker {
       statement,
       namespacePrefix: ""
     }));
-    while (pending.length > 0) {
-      const { statement, namespacePrefix } = pending.shift()!;
+    for (let index = 0; index < pending.length; index += 1) {
+      const { statement, namespacePrefix } = pending[index]!;
       const exportStatement = statement instanceof ExportStatement ? statement as ExportStatement : null;
       const declaration = exportStatement?.declaration ?? statement;
       if (declaration instanceof NamespaceStatement) {
@@ -16337,7 +16366,7 @@ export class TypeChecker {
       return;
     }
 
-    const knownMembers = this.membersForType(resolvedObjectType);
+    const knownMembers = this.membersForType(resolvedObjectType, propertyName);
     if (!knownMembers) {
       return;
     }
@@ -16702,7 +16731,7 @@ export class TypeChecker {
       ) ?? fallbackExtensionType();
     }
     if (resolvedObjectType instanceof ArrayType) {
-      const arrayMembers = this.membersForArrayAlias(resolvedObjectType);
+      const arrayMembers = this.membersForArrayAlias(resolvedObjectType, memberName);
       if (!arrayMembers) {
         return fallbackExtensionType();
       }
@@ -16713,7 +16742,7 @@ export class TypeChecker {
       if (!boxedName) {
         return fallbackExtensionType();
       }
-      const boxedMembers = this.resolveNamedTypeMembers(namedType(boxedName));
+      const boxedMembers = this.resolveNamedTypeMembers(namedType(boxedName), memberName);
       return boxedMembers
         ? this.memberTypeFromProperties(boxedMembers, memberName) ?? fallbackExtensionType()
         : fallbackExtensionType();
@@ -16723,7 +16752,7 @@ export class TypeChecker {
       if (!boxedName) {
         return fallbackExtensionType();
       }
-      const boxedMembers = this.resolveNamedTypeMembers(namedType(boxedName));
+      const boxedMembers = this.resolveNamedTypeMembers(namedType(boxedName), memberName);
       return boxedMembers
         ? this.memberTypeFromProperties(boxedMembers, memberName) ?? fallbackExtensionType()
         : fallbackExtensionType();
@@ -16736,7 +16765,7 @@ export class TypeChecker {
       return namedType("Function");
     }
 
-    const classMembers = this.resolveNamedTypeMembers(resolvedObjectType);
+    const classMembers = this.resolveNamedTypeMembers(resolvedObjectType, memberName);
     if (!classMembers) {
       return fallbackExtensionType();
     }
@@ -17329,7 +17358,7 @@ export class TypeChecker {
     return memberMap.get(name);
   }
 
-  private membersForType(type: AnalysisType): Map<string, AnalysisType> | null {
+  private membersForType(type: AnalysisType, memberName?: string): Map<string, AnalysisType> | null {
     if (type instanceof UnionType) {
       const union = type as UnionType;
       const memberMaps: Map<string, AnalysisType>[] = [];
@@ -17377,26 +17406,26 @@ export class TypeChecker {
       return new Map((type as ObjectType).properties);
     }
     if (type instanceof ArrayType) {
-      return this.membersForArrayAlias(type);
+      return this.membersForArrayAlias(type, memberName);
     }
     if (type instanceof NamedType) {
-      return this.resolveNamedTypeMembers(type);
+      return this.resolveNamedTypeMembers(type, memberName);
     }
     if (type instanceof BuiltinType && type.name !== "any" && type.name !== "unknown") {
       const boxedName = boxedInterfaceNameForBuiltin(type.name);
       if (boxedName) {
-        return this.resolveNamedTypeMembers(namedType(boxedName)) ?? new Map();
+        return this.resolveNamedTypeMembers(namedType(boxedName), memberName) ?? new Map();
       }
       return new Map();
     }
     return null;
   }
 
-  private membersForArrayAlias(type: ArrayType): Map<string, AnalysisType> | null {
+  private membersForArrayAlias(type: ArrayType, memberName?: string): Map<string, AnalysisType> | null {
     if (!this.classStatementsByName.has("Array") && !this.interfaceStatementsByName.has("Array")) {
       return null;
     }
-    return this.resolveNamedTypeMembers(namedType("Array", [type.elementType]));
+    return this.resolveNamedTypeMembers(namedType("Array", [type.elementType]), memberName);
   }
 
   /** Returns the declared name of a statement, or null if it has none. */
@@ -17643,7 +17672,7 @@ export class TypeChecker {
     return type.interfaceDeclaration ? `${this.analysisTypeId(type.interfaceDeclaration)}:${label}` : label;
   }
 
-  private resolveNamedTypeMembers(type: NamedType): Map<string, AnalysisType> | null {
+  private resolveNamedTypeMembers(type: NamedType, memberName?: string): Map<string, AnalysisType> | null {
     const cacheKey = this.namedTypeResolutionKey(type);
     if (this.namedTypeMembersCache.has(cacheKey)) {
       return this.namedTypeMembersCache.get(cacheKey) ?? null;
@@ -17654,12 +17683,30 @@ export class TypeChecker {
 
     this.resolvingNamedTypeMembers.add(cacheKey);
     try {
+      if (memberName !== undefined && !this.classStatementsByName.has(type.name)
+        && (type.interfaceDeclaration !== undefined || this.interfaceStatementsByName.has(type.name))) {
+        return this.resolveInterfaceMember(type, cacheKey, memberName);
+      }
       const resolved = this.resolveNamedTypeMembersInternal(type, new Set<string>());
       this.namedTypeMembersCache.set(cacheKey, resolved);
       return resolved;
     } finally {
       this.resolvingNamedTypeMembers.delete(cacheKey);
     }
+  }
+
+  private resolveInterfaceMember(type: NamedType, typeKey: string, memberName: string): Map<string, AnalysisType> | null {
+    let queries = this.interfaceMemberQueries.get(typeKey);
+    if (!queries) {
+      queries = new Map<string, Map<string, AnalysisType> | null>();
+      this.interfaceMemberQueries.set(typeKey, queries);
+    }
+    const name = normalizePropertyName(memberName);
+    const cached = queries.get(name);
+    if (cached !== undefined) return cached;
+    const resolved = this.resolveNamedTypeMembersInternal(type, new Set<string>(), name);
+    queries.set(name, resolved);
+    return resolved;
   }
 
   private addResolvedMemberType(
@@ -17702,7 +17749,8 @@ export class TypeChecker {
     substitutions: Map<string, AnalysisType>,
     visited: Set<string>,
     preferExistingMembers: boolean,
-    contextualThisTypeName: string
+    contextualThisTypeName: string,
+    memberNameFilter?: string
   ): void {
     const namespaceSeparator = contextualThisTypeName.lastIndexOf(".");
     const namespaceName = namespaceSeparator > 0
@@ -17710,14 +17758,19 @@ export class TypeChecker {
       : "";
     const qualifyMemberType = (memberType: AnalysisType): AnalysisType =>
       namespaceName ? this.qualifyNamespaceType(memberType, namespaceName) : memberType;
+    const interfaceTypeParameters = [...substitutions.keys()];
     for (const interfaceMember of interfaceStatement.members) {
       if (interfaceMember instanceof InterfaceMethodMember && interfaceMember.computed) {
         continue;
       }
+      if (memberNameFilter !== undefined) {
+        const name = normalizePropertyName(interfaceMember.name.name);
+        if (name !== memberNameFilter && name !== "[string]" && name !== "[number]") continue;
+      }
       if (interfaceMember instanceof InterfacePropertyMember) {
         const rawMemberType = qualifyMemberType(this.typeFromAnnotationLooseWithTypeParameters(
           interfaceMember.typeAnnotation,
-          [...substitutions.keys()],
+          interfaceTypeParameters,
           contextualThisTypeName
         ) ?? UNKNOWN_TYPE);
         const memberType = interfaceMember.optional === true
@@ -17759,7 +17812,7 @@ export class TypeChecker {
       }
 
       const methodTypeParameterNames = typeParameterNameList(methodMember.typeParameters ?? []);
-      const availableTypeParameterNames: string[] = [...substitutions.keys(), ...methodTypeParameterNames];
+      const availableTypeParameterNames: string[] = [...interfaceTypeParameters, ...methodTypeParameterNames];
       const methodType = this.withTypeParametersResult<FunctionType>(availableTypeParameterNames, (): FunctionType => {
         const parameters: FunctionTypeParameter[] = [];
         for (const parameter of methodMember.parameters) {
@@ -17867,7 +17920,8 @@ export class TypeChecker {
 
   private resolveNamedTypeMembersInternal(
     type: NamedType,
-    visited: Set<string>
+    visited: Set<string>,
+    memberNameFilter?: string
   ): Map<string, AnalysisType> | null {
     const visitKey = this.namedTypeResolutionKey(type);
     if (visited.has(visitKey)) {
@@ -18122,7 +18176,7 @@ export class TypeChecker {
       return null;
     }
     const substitutions = this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
-    this.collectInterfaceMembersInto(members, interfaceStatement, substitutions, visited, false, typeToString(type));
+    this.collectInterfaceMembersInto(members, interfaceStatement, substitutions, visited, false, typeToString(type), memberNameFilter);
     return members;
   }
 
@@ -18800,6 +18854,9 @@ export class TypeChecker {
 
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
     const normalizedTypeName = stripEnclosingTypeParens(typeName);
+    if (BUILTIN_TYPE_NAMES.has(normalizedTypeName)) {
+      return builtinType(normalizedTypeName as BuiltinTypeName);
+    }
     if (this.activeTypeParameterScopes.length === 0 && this.activeTypeAliasNames.size === 0 &&
       !this.activeTypeAliasResolutionNodes.some((node) => this.externalDeclarationPath(node) !== undefined)) {
       const cached = this.looseTypeNameCache.get(normalizedTypeName);
@@ -18813,6 +18870,43 @@ export class TypeChecker {
 
   private computeTypeFromTypeNameLoose(typeName: string): AnalysisType {
     const normalizedTypeName = typeName.trim();
+    if (!isSimpleTypeName(normalizedTypeName)) {
+      const compound = this.computeCompoundTypeNameLoose(typeName, normalizedTypeName);
+      if (compound) return compound;
+    }
+
+    const parsed = parseTypeNameShape(normalizedTypeName);
+    if (parsed.baseName.startsWith("import(")) {
+      const arguments_ = parsed.typeArguments.map((argument) => this.typeFromTypeNameLoose(argument));
+      let type = this.resolveInlineModuleType(parsed.baseName, arguments_);
+      if (type) {
+        for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
+        return type;
+      }
+    }
+    let resolved: AnalysisType;
+    const specialResolved = this.resolveSpecialNamedTypeLoose(parsed.baseName, parsed.typeArguments);
+    if (specialResolved) {
+      resolved = specialResolved;
+    } else if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
+      resolved = builtinType(
+        parsed.baseName as BuiltinTypeName
+      );
+    } else {
+      const normalizedBaseName = this.normalizeLooseNamedTypeReference(parsed.baseName);
+      resolved = namedType(
+        normalizedBaseName,
+        parsed.typeArguments.map((typeArgument): AnalysisType => this.typeFromTypeNameLoose(typeArgument)),
+        this.scopedInterface(normalizedBaseName)
+      );
+    }
+    for (let i = 0; i < parsed.arrayDepth; i += 1) {
+      resolved = arrayType(resolved);
+    }
+    return this.expandTypeAliases(resolved);
+  }
+
+  private computeCompoundTypeNameLoose(typeName: string, normalizedTypeName: string): AnalysisType | null {
     const functionType = this.functionTypeFromAnnotationText(typeName);
     if (functionType) {
       return functionType;
@@ -18885,36 +18979,7 @@ export class TypeChecker {
     if (templateLiteralType) {
       return templateLiteralType;
     }
-
-    const parsed = parseTypeNameShape(normalizedTypeName);
-    if (parsed.baseName.startsWith("import(")) {
-      const arguments_ = parsed.typeArguments.map((argument) => this.typeFromTypeNameLoose(argument));
-      let type = this.resolveInlineModuleType(parsed.baseName, arguments_);
-      if (type) {
-        for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
-        return type;
-      }
-    }
-    let resolved: AnalysisType;
-    const specialResolved = this.resolveSpecialNamedTypeLoose(parsed.baseName, parsed.typeArguments);
-    if (specialResolved) {
-      resolved = specialResolved;
-    } else if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
-      resolved = builtinType(
-        parsed.baseName as BuiltinTypeName
-      );
-    } else {
-      const normalizedBaseName = this.normalizeLooseNamedTypeReference(parsed.baseName);
-      resolved = namedType(
-        normalizedBaseName,
-        parsed.typeArguments.map((typeArgument): AnalysisType => this.typeFromTypeNameLoose(typeArgument)),
-        this.scopedInterface(normalizedBaseName)
-      );
-    }
-    for (let i = 0; i < parsed.arrayDepth; i += 1) {
-      resolved = arrayType(resolved);
-    }
-    return this.expandTypeAliases(resolved);
+    return null;
   }
 
   private typeFromTypeQueryNameLoose(typeName: string): AnalysisType | null {

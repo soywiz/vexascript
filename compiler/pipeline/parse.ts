@@ -11,6 +11,11 @@ export interface ParseArtifacts {
   language: "vexascript" | "typescript";
 }
 
+export interface ParsedSource {
+  source: string;
+  artifacts: ParseArtifacts;
+}
+
 export function parseSource(source: string, options: ParserOptions = {}): ParseArtifacts {
   const language: ParseArtifacts["language"] = options.language === "typescript" ? "typescript" : "vexascript";
   try {

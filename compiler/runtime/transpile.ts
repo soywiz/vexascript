@@ -145,6 +145,8 @@ export interface TranspileOptions {
    * callers keep the current behavior, while internal hot paths can opt out.
    */
   emitSourceMap?: boolean;
+  /** Collect diagnostics without lowering or emitting the program. */
+  emitCode?: boolean;
   /**
    * Top-level declarations imported from other files (classes, interfaces,
    * enums, type aliases, extension methods/operators/properties and functions).
@@ -490,10 +492,12 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     };
   }
 
-  const emissionStartedAt = monotonicNow();
-  const target = options.target ?? "optimized";
   const expressionTypes = artifacts.analysis.getExpressionTypes();
   warnings.push(...integerLiteralDivisionWarnings(artifacts.ast, expressionTypes));
+  if (options.emitCode === false) return { code: "", warnings, errors, diagnostics };
+
+  const emissionStartedAt = monotonicNow();
+  const target = options.target ?? "optimized";
   const expressionTypeName = (expression: Expr): string | undefined => {
     const type = expressionTypes.get(expression);
     return type ? typeToString(type) : undefined;
@@ -549,15 +553,17 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     ? ensureTrailingSemicolonPreservingLines(emittedWithOffsets)
     : ensureTrailingSemicolon(emittedWithOffsets);
   const sourceLinesByGeneratedLine: number[] = [];
-  for (const segment of emittedSegments) {
-    const segmentSourceLines = sourceLinesForEmittedStatement(segment.statement, segment.emitted);
-    for (const sourceLine of segmentSourceLines) sourceLinesByGeneratedLine.push(sourceLine);
+  if (emitSourceMap) {
+    for (const segment of emittedSegments) {
+      const segmentSourceLines = sourceLinesForEmittedStatement(segment.statement, segment.emitted);
+      for (const sourceLine of segmentSourceLines) sourceLinesByGeneratedLine.push(sourceLine);
+    }
   }
   const jsxRuntimeBinding = automaticJsxRuntimeBinding(artifacts.ast, options);
   const code = [jsxRuntimeBinding, emittedCode]
     .filter((chunk) => chunk.trim().length > 0)
     .join("\n");
-  if (jsxRuntimeBinding) {
+  if (emitSourceMap && jsxRuntimeBinding) {
     sourceLinesByGeneratedLine.unshift(0);
   }
   const result: TranspileResult = {

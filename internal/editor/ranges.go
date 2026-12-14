@@ -23,8 +23,8 @@ func (d *Document) FoldingRanges() []FoldingRange {
 	tokens, _ := lexer.Tokenize(d.Source, d.lexerOptions())
 	comments := make(map[int][]lexer.Comment)
 	for _, token := range tokens {
-		if len(token.LeadingComments) > 0 {
-			comments[token.Range.Start.Offset] = token.LeadingComments
+		if leading := token.Comments(); len(leading) > 0 {
+			comments[token.Range.Start.Offset] = leading
 		}
 	}
 	appendRange := func(loc lexer.Range, kind string) {

@@ -1184,6 +1184,28 @@ describe("bundleModuleGraph", () => {
     );
   });
 
+  it("checks dynamic TypeScript dependencies and leaves their emission to the CommonJS bundler", async () => {
+    await ensureEcmaScriptRuntimeProgram();
+    await withTempProject(
+      {
+        "checked.ts": "export const value: MissingType = 42\n",
+        "runtime.ts": "export const value = 42\n",
+        "main.vx": 'import { value } from "./runtime.ts"\nexport const pending = import("./checked.ts")\nexport const result = value\n'
+      },
+      async (dir) => {
+        const checked = join(dir, "checked.ts");
+        const result = await bundleModuleGraphAsModules(join(dir, "main.vx"), "optimized", {
+          moduleFormat: "commonjs"
+        });
+
+        expect(result.diagnostics.some((issue) => issue.file === checked && issue.message.includes("MissingType"))).toBe(true);
+        expect(result.parsedTypeScriptSources.get(checked)?.artifacts.ast).toBeTruthy();
+        expect(result.moduleSources.has(checked)).toBe(false);
+        expect(result.moduleSources.get(join(dir, "runtime.ts"))).toContain("const value = 42;");
+      }
+    );
+  });
+
   it("resolves non-relative TypeScript source imports through baseUrl", async () => {
     await ensureEcmaScriptRuntimeProgram();
     await withTempProject(

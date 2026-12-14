@@ -533,6 +533,8 @@ export function isSameType(
   b: AnalysisType | null | undefined
 ): boolean {
   typeComparisonCalls += 1;
+  if (!a || !b || a.kind !== b.kind) return false;
+  if (a === b) return true;
   return isSameTypeInternal(a, b, new WeakMap<object, WeakSet<object>>());
 }
 
@@ -548,6 +550,19 @@ function isSameTypeInternal(
     return true;
   }
 
+  if (a.kind !== b.kind) {
+    return false;
+  }
+  if (a instanceof BuiltinType && b instanceof BuiltinType) {
+    return a.name === b.name;
+  }
+  if (a instanceof LiteralType && b instanceof LiteralType) {
+    return a.base === b.base && a.value === b.value;
+  }
+  if (a instanceof UnknownType && b instanceof UnknownType) {
+    return true;
+  }
+
   const seenTargets = seenPairs.get(a as object);
   if (seenTargets?.has(b as object)) {
     return true;
@@ -556,14 +571,6 @@ function isSameTypeInternal(
     seenTargets.add(b as object);
   } else {
     seenPairs.set(a as object, new WeakSet<object>([b as object]));
-  }
-
-  if (a.kind !== b.kind) {
-    return false;
-  }
-
-  if (a instanceof BuiltinType && b instanceof BuiltinType) {
-    return a.name === b.name;
   }
 
   if (a instanceof NamedType && b instanceof NamedType) {
@@ -583,10 +590,6 @@ function isSameTypeInternal(
     return true;
   }
 
-  if (a instanceof UnknownType && b instanceof UnknownType) {
-    return true;
-  }
-
   if (a instanceof ArrayType && b instanceof ArrayType) {
     return (a.isReadonly ?? false) === (b.isReadonly ?? false)
       && isSameTypeInternal(a.elementType, b.elementType, seenPairs);
@@ -599,17 +602,10 @@ function isSameTypeInternal(
   if (a instanceof ObjectType && b instanceof ObjectType) {
     const aObject = a as ObjectType;
     const bObject = b as ObjectType;
-    const aKeys = [...aObject.properties.keys()].sort();
-    const bKeys = [...bObject.properties.keys()].sort();
-    if (aKeys.length !== bKeys.length) {
+    if (aObject.properties.size !== bObject.properties.size) {
       return false;
     }
-    for (let i = 0; i < aKeys.length; i += 1) {
-      if (aKeys[i] !== bKeys[i]) {
-        return false;
-      }
-      const key = aKeys[i]!;
-      const aProperty = aObject.properties.get(key);
+    for (const [key, aProperty] of aObject.properties) {
       const bProperty = bObject.properties.get(key);
       if (!aProperty || !bProperty || !isSameTypeInternal(aProperty, bProperty, seenPairs)) {
         return false;
@@ -630,10 +626,6 @@ function isSameTypeInternal(
       return false;
     }
     return a.types.every((aType, index) => isSameTypeInternal(aType, b.types[index]!, seenPairs));
-  }
-
-  if (a instanceof LiteralType && b instanceof LiteralType) {
-    return a.base === b.base && a.value === b.value;
   }
 
   if (a instanceof TupleType && b instanceof TupleType) {
