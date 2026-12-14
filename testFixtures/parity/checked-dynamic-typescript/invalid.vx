@@ -1,0 +1,3 @@
+val first = await import("./first.ts")
+val invalid = await import("./invalid.ts")
+console.log(first.known, invalid.status)

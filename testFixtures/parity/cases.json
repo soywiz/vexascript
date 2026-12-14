@@ -1964,6 +1964,17 @@
     {"source": "dynamic-typescript-runtime/invalid.vx", "destination": "invalid.vx"},
     {"source": "dynamic-typescript-runtime/invalid.ts", "destination": "invalid.ts"}
   ]},
+  {"name": "checked-dynamic-typescript-modules", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "dynamic-typescript-runtime/bundle.expected", "execute": {"file": "checked.mjs", "expected": "checked-dynamic-typescript/run.expected"}, "setup": [
+    {"source": "checked-dynamic-typescript/main.vx", "destination": "main.vx"},
+    {"source": "checked-dynamic-typescript/first.ts", "destination": "first.ts"},
+    {"source": "checked-dynamic-typescript/second.ts", "destination": "second.ts"}
+  ]},
+  {"name": "checked-dynamic-typescript-modules-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "dynamic-typescript-runtime/invalid.expected", "setup": [
+    {"source": "checked-dynamic-typescript/invalid.vx", "destination": "invalid.vx"},
+    {"source": "checked-dynamic-typescript/first.ts", "destination": "first.ts"},
+    {"source": "checked-dynamic-typescript/second.ts", "destination": "second.ts"},
+    {"source": "dynamic-typescript-runtime/invalid.ts", "destination": "invalid.ts"}
+  ]},
   {"name": "typescript-constructor-lexical-default", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "typescript-constructor-lexical-default/bundle.expected", "files": {"checked.mjs": "typescript-constructor-lexical-default/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "typescript-constructor-lexical-default/run.expected"}, "setup": [
     {"source": "typescript-constructor-lexical-default/main.vx", "destination": "main.vx"},
     {"source": "typescript-constructor-lexical-default/config.ts", "destination": "config.ts"},

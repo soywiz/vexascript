@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode/utf16"
 
 	"github.com/soywiz/vexascript/internal/analysis"
@@ -420,7 +422,30 @@ type AnalysisOptions struct {
 	TranspileOnly bool
 }
 
+const maxParallelDiagnosticWorkers = 4
+
 func (g *Graph) Analyze(options AnalysisOptions) {
+	staged := false
+	if options.CheckTypes && runtime.GOMAXPROCS(0) > 1 {
+		rawModules := 0
+		for _, module := range g.CompiledModules() {
+			if module.EmitsRawTypeScript() {
+				rawModules++
+				if rawModules > 1 {
+					staged = true
+					break
+				}
+			}
+		}
+	}
+	g.analyze(options, staged)
+}
+
+func (g *Graph) analyze(options AnalysisOptions, staged bool) {
+	for _, module := range g.CompiledModules() {
+		module.Analysis = nil
+		module.ImportedExtensions = nil
+	}
 	var sources *declarationSources
 	if g.analysisSources == nil {
 		sources = newDeclarationSources()
@@ -440,10 +465,27 @@ func (g *Graph) Analyze(options AnalysisOptions) {
 			sources.programs[sources.identity(module.Path)] = module.Program
 		}
 	}
-	for _, module := range g.CompiledModules() {
+	type diagnosticJob struct {
+		module     *Module
+		options    analysis.Options
+		prepared   map[string]analysis.ImportedType
+		extensions map[string][]analysis.Extension
+	}
+	var jobs []diagnosticJob
+	modules := g.CompiledModules()
+	if staged {
+		sources.graphRanks = make(map[*syntax.Program]int, len(modules))
+		for index, module := range modules {
+			if module.Program != nil {
+				sources.graphRanks[module.Program] = index + 1
+			}
+		}
+	}
+	for _, module := range modules {
 		if module.Program == nil {
 			continue
 		}
+		sources.requestRank = sources.graphRanks[module.Program]
 		visibleGlobals := globals
 		moduleIdentity := sources.identity(module.Path)
 		if globalModules[moduleIdentity] {
@@ -492,17 +534,64 @@ func (g *Graph) Analyze(options AnalysisOptions) {
 			}
 		}
 		module.ImportedExtensions = extensions
-		result := analysis.Analyze(module.Program, analysis.Options{
+		analysisOptions := analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
 			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
 			SkipTypeChecks: !options.CheckTypes, DOMLibrary: options.CheckTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
 			ExportTypesOnly: options.TranspileOnly && module.EmitsRawTypeScript(),
-		})
-		sources.values[module.Program] = declarationValues{local: result.ExportTypes(module.Program), imported: imports}
+		}
+		signatureOptions := analysisOptions
+		if staged && module.EmitsRawTypeScript() {
+			// Make exported types available to importers in dependency order.
+			signatureOptions.ExportTypesOnly = true
+		}
+		result := analysis.Analyze(module.Program, signatureOptions)
+		exports := result.ExportTypes(module.Program)
+		if staged && module.EmitsRawTypeScript() {
+			jobs = append(jobs, diagnosticJob{module, analysisOptions, exports, result.ExportedExtensions})
+		}
+		sources.values[module.Program] = declarationValues{local: exports, imported: imports}
 		if module.EmitsRawTypeScript() {
 			result = result.BundleDiagnostics()
 		}
 		module.Analysis = result
+	}
+	if len(jobs) == 0 {
+		return
+	}
+	sources.diagnosticsMu = new(sync.Mutex)
+	sources.unsafeValueLookup = new(atomic.Bool)
+	work := make(chan diagnosticJob, len(jobs))
+	for _, job := range jobs {
+		work <- job
+	}
+	close(work)
+	var workers sync.WaitGroup
+	var needsSerial atomic.Bool
+	for worker := 0; worker < min(runtime.GOMAXPROCS(0), len(jobs), maxParallelDiagnosticWorkers); worker++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for job := range work {
+				result := analysis.Analyze(job.module.Program, job.options)
+				if !analysis.EquivalentBundleExports(job.prepared, result.ExportTypes(job.module.Program), job.extensions, result.ExportedExtensions) {
+					needsSerial.Store(true)
+				}
+				for _, issue := range result.Issues {
+					if !issue.Warning {
+						needsSerial.Store(true)
+						break
+					}
+				}
+				job.module.Analysis = result.BundleDiagnostics()
+			}
+		}()
+	}
+	workers.Wait()
+	if needsSerial.Load() || sources.unsafeValueLookup.Load() {
+		// Recheck with the original dependency order for precise diagnostics
+		// and value lookups that require an unfinished module's scope.
+		g.analyze(options, false)
 	}
 }
 

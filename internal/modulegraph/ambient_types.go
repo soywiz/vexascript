@@ -249,8 +249,10 @@ func (declarations *ambientDeclarations) recordGlobalScope(file string, program 
 }
 
 func (sources *declarationSources) ambientTypeImports(declarations ambientDeclarations) func(syntax.Node) map[string]analysis.TypeImport {
+	requestRank := sources.requestRank
 	byScope := make(map[*syntax.Program]map[string]analysis.TypeImport)
 	return func(node syntax.Node) map[string]analysis.TypeImport {
+		defer sources.lockDuringParallelChecking()()
 		program := declarations.scopes[node]
 		if program == nil {
 			return nil
@@ -261,7 +263,7 @@ func (sources *declarationSources) ambientTypeImports(declarations ambientDeclar
 		types := make(map[string]analysis.TypeImport)
 		for _, statement := range program.Body {
 			if imported, ok := statement.(*syntax.Import); ok {
-				sources.addAmbientImports(declarations.origins[node], declarations, imported, nil, types, false)
+				sources.addAmbientImportsAt(declarations.origins[node], declarations, imported, nil, types, false, requestRank)
 			}
 		}
 		byScope[program] = types
