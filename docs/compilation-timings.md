@@ -1,17 +1,17 @@
 # Compilation timings
 
-These first-build measurements are from the token and declaration reuse change on 14 December 2026 using Go 1.25.5 and Node 22.24.0. GitHub Actions publishes the same table in the **Compiler parity and self-hosting** job summary and the `self-host-timings` artifact on every push and pull request. The job reports any compilation errors and requires the checked compiler bundles to match byte for byte.
+These first-build measurements are from the local import resolution change on 14 December 2026 using Go 1.25.5 and Node 22.24.0. GitHub Actions publishes the same table in the **Compiler parity and self-hosting** job summary and the `self-host-timings` artifact on every push and pull request. The job reports any compilation errors and requires the checked compiler bundles to match byte for byte.
 
 ## Compilation times
 
 | Workload | VexaScript (TypeScript) | VexaScript (Go) | TypeScript 6 (TypeScript) | TypeScript 7 (Go) |
 | --- | ---: | ---: | ---: | ---: |
-| VexaScript compiler (transpile only) | 3.855 s | 0.912 s | 6.108 s | 0.726 s |
-| VexaScript compiler (with type checks) | 13.049 s | 1.353 s | 6.555 s | 1.047 s |
-| Collections example (transpile only) | 0.595 s | 0.130 s | — | — |
-| Collections example (with VexaScript checks) | 0.629 s | 0.149 s | — | — |
-| Hello World (transpile only) | 0.573 s | 0.131 s | — | — |
-| Hello World (with VexaScript checks) | 0.583 s | 0.138 s | — | — |
+| VexaScript compiler (transpile only) | 4.621 s | 1.022 s | 6.202 s | 0.919 s |
+| VexaScript compiler (with type checks) | 12.218 s | 1.266 s | 6.840 s | 1.051 s |
+| Collections example (transpile only) | 0.574 s | 0.127 s | — | — |
+| Collections example (with VexaScript checks) | 0.589 s | 0.141 s | — | — |
+| Hello World (transpile only) | 0.569 s | 0.133 s | — | — |
+| Hello World (with VexaScript checks) | 0.587 s | 0.142 s | — | — |
 
 VexaScript uses `--transpile-only` for unchecked builds and its own checker for checked builds. It emits a single JavaScript bundle.
 The official TypeScript compilers use `--noCheck` for unchecked builds and emit JavaScript per file. Both use the same compiler sources as the VexaScript checked build. The Collections and Hello World rows time VexaScript on `.vx` inputs.
@@ -25,9 +25,9 @@ Successful VexaScript benchmark bundles for the same entrypoint are compared byt
 
 Status: **passed** on linux x64 (6.18.64, AMD EPYC 9V74 80-Core Processor, Node v22.24.0).
 
-- **TypeScript bootstrap** — passed. Fixed point `ee3475bb3d5048ac781f5a7e2f56b075681d66deb554ba05a426df633fdcccce`. Ran sample.vx and verified Monaco syntax.
-- **Independent esbuild seed bootstrap** — passed. Fixed point `ee3475bb3d5048ac781f5a7e2f56b075681d66deb554ba05a426df633fdcccce`. Ran sample.vx and verified Monaco syntax.
-- **Native Go bootstrap** — passed. Fixed point `ee3475bb3d5048ac781f5a7e2f56b075681d66deb554ba05a426df633fdcccce`. Ran sample.vx and verified Monaco syntax.
+- **TypeScript bootstrap** — passed. Fixed point `83a4fde58a2e5d616585c456e109dd85eee0f47c30b0cde68926707c66aa5c72`. Ran sample.vx and verified Monaco syntax.
+- **Independent esbuild seed bootstrap** — passed. Fixed point `83a4fde58a2e5d616585c456e109dd85eee0f47c30b0cde68926707c66aa5c72`. Ran sample.vx and verified Monaco syntax.
+- **Native Go bootstrap** — passed. Fixed point `83a4fde58a2e5d616585c456e109dd85eee0f47c30b0cde68926707c66aa5c72`. Ran sample.vx and verified Monaco syntax.
 - **First Go compiler** — passed. Ran sample.vx and verified Monaco syntax.
 - **First compiler bundle comparison** — passed. Go and TypeScript produced byte-identical bundles.
 - **Checked compiler bundles** — passed. Both VexaScript checkers reported zero diagnostics, emitted byte-identical bundles, and passed the sample and Monaco syntax checks.
@@ -77,5 +77,9 @@ Three paired checked builds of the frozen compiler sources measured a reduction 
 ## Source tokens and declaration reuse
 
 Six paired native transpile-only builds reduced median peak RSS from 321.2 MiB to 227.0 MiB. Median time went from 1.100 s to 0.970 s. Three paired checked TypeScript builds measured 14.636 s before reusing declaration data and 14.154 s after. A second series measured 13.914 s before reusing alias expansions and 13.543 s after. Each series preserved bundle bytes. [Measurements and investigation](journal/2026-12-14-compiler-token-and-declaration-reuse.md)
+
+## Local import resolution
+
+Three paired checked builds of the frozen compiler sources measured a reduction from 14.078 s to 12.409 s (11.9%) for VexaScript TypeScript. Both compiler revisions produced identical bundles. Named imports resolved to project source use the declarations and types collected by the module graph. [Measurements and investigation](journal/2026-12-14-local-import-resolution.md)
 
 Build the native CLI and independent seed, then run `pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --typescript-6 <tsc6> --typescript-7 <tsc7> --report /tmp/vexa-timings.md` from the repository root to reproduce the first-build table. The workflow pins both official versions and supplies their executable paths.

@@ -108,13 +108,19 @@ export async function resolveNodeModuleImportsForRuntime(
   vfs: Vfs,
   ambientGlobalDeclarations: readonly Statement[] = [],
   cache?: NodeModuleImportResolutionCache,
-  workCounters?: NodeModuleImportResolutionWorkCounters
+  workCounters?: NodeModuleImportResolutionWorkCounters,
+  localSourceImports?: ReadonlySet<ImportStatement>
 ): Promise<ResolvedNodeModuleImports> {
+  // The graph resolves named imports from local source declarations and exports.
   const imports = [...ast.body, ...inlineTypeImports(ast)].filter((statement): statement is ImportStatement =>
     statement instanceof ImportStatement &&
     !statement.from.value.startsWith(".") &&
-    !statement.from.value.startsWith("/")
+    !statement.from.value.startsWith("/") &&
+    (!localSourceImports?.has(statement) || !!statement.defaultImport || !!statement.namespaceImport)
   );
+  if (imports.length === 0) {
+    return { externalDeclarations: [], externalDeclarationLocations: new Map(), importedSymbols: new Map() };
+  }
   if (!cache) {
     if (workCounters) workCounters.nodeModuleImportResolutionCount += 1;
     return resolveNodeModuleImportsForRuntimeUncached(
