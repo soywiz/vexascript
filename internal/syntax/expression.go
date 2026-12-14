@@ -64,7 +64,7 @@ func (p *parser) expression(minimum int) Node {
 	} else {
 		left = p.postfix(p.primary(), start)
 	}
-	for !p.startsMatchArm() && (p.peek().Kind == lexer.Symbol || p.peek().Kind == lexer.Identifier) {
+	for !p.startsMatchArm() && (p.tokens.KindAt(p.index) == lexer.Symbol || p.tokens.KindAt(p.index) == lexer.Identifier) {
 		operator := p.value()
 		if minimum <= 2 && operator == "?" {
 			p.advance()
@@ -124,7 +124,7 @@ type Chain struct {
 func (p *parser) chain(receiver Node) *Chain {
 	operations := make([]Node, 0)
 	for p.take("..") {
-		start := p.tokens[p.index-1].Range.Start
+		start := p.tokens.StartAt(p.index - 1)
 		property := p.identifier()
 		member := &Member{Base: p.location(MemberExpression, start), Object: receiver, Property: property}
 		operation := p.postfix(member, start)
@@ -173,7 +173,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 		case p.take("("):
 			args := p.callArguments()
 			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: args, TypeArguments: typeArguments, Optional: optional}
-		case !optional && (p.peek().Kind == lexer.String || p.peek().Kind == lexer.Character) &&
+		case !optional && (p.tokens.KindAt(p.index) == lexer.String || p.tokens.KindAt(p.index) == lexer.Character) &&
 			p.position().Line == left.Location().End.Line:
 			argument := p.primary()
 			left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{argument}}
@@ -304,7 +304,7 @@ func (p *parser) sequenceExpression() Node {
 func (p *parser) callArguments() []Node {
 	args := make([]Node, 0)
 	for !p.take(")") {
-		if p.peek().Kind == lexer.Identifier && p.tokenAfterIs(":") {
+		if p.tokens.KindAt(p.index) == lexer.Identifier && p.tokenAfterIs(":") {
 			start := p.position()
 			name := p.identifier()
 			p.expect(":")
@@ -488,8 +488,8 @@ func (p *parser) hasArrowParameters() (matches bool) {
 
 func (p *parser) afterParentheses(start int) int {
 	depth := 0
-	for i := start; i < len(p.tokens)-1; i++ {
-		token := p.tokens[i]
+	for i := start; i < p.tokens.Len()-1; i++ {
+		token := p.tokens.At(i)
 		if token.Kind != lexer.Symbol {
 			continue
 		}
@@ -523,7 +523,7 @@ func (p *parser) hasAsyncArrow() bool {
 }
 
 func (p *parser) isGoExpression() bool {
-	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 	return next.Kind == lexer.Identifier && next.Range.Start.Line == p.peek().Range.End.Line &&
 		!slices.Contains([]string{"in", "instanceof", "is", "as"}, next.Value.String())
 }

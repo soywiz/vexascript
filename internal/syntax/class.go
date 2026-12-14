@@ -161,8 +161,8 @@ type modifiers struct {
 
 func (p *parser) modifiers() modifiers {
 	var result modifiers
-	for p.peek().Kind == lexer.Identifier {
-		next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	for p.tokens.KindAt(p.index) == lexer.Identifier {
+		next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 		if next.Kind != lexer.Identifier && !p.tokenAfterIs("[") && !p.tokenAfterIs("*") {
 			return result
 		}
@@ -352,13 +352,13 @@ func (p *parser) classMembers(declared bool) []Node {
 	modifiers := p.modifiers()
 	kind := p.declarationKind()
 	unchecked := !p.typeScript && kind == "var" && p.take("!")
-	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
+	if next := p.tokens.At(min(p.index+1, p.tokens.Len()-1)); next.Kind == lexer.Identifier &&
 		(p.is("func") || p.is("fun") || p.is("fn") || p.is("function")) {
 		kind = p.advance().Value.String()
 	}
 	generator := p.take("*")
 	accessor := ""
-	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; (p.is("get") || p.is("set")) &&
+	if next := p.tokens.At(min(p.index+1, p.tokens.Len()-1)); (p.is("get") || p.is("set")) &&
 		(next.Kind == lexer.Identifier || next.Kind == lexer.Symbol && next.Value.String() == "[") {
 		accessor = p.advance().Value.String()
 	}
@@ -372,7 +372,8 @@ func (p *parser) classMembers(declared bool) []Node {
 		key = p.expression(1)
 		p.expect("]")
 		label := ""
-		for _, token := range p.tokens[from:p.index] {
+		for index := from; index < p.index; index++ {
+			token := p.tokens.At(index)
 			label += token.Value.String()
 		}
 		name = &Identifier{p.location(IdentifierKind, keyStart), label}

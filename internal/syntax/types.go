@@ -1,6 +1,7 @@
 package syntax
 
 import (
+	"iter"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -66,7 +67,7 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 		return "unique " + p.typeTextWithOptions(conditional, nullable)
 	case p.take("keyof"):
 		return "keyof " + p.typeTextWithOptions(conditional, nullable)
-	case p.is("infer") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier:
+	case p.is("infer") && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier:
 		p.advance()
 		text = "infer " + p.identifier().Name
 		if p.take("extends") {
@@ -104,10 +105,10 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 		text = "[" + strings.Join(entries, ", ") + "]"
 	case p.peek().Template != nil && len(p.peek().Template.ArgumentOffsets) > 0:
 		text = p.templateType(p.peek().Template)
-	case p.is("-") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Number:
+	case p.is("-") && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Number:
 		p.advance()
 		text = "-" + p.advance().Value.String()
-	case p.peek().Kind == lexer.String || p.peek().Kind == lexer.Number:
+	case p.tokens.KindAt(p.index) == lexer.String || p.tokens.KindAt(p.index) == lexer.Number:
 		token := p.advance()
 		text = token.Value.String()
 		if token.Kind == lexer.String {
@@ -124,9 +125,9 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 	case p.take("("):
 		after := p.afterParentheses(p.index - 1)
 		if after >= 0 {
-			arrow := p.tokens[after]
+			arrow := p.tokens.At(after)
 			if arrow.Kind == lexer.Symbol && (arrow.Value.String() == "=>" || arrow.Value.String() == "->") {
-				parameters := compactTypeText(p.tokens[p.index : after-1])
+				parameters := compactTypeText(p.tokens.All(p.index, after-1))
 				p.index = after + 1
 				return "(" + parameters + ") => " + p.returnTypeTextWithNullableSuffix(nullable)
 			}
@@ -222,7 +223,7 @@ func (p *parser) functionTypeParameters() string {
 	if after < 0 {
 		p.fail("Expected ')' to close function type annotation")
 	}
-	parameters := compactTypeText(p.tokens[p.index : after-1])
+	parameters := compactTypeText(p.tokens.All(p.index, after-1))
 	p.index = after
 	p.expect("=>")
 	return "(" + parameters + ")"
@@ -246,12 +247,12 @@ func (p *parser) typeQueryOperand() string {
 	return name
 }
 
-func compactTypeText(tokens []lexer.Token) string {
+func compactTypeText(tokens iter.Seq[lexer.Token]) string {
 	const identifier = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$"
 	const preceding = identifier + "0123456789>])"
 	var text strings.Builder
 	var last byte
-	for _, token := range tokens {
+	for token := range tokens {
 		value := token.Value.String()
 		if token.Kind == lexer.String {
 			quoted, _ := token.Value.MarshalJSON()
@@ -270,7 +271,7 @@ func compactTypeText(tokens []lexer.Token) string {
 }
 
 func (p *parser) compactTypeTextFrom(start int) string {
-	return compactTypeText(p.tokens[start:p.index]) + strings.Repeat(">", p.typeClosePrefix)
+	return compactTypeText(p.tokens.All(start, p.index)) + strings.Repeat(">", p.typeClosePrefix)
 }
 
 func (p *parser) typeArguments() []string {
@@ -343,10 +344,10 @@ func (p *parser) objectTypeMember() string {
 		}
 		p.expect("]")
 		name = "[" + name + "]"
-	} else if p.peek().Kind == lexer.String {
+	} else if p.tokens.KindAt(p.index) == lexer.String {
 		quoted, _ := p.advance().Value.MarshalJSON()
 		name = string(quoted)
-	} else if p.peek().Kind == lexer.Number {
+	} else if p.tokens.KindAt(p.index) == lexer.Number {
 		name = p.advance().Value.String()
 	} else {
 		name = p.identifier().Name
@@ -369,7 +370,7 @@ func (p *parser) objectTypeMember() string {
 		if after < 0 {
 			p.fail("Expected ')' to close the method signature")
 		}
-		name += compactTypeText(p.tokens[p.index:after])
+		name += compactTypeText(p.tokens.All(p.index, after))
 		p.index = after
 	}
 	p.expect(":")

@@ -1,6 +1,10 @@
 package syntax
 
-import "github.com/soywiz/vexascript/internal/lexer"
+import (
+	"slices"
+
+	"github.com/soywiz/vexascript/internal/lexer"
+)
 
 type TypeAlias struct {
 	Base
@@ -107,7 +111,7 @@ func (p *parser) interfaceMember() Node {
 	variableKind := p.declarationKind()
 	functionStart := p.position()
 	var functionKind string
-	if next := p.tokens[min(p.index+1, len(p.tokens)-1)]; next.Kind == lexer.Identifier &&
+	if next := p.tokens.At(min(p.index+1, p.tokens.Len()-1)); next.Kind == lexer.Identifier &&
 		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.typeScript && (p.is("get") || p.is("set"))) {
 		functionKind = p.advance().Value.String()
 	}
@@ -156,7 +160,7 @@ func (p *parser) propertyName() *Identifier {
 	switch token.Kind {
 	case lexer.String, lexer.Number:
 		p.advance()
-		return &Identifier{p.location(IdentifierKind, token.Range.Start), compactTypeText([]lexer.Token{token})}
+		return &Identifier{p.location(IdentifierKind, token.Range.Start), compactTypeText(slices.Values([]lexer.Token{token}))}
 	default:
 		return p.identifier()
 	}

@@ -63,7 +63,7 @@ func (p *parser) objectProperty() Node {
 	if computed {
 		key = p.expression(1)
 		p.expect("]")
-	} else if p.peek().Kind == lexer.String || p.peek().Kind == lexer.Number {
+	} else if p.tokens.KindAt(p.index) == lexer.String || p.tokens.KindAt(p.index) == lexer.Number {
 		key = p.primary()
 	} else {
 		key = p.identifier()
@@ -100,7 +100,7 @@ func (p *parser) objectProperty() Node {
 
 func (p *parser) objectMethodModifier() string {
 	if p.is("async") || p.is("sync") {
-		next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+		next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 		if next.Kind == lexer.Identifier || next.Kind == lexer.String || next.Kind == lexer.Number {
 			return p.value()
 		}

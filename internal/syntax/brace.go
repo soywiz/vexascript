@@ -26,11 +26,11 @@ func (p *parser) startsBraceObject() bool {
 	if p.is("}") || p.is("...") || p.is("[") || p.objectMethodModifier() != "" {
 		return true
 	}
-	kind := p.peek().Kind
+	kind := p.tokens.KindAt(p.index)
 	if kind != lexer.Identifier && kind != lexer.String && kind != lexer.Number {
 		return false
 	}
-	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 	if next.Kind == lexer.Symbol {
 		switch next.Value.String() {
 		case ":", ",", "(", "<", "}":

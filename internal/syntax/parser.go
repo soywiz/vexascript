@@ -20,7 +20,7 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 type parser struct {
-	tokens                 []lexer.Token
+	tokens                 *lexer.TokenBuffer
 	index                  int
 	typeClosePrefix        int
 	depth                  int
@@ -79,7 +79,7 @@ func ParseForEditor(source string, options lexer.Options) (*Program, error) {
 }
 
 func parse(source string, options lexer.Options, mode parseMode) (program *Program, err error) {
-	tokens, err := lexer.Tokenize(source, options)
+	tokens, err := lexer.TokenizeBuffer(source, options)
 	if err != nil {
 		return nil, err
 	}
@@ -101,14 +101,14 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 			}
 		}
 	}()
-	for p.peek().Kind != lexer.EndOfFile {
+	for p.tokens.KindAt(p.index) != lexer.EndOfFile {
 		body = append(body, p.listStatement())
 	}
 	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, RecoveredErrors: p.recovered, tokens: tokens, importExpression: p.importExpression}, nil
 }
 
 func (p *parser) peek() lexer.Token {
-	token := p.tokens[p.index]
+	token := p.tokens.At(p.index)
 	if p.typeClosePrefix != 0 {
 		token.Value = token.Value[p.typeClosePrefix:]
 		token.Range.Start = p.position()
@@ -118,11 +118,11 @@ func (p *parser) peek() lexer.Token {
 }
 
 func (p *parser) value() string {
-	return p.tokens[p.index].Value[p.typeClosePrefix:].String()
+	return p.tokens.TextAt(p.index)[p.typeClosePrefix:].String()
 }
 
 func (p *parser) position() lexer.Position {
-	start := p.tokens[p.index].Range.Start
+	start := p.tokens.StartAt(p.index)
 	start.Offset += p.typeClosePrefix
 	start.Column += p.typeClosePrefix
 	return start
@@ -138,11 +138,11 @@ func (p *parser) advance() lexer.Token {
 }
 
 func (p *parser) is(value string) bool {
-	token := &p.tokens[p.index]
-	if token.Kind != lexer.Identifier && token.Kind != lexer.Symbol {
+	kind := p.tokens.KindAt(p.index)
+	if kind != lexer.Identifier && kind != lexer.Symbol {
 		return false
 	}
-	units := token.Value[p.typeClosePrefix:]
+	units := p.tokens.TextAt(p.index)[p.typeClosePrefix:]
 	for index, unit := range units {
 		if unit >= 128 {
 			return units.String() == value
@@ -176,7 +176,7 @@ func (p *parser) previousEnd() lexer.Position {
 	if p.typeClosePrefix != 0 {
 		return p.position()
 	}
-	return p.tokens[p.index-1].Range.End
+	return p.tokens.EndAt(p.index - 1)
 }
 
 func (p *parser) location(kind Kind, start lexer.Position) Base {
@@ -208,7 +208,7 @@ func (p *parser) identifier() *Identifier {
 
 func (p *parser) memberIdentifier() *Identifier {
 	start := p.position()
-	if p.is("#") && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier {
+	if p.is("#") && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier {
 		p.advance()
 		name := p.identifier()
 		return &Identifier{p.location(IdentifierKind, start), "#" + name.Name}
@@ -221,7 +221,7 @@ func (p *parser) statement() Node {
 	defer func() { p.depth-- }()
 
 	start := p.position()
-	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 	switch {
 	case p.is("import"):
 		return p.importStatement()
@@ -260,7 +260,7 @@ func (p *parser) statement() Node {
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement(start, false)
 	case p.is("declare") && (p.tokenAfterIs("enum") || p.tokenAfterIs("const") &&
-		p.tokens[min(p.index+2, len(p.tokens)-1)].Value.String() == "enum"):
+		p.tokens.At(min(p.index+2, p.tokens.Len()-1)).Value.String() == "enum"):
 		p.advance()
 		return p.enumStatement(start, true)
 	case p.is("declare") && next.Kind == lexer.Identifier && p.canStartVariable(next.Value.String()):
@@ -342,7 +342,7 @@ func (p *parser) statement() Node {
 		return p.branchStatement(BreakStatement, start)
 	case p.take("continue"):
 		return p.branchStatement(ContinueStatement, start)
-	case p.peek().Kind == lexer.Identifier && p.tokenAfterIs(":"):
+	case p.tokens.KindAt(p.index) == lexer.Identifier && p.tokenAfterIs(":"):
 		label := p.identifier()
 		p.expect(":")
 		body := p.statement()
@@ -363,7 +363,7 @@ func (p *parser) statement() Node {
 }
 
 func (p *parser) startsVariable() bool {
-	return p.peek().Kind == lexer.Identifier && p.canStartVariable(p.value())
+	return p.tokens.KindAt(p.index) == lexer.Identifier && p.canStartVariable(p.value())
 }
 
 func (p *parser) canStartVariable(keyword string) bool {
@@ -372,7 +372,7 @@ func (p *parser) canStartVariable(keyword string) bool {
 
 func (p *parser) listStatement() Node {
 	statement := p.statement()
-	previous := p.tokens[p.index-1]
+	previous := p.tokens.At(p.index - 1)
 	base, _ := statement.(Base)
 	if base.Kind == EmptyStatement || previous.Kind != lexer.Symbol || previous.Value.String() != ";" {
 		p.take(";")
@@ -381,9 +381,9 @@ func (p *parser) listStatement() Node {
 }
 
 func (p *parser) startsClass(index int) bool {
-	token := p.tokens[min(index, len(p.tokens)-1)]
+	token := p.tokens.At(min(index, p.tokens.Len()-1))
 	if token.Kind == lexer.Identifier && token.Value.String() == "abstract" {
-		token = p.tokens[min(index+1, len(p.tokens)-1)]
+		token = p.tokens.At(min(index+1, p.tokens.Len()-1))
 	}
 	return token.Kind == lexer.Identifier && token.Value.String() == "class"
 }
@@ -474,7 +474,7 @@ func (p *parser) receiverTypeSuffix(name *Identifier) (*Identifier, []*Identifie
 }
 
 func (p *parser) endStatement() {
-	if p.take(";") || p.peek().Kind == lexer.EndOfFile || p.is("}") || p.is("else") ||
+	if p.take(";") || p.tokens.KindAt(p.index) == lexer.EndOfFile || p.is("}") || p.is("else") ||
 		p.doBodyDepth == p.depth && p.is("while") {
 		return
 	}
@@ -492,7 +492,7 @@ func (p *parser) block() *Block {
 func (p *parser) blockContents(start lexer.Position) *Block {
 	body := make([]Node, 0)
 	for !p.take("}") {
-		if p.peek().Kind == lexer.EndOfFile {
+		if p.tokens.KindAt(p.index) == lexer.EndOfFile {
 			p.fail("Expected '}'")
 		}
 		body = append(body, p.listStatement())

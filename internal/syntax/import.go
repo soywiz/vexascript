@@ -85,7 +85,7 @@ func (p *parser) importStatement() *Import {
 	start := p.position()
 	p.expect("import")
 	node := &Import{Specifiers: make([]*ImportBinding, 0)}
-	if p.peek().Kind == lexer.String {
+	if p.tokens.KindAt(p.index) == lexer.String {
 		node.SideEffectOnly = true
 	} else {
 		node.TypeOnly = p.is("type") && !p.tokenAfterIs("from")
@@ -110,7 +110,7 @@ func (p *parser) importStatement() *Import {
 }
 
 func (p *parser) moduleSpecifier() *Literal {
-	if p.peek().Kind != lexer.String {
+	if p.tokens.KindAt(p.index) != lexer.String {
 		p.fail("Expected module specifier")
 	}
 	token := p.advance()
@@ -118,7 +118,7 @@ func (p *parser) moduleSpecifier() *Literal {
 }
 
 func (p *parser) tokenAfterIs(value string) bool {
-	next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 	return (next.Kind == lexer.Identifier || next.Kind == lexer.Symbol) && next.Value.String() == value
 }
 
@@ -133,7 +133,7 @@ func (p *parser) importClause(node *Import) {
 		start := p.position()
 		typeOnly := false
 		if p.is("type") {
-			next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+			next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 			if next.Kind == lexer.Identifier && next.Value.String() != "as" {
 				typeOnly = p.take("type")
 			}

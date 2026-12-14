@@ -40,7 +40,7 @@ func TestCompilationDefersSourceTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if deferred.MayContainDynamicImports() || deferred.tokens != nil || deferred.lazyTokens == nil || len(deferred.lazyTokens.tokens) != 0 {
+	if deferred.MayContainDynamicImports() || deferred.tokens != nil || deferred.lazyTokens == nil || deferred.lazyTokens.tokens.Len() != 0 {
 		t.Fatal("compilation should preserve the import hint without keeping source tokens")
 	}
 	for index, name := range []string{"first declaration", "second declaration"} {
