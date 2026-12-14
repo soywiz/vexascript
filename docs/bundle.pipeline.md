@@ -18,6 +18,8 @@ With `--transpile-only`, dynamically reached TypeScript modules that emit direct
 
 After collecting exported types from a module emitted directly from TypeScript syntax, the graph keeps its diagnostics and exported extensions for later consumers.
 
+Checked bundles can run full semantic checks for these TypeScript modules in parallel after collecting exported types in dependency order. The graph rechecks in its original order when diagnostics or changed export information require it.
+
 ## Current Phase Ownership
 
 ### `compiler/runtime/moduleGraph.ts`

@@ -1,0 +1,3 @@
+val first = await import("./first.ts")
+val second = await import("./second.ts")
+console.log(first.known, second.constant)

@@ -34,8 +34,8 @@ type Options struct {
 	TrackScopes         bool
 	SourcePath          string
 	SkipTypeChecks      bool
-	// ExportTypesOnly keeps export inference and lowering warnings for modules
-	// whose JavaScript is emitted from syntax.
+	// ExportTypesOnly uses declared callable signatures where bodies cannot
+	// change exported types. A checked bundle still checks those bodies.
 	ExportTypesOnly bool
 }
 
@@ -196,7 +196,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		program:              program,
 		skipTypeChecks:       true,
-		exportTypesOnly:      options.SkipTypeChecks && options.ExportTypesOnly,
+		exportTypesOnly:      options.ExportTypesOnly,
 		domLibrary:           options.DOMLibrary,
 		Types:                make(map[syntax.Node]string),
 		typeMembers:          make(map[syntax.Node]typeMember),

@@ -1,9 +1,12 @@
 package modulegraph
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -12,17 +15,34 @@ import (
 )
 
 type declarationSources struct {
-	programs     map[string]*syntax.Program
-	values       map[*syntax.Program]declarationValues
-	openProgram  func(string) (*syntax.Program, bool)
-	navigation   bool
-	identities   map[string]string
-	entries      map[declarationKey]string
-	lookupTypes  map[*syntax.Program]map[string]analysis.TypeImport
-	siblings     map[*syntax.Program][]syntax.Node
-	paths        map[string]project.ImportPaths
-	ambient      map[string]ambientDeclarations
-	projectTypes map[string]ambientDeclarations
+	diagnosticsMu     *sync.Mutex
+	unsafeValueLookup *atomic.Bool
+	graphRanks        map[*syntax.Program]int
+	requestRank       int
+	programs          map[string]*syntax.Program
+	values            map[*syntax.Program]declarationValues
+	openProgram       func(string) (*syntax.Program, bool)
+	navigation        bool
+	identities        map[string]string
+	entries           map[declarationKey]string
+	lookupTypes       map[lookupTypeCacheKey]map[string]analysis.TypeImport
+	siblings          map[*syntax.Program][]syntax.Node
+	paths             map[string]project.ImportPaths
+	ambient           map[string]ambientDeclarations
+	projectTypes      map[string]ambientDeclarations
+}
+
+func (sources *declarationSources) lockDuringParallelChecking() func() {
+	if sources.diagnosticsMu == nil {
+		return func() {}
+	}
+	sources.diagnosticsMu.Lock()
+	return sources.diagnosticsMu.Unlock
+}
+
+type lookupTypeCacheKey struct {
+	program     *syntax.Program
+	requestRank int
 }
 
 type declarationValues struct {
@@ -44,7 +64,7 @@ func newDeclarationSources() *declarationSources {
 		values:       make(map[*syntax.Program]declarationValues),
 		identities:   make(map[string]string),
 		entries:      make(map[declarationKey]string),
-		lookupTypes:  make(map[*syntax.Program]map[string]analysis.TypeImport),
+		lookupTypes:  make(map[lookupTypeCacheKey]map[string]analysis.TypeImport),
 		siblings:     make(map[*syntax.Program][]syntax.Node),
 		paths:        make(map[string]project.ImportPaths),
 		ambient:      make(map[string]ambientDeclarations),
@@ -226,6 +246,10 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 }
 
 func (sources *declarationSources) addAmbientImports(path string, ambient ambientDeclarations, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport, vexa bool) bool {
+	return sources.addAmbientImportsAt(path, ambient, decl, values, types, vexa, sources.requestRank)
+}
+
+func (sources *declarationSources) addAmbientImportsAt(path string, ambient ambientDeclarations, decl *syntax.Import, values map[string]analysis.ImportedType, types map[string]analysis.TypeImport, vexa bool, requestRank int) bool {
 	specifier := decl.Path()
 	program := ambient.module(specifier)
 	if program == nil {
@@ -233,14 +257,14 @@ func (sources *declarationSources) addAmbientImports(path string, ambient ambien
 	}
 	for _, id := range []*syntax.Identifier{decl.NamespaceImport, decl.DefaultImport} {
 		if id != nil {
-			types[id.Name] = sources.ambientNamespaceTypeImport(path, specifier, ambient)
+			types[id.Name] = sources.ambientNamespaceTypeImport(path, specifier, ambient, requestRank)
 		}
 	}
 	for _, item := range decl.Specifiers {
 		name := item.BoundName().Name
 		found := ambient.namedExport(path, specifier, item.Imported.Name, make(map[declarationKey]bool))
 		if found.exists() {
-			sources.installTypeImport(types, name, found)
+			sources.installTypeImportAt(types, name, found, requestRank)
 		} else if vexa && !decl.TypeOnly && !item.TypeOnly {
 			values[name] = analysis.ImportedType{Type: "unknown"}
 		}
@@ -248,23 +272,33 @@ func (sources *declarationSources) addAmbientImports(path string, ambient ambien
 	return true
 }
 
-func (sources *declarationSources) ambientNamespaceTypeImport(path, specifier string, ambient ambientDeclarations) analysis.TypeImport {
+func (sources *declarationSources) ambientNamespaceTypeImport(path, specifier string, ambient ambientDeclarations, requestRank int) analysis.TypeImport {
 	return analysis.TypeImport{NamespaceProgram: ambient.module(specifier), Namespace: func(name string) analysis.TypeImport {
-		return sources.typeImport(ambient.namedExport(path, specifier, name, make(map[declarationKey]bool)))
+		defer sources.lockDuringParallelChecking()()
+		return sources.typeImportAt(ambient.namedExport(path, specifier, name, make(map[declarationKey]bool)), requestRank)
 	}}
 }
 
 func (sources *declarationSources) typeModules(path string) func(string) analysis.TypeImport {
+	return sources.typeModulesAt(path, sources.requestRank)
+}
+
+func (sources *declarationSources) typeModulesAt(path string, requestRank int) func(string) analysis.TypeImport {
 	return func(specifier string) analysis.TypeImport {
+		defer sources.lockDuringParallelChecking()()
 		if module := sources.projectAmbientTypes(path).module(specifier); module != nil && sources.importPaths(path).Mappings[specifier] == "" {
-			return sources.namespaceTypeImport(exportedDeclaration{path: path, program: module})
+			return sources.namespaceTypeImport(exportedDeclaration{path: path, program: module}, requestRank)
 		}
-		return sources.typeImport(exportedDeclaration{namespace: sources.declarationEntry(path, specifier)})
+		return sources.typeImportAt(exportedDeclaration{namespace: sources.declarationEntry(path, specifier)}, requestRank)
 	}
 }
 
 func (sources *declarationSources) installTypeImport(types map[string]analysis.TypeImport, name string, found exportedDeclaration) {
-	if declared := sources.typeImport(found); declared.Declaration != nil || declared.ValueDeclaration != nil || declared.Namespace != nil {
+	sources.installTypeImportAt(types, name, found, sources.requestRank)
+}
+
+func (sources *declarationSources) installTypeImportAt(types map[string]analysis.TypeImport, name string, found exportedDeclaration, requestRank int) {
+	if declared := sources.typeImportAt(found, requestRank); declared.Declaration != nil || declared.ValueDeclaration != nil || declared.Namespace != nil {
 		types[name] = declared
 	}
 }
@@ -282,23 +316,28 @@ func declarationImportEntry(path, specifier string, paths project.ImportPaths) (
 }
 
 func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
+	return sources.typeImportAt(found, sources.requestRank)
+}
+
+func (sources *declarationSources) typeImportAt(found exportedDeclaration, requestRank int) analysis.TypeImport {
 	if found.namespace != "" {
 		return analysis.TypeImport{
 			SourcePath: found.namespace, NamespaceProgram: sources.program(found.namespace),
 			PackageDependency: strings.Contains(filepath.ToSlash(found.namespace), "/node_modules/"),
 			Namespace: func(name string) analysis.TypeImport {
-				return sources.typeImport(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)))
+				defer sources.lockDuringParallelChecking()()
+				return sources.typeImportAt(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)), requestRank)
 			},
 		}
 	}
 	if found.node == nil && found.namespaceBody != nil {
 		if found.ambientModule != "" {
-			return sources.ambientNamespaceTypeImport(found.path, found.ambientModule, sources.projectAmbientTypes(found.path))
+			return sources.ambientNamespaceTypeImport(found.path, found.ambientModule, sources.projectAmbientTypes(found.path), requestRank)
 		}
-		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
+		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody}, requestRank)
 	}
 	if namespace, ok := found.node.(*syntax.Namespace); ok {
-		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}})
+		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}}, requestRank)
 	}
 	switch found.node.(type) {
 	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class, *syntax.Variable:
@@ -312,25 +351,27 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			SourcePath:        found.path,
 			SourceProgram:     sources.program(found.path),
 			LexicalProgram:    found.program,
-			LookupTypeModule:  sources.typeModules(found.path),
+			LookupTypeModule:  sources.typeModulesAt(found.path, requestRank),
 			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,
 			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
 			Lookup: func(name string) analysis.TypeImport {
-				cache := sources.lookupTypes[found.program]
+				defer sources.lockDuringParallelChecking()()
+				key := lookupTypeCacheKey{found.program, requestRank}
+				cache := sources.lookupTypes[key]
 				if cache == nil {
 					cache = make(map[string]analysis.TypeImport)
-					sources.lookupTypes[found.program] = cache
+					sources.lookupTypes[key] = cache
 				}
 				if imported, known := cache[name]; known {
 					return imported
 				}
-				imported := sources.typeImport(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)))
+				imported := sources.typeImportAt(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)), requestRank)
 				cache[name] = imported
 				return imported
 			},
 			LookupValueType: func(name string) analysis.ImportedType {
-				return sources.valueTypes(found.path, found.program).lookup(name)
+				return sources.valueTypesAt(found.path, found.program, requestRank).lookup(name)
 			},
 		}
 		if value, ok := found.node.(*syntax.Variable); ok {
@@ -354,7 +395,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			}
 		}
 		if found.namespaceBody != nil {
-			namespace := sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody})
+			namespace := sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: found.namespaceBody}, requestRank)
 			result.Namespace, result.NamespaceProgram = namespace.Namespace, namespace.NamespaceProgram
 		}
 		return result
@@ -362,9 +403,10 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 	return analysis.TypeImport{}
 }
 
-func (sources *declarationSources) namespaceTypeImport(namespace exportedDeclaration) analysis.TypeImport {
+func (sources *declarationSources) namespaceTypeImport(namespace exportedDeclaration, requestRank int) analysis.TypeImport {
 	return analysis.TypeImport{NamespaceProgram: namespace.program, Namespace: func(name string) analysis.TypeImport {
-		return sources.typeImport(nestedDeclaration(namespace, name))
+		defer sources.lockDuringParallelChecking()()
+		return sources.typeImportAt(nestedDeclaration(namespace, name), requestRank)
 	}}
 }
 
@@ -427,6 +469,35 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 }
 
 func (sources *declarationSources) valueTypes(path string, program *syntax.Program) declarationValues {
+	return sources.valueTypesAt(path, program, sources.requestRank)
+}
+
+func (sources *declarationSources) valueTypesAt(path string, program *syntax.Program, requestRank int) declarationValues {
+	if rank := sources.graphRanks[program]; sources.unsafeValueLookup != nil && rank != 0 && rank >= requestRank {
+		sources.unsafeValueLookup.Store(true)
+	}
+	if sources.diagnosticsMu != nil {
+		// Workers can read the planned exports. Any on-demand analysis writes
+		// into its own resolver caches.
+		if values, known := sources.values[program]; known {
+			return values
+		}
+		sources.diagnosticsMu.Lock()
+		temporary := *sources
+		temporary.requestRank = requestRank
+		temporary.diagnosticsMu = nil
+		temporary.values = maps.Clone(sources.values)
+		temporary.programs = maps.Clone(sources.programs)
+		temporary.identities = maps.Clone(sources.identities)
+		temporary.entries = maps.Clone(sources.entries)
+		temporary.paths = maps.Clone(sources.paths)
+		temporary.siblings = maps.Clone(sources.siblings)
+		temporary.ambient = maps.Clone(sources.ambient)
+		temporary.projectTypes = maps.Clone(sources.projectTypes)
+		temporary.lookupTypes = make(map[lookupTypeCacheKey]map[string]analysis.TypeImport)
+		sources.diagnosticsMu.Unlock()
+		return temporary.valueTypesAt(path, program, requestRank)
+	}
 	if values, known := sources.values[program]; known {
 		return values
 	}
