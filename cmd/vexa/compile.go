@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/soywiz/vexascript/internal/analysis"
@@ -265,6 +267,60 @@ type graphTimings struct {
 	parse, analysis time.Duration
 }
 
+type moduleParseResult struct {
+	file        *compiled
+	diagnostics string
+	err         error
+}
+
+// The graph consumes modules in dependency order. Only lexing and parsing are
+// speculative, and diagnostics are published when the graph reads the result.
+type moduleParser struct {
+	pending map[string]<-chan moduleParseResult
+	slots   chan struct{}
+	workers sync.WaitGroup
+}
+
+func newModuleParser() *moduleParser {
+	return &moduleParser{
+		pending: make(map[string]<-chan moduleParseResult),
+		slots:   make(chan struct{}, runtime.GOMAXPROCS(0)-1),
+	}
+}
+
+func (p *moduleParser) prefetch(filename string) {
+	if p.pending[filename] != nil {
+		return
+	}
+	select {
+	case p.slots <- struct{}{}:
+	default:
+		return
+	}
+	result := make(chan moduleParseResult, 1)
+	p.pending[filename] = result
+	p.workers.Add(1)
+	go func() {
+		defer p.workers.Done()
+		defer func() { <-p.slots }()
+		var diagnostics bytes.Buffer
+		file, err := parseFile(filename, &diagnostics, "")
+		result <- moduleParseResult{file, diagnostics.String(), err}
+	}()
+}
+
+func (p *moduleParser) read(filename string, stderr io.Writer) (*compiled, error) {
+	if pending := p.pending[filename]; pending != nil {
+		parsed := <-pending
+		delete(p.pending, filename)
+		if parsed.diagnostics != "" {
+			_, _ = io.WriteString(stderr, parsed.diagnostics)
+		}
+		return parsed.file, parsed.err
+	}
+	return parseFile(filename, stderr, "")
+}
+
 func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
 	return compileGraphWithOptions(input, check, modulegraph.Options{}, stderr, nil)
 }
@@ -277,8 +333,10 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		diagnostics = &parseDiagnostics
 	}
 	sources := make(map[string]*compiled)
+	parser := newModuleParser()
+	options.Prefetch = parser.prefetch
 	graph, err := modulegraph.Load(input, options, func(filename string) (*syntax.Program, error) {
-		file, err := parseFile(filename, diagnostics, "")
+		file, err := parser.read(filename, diagnostics)
 		if err != nil {
 			return nil, err
 		}
@@ -292,6 +350,7 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		sources[filename] = file
 		return file.program, nil
 	})
+	parser.workers.Wait()
 	if err == nil {
 		start := time.Now()
 		graph.Analyze(check && externalCheck == nil)

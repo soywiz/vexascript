@@ -15,6 +15,7 @@ import type {
   Scope
 } from "./model";
 import { TypeChecker } from "./TypeChecker";
+import type { ExternalDeclarationIndex } from "./declarationIndex";
 import { DefiniteAssignmentChecker } from "./DefiniteAssignmentChecker";
 import { type AnalysisType, typeToString, FunctionType, isUnknownType } from "./types";
 import { normalizeImportedSymbolSources, type ImportedSymbolResolution } from "compiler/importedSymbols";
@@ -70,6 +71,7 @@ export interface AnalysisOptions {
   /** Source locations for imported declarations, used to keep dependency-only
    * helper names from shadowing project declarations with the same name. */
   externalDeclarationLocations?: ReadonlyMap<Statement, { filePath: string }>;
+  externalDeclarationIndex?: ExternalDeclarationIndex;
   /**
    * Ambient library declarations requested by project configuration, such as
    * DOM globals from `compilerOptions.lib`. Unlike module imports, these
@@ -206,7 +208,8 @@ export class Analysis {
       options.language ?? "vexascript",
       options.externalDeclarationLocations ?? new Map(),
       validateTypes,
-      importedSymbols
+      importedSymbols,
+      options.externalDeclarationIndex
     ).check();
     options.profile?.({
       phase: validateTypes ? "type-checking" : "type-inference",

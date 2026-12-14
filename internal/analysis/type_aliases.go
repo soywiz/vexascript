@@ -9,10 +9,12 @@ import (
 
 // TypeImport describes an imported declaration and its original lexical context.
 type TypeImport struct {
-	Declaration       syntax.Node
-	ValueDeclaration  *syntax.Variable
-	SourcePath        string
-	SourceProgram     *syntax.Program
+	Declaration      syntax.Node
+	ValueDeclaration *syntax.Variable
+	SourcePath       string
+	SourceProgram    *syntax.Program
+	// LexicalProgram identifies the scope shared by Siblings and the lookup callbacks.
+	LexicalProgram    *syntax.Program
 	AmbientSignatures []*syntax.Function
 	Siblings          []syntax.Node
 	PackageDependency bool
@@ -98,7 +100,16 @@ func declarationModule(path string) bool {
 	return strings.HasSuffix(path, ".d.ts") || strings.HasSuffix(path, ".d.mts") || strings.HasSuffix(path, ".d.cts")
 }
 
+type importedScopeKey struct {
+	program *syntax.Program
+	path    string
+}
+
 func (s *scope) importScope(item TypeImport) *scope {
+	key := importedScopeKey{item.LexicalProgram, item.SourcePath}
+	if origin := s.importedScopes[key]; origin != nil {
+		return origin
+	}
 	origin := s.parent.child()
 	origin.sourcePath = item.SourcePath
 	origin.sourceProgram = item.SourceProgram
@@ -117,6 +128,12 @@ func (s *scope) importScope(item TypeImport) *scope {
 		case *syntax.Interface:
 			origin.setAlias(node.Name.Name, interfaceAlias(node, origin))
 		}
+	}
+	if item.LexicalProgram != nil {
+		if s.importedScopes == nil {
+			s.importedScopes = make(map[importedScopeKey]*scope)
+		}
+		s.importedScopes[key] = origin
 	}
 	return origin
 }

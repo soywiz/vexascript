@@ -1,8 +1,9 @@
 import { describe, expect, it } from "../test/expect";
+import { BlockStatement, Identifier, InterfaceStatement, NamespaceStatement } from "../ast/ast";
 import { bindingIdentifiers } from "../ast/bindingPatterns";
 import { parseSource } from "../pipeline/parse";
 import dedent from "compiler/utils/dedent";
-import { declarationIndexForStatements } from "./declarationIndex";
+import { declarationIndexForStatements, ExternalDeclarationIndex } from "./declarationIndex";
 
 describe("declarationIndex", () => {
   it("indexes top-level declarations in one pass and caches by statement array", () => {
@@ -32,5 +33,23 @@ describe("declarationIndex", () => {
     expect(first.enums.map((statement) => statement.name.name)).toEqual(["Direction"]);
     expect(first.vars.flatMap((statement) => [...bindingIdentifiers(statement.name)].map((identifier) => identifier.name))).toEqual(["answer"]);
     expect(first.nestedNamespaceDeclarations).toHaveLength(0);
+  });
+});
+
+describe("ExternalDeclarationIndex", () => {
+  it("keeps each checker's visibility and file precedence for shared nodes", () => {
+    const member = new InterfaceStatement(new Identifier("Inner"), []);
+    const original = new NamespaceStatement("namespace", new BlockStatement([member]));
+    const alias = new NamespaceStatement("namespace", new BlockStatement([member]));
+    const index = new ExternalDeclarationIndex();
+    index.add(original);
+    index.add(alias);
+
+    expect(index.contains(member.name, new Set([original]))).toBe(true);
+    expect(index.contains(member.name, new Set([alias]))).toBe(true);
+    expect(index.contains(original, new Set([alias]))).toBe(false);
+    expect(index.filePath(member.name, new Map([[original, "original.d.ts"]]))).toBe("original.d.ts");
+    expect(index.filePath(member.name, new Map([[alias, "alias.d.ts"], [original, "original.d.ts"]]))).toBe("original.d.ts");
+    expect(index.filePath(member.name, new Map([[original, "original.d.ts"], [alias, "alias.d.ts"]]))).toBe("alias.d.ts");
   });
 });

@@ -57,6 +57,8 @@ type ReadModule func(string) (*syntax.Program, error)
 
 type Options struct {
 	NodeExternals bool
+	// Prefetch can prepare a source module before ReadModule consumes it.
+	Prefetch func(string)
 }
 
 func Load(entry string, options Options, read ReadModule) (*Graph, error) {
@@ -74,6 +76,14 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			programs[path] = program
 		}
 		return program, err
+	}
+	var prefetch func(string)
+	if options.Prefetch != nil {
+		prefetch = func(path string) {
+			if programs[path] == nil {
+				options.Prefetch(path)
+			}
+		}
 	}
 	globalOptions := project.ResolveGlobalSymbols(root)
 	graph.AssumeGlobals = globalOptions.Assume
@@ -97,11 +107,11 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			module := &Module{Path: path, Program: program, Static: true}
 			graph.GlobalModules = append(graph.GlobalModules, module)
 			if !graph.AssumeGlobals && path != entry {
-				globalByPath[moduleIdentity(path)] = module
+				globalByPath[globalPrograms.identity(path)] = module
 			}
 		}
 	}
-	staticModules, err := prepareStaticModules(entry, paths, readProgram)
+	staticModules, err := prepareStaticModules(entry, paths, globalPrograms.identity, readProgram, prefetch)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +125,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 
 	var visit func(path, id string) (*Module, error)
 	visit = func(path, id string) (*Module, error) {
-		key := moduleIdentity(path)
+		key := globalPrograms.identity(path)
 		if module := modules[key]; module != nil {
 			return module, nil
 		}
@@ -149,12 +159,20 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 		}
 		modules[key] = module
 		seenSpecifiers := make(map[string]bool)
-		for _, reference := range module.imports(jsxRuntime) {
-			statement, specifier := reference.statement, reference.specifier
-			dependencyPath, err := resolve(path, specifier, paths, options.NodeExternals)
-			if err != nil {
-				return nil, err
+		imports := module.imports(jsxRuntime)
+		for index := range imports {
+			reference := &imports[index]
+			reference.path, reference.err = resolve(path, reference.specifier, paths, options.NodeExternals)
+			if prefetch != nil && reference.err == nil && !isAsset(reference.specifier, reference.path) && parsesSourceModule(reference.path) {
+				prefetch(reference.path)
 			}
+		}
+		for _, reference := range imports {
+			statement, specifier, dependencyPath := reference.statement, reference.specifier, reference.path
+			if reference.err != nil {
+				return nil, reference.err
+			}
+			var err error
 			if dependencyPath != "" && isAsset(specifier, dependencyPath) && statement != nil && module.Static {
 				if statement.DefaultImport == nil || len(statement.Specifiers) > 0 || statement.NamespaceImport != nil {
 					return nil, fmt.Errorf("Asset module %q requires a default import", specifier)
@@ -230,16 +248,11 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 
 // Only source files reachable along static imports inline assets before bundling.
 // The module loader needs a separate factory for an asset reached through a lazy import.
-func prepareStaticModules(entry string, paths project.ImportPaths, read ReadModule) (map[string]bool, error) {
+func prepareStaticModules(entry string, paths project.ImportPaths, identity func(string) string, read ReadModule, prefetch func(string)) (map[string]bool, error) {
 	prepared := make(map[string]bool)
 	var prepare func(string) error
 	prepare = func(path string) error {
-		switch strings.ToLower(filepath.Ext(path)) {
-		case ".vx", ".ts", ".tsx":
-		default:
-			return nil
-		}
-		key := moduleIdentity(path)
+		key := identity(path)
 		if prepared[key] {
 			return nil
 		}
@@ -248,44 +261,40 @@ func prepareStaticModules(entry string, paths project.ImportPaths, read ReadModu
 			return err
 		}
 		prepared[key] = true
+		var dependencies []string
 		for _, node := range program.Body {
 			statement, ok := node.(*syntax.Import)
-			if !ok || !statement.Runtime() {
+			if !ok || !statement.Runtime() || strings.HasSuffix(statement.Path(), "?text") {
 				continue
 			}
-			specifier := statement.Path()
-			source, text := strings.CutSuffix(specifier, "?text")
-			if text {
-				continue
-			}
-			if dependency := mappedModulePath(specifier, paths); dependency != "" {
-				if err := prepare(dependency); err != nil {
-					return err
-				}
-				continue
-			}
-			if IsNodeBuiltin(specifier) {
-				continue
-			}
-			target := filepath.FromSlash(source)
-			if !filepath.IsAbs(target) {
-				if strings.HasPrefix(source, "./") || strings.HasPrefix(source, "../") {
-					target = filepath.Join(filepath.Dir(path), target)
-				} else if paths.BaseURL != "" && paths.Mappings[source] == "" {
-					target = filepath.Join(paths.BaseURL, target)
-				} else {
-					continue
+			dependency, err := resolve(path, statement.Path(), paths, true)
+			if err == nil && parsesSourceModule(dependency) {
+				dependencies = append(dependencies, dependency)
+				if prefetch != nil {
+					prefetch(dependency)
 				}
 			}
-			if dependency := asModulePath(target); dependency != "" {
-				if err := prepare(dependency); err != nil {
-					return err
-				}
+		}
+		for _, dependency := range dependencies {
+			if err := prepare(dependency); err != nil {
+				return err
 			}
 		}
 		return nil
 	}
+	if !parsesSourceModule(entry) {
+		return prepared, nil
+	}
 	return prepared, prepare(entry)
+}
+
+func parsesSourceModule(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".vx", ".ts", ".tsx":
+		return true
+	default:
+		return false
+	}
 }
 
 func moduleIdentity(path string) string {
@@ -298,6 +307,8 @@ func moduleIdentity(path string) string {
 type moduleImport struct {
 	statement *syntax.Import
 	specifier string
+	path      string
+	err       error
 }
 
 func (m *Module) imports(jsxRuntime string) []moduleImport {
@@ -311,7 +322,7 @@ func (m *Module) imports(jsxRuntime string) []moduleImport {
 			switch statement := node.(type) {
 			case *syntax.Import:
 				if statement.Runtime() {
-					imports = append(imports, moduleImport{statement, statement.Path()})
+					imports = append(imports, moduleImport{statement: statement, specifier: statement.Path()})
 				}
 			case *syntax.Export:
 				if statement.From != nil && !statement.TypeOnly {

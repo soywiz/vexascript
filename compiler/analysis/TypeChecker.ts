@@ -87,7 +87,7 @@ import {
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
-import { declarationIndexForStatements } from "./declarationIndex";
+import { declarationIndexForStatements, ExternalDeclarationIndex } from "./declarationIndex";
 import { childNodes, walkAst } from "compiler/ast/traversal";
 import { boxedInterfaceNameForBuiltin, expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
 import { primitiveMatcherKind } from "./matcherPatterns";
@@ -212,19 +212,6 @@ type ExtensionPropertyInfo = {
   typeParameterNames: string[];
 };
 
-const externalDeclarationNodeSetCache = new WeakMap<readonly Statement[], WeakSet<Node>>();
-
-function externalDeclarationNodeSet(statements: readonly Statement[]): WeakSet<Node> {
-  const cached = externalDeclarationNodeSetCache.get(statements);
-  if (cached) return cached;
-  const nodes = new WeakSet<Node>();
-  for (const statement of statements) {
-    walkAst(statement, (node) => nodes.add(node));
-  }
-  externalDeclarationNodeSetCache.set(statements, nodes);
-  return nodes;
-}
-
 export class TypeChecker {
   private readonly issues: AnalysisIssue[] = [];
   private readonly identifierResolutions: IdentifierResolution[] = [];
@@ -258,9 +245,9 @@ export class TypeChecker {
   private readonly importedBindingNames = new Map<string, string>();
   private readonly externalNamedTypeNames: Set<string> = new Set();
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
-  private readonly externalDeclarationFilePathsByNode = new WeakMap<Node, string>();
+  private readonly externalDeclarationPaths = new Map<Statement, string>();
   private readonly activeTypeAliasResolutionNodes: Node[] = [];
-  private readonly externalDeclarationNodes: WeakSet<Node>;
+  private readonly externalDeclarationStatements: ReadonlySet<Statement>;
   private readonly enumStatementsByName: Map<string, EnumStatement> = new Map();
   private readonly enumMemberResolutionCache: WeakMap<EnumMember, EnumResolvedValue> = new WeakMap<EnumMember, EnumResolvedValue>();
   private readonly enumStatementMemberMapCache: WeakMap<EnumStatement, Map<string, EnumMember>> = new WeakMap<EnumStatement, Map<string, EnumMember>>();
@@ -322,11 +309,14 @@ export class TypeChecker {
     private readonly sourceLanguage: "vexascript" | "typescript" = "vexascript",
     externalDeclarationLocations: ReadonlyMap<Statement, { filePath: string }> = new Map(),
     private readonly validateTypes: boolean = true,
-    private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution> = new Map()
+    private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution> = new Map(),
+    private readonly externalDeclarationIndex: ExternalDeclarationIndex = new ExternalDeclarationIndex()
   ) {
-    this.externalDeclarationNodes = externalDeclarationNodeSet(externalDeclarations);
+    this.externalDeclarationStatements = new Set(externalDeclarations);
+    for (const statement of this.externalDeclarationStatements) this.externalDeclarationIndex.add(statement);
     for (const [statement, location] of externalDeclarationLocations) {
-      walkAst(statement, (node) => this.externalDeclarationFilePathsByNode.set(node, location.filePath));
+      this.externalDeclarationIndex.add(statement);
+      this.externalDeclarationPaths.set(statement, location.filePath);
       const namespaceName = statement instanceof NamespaceStatement ? statement.names?.[0]?.name : undefined;
       if (namespaceName && statement instanceof NamespaceStatement) {
         let namespaces = this.externalModuleNamespaces.get(location.filePath);
@@ -601,12 +591,20 @@ export class TypeChecker {
     return candidates.length === 1 ? candidates[0]! : null;
   }
 
+  private isExternalDeclaration(node: Node): boolean {
+    return this.externalDeclarationIndex.contains(node, this.externalDeclarationStatements);
+  }
+
+  private externalDeclarationPath(node: Node): string | undefined {
+    return this.externalDeclarationIndex.filePath(node, this.externalDeclarationPaths);
+  }
+
   private isNameVisibleFromExternalDeclarations(name: string, node: Node): boolean {
     return this.importedBindingNames.has(name)
       || this.nonExternalNamedTypeNames.has(name)
       || !this.externalNamedTypeNames.has(name)
       || this.visibleExternalTypeArgumentNames.has(name)
-      || this.externalDeclarationNodes.has(node);
+      || this.isExternalDeclaration(node);
   }
 
   private withVisibleExternalTypeArguments<T>(
@@ -658,7 +656,7 @@ export class TypeChecker {
 
   private isDependencyDeclaration(node: Node | undefined): boolean | undefined {
     if (!node) return undefined;
-    const filePath = this.externalDeclarationFilePathsByNode.get(node);
+    const filePath = this.externalDeclarationPath(node);
     if (!filePath) return undefined;
     return filePath.replace(/\\/g, "/").includes("/node_modules/");
   }
@@ -691,7 +689,7 @@ export class TypeChecker {
     const nodeDependency = this.isDependencyDeclaration(node);
     const unlocatedExternalNode = !!node
       && nodeDependency === undefined
-      && this.externalDeclarationNodes.has(node);
+      && this.isExternalDeclaration(node);
     if (
       dependencyAliasShadowsProjectNominal
       && nodeDependency !== true
@@ -700,12 +698,12 @@ export class TypeChecker {
     ) {
       return undefined;
     }
-    const collidesWithLocalOrAmbientType = this.externalDeclarationNodes.has(typeAlias)
+    const collidesWithLocalOrAmbientType = this.isExternalDeclaration(typeAlias)
       && this.nonExternalNamedTypeNames.has(name);
     if (
       collidesWithLocalOrAmbientType
       && !this.importedBindingNames.has(name)
-      && (!node || !this.externalDeclarationNodes.has(node))
+      && (!node || !this.isExternalDeclaration(node))
     ) {
       return this.nonExternalTypeAliasStatementsByName.get(name);
     }
@@ -12066,7 +12064,7 @@ export class TypeChecker {
         ? this.importedSymbols.get(parsed.baseName)?.typeAlias
         : undefined;
       if ((symbol && (symbol.kind === "class" || symbol.kind === "variable")) || hasKnownNamedType || reexportedAliasType) {
-        if (captureResolution && node instanceof Identifier && !this.externalDeclarationNodes.has(node)) {
+        if (captureResolution && node instanceof Identifier && !this.isExternalDeclaration(node)) {
           if (symbol) {
             this.identifierResolutions.push(new IdentifierResolution(node as Identifier, symbol));
           }
@@ -12079,7 +12077,7 @@ export class TypeChecker {
         }
         if (typeAlias) {
           const isImportedAlias = resolvedTypeArguments.length === 0
-            && this.externalDeclarationNodes.has(typeAlias);
+            && this.isExternalDeclaration(typeAlias);
           const importedAliasType = isImportedAlias
             ? this.importedSymbols.get(parsed.baseName)?.typeAlias
             : undefined;
@@ -12205,7 +12203,7 @@ export class TypeChecker {
       return UNKNOWN_TYPE;
     }
 
-    const declarationPath = this.externalDeclarationFilePathsByNode.get(node);
+    const declarationPath = this.externalDeclarationPath(node);
     const namespace = declarationPath ? this.externalModuleNamespaces.get(declarationPath)?.get(baseName) : undefined;
     const symbol = namespace ? undefined : this.resolve(baseName, scope, undefined);
     if (!symbol && !namespace) {
@@ -17635,7 +17633,7 @@ export class TypeChecker {
     name: string,
     node: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
   ): InterfaceStatement | undefined {
-    const path = node && this.externalDeclarationFilePathsByNode.get(node);
+    const path = node && this.externalDeclarationPath(node);
     const imported = node && getDeclarationNamespaceInterface(node, name);
     return imported ?? (path ? this.externalModuleInterfaces.get(path)?.get(name) : this.privateModuleInterfaces.get(name));
   }
@@ -18502,7 +18500,7 @@ export class TypeChecker {
       : undefined;
     const baseClassOrigin = this.isDependencyDeclaration(baseClassStatement);
     const validateBaseClassSignature = !baseClassStatement
-      || !this.externalDeclarationNodes.has(baseClassStatement)
+      || !this.isExternalDeclaration(baseClassStatement)
       || baseClassOrigin === false;
     const interfaceMemberNames = supertypeContext.interfaceMemberNames;
     const hasSupertype = supertypeContext.hasSupertype;
@@ -18803,7 +18801,7 @@ export class TypeChecker {
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
     const normalizedTypeName = stripEnclosingTypeParens(typeName);
     if (this.activeTypeParameterScopes.length === 0 && this.activeTypeAliasNames.size === 0 &&
-      !this.activeTypeAliasResolutionNodes.some((node) => this.externalDeclarationFilePathsByNode.has(node))) {
+      !this.activeTypeAliasResolutionNodes.some((node) => this.externalDeclarationPath(node) !== undefined)) {
       const cached = this.looseTypeNameCache.get(normalizedTypeName);
       if (cached) return cached;
       const resolved = this.computeTypeFromTypeNameLoose(normalizedTypeName);

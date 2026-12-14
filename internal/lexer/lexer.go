@@ -61,6 +61,16 @@ type Template struct {
 type Text []uint16
 
 func (t Text) String() string {
+	var asciiBuffer [64]byte
+	if len(t) <= len(asciiBuffer) {
+		for i, unit := range t {
+			if unit >= utf8.RuneSelf {
+				return string(utf16.Decode(t))
+			}
+			asciiBuffer[i] = byte(unit)
+		}
+		return string(asciiBuffer[:len(t)])
+	}
 	return string(utf16.Decode(t))
 }
 
@@ -223,7 +233,17 @@ func Tokenize(source string, options Options) (tokens []Token, err error) {
 			}
 		}
 	}()
-	units := utf16.Encode([]rune(source))
+	// Each UTF-8 rune occupies at least as many bytes as UTF-16 code units.
+	// Encode directly into the reader's buffer to avoid a temporary rune slice.
+	units := make(Text, 0, len(source))
+	for _, char := range source {
+		if char <= 0xffff {
+			units = append(units, uint16(char))
+		} else {
+			first, second := utf16.EncodeRune(char)
+			units = append(units, uint16(first), uint16(second))
+		}
+	}
 	// Use a bounded estimate to limit growth copies without reserving a large
 	// token buffer for a source file that consists mostly of trivia.
 	l := lexer{reader: reader{source: units}, options: options, tokens: make([]Token, 0, min(len(units)/5+1, 16_384))}

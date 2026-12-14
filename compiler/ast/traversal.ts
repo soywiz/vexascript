@@ -673,13 +673,15 @@ export function childNodes(node: Node): Node[] {
 function walkAstNodes(root: Node, visit: (node: Node) => boolean): void {
   const visited = new WeakSet<object>();
   const pending: Node[] = [root];
+  const children: Node[] = [];
   while (pending.length > 0) {
     const node = pending.pop()!;
     if (visited.has(node)) continue;
     visited.add(node);
     if (!visit(node)) return;
 
-    const children = childNodes(node);
+    children.length = 0;
+    appendChildNodes(node, children);
     for (let index = children.length - 1; index >= 0; index -= 1) {
       pending.push(children[index]!);
     }
