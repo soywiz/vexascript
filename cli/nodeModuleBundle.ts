@@ -4,7 +4,7 @@ import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarS
 import type { Program, Statement } from "../compiler/ast/ast";
 import { bindingIdentifiers } from "../compiler/ast/bindingPatterns";
 import { parseSource, type ParseArtifacts, type ParsedSource } from "../compiler/pipeline/parse";
-import { tokenize, TokenType, type Token } from "../compiler/parser/tokenizer";
+import { tokenize, TokenType, visitTokens, type ScannedToken, type Token } from "../compiler/parser/tokenizer";
 import { emitProgram } from "../compiler/runtime/emitter";
 import {
   asTextModulePath,
@@ -644,31 +644,32 @@ function rewriteDynamicImportOccurrences(source: string, occurrences: readonly S
 
 function collectStaticModuleCalls(source: string): StaticModuleCalls {
   const calls: StaticModuleCalls = { requires: new Set<string>(), dynamicImports: [] };
-  let tokens: Token[];
+  let callee: ScannedToken | undefined;
+  let open: ScannedToken | undefined;
+  let specifier: ScannedToken | undefined;
   try {
-    tokens = tokenize(source, { language: "typescript" });
+    visitTokens(source, { language: "typescript" }, (close) => {
+      if (
+        callee?.type === TokenType.IDENTIFIER && open?.type === TokenType.SYMBOL && open.value === "(" &&
+        specifier?.type === TokenType.STRING && close.type === TokenType.SYMBOL && close.value === ")"
+      ) {
+        if (callee.value === "require") {
+          calls.requires.add(specifier.value);
+        } else if (callee.value === "import") {
+          calls.dynamicImports.push({
+            specifier: specifier.value,
+            startOffset: callee.range.start.offset,
+            endOffset: close.range.end.offset
+          });
+        }
+      }
+      callee = open;
+      open = specifier;
+      specifier = close;
+    });
   } catch {
-    return calls;
-  }
-  for (let index = 0; index <= tokens.length - 4; index += 1) {
-    const callee = tokens[index];
-    if (callee?.type !== TokenType.IDENTIFIER || (callee.value !== "require" && callee.value !== "import")) continue;
-    const open = tokens[index + 1];
-    const specifier = tokens[index + 2];
-    const close = tokens[index + 3];
-    if (
-      open?.type !== TokenType.SYMBOL || open.value !== "(" || specifier?.type !== TokenType.STRING ||
-      close?.type !== TokenType.SYMBOL || close.value !== ")"
-    ) continue;
-    if (callee.value === "require") {
-      calls.requires.add(specifier.value);
-    } else {
-      calls.dynamicImports.push({
-        specifier: specifier.value,
-        startOffset: callee.range.start.offset,
-        endOffset: close.range.end.offset
-      });
-    }
+    calls.requires.clear();
+    calls.dynamicImports.length = 0;
   }
   return calls;
 }

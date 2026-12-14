@@ -251,7 +251,9 @@ function readComment(reader: StrReader): TokenComment | null {
   return null;
 }
 
-function tokenAllowsRegExpLiteral(previousToken: Token | undefined): boolean {
+export type ScannedToken = Token | TokenFragment;
+
+function tokenAllowsRegExpLiteral(previousToken: ScannedToken | undefined): boolean {
   if (!previousToken) {
     return true;
   }
@@ -1151,7 +1153,7 @@ export type TokenizeLanguage = "vexa" | "typescript";
 
 function readNonTemplateCodeFragment(
   reader: StrReader,
-  previousSignificantToken: Token | undefined,
+  previousSignificantToken: ScannedToken | undefined,
   regularExpressionMatchArm: boolean = false,
   characterLiteralsEnabled: boolean = true
 ): TokenFragment {
@@ -1198,16 +1200,30 @@ function readNonTemplateCodeFragment(
 }
 
 export function tokenize(input: string, options: TokenizeOptions = {}): Token[] {
+  return scanTokens(input, options);
+}
+
+export function visitTokens(input: string, options: TokenizeOptions, visit: (token: ScannedToken) => void): void {
+  scanTokens(input, options, visit);
+}
+
+function scanTokens(input: string, options: TokenizeOptions, visit?: (token: ScannedToken) => void): Token[] {
   const jsxEnabled = options.jsx ?? false;
   const vexaExtensionsEnabled = options.language !== "typescript";
   const reader = new StrReader(input);
   const tokens: Token[] = [];
   let pendingComments: TokenComment[] = [];
-  let previousSignificantToken: Token | undefined;
+  let previousSignificantToken: ScannedToken | undefined;
   let readJsxElement: () => void;
   const jsxOpenTagNames: Array<string | null> = [];
 
-  const pushFragment = (fragment: TokenFragment): Token => {
+  const pushFragment = (fragment: TokenFragment): void => {
+    if (visit) {
+      visit(fragment);
+      previousSignificantToken = fragment;
+      if (pendingComments.length > 0) pendingComments = [];
+      return;
+    }
     const leadingComments: TokenComment[] | undefined =
       pendingComments.length > 0 ? pendingComments.slice() : fragment.leadingComments;
     const token = new Token(
@@ -1224,7 +1240,6 @@ export function tokenize(input: string, options: TokenizeOptions = {}): Token[] 
     tokens.push(token);
     previousSignificantToken = token;
     pendingComments = [];
-    return token;
   };
 
   const pushSymbol = (value: string, start: SourcePosition): void => {
@@ -1578,11 +1593,13 @@ export function tokenize(input: string, options: TokenizeOptions = {}): Token[] 
   }
 
   const eofPosition = snapshot(reader);
-  tokens.push(new Token(
+  const eofRange = sourceRange(eofPosition, eofPosition);
+  if (visit) visit(new TokenFragment(TokenType.END_OF_FILE, "<eof>", eofRange));
+  else tokens.push(new Token(
     TokenType.END_OF_FILE,
     "<eof>",
     tokens.length,
-    sourceRange(eofPosition, eofPosition),
+    eofRange,
     pendingComments.length > 0 ? pendingComments : undefined
   ));
 
