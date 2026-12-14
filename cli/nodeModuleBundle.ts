@@ -605,31 +605,33 @@ async function resolveDependency(
   return resolved;
 }
 
+interface StaticModuleCalls {
+  requires: Set<string>;
+  dynamicImports: StaticDynamicImportOccurrence[];
+}
+
 export function detectStaticRequires(source: string): string[] {
-  const specifiers = new Set<string>();
-  for (const occurrence of collectStaticCallOccurrences(source, "require")) {
-    specifiers.add(occurrence.specifier);
-  }
-  return [...specifiers];
+  return [...collectStaticModuleCalls(source).requires];
 }
 
 export function detectStaticDynamicImports(source: string): string[] {
+  return dynamicImportSpecifiers(collectStaticModuleCalls(source).dynamicImports);
+}
+
+export function rewriteStaticDynamicImports(source: string): string {
+  return rewriteDynamicImportOccurrences(source, collectStaticModuleCalls(source).dynamicImports);
+}
+
+function dynamicImportSpecifiers(occurrences: readonly StaticDynamicImportOccurrence[]): string[] {
   const specifiers = new Set<string>();
-  for (const occurrence of collectStaticDynamicImportOccurrences(source)) {
-    const specifier = occurrence.specifier;
-    if (specifier) {
-      specifiers.add(specifier);
-    }
+  for (const { specifier } of occurrences) {
+    if (specifier) specifiers.add(specifier);
   }
   return [...specifiers];
 }
 
-export function rewriteStaticDynamicImports(source: string): string {
-  const occurrences = collectStaticDynamicImportOccurrences(source);
-  if (occurrences.length === 0) {
-    return source;
-  }
-
+function rewriteDynamicImportOccurrences(source: string, occurrences: readonly StaticDynamicImportOccurrence[]): string {
+  if (occurrences.length === 0) return source;
   let rewritten = "";
   let cursor = 0;
   for (const occurrence of occurrences) {
@@ -637,46 +639,46 @@ export function rewriteStaticDynamicImports(source: string): string {
     rewritten += `__vexaImport(${JSON.stringify(occurrence.specifier)})`;
     cursor = occurrence.endOffset;
   }
-  rewritten += source.slice(cursor);
-  return rewritten;
+  return rewritten + source.slice(cursor);
 }
 
-function collectStaticDynamicImportOccurrences(source: string): StaticDynamicImportOccurrence[] {
-  return collectStaticCallOccurrences(source, "import");
-}
-
-function collectStaticCallOccurrences(
-  source: string,
-  calleeName: "require" | "import"
-): StaticDynamicImportOccurrence[] {
+function collectStaticModuleCalls(source: string): StaticModuleCalls {
+  const calls: StaticModuleCalls = { requires: new Set<string>(), dynamicImports: [] };
+  let tokens: Token[];
   try {
-    const tokens = tokenize(source, { language: "typescript" });
-    const occurrences: StaticDynamicImportOccurrence[] = [];
-    for (let index = 0; index <= tokens.length - 4; index += 1) {
-      const importToken = tokens[index];
-      const openParenToken = tokens[index + 1];
-      const specifierToken = tokens[index + 2];
-      const closeParenToken = tokens[index + 3];
-      if (
-        importToken?.type === TokenType.IDENTIFIER
-        && importToken.value === calleeName
-        && openParenToken?.type === TokenType.SYMBOL
-        && openParenToken.value === "("
-        && specifierToken?.type === TokenType.STRING
-        && closeParenToken?.type === TokenType.SYMBOL
-        && closeParenToken.value === ")"
-      ) {
-        occurrences.push({
-          specifier: specifierToken.value,
-          startOffset: importToken.range.start.offset,
-          endOffset: closeParenToken.range.end.offset
-        });
-      }
-    }
-    return occurrences;
+    tokens = tokenize(source, { language: "typescript" });
   } catch {
-    return [];
+    return calls;
   }
+  for (let index = 0; index <= tokens.length - 4; index += 1) {
+    const callee = tokens[index];
+    if (callee?.type !== TokenType.IDENTIFIER || (callee.value !== "require" && callee.value !== "import")) continue;
+    const open = tokens[index + 1];
+    const specifier = tokens[index + 2];
+    const close = tokens[index + 3];
+    if (
+      open?.type !== TokenType.SYMBOL || open.value !== "(" || specifier?.type !== TokenType.STRING ||
+      close?.type !== TokenType.SYMBOL || close.value !== ")"
+    ) continue;
+    if (callee.value === "require") {
+      calls.requires.add(specifier.value);
+    } else {
+      calls.dynamicImports.push({
+        specifier: specifier.value,
+        startOffset: callee.range.start.offset,
+        endOffset: close.range.end.offset
+      });
+    }
+  }
+  return calls;
+}
+
+function prepareBundledSource(source: string): { code: string; specifiers: string[] } {
+  const { requires, dynamicImports } = collectStaticModuleCalls(source);
+  const code = rewriteDynamicImportOccurrences(source, dynamicImports);
+  // When imports are rewritten, resolve static requires from the final source.
+  const staticSpecifiers = code === source ? [...requires] : detectStaticRequires(code);
+  return { code, specifiers: [...staticSpecifiers, ...dynamicImportSpecifiers(dynamicImports)] };
 }
 
 const MODULE_SYNTAX_SYMBOLS = new Set(["(", ")", "*", ",", ".", ";", "[", "]", "{", "}"]);
@@ -1286,9 +1288,8 @@ async function createCachedBundledModuleArtifact(
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`Unable to transform bundled module '${filePath}': ${detail}`);
   }
-  const transpiledCode = rewriteStaticDynamicImports(transpiled.code);
+  const { code: transpiledCode, specifiers } = prepareBundledSource(transpiled.code);
   const resolvedDependencies: Record<string, string | null> = {};
-  const specifiers = [...detectStaticRequires(transpiledCode), ...detectStaticDynamicImports(transpiled.code)];
   const resolutions = await Promise.all(specifiers.map(async (specifier) => {
     try {
       return await resolveDependency(filePath, specifier, vfs, virtualSources, importMappings, baseUrl, context);
@@ -1485,11 +1486,7 @@ export async function bundleNodeModuleGraph(
   const entryTranspiled = virtualSources.has(sourcePath)
     ? new TranspiledModuleSource(entrySource, [], true)
     : transpileModuleSource(entrySource, sourcePath);
-  const entryCode = rewriteStaticDynamicImports(entryTranspiled.code);
-  const entrySpecifiers = [
-    ...detectStaticRequires(entryCode),
-    ...detectStaticDynamicImports(entryTranspiled.code)
-  ];
+  const { code: entryCode, specifiers: entrySpecifiers } = prepareBundledSource(entryTranspiled.code);
   const dependencySources = options.incrementalCache
     ? dependencyVirtualSources(virtualSources, sourcePath)
     : new Map<string, string>();
