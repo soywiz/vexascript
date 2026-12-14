@@ -1363,7 +1363,7 @@ export function tokenize(input: string, options: TokenizeOptions = {}): Token[] 
       pushFragment(readNonTemplateCodeFragment(
         reader,
         previousSignificantToken,
-        looksLikeRegularExpressionMatchArm(reader.str, reader.offset),
+        code === CODE_SLASH && looksLikeRegularExpressionMatchArm(reader.str, reader.offset),
         vexaExtensionsEnabled
       ));
       atContainerStart = false;
@@ -1572,7 +1572,7 @@ export function tokenize(input: string, options: TokenizeOptions = {}): Token[] 
     pushFragment(readNonTemplateCodeFragment(
       reader,
       previousSignificantToken,
-      looksLikeRegularExpressionMatchArm(reader.str, reader.offset),
+      code === CODE_SLASH && looksLikeRegularExpressionMatchArm(reader.str, reader.offset),
       vexaExtensionsEnabled
     ));
   }

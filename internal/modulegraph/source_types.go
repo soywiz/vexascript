@@ -311,6 +311,7 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 			Declaration:       found.node,
 			SourcePath:        found.path,
 			SourceProgram:     sources.program(found.path),
+			LexicalProgram:    found.program,
 			LookupTypeModule:  sources.typeModules(found.path),
 			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,

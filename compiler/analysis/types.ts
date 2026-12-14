@@ -316,6 +316,10 @@ export function resetTypeRenderMetrics(): void {
 
 export function typeToString(type: AnalysisType): string {
   typeRenderCalls += 1;
+  if (type instanceof BuiltinType || (type instanceof NamedType && !type.typeArguments?.length)) {
+    typeRenderWork += 1;
+    return type.name;
+  }
   return typeToStringInternal(type, { seen: new Set<object>(), work: 0 });
 }
 

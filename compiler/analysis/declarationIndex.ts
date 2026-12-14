@@ -1,6 +1,6 @@
 import { ExportStatement, NamespaceStatement, NodeKind } from "compiler/ast/ast";
-import type { AnnotationStatement, ClassStatement, EnumStatement, FunctionStatement, InterfaceStatement, Statement, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
-
+import type { AnnotationStatement, ClassStatement, EnumStatement, FunctionStatement, InterfaceStatement, Node, Statement, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
+import { walkAst } from "compiler/ast/traversal";
 
 export interface DeclarationIndex {
   annotations: AnnotationStatement[];
@@ -111,4 +111,42 @@ export function declarationIndexForStatements(statements: readonly Statement[]):
   collectNestedNamespaceDeclarations(statements);
   declarationIndexCache.set(statements, index);
   return index;
+}
+
+/** Index the immutable declaration trees shared by the checkers in a compilation. */
+export class ExternalDeclarationIndex {
+  private readonly indexedStatements = new WeakSet<Statement>();
+  private readonly statementsByNode = new WeakMap<Node, Statement | Statement[]>();
+
+  add(statement: Statement): void {
+    if (this.indexedStatements.has(statement)) return;
+    this.indexedStatements.add(statement);
+    walkAst(statement, (node) => {
+      const existing = this.statementsByNode.get(node);
+      if (!existing) this.statementsByNode.set(node, statement);
+      else if (Array.isArray(existing)) existing.push(statement);
+      else this.statementsByNode.set(node, [existing, statement]);
+    });
+  }
+
+  contains(node: Node, declarations: ReadonlySet<Statement>): boolean {
+    const statements = this.statementsByNode.get(node);
+    if (!statements) return false;
+    if (Array.isArray(statements)) return statements.some((statement) => declarations.has(statement));
+    return declarations.has(statements);
+  }
+
+  filePath(node: Node, locations: ReadonlyMap<Statement, string>): string | undefined {
+    const statements = this.statementsByNode.get(node);
+    if (!statements) return undefined;
+    if (!Array.isArray(statements)) return locations.get(statements);
+
+    // A synthesized declaration can share nodes with a declaration from another
+    // file. The last matching location in this checker retains precedence.
+    let filePath: string | undefined;
+    for (const [statement, path] of locations) {
+      if (statements.includes(statement)) filePath = path;
+    }
+    return filePath;
+  }
 }

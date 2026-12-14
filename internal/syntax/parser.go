@@ -99,15 +99,22 @@ func (p *parser) peek() lexer.Token {
 	token := p.tokens[p.index]
 	if p.typeClosePrefix != 0 {
 		token.Value = token.Value[p.typeClosePrefix:]
-		token.Range.Start.Offset += p.typeClosePrefix
-		token.Range.Start.Column += p.typeClosePrefix
+		token.Range.Start = p.position()
 		token.LeadingComments = nil
 	}
 	return token
 }
 
-func (p *parser) value() string            { return p.peek().Value.String() }
-func (p *parser) position() lexer.Position { return p.peek().Range.Start }
+func (p *parser) value() string {
+	return p.tokens[p.index].Value[p.typeClosePrefix:].String()
+}
+
+func (p *parser) position() lexer.Position {
+	start := p.tokens[p.index].Range.Start
+	start.Offset += p.typeClosePrefix
+	start.Column += p.typeClosePrefix
+	return start
+}
 
 func (p *parser) advance() lexer.Token {
 	token := p.peek()
@@ -119,19 +126,20 @@ func (p *parser) advance() lexer.Token {
 }
 
 func (p *parser) is(value string) bool {
-	token := p.peek()
+	token := &p.tokens[p.index]
 	if token.Kind != lexer.Identifier && token.Kind != lexer.Symbol {
 		return false
 	}
-	for index, unit := range token.Value {
+	units := token.Value[p.typeClosePrefix:]
+	for index, unit := range units {
 		if unit >= 128 {
-			return token.Value.String() == value
+			return units.String() == value
 		}
 		if index >= len(value) || byte(unit) != value[index] {
 			return false
 		}
 	}
-	return len(token.Value) == len(value)
+	return len(units) == len(value)
 }
 
 func (p *parser) take(value string) bool {

@@ -133,6 +133,7 @@ type scope struct {
 	imports                map[string]TypeImport
 	lookupImport           func(string) TypeImport
 	lookupTypeModule       func(string) TypeImport
+	importedScopes         map[importedScopeKey]*scope
 	lookupValue            func(string) ImportedType
 	namedInterfaces        bool
 	packageDependency      bool

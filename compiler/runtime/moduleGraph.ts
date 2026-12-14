@@ -6,6 +6,7 @@ import { unwrapExportedDeclaration } from "compiler/ast/traversal";
 import { parseSource, type ParseArtifacts } from "compiler/pipeline/parse";
 import { compileParsedSource, compileSource } from "compiler/pipeline/compile";
 import type { Analysis } from "compiler/analysis/Analysis";
+import { ExternalDeclarationIndex } from "compiler/analysis/declarationIndex";
 import { dynamicImportSymbolName, getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/importedSymbols";
 import {
   builtinType,
@@ -726,6 +727,7 @@ export async function bundleModuleGraph(
 
   const emittedByPath = new Map<string, string>();
   const analysisByPath = new Map<string, Analysis | null>();
+  const externalDeclarationIndex = new ExternalDeclarationIndex();
   const localTypeContextByPath = new Map<string, ModuleTypeContext>();
   const pendingTypeContextConsumersByPath = new Map<string, ModuleTypeContext[]>();
   const sourceByPath = new Map<string, string>();
@@ -898,12 +900,14 @@ export async function bundleModuleGraph(
         ? compileParsedSource(parsed, {
           externalDeclarations: prioritizedExternalDeclarations,
           externalDeclarationLocations,
+          externalDeclarationIndex,
           ambientDeclarations: moduleAmbientDeclarations,
           importedSymbols
         })
       : compileSource(source, parserOptions, {
           externalDeclarations: prioritizedExternalDeclarations,
           externalDeclarationLocations,
+          externalDeclarationIndex,
           ambientDeclarations: moduleAmbientDeclarations,
           importedSymbols
         });
@@ -1052,6 +1056,7 @@ export async function bundleModuleGraphAsModules(
   const runtimeDependenciesByPath = new Map<string, string[]>();
   const runtimeRoots = new Set<string>([entryFilePath]);
   const analysisByPath = new Map<string, Analysis | null>();
+  const externalDeclarationIndex = new ExternalDeclarationIndex();
   const reexportsByPath = new Map<string, readonly ProjectReexport[]>();
   const localTypeContextByPath = new Map<string, ModuleTypeContext>();
   const pendingTypeContextConsumersByPath = new Map<string, ModuleTypeContext[]>();
@@ -1333,12 +1338,14 @@ export async function bundleModuleGraphAsModules(
         ? compileParsedSource(parsed, {
           externalDeclarations: prioritizedExternalDeclarations,
           externalDeclarationLocations,
+          externalDeclarationIndex,
           ambientDeclarations: relevantAmbientDeclarations,
           importedSymbols
         })
       : compileSource(source, parserOptions, {
           externalDeclarations: prioritizedExternalDeclarations,
           externalDeclarationLocations,
+          externalDeclarationIndex,
           ambientDeclarations: relevantAmbientDeclarations,
           importedSymbols
         });
