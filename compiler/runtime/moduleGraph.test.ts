@@ -1235,17 +1235,19 @@ describe("bundleModuleGraph", () => {
     await withTempProject(
       {
         "compiler/value.ts": "export const value = 42\n",
-        "main.ts": 'import { value } from "compiler/value"\nexport { value }\n'
+        "main.ts": 'import { value } from "compiler/value"\nconst checked: number = value\nexport { checked }\n'
       },
       async (dir) => {
+        let packageResolutions = -1;
         const result = await bundleModuleGraphAsModules(join(dir, "main.ts"), "conservative", {
           moduleFormat: "commonjs",
           baseUrl: dir,
-          typeCheck: false
+          profile: (event) => { packageResolutions = event.nodeModuleImportResolutionCount; }
         });
 
         expect(result.errors).toEqual([]);
         expect(result.moduleSources.has(join(dir, "compiler", "value.ts"))).toBe(true);
+        expect(packageResolutions).toBe(0);
       }
     );
   });

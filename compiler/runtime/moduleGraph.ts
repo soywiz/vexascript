@@ -576,6 +576,7 @@ function withLocalDeclarationPriority(
 async function collectNodeModulesTypings(
   ast: Program,
   importerFilePath: string,
+  localImports: readonly LocalImportDependency[],
   externalDeclarations: Statement[],
   externalDeclarationLocations: Map<Statement, ExternalDeclarationLocation>,
   importedSymbols: Map<string, ImportedSymbolResolution>,
@@ -590,7 +591,8 @@ async function collectNodeModulesTypings(
     vfs,
     ambientDeclarations,
     cache,
-    workCounters
+    workCounters,
+    new Set(localImports.map(({ statement }) => statement))
   );
   externalDeclarations.push(...imported.externalDeclarations);
   declarationMembership.delete(externalDeclarations);
@@ -811,10 +813,12 @@ export async function bundleModuleGraph(
     const importedSymbols = new Map<string, ImportedSymbolResolution>();
     const bundledSpecifiers = new Set<string>();
     if (ast) {
+      const localImports = await localImportSpecifiers(ast, filePath, resolveModule, options.typeCheck !== false);
       if (options.typeCheck !== false) {
         await collectNodeModulesTypings(
           ast,
           filePath,
+          localImports,
           externalDeclarations,
           externalDeclarationLocations,
           importedSymbols,
@@ -841,7 +845,7 @@ export async function bundleModuleGraph(
           errors.push(`Unable to load asset module '${targetPath}': ${message}`);
         }
       }
-      for (const { statement, targetPath } of await localImportSpecifiers(ast, filePath, resolveModule, options.typeCheck !== false)) {
+      for (const { statement, targetPath } of localImports) {
         bundledSpecifiers.add(statement.from.value);
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
           continue;
@@ -1260,6 +1264,7 @@ export async function bundleModuleGraphAsModules(
         await collectNodeModulesTypings(
           ast,
           filePath,
+          localImports,
           externalDeclarations,
           externalDeclarationLocations,
           importedSymbols,
