@@ -101,6 +101,10 @@ function scopeHasGlobalPredeclaration(scope: Scope): boolean {
   return scope.node instanceof Program || scope.node instanceof NamespaceStatement;
 }
 
+// Binder types describe syntax. Resolution and symbol mutation happen in the checker.
+const looseBinderTypes = new Map<string, AnalysisType>();
+const LOOSE_BINDER_TYPE_CACHE_LIMIT = 8192;
+
 export class Binder {
   private readonly scopeByNode: WeakMap<Node, Scope> = new WeakMap<Node, Scope>();
   private readonly rootScope: Scope;
@@ -1334,6 +1338,15 @@ export class Binder {
   }
 
   private typeFromTypeNameLoose(typeName: string): AnalysisType {
+    const cached = looseBinderTypes.get(typeName);
+    if (cached) return cached;
+    const result = this.computeLooseTypeName(typeName);
+    if (looseBinderTypes.size >= LOOSE_BINDER_TYPE_CACHE_LIMIT) looseBinderTypes.clear();
+    looseBinderTypes.set(typeName, result);
+    return result;
+  }
+
+  private computeLooseTypeName(typeName: string): AnalysisType {
     const normalizedTypeName = stripEnclosingTypeParens(typeName.trim());
     const functionAnnotation = this.functionTypeFromAnnotationText(normalizedTypeName);
     if (functionAnnotation) {

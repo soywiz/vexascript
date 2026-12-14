@@ -18,7 +18,7 @@ func TestModuleParserPublishesDiagnosticsWhenRead(t *testing.T) {
 	if err := os.WriteFile(valid, []byte("val value = 42\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	parser := newModuleParser()
+	parser := newModuleParser(false)
 	defer parser.workers.Wait()
 	parser.prefetch(invalid)
 	parser.prefetch(valid)

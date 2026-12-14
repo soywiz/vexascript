@@ -194,8 +194,8 @@ function getNodeModuleDeclarationIndex(declarations: readonly Statement[]): Node
     }
     dependencyNamesByStatement.set(declaration, dependencyNames);
 
-    if (detectAmbientExportEqualsName([declaration])) {
-      const exportedName = detectAmbientExportEqualsName([declaration])!;
+    const exportedName = declaration.kind === NodeKind.ExprStatement ? detectAmbientExportEqualsName([declaration]) : null;
+    if (exportedName) {
       const existing = localExportBindingNamesByExportedName.get(exportedName) ?? [];
       if (!existing.includes(exportedName)) {
         localExportBindingNamesByExportedName.set(exportedName, [...existing, exportedName]);
@@ -3374,10 +3374,22 @@ function shouldIncludeNodeModuleExternalDeclaration(
   return declarationName ? wantedNames.has(declarationName) : false;
 }
 
+const typeQueryDependencyCache = new Map<string, readonly string[]>();
+const TYPE_QUERY_DEPENDENCY_CACHE_LIMIT = 8192;
+
 function collectTypeQueryDependencyNamesFromText(typeText: string | undefined, collected: Set<string>): void {
-  if (!typeText) {
-    return;
+  if (!typeText) return;
+  let dependencies = typeQueryDependencyCache.get(typeText);
+  if (!dependencies) {
+    dependencies = typeQueryDependencyNames(typeText);
+    if (typeQueryDependencyCache.size >= TYPE_QUERY_DEPENDENCY_CACHE_LIMIT) typeQueryDependencyCache.clear();
+    typeQueryDependencyCache.set(typeText, dependencies);
   }
+  for (const dependency of dependencies) collected.add(dependency);
+}
+
+function typeQueryDependencyNames(typeText: string): string[] {
+  const collected = new Set<string>();
   const stripped = typeText.replace(/"[^"]*"|'[^']*'/g, " ");
   for (const match of stripped.matchAll(/typeof\s+import\s*\(\s*[^)]*\s*\)\s*\.\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/g)) {
     const fullName = match[1];
@@ -3385,7 +3397,7 @@ function collectTypeQueryDependencyNamesFromText(typeText: string | undefined, c
       continue;
     }
     collected.add(fullName);
-    const leafName = fullName.split(".").pop();
+    const leafName = fullName.slice(fullName.lastIndexOf(".") + 1);
     if (leafName) {
       collected.add(leafName);
     }
@@ -3396,7 +3408,7 @@ function collectTypeQueryDependencyNamesFromText(typeText: string | undefined, c
       continue;
     }
     collected.add(fullName);
-    const leafName = fullName.split(".").pop();
+    const leafName = fullName.slice(fullName.lastIndexOf(".") + 1);
     if (leafName) {
       collected.add(leafName);
     }
@@ -3407,7 +3419,7 @@ function collectTypeQueryDependencyNamesFromText(typeText: string | undefined, c
       continue;
     }
     collected.add(fullName);
-    const leafName = fullName.split(".").pop();
+    const leafName = fullName.slice(fullName.lastIndexOf(".") + 1);
     if (leafName) {
       collected.add(leafName);
     }
@@ -3435,36 +3447,37 @@ function collectTypeQueryDependencyNamesFromText(typeText: string | undefined, c
       continue;
     }
     collected.add(fullName);
-    const leafName = fullName.split(".").pop();
+    const leafName = fullName.slice(fullName.lastIndexOf(".") + 1);
     if (leafName && !BUILTIN_TYPE_NAMES.has(leafName)) {
       collected.add(leafName);
     }
   }
+  return [...collected];
 }
+
+const TYPE_BEARING_DECLARATION_KEYS = new Set([
+  "typeAnnotation",
+  "targetType",
+  "returnType",
+  "extendsType",
+  "extendsTypes",
+  "implementsTypes",
+  "receiverType",
+  "typeArguments",
+  "constraint",
+  "defaultType",
+  "typeParameters",
+  "members",
+  "parameters",
+  "declarations"
+]);
 
 function collectTypeQueryDependencyNames(statement: Statement, collected: Set<string>): void {
   const rawDeclaration = unwrapExportedDeclaration(statement) ?? statement;
   const queue: unknown[] = [rawDeclaration];
   const visited = new WeakSet<object>();
-  const typeBearingKeys = new Set([
-    "typeAnnotation",
-    "targetType",
-    "returnType",
-    "extendsType",
-    "extendsTypes",
-    "implementsTypes",
-    "receiverType",
-    "typeArguments",
-    "constraint",
-    "defaultType",
-    "typeParameters",
-    "members",
-    "parameters",
-    "declarations"
-  ]);
-
-  while (queue.length > 0) {
-    const next = queue.shift();
+  for (let index = 0; index < queue.length; index += 1) {
+    const next = queue[index];
     if (typeof next !== "object") continue;
     if (next === null) continue;
     if (visited.has(next)) {
@@ -3482,7 +3495,7 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
     }
 
     for (const [key, value] of Object.entries(next)) {
-      if (!typeBearingKeys.has(key)) {
+      if (!TYPE_BEARING_DECLARATION_KEYS.has(key)) {
         continue;
       }
       if (Array.isArray(value)) {
@@ -3530,6 +3543,52 @@ export async function collectAllImportedDeclarations(
     cache.delete(currentFilePath);
     throw error;
   }
+}
+
+interface NodeModuleDeclarationOrigins {
+  nodeModulePathByStatement: ReadonlyMap<Statement, string>;
+  declarationOriginByExportedName: ReadonlyMap<string, ImportedSymbolDeclarationOrigin>;
+}
+
+const declarationOrigins = new WeakMap<NodeModuleTypings, NodeModuleDeclarationOrigins>();
+
+function getNodeModuleDeclarationOrigins(nodeModuleTypings: NodeModuleTypings): NodeModuleDeclarationOrigins {
+  const cached = declarationOrigins.get(nodeModuleTypings);
+  if (cached) return cached;
+  const nodeModulePathByStatement = new Map<Statement, string>();
+  const declarationOriginByExportedName = new Map<string, ImportedSymbolDeclarationOrigin>();
+  const declarationOriginRankByExportedName = new Map<string, number>();
+  const recordNodeModuleDeclarationPath = (entry: NodeModuleDeclarationEntry): void => {
+    nodeModulePathByStatement.set(entry.statement, entry.typingsPath);
+    const unwrappedEntry = unwrapExportedDeclaration(entry.statement);
+    if (unwrappedEntry) {
+      nodeModulePathByStatement.set(unwrappedEntry, entry.typingsPath);
+    }
+    for (const nestedEntry of entry.namespaceEntries ?? []) {
+      recordNodeModuleDeclarationPath(nestedEntry);
+    }
+  };
+  for (const entry of nodeModuleTypings.declarationEntries) {
+    recordNodeModuleDeclarationPath(entry);
+    for (const exportedName of nodeModuleExportedNamesForStatement(entry.statement)) {
+      const rank = entry.typingsPath === nodeModuleTypings.typingsPath
+        || entry.reexportedFrom?.includes(nodeModuleTypings.typingsPath)
+        ? 1
+        : 0;
+      if ((declarationOriginRankByExportedName.get(exportedName) ?? -1) >= rank) {
+        continue;
+      }
+      declarationOriginRankByExportedName.set(exportedName, rank);
+      declarationOriginByExportedName.set(exportedName, {
+        statement: entry.statement,
+        filePath: entry.typingsPath,
+        exportedName
+      });
+    }
+  }
+  const result = { nodeModulePathByStatement, declarationOriginByExportedName };
+  declarationOrigins.set(nodeModuleTypings, result);
+  return result;
 }
 
 async function collectAllImportedDeclarationsUncached(
@@ -3605,37 +3664,7 @@ async function collectAllImportedDeclarationsUncached(
         const declarationsForExport = (exportedName: string): readonly Statement[] =>
           declarationsForNodeModuleExport(nodeModuleTypings, exportedName);
         const nodeModuleIndex = getNodeModuleDeclarationIndex(nodeModuleTypings.declarations);
-        const nodeModulePathByStatement = new Map<Statement, string>();
-        const declarationOriginByExportedName = new Map<string, ImportedSymbolDeclarationOrigin>();
-        const declarationOriginRankByExportedName = new Map<string, number>();
-        const recordNodeModuleDeclarationPath = (entry: NodeModuleDeclarationEntry): void => {
-          nodeModulePathByStatement.set(entry.statement, entry.typingsPath);
-          const unwrappedEntry = unwrapExportedDeclaration(entry.statement);
-          if (unwrappedEntry) {
-            nodeModulePathByStatement.set(unwrappedEntry, entry.typingsPath);
-          }
-          for (const nestedEntry of entry.namespaceEntries ?? []) {
-            recordNodeModuleDeclarationPath(nestedEntry);
-          }
-        };
-        for (const entry of nodeModuleTypings.declarationEntries) {
-          recordNodeModuleDeclarationPath(entry);
-          for (const exportedName of nodeModuleExportedNamesForStatement(entry.statement)) {
-            const rank = entry.typingsPath === nodeModuleTypings.typingsPath
-              || entry.reexportedFrom?.includes(nodeModuleTypings.typingsPath)
-              ? 1
-              : 0;
-            if ((declarationOriginRankByExportedName.get(exportedName) ?? -1) >= rank) {
-              continue;
-            }
-            declarationOriginRankByExportedName.set(exportedName, rank);
-            declarationOriginByExportedName.set(exportedName, {
-              statement: entry.statement,
-              filePath: entry.typingsPath,
-              exportedName
-            });
-          }
-        }
+        const { nodeModulePathByStatement, declarationOriginByExportedName } = getNodeModuleDeclarationOrigins(nodeModuleTypings);
         if (nodeModuleTypings.defaultExportName && (importStatement.defaultImport || importStatement.namespaceImport)) {
           wantedNames.add(nodeModuleTypings.defaultExportName);
         }

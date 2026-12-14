@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 )
@@ -141,36 +142,58 @@ type Program struct {
 	TypeScript       bool     `json:"-"`
 	RecoveredErrors  []*Error `json:"-"`
 	tokens           []lexer.Token
+	lazyTokens       *lazyProgramTokens
 	importExpression bool
+}
+
+type lazyProgramTokens struct {
+	once    sync.Once
+	source  string
+	options lexer.Options
+	tokens  []lexer.Token
+}
+
+func (p *Program) sourceTokens() []lexer.Token {
+	if p.lazyTokens == nil {
+		return p.tokens
+	}
+	tokens := p.lazyTokens
+	tokens.once.Do(func() {
+		tokens.tokens, _ = lexer.Tokenize(tokens.source, tokens.options)
+		tokens.source = ""
+	})
+	return tokens.tokens
 }
 
 // MayContainDynamicImports lets graph loading skip discovery when the parser
 // saw no import expressions. Synthetic programs still need to be inspected.
 func (p *Program) MayContainDynamicImports() bool {
-	return p.tokens == nil || p.importExpression
+	return (p.tokens == nil && p.lazyTokens == nil) || p.importExpression
 }
 
 // BoundaryTokens recovers the first and last lexical tokens covered by a source range.
 func (p *Program) BoundaryTokens(span lexer.Range) (first, last lexer.Token, ok bool) {
-	firstIndex := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	allTokens := p.sourceTokens()
+	firstIndex := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.Start.Offset
 	})
-	if firstIndex == len(p.tokens) || p.tokens[firstIndex].Kind == lexer.EndOfFile {
+	if firstIndex == len(allTokens) || allTokens[firstIndex].Kind == lexer.EndOfFile {
 		return first, last, false
 	}
-	lastIndex := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.End.Offset
+	lastIndex := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.End.Offset
 	}) - 1
-	return p.tokens[firstIndex], p.tokens[max(firstIndex, lastIndex)], true
+	return allTokens[firstIndex], allTokens[max(firstIndex, lastIndex)], true
 }
 
 // ParameterClose finds the closing parenthesis of a function's parameter list.
 func (p *Program) ParameterClose(nameEnd, bodyStart lexer.Position) (lexer.Token, bool) {
-	first := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= nameEnd.Offset
+	allTokens := p.sourceTokens()
+	first := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= nameEnd.Offset
 	})
 	depth := 0
-	for _, token := range p.tokens[first:] {
+	for _, token := range allTokens[first:] {
 		if token.Range.Start.Offset >= bodyStart.Offset {
 			break
 		}
@@ -192,11 +215,12 @@ func (p *Program) ParameterClose(nameEnd, bodyStart lexer.Position) (lexer.Token
 
 // BinaryOperatorRange identifies the source token between two operands.
 func (p *Program) BinaryOperatorRange(binary *Binary) (lexer.Range, bool) {
+	allTokens := p.sourceTokens()
 	start, end := binary.Left.Location().End.Offset, binary.Right.Location().Start.Offset
-	first := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= start
+	first := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= start
 	})
-	for _, token := range p.tokens[first:] {
+	for _, token := range allTokens[first:] {
 		if token.Range.Start.Offset >= end {
 			break
 		}
@@ -209,10 +233,11 @@ func (p *Program) BinaryOperatorRange(binary *Binary) (lexer.Range, bool) {
 
 // IdentifierRange finds a bare type name within a parsed annotation.
 func (p *Program) IdentifierRange(span lexer.Range, name string) (lexer.Range, bool) {
-	start := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	allTokens := p.sourceTokens()
+	start := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.Start.Offset
 	})
-	for _, token := range p.tokens[start:] {
+	for _, token := range allTokens[start:] {
 		if token.Range.Start.Offset >= span.End.Offset {
 			break
 		}
@@ -225,13 +250,14 @@ func (p *Program) IdentifierRange(span lexer.Range, name string) (lexer.Range, b
 
 // ImportTypeMemberAt identifies the import type path up to the member at offset.
 func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []string, lexer.Range) {
-	start := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	allTokens := p.sourceTokens()
+	start := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.Start.Offset
 	})
-	end := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.End.Offset
+	end := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.End.Offset
 	})
-	tokens := p.tokens[start:end]
+	tokens := allTokens[start:end]
 	for i := 0; i+5 < len(tokens) && tokens[i].Range.Start.Offset < offset; i++ {
 		if tokens[i].Value.String() != "import" || tokens[i+1].Value.String() != "(" ||
 			tokens[i+2].Kind != lexer.String || tokens[i+3].Value.String() != ")" {
@@ -250,13 +276,14 @@ func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []st
 }
 
 func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
-	start := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	allTokens := p.sourceTokens()
+	start := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.Start.Offset
 	})
-	end := start + sort.Search(len(p.tokens)-start, func(index int) bool {
-		return p.tokens[start+index].Range.Start.Offset >= span.End.Offset
+	end := start + sort.Search(len(allTokens)-start, func(index int) bool {
+		return allTokens[start+index].Range.Start.Offset >= span.End.Offset
 	})
-	return p.tokens[start:end]
+	return allTokens[start:end]
 }
 
 // TypeIdentifiers returns the identifier tokens in a type annotation.
@@ -309,13 +336,14 @@ func (p *Program) TypeReferenceAt(span lexer.Range, line, column int) (lexer.Tok
 
 // ObjectTypePropertyRange locates an unambiguous property in a type annotation.
 func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
+	allTokens := p.sourceTokens()
 	var location lexer.Range
 	found := false
-	start := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= span.Start.Offset
+	start := sort.Search(len(allTokens), func(index int) bool {
+		return allTokens[index].Range.Start.Offset >= span.Start.Offset
 	})
-	for index := start; index+1 < len(p.tokens); index++ {
-		token := p.tokens[index]
+	for index := start; index+1 < len(allTokens); index++ {
+		token := allTokens[index]
 		if token.Range.Start.Offset >= span.End.Offset {
 			break
 		}
@@ -323,10 +351,10 @@ func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.
 			continue
 		}
 		next := index + 1
-		if p.tokens[next].Value.String() == "?" && next+1 < len(p.tokens) {
+		if allTokens[next].Value.String() == "?" && next+1 < len(allTokens) {
 			next++
 		}
-		if p.tokens[next].Value.String() == ":" && p.tokens[next].Range.Start.Offset < span.End.Offset {
+		if allTokens[next].Value.String() == ":" && allTokens[next].Range.Start.Offset < span.End.Offset {
 			if found {
 				return lexer.Range{}, false
 			}
