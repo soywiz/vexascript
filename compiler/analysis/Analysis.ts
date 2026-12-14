@@ -101,6 +101,8 @@ export interface AnalysisOptions {
    * Defaults to true.
    */
   checkTypes?: boolean;
+  /** Skip editor metadata when callers only use diagnostics and exported types. */
+  diagnosticsOnly?: boolean;
   /**
    * Populate type-driven emitter metadata. Bootstrap builds may disable this
    * after binding and rely on conservative lowering instead.
@@ -214,7 +216,8 @@ export class Analysis {
       options.externalDeclarationLocations ?? new Map(),
       validateTypes,
       importedSymbols,
-      options.externalDeclarationIndex
+      options.externalDeclarationIndex,
+      options.diagnosticsOnly
     ).check();
     options.profile?.({
       phase: validateTypes ? "type-checking" : "type-inference",

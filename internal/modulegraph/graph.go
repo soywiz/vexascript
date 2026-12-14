@@ -54,9 +54,10 @@ func (m *Module) EmitsRawTypeScript() bool {
 type Graph struct {
 	Entry *Module
 	// Dependencies precede their importers. IDs are assigned on discovery.
-	Modules       []*Module
-	GlobalModules []*Module
-	AssumeGlobals bool
+	Modules         []*Module
+	GlobalModules   []*Module
+	AssumeGlobals   bool
+	analysisSources <-chan *declarationSources
 }
 
 type ReadModule func(string) (*syntax.Program, error)
@@ -120,6 +121,18 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	staticModules, err := prepareStaticModules(entry, paths, globalPrograms.identity, readProgram, prefetch)
 	if err != nil {
 		return nil, err
+	}
+	if runtime.GOMAXPROCS(0) > 1 {
+		// Ambient declarations and built-in scopes can load while the remaining
+		// modules are discovered. An early graph error may leave the result unread.
+		prepared := make(chan *declarationSources, 1)
+		graph.analysisSources = prepared
+		go func() {
+			sources := newDeclarationSources()
+			sources.projectAmbientTypes(entry)
+			analysis.PrepareStandardRuntime()
+			prepared <- sources
+		}()
 	}
 	modules := make(map[string]*Module)
 	moduleIndex := 0
@@ -408,7 +421,13 @@ type AnalysisOptions struct {
 }
 
 func (g *Graph) Analyze(options AnalysisOptions) {
-	sources := newDeclarationSources()
+	var sources *declarationSources
+	if g.analysisSources == nil {
+		sources = newDeclarationSources()
+	} else {
+		sources = <-g.analysisSources
+		g.analysisSources = nil
+	}
 	globals := ambientDeclarations{origins: make(map[syntax.Node]string)}
 	globalModules := make(map[string]bool, len(g.GlobalModules))
 	for _, module := range g.GlobalModules {
@@ -473,13 +492,17 @@ func (g *Graph) Analyze(options AnalysisOptions) {
 			}
 		}
 		module.ImportedExtensions = extensions
-		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
+		result := analysis.Analyze(module.Program, analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
 			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
 			SkipTypeChecks: !options.CheckTypes, DOMLibrary: options.CheckTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
 			ExportTypesOnly: options.TranspileOnly && module.EmitsRawTypeScript(),
 		})
-		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}
+		sources.values[module.Program] = declarationValues{local: result.ExportTypes(module.Program), imported: imports}
+		if module.EmitsRawTypeScript() {
+			result = result.BundleDiagnostics()
+		}
+		module.Analysis = result
 	}
 }
 

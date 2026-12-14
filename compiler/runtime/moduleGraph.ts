@@ -1378,29 +1378,25 @@ export async function bundleModuleGraphAsModules(
       return;
     }
 
+    const checkOnly = runtimeModules !== undefined && parserOptions.language === "typescript" && !runtimeModules.has(filePath);
     const analysisStartedAt = monotonicNow();
     workCounts.analyzedModuleCount += 1;
+    const analysisOptions = {
+      externalDeclarations: prioritizedExternalDeclarations,
+      externalDeclarationLocations,
+      externalDeclarationIndex,
+      diagnosticsOnly: checkOnly,
+      ambientDeclarations: relevantAmbientDeclarations,
+      importedSymbols
+    };
     const compilationArtifacts = parsed
-        ? compileParsedSource(parsed, {
-          externalDeclarations: prioritizedExternalDeclarations,
-          externalDeclarationLocations,
-          externalDeclarationIndex,
-          ambientDeclarations: relevantAmbientDeclarations,
-          importedSymbols
-        })
-      : compileSource(source, parserOptions, {
-          externalDeclarations: prioritizedExternalDeclarations,
-          externalDeclarationLocations,
-          externalDeclarationIndex,
-          ambientDeclarations: relevantAmbientDeclarations,
-          importedSymbols
-        });
+      ? compileParsedSource(parsed, analysisOptions)
+      : compileSource(source, parserOptions, analysisOptions);
     phaseTimings.analysis += monotonicNow() - analysisStartedAt;
     const topLevelTypes = compilationArtifacts.analysis?.getTopLevelTypes() ?? null;
     analysisByPath.set(filePath, topLevelTypes);
 
     const emitStartedAt = monotonicNow();
-    const checkOnly = runtimeModules !== undefined && parserOptions.language === "typescript" && !runtimeModules.has(filePath);
     if (!checkOnly) {
       workCounts.emittedModuleCount += 1;
       emitRuntimeSeed ??= moduleEmitRuntimeSeed(
