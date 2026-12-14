@@ -472,6 +472,7 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 		extensions map[string][]analysis.Extension
 	}
 	var jobs []diagnosticJob
+	domLibraries := make(map[string]bool)
 	modules := g.CompiledModules()
 	if staged {
 		sources.graphRanks = make(map[*syntax.Program]int, len(modules))
@@ -534,10 +535,20 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 			}
 		}
 		module.ImportedExtensions = extensions
+		domLibrary := false
+		if options.CheckTypes {
+			directory := filepath.Dir(module.Path)
+			var known bool
+			domLibrary, known = domLibraries[directory]
+			if !known {
+				domLibrary = project.HasDOMLibrary(directory)
+				domLibraries[directory] = domLibrary
+			}
+		}
 		analysisOptions := analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
 			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
-			SkipTypeChecks: !options.CheckTypes, DOMLibrary: options.CheckTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
+			SkipTypeChecks: !options.CheckTypes, DOMLibrary: domLibrary,
 			ExportTypesOnly: options.TranspileOnly && module.EmitsRawTypeScript(),
 		}
 		signatureOptions := analysisOptions
