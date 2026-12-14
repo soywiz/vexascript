@@ -90,6 +90,14 @@ describe("rewriteStaticDynamicImports", () => {
     expect(rewriteStaticDynamicImports('await import("./foo.mjs");')).toBe('await __vexaImport("./foo.mjs");');
   });
 
+  it("discards calls found before a tokenizer error", () => {
+    const source = 'require("before-error"); import("before-error"); "unterminated';
+
+    expect(detectStaticRequires(source)).toEqual([]);
+    expect(detectStaticDynamicImports(source)).toEqual([]);
+    expect(rewriteStaticDynamicImports(source)).toBe(source);
+  });
+
   it("does not rewrite import examples that appear inside string literals", () => {
     const source = [
       'const warning = "lazy: Expected the result of a dynamic import() call. Your code should look like: lazy(() => import(\'./MyComponent\'))";',
