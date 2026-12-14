@@ -235,7 +235,6 @@ export class TypeChecker {
   private readonly topLevelTypeAliases = new Map<string, AnalysisType>();
   private readonly expressionTypes: Map<Node, AnalysisType> = new Map();
   private readonly declaredIdentifierTypesByNode = new WeakMap<Node, AnalysisType>();
-  private assignmentCounts: Map<string, number> | undefined;
   private readonly contextualObjectLiteralProperties: Map<ObjectLiteral, ReadonlyMap<string, AnalysisType>> = new Map();
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: Map<ObjectLiteral, ReadonlyMap<string, string>> = new Map();
   private readonly autoAwaitExpressions: Set<Node> = new Set();
@@ -292,7 +291,6 @@ export class TypeChecker {
   private generatorInferenceElementTypes: AnalysisType[] = [];
   private readonly assignabilityCache = new WeakMap<AnalysisType, WeakMap<AnalysisType, boolean | "pending">>();
   private readonly analysisTypeIds: WeakMap<object, number> = new WeakMap<object, number>();
-  private readonly explicitlyUnknownIdentifiers: WeakSet<object> = new WeakSet<object>();
   private readonly unresolvedImportedIdentifiers: WeakSet<object> = new WeakSet<object>();
   private readonly unresolvedExtensionPropertyImports = new Set<string>();
   private readonly unresolvedUnknownExpressions: WeakSet<object> = new WeakSet<object>();
@@ -437,20 +435,6 @@ export class TypeChecker {
     this.collectTypeAliasStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectVarStatements(program.body, this.nonExternalNamedTypeNames);
     this.collectAnnotationStatements(program.body);
-    this.collectExplicitlyUnknownIdentifiers(program);
-  }
-
-  private collectExplicitlyUnknownIdentifiers(program: Program): void {
-    walkAst(program, (node) => {
-      const candidate = node as Node & { name?: BindingName; typeAnnotation?: Node };
-      const typeAnnotation = candidate.typeAnnotation as (Identifier) | undefined;
-      if (!(typeAnnotation instanceof Identifier) || typeAnnotation.name !== "unknown" || !candidate.name) {
-        return;
-      }
-      for (const identifier of bindingIdentifiers(candidate.name)) {
-        this.explicitlyUnknownIdentifiers.add(identifier);
-      }
-    });
   }
 
   private recordIdentifierResolution(identifier: Identifier, symbol: AnalysisSymbol): void {
@@ -2783,19 +2767,7 @@ export class TypeChecker {
   }
 
   private hasSingleAssignment(name: string): boolean {
-    const cached = this.assignmentCounts;
-    if (cached) return cached.get(name) === 1;
-    const counts = new Map<string, number>();
-    walkAst(this.program, (node) => {
-      const target = node instanceof AssignmentExpression ? node.left
-        : node instanceof UpdateExpression ? node.argument
-        : node instanceof ForStatement && node.iterationKind ? node.iterator : undefined;
-      if (target instanceof Identifier) {
-        counts.set(target.name, (counts.get(target.name) ?? 0) + 1);
-      }
-    });
-    this.assignmentCounts = counts;
-    return counts.get(name) === 1;
+    return this.bound.assignmentCounts.get(name) === 1;
   }
 
   private activeFlowContext(): FlowContext {
@@ -7540,6 +7512,15 @@ export class TypeChecker {
       return builtinType(normalizedTypeName as BuiltinTypeName);
     }
     const referencesLocalTypeParameter = this.referencesTypeParameterWord(normalizedTypeName, localTypeParameterNames);
+    if (isSimpleTypeName(normalizedTypeName)) {
+      return this.typeFromNamedShapeWithTypeParameters(
+        typeName,
+        localTypeParameterNames,
+        referencesLocalTypeParameter,
+        contextualThisTypeName,
+        preserveDirectIndexedObjectParameter
+      );
+    }
     const functionType = this.functionTypeFromAnnotationText(
       typeName,
       localTypeParameterNames,
@@ -7700,7 +7681,23 @@ export class TypeChecker {
           )
       );
     }
-    const parsed = parseTypeNameShape(normalizedTypeName);
+    return this.typeFromNamedShapeWithTypeParameters(
+      typeName,
+      localTypeParameterNames,
+      referencesLocalTypeParameter,
+      contextualThisTypeName,
+      preserveDirectIndexedObjectParameter
+    );
+  }
+
+  private typeFromNamedShapeWithTypeParameters(
+    typeName: string,
+    localTypeParameterNames: ReadonlySet<string>,
+    referencesLocalTypeParameter: boolean,
+    contextualThisTypeName?: string,
+    preserveDirectIndexedObjectParameter: boolean = false
+  ): AnalysisType {
+    const parsed = parseTypeNameShape(typeName.trim());
     const resolvedTypeArguments = parsed.typeArguments.map((typeArgument): AnalysisType =>
       this.typeFromTypeNameLooseWithTypeParameters(typeArgument, localTypeParameterNames, contextualThisTypeName, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
     );
@@ -16342,7 +16339,7 @@ export class TypeChecker {
         const baseIdentifier = member.object as Identifier;
         const usageOffset = nodeStartOffset(baseIdentifier);
         const symbol = this.resolve(baseIdentifier.name, scope, usageOffset);
-        if (!symbol || !this.explicitlyUnknownIdentifiers.has(symbol.node)) {
+        if (!symbol || !this.bound.explicitlyUnknownIdentifiers.has(symbol.node)) {
           return;
         }
       }
@@ -18774,6 +18771,9 @@ export class TypeChecker {
     const normalizedTypeName = typeAnnotation.name.trim();
     if (normalizedTypeName === "this" && contextualThisTypeName) {
       return this.typeFromTypeNameLoose(contextualThisTypeName);
+    }
+    if (isSimpleTypeName(normalizedTypeName)) {
+      return this.computeTypeFromTypeNameLoose(normalizedTypeName);
     }
     const functionType = this.functionTypeFromAnnotationText(typeAnnotation.name);
     if (functionType) {

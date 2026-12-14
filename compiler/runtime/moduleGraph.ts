@@ -514,6 +514,17 @@ function collectImportedDeclarations(dependencyAst: Program, importedNames: Set<
   return result;
 }
 
+const declarationMembership = new WeakMap<readonly Statement[], Set<Statement>>();
+
+function declarationSet(declarations: readonly Statement[]): Set<Statement> {
+  let membership = declarationMembership.get(declarations);
+  if (!membership) {
+    membership = new Set(declarations);
+    declarationMembership.set(declarations, membership);
+  }
+  return membership;
+}
+
 function appendExternalDeclarations(
   target: Statement[],
   targetLocations: Map<Statement, ExternalDeclarationLocation>,
@@ -521,12 +532,14 @@ function appendExternalDeclarations(
   locations: ReadonlyMap<Statement, ExternalDeclarationLocation>,
   fallbackFilePath?: string
 ): void {
-  const seen = new Set(target);
+  if (declarations.length === 0) return;
+  const seen = declarationSet(target);
   for (const declaration of declarations) {
     if (!seen.has(declaration)) {
       seen.add(declaration);
       target.push(declaration);
     }
+    if (targetLocations.has(declaration)) continue;
     const location = locations.get(declaration) ?? (fallbackFilePath
       ? {
           filePath: fallbackFilePath,
@@ -534,7 +547,7 @@ function appendExternalDeclarations(
           character: declaration.firstToken?.range.start.column ?? 0
         }
       : undefined);
-    if (location && !targetLocations.has(declaration)) {
+    if (location) {
       targetLocations.set(declaration, location);
     }
   }
@@ -547,7 +560,7 @@ function withLocalDeclarationPriority(
   if (localDeclarations.length === 0) {
     return [...externalDeclarations];
   }
-  const localSet = new Set(localDeclarations);
+  const localSet = declarationSet(localDeclarations);
   return [
     ...externalDeclarations.filter((declaration) => !localSet.has(declaration)),
     ...localDeclarations
@@ -580,6 +593,7 @@ async function collectNodeModulesTypings(
     workCounters
   );
   externalDeclarations.push(...imported.externalDeclarations);
+  declarationMembership.delete(externalDeclarations);
   for (const [declaration, location] of imported.externalDeclarationLocations) {
     externalDeclarationLocations.set(declaration, location);
   }

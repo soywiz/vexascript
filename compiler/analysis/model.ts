@@ -62,6 +62,8 @@ export interface BoundAnalysis {
   rootScope: Scope;
   scopeByNode: WeakMap<Node, Scope>;
   issues: AnalysisIssue[];
+  explicitlyUnknownIdentifiers: WeakSet<Node>;
+  assignmentCounts: Map<string, number>;
 }
 
 export function resolveScopeSymbol(
