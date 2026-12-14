@@ -128,6 +128,37 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 	}
 }
 
+func (r *Result) canUseCallableSignature(body *syntax.Block, contract returnContract) bool {
+	if !r.exportTypesOnly || contract.inferred != nil || contract.yield != nil {
+		return false
+	}
+	// Bodies may contribute shared declarations, import value types or runtime
+	// warnings even when their return types are known.
+	local := true
+	syntax.WalkNodes(body, func(node syntax.Node) bool {
+		if !local {
+			return false
+		}
+		switch node := node.(type) {
+		case *syntax.Class, *syntax.Enum, *syntax.Interface, *syntax.Namespace, *syntax.Import, *syntax.AnnotationStatement:
+			local = false
+		case *syntax.Function:
+			local = node.ReceiverType == nil
+		case *syntax.Variable:
+			local = node.ReceiverType == nil
+		case *syntax.Call:
+			local = !node.DynamicImport()
+		case *syntax.Identifier:
+			local = !strings.Contains(node.Name, "typeof ") && !strings.Contains(node.Name, "import(")
+		case *syntax.Binary:
+			left, _ := integerDivisionLiterals(node)
+			local = left == nil
+		}
+		return local
+	}, nil)
+	return local
+}
+
 func (contract returnContract) required() bool {
 	if contract.value == "" || strings.HasSuffix(contract.value, "?") {
 		return false

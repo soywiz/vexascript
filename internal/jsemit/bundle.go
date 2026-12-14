@@ -198,7 +198,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	result := module.Analysis
 	extension := strings.ToLower(filepath.Ext(module.Path))
 	typeScript := extension == ".ts" || extension == ".tsx"
-	if !module.Static && typeScript {
+	if module.EmitsRawTypeScript() {
 		result = &analysis.Result{}
 	}
 	e := newEmitter(result, options).withOptionalAssignmentScope()

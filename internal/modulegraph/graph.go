@@ -45,6 +45,12 @@ type Dependency struct {
 	NodeExternal bool
 }
 
+// EmitsRawTypeScript reports whether the bundle emits this module from syntax.
+func (m *Module) EmitsRawTypeScript() bool {
+	extension := strings.ToLower(filepath.Ext(m.Path))
+	return !m.Static && (extension == ".ts" || extension == ".tsx")
+}
+
 type Graph struct {
 	Entry *Module
 	// Dependencies precede their importers. IDs are assigned on discovery.
@@ -396,7 +402,12 @@ func (g *Graph) CompiledModules() []*Module {
 	return slices.Concat(inlineGlobals, g.Modules)
 }
 
-func (g *Graph) Analyze(checkTypes bool) {
+type AnalysisOptions struct {
+	CheckTypes    bool
+	TranspileOnly bool
+}
+
+func (g *Graph) Analyze(options AnalysisOptions) {
 	sources := newDeclarationSources()
 	globals := ambientDeclarations{origins: make(map[syntax.Node]string)}
 	globalModules := make(map[string]bool, len(g.GlobalModules))
@@ -465,7 +476,8 @@ func (g *Graph) Analyze(checkTypes bool) {
 		module.Analysis = analysis.Analyze(module.Program, analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
 			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
-			SkipTypeChecks: !checkTypes, DOMLibrary: checkTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
+			SkipTypeChecks: !options.CheckTypes, DOMLibrary: options.CheckTypes && project.HasDOMLibrary(filepath.Dir(module.Path)),
+			ExportTypesOnly: options.TranspileOnly && module.EmitsRawTypeScript(),
 		})
 		sources.values[module.Program] = declarationValues{local: module.Analysis.ExportTypes(module.Program), imported: imports}
 	}

@@ -12,15 +12,11 @@ import (
 )
 
 func (r *Result) recordIntegerDivisionWarning(node *syntax.Binary, result string) {
-	if result != "int" || node.Operator != "\\" && node.Operator != "/" {
+	if result != "int" {
 		return
 	}
-	left, leftLiteral := node.Left.(*syntax.Literal)
-	right, rightLiteral := node.Right.(*syntax.Literal)
-	if !leftLiteral || !rightLiteral || left.Kind != syntax.IntLiteral || right.Kind != syntax.IntLiteral {
-		return
-	}
-	if node.Operator == "/" && (!left.ExplicitInt || !right.ExplicitInt) {
+	left, right := integerDivisionLiterals(node)
+	if left == nil {
 		return
 	}
 	value, numerator := left.Value.(float64)
@@ -40,6 +36,21 @@ func (r *Result) recordIntegerDivisionWarning(node *syntax.Binary, result string
 			integerDivisionLiteral(left), node.Operator, integerDivisionLiteral(right), hint),
 		Range: node.Location(), Warning: true,
 	}
+}
+
+func integerDivisionLiterals(node *syntax.Binary) (left, right *syntax.Literal) {
+	if node.Operator != "\\" && node.Operator != "/" {
+		return nil, nil
+	}
+	left, leftLiteral := node.Left.(*syntax.Literal)
+	right, rightLiteral := node.Right.(*syntax.Literal)
+	if !leftLiteral || !rightLiteral || left.Kind != syntax.IntLiteral || right.Kind != syntax.IntLiteral {
+		return nil, nil
+	}
+	if node.Operator == "/" && (!left.ExplicitInt || !right.ExplicitInt) {
+		return nil, nil
+	}
+	return left, right
 }
 
 func integerDivisionLiteral(node *syntax.Literal) string {
