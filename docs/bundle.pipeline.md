@@ -10,6 +10,12 @@ The CLI bundle flow is currently a two-stage pipeline coordinated by `cli/cliSha
 2. `bundleModuleGraphAsModules(...)` in `compiler/runtime/moduleGraph.ts` resolves and compiles the local source graph rooted at the entry file.
 3. `bundleNodeModuleGraph(...)` in `cli/nodeModuleBundle.ts` takes the already-emitted local entry source, local-module source map, and parsed TypeScript handed off from step 2, then resolves and wraps remaining package/runtime dependencies into one final ESM bundle.
 
+## Native Go bundle
+
+The Go bundle discovers modules and resolves their dependencies in `internal/modulegraph`. The compiler can parse resolved files ahead of traversal, and `internal/jsemit` emits module bodies concurrently before assembling them in graph order.
+
+With `--transpile-only`, dynamically reached TypeScript modules that emit directly from syntax use callable signatures when the body contributes no inferred return type, shared declarations or lowering warnings. The export analysis still visits bodies that supply an inferred function return, getter type or generator type. VexaScript modules and checked bundles use the full analysis.
+
 ## Current Phase Ownership
 
 ### `compiler/runtime/moduleGraph.ts`

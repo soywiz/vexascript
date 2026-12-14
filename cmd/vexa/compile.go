@@ -353,7 +353,10 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	parser.workers.Wait()
 	if err == nil {
 		start := time.Now()
-		graph.Analyze(check && externalCheck == nil)
+		graph.Analyze(modulegraph.AnalysisOptions{
+			CheckTypes:    check && externalCheck == nil,
+			TranspileOnly: !check,
+		})
 		if timings != nil {
 			timings.analysis = time.Since(start)
 		}

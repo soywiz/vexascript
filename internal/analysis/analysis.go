@@ -34,6 +34,9 @@ type Options struct {
 	TrackScopes         bool
 	SourcePath          string
 	SkipTypeChecks      bool
+	// ExportTypesOnly keeps export inference and lowering warnings for modules
+	// whose JavaScript is emitted from syntax.
+	ExportTypesOnly bool
 }
 
 type Binding struct {
@@ -68,6 +71,7 @@ type Result struct {
 	integerDivisionWarnings map[*syntax.Binary]Issue
 	program                 *syntax.Program
 	skipTypeChecks          bool
+	exportTypesOnly         bool
 	domLibrary              bool
 	jsxIntrinsicElements    []typeField
 	JSXElements             []*syntax.JSX
@@ -181,6 +185,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	result := &Result{
 		program:              program,
 		skipTypeChecks:       true,
+		exportTypesOnly:      options.SkipTypeChecks && options.ExportTypesOnly,
 		domLibrary:           options.DOMLibrary,
 		Types:                make(map[syntax.Node]string),
 		typeMembers:          make(map[syntax.Node]typeMember),
@@ -581,6 +586,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			} else {
 				local.returns.inferred = &returnInference{}
 			}
+		}
+		if node.ReceiverType == nil && r.canUseCallableSignature(node.Body, local.returns) {
+			return
 		}
 		r.callableBody(node.Body, node.Name, node.ReturnType, local, node.Async || node.Sync, node.Generator, node.Declared || node.MissingBody)
 		if inference := local.returns.inferred; inference != nil {

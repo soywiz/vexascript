@@ -301,6 +301,9 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 				method.ReturnType == nil && !method.Generator && !method.MissingBody {
 				methodScope.returns.inferred = &returnInference{}
 			}
+			if r.canUseCallableSignature(method.Body, methodScope.returns) {
+				continue
+			}
 			r.callableBody(method.Body, method.Name, method.ReturnType, methodScope, async, method.Generator,
 				class.Declared || method.Abstract || method.MissingBody)
 			if inference := methodScope.returns.inferred; inference != nil {
