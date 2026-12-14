@@ -40,7 +40,7 @@ type emittedDiagnostics struct{}
 
 func (emittedDiagnostics) Error() string { return "Compilation failed" }
 
-func parseFile(path string, stderr io.Writer, sourcePrefix string) (*compiled, error) {
+func parseFile(path string, stderr io.Writer, sourcePrefix string, deferTokens bool) (*compiled, error) {
 	file := &compiled{path: path}
 	start := time.Now()
 	source, err := readSource(path)
@@ -52,7 +52,11 @@ func parseFile(path string, stderr io.Writer, sourcePrefix string) (*compiled, e
 	start = time.Now()
 	extension := strings.ToLower(filepath.Ext(path))
 	options := lexer.Options{JSX: extension != ".ts", TypeScript: extension == ".ts" || extension == ".tsx"}
-	file.program, err = syntax.Parse(file.source, options)
+	parse := syntax.Parse
+	if deferTokens {
+		parse = syntax.ParseForCompilation
+	}
+	file.program, err = parse(file.source, options)
 	if err != nil {
 		var tokenizeError *lexer.Error
 		var parseError *syntax.Error
@@ -77,7 +81,7 @@ func compileFile(path string, check bool, stderr io.Writer, sourcePrefix string)
 	if externalCheck != nil {
 		diagnostics = &parseDiagnostics
 	}
-	file, err := parseFile(path, diagnostics, sourcePrefix)
+	file, err := parseFile(path, diagnostics, sourcePrefix, !check)
 	if err == nil {
 		start := time.Now()
 		options := modulegraph.DeclarationOptions(path, file.program, nil)
@@ -276,15 +280,17 @@ type moduleParseResult struct {
 // The graph consumes modules in dependency order. Only lexing and parsing are
 // speculative, and diagnostics are published when the graph reads the result.
 type moduleParser struct {
-	pending map[string]<-chan moduleParseResult
-	slots   chan struct{}
-	workers sync.WaitGroup
+	pending     map[string]<-chan moduleParseResult
+	slots       chan struct{}
+	workers     sync.WaitGroup
+	deferTokens bool
 }
 
-func newModuleParser() *moduleParser {
+func newModuleParser(deferTokens bool) *moduleParser {
 	return &moduleParser{
-		pending: make(map[string]<-chan moduleParseResult),
-		slots:   make(chan struct{}, runtime.GOMAXPROCS(0)-1),
+		pending:     make(map[string]<-chan moduleParseResult),
+		slots:       make(chan struct{}, runtime.GOMAXPROCS(0)-1),
+		deferTokens: deferTokens,
 	}
 }
 
@@ -304,7 +310,7 @@ func (p *moduleParser) prefetch(filename string) {
 		defer p.workers.Done()
 		defer func() { <-p.slots }()
 		var diagnostics bytes.Buffer
-		file, err := parseFile(filename, &diagnostics, "")
+		file, err := parseFile(filename, &diagnostics, "", p.deferTokens)
 		result <- moduleParseResult{file, diagnostics.String(), err}
 	}()
 }
@@ -318,7 +324,7 @@ func (p *moduleParser) read(filename string, stderr io.Writer) (*compiled, error
 		}
 		return parsed.file, parsed.err
 	}
-	return parseFile(filename, stderr, "")
+	return parseFile(filename, stderr, "", p.deferTokens)
 }
 
 func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
@@ -333,7 +339,7 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		diagnostics = &parseDiagnostics
 	}
 	sources := make(map[string]*compiled)
-	parser := newModuleParser()
+	parser := newModuleParser(!check)
 	options.Prefetch = parser.prefetch
 	graph, err := modulegraph.Load(input, options, func(filename string) (*syntax.Program, error) {
 		file, err := parser.read(filename, diagnostics)

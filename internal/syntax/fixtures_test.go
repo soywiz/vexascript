@@ -29,6 +29,33 @@ func TestDynamicImportDiscoveryHint(t *testing.T) {
 	}
 }
 
+func TestCompilationDefersSourceTokens(t *testing.T) {
+	const source = "// declaration\nconst first = 'value';\nconst second = first;"
+	options := lexer.Options{TypeScript: true}
+	eager, err := Parse(source, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deferred, err := ParseForCompilation(source, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deferred.MayContainDynamicImports() || deferred.tokens != nil || deferred.lazyTokens == nil || len(deferred.lazyTokens.tokens) != 0 {
+		t.Fatal("compilation should preserve the import hint without keeping source tokens")
+	}
+	for index, name := range []string{"first declaration", "second declaration"} {
+		span := eager.Body[index].Location()
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			first, last, found := deferred.BoundaryTokens(span)
+			wantFirst, wantLast, wantFound := eager.BoundaryTokens(span)
+			if !found || !wantFound || !reflect.DeepEqual(first, wantFirst) || !reflect.DeepEqual(last, wantLast) {
+				t.Fatalf("got tokens %v and %v, want %v and %v", first, last, wantFirst, wantLast)
+			}
+		})
+	}
+}
+
 func TestSharedFixtures(t *testing.T) {
 	root := filepath.Join("..", "..", "testFixtures", "parity", "parser")
 	inputs, err := filepath.Glob(filepath.Join(root, "*.input"))

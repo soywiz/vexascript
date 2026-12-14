@@ -51,6 +51,17 @@ func Parse(source string, options lexer.Options) (*Program, error) {
 	return parse(source, options, strictSource)
 }
 
+// ParseForCompilation retains source tokens only when diagnostics need them.
+func ParseForCompilation(source string, options lexer.Options) (*Program, error) {
+	program, err := Parse(source, options)
+	if err != nil {
+		return nil, err
+	}
+	program.lazyTokens = &lazyProgramTokens{source: source, options: options}
+	program.tokens = nil
+	return program, nil
+}
+
 // ParseForFormatting can recover a missing space between a type argument list and an assignment.
 func ParseForFormatting(source string, options lexer.Options) (*Program, error) {
 	return parse(source, options, formatSource)

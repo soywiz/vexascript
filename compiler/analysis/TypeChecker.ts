@@ -7030,6 +7030,7 @@ export class TypeChecker {
         type.typeArguments?.map((typeArgument) => this.normalizeLooseNamedType(typeArgument))
       );
     }
+    if (isSimpleTypeName(type.name)) return type;
     const computed = this.typeFromComputedTypeNameLoose(type.name);
     if (computed) {
       return computed;
@@ -19650,6 +19651,7 @@ export class TypeChecker {
     if (!type) {
       return UNKNOWN_TYPE;
     }
+    if (type instanceof BuiltinType || type instanceof LiteralType || type instanceof UnknownType) return type;
     const cached = this.expandedTypesBySource.get(type);
     if (cached) {
       return cached;
@@ -19688,10 +19690,9 @@ export class TypeChecker {
         }
         return this.evaluateAwaitedType(innerExpanded);
       }
-      if (namedSource.typeArguments && namedSource.typeArguments.length > 0) {
-        const expandedArguments = namedSource.typeArguments.map(
-          (typeArgument: AnalysisType): AnalysisType => this.expandTypeAliases(typeArgument)
-        );
+      const sourceArguments = namedSource.typeArguments;
+      const expandedArguments = sourceArguments?.map((typeArgument): AnalysisType => this.expandTypeAliases(typeArgument));
+      if (expandedArguments?.length) {
         if (["Omit", "OmitKeyof", "Pick", "Partial", "Required", "WithRequired"].includes(namedSource.name)) {
           const unresolvedTypeParameter = expandedArguments.some(
             (typeArgument) => typeArgument instanceof NamedType &&
@@ -19713,7 +19714,7 @@ export class TypeChecker {
             specialResolved.typeArguments?.length === expandedArguments.length &&
             specialResolved.typeArguments.every((typeArgument, index) => typeArgument === expandedArguments[index])
           ) {
-            return namedSource.typeArguments.every(
+            return sourceArguments!.every(
               (typeArgument, index) => typeArgument === expandedArguments[index]
             ) ? namedSource : specialResolved;
           }
@@ -19722,15 +19723,9 @@ export class TypeChecker {
       }
       const typeAlias = this.typeAliasForResolution(namedSource.name);
       if (!typeAlias || this.activeTypeAliasNames.has(namedSource.name)) {
-        if (!namedSource.typeArguments || namedSource.typeArguments.length === 0) {
-          return namedSource;
-        }
-        const expandedArguments = namedSource.typeArguments.map(
-          (typeArgument: AnalysisType): AnalysisType => this.expandTypeAliases(typeArgument)
-        );
-        return namedSource.typeArguments.every(
-          (typeArgument, index) => typeArgument === expandedArguments[index]
-        ) ? namedSource : namedType(namedSource.name, expandedArguments, namedSource.interfaceDeclaration);
+        return !expandedArguments || sourceArguments!.every((argument, index) => argument === expandedArguments[index])
+          ? namedSource
+          : namedType(namedSource.name, expandedArguments, namedSource.interfaceDeclaration);
       }
       const aliasCacheKey = typeToString(namedSource);
       const cacheAliasExpansion = !this.typeContainsActiveTypeParameterReference(namedSource);
@@ -19800,66 +19795,67 @@ export class TypeChecker {
     }
 
     if (type instanceof ArrayType) {
-      const arraySource = type as ArrayType;
-      return arrayType(this.expandTypeAliases(arraySource.elementType), arraySource.isReadonly === true);
+      const elementType = this.expandTypeAliases(type.elementType);
+      return elementType === type.elementType ? type : arrayType(elementType, type.isReadonly === true);
     }
 
     if (type instanceof RangeType) {
-      const rangeSource = type as RangeType;
-      return rangeType(this.expandTypeAliases(rangeSource.elementType));
+      const elementType = this.expandTypeAliases(type.elementType);
+      return elementType === type.elementType ? type : rangeType(elementType);
     }
 
     if (type instanceof FunctionType) {
-      const functionSource = type as FunctionType;
-      const localTypeParameters = new Set(functionSource.typeParameters ?? []);
+      const localTypeParameters = type.typeParameters?.length ? new Set(type.typeParameters) : undefined;
       const expandNestedType = (nestedType: AnalysisType): AnalysisType =>
-        this.typeContainsTypeParameterReference(nestedType, localTypeParameters)
+        localTypeParameters && this.typeContainsTypeParameterReference(nestedType, localTypeParameters)
           ? nestedType
           : this.expandTypeAliases(nestedType);
-      const parameters: FunctionTypeParameter[] = [];
-      for (const parameter of functionSource.parameters) {
-        parameters.push(new FunctionTypeParameter(
-          parameter.name,
-          expandNestedType(parameter.type),
-          parameter.receiver || undefined,
-          parameter.optional,
-          parameter.rest || undefined
-        ));
+      let parameters = type.parameters;
+      for (let index = 0; index < type.parameters.length; index += 1) {
+        const parameter = type.parameters[index]!;
+        const expanded = expandNestedType(parameter.type);
+        if (expanded === parameter.type) continue;
+        if (parameters === type.parameters) parameters = [...parameters];
+        parameters[index] = new FunctionTypeParameter(
+          parameter.name, expanded, parameter.receiver, parameter.optional, parameter.rest
+        );
       }
-      const expandedConstraints = this.transformTypeMap(
-        functionSource.typeParameterConstraints,
-        expandNestedType
-      );
-      const expandedDefaults = this.transformTypeMap(
-        functionSource.typeParameterDefaults,
-        expandNestedType
-      );
-      return functionType(
-        parameters,
-        expandNestedType(functionSource.returnType),
-        functionSource.typeParameters,
-        expandedConstraints,
-        expandedDefaults,
-        functionSource.assertion
-          ? {
-              target: functionSource.assertion.target,
-              ...(functionSource.assertion.type ? { type: this.expandTypeAliases(functionSource.assertion.type) } : {})
-            }
-          : undefined,
-        functionSource.constTypeParameters
-      );
+      const expandedConstraints = this.expandAliasProperties(type.typeParameterConstraints, expandNestedType);
+      const expandedDefaults = this.expandAliasProperties(type.typeParameterDefaults, expandNestedType);
+      const returnType = expandNestedType(type.returnType);
+      const assertionType = type.assertion?.type ? this.expandTypeAliases(type.assertion.type) : undefined;
+      const assertion = type.assertion && assertionType !== undefined && assertionType !== type.assertion.type
+        ? { target: type.assertion.target, type: assertionType }
+        : type.assertion;
+      if (parameters === type.parameters && expandedConstraints === type.typeParameterConstraints &&
+          expandedDefaults === type.typeParameterDefaults && returnType === type.returnType && assertion === type.assertion) {
+        return type;
+      }
+      return functionType(parameters, returnType, type.typeParameters, expandedConstraints, expandedDefaults,
+        assertion, type.constTypeParameters);
     }
 
     if (type instanceof ObjectType) {
-      const objectSource = type as ObjectType;
-      const properties = new Map<string, AnalysisType>();
-      for (const name of objectSource.properties.keys()) {
-        properties.set(name, this.expandTypeAliases(objectSource.properties.get(name)!));
-      }
-      return objectTypeWithProperties(properties, objectSource.propertyOwnerTypeNames);
+      const properties = this.expandAliasProperties(type.properties, (property) => this.expandTypeAliases(property));
+      return !properties || properties === type.properties ? type : objectTypeWithProperties(properties, type.propertyOwnerTypeNames);
     }
 
     return type;
+  }
+
+  private expandAliasProperties(
+    source: ReadonlyMap<string, AnalysisType> | undefined,
+    transform: (type: AnalysisType) => AnalysisType
+  ): ReadonlyMap<string, AnalysisType> | undefined {
+    if (!source) return undefined;
+    let expanded: Map<string, AnalysisType> | undefined;
+    for (const [name, type] of source) {
+      const result = transform(type);
+      if (result === type) continue;
+      expanded ??= new Map(source);
+      expanded.set(name, result);
+    }
+    return expanded ?? source;
   }
 
   private typeParameterSubstitutions(
