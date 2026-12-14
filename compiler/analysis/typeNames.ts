@@ -159,6 +159,7 @@ interface InlineTypeReference {
 }
 
 export function inlineTypeReferences(text: string): InlineTypeReference[] {
+  if (!text.includes("import(")) return [];
   const references: InlineTypeReference[] = [];
   const pattern = /import\(("(?:[^"\\]|\\.)*")\)\.([A-Za-z_$][\w$]*)/y;
   scanTypeText(text, (character, index) => {

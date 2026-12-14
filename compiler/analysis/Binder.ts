@@ -1,5 +1,5 @@
-import { AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, VarStatement } from "compiler/ast/ast";
-import type { CatchClause, DoWhileStatement, ForStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, AssignmentExpression, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, ForStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, UpdateExpression, VarStatement } from "compiler/ast/ast";
+import type { BindingName, CatchClause, DoWhileStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 
 
@@ -109,6 +109,8 @@ export class Binder {
   private readonly extensionsByReceiver = new Map<string, (FunctionStatement | VarStatement)[]>();
   private readonly duplicateClassVariableNodes = new WeakSet<Node>();
   private readonly issues: AnalysisIssue[] = [];
+  private readonly explicitlyUnknownIdentifiers = new WeakSet<Node>();
+  private readonly assignmentCounts = new Map<string, number>();
 
   constructor(
     private readonly program: Program,
@@ -166,7 +168,9 @@ export class Binder {
     return {
       rootScope: this.rootScope,
       scopeByNode: this.scopeByNode,
-      issues: [...this.issues]
+      issues: [...this.issues],
+      explicitlyUnknownIdentifiers: this.explicitlyUnknownIdentifiers,
+      assignmentCounts: this.assignmentCounts
     };
   }
 
@@ -174,9 +178,24 @@ export class Binder {
     const nodes = [node];
     const scopes = [parent];
     const children: Node[] = [];
+    const countedAssignments = new WeakSet<Node>();
     while (nodes.length > 0) {
       const current = nodes.pop()!;
       const enclosing = scopes.pop()!;
+      const candidate = current as Node & { name?: BindingName; typeAnnotation?: Node };
+      const annotation = candidate.typeAnnotation;
+      if (annotation instanceof Identifier && annotation.name === "unknown" && candidate.name) {
+        for (const identifier of bindingIdentifiers(candidate.name)) {
+          this.explicitlyUnknownIdentifiers.add(identifier);
+        }
+      }
+      const target = current.kind === NodeKind.AssignmentExpression ? (current as AssignmentExpression).left
+        : current.kind === NodeKind.UpdateExpression ? (current as UpdateExpression).argument
+        : current.kind === NodeKind.ForStatement && (current as ForStatement).iterationKind ? (current as ForStatement).iterator : undefined;
+      if (target instanceof Identifier && !countedAssignments.has(current)) {
+        countedAssignments.add(current);
+        this.assignmentCounts.set(target.name, (this.assignmentCounts.get(target.name) ?? 0) + 1);
+      }
       let scope = this.scopeByNode.get(current) ?? enclosing;
       if ((current instanceof ArrowFunctionExpression || current instanceof FunctionExpression) && current.body instanceof BlockStatement) {
         if (scope === enclosing) {
