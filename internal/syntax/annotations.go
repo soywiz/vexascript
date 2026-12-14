@@ -53,7 +53,7 @@ func (p *parser) annotated(parse func() Node) Node {
 func (p *parser) annotationApplications() []*AnnotationApplication {
 	var annotations []*AnnotationApplication
 	for p.take("@") {
-		at := p.tokens[p.index-1].Range.Start
+		at := p.tokens.StartAt(p.index - 1)
 		name := p.identifier()
 		args := make([]Node, 0)
 		if p.take("(") {
@@ -82,10 +82,10 @@ func (p *parser) invalidAnnotation(message string, node Node, fallback *Annotati
 		node = fallback.Name
 	}
 	start := node.Location().Start.Offset
-	index := sort.Search(len(p.tokens), func(index int) bool {
-		return p.tokens[index].Range.Start.Offset >= start
+	index := sort.Search(p.tokens.Len(), func(index int) bool {
+		return p.tokens.StartAt(index).Offset >= start
 	})
-	panic(&Error{Message: message, Token: p.tokens[index]})
+	panic(&Error{Message: message, Token: p.tokens.At(index)})
 }
 
 func isAnnotationLiteral(node Node, kind Kind) bool {

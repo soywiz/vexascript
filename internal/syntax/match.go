@@ -109,7 +109,8 @@ func (p *parser) startsMatchArm() bool {
 		return false
 	}
 	line, nesting := p.position().Line, 0
-	for _, token := range p.tokens[p.index:] {
+	for index := p.index; index < p.tokens.Len(); index++ {
+		token := p.tokens.At(index)
 		if token.Range.Start.Line != line {
 			break
 		}
@@ -165,7 +166,7 @@ func (p *parser) patternPrimary() *Pattern {
 		name := p.identifier()
 		return &Pattern{Kind: PatternBinding, Name: name, Type: p.annotation()}
 	case p.take("..."):
-		start := p.tokens[p.index-1].Range.Start
+		start := p.tokens.StartAt(p.index - 1)
 		if p.is(",") || p.is("]") {
 			return &Pattern{Kind: PatternRest}
 		}
@@ -177,7 +178,7 @@ func (p *parser) patternPrimary() *Pattern {
 		operator := p.advance().Value.String()
 		return &Pattern{Kind: PatternCompare, Operator: operator, Operand: p.expression(9)}
 	}
-	if p.peek().Kind == lexer.Identifier && !p.is("true") && !p.is("false") && !p.is("null") && !p.is("undefined") {
+	if p.tokens.KindAt(p.index) == lexer.Identifier && !p.is("true") && !p.is("false") && !p.is("null") && !p.is("undefined") {
 		name := p.identifier()
 		if p.is("(") || p.is(".") || p.is("[") && p.position().Line == name.Range.End.Line {
 			return &Pattern{Kind: PatternExpression, Operand: p.postfix(name, name.Range.Start)}
@@ -230,7 +231,7 @@ func (p *parser) objectPattern() *Pattern {
 		if computed {
 			key = p.expression(1)
 			p.expect("]")
-		} else if p.peek().Kind == lexer.String {
+		} else if p.tokens.KindAt(p.index) == lexer.String {
 			name = p.value()
 			key = p.primary()
 		} else {

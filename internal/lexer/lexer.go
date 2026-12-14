@@ -249,12 +249,25 @@ func (r *reader) comment(shebang bool) (Comment, bool) {
 type lexer struct {
 	reader
 	options  Options
-	tokens   []Token
+	tokens   *TokenBuffer
 	pending  []Comment
 	openTags []string
 }
 
-func Tokenize(source string, options Options) (tokens []Token, err error) {
+func Tokenize(source string, options Options) ([]Token, error) {
+	tokens, err := tokenizeBuffer(source, options, false)
+	if err != nil {
+		return nil, err
+	}
+	return tokens.Slice(0, tokens.Len()), nil
+}
+
+// TokenizeBuffer keeps source positions compact for parser lookups.
+func TokenizeBuffer(source string, options Options) (*TokenBuffer, error) {
+	return tokenizeBuffer(source, options, true)
+}
+
+func tokenizeBuffer(source string, options Options, compact bool) (tokens *TokenBuffer, err error) {
 	// All errors terminate the scan. Catch only documented lexical errors.
 	defer func() {
 		if failure := recover(); failure != nil {
@@ -278,7 +291,9 @@ func Tokenize(source string, options Options) (tokens []Token, err error) {
 	}
 	// Use a bounded estimate to limit growth copies without reserving a large
 	// token buffer for a source file that consists mostly of trivia.
-	l := lexer{reader: reader{source: units}, options: options, tokens: make([]Token, 0, min(len(units)/5+1, 16_384))}
+	capacity := min(len(units)/5+1, 16_384)
+	packedPositions := compact && uint64(len(units)) <= uint64(^uint32(0))
+	l := lexer{reader: reader{source: units}, options: options, tokens: newTokenBuffer(capacity, packedPositions)}
 	for l.peek() != eof {
 		if l.skipTrivia(true) {
 			continue
@@ -290,12 +305,12 @@ func Tokenize(source string, options Options) (tokens []Token, err error) {
 }
 
 func (l *lexer) push(token Token) {
-	token.Index = len(l.tokens)
+	token.Index = l.tokens.Len()
 	if len(l.pending) > 0 {
 		token.setLeadingComments(l.pending)
 		l.pending = nil
 	}
-	l.tokens = append(l.tokens, token)
+	l.tokens.append(token)
 }
 
 func (l *lexer) skipTrivia(shebang bool) bool {
@@ -311,14 +326,16 @@ func (l *lexer) skipTrivia(shebang bool) bool {
 }
 
 func (l *lexer) readCodeToken() {
+	code := l.peek()
 	var previous *Token
-	if len(l.tokens) > 0 {
-		previous = &l.tokens[len(l.tokens)-1]
+	if code == '/' || (code == '<' && l.options.JSX) {
+		token := l.tokens.previous()
+		previous = &token
 	}
 	switch {
-	case l.options.JSX && l.peek() == '<' && (identifierStart(l.next()) || l.next() == '>') && allowsRegExp(previous):
+	case l.options.JSX && code == '<' && (identifierStart(l.next()) || l.next() == '>') && allowsRegExp(previous):
 		l.jsxElement()
-	case l.peek() == '\x60':
+	case code == '\x60':
 		for _, token := range l.template() {
 			l.push(token)
 		}

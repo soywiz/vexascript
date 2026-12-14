@@ -24,7 +24,7 @@ func (e *Export) Path() string {
 }
 
 func (p *parser) exportStatement(start lexer.Position) *Export {
-	comments := p.tokens[p.index-1].Comments()
+	comments := p.tokens.At(p.index - 1).Comments()
 	node := &Export{}
 	if p.is("type") && (p.tokenAfterIs("{") || p.tokenAfterIs("*")) {
 		p.advance()
@@ -59,8 +59,8 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 		p.endStatement()
 	case p.take("default"):
 		node.Default = true
-		if (p.is("function") || p.is("class")) && p.tokens[min(p.index+1, len(p.tokens)-1)].Kind == lexer.Identifier ||
-			p.is("async") && p.tokenAfterIs("function") && p.tokens[min(p.index+2, len(p.tokens)-1)].Kind == lexer.Identifier {
+		if (p.is("function") || p.is("class")) && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier ||
+			p.is("async") && p.tokenAfterIs("function") && p.tokens.At(min(p.index+2, p.tokens.Len()-1)).Kind == lexer.Identifier {
 			node.Declaration = p.statement()
 		} else {
 			expressionStart := p.position()
@@ -88,7 +88,7 @@ func (p *parser) exportBindings() []*ExportBinding {
 	for !p.take("}") {
 		start := p.position()
 		binding := &ExportBinding{}
-		next := p.tokens[min(p.index+1, len(p.tokens)-1)]
+		next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
 		if p.is("type") && next.Kind == lexer.Identifier && next.Value.String() != "as" {
 			p.advance()
 			binding.TypeOnly = true

@@ -40,7 +40,7 @@ func (p *parser) jsx(start lexer.Position) Node {
 	p.enter()
 	defer func() { p.depth-- }()
 
-	opening := p.tokens[p.index-1]
+	opening := p.tokens.At(p.index - 1)
 	if p.take(">") {
 		children := p.jsxChildren(false)
 		p.jsxClosingTag("", opening)
@@ -64,8 +64,8 @@ func (p *parser) jsx(start lexer.Position) Node {
 		var value Node
 		if p.take("=") {
 			if p.take("{") {
-				value = p.jsxContainer(p.tokens[p.index-1].Range.Start)
-			} else if p.peek().Kind == lexer.String {
+				value = p.jsxContainer(p.tokens.StartAt(p.index - 1))
+			} else if p.tokens.KindAt(p.index) == lexer.String {
 				value = p.primary()
 			} else {
 				p.fail("Expected JSX attribute value")
@@ -121,10 +121,10 @@ func (p *parser) jsxClosingTag(tag string, opening lexer.Token) {
 }
 
 func (p *parser) jsxMarker(prefix, name string) bool {
-	if !p.is("{") || p.index+2 >= len(p.tokens) {
+	if !p.is("{") || p.index+2 >= p.tokens.Len() {
 		return false
 	}
-	marker, keyword := p.tokens[p.index+1], p.tokens[p.index+2]
+	marker, keyword := p.tokens.At(p.index+1), p.tokens.At(p.index+2)
 	return marker.Kind == lexer.Symbol && marker.Value.String() == prefix && keyword.Kind == lexer.Identifier &&
 		(name == "" || keyword.Value.String() == name)
 }
@@ -135,7 +135,7 @@ func (p *parser) jsxChildren(inBlock bool) []Node {
 		start := p.position()
 		switch {
 		case p.is("<"):
-			if next := p.tokens[p.index+1]; next.Kind == lexer.Symbol && next.Value.String() == "/" {
+			if next := p.tokens.At(p.index + 1); next.Kind == lexer.Symbol && next.Value.String() == "/" {
 				return children
 			}
 			p.advance()
@@ -148,7 +148,7 @@ func (p *parser) jsxChildren(inBlock bool) []Node {
 			if !p.take("}") {
 				children = append(children, p.jsxContainer(start))
 			}
-		case p.peek().Kind == lexer.JSXText:
+		case p.tokens.KindAt(p.index) == lexer.JSXText:
 			text := normalizeJSXText(p.advance().Value.String())
 			if text != "" {
 				children = append(children, &JSXText{p.location(JSXTextKind, start), text})
@@ -177,7 +177,7 @@ func (p *parser) jsxBlock(start lexer.Position) *JSXContainer {
 
 func (p *parser) jsxBody() Node {
 	p.expect("}")
-	start := p.tokens[p.index-1].Range.Start
+	start := p.tokens.StartAt(p.index - 1)
 	children := p.jsxChildren(true)
 	if len(children) == 1 {
 		switch child := children[0].(type) {
