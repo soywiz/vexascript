@@ -125,6 +125,17 @@ type Result struct {
 	pendingYields           []yieldValidation
 }
 
+// BundleDiagnostics keeps the diagnostics and extension exports used by a raw
+// TypeScript module after its exported types have been collected.
+func (r *Result) BundleDiagnostics() *Result {
+	return &Result{
+		Issues:                  r.Issues,
+		CrossFileIssues:         r.CrossFileIssues,
+		integerDivisionWarnings: r.integerDivisionWarnings,
+		ExportedExtensions:      r.ExportedExtensions,
+	}
+}
+
 type scope struct {
 	parent                 *scope
 	names                  map[string]*Binding

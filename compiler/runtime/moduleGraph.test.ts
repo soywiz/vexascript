@@ -1206,6 +1206,30 @@ describe("bundleModuleGraph", () => {
     );
   });
 
+  it("infers Promise resolver types in dynamic TypeScript dependencies", async () => {
+    await ensureEcmaScriptRuntimeProgram();
+    await withTempProject(
+      {
+        "main.vx": 'export const pending = import("./promise.ts")\n',
+        "promise.ts": dedent`
+          export async function label(): Promise<string> {
+            return await new Promise(resolve => {
+              resolve("label");
+            });
+          }
+        `
+      },
+      async (dir) => {
+        const result = await bundleModuleGraphAsModules(join(dir, "main.vx"), "optimized", {
+          moduleFormat: "commonjs"
+        });
+
+        expect(result.diagnostics).toEqual([]);
+        expect(result.parsedTypeScriptSources.has(join(dir, "promise.ts"))).toBe(true);
+      }
+    );
+  });
+
   it("resolves non-relative TypeScript source imports through baseUrl", async () => {
     await ensureEcmaScriptRuntimeProgram();
     await withTempProject(

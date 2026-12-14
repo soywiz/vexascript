@@ -12,9 +12,11 @@ The CLI bundle flow is currently a two-stage pipeline coordinated by `cli/cliSha
 
 ## Native Go bundle
 
-The Go bundle discovers modules and resolves their dependencies in `internal/modulegraph`. The compiler can parse resolved files ahead of traversal, and `internal/jsemit` emits module bodies concurrently before assembling them in graph order.
+The Go bundle discovers modules and resolves their dependencies in `internal/modulegraph`. The compiler can parse resolved files ahead of traversal and prepare ambient and built-in declarations during discovery. `internal/jsemit` emits module bodies concurrently before assembling them in graph order.
 
 With `--transpile-only`, dynamically reached TypeScript modules that emit directly from syntax use callable signatures when the body contributes no inferred return type, shared declarations or lowering warnings. The export analysis still visits bodies that supply an inferred function return, getter type or generator type. VexaScript modules and checked bundles use the full analysis.
+
+After collecting exported types from a module emitted directly from TypeScript syntax, the graph keeps its diagnostics and exported extensions for later consumers.
 
 ## Current Phase Ownership
 
@@ -29,7 +31,7 @@ Responsibilities:
 - parse and compile local source files through the shared compiler pipeline
 - provide imported declarations/types from local dependencies and ambient packages to downstream local-module analysis
 - emit module-shaped local sources through the VexaScript emitter
-- collect diagnostics and retain the original parse artifacts for TypeScript files whose JavaScript is emitted by the Node bundler
+- collect diagnostics and exported types without building editor metadata for TypeScript files whose JavaScript is emitted by the Node bundler, and retain their original parse artifacts
 - strip now-internal local import/export syntax when local modules are bundled together
 - append Vexa/VexaScript-specific implicit runtime exports needed by downstream bundling/runtime consumers
 - return:

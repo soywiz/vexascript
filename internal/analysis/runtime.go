@@ -116,6 +116,11 @@ var standardGlobals = sync.OnceValue(func() *scope {
 	return globals
 })
 
+// PrepareStandardRuntime initializes built-in declarations before module analysis.
+func PrepareStandardRuntime() {
+	standardGlobals()
+}
+
 func runtimeCallSignature(name string) genericSignature {
 	var signature genericSignature
 	for _, declaration := range runtimeInterfaceDeclarations(name) {

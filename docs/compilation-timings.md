@@ -1,17 +1,17 @@
 # Compilation timings
 
-These first-build measurements are from the native transpile-only change on 14 December 2026 using Go 1.25.5 and Node 22.24.0. GitHub Actions publishes the same table in the **Compiler parity and self-hosting** job summary and the `self-host-timings` artifact on every push and pull request. The job reports any compilation errors and requires the checked compiler bundles to match byte for byte.
+These first-build measurements are from the checked-bundle follow-up on 14 December 2026 using Go 1.25.5 and Node 22.24.0. GitHub Actions publishes the same table in the **Compiler parity and self-hosting** job summary and the `self-host-timings` artifact on every push and pull request. The job reports any compilation errors and requires the checked compiler bundles to match byte for byte.
 
 ## Compilation times
 
 | Workload | VexaScript (TypeScript) | VexaScript (Go) | TypeScript 6 (TypeScript) | TypeScript 7 (Go) |
 | --- | ---: | ---: | ---: | ---: |
-| VexaScript compiler (transpile only) | 3.535 s | 1.116 s | 6.002 s | 0.840 s |
-| VexaScript compiler (with type checks) | 16.088 s | 1.914 s | 7.610 s | 1.094 s |
-| Collections example (transpile only) | 0.639 s | 0.142 s | — | — |
-| Collections example (with VexaScript checks) | 0.615 s | 0.159 s | — | — |
-| Hello World (transpile only) | 0.533 s | 0.134 s | — | — |
-| Hello World (with VexaScript checks) | 0.554 s | 0.150 s | — | — |
+| VexaScript compiler (transpile only) | 4.019 s | 0.848 s | 6.024 s | 0.827 s |
+| VexaScript compiler (with type checks) | 14.795 s | 1.714 s | 6.561 s | 0.951 s |
+| Collections example (transpile only) | 0.603 s | 0.132 s | — | — |
+| Collections example (with VexaScript checks) | 0.593 s | 0.149 s | — | — |
+| Hello World (transpile only) | 0.632 s | 0.139 s | — | — |
+| Hello World (with VexaScript checks) | 0.588 s | 0.160 s | — | — |
 
 VexaScript uses `--transpile-only` for unchecked builds and its own checker for checked builds. It emits a single JavaScript bundle.
 The official TypeScript compilers use `--noCheck` for unchecked builds and emit JavaScript per file. Both use the same compiler sources as the VexaScript checked build. The Collections and Hello World rows time VexaScript on `.vx` inputs.
@@ -25,9 +25,9 @@ Successful VexaScript benchmark bundles for the same entrypoint are compared byt
 
 Status: **passed** on linux x64 (6.18.64, AMD EPYC 9V74 80-Core Processor, Node v22.24.0).
 
-- **TypeScript bootstrap** — passed. Fixed point `cec79e8dd1c2ce78fb93e3f57699799605803065a7af077a248e3c536ff22042`. Ran sample.vx and verified Monaco syntax.
-- **Independent esbuild seed bootstrap** — passed. Fixed point `cec79e8dd1c2ce78fb93e3f57699799605803065a7af077a248e3c536ff22042`. Ran sample.vx and verified Monaco syntax.
-- **Native Go bootstrap** — passed. Fixed point `cec79e8dd1c2ce78fb93e3f57699799605803065a7af077a248e3c536ff22042`. Ran sample.vx and verified Monaco syntax.
+- **TypeScript bootstrap** — passed. Fixed point `0d34e274438e76f8a6038d01974e377ebd0995f1a3cfd99c8726bcc1761cf16c`. Ran sample.vx and verified Monaco syntax.
+- **Independent esbuild seed bootstrap** — passed. Fixed point `0d34e274438e76f8a6038d01974e377ebd0995f1a3cfd99c8726bcc1761cf16c`. Ran sample.vx and verified Monaco syntax.
+- **Native Go bootstrap** — passed. Fixed point `0d34e274438e76f8a6038d01974e377ebd0995f1a3cfd99c8726bcc1761cf16c`. Ran sample.vx and verified Monaco syntax.
 - **First Go compiler** — passed. Ran sample.vx and verified Monaco syntax.
 - **First compiler bundle comparison** — passed. Go and TypeScript produced byte-identical bundles.
 - **Checked compiler bundles** — passed. Both VexaScript checkers reported zero diagnostics, emitted byte-identical bundles, and passed the sample and Monaco syntax checks.
@@ -61,5 +61,9 @@ Five paired runs on the same frozen sources measured the Go change that uses cal
 | VexaScript compiler (transpile only) | 1.853 s | 0.917 s | 0.821 s |
 
 VexaScript Go spent 0.534 s in analysis, down from 1.345 s, for a 50.5% reduction in total elapsed time. The TypeScript reference emits JavaScript per file. [Phase breakdown and investigation](journal/2026-12-14-unchecked-native-bundle-analysis.md)
+
+## Checked-bundle follow-up
+
+On the frozen self-hosting workload, the TypeScript implementation took 15.562 s with checks, down from 17.635 s. The same three paired runs measured a median of 8.023 s for TypeScript 6. The native Go compiler reduced median peak memory from 465.3 MiB to 364.9 MiB across six paired checked runs. A second native series measured 2.087 s before and 1.969 s after overlapping declaration preparation with module discovery. Both implementations continued to produce the same bundle. [Measurements and investigation](journal/2026-12-14-checked-bundle-memory-and-call-work.md)
 
 Build the native CLI and independent seed, then run `pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --typescript-6 <tsc6> --typescript-7 <tsc7> --report /tmp/vexa-timings.md` from the repository root to reproduce the first-build table. The workflow pins both official versions and supplies their executable paths.
