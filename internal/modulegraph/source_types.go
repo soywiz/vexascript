@@ -25,6 +25,7 @@ type declarationSources struct {
 	navigation        bool
 	identities        map[string]string
 	entries           map[declarationKey]string
+	importEntries     map[declarationKey]declarationImport
 	lookupTypes       map[lookupTypeCacheKey]map[string]analysis.TypeImport
 	siblings          map[*syntax.Program][]syntax.Node
 	paths             map[string]project.ImportPaths
@@ -45,6 +46,11 @@ type lookupTypeCacheKey struct {
 	requestRank int
 }
 
+type declarationImport struct {
+	path          string
+	packageImport bool
+}
+
 type declarationValues struct {
 	local      map[string]analysis.ImportedType
 	imported   map[string]analysis.ImportedType
@@ -60,15 +66,16 @@ func (values declarationValues) lookup(name string) analysis.ImportedType {
 
 func newDeclarationSources() *declarationSources {
 	return &declarationSources{
-		programs:     make(map[string]*syntax.Program),
-		values:       make(map[*syntax.Program]declarationValues),
-		identities:   make(map[string]string),
-		entries:      make(map[declarationKey]string),
-		lookupTypes:  make(map[lookupTypeCacheKey]map[string]analysis.TypeImport),
-		siblings:     make(map[*syntax.Program][]syntax.Node),
-		paths:        make(map[string]project.ImportPaths),
-		ambient:      make(map[string]ambientDeclarations),
-		projectTypes: make(map[string]ambientDeclarations),
+		programs:      make(map[string]*syntax.Program),
+		values:        make(map[*syntax.Program]declarationValues),
+		identities:    make(map[string]string),
+		entries:       make(map[declarationKey]string),
+		importEntries: make(map[declarationKey]declarationImport),
+		lookupTypes:   make(map[lookupTypeCacheKey]map[string]analysis.TypeImport),
+		siblings:      make(map[*syntax.Program][]syntax.Node),
+		paths:         make(map[string]project.ImportPaths),
+		ambient:       make(map[string]ambientDeclarations),
+		projectTypes:  make(map[string]ambientDeclarations),
 	}
 }
 
@@ -96,7 +103,7 @@ func (sources *declarationSources) importedJSXIntrinsicTypes(path string, progra
 		if !ok {
 			continue
 		}
-		entry, packageImport := declarationImportEntry(path, imported.Path(), paths)
+		entry, packageImport := sources.declarationImportEntry(path, imported.Path(), paths)
 		if !packageImport || entry == "" || seen[entry] {
 			continue
 		}
@@ -131,7 +138,7 @@ func (sources *declarationSources) editorExtensionImports(path string, program *
 		if !ok || decl.TypeOnly || len(decl.Specifiers) == 0 {
 			continue
 		}
-		target, packageImport := declarationImportEntry(path, decl.Path(), paths)
+		target, packageImport := sources.declarationImportEntry(path, decl.Path(), paths)
 		if target == "" || packageImport {
 			continue
 		}
@@ -202,7 +209,7 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	if IsNodeBuiltin(specifier) && paths.Mappings[specifier] == "" {
 		return
 	}
-	entry, packageImport := declarationImportEntry(path, specifier, paths)
+	entry, packageImport := sources.declarationImportEntry(path, specifier, paths)
 	if entry == "" {
 		return
 	}
@@ -313,6 +320,16 @@ func declarationImportEntry(path, specifier string, paths project.ImportPaths) (
 		return findPackageEntry(path, specifier, resolvePackageDeclaration), true
 	}
 	return target, false
+}
+
+func (sources *declarationSources) declarationImportEntry(path, specifier string, paths project.ImportPaths) (string, bool) {
+	key := declarationKey{filepath.Dir(path), specifier}
+	if cached, ok := sources.importEntries[key]; ok {
+		return cached.path, cached.packageImport
+	}
+	entry, packageImport := declarationImportEntry(path, specifier, paths)
+	sources.importEntries[key] = declarationImport{path: entry, packageImport: packageImport}
+	return entry, packageImport
 }
 
 func (sources *declarationSources) typeImport(found exportedDeclaration) analysis.TypeImport {
@@ -490,6 +507,7 @@ func (sources *declarationSources) valueTypesAt(path string, program *syntax.Pro
 		temporary.programs = maps.Clone(sources.programs)
 		temporary.identities = maps.Clone(sources.identities)
 		temporary.entries = maps.Clone(sources.entries)
+		temporary.importEntries = maps.Clone(sources.importEntries)
 		temporary.paths = maps.Clone(sources.paths)
 		temporary.siblings = maps.Clone(sources.siblings)
 		temporary.ambient = maps.Clone(sources.ambient)

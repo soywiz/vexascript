@@ -11,6 +11,9 @@ import (
 )
 
 func splitTypeList(text string, separator rune) []string {
+	if !strings.ContainsRune(text, separator) {
+		return []string{strings.TrimSpace(text)}
+	}
 	var parts []string
 	start := 0
 	walkTopLevelType(text, func(index int, ch rune) bool {
