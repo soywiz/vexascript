@@ -243,7 +243,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		if n.Method {
 			function := n.Value.(*syntax.FunctionValue)
-			if function.Async || function.Sync {
+			if n.Accessor != "" {
+				key = n.Accessor + " " + key
+			} else if function.Async || function.Sync {
 				key = "async " + key
 			}
 			return key + "(" + e.parameters(function.Parameters) + ") " + e.scopedBlock(function.Body)
@@ -618,6 +620,7 @@ func optionalChain(expression syntax.Node) bool {
 }
 
 func (e emitter) parameters(parameters []*syntax.Parameter) string {
+	parameters = syntax.ValueParameters(parameters)
 	names := make([]string, len(parameters))
 	for i, param := range parameters {
 		names[i] = e.binding(param.Name)

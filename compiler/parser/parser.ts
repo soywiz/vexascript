@@ -2316,35 +2316,15 @@ export class Parser {
                     )
                 );
             } else {
-                const objectMemberStart = this.tokens.offset;
-                let accessorPrefix: "get" | "set" | undefined;
-                let asyncModifier = false;
-                let syncModifier = false;
-                if (
-                    next?.type === TokenType.IDENTIFIER &&
-                    (next.value === "get" || next.value === "set") &&
-                    this.peekToken(1) &&
-                    [TokenType.IDENTIFIER, TokenType.STRING, TokenType.NUMBER].includes(this.peekToken(1)!.type)
-                ) {
-                    accessorPrefix = next.value as "get" | "set";
-                    this.tokens.skip();
-                } else if (
-                    next?.type === TokenType.IDENTIFIER &&
-                    (next.value === "async" || next.value === "sync") &&
-                    this.peekToken(1) &&
-                    [TokenType.IDENTIFIER, TokenType.STRING, TokenType.NUMBER].includes(this.peekToken(1)!.type)
-                ) {
-                    asyncModifier = next.value === "async";
-                    syncModifier = next.value === "sync";
-                    this.tokens.skip();
-                }
+                const modifier = this.objectMethodModifier();
+                if (modifier) this.tokens.skip();
 
                 const parsedKey = this.parseObjectLiteralKey();
                 const key: Expr = parsedKey.key;
                 const computed: boolean = parsedKey.computed;
                 let separator = this.tokens.peek();
 
-                if (!computed && key instanceof Identifier && (
+                if (!modifier && !computed && key instanceof Identifier && (
                     separator?.type === TokenType.SYMBOL && (separator.value === "," || separator.value === "}")
                 )) {
                     properties.push(
@@ -2388,8 +2368,8 @@ export class Parser {
                         undefined,
                         undefined,
                         undefined,
-                        asyncModifier || undefined,
-                        syncModifier || undefined
+                        modifier === "async" || undefined,
+                        modifier === "sync" || undefined
                     );
                     if (methodTypeParameters && methodTypeParameters.length > 0) {
                         value.typeParameters = methodTypeParameters;
@@ -2411,16 +2391,15 @@ export class Parser {
                                 this.attachNodeBounds(value, key.firstToken, body.lastToken ?? this.getLastReadToken() ?? key.lastToken ?? key.firstToken),
                                 computed || undefined,
                                 undefined,
-                                true
+                                true,
+                                modifier === "get" || modifier === "set" ? modifier : undefined
                             ),
-                            key.firstToken,
+                            next,
                             body.lastToken ?? this.getLastReadToken() ?? key.lastToken ?? key.firstToken
                         )
                     );
                     } else {
-                    if (accessorPrefix) {
-                        this.tokens.offset = objectMemberStart;
-                    }
+                    if (modifier) this.fail("Expected '(' after object method name", separator);
                     const colon = this.tokens.read();
                     if (colon?.type !== TokenType.SYMBOL || colon.value !== ":") {
                         this.fail("Expected ':' after object key", colon);
@@ -2512,15 +2491,12 @@ export class Parser {
 
         let name: Identifier | undefined;
         const maybeName = this.tokens.peek();
-        if (
-            maybeName?.type === TokenType.IDENTIFIER &&
-            this.peekToken(1)?.type === TokenType.SYMBOL &&
-            this.peekToken(1)?.value === "("
-        ) {
+        if (maybeName?.type === TokenType.IDENTIFIER) {
             this.tokens.skip();
             name = this.buildIdentifierFromToken(maybeName);
         }
 
+        const typeParameters = this.parseTypeParameterList();
         const openParen = this.tokens.read();
         if (openParen?.type !== TokenType.SYMBOL || openParen.value !== "(") {
             this.fail("Expected '(' after function keyword", this.tokenAt(openParen));
@@ -2538,6 +2514,7 @@ export class Parser {
         }
         const body = this.parseBlockStatement();
         const expression: FunctionExpression = new FunctionExpression(body, parameters);
+        if (typeParameters.length) expression.typeParameters = typeParameters;
         if (async) {
             expression.async = true;
         }
@@ -2987,6 +2964,17 @@ export class Parser {
         );
     }
 
+    private objectMethodModifier(): "get" | "set" | "async" | "sync" | undefined {
+        const first = this.tokens.peek();
+        if (first?.type !== TokenType.IDENTIFIER) return undefined;
+        const name = first.value;
+        if (name !== "get" && name !== "set" && name !== "async" && name !== "sync") return undefined;
+        const key = this.peekToken(1);
+        if (key?.type === TokenType.IDENTIFIER || key?.type === TokenType.STRING || key?.type === TokenType.NUMBER ||
+            (key?.type === TokenType.SYMBOL && key.value === "[")) return name;
+        return undefined;
+    }
+
     private shouldTryObjectLiteralBeforeBraceLambda(): boolean {
         const first = this.tokens.peek();
         if (!first) {
@@ -2998,20 +2986,7 @@ export class Parser {
         if (first.type !== TokenType.IDENTIFIER && first.type !== TokenType.STRING && first.type !== TokenType.NUMBER) {
             return false;
         }
-        if (
-            first.type === TokenType.IDENTIFIER &&
-            (first.value === "get" || first.value === "set" || first.value === "async" || first.value === "sync")
-        ) {
-            const second = this.peekToken(1);
-            if (
-                second?.type === TokenType.IDENTIFIER ||
-                second?.type === TokenType.STRING ||
-                second?.type === TokenType.NUMBER ||
-                (second?.type === TokenType.SYMBOL && second.value === "[")
-            ) {
-                return true;
-            }
-        }
+        if (this.objectMethodModifier()) return true;
         const second = this.peekToken(1);
         return second?.type === TokenType.SYMBOL && [":", ",", "(", "<", "}"].includes(second.value);
     }
@@ -4791,7 +4766,7 @@ export class Parser {
         }
 
         const next = this.tokens.peek();
-        if (!(next?.type === TokenType.SYMBOL && next.value === "(")) {
+        if (!next?.template && !(next?.type === TokenType.SYMBOL && next.value === "(")) {
             this.restoreTokenCheckpoint(checkpoint);
             return null;
         }

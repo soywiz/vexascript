@@ -55,6 +55,13 @@ accessors, generic arrows such as `<T,>(x: T) => x`, generic function types,
 and `const`, `in` and `out` type parameter modifiers. VexaScript accepts the
 variance syntax without separately checking declared variance.
 
+Object getters, setters and generic methods use TypeScript syntax. A leading
+`this: Type` declares a receiver and disappears from JavaScript. Both readers
+accept `function<T>(x: T) { return x }` and generic callbacks. They resolve
+`K extends keyof T` after inferring `T`. Generic tags such as
+`` pick<number>`$amount=${42}` `` follow the same interpolation rule as
+ordinary tags. Only `${...}` passes a substitution to the tag.
+
 ## Variable declarations
 
 ### Immutable declaration aliases

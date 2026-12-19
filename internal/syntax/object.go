@@ -10,11 +10,12 @@ type Object struct {
 
 type ObjectEntry struct {
 	Base
-	Key       Node `json:"key"`
-	Value     Node `json:"value"`
-	Shorthand bool `json:"shorthand,omitempty"`
-	Computed  bool `json:"computed,omitempty"`
-	Method    bool `json:"method,omitempty"`
+	Key       Node   `json:"key"`
+	Value     Node   `json:"value"`
+	Shorthand bool   `json:"shorthand,omitempty"`
+	Computed  bool   `json:"computed,omitempty"`
+	Method    bool   `json:"method,omitempty"`
+	Accessor  string `json:"accessorKind,omitempty"`
 }
 
 type FunctionValue struct {
@@ -84,7 +85,11 @@ func (p *parser) objectProperty() Node {
 			Base: p.location(FunctionExpression, propertyStart), Parameters: parameters, ReturnType: returnType,
 			Body: body, Name: name, TypeParameters: typeParameters, Async: modifier == "async", Sync: modifier == "sync",
 		}
-		return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, function, false, computed, true}
+		entry := &ObjectEntry{Base: p.location(ObjectProperty, propertyStart), Key: key, Value: function, Computed: computed, Method: true}
+		if modifier == "get" || modifier == "set" {
+			entry.Accessor = modifier
+		}
+		return entry
 	}
 	value := key
 	shorthand := false
@@ -95,13 +100,13 @@ func (p *parser) objectProperty() Node {
 	} else {
 		p.fail("Expected ':'")
 	}
-	return &ObjectEntry{p.location(ObjectProperty, propertyStart), key, value, shorthand, computed, false}
+	return &ObjectEntry{Base: p.location(ObjectProperty, propertyStart), Key: key, Value: value, Shorthand: shorthand, Computed: computed}
 }
 
 func (p *parser) objectMethodModifier() string {
-	if p.is("async") || p.is("sync") {
+	if p.is("async") || p.is("sync") || p.is("get") || p.is("set") {
 		next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
-		if next.Kind == lexer.Identifier || next.Kind == lexer.String || next.Kind == lexer.Number {
+		if next.Kind == lexer.Identifier || next.Kind == lexer.String || next.Kind == lexer.Number || next.Value.String() == "[" {
 			return p.value()
 		}
 	}
@@ -115,14 +120,18 @@ func (p *parser) functionExpression() *FunctionValue {
 	p.expect("function")
 	generator := p.take("*")
 	var name *Identifier
-	if !p.is("(") {
+	if !p.is("(") && !p.is("<") {
 		name = p.identifier()
+	}
+	var typeParameters []*TypeParameter
+	if p.take("<") {
+		typeParameters = p.typeParameters()
 	}
 	parameters := p.parameters()
 	returnType := p.returnAnnotation()
 	body := p.block()
 	return &FunctionValue{
 		Base: p.location(FunctionExpression, start), Name: name, Parameters: parameters, Body: body,
-		ReturnType: returnType, Async: async, Sync: synchronous, Generator: generator,
+		ReturnType: returnType, Async: async, Sync: synchronous, Generator: generator, TypeParameters: typeParameters,
 	}
 }

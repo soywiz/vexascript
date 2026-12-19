@@ -1,0 +1,9 @@
+const key = "double"
+const game = {
+  lives: 4,
+  set [key](n: number) { this.lives = n / 2 },
+  get [key]() { return this.lives * 2 },
+  get "hearts"() { return this.lives }
+}
+game.double = 10
+console.log(game.double, game.hearts)

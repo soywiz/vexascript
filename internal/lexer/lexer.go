@@ -221,7 +221,7 @@ func identifierStart(c int) bool {
 }
 func identifierPart(c int) bool { return identifierStart(c) || digit(c) }
 
-func (r *reader) comment(shebang bool) (Comment, bool) {
+func (r *reader) comment(shebang, lookahead bool) (Comment, bool) {
 	start := r.pos
 	kind := 0
 	switch {
@@ -236,6 +236,10 @@ func (r *reader) comment(shebang bool) (Comment, bool) {
 			r.read()
 		}
 		if r.peek() == eof {
+			if lookahead {
+				// In JSX text this may be a literal slash and star.
+				return Comment{}, false
+			}
 			r.fail(start, "Unterminated block comment")
 		}
 		r.read()
@@ -318,7 +322,7 @@ func (l *lexer) skipTrivia(shebang bool) bool {
 		l.readWhile(whitespace)
 		return true
 	}
-	if comment, ok := l.comment(shebang); ok {
+	if comment, ok := l.comment(shebang, false); ok {
 		l.pending = append(l.pending, comment)
 		return true
 	}

@@ -1889,9 +1889,10 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
             const key = emitObjectPropertyKey(objectProperty);
             if (objectProperty.method && objectProperty.value instanceof FunctionExpression) {
               const fn = objectProperty.value as FunctionExpression;
+              const prefix = objectProperty.accessorKind ? objectProperty.accessorKind + " " : asyncEmitPrefix(fn.async, fn.sync);
               return withVariableDelegateShadows<string>(
                 functionParameterBindingNames(fn.parameters),
-                () => `${asyncEmitPrefix(fn.async, fn.sync)}${key}(${emitFunctionParameters(fn.parameters)}) ${emitScopedBlock(fn.body)}`
+                () => `${prefix}${key}(${emitFunctionParameters(fn.parameters)}) ${emitScopedBlock(fn.body)}`
               );
             }
             return `${key}: ${emitListElement(objectProperty.value)}`;

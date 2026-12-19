@@ -1410,19 +1410,7 @@ export class TypeChecker {
           let getterType: AnalysisType | undefined;
           let setterType: AnalysisType | undefined;
           for (const accessor of statement.accessors) {
-            if (accessor.accessorKind === "get" && accessor.parameters.length !== 0) {
-              this.issues.push({
-                message: `Getter '${accessor.name.name}' cannot declare parameters`,
-                node: accessor.name
-              });
-            }
-            if (accessor.accessorKind === "set" && accessor.parameters.length !== 1) {
-              this.issues.push({
-                message: `Setter '${accessor.name.name}' must declare exactly one parameter`,
-                node: accessor.name
-              });
-            }
-
+            this.validateAccessorArity(accessor.accessorKind, accessor.name.name, accessor.name, accessor.parameters);
             const accessorScope = this.scopeFor(accessor, extensionScope);
             for (const parameter of accessor.parameters) {
               if (parameter.thisParameter === true) {
@@ -1547,7 +1535,7 @@ export class TypeChecker {
         }
         const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
         this.validateBindingPatternSource(declaration.name, inferredType);
-        this.ensureVariableBindingSymbols(scope, declaration.name, statement.declarationKind, inferredType);
+        this.ensureVariableBindingSymbols(scope, declaration.name, statement.declarationKind, inferredType, declaration.initializer);
         this.updateBindingSymbolTypes(scope, declaration.name, inferredType);
         if (declaration.initializer) {
           this.applyExpressionContinuationNarrowings(declaration.initializer, scope);
@@ -1595,7 +1583,7 @@ export class TypeChecker {
     }
     const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
     this.validateBindingPatternSource(statement.name, inferredType);
-    this.ensureVariableBindingSymbols(scope, statement.name, statement.declarationKind, inferredType);
+    this.ensureVariableBindingSymbols(scope, statement.name, statement.declarationKind, inferredType, statement.initializer);
     this.updateBindingSymbolTypes(scope, statement.name, inferredType);
     if (statement.initializer) {
       this.applyExpressionContinuationNarrowings(statement.initializer, scope);
@@ -1606,13 +1594,20 @@ export class TypeChecker {
     scope: Scope,
     binding: BindingName,
     declarationKind: VariableDeclarationKind,
-    type: AnalysisType
+    type: AnalysisType,
+    initializer?: Expr
   ): void {
+    const readonly = declarationKind === "const" || declarationKind === "val";
     for (const identifier of bindingIdentifiers(binding)) {
-      if (scope.symbols.has(identifier.name)) {
-        continue;
+      let symbol = scope.symbols.get(identifier.name);
+      if (!symbol) {
+        symbol = new AnalysisSymbol(identifier.name, "variable", identifier, nodeStartOffset(identifier) ?? -1, readonly, undefined, undefined, undefined, type, typeToString(type));
+        scope.symbols.set(identifier.name, symbol);
       }
-      scope.symbols.set(identifier.name, new AnalysisSymbol(identifier.name, "variable", identifier, nodeStartOffset(identifier) ?? -1, declarationKind === "const" || declarationKind === "val", undefined, undefined, undefined, type, typeToString(type)));
+      if (readonly && identifier === binding && initializer) {
+        const key = this.computedPropertyType(initializer, UNKNOWN_TYPE);
+        if (key instanceof LiteralType) symbol.constantKey = String(key.value);
+      }
     }
   }
 
@@ -2149,6 +2144,16 @@ export class TypeChecker {
     }, this.typeParameterConstraintMap(statement.typeParameters ?? [], scope));
   }
 
+  private validateAccessorArity(kind: string | undefined, name: string, key: Node, parameters: FunctionParameter[]): void {
+    const arity = parameters.length - (parameters[0]?.thisParameter ? 1 : 0);
+    if (kind === "get" && arity !== 0) {
+      this.issues.push({ message: `Getter '${name}' cannot declare parameters`, node: key });
+    }
+    if (kind === "set" && arity !== 1) {
+      this.issues.push({ message: `Setter '${name}' must declare exactly one parameter`, node: key });
+    }
+  }
+
   private visitClassStatement(statement: ClassStatement, scope: Scope): void {
     const classType = namedType(statement.name.name);
     this.updateSymbolType(scope, statement.name.name, classType);
@@ -2279,18 +2284,7 @@ export class TypeChecker {
             node: method.name
           });
         }
-        if (method.accessorKind === "get" && method.parameters.length !== 0) {
-          this.issues.push({
-            message: `Getter '${method.name.name}' cannot declare parameters`,
-            node: method.name
-          });
-        }
-        if (method.accessorKind === "set" && method.parameters.length !== 1) {
-          this.issues.push({
-            message: `Setter '${method.name.name}' must declare exactly one parameter`,
-            node: method.name
-          });
-        }
+        this.validateAccessorArity(method.accessorKind, method.name.name, method.name, method.parameters);
         if (method.operator) {
           const arityMessage = this.operatorArityMessage(method.operator, method.parameters.length);
           if (arityMessage) {
@@ -5570,9 +5564,11 @@ export class TypeChecker {
       case NodeKind.FunctionExpression: {
         const fn = expression as FunctionExpression;
         const fnIsAsyncLike = isAsyncLike(fn.async, fn.sync);
-        result = this.withGeneratorFunctionResult<AnalysisType>(fn.generator === true, () =>
-          this.withSyncFunctionResult<AnalysisType>(fn.sync === true, () =>
-            this.withAsyncLikeFunctionResult<AnalysisType>(fnIsAsyncLike, (): AnalysisType => {
+        const fnTypes = fn.typeParameters ?? [];
+        result = this.withTypeParametersResult(typeParameterNameList(fnTypes), () =>
+          this.withGeneratorFunctionResult<AnalysisType>(fn.generator === true, () =>
+            this.withSyncFunctionResult<AnalysisType>(fn.sync === true, () =>
+              this.withAsyncLikeFunctionResult<AnalysisType>(fnIsAsyncLike, (): AnalysisType => {
           const expectedFunctionType = this.contextualFunctionTypeForExpression(
             this.contextualFunctionExpectedType(expectedType),
             scope
@@ -5614,11 +5610,12 @@ export class TypeChecker {
             fn.parameters,
             returnType,
             functionScope,
-            [] as TypeParameter[],
+            fnTypes,
             fn.returnType?.name
           );
-            })
-          )
+              })
+            )
+          ), this.typeParameterConstraintMap(fnTypes, scope)
         );
         break;
       }
@@ -7832,7 +7829,17 @@ export class TypeChecker {
         }
       }
 
-      const contextualArgumentType = this.visitExpression(argument, scope, contextualExpectedType);
+      let contextualArgumentType = this.visitExpression(argument, scope, contextualExpectedType);
+      if (contextualArgumentType instanceof FunctionType && contextualArgumentType.typeParameters?.length) {
+        const callback = this.contextualFunctionExpectedType(contextualExpectedType);
+        if (callback && !callback.typeParameters?.length) {
+          const instantiated = this.instantiateFunctionType(
+            contextualArgumentType, [], callback.parameters.map(parameter => parameter.type)
+          );
+          if (this.validateTypes) this.validateFunctionTypeArgumentConstraints(contextualArgumentType, instantiated, argument);
+          contextualArgumentType = instantiated;
+        }
+      }
       if (!contextualArgumentTypes) {
         contextualArgumentTypes = [...argumentTypes];
       }
@@ -7873,6 +7880,7 @@ export class TypeChecker {
         ? contextualFunctionType !== null
         : this.isFunctionLikeExpression(argument) && contextualFunctionType !== null && (
             constrainedExpectedType !== undefined ||
+            !!argument.typeParameters?.length ||
             argument.parameters.every((parameter) => parameter.typeAnnotation === undefined)
           );
       if (
@@ -12226,7 +12234,10 @@ export class TypeChecker {
     if (!typeName.startsWith("keyof ")) {
       return null;
     }
-    const targetType = this.resolveTypeNameText(typeName.slice("keyof ".length).trim(), node, scope, false);
+    const target = typeName.slice("keyof ".length).trim();
+    // A dependent key set becomes concrete when the call substitutes its type arguments.
+    if (this.isActiveTypeParameter(target)) return namedType(typeName);
+    const targetType = this.resolveTypeNameText(target, node, scope, false);
     return this.keyofType(targetType);
   }
 
@@ -14999,6 +15010,11 @@ export class TypeChecker {
     if (receiverInfo && receiverParameter) {
       this.declareReceiverLambdaSymbols(functionScope, node, parameters, receiverInfo);
     }
+    const receiver = parameters[0];
+    if (receiver?.thisParameter) {
+      const type = this.resolveTypeAnnotation(receiver.typeAnnotation, functionScope) ?? UNKNOWN_TYPE;
+      this.defineBindingParameterSymbols(functionScope, receiver.name, type);
+    }
     const valueParameters = this.contextualValueParameters(node, parameters, expectedFunctionType);
     const expectedValueParameters = expectedParameters.filter((parameter) => parameter.receiver !== true);
     for (let index = 0; index < valueParameters.length; index += 1) {
@@ -15025,7 +15041,7 @@ export class TypeChecker {
     expectedFunctionType?: FunctionType
   ): FunctionParameter[] {
     const receiverInfo = this.receiverLambdas.get(node);
-    const valueParameters = receiverInfo?.implicitReceiverAlias ? parameters.slice(1) : parameters;
+    const valueParameters = receiverInfo?.implicitReceiverAlias || parameters[0]?.thisParameter ? parameters.slice(1) : parameters;
     if (
       !(node instanceof ArrowFunctionExpression)
       || !expectedFunctionType
@@ -15281,6 +15297,7 @@ export class TypeChecker {
     const allowsAdditionalProperties = this.expectedObjectLiteralAllowsAdditionalProperties(expectedType);
     const canReportUnknownProperties = this.canReportUnknownObjectLiteralProperties(expectedType);
     const properties = new Map<string, AnalysisType>();
+    let receiverProperties: Map<string, AnalysisType> | undefined;
     for (const property of objectLiteral.properties) {
       if (property instanceof ObjectSpreadProperty) {
         const spreadType = this.visitExpression((property as ObjectSpreadProperty).argument, scope);
@@ -15288,6 +15305,7 @@ export class TypeChecker {
         if (spreadProperties) {
           for (const [name, type] of spreadProperties) {
             properties.set(name, type);
+            receiverProperties?.set(name, type);
           }
         } else {
           this.issues.push({
@@ -15299,10 +15317,8 @@ export class TypeChecker {
       }
 
       const objectProperty = property as ObjectProperty;
-      if (objectProperty.computed) {
-        this.visitExpression(objectProperty.key, scope);
-      }
-      const propertyName = this.staticObjectPropertyName(objectProperty);
+      const keyType = objectProperty.computed ? this.visitExpression(objectProperty.key, scope) : undefined;
+      const propertyName = this.staticObjectPropertyName(objectProperty, keyType, scope);
       if (!this.diagnosticsOnly && propertyName && expectedType) {
         const resolution = this.findJsxPropsMemberResolution(expectedType, propertyName);
         if (resolution) {
@@ -15314,16 +15330,40 @@ export class TypeChecker {
         }
       }
       let propertyScope = scope;
-      if (objectProperty.method) {
-        const receiver = expectedType ?? objectTypeWithProperties(properties);
+      if (objectProperty.value instanceof FunctionExpression) {
+        if (objectProperty.accessorKind) {
+          this.validateAccessorArity(objectProperty.accessorKind, propertyName ?? "[computed]", objectProperty.key, objectProperty.value.parameters);
+        }
+        // Methods run after construction. Seed the receiver with later fields
+        // without visiting their initializers twice or changing spread order.
+        if (!expectedType && !receiverProperties) {
+          receiverProperties = new Map(properties);
+          for (const field of objectLiteral.properties) {
+            if (!(field instanceof ObjectProperty)) continue;
+            const key = this.staticObjectPropertyName(field, undefined, scope);
+            if (key !== undefined && !receiverProperties.has(key)) {
+              receiverProperties.set(key, this.inferLooseInitializerType(field.value) ?? UNKNOWN_TYPE);
+            }
+          }
+        }
+        const receiver = expectedType ?? objectTypeWithProperties(receiverProperties!);
         const symbol = new AnalysisSymbol("this", "variable", objectProperty, -1, undefined, undefined, undefined, undefined, receiver, typeToString(receiver));
         propertyScope = new Scope(objectProperty, new Map([["this", symbol]]), [], scope);
       }
-      const propertyType = this.visitExpression(
+      let propertyType = this.visitExpression(
         objectProperty.value,
         propertyScope,
         propertyName && expectedProperties ? propertyTypeFrom(expectedProperties, propertyName) : undefined
       );
+      if (objectProperty.accessorKind && propertyType instanceof FunctionType) {
+        if (objectProperty.accessorKind === "get") {
+          propertyType = propertyType.returnType;
+        } else {
+          // A paired accessor exposes the getter's type for reads in either declaration order.
+          if (propertyName && properties.has(propertyName)) continue;
+          propertyType = propertyType.parameters[0]?.type ?? UNKNOWN_TYPE;
+        }
+      }
       if (propertyName) {
         if (
           expectedProperties
@@ -15337,6 +15377,7 @@ export class TypeChecker {
           });
         }
         properties.set(propertyName, propertyType);
+        receiverProperties?.set(propertyName, propertyType);
       }
     }
     return objectTypeWithProperties(properties);
@@ -15368,9 +15409,14 @@ export class TypeChecker {
     return result;
   }
 
-  private staticObjectPropertyName(property: ObjectProperty): string | undefined {
+  private staticObjectPropertyName(property: ObjectProperty, keyType?: AnalysisType, scope?: Scope): string | undefined {
     if (property.computed) {
-      return undefined;
+      if (scope && property.key instanceof Identifier) {
+        const symbol = this.resolve(property.key.name, scope, nodeStartOffset(property.key));
+        if (symbol?.constantKey !== undefined) return symbol.constantKey;
+      }
+      const key = this.computedPropertyType(property.key, keyType ?? UNKNOWN_TYPE);
+      return key instanceof LiteralType ? String(key.value) : undefined;
     }
     if (property.key instanceof Identifier) {
       return (property.key as Identifier).name;

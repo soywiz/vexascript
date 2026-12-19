@@ -1,4 +1,12 @@
 [
+  {"slug": "typescript-generic-keyof", "title": "resolves dependent keyof constraints after inferring the object type", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-generic-callback", "title": "contextually instantiates generic callbacks for map and user functions", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-generic-delimiters", "title": "ignores delimiters inside literals and comments when recognizing generic arrows", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-generic-template-tag", "title": "treats type arguments before a template as a generic tag invocation", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-generic-expression", "title": "executes generic function expressions and object methods", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-receiver-parameter", "title": "erases the TypeScript this parameter and keeps it in scope in function bodies", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-computed-accessors", "title": "preserves computed and quoted accessor keys and setter-first order", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
+  {"slug": "typescript-object-accessors", "title": "retains object accessors, receiver identity and ordinary get and set methods", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
   {"slug": "typescript-tagged-template", "title": "preserves raw escapes and substitutions in a tagged template", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
   {"slug": "typescript-generic-arrow", "title": "distinguishes a typed generic arrow and a generic function type from JSX", "targets": ["optimized", "conservative"], "go": true, "typescript": true},
   {"slug": "typescript-closure", "title": "resolves a closure that captures a later lexical binding", "targets": ["optimized", "conservative"], "go": true, "typescript": true},

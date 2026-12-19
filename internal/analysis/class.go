@@ -338,12 +338,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			if method.MissingBody && !class.Declared && !method.Abstract {
 				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
 			}
-			if method.Accessor == "get" && len(method.Parameters) != 0 {
-				r.addIssue(method.Name, "MYL2000", "Getter '%s' cannot declare parameters", method.Name.Name)
-			}
-			if method.Accessor == "set" && len(method.Parameters) != 1 {
-				r.addIssue(method.Name, "MYL2000", "Setter '%s' must declare exactly one parameter", method.Name.Name)
-			}
+			r.checkAccessorArity(method.Accessor, method.Name.Name, method.Name, method.Parameters)
 			if method.Operator != "" && !r.skipTypeChecks {
 				r.checkOperatorArity(method.Name, method.Operator, len(method.Parameters))
 			}

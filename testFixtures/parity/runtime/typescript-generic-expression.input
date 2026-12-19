@@ -1,0 +1,7 @@
+const keep = function<T>(value: T): T { return value }
+const identity = function named<T>(v: T): T { return v }
+const state = {
+  offset: 2,
+  read<T>(value: T): T { return value }
+}
+console.log(keep<number>(40) + state.offset, identity("ok"), state.read(17))

@@ -721,9 +721,6 @@ export class Binder {
       this.declare(functionScope, new AnalysisSymbol("this", "variable", statement.receiverType, -1, undefined, undefined, undefined, undefined, receiverType, typeToString(receiverType)), -1);
     }
     for (const parameter of statement.parameters) {
-      if (parameter.thisParameter === true) {
-        continue;
-      }
       const parameterType = this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE;
       this.declareParameterBinding(functionScope, parameter.name, parameterType);
     }

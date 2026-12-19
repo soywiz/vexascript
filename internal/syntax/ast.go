@@ -523,6 +523,15 @@ type Parameter struct {
 	Readonly       bool        `json:"isReadonly,omitempty"`
 	Rest           bool        `json:"rest,omitempty"`
 	Optional       bool        `json:"optional,omitempty"`
+	ThisParameter  bool        `json:"thisParameter,omitempty"`
+}
+
+// ValueParameters omits the type-only receiver from calls and emitted JavaScript.
+func ValueParameters(parameters []*Parameter) []*Parameter {
+	if len(parameters) > 0 && parameters[0].ThisParameter {
+		return parameters[1:]
+	}
+	return parameters
 }
 
 type Function struct {

@@ -213,6 +213,9 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 				if standardArrayCall && index == 0 {
 					r.arrayFromArguments(node, signature, s, inferred)
 				}
+				if len(genericSignatureOf(argument).typeParameters) > 0 {
+					continue // typedCallResult specializes generic callbacks after the other arguments.
+				}
 				inferCallParameter(parameter.TypeAnnotation.Name, r.inferenceType(argument, s), inferred, origin)
 				for name, inferredType := range inferred {
 					if inferredType.scope != nil {

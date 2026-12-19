@@ -18,6 +18,13 @@ type genericSignature struct {
 }
 
 func genericSignatureOf(node syntax.Node) genericSignature {
+	signature := declaredSignatureOf(node)
+	signature.parameters = syntax.ValueParameters(signature.parameters)
+	return signature
+}
+
+// Completion details display the source signature, including a type-only receiver.
+func declaredSignatureOf(node syntax.Node) genericSignature {
 	switch declaration := node.(type) {
 	case *syntax.Function:
 		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
@@ -55,6 +62,14 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 	if standardArrayCall {
 		r.arrayFromArguments(call, signature, caller, arguments)
 	}
+	// A generic callback can precede the value that determines its input type.
+	// Infer ordinary arguments first, then specialize those callbacks.
+	type pendingCallback struct {
+		pattern   string
+		signature genericSignature
+		value     typeMember
+	}
+	var callbacks []pendingCallback
 	for i, arg := range call.Args {
 		parameter := callParameter(signature.parameters, arg, i)
 		if parameter != nil && parameter.TypeAnnotation != nil {
@@ -63,6 +78,10 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 				expected = strings.TrimSuffix(expected, "[]")
 			}
 			actual := r.inferenceType(arg, caller)
+			if callback := genericSignatureOf(arg); len(callback.typeParameters) > 0 {
+				callbacks = append(callbacks, pendingCallback{expected, callback, actual})
+				continue
+			}
 			if len(projected) > 0 && indexedReceiver == expected {
 				for _, typeParameter := range signature.typeParameters {
 					if typeParameter.Name.Name == expected && typeParameter.Constraint != nil {
@@ -72,6 +91,11 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 				}
 			}
 			inferCallParameter(expected, actual, arguments, origin)
+		}
+	}
+	for _, callback := range callbacks {
+		if !inferGenericCallback(callback.pattern, callback.signature, callback.value, arguments, origin) {
+			inferCallParameter(callback.pattern, callback.value, arguments, origin)
 		}
 	}
 	if len(arguments) > 0 && expected.scope != nil {
@@ -146,6 +170,44 @@ func callParameter(parameters []*syntax.Parameter, argument syntax.Node, index i
 		return parameters[len(parameters)-1]
 	}
 	return nil
+}
+
+// Infer a callback's own type parameters from the caller's contextual inputs.
+// Never let the callback's local T become a substitution for the caller's T.
+func inferGenericCallback(pattern string, signature genericSignature, value typeMember, arguments map[string]typeMember, origin *scope) bool {
+	inputs, output, ok := functionTypeParts(pattern)
+	if !ok {
+		return false
+	}
+	_, result, _ := functionTypeParts(value.name)
+	result = typeName(signature.returnType, result)
+	if result == "" {
+		return false
+	}
+	contextual := origin.child()
+	contextual.arguments = arguments
+	local := value.scope.child()
+	local.arguments = make(map[string]typeMember, len(signature.typeParameters))
+	for _, parameter := range signature.typeParameters {
+		local.arguments[parameter.Name.Name] = typeMember{}
+	}
+	for i, parameter := range signature.parameters {
+		if i >= len(inputs) || parameter.TypeAnnotation == nil {
+			break
+		}
+		input := contextualParameterType(inputs[i])
+		if arg, pending := arguments[input]; pending && arg.name == "" {
+			continue
+		}
+		inferCallArgument(parameter.TypeAnnotation.Name, typeMember{name: contextual.resolveType(input), scope: origin}, local.arguments)
+	}
+	for _, inferred := range local.arguments {
+		if inferred.name == "" {
+			return true
+		}
+	}
+	inferCallArgument(output, typeMember{name: local.resolveType(result), scope: value.scope}, arguments)
+	return true
 }
 
 func inferCallParameter(pattern string, value typeMember, arguments map[string]typeMember, origin *scope) {
@@ -277,6 +339,30 @@ func expectedArrayElement(expected typeMember, index int) typeMember {
 	return typeMember{}
 }
 
+func computedObjectKey(key syntax.Node, caller *scope) string {
+	if id, ok := key.(*syntax.Identifier); ok {
+		binding := caller.lookup(id.Name)
+		if binding == nil {
+			return ""
+		}
+		decl, ok := binding.Declaration.(*syntax.Variable)
+		if !ok || decl.Name != binding.Name || (decl.DeclarationKind != "const" && decl.DeclarationKind != "val") {
+			return ""
+		}
+		key = decl.Initializer
+	}
+	if assertion, ok := key.(*syntax.Assertion); ok && typeName(assertion.TypeAnnotation, "") == "const" {
+		key = assertion.Expression
+	}
+	if number, ok := numberLiteralValue(key); ok {
+		return strconv.FormatFloat(number, 'f', -1, 64)
+	}
+	if literal, ok := key.(*syntax.Literal); ok {
+		return objectPropertyName(literal)
+	}
+	return ""
+}
+
 func objectPropertyName(key syntax.Node) string {
 	switch name := key.(type) {
 	case *syntax.Identifier:
@@ -335,10 +421,13 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 			}
 		}
 		field, ok := property.(*syntax.ObjectEntry)
-		if !ok || field.Computed {
+		if !ok {
 			return r.expressionType(argument, caller)
 		}
 		key := objectPropertyName(field.Key)
+		if field.Computed {
+			key = computedObjectKey(field.Key, caller)
+		}
 		if key == "" {
 			return r.expressionType(argument, caller)
 		}
@@ -355,7 +444,20 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 			if function.ReturnType == nil {
 				contract.typeRef.name = r.inferredContractReturn(function.Body)
 			}
-			member.name = contract.label()
+			switch field.Accessor {
+			case "get":
+				member = contract.typeRef
+			case "set":
+				if _, exists := (&typeShape{fields: fields}).field(key); exists {
+					continue
+				}
+				member = typeMember{name: "unknown", scope: caller}
+				if values := syntax.ValueParameters(function.Parameters); len(values) == 1 {
+					member.name = typeName(values[0].TypeAnnotation, "unknown")
+				}
+			default:
+				member.name = contract.label()
+			}
 		}
 		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
 	}
@@ -449,18 +551,17 @@ func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMembe
 	}
 }
 
-func (r *Result) genericArrowSignature(binding *Binding) (genericSignature, bool) {
+func (r *Result) genericInitializerSignature(binding *Binding) (genericSignature, bool) {
 	variable, ok := binding.Declaration.(*syntax.Variable)
 	if !ok || variable.TypeAnnotation != nil {
 		return genericSignature{}, false
 	}
-	arrow, ok := variable.Initializer.(*syntax.Arrow)
-	if !ok || len(arrow.TypeParameters) == 0 {
+	signature := genericSignatureOf(variable.Initializer)
+	if len(signature.typeParameters) == 0 {
 		return genericSignature{}, false
 	}
-	signature := genericSignatureOf(arrow)
 	if signature.returnType == nil {
-		if inferred, valid := callableValueSignature(r.typeMembers[arrow]); valid {
+		if inferred, valid := callableValueSignature(r.typeMembers[variable.Initializer]); valid {
 			signature.returnType = inferred.returnType
 		}
 	}
@@ -504,8 +605,8 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			}
 		}
 		signature := genericSignatureOf(binding.Declaration)
-		if arrow, ok := r.genericArrowSignature(binding); ok {
-			return arrow, binding.declaredIn
+		if initializer, ok := r.genericInitializerSignature(binding); ok {
+			return initializer, binding.declaredIn
 		}
 		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType == nil &&
 			!binding.overloaded && binding.Type != "any" && !function.Generator {

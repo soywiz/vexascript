@@ -7,6 +7,9 @@ func (l *lexer) template(previous *Token) []Token {
 	start := l.pos
 	l.read()
 	literalStart := l.pos
+	// Raw tag segments split only at braced interpolations, even if a type
+	// argument list hides the tag from the lexer.
+	rawStart := l.pos.Offset
 	var fragments []Token
 	var value Text
 	hadInterpolation := false
@@ -22,7 +25,7 @@ func (l *lexer) template(previous *Token) []Token {
 		charStart := l.pos
 		switch char := l.read(); char {
 		case '`':
-			template.Parts = append(template.Parts, l.source[literalStart.Offset:charStart.Offset])
+			template.Parts = append(template.Parts, l.source[rawStart:charStart.Offset])
 			if !hadInterpolation && len(value) == 0 {
 				fragments = []Token{l.fragment(start, String, nil)}
 			} else {
@@ -41,21 +44,21 @@ func (l *lexer) template(previous *Token) []Token {
 				continue
 			}
 			hadInterpolation = true
-			template.Parts = append(template.Parts, l.source[literalStart.Offset:charStart.Offset])
 			if len(value) > 0 || len(fragments) == 0 {
 				pushPlus(charStart)
 				fragments = append(fragments, Token{Kind: String, Value: value, Range: Range{literalStart, charStart}})
 			}
 			value = nil
 			if braced {
+				template.Parts = append(template.Parts, l.source[rawStart:charStart.Offset])
 				open := l.pos
 				template.ArgumentOffsets = append(template.ArgumentOffsets, open.Offset)
 				l.read()
 				pushPlus(open)
 				fragments = l.templateExpression(append(fragments, syntheticSymbol("(", open)), start)
+				rawStart = l.pos.Offset
 			} else {
 				identifierStart := l.pos
-				template.ArgumentOffsets = append(template.ArgumentOffsets, charStart.Offset)
 				l.readWhile(identifierPart)
 				pushPlus(charStart)
 				fragments = append(fragments,
@@ -82,7 +85,7 @@ func (l *lexer) templateExpression(fragments []Token, templateStart Position) []
 			l.readWhile(whitespace)
 			continue
 		}
-		if comment, ok := l.comment(false); ok {
+		if comment, ok := l.comment(false, false); ok {
 			comments = append(comments, comment)
 			continue
 		}
