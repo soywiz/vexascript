@@ -1,0 +1,9 @@
+import { Layer } from "renderer"
+
+var Layer.left: number {
+  get => x
+  set { x = newValue }
+}
+fun Layer.offset(delta: number) {
+  move(delta)
+}

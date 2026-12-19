@@ -6,6 +6,7 @@ package-lock.json
 .pnpm-store
 .tmp-ts-lib
 *.mjs
+!/samples/*/vite.config.mjs
 *.js
 !plugins/vscode/**/*.js
 

@@ -1,0 +1,7 @@
+import "./hud.css"
+import styles from "./hud.css"
+import * as sheet from "./hud.css"
+import raw from "./hud.css?text"
+import "./hud.css?text"
+
+console.log(styles.trim(), styles === sheet, raw === styles)

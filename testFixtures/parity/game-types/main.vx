@@ -1,0 +1,17 @@
+type Child = Actor
+class Actor {}
+class Layer<T = Child> {}
+func draw(layer: Layer): void {}
+draw(Layer())
+
+func select<T extends Actor>(value: Actor | undefined): T | undefined {
+  return value as T | undefined
+}
+
+interface Events { score: number }
+type Listener<K extends keyof Events> = (payload: Events[K]) => void
+func register<K extends keyof Events>(listener: Listener<K>): void {
+  const handlers = new Set<(payload: never) => void>()
+  handlers.add(listener as (payload: never) => void)
+}
+console.log(select<Actor>(Actor()) instanceof Actor)

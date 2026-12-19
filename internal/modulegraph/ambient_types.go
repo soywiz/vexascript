@@ -180,10 +180,7 @@ func ambientEntry(importer, entry string) string {
 		}
 		return ""
 	}
-	if path := findPackageEntry(importer, entry, resolvePackageDeclaration); path != "" {
-		return path
-	}
-	return findPackageEntry(importer, "@types/"+entry, resolvePackageDeclaration)
+	return packageDeclarationEntry(importer, entry)
 }
 
 func (declarations *ambientDeclarations) collect(file string, seen map[string]bool) {

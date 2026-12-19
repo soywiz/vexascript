@@ -1,6 +1,6 @@
 # VexaScript + Preact + Vite
 
-This project models an external Vite application. It links the repository package only so the sample can exercise the unpublished local build; a published consumer would use the normal `vexascript` npm version instead.
+This project uses the published `vexascript` npm package. The [Question Kingdom sample](../question-kingdom/) exercises the Vite plugin built from the current checkout.
 
 ```bash
 pnpm install

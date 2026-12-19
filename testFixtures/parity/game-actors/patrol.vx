@@ -1,0 +1,8 @@
+import { Component } from "./core.vx"
+import type { Enemy } from "./enemy.vx"
+
+export class Patrol extends Component {
+  moving(): boolean {
+    return (actor as Enemy).alive
+  }
+}

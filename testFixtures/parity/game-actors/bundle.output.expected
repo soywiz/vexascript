@@ -1,0 +1,149 @@
+const __vexaDependencyMaps = {
+"__vexa_module_1": {},
+"__vexa_module_0": {"./core.vx":"__vexa_module_1"},
+"__vexa_module_2": {"./core.vx":"__vexa_module_1"},
+"__vexa_module_3": {},
+"__vexa_entry__": {"./patrol.vx":"__vexa_module_0","./enemy.vx":"__vexa_module_2","./scene.vx":"__vexa_module_3"}
+};
+const __vexaModules = {
+"__vexa_module_1": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_1", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_1", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./core.vx";
+  const __dirname = ".";
+  class Actor {
+  constructor(scene) {
+  this.scene = scene;
+  }
+  start() {}
+  attach() {
+  this.scene.events.emit();
+  }
+  }
+  exports.Actor = Actor;
+  class Component {
+  constructor(actor) {
+  this.actor = actor;
+  }
+  moving() {
+  return false;
+  }
+  }
+  exports.Component = Component;
+},
+"__vexa_module_0": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_0", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_0", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./patrol.vx";
+  const __dirname = ".";
+  const { Component } = require("./core.vx");
+  class Patrol extends Component {
+  moving() {
+  return this.actor.alive;
+  }
+  }
+  exports.Patrol = Patrol;
+},
+"__vexa_module_2": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_2", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_2", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./enemy.vx";
+  const __dirname = ".";
+  const { Actor } = require("./core.vx");
+  class Enemy extends Actor {
+  alive = true;
+  start() {}
+  }
+  exports.Enemy = Enemy;
+},
+"__vexa_module_3": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_3", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_3", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./scene.vx";
+  const __dirname = ".";
+  class Events {
+  count = 0;
+  emit() {
+  this.count++;
+  }
+  }
+  exports.Events = Events;
+  class Scene {
+  events = new Events();
+  }
+  exports.Scene = Scene;
+},
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./main.vx";
+  const __dirname = ".";
+  const { Patrol } = require("./patrol.vx");
+  const { Enemy } = require("./enemy.vx");
+  const { Scene } = require("./scene.vx");
+  class Slime extends Enemy {
+  start() {
+  this.attach();
+  this.scene.events.emit();
+  }
+  }
+  const level = new Scene();
+  const slime = new Slime(level);
+  slime.start();
+  console.log(level.events.count, new Patrol(slime).moving());
+  exports.Slime = Slime;
+  exports.level = level;
+  exports.slime = slime;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaMissingExternal(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaMissingExternal(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_Slime = __vexaEntry["Slime"];
+const __vexa_export_level = __vexaEntry["level"];
+const __vexa_export_slime = __vexaEntry["slime"];
+export { __vexa_export_Slime as Slime, __vexa_export_level as level, __vexa_export_slime as slime };

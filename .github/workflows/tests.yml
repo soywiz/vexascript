@@ -62,8 +62,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Question Kingdom runtime dependencies
-        run: pnpm --dir samples/question-kingdom install --frozen-lockfile --prod
+      - name: Build the CLI and Vite plugin
+        run: pnpm build
+
+      - name: Build the Vite samples
+        run: |
+          pnpm --dir samples/question-kingdom install --frozen-lockfile
+          pnpm --dir samples/question-kingdom build
+          pnpm --dir samples/vite install --frozen-lockfile
+          pnpm --dir samples/vite build
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -90,9 +97,6 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./lcov.info
           fail_ci_if_error: true
-
-      - name: Build
-        run: pnpm build
 
       - name: Run cli without arguments
         run: ./vexa

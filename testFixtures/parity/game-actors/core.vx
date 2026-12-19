@@ -1,0 +1,12 @@
+import type { Scene } from "./scene.vx"
+
+export class Actor(public const scene: Scene) {
+  start(): void {}
+  attach(): void {
+    scene.events.emit()
+  }
+}
+
+export class Component(public const actor: Actor) {
+  moving(): boolean => false
+}

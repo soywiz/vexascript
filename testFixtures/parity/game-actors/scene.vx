@@ -1,0 +1,8 @@
+export class Events {
+  count = 0
+  emit(): void { count++ }
+}
+
+export class Scene {
+  readonly events = new Events()
+}

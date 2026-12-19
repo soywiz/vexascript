@@ -317,7 +317,7 @@ func declarationImportEntry(path, specifier string, paths project.ImportPaths) (
 	}
 	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
 	if packageImport {
-		return findPackageEntry(path, specifier, resolvePackageDeclaration), true
+		return packageDeclarationEntry(path, specifier), true
 	}
 	return target, false
 }

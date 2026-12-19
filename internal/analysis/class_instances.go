@@ -191,6 +191,13 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 	switch node := declaration.(type) {
 	case *syntax.Field:
 		name, annotation = node.Name, node.TypeAnnotation
+		if annotation == nil && node.Initializer != nil {
+			if info := origin.classInfo(owner); info != nil {
+				if binding := info.Members[name.Name]; binding != nil && binding.Declaration == node {
+					return typeMember{name: binding.Type, scope: origin, declaration: name, declarationPath: origin.filePath()}, true
+				}
+			}
+		}
 	case *syntax.PrimaryParameter:
 		name, annotation = node.Name, node.TypeAnnotation
 	case *syntax.Parameter:

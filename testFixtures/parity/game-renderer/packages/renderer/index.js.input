@@ -1,0 +1,8 @@
+export class Layer {
+  constructor() { this.x = 0; this.y = 0; }
+  move(dx) { this.x += dx; }
+}
+
+export class Shape extends Layer {
+  draw() { this.y++; }
+}

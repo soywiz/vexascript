@@ -596,7 +596,8 @@ function withLocalDeclarationPriority(
  * Loads the .d.ts typings for every bare-specifier import in `ast` and merges
  * their declarations into `externalDeclarations` and their imported-binding
  * resolutions into `importedSymbols`. This gives the CLI type-checker the same npm
- * package information the LSP already has.
+ * package information the LSP already has. VexaScript also needs it without
+ * diagnostics to lower constructors, extensions and implicit awaits.
  */
 async function collectNodeModulesTypings(
   ast: Program,
@@ -839,7 +840,7 @@ export async function bundleModuleGraph(
     const bundledSpecifiers = new Set<string>();
     if (ast) {
       const localImports = await localImportSpecifiers(ast, filePath, resolveModule, options.typeCheck !== false);
-      if (options.typeCheck !== false) {
+      if (options.typeCheck !== false || parserOptions.language !== "typescript") {
         await collectNodeModulesTypings(
           ast,
           filePath,
@@ -1285,7 +1286,7 @@ export async function bundleModuleGraphAsModules(
     };
     const bundledAssetSpecifiers = new Set<string>();
     if (ast) {
-      if (!reusableTypeContext && options.typeCheck !== false) {
+      if (!reusableTypeContext && (options.typeCheck !== false || parserOptions.language !== "typescript")) {
         await collectNodeModulesTypings(
           ast,
           filePath,

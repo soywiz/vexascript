@@ -1,0 +1,11 @@
+class Hero(var score: number)
+const copy = Hero(0)
+let calls = 0
+func teammate(): Hero | undefined {
+  calls++
+  return calls == 1 ? copy : undefined
+}
+
+const leader = Hero(45). { teammate()?.score = it.score }
+Hero(90). { teammate()?.score = it.score }
+console.log(leader.score, copy.score, calls)

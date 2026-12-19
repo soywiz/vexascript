@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"iter"
 	"slices"
 	"strings"
 
@@ -41,7 +42,12 @@ func (r *Result) inheritsClass(from, to string) bool {
 
 func (r *Result) declareClass(class *syntax.Class, s *scope) {
 	r.bind(s, class.Name, class, "class", class.Name.Name)
-	s.declareClassType(class)
+	info := s.declareClassType(class)
+	*info = r.collectClassMembers(class, s)
+	r.classes[class.Name.Name] = *info
+}
+
+func (r *Result) collectClassMembers(class *syntax.Class, s *scope) classMembers {
 	info := classMembers{Declaration: class, Parent: class.BaseName(), Members: make(map[string]*Binding)}
 	for _, parameter := range class.PrimaryParameters {
 		info.Members[parameter.Name.Name] = &Binding{Name: parameter.Name, Declaration: parameter, Type: typeName(parameter.TypeAnnotation, "any"), Kind: "field", declaredIn: s, methodOwner: class}
@@ -109,14 +115,59 @@ func (r *Result) declareClass(class *syntax.Class, s *scope) {
 			}
 		}
 	}
-	r.classes[class.Name.Name] = info
+	return info
 }
 
-func (s *scope) declareClassType(class *syntax.Class) {
-	if s.classDeclarations == nil {
-		s.classDeclarations = make(map[string]*syntax.Class)
+// Resolve each base in its declaring module. A grandparent need not be imported by the caller.
+func (r *Result) classHierarchy(name string, origin *scope) iter.Seq[classMembers] {
+	return func(yield func(classMembers) bool) {
+		seen := make(map[*syntax.Class]bool)
+		for name != "" {
+			class, owner := origin.classType(name)
+			if class == nil || seen[class] {
+				return
+			}
+			seen[class] = true
+			info := r.classes[name]
+			if info.Declaration != class {
+				if imported := owner.classInfo(class); imported != nil {
+					info = *imported
+				} else {
+					info = r.collectClassMembers(class, owner)
+				}
+			}
+			if !yield(info) {
+				return
+			}
+			name, origin = info.Parent, owner
+		}
 	}
-	s.classDeclarations[class.Name.Name] = class
+}
+
+func (s *scope) classInfo(class *syntax.Class) *classMembers {
+	for current := s; current != nil; current = current.parent {
+		if declared := current.classDeclarations[class.Name.Name]; declared != nil && declared.Declaration == class {
+			if declared.Members != nil {
+				return declared
+			}
+			if current.lookupValue != nil && !current.packageDependency {
+				if info := current.lookupValue(class.Name.Name).classInfo; info != nil && info.Declaration == class {
+					return info
+				}
+			}
+			break
+		}
+	}
+	return nil
+}
+
+func (s *scope) declareClassType(class *syntax.Class) *classMembers {
+	if s.classDeclarations == nil {
+		s.classDeclarations = make(map[string]*classMembers)
+	}
+	info := &classMembers{Declaration: class}
+	s.classDeclarations[class.Name.Name] = info
+	return info
 }
 
 func (s *scope) classType(name string) (*syntax.Class, *scope) {
@@ -125,11 +176,11 @@ func (s *scope) classType(name string) (*syntax.Class, *scope) {
 	}
 	for owner := s; owner != nil; owner = owner.parent {
 		if class := owner.classDeclarations[name]; class != nil {
-			return class, owner
+			return class.Declaration, owner
 		}
 		if namespace, local := owner.namespaceMember(name); namespace != nil {
 			if class := namespace.classDeclarations[local]; class != nil {
-				return class, namespace
+				return class.Declaration, namespace
 			}
 		}
 		item := owner.importedType(name)
@@ -140,10 +191,6 @@ func (s *scope) classType(name string) (*syntax.Class, *scope) {
 	return nil, nil
 }
 
-func relatedClasses(from string, source *scope, to string, target *scope) bool {
-	return classAssignable(from, source, to, target) || classAssignable(to, target, from, source)
-}
-
 func classAssignable(from string, source *scope, to string, target *scope) bool {
 	base, _ := typeReference(from)
 	left, origin := source.classType(base)
@@ -151,12 +198,24 @@ func classAssignable(from string, source *scope, to string, target *scope) bool 
 		return false
 	}
 	targetBase, arguments := typeReference(to)
-	right, _ := target.classType(targetBase)
+	right, declaredIn := target.classType(targetBase)
 	if right == nil {
 		return false
 	}
 	if len(arguments) == 0 {
-		return len(right.TypeParameters) == 0 && classExtends(left, origin, right)
+		if !classExtends(left, origin, right) {
+			return false
+		}
+		if len(right.TypeParameters) == 0 {
+			return true
+		}
+		actual := classInstanceScope(typeMember{name: from, scope: source}, right, declaredIn)
+		for _, parameter := range right.TypeParameters {
+			if parameter.DefaultType == nil || actual.resolveType(parameter.Name.Name) != declaredIn.resolveType(parameter.DefaultType.Name) {
+				return false
+			}
+		}
+		return true
 	}
 	return left == right && len(arguments) == len(right.TypeParameters) &&
 		!slices.ContainsFunc(arguments, func(argument string) bool { return argument != "any" })
@@ -230,15 +289,16 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	if parent != "" {
 		local.names["super"] = &Binding{Type: parent}
 	}
-	for checked := 0; checked < len(r.classes) && name != ""; checked++ {
-		info := r.classes[name]
+	for info := range r.classHierarchy(name, s) {
 		for key, binding := range info.Members {
 			if !class.TypeScript && local.names[key] == nil {
 				local.names[key] = binding
 			}
 			r.Bindings[binding.Name] = binding
 		}
-		name = info.Parent
+		if class.TypeScript {
+			break
+		}
 	}
 	r.trackScope(class, local)
 	for _, delegate := range class.Delegates {

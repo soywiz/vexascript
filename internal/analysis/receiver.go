@@ -1,7 +1,6 @@
 package analysis
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -9,52 +8,43 @@ import (
 )
 
 type ExtensionCall struct {
-	Name         string
-	Receiver     syntax.Node
-	ReceiverText string
+	Name     string
+	Receiver syntax.Node
+	Lambda   *syntax.Arrow
+}
+
+type ReceiverLambda struct {
+	Label         string
+	ImplicitAlias bool
 }
 
 type implicitExtension struct {
-	Receiver  string
+	Lambda    *syntax.Arrow
 	Type      string
 	Extension Extension
 }
 
 func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, visible bool, parent *scope, context callableContext) {
 	local := r.extensionScope(receiver, parent)
-	alias := fmt.Sprintf("__vexa_receiver_%d", len(r.ReceiverParameters))
-	if context.receiver != "" {
-		alias = fmt.Sprintf("__vexa_receiver_lambda_%d", len(r.ReceiverParameters))
-	}
-	local.names["this"].Kind = "receiverAlias"
-	r.aliases[local.names["this"]] = alias
 	if label != "" {
 		local.names["this@"+label] = local.names["this"]
 	}
-	for name, binding := range local.names {
-		if binding.Kind == "extensionMember" {
-			r.aliases[binding] = alias + "." + name
-		}
+	for _, binding := range local.names {
+		r.ReceiverBindings[binding] = arrow
 	}
-	r.bindImplicitExtensions(local, receiver, alias)
-
-	names := []string{alias}
-	if arrow.ImplicitParameter && !visible {
+	r.bindImplicitExtensions(local, receiver, arrow)
+	implicit := arrow.ImplicitParameter && !visible
+	if implicit {
 		local.functionDepth++
 		local.control = controlFlowContext{}
-		local.names["it"] = local.names["this"]
+		local.names["it"] = &Binding{Type: receiver, Kind: "parameter"}
 	} else {
 		local = r.parameterScope(arrow.Parameters, local, false, nil, nil)
 		context.bindParameters(r, local, arrow.Parameters)
-		for _, parameter := range arrow.Parameters {
-			for _, name := range syntax.BindingIdentifiers(parameter.Name) {
-				names = append(names, name.Name)
-			}
-		}
 	}
 	local.synchronous = arrow.Sync
 	local.control.async = arrow.Async || arrow.Sync
-	r.ReceiverParameters[arrow] = names
+	r.ReceiverLambdas[arrow] = ReceiverLambda{Label: label, ImplicitAlias: implicit}
 	if block, ok := arrow.Body.(*syntax.Block); ok {
 		r.statements(block.Body, local)
 	} else {
@@ -62,20 +52,30 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 	}
 }
 
-func (r *Result) bindImplicitExtensions(local *scope, receiver, alias string) {
+func (r *Result) bindImplicitExtensions(local *scope, receiver string, lambda *syntax.Arrow) {
 	for _, candidates := range r.extensions {
 		for _, extension := range candidates {
-			if extension.Instance || extension.Getter || strings.HasPrefix(extension.Name, "operator") ||
-				local.names[extension.Name] != nil {
+			if extension.Instance || strings.HasPrefix(extension.Name, "operator") {
 				continue
 			}
-			if resolved, found := r.lookupExtension(receiver, extension.Name, "any"); found {
-				binding := &Binding{Type: resolved.Type, Kind: "implicitExtension"}
-				local.names[extension.Name] = binding
-				r.implicitExtensions[binding] = implicitExtension{alias, receiver, resolved}
+			resolved, found := r.receiverExtension(receiver, extension.Name, local)
+			if !found || resolved.Getter && lambda == nil {
+				continue
 			}
+			if previous := local.names[extension.Name]; previous != nil && !(resolved.imported && resolved.Getter && previous.Kind == "extensionMember") {
+				continue
+			}
+			binding := &Binding{Type: resolved.Type, Kind: "implicitExtension", Declaration: resolved.Declaration, declaredIn: resolved.scope}
+			local.names[extension.Name] = binding
+			r.implicitExtensions[binding] = implicitExtension{lambda, receiver, resolved}
 		}
 	}
+}
+
+// ImplicitProperty returns the extension accessor selected inside a receiver block.
+func (r *Result) ImplicitProperty(name *syntax.Identifier) (Extension, *syntax.Arrow, bool) {
+	implicit := r.implicitExtensions[r.Bindings[name]]
+	return implicit.Extension, implicit.Lambda, implicit.Extension.Getter
 }
 
 func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
@@ -120,11 +120,11 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 						r.checkAbstractConstruction(callee)
 					}
 				}
-				if implicit, ok := r.implicitExtensions[binding]; ok {
+				if implicit, ok := r.implicitExtensions[binding]; ok && !implicit.Extension.Getter {
 					receiver, label = implicit.Type, callee.Name
 					valueType = implicit.Extension.Type
 					callback, visible = implicit.Extension.Callback, implicit.Extension.Visible
-					r.ExtensionCalls[node] = ExtensionCall{Name: implicit.Extension.RuntimeName, ReceiverText: implicit.Receiver}
+					r.ExtensionCalls[node] = ExtensionCall{Name: implicit.Extension.RuntimeName, Lambda: implicit.Lambda}
 				}
 			}
 		case *syntax.Member:
@@ -138,7 +138,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 					if method, ok := binding.Declaration.(*syntax.Method); ok && len(method.Parameters) > 0 {
 						callback, visible = receiverParameters(method.Parameters[0])
 					}
-				} else if extension, ok := r.lookupExtension(receiver, label, "any"); ok && !extension.Getter {
+				} else if extension, ok := r.receiverExtension(receiver, label, s); ok && !extension.Getter {
 					r.ExtensionCalls[node] = ExtensionCall{Name: extension.RuntimeName, Receiver: callee.Object}
 					valueType, callback, visible = extension.Type, extension.Callback, extension.Visible
 				}

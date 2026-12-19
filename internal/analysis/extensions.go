@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"iter"
 	"maps"
 	"slices"
 	"strings"
@@ -95,6 +96,30 @@ func (r *Result) findExtension(receiver, name, argument string, importedOnly boo
 				extension.Type = original
 			}
 			return extension, true
+		}
+	}
+	return Extension{}, false
+}
+
+// A package or DOM base type can provide an extension even if it is not imported directly.
+func (r *Result) receiverExtension(receiver, name string, origin *scope) (Extension, bool) {
+	if len(r.extensions) == 0 {
+		return Extension{}, false
+	}
+	if extension, ok := r.lookupExtension(receiver, name, "any"); ok {
+		return extension, true
+	}
+	base := extensionReceiverBase(receiver)
+	for info := range r.classHierarchy(base, origin) {
+		if extension, ok := r.lookupExtension(info.Declaration.Name.Name, name, "any"); ok {
+			return extension, true
+		}
+	}
+	if r.domLibrary && domTypeNames()[base] {
+		for parent := range r.interfaceHierarchy(base) {
+			if extension, ok := r.lookupExtension(parent, name, "any"); ok {
+				return extension, true
+			}
 		}
 	}
 	return Extension{}, false
@@ -328,21 +353,36 @@ func (r *Result) extensionScope(receiver string, parent *scope) *scope {
 			}
 		}
 	}
-	r.bindExtensionClassMembers(local, receiver)
+	base, arguments := typeReference(receiver)
+	r.bindExtensionClassMembers(local, base)
+	if r.domLibrary && domTypeNames()[base] {
+		walkRuntimeMembers(base, arguments, func(node syntax.Node, replacements map[string]string) bool {
+			var name, annotation *syntax.Identifier
+			switch member := node.(type) {
+			case *syntax.InterfaceProperty:
+				name, annotation = member.Name, member.TypeAnnotation
+			case *syntax.InterfaceMethod:
+				name, annotation = member.Name, member.ReturnType
+			}
+			if name != nil && local.names[name.Name] == nil {
+				value := substituteTypeNames(typeName(annotation, "any"), replacements)
+				local.names[name.Name] = &Binding{Name: name, Type: value, Declaration: node, Kind: "extensionMember"}
+			}
+			return true
+		})
+	}
 	return local
 }
 
 func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
-	for checked := 0; checked < len(r.classes) && receiver != ""; checked++ {
-		class := r.classes[receiver]
-		for key, binding := range class.Members {
-			if local.names[key] == nil {
+	for info := range r.classHierarchy(receiver, local) {
+		for key, binding := range info.Members {
+			if _, static := classMemberAccess(binding.Declaration); !static && local.names[key] == nil {
 				copy := *binding
 				copy.Kind = "extensionMember"
 				local.names[key] = &copy
 			}
 		}
-		receiver = class.Parent
 	}
 }
 
@@ -351,12 +391,12 @@ func (r *Result) classImplementsReceiver(name, receiver string) bool {
 		class := r.classes[name]
 		if declaration := class.Declaration; declaration != nil {
 			for _, implemented := range declaration.ImplementsTypes {
-				if r.interfaceExtendsReceiver(implemented.Name, receiver, make(map[string]bool)) {
+				if r.interfaceExtendsReceiver(implemented.Name, receiver) {
 					return true
 				}
 			}
 		}
-		if r.interfaceExtendsReceiver(class.Parent, receiver, make(map[string]bool)) {
+		if r.interfaceExtendsReceiver(class.Parent, receiver) {
 			return true
 		}
 		name = class.Parent
@@ -364,21 +404,41 @@ func (r *Result) classImplementsReceiver(name, receiver string) bool {
 	return false
 }
 
-func (r *Result) interfaceExtendsReceiver(name, receiver string, seen map[string]bool) bool {
-	base, _ := typeReference(name)
-	if base == receiver {
-		return true
-	}
-	if seen[base] {
-		return false
-	}
-	seen[base] = true
-	if declaration := r.Interface(base); declaration != nil {
-		for _, parent := range declaration.ExtendsTypes {
-			if r.interfaceExtendsReceiver(parent.Name, receiver, seen) {
-				return true
-			}
+func (r *Result) interfaceExtendsReceiver(name, receiver string) bool {
+	for base := range r.interfaceHierarchy(name) {
+		if base == receiver {
+			return true
 		}
 	}
 	return false
+}
+
+// Walk nearest bases first, breaking ties in declaration order.
+func (r *Result) interfaceHierarchy(name string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		queue := []string{name}
+		seen := make(map[string]bool)
+		for len(queue) != 0 {
+			base, _ := typeReference(queue[0])
+			queue = queue[1:]
+			if seen[base] {
+				continue
+			}
+			seen[base] = true
+			if !yield(base) {
+				return
+			}
+			var declarations []*syntax.Interface
+			if declaration := r.Interface(base); declaration != nil {
+				declarations = []*syntax.Interface{declaration}
+			} else if r.domLibrary && domTypeNames()[base] {
+				declarations = runtimeInterfaceDeclarations(base)
+			}
+			for _, declaration := range declarations {
+				for _, parent := range declaration.ExtendsTypes {
+					queue = append(queue, parent.Name)
+				}
+			}
+		}
+	}
 }

@@ -196,9 +196,6 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			}
 			var err error
 			if dependencyPath != "" && isAsset(specifier, dependencyPath) && statement != nil && module.Static {
-				if statement.DefaultImport == nil || len(statement.Specifiers) > 0 || statement.NamespaceImport != nil {
-					return nil, fmt.Errorf("Asset module %q requires a default import", specifier)
-				}
 				asset, err := readAsset(dependencyPath, strings.HasSuffix(specifier, "?text"))
 				if err != nil {
 					return nil, err
@@ -387,7 +384,7 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 		return nil, err
 	}
 	code := bytes.TrimSpace(content)
-	if text || strings.EqualFold(filepath.Ext(path), ".txt") {
+	if text || isTextAsset(path) {
 		code, _ = lexer.Text(utf16.Encode([]rune(string(content)))).MarshalJSON()
 	} else if !json.Valid(code) {
 		return nil, fmt.Errorf("Invalid JSON asset %s", path)
@@ -425,7 +422,8 @@ type AnalysisOptions struct {
 
 const maxParallelDiagnosticWorkers = 4
 
-func (g *Graph) Analyze(options AnalysisOptions) {
+// Analyze checks the graph and returns the modules in diagnostic order.
+func (g *Graph) Analyze(options AnalysisOptions) []*Module {
 	staged := false
 	if options.CheckTypes && runtime.GOMAXPROCS(0) > 1 {
 		rawModules := 0
@@ -439,10 +437,56 @@ func (g *Graph) Analyze(options AnalysisOptions) {
 			}
 		}
 	}
-	g.analyze(options, staged)
+	sources := g.analyze(options, staged)
+	modules := g.CompiledModules()
+	if options.CheckTypes && slices.ContainsFunc(modules, func(m *Module) bool {
+		return m.Analysis != nil && len(m.Analysis.Issues) > 0
+	}) {
+		return sources.diagnosticOrder(g.Entry, modules)
+	}
+	return modules
 }
 
-func (g *Graph) analyze(options AnalysisOptions, staged bool) {
+// Match the checker's import order, including type-only edges between bundled
+// modules. These edges must not change JavaScript module IDs or execution order.
+func (sources *declarationSources) diagnosticOrder(entry *Module, modules []*Module) []*Module {
+	byPath := make(map[string]*Module)
+	for _, module := range modules {
+		if module.Program != nil {
+			byPath[sources.identity(module.Path)] = module
+		}
+	}
+	ordered := make([]*Module, 0, len(modules))
+	seen := make(map[*Module]bool)
+	var visit func(*Module)
+	visit = func(module *Module) {
+		if module == nil || seen[module] {
+			return
+		}
+		seen[module] = true
+		if module.Program != nil {
+			for _, node := range module.Program.Body {
+				if decl, ok := node.(*syntax.Import); ok {
+					target, pkg := sources.declarationImportEntry(module.Path, decl.Path(), sources.importPaths(module.Path))
+					if !pkg && target != "" {
+						visit(byPath[sources.identity(target)])
+					}
+				}
+			}
+		}
+		for _, dependency := range module.Dependencies {
+			visit(dependency.Module)
+		}
+		ordered = append(ordered, module)
+	}
+	visit(entry)
+	for _, module := range modules {
+		visit(module)
+	}
+	return ordered
+}
+
+func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSources {
 	for _, module := range g.CompiledModules() {
 		module.Analysis = nil
 		module.ImportedExtensions = nil
@@ -537,7 +581,8 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 		}
 		module.ImportedExtensions = extensions
 		domLibrary := false
-		if options.CheckTypes {
+		// VexaScript lowering needs DOM constructors and promise signatures even without diagnostics.
+		if options.CheckTypes || !module.EmitsRawTypeScript() {
 			directory := filepath.Dir(module.Path)
 			var known bool
 			domLibrary, known = domLibraries[directory]
@@ -571,7 +616,7 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 		module.Analysis = result
 	}
 	if len(jobs) == 0 {
-		return
+		return sources
 	}
 	sources.diagnosticsMu = new(sync.Mutex)
 	sources.unsafeValueLookup = new(atomic.Bool)
@@ -610,8 +655,9 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 	if needsSerial.Load() || sources.unsafeValueLookup.Load() {
 		// Recheck with the original dependency order for precise diagnostics
 		// and value lookups that require an unfinished module's scope.
-		g.analyze(options, false)
+		return g.analyze(options, false)
 	}
+	return sources
 }
 
 func Resolve(importer, specifier string) (string, error) {
@@ -650,7 +696,7 @@ func resolve(importer, specifier string, paths project.ImportPaths, nodeExternal
 			return target, nil
 		}
 		switch strings.ToLower(filepath.Ext(target)) {
-		case ".vx", ".ts", ".tsx", ".json", ".txt":
+		case ".vx", ".ts", ".tsx", ".json", ".txt", ".css":
 			return target, nil
 		case ".js", ".cjs", ".mjs":
 			if nodeExternals {
@@ -679,7 +725,7 @@ func mappedModulePath(specifier string, paths project.ImportPaths) string {
 	switch strings.ToLower(filepath.Ext(target)) {
 	case ".vx", ".ts", ".tsx":
 		return target
-	case ".txt", ".json":
+	case ".txt", ".json", ".css":
 		if strings.HasPrefix(specifier, ".") {
 			return target
 		}
@@ -687,9 +733,13 @@ func mappedModulePath(specifier string, paths project.ImportPaths) string {
 	return ""
 }
 
+func isTextAsset(path string) bool {
+	extension := filepath.Ext(path)
+	return strings.EqualFold(extension, ".txt") || strings.EqualFold(extension, ".css")
+}
+
 func isAsset(specifier, path string) bool {
-	extension := strings.ToLower(filepath.Ext(path))
-	return strings.HasSuffix(specifier, "?text") || extension == ".txt" || extension == ".json"
+	return strings.HasSuffix(specifier, "?text") || isTextAsset(path) || strings.EqualFold(filepath.Ext(path), ".json")
 }
 
 func readAsset(path string, text bool) (Asset, error) {
@@ -697,7 +747,7 @@ func readAsset(path string, text bool) (Asset, error) {
 	if err != nil {
 		return Asset{}, err
 	}
-	if text || strings.EqualFold(filepath.Ext(path), ".txt") {
+	if text || isTextAsset(path) {
 		value := string(content)
 		return Asset{Path: path, Text: &value}, nil
 	}

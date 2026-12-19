@@ -1,0 +1,22 @@
+sync func loadAtlas(url: string): Promise<void> {
+  const response = fetch(url)
+  const xml = DOMParser().parseFromString(response.text(), "application/xml")
+  console.log(xml.documentElement.nodeName, window.devicePixelRatio)
+  Audio(url).load()
+}
+
+fun Element.attachTo(parent: HTMLElement) {
+  parent.prepend(this)
+}
+
+fun HTMLElement.attachTo(parent: HTMLElement) {
+  parent.appendChild(this)
+}
+
+func showScore(): void {
+  const panel = document.createElement("div")
+  document.createElement("span"). {
+    textContent = "Score"
+    attachTo(panel)
+  }
+}

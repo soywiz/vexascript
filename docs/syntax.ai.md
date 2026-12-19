@@ -411,6 +411,9 @@ defer file.close()                 // runs at block exit, like finally
 if (x is Circle) { x.radius }      // basic `is` is instanceof; both smart-cast
 ```
 
+For `value as T`, check assignability in either direction using the constraint
+of `T`. A shared `undefined` alternative alone is insufficient. Assertions are erased.
+
 `as const` keeps primitive literal members and infers nested arrays as readonly
 tuples. Completion proposes string-literal union members both for assignments
 and for the right operand of `==`, `!=`, `===`, and `!==`. While the cursor is

@@ -4458,9 +4458,7 @@ export class TypeChecker {
           this.validateTypes &&
           !isUnknownType(expressionType) &&
           !isUnknownType(assertedType) &&
-          !this.isTypeAssignable(expressionType, assertedType) &&
-          !this.isTypeAssignable(assertedType, expressionType) &&
-          !this.indexedTypeBoundIsAssignable(assertedType, expressionType)
+          !this.assertionTypesOverlap(expressionType, assertedType)
         ) {
           this.issues.push({
             message: `Type assertion from '${typeToDiagnosticLabel(expressionType)}' to '${typeToDiagnosticLabel(assertedType)}' may be unsafe because neither type is assignable to the other`,
@@ -4621,7 +4619,10 @@ export class TypeChecker {
           break;
         }
         this.validateKnownMemberAccess(member, objectType, scope);
-        let memberSymbol = !this.diagnosticsOnly && this.validateTypes
+        // The emitter needs the resolved symbol to dispatch extensions inherited from a base type.
+        const needsExtensionSymbol = this.sourceLanguage === "vexascript" &&
+          (this.extensionMethodsByReceiver.size > 0 || this.genericReceiverExtensionMethods.size > 0);
+        let memberSymbol = !this.diagnosticsOnly && (this.validateTypes || needsExtensionSymbol)
           ? this.resolveKnownMemberSymbol(member, objectType)
           : null;
         if (memberSymbol && member.property instanceof Identifier) {
@@ -12404,6 +12405,14 @@ export class TypeChecker {
     return combineTypes(keyTypes);
   }
 
+  private assertionTypesOverlap(source: AnalysisType, target: AnalysisType): boolean {
+    // Assignment allows unresolved type parameters. Their bounds can still rule out an assertion.
+    const from = this.resolveConstrainedNamedExpressionType(null, source) ?? source;
+    const to = this.resolveConstrainedNamedExpressionType(null, target) ?? target;
+    return this.isTypeAssignable(from, to) || this.isTypeAssignable(to, from) ||
+      this.indexedTypeBoundIsAssignable(target, source);
+  }
+
   private indexedTypeBoundIsAssignable(projectedType: AnalysisType, targetType: AnalysisType): boolean {
     if (!(projectedType instanceof NamedType)) {
       return false;
@@ -16490,7 +16499,7 @@ export class TypeChecker {
   }
 
   private resolveConstrainedNamedExpressionType(
-    expression: Expr,
+    expression: Expr | null,
     type: AnalysisType | null | undefined
   ): AnalysisType | null {
     if (!type) {
@@ -16506,7 +16515,7 @@ export class TypeChecker {
     if (!(type instanceof NamedType)) {
       return null;
     }
-    const constrainedCall = this.constraintSourceCallExpression(expression);
+    const constrainedCall = expression ? this.constraintSourceCallExpression(expression) : null;
     const calleeType = constrainedCall && !this.knownNamedTypeExists(type.name)
       ? this.expressionTypes.get(constrainedCall.callee)
       : undefined;
