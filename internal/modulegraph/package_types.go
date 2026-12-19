@@ -420,7 +420,7 @@ func (sources *declarationSources) declarationEntry(importer, specifier string) 
 			entry = declarationFile(importerPath(importer, specifier))
 		}
 		if entry == "" {
-			entry, _ = declarationImportEntry(importer, specifier, paths)
+			entry, _ = sources.declarationImportEntry(importer, specifier, paths)
 		}
 		if entry == "" && relative {
 			entry = asModulePath(importerPath(importer, specifier))

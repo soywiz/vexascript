@@ -101,47 +101,72 @@ interface ProjectExport {
   sourceName: string;
 }
 
+const localExportNames = new WeakMap<Program, Map<string, string>>();
+
+function projectLocalExportName(program: Program, exportedName: string): string | undefined {
+  const cached = localExportNames.get(program);
+  if (cached) return cached.get(exportedName);
+
+  const names = new Map<string, string>();
+  const add = (name: string, localName: string): void => {
+    if (!names.has(name)) names.set(name, localName);
+  };
+  for (const statement of program.body) {
+    if (!(statement instanceof ExportStatement) || statement.from) continue;
+    for (const specifier of statement.specifiers ?? []) {
+      add(specifier.exported.name, (specifier.local ?? specifier.exported).name);
+    }
+    const declaration = statement.declaration;
+    if (!declaration || statement.isDefault) continue;
+    const name = declarationName(statement);
+    if (typeof name === "string") add(name, name);
+    if (declaration instanceof VarStatement) {
+      for (const declarator of declaration.declarations ?? []) {
+        for (const identifier of bindingIdentifiers(declarator.name)) {
+          add(identifier.name, identifier.name);
+        }
+      }
+    }
+  }
+  localExportNames.set(program, names);
+  return names.get(exportedName);
+}
+
 function projectExportType(
   filePath: string,
   name: string,
   analyses: ReadonlyMap<string, TopLevelTypes | null>,
   parsedModules: ReadonlyMap<string, ParseArtifacts | null>,
   reexports: ReadonlyMap<string, readonly ProjectReexport[]>,
-  visited: Set<string> = new Set()
+  visited?: Set<string>
 ): ProjectExport | undefined {
+  const analysis = analyses.get(filePath);
+  const localType = (localName: string): ProjectExport | undefined => {
+    const type = analysis?.getTopLevelSymbolType(localName);
+    const typeAlias = analysis?.getTopLevelTypeAlias(localName);
+    return type || typeAlias ? { type, typeAlias, sourcePath: filePath, sourceName: localName } : undefined;
+  };
+  const program = parsedModules.get(filePath)?.ast;
+  const localName = program ? projectLocalExportName(program, name) : undefined;
+  if (localName !== undefined) return localType(localName);
+
+  const exports = reexports.get(filePath);
+  if (!exports?.length) return localType(name);
+  const active = visited ?? new Set<string>();
   const key = JSON.stringify([filePath, name]);
-  if (visited.has(key)) return undefined;
-  visited.add(key);
+  if (active.has(key)) return undefined;
+  active.add(key);
   try {
-    const analysis = analyses.get(filePath);
-    const localType = (localName: string): ProjectExport | undefined => {
-      const type = analysis?.getTopLevelSymbolType(localName);
-      const typeAlias = analysis?.getTopLevelTypeAlias(localName);
-      return type || typeAlias ? { type, typeAlias, sourcePath: filePath, sourceName: localName } : undefined;
-    };
-    for (const statement of parsedModules.get(filePath)?.ast?.body ?? []) {
-      if (!(statement instanceof ExportStatement) || statement.from) continue;
-      const alias = statement.specifiers?.find((specifier) => specifier.exported.name === name);
-      if (alias) return localType((alias.local ?? alias.exported).name);
-      if (statement.declaration && !statement.isDefault) {
-        const local = statement.declaration;
-        if (declarationName(statement) === name || local instanceof VarStatement &&
-          local.declarations?.some((declaration) => bindingIdentifiers(declaration.name).some((identifier) => identifier.name === name))) {
-          return localType(name);
-        }
-      }
-    }
-    const exports = reexports.get(filePath) ?? [];
     for (const { statement, targetPath } of exports) {
       const specifier = statement.specifiers?.find((item) => item.exported.name === name);
       if (specifier) {
-        return projectExportType(targetPath, (specifier.local ?? specifier.exported).name, analyses, parsedModules, reexports, visited);
+        return projectExportType(targetPath, (specifier.local ?? specifier.exported).name, analyses, parsedModules, reexports, active);
       }
     }
     let matched: ProjectExport | undefined;
     for (const { statement, targetPath } of exports) {
       if (!statement.exportAll || statement.namespaceExport || name === "default") continue;
-      const exported = projectExportType(targetPath, name, analyses, parsedModules, reexports, visited);
+      const exported = projectExportType(targetPath, name, analyses, parsedModules, reexports, active);
       if (!exported) continue;
       if (matched && (matched.sourcePath !== exported.sourcePath || matched.sourceName !== exported.sourceName)) {
         return undefined;
@@ -150,7 +175,7 @@ function projectExportType(
     }
     return matched ?? localType(name);
   } finally {
-    visited.delete(key);
+    active.delete(key);
   }
 }
 
@@ -557,7 +582,7 @@ function withLocalDeclarationPriority(
   externalDeclarations: readonly Statement[],
   localDeclarations: readonly Statement[]
 ): Statement[] {
-  if (localDeclarations.length === 0) {
+  if (localDeclarations.length === 0 || sameStatementArray(externalDeclarations, localDeclarations)) {
     return [...externalDeclarations];
   }
   const localSet = declarationSet(localDeclarations);
@@ -1194,7 +1219,7 @@ export async function bundleModuleGraphAsModules(
 
     const imports = await loadModuleImports(filePath, ast);
     const { localImports, dynamicImports } = imports;
-    const importKey = ast ? moduleTypeContextImportKey(ast, dynamicImports) : "";
+    const importKey = incrementalState && ast ? moduleTypeContextImportKey(ast, dynamicImports) : "";
     const cachedTypeContext = ast
       ? incrementalState?.typeContextByPath.get(filePath)
       : undefined;
@@ -1340,13 +1365,9 @@ export async function bundleModuleGraphAsModules(
           importedSymbols.set(dynamicImportSymbolName(specifier), { type: objectTypeWithProperties(properties) });
         }
       }
-      const prioritizedExternalDeclarations = withLocalDeclarationPriority(
-        externalDeclarations,
-        localExternalDeclarations
-      );
       if (!reusableTypeContext && incrementalState) {
         const updatedRuntimeSeed = moduleEmitRuntimeSeed(
-          prioritizedExternalDeclarations,
+          withLocalDeclarationPriority(externalDeclarations, localExternalDeclarations),
           externalDeclarationLocations,
           moduleAmbientEmitRuntimeSeed
         );
@@ -1404,6 +1425,7 @@ export async function bundleModuleGraphAsModules(
       externalDeclarations: prioritizedExternalDeclarations,
       externalDeclarationLocations,
       externalDeclarationIndex,
+      checkTypes: options.typeCheck ?? true,
       diagnosticsOnly: checkOnly,
       ambientDeclarations: relevantAmbientDeclarations,
       importedSymbols

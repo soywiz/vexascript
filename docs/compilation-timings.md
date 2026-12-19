@@ -98,4 +98,15 @@ Nine paired Go builds measured 1.395 s before and 1.355 s after with VexaScript 
 
 Seven paired checked builds reduced the Go median elapsed time from 1.507 s to 1.414 s. The same builds took 0.958 s with TypeScript 7. A syscall trace recorded 1,858 configuration file open attempts before and 493 after. Both VexaScript revisions produced the same bundle. [Measurements and investigation](journal/2026-12-14-native-bundle-project-options.md)
 
+## Local export and declaration resolution
+
+Paired builds of the 170 compiler sources from `726e9210` used Node 24.22.3 and Go 1.25.5 with a four-CPU quota. The TypeScript CLI ran as a JavaScript bundle. The table shows medians of four fresh processes per TypeScript variant and six per Go variant, with the compiler order rotated after one excluded warm-up. All VexaScript bundles matched byte for byte.
+
+| Workload | VexaScript TypeScript before | VexaScript TypeScript after | VexaScript Go before | VexaScript Go after |
+| --- | ---: | ---: | ---: | ---: |
+| Compiler (transpile only) | 3.003 s | 2.875 s | 0.759 s | 0.784 s |
+| Compiler (with type checks) | 9.755 s | 9.548 s | 1.285 s | 1.196 s |
+
+TypeScript 7.0.2 took 0.850 s with checks in the native series. A separate TypeScript series on the same sources and host measured 5.446 s with checks for TypeScript 6.0.3. The native transpile-only difference changed direction across series. [Measurements and investigation](journal/2026-12-19-compiler-check-work.md)
+
 Build the native CLI and independent seed, then run `pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --typescript-6 <tsc6> --typescript-7 <tsc7> --report /tmp/vexa-timings.md` from the repository root to reproduce the first-build table. The workflow pins both official versions and supplies their executable paths.

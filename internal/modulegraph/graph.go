@@ -3,6 +3,7 @@ package modulegraph
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -554,7 +555,9 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 		signatureOptions := analysisOptions
 		if staged && module.EmitsRawTypeScript() {
 			// Make exported types available to importers in dependency order.
+			// The diagnostic workers check the same modules after this pass.
 			signatureOptions.ExportTypesOnly = true
+			signatureOptions.SkipTypeChecks = true
 		}
 		result := analysis.Analyze(module.Program, signatureOptions)
 		exports := result.ExportTypes(module.Program)
@@ -572,6 +575,11 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) {
 	}
 	sources.diagnosticsMu = new(sync.Mutex)
 	sources.unsafeValueLookup = new(atomic.Bool)
+	// Start larger modules first so they can overlap with the smaller checks.
+	// Each job still uses the dependency order established by the export pass.
+	slices.SortStableFunc(jobs, func(left, right diagnosticJob) int {
+		return cmp.Compare(right.module.Program.Location().End.Offset, left.module.Program.Location().End.Offset)
+	})
 	work := make(chan diagnosticJob, len(jobs))
 	for _, job := range jobs {
 		work <- job
