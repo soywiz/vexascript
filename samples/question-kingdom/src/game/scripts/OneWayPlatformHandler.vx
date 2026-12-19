@@ -6,11 +6,11 @@ import { Rigidbody } from '../core/Rigidbody.vx';
 export class OneWayPlatformHandler extends Component {
   private dropThroughTimer = 0;
 
-  update(delta: number): void {
+  override update(delta: number): void {
     dropThroughTimer = Math.max(0, dropThroughTimer - delta);
   }
 
-  onPreSolve(context: ContactContext): void {
+  override onPreSolve(context: ContactContext): void {
     if (context.other.kind !== 'player') return;
     const dropRequested = scene.input.down('KeyS', 'ArrowDown')
       && scene.input.justPressed('Space', 'KeyW', 'ArrowUp');

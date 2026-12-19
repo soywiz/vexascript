@@ -703,7 +703,7 @@ describe("Analysis", () => {
     const messages = analysis.getIssues().map((issue) => issue.message);
 
     expect(messages).toContain(
-      "Class 'BadRunner' incorrectly implements interface 'Runner'. Property 'run' is of type '(step?: int) => int' but expected '(step: int) => int'"
+      "Class 'BadRunner' incorrectly implements interface 'Runner'. Property 'run' is of type '(step: int) => int' but expected '(step?: int) => int'"
     );
   });
 
@@ -1121,7 +1121,7 @@ describe("Analysis", () => {
     it("reports an override whose signature does not match the abstract base member", async () => {
       const issue = issuesFor(await readSemanticFixtureSource("reports-an-override-whose-signature-does-not-match-the-abstract-base-member")).find((candidate) => candidate.code === "OVERRIDE_INCOMPATIBLE_MEMBER");
       expect(issue?.message).toBe(
-        "Member 'demo' override type '() => void' does not match base type '(a: int) => void'"
+        "Member 'demo' override type '(a: int, b: int) => void' does not match base type '(a: int) => void'"
       );
       expect((issue?.data as { expectedType?: string } | undefined)?.expectedType).toBe("(a: int) => void");
     });

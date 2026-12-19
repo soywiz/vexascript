@@ -38,9 +38,22 @@ val greeting = `Hello $name; next year you are ${age + 1}`
 
 TypeScript requires `${name}` for the first interpolation.
 
-TypeScript mode uses JavaScript tagged-template semantics. Tags such as
-`String.raw` see the original escapes. VexaScript treats a template after a
-callable as string-argument shorthand.
+Both modes use JavaScript tagged templates. Tags receive raw strings and
+separate substitutions. To migrate a VexaScript function that expects one
+string, replace `` dedent`hello $name` `` with ``dedent(`hello $name`)``.
+An unbraced `$name` in a tagged template is literal text.
+
+## Contextual names and declarations
+
+`fn(42)`, `match(x)` and `defer(1)` are calls in either language. The
+VexaScript declaration `fn run() {}`, expression `match(x) { else -> x }`
+and statement `defer file.close()` remain available. Class and interface
+members can also use contextual names such as `val`, `fn` and `sync`.
+
+Both readers accept TypeScript ambient namespaces and modules, interface
+accessors, generic arrows such as `<T,>(x: T) => x`, generic function types,
+and `const`, `in` and `out` type parameter modifiers. VexaScript accepts the
+variance syntax without separately checking declared variance.
 
 ## Variable declarations
 
@@ -98,9 +111,8 @@ types, whole-pattern annotations and property references unchanged.
 
 ### Lexical capture
 
-Declare local VexaScript variables before the functions or arrows that capture
-them. TypeScript sources allow later declarations as long as the binding is
-initialized when the closure reads it.
+Both languages allow `const read = () => score` before a local
+`const score = 42`. Call `read()` only after initialization.
 
 ### TypeScript-compatible contextual inference
 
@@ -266,9 +278,11 @@ useEffect({
 }, [count])
 ```
 
-When a brace lambda appears as a trailing lambda or as a brace-lambda argument, the shorthand `{ body }` form gets the implicit `it` parameter. In ordinary expression positions, the same shorthand is a zero-argument lambda unless an explicit parameter list is written with `->`.
-
-Inside an argument list, `{ name }` remains context-sensitive: it can be interpreted semantically as a one-parameter lambda (implicit `it`) when the expected parameter type is a function, and as a shorthand object literal otherwise. The explicit `{ arg -> body }` form is always a lambda.
+A single shorthand property such as `const player = { score }` creates an
+object, as in TypeScript. An expected callback type can still select a brace
+lambda, as in `transform({ it })`. A trailing lambda such as `transform { it }`
+always has lambda semantics. Use `() => score` to return the value from a
+zero-argument function.
 
 Explicit brace-lambda parameters may be object or array binding patterns in
 both trailing and non-trailing forms:
@@ -487,6 +501,10 @@ supertype comes from an imported package or `.d.ts` file. Omitting it produces a
 non-blocking warning on the member name. The editor quick fix adds only the
 missing `override` modifier and preserves the method's existing spelling.
 TypeScript files keep TypeScript's optional `override` semantics.
+
+As in TypeScript, a method can ignore trailing arguments in a base class or
+interface signature. For example, `tick()` can implement `tick(dt: number)`.
+Extra required arguments and incompatible parameter types remain errors.
 
 ### Instance initialization blocks
 

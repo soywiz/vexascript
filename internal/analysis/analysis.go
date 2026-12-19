@@ -368,7 +368,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			r.declareClass(statement, s)
 			r.registerClassOperators(statement)
 		case *syntax.Variable:
-			if statement.ReceiverType == nil && (s.global || r.program.TypeScript) {
+			if statement.ReceiverType == nil {
 				for _, declarator := range statement.Declarators() {
 					for _, name := range syntax.BindingIdentifiers(declarator.Name) {
 						if s.names[name.Name] != nil || s.futureBindings[name.Name] != nil {
@@ -1026,7 +1026,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		r.functionValueBody(node, s, callableContextFor(expected))
 	case *syntax.Arrow:
 		context := callableContextFor(expected)
-		if node.ContextualObjectLiteral != nil && expected.scope != nil && !context.callable {
+		if node.ContextualObjectLiteral != nil && !context.callable {
 			valueType = r.expressionInContext(node.ContextualObjectLiteral, s, false, expected)
 			r.typeMembers[node] = r.typeMembers[node.ContextualObjectLiteral]
 		} else if context.receiver == "" {

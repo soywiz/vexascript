@@ -685,8 +685,10 @@ function syntheticRangeAt(position: SourcePosition): SourceRange {
 function readTemplateAsConcatenation(
   reader: StrReader,
   start: SourcePosition,
-  vexaExtensionsEnabled: boolean
+  vexaExtensionsEnabled: boolean,
+  previous?: ScannedToken
 ): TokenFragment[] {
+  const allowShorthand = vexaExtensionsEnabled && (tokenAllowsRegExpLiteral(previous) || previous?.value === "yield");
   const fragments: TokenFragment[] = [];
   const parts: string[] = [];
   const argumentOffsets: number[] = [];
@@ -783,7 +785,7 @@ function readTemplateAsConcatenation(
 
     const isBracedInterpolation = code === CODE_DOLLAR && reader.hasMore && reader.peekCode() === CODE_LBRACE;
     const isShorthandInterpolation =
-      vexaExtensionsEnabled &&
+      allowShorthand &&
       code === CODE_DOLLAR &&
       reader.hasMore &&
       isIdentifierStartCode(reader.peekCode());
@@ -897,7 +899,8 @@ function readTemplateAsConcatenation(
           const nestedFragments = readTemplateAsConcatenation(
             reader,
             tokenStart,
-            vexaExtensionsEnabled
+            vexaExtensionsEnabled,
+            interpolationPreviousToken
           );
           for (const fragment of nestedFragments) {
             pushFragment(new TokenFragment(
@@ -1151,6 +1154,34 @@ export interface TokenizeOptions {
 
 export type TokenizeLanguage = "vexa" | "typescript";
 
+// JSX and generic arrows both start with <Name>. Only switch to code
+// when the type list is followed by a parameter list and an arrow signature.
+function startsGenericArrow(reader: StrReader): boolean {
+  const text = reader.str;
+  let index = reader.offset;
+  const skipGroup = (open: string, close: string): boolean => {
+    if (text[index] !== open) return false;
+    let depth = 1;
+    while (++index < text.length) {
+      const ch = text[index];
+      if (ch === open) depth++;
+      if (ch === close && !(close === ">" && text[index - 1] === "=") && --depth === 0) {
+        index++;
+        while (isWhitespaceCode(text.charCodeAt(index))) index++;
+        return true;
+      }
+    }
+    return false;
+  };
+  if (!skipGroup("<", ">") || !skipGroup("(", ")")) return false;
+  const hasReturnType = text[index] === ":";
+  do {
+    if (text.startsWith("=>", index) || text.startsWith("->", index)) return true;
+    if (text.startsWith("</", index)) return false;
+  } while (hasReturnType && ++index < text.length);
+  return false;
+}
+
 function readNonTemplateCodeFragment(
   reader: StrReader,
   previousSignificantToken: ScannedToken | undefined,
@@ -1358,7 +1389,7 @@ function scanTokens(input: string, options: TokenizeOptions, visit?: (token: Sca
         tokenAllowsRegExpLiteral(previousSignificantToken)
       ) {
         const nextCode = peekNextCode(reader);
-        if (isIdentifierStartCode(nextCode) || nextCode === CODE_GT) {
+        if (nextCode === CODE_GT || (isIdentifierStartCode(nextCode) && !startsGenericArrow(reader))) {
           readJsxElement();
           atContainerStart = false;
           continue;
@@ -1368,7 +1399,8 @@ function scanTokens(input: string, options: TokenizeOptions, visit?: (token: Sca
         for (const fragment of readTemplateAsConcatenation(
           reader,
           snapshot(reader),
-          vexaExtensionsEnabled
+          vexaExtensionsEnabled,
+          previousSignificantToken
         )) {
           pushFragment(fragment);
         }
@@ -1569,7 +1601,7 @@ function scanTokens(input: string, options: TokenizeOptions, visit?: (token: Sca
       tokenAllowsRegExpLiteral(previousSignificantToken)
     ) {
       const nextCode = peekNextCode(reader);
-      if (isIdentifierStartCode(nextCode) || nextCode === CODE_GT) {
+      if (nextCode === CODE_GT || (isIdentifierStartCode(nextCode) && !startsGenericArrow(reader))) {
         readJsxElement();
         continue;
       }
@@ -1578,7 +1610,8 @@ function scanTokens(input: string, options: TokenizeOptions, visit?: (token: Sca
       for (const fragment of readTemplateAsConcatenation(
         reader,
         snapshot(reader),
-        vexaExtensionsEnabled
+        vexaExtensionsEnabled,
+        previousSignificantToken
       )) {
         pushFragment(fragment);
       }

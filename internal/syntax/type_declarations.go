@@ -41,6 +41,7 @@ type InterfaceMethod struct {
 	TypeParameters  []*TypeParameter `json:"typeParameters,omitempty"`
 	Optional        bool             `json:"optional,omitempty"`
 	DeclarationKind string           `json:"declarationKind,omitempty"`
+	Accessor        string           `json:"accessorKind,omitempty"`
 	Computed        bool             `json:"computed,omitempty"`
 	ComputedKey     Node             `json:"computedKey,omitempty"`
 }
@@ -110,10 +111,14 @@ func (p *parser) interfaceMember() Node {
 	}
 	variableKind := p.declarationKind()
 	functionStart := p.position()
-	var functionKind string
+	var functionKind, accessor string
 	if next := p.tokens.At(min(p.index+1, p.tokens.Len()-1)); next.Kind == lexer.Identifier &&
-		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.typeScript && (p.is("get") || p.is("set"))) {
-		functionKind = p.advance().Value.String()
+		(p.is("fun") || p.is("fn") || p.is("func") || p.is("function") || p.is("get") || p.is("set")) {
+		if p.is("get") || p.is("set") {
+			accessor = p.advance().Value.String()
+		} else {
+			functionKind = p.advance().Value.String()
+		}
 	}
 	start := p.position()
 	var name *Identifier
@@ -144,7 +149,7 @@ func (p *parser) interfaceMember() Node {
 		returnType := p.returnAnnotation()
 		return &InterfaceMethod{
 			Base: p.location(InterfaceMethodMember, functionStart), Name: name, Parameters: values, ReturnType: returnType, Comments: comments,
-			TypeParameters: parameters, Optional: optional, DeclarationKind: functionKind, Computed: key != nil, ComputedKey: key,
+			TypeParameters: parameters, Optional: optional, DeclarationKind: functionKind, Accessor: accessor, Computed: key != nil, ComputedKey: key,
 		}
 	}
 	p.expect(":")

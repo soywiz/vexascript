@@ -5443,9 +5443,11 @@ export class TypeChecker {
       case NodeKind.ArrowFunctionExpression: {
         const arrow = expression as ArrowFunctionExpression;
         const arrowIsAsyncLike = isAsyncLike(arrow.async, arrow.sync);
-        result = this.withGeneratorFunctionResult<AnalysisType>(false, () =>
-          this.withSyncFunctionResult<AnalysisType>(arrow.sync === true, () =>
-            this.withAsyncLikeFunctionResult<AnalysisType>(arrowIsAsyncLike, (): AnalysisType => {
+        const arrowTypes = arrow.typeParameters ?? [];
+        result = this.withTypeParametersResult(typeParameterNameList(arrowTypes), () =>
+          this.withGeneratorFunctionResult<AnalysisType>(false, () =>
+            this.withSyncFunctionResult<AnalysisType>(arrow.sync === true, () =>
+              this.withAsyncLikeFunctionResult<AnalysisType>(arrowIsAsyncLike, (): AnalysisType => {
           const expectedFunctionType = this.contextualFunctionTypeForExpression(
             this.contextualFunctionExpectedType(expectedType),
             scope
@@ -5463,7 +5465,7 @@ export class TypeChecker {
               this.hasImplicitReceiverAlias(arrow, expectedFunctionType)
             ));
           }
-          if (arrow.contextualObjectLiteral && expectedType && !expectedFunctionType) {
+          if (arrow.contextualObjectLiteral && !expectedFunctionType) {
             return this.inferObjectLiteralType(arrow.contextualObjectLiteral, scope, expectedType);
           }
           const arrowScope = this.createFunctionLikeExpressionScope(scope, arrow, arrow.parameters, expectedFunctionType);
@@ -5550,7 +5552,7 @@ export class TypeChecker {
             valueParameters,
             returnType,
             arrowScope,
-            [] as TypeParameter[],
+            arrowTypes,
             arrow.returnType?.name
           );
           if (receiverInfo && inferredFunction instanceof FunctionType) {
@@ -5559,8 +5561,9 @@ export class TypeChecker {
             );
           }
           return inferredFunction;
-            })
-          )
+              })
+            )
+          ), this.typeParameterConstraintMap(arrowTypes, scope)
         );
         break;
       }
@@ -15310,9 +15313,15 @@ export class TypeChecker {
           this.contextualObjectLiteralPropertyOwnerTypeNames.set(objectLiteral, ownerTypeNames);
         }
       }
+      let propertyScope = scope;
+      if (objectProperty.method) {
+        const receiver = expectedType ?? objectTypeWithProperties(properties);
+        const symbol = new AnalysisSymbol("this", "variable", objectProperty, -1, undefined, undefined, undefined, undefined, receiver, typeToString(receiver));
+        propertyScope = new Scope(objectProperty, new Map([["this", symbol]]), [], scope);
+      }
       const propertyType = this.visitExpression(
         objectProperty.value,
-        scope,
+        propertyScope,
         propertyName && expectedProperties ? propertyTypeFrom(expectedProperties, propertyName) : undefined
       );
       if (propertyName) {
@@ -18296,16 +18305,7 @@ export class TypeChecker {
           continue;
         }
 
-        const hasParameterOptionalityMismatch =
-          classMemberType instanceof FunctionType
-          && expectedType instanceof FunctionType
-          && (
-            classMemberType.parameters.length !== expectedType.parameters.length
-            || classMemberType.parameters.some((parameter, index) =>
-              (parameter.optional ?? false) !== (expectedType.parameters[index]?.optional ?? false)
-            )
-          );
-        if (!hasParameterOptionalityMismatch && this.isTypeAssignable(classMemberType, expectedType)) {
+        if (this.satisfiesMemberContract(classMemberType, expectedType)) {
           continue;
         }
 
@@ -18434,7 +18434,7 @@ export class TypeChecker {
       }
       const expectedType = baseMembers?.get(memberName);
       const ownType = this.declaredClassMemberType(classStatement, memberName, classSubstitutions);
-      if (expectedType && ownType && this.abstractMemberSignatureMismatches(ownType, expectedType)) {
+      if (expectedType && ownType && !this.satisfiesMemberContract(ownType, expectedType)) {
         this.issues.push({
           message: `Class '${classStatement.name.name}' does not correctly implement abstract member '${memberName}' from class '${baseClassName}'. Expected signature '${typeToDiagnosticLabel(expectedType)}'`,
           node: ownMember.name,
@@ -18450,24 +18450,23 @@ export class TypeChecker {
     }
   }
 
-  /**
-   * Whether a method implementing an abstract member drops a parameter the
-   * abstract member requires. Trailing optional parameters may be omitted (so
-   * `render()` validly implements `render(props?, state?, context?)`), but
-   * dropping a required parameter such as `a: int` from `demo(a: int)` is a real
-   * mismatch. Only method (function-typed) members are checked.
-   */
-  private abstractMemberSignatureMismatches(ownType: AnalysisType, expectedType: AnalysisType): boolean {
-    if (!(ownType instanceof FunctionType) || !(expectedType instanceof FunctionType)) {
-      return false;
+  // A method can ignore arguments supplied by the caller. It cannot require
+  // an argument that the base declaration allows the caller to omit.
+  private satisfiesMemberContract(actual: AnalysisType, expected: AnalysisType): boolean {
+    if (!(actual instanceof FunctionType) || !(expected instanceof FunctionType)) {
+      return this.isTypeAssignable(actual, expected);
     }
-    const ownFunction = ownType as FunctionType;
-    const expectedFunction = expectedType as FunctionType;
-    let requiredParameterCount = 0;
-    for (const parameter of expectedFunction.parameters) {
-      if (parameter.optional !== true && parameter.rest !== true) requiredParameterCount += 1;
+    for (let index = 0; index < actual.parameters.length; index++) {
+      const parameter = actual.parameters[index]!;
+      const supplied = expected.parameters[index];
+      if (!supplied) {
+        if (!parameter.optional && !parameter.rest) return false;
+        continue;
+      }
+      if (supplied.optional && !parameter.optional || !!parameter.rest !== !!supplied.rest) return false;
+      if (!this.isTypeAssignable(supplied.type, parameter.type)) return false;
     }
-    return ownFunction.parameters.length < requiredParameterCount;
+    return this.isTypeAssignable(actual.returnType, expected.returnType);
   }
 
   private findOwnClassMemberNameNode(
@@ -18605,7 +18604,7 @@ export class TypeChecker {
           continue;
         }
         const ownType = this.declaredClassMemberType(classStatement, member.name.name, classSubstitutions);
-        if (ownType && !isSameType(ownType, baseType)) {
+        if (ownType && !this.satisfiesMemberContract(ownType, baseType)) {
           this.issues.push({
             message: `Member '${member.name.name}' override type '${typeToDiagnosticLabel(ownType)}' does not match base type '${typeToDiagnosticLabel(baseType)}'`,
             node: member.name,

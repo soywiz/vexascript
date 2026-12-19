@@ -11,13 +11,13 @@ export class FrogHopper(public var direction: -1 | 1) extends Component {
   private rigidbody!: Rigidbody;
   private jumpCooldown = 0.35;
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const rigidbody = gameObject.getComponent(Rigidbody);
     if (!rigidbody) throw Error('FrogHopper requires a Rigidbody.');
     this.rigidbody = rigidbody;
   }
 
-  update(delta: number): void {
+  override update(delta: number): void {
     if (!(gameObject as BaseEnemy).alive) return;
     jumpCooldown = Math.max(0, jumpCooldown - delta);
     const position = rigidbody.body.GetPosition();
@@ -44,7 +44,7 @@ export class FrogHopper(public var direction: -1 | 1) extends Component {
     }
   }
 
-  lateUpdate(): void {
+  override lateUpdate(): void {
     if (!(gameObject as BaseEnemy).alive) return;
     const sprite = gameObject.view.getChildByLabel('frog-sprite') as Sprite | null;
     if (sprite) {

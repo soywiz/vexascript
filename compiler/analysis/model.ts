@@ -85,7 +85,7 @@ export function resolveScopeSymbol(
         return symbol;
       }
     }
-    if (typeScriptSource && !crossedFunctionBoundary) {
+    if (!crossedFunctionBoundary) {
       switch (current.node.kind) {
         case NodeKind.ArrowFunctionExpression:
         case NodeKind.FunctionExpression:

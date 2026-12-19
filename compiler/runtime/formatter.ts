@@ -575,6 +575,9 @@ function shouldSpaceBeforeLegacy(
     return false;
   }
 
+  if (current.type === "string" && current.value.startsWith("`") && !formatTokenAllowsRegExpLiteralLegacy(previous)) {
+    return false;
+  }
   if (isMemberOperatorLegacy(previous) || isMemberOperatorLegacy(current)) {
     return false;
   }
@@ -1459,6 +1462,7 @@ class AstFormatter {
   private out = "";
   private indentLvl = 0;
   private atLineStart = true;
+  private ambient = false;
 
   constructor(private readonly source: string) {}
 
@@ -1862,7 +1866,7 @@ class AstFormatter {
   }
 
   private emitVarStmt(stmt: VarStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     this.tok(stmt.declarationKind);
     if (stmt.uncheckedInitialization) this.write("!");
     this.sp();
@@ -1901,7 +1905,7 @@ class AstFormatter {
   }
 
   private emitFunctionStmt(stmt: FunctionStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     if (stmt.annotations?.length) { /* already emitted */ }
     if (stmt.async) { this.tok("async"); this.sp(); }
     if (stmt.sync) { this.tok("sync"); this.sp(); }
@@ -1945,7 +1949,7 @@ class AstFormatter {
   }
 
   private emitClassStmt(stmt: ClassStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     if (stmt.abstract) { this.tok("abstract"); this.sp(); }
     this.tok("class");
     this.sp();
@@ -2225,7 +2229,7 @@ class AstFormatter {
   }
 
   private emitInterfaceStmt(stmt: InterfaceStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     this.tok("interface"); this.sp(); this.write(stmt.name.name);
     if (stmt.typeParameters?.length) this.emitTypeParams(stmt.typeParameters);
     if (stmt.extendsTypes?.length) {
@@ -2243,6 +2247,7 @@ class AstFormatter {
     this.indentLvl++;
     for (const m of stmt.members) {
       this.emitComments(ftok(m as Node));
+      this.applyIndent();
       if (m instanceof InterfacePropertyMember) {
         if (m.declarationKind) { this.tok(m.declarationKind); this.sp(); }
         this.write(m.name.name);
@@ -2275,7 +2280,7 @@ class AstFormatter {
   }
 
   private emitTypeAliasStmt(stmt: TypeAliasStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     this.tok("type"); this.sp(); this.write(stmt.name.name);
     if (stmt.typeParameters?.length) this.emitTypeParams(stmt.typeParameters);
     this.sp(); this.write("="); this.sp();
@@ -2284,8 +2289,10 @@ class AstFormatter {
   }
 
   private emitNamespaceStmt(stmt: NamespaceStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
-    this.tok(stmt.declarationKind);
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
+    this.tok(stmt.globalAugmentation ? "global" : stmt.declarationKind);
+    const ambient = this.ambient;
+    this.ambient = ambient || !!stmt.declared;
     this.sp();
     if (stmt.names?.length) {
       stmt.names.forEach((n, i) => {
@@ -2298,10 +2305,11 @@ class AstFormatter {
     }
     this.sp();
     this.emitBlock(stmt.body);
+    this.ambient = ambient;
   }
 
   private emitEnumStmt(stmt: EnumStatement): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     if (stmt.isConst) { this.tok("const"); this.sp(); }
     this.tok("enum"); this.sp(); this.write(stmt.name.name);
     this.sp(); this.tok("{");
@@ -2463,7 +2471,7 @@ class AstFormatter {
   }
 
   private emitAnnotationDecl(stmt: { declared?: boolean; name: Identifier; parameters: FunctionParameter[] }): void {
-    if (stmt.declared) { this.tok("declare"); this.sp(); }
+    if (stmt.declared && !this.ambient) { this.tok("declare"); this.sp(); }
     this.tok("annotation"); this.sp(); this.write(stmt.name.name);
     this.write("("); this.emitFunctionParams(stmt.parameters); this.write(")");
   }
@@ -2500,9 +2508,18 @@ class AstFormatter {
     this.write("<");
     tps.forEach((tp, i) => {
       if (i > 0) { this.write(","); this.sp(); }
+      const start = ftok(tp);
+      const name = ftok(tp.name);
+      if (start && name && start.range.start.offset < name.range.start.offset) {
+        this.write(this.source.slice(start.range.start.offset, name.range.start.offset).trim());
+        this.sp();
+      }
       this.write(tp.name.name);
-      if (tp.constraint) { this.sp(); this.write(":"); this.sp(); this.write(tp.constraint.name); }
+      if (tp.constraint) { this.write(" extends "); this.write(tp.constraint.name); }
+      if (tp.defaultType) { this.write(" = "); this.write(tp.defaultType.name); }
     });
+    const last = ltok(tps[tps.length - 1]!);
+    if (last && this.source[last.range.end.offset] === ",") this.write(",");
     this.write(">");
   }
 
@@ -3052,8 +3069,9 @@ class AstFormatter {
     }
     if (expr.async) { this.write("async"); this.sp(); }
     if (expr.sync) { this.write("sync"); this.sp(); }
+    if (expr.typeParameters?.length) this.emitTypeParams(expr.typeParameters);
     const params = expr.parameters;
-    if (params.length === 1 && !params[0]!.typeAnnotation && !params[0]!.rest && !params[0]!.optional) {
+    if (!expr.typeParameters?.length && params.length === 1 && !params[0]!.typeAnnotation && !params[0]!.rest && !params[0]!.optional) {
       this.emitBindingName(params[0]!.name);
     } else {
       this.write("("); this.emitFunctionParams(params); this.write(")");

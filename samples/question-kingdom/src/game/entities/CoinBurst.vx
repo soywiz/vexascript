@@ -16,7 +16,7 @@ class CoinBurstAnimation extends Component {
   private velocityY = -265;
   private age = 0;
 
-  update(delta: number): void {
+  override update(delta: number): void {
     age += delta;
     velocityY += 650 * delta;
     gameObject.view.y += velocityY * delta;

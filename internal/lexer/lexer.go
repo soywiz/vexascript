@@ -328,15 +328,15 @@ func (l *lexer) skipTrivia(shebang bool) bool {
 func (l *lexer) readCodeToken() {
 	code := l.peek()
 	var previous *Token
-	if code == '/' || (code == '<' && l.options.JSX) {
+	if code == '/' || code == '`' || (code == '<' && l.options.JSX) {
 		token := l.tokens.previous()
 		previous = &token
 	}
 	switch {
-	case l.options.JSX && code == '<' && (identifierStart(l.next()) || l.next() == '>') && allowsRegExp(previous):
+	case l.options.JSX && code == '<' && allowsRegExp(previous) && (l.next() == '>' || identifierStart(l.next()) && !l.startsGenericArrow()):
 		l.jsxElement()
 	case code == '\x60':
-		for _, token := range l.template() {
+		for _, token := range l.template(previous) {
 			l.push(token)
 		}
 	default:

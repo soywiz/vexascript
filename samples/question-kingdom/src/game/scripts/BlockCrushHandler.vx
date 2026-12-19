@@ -5,11 +5,11 @@ import type { BlockEnemy } from '../entities/BlockEnemy.vx';
 import type { Player } from '../entities/Player.vx';
 
 export class BlockCrushHandler extends Component {
-  onBeginContact(context: ContactContext): void {
+  override onBeginContact(context: ContactContext): void {
     tryCrush(context);
   }
 
-  onPostSolve(context: ContactContext, _impulse: b2ContactImpulse): void {
+  override onPostSolve(context: ContactContext, _impulse: b2ContactImpulse): void {
     tryCrush(context);
   }
 

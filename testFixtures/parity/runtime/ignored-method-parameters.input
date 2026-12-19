@@ -1,0 +1,16 @@
+interface Listener { tick(time: number, lives: number): void }
+abstract class Actor {
+  abstract heal(amount: number): void
+  hit(amount: number, source: string): void {}
+}
+class Hero extends Actor implements Listener {
+  override heal(): void { console.log("healed") }
+  override hit(amount: number): void { console.log("hit", amount) }
+  override tick(): void { console.log("tick") }
+}
+const hero = new Hero()
+const actor: Actor = hero
+const listener: Listener = hero
+actor.heal(1)
+actor.hit(2, "lava")
+listener.tick(16, 3)

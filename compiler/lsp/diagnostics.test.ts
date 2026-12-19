@@ -411,7 +411,7 @@ describe("lsp diagnostics", () => {
       className: "Map",
       interfaceName: "Reader",
       memberName: "say",
-      actualType: "() => void",
+      actualType: "(a: string) => void",
       expectedType: "(a: number) => void"
     });
   });

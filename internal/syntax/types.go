@@ -117,7 +117,7 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 		}
 	case p.is("new") && (p.tokenAfterIs("(") || p.tokenAfterIs("<")), p.is("abstract") && p.tokenAfterIs("new"):
 		return p.constructType(nullable)
-	case p.typeScript && p.take("<"):
+	case p.take("<"):
 		start := p.index - 1
 		p.typeParameters()
 		typeParameters := p.compactTypeTextFrom(start)
@@ -394,7 +394,8 @@ func (p *parser) typeParameters() []*TypeParameter {
 	for {
 		start := p.position()
 		isConst := false
-		for p.typeScript && (p.is("const") || p.is("in") || p.is("out")) {
+		for (p.is("const") || p.is("in") || p.is("out")) &&
+			p.tokens.KindAt(min(p.index+1, p.tokens.Len()-1)) == lexer.Identifier && !p.tokenAfterIs("extends") {
 			isConst = isConst || p.is("const")
 			p.advance()
 		}
@@ -411,7 +412,7 @@ func (p *parser) typeParameters() []*TypeParameter {
 			defaultType = &Identifier{p.location(IdentifierKind, typeStart), typeName}
 		}
 		parameters = append(parameters, &TypeParameter{p.location(TypeParameterKind, start), name, constraint, defaultType, isConst})
-		if !p.take(",") || p.typeScript && (p.is(">") || p.is(">>") || p.is(">>>")) {
+		if !p.take(",") || p.is(">") || p.is(">>") || p.is(">>>") {
 			p.expectTypeClose()
 			return parameters
 		}

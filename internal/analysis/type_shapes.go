@@ -661,7 +661,19 @@ func (r *Result) assignableObjectFields(source, target *typeShape, records map[r
 			}
 			return false
 		}
-		if !r.recordValueAssignable(actual.readType(), expected.readType(), records) {
+		from, to := actual.readType(), expected.readType()
+		if to.method != nil && strings.Contains(from.name, "=>") {
+			to.name = fieldContractMember(expected).label()
+		}
+		if strings.Contains(from.name, "=>") && strings.Contains(to.name, "=>") {
+			if compatible, checked := r.callableAssignments(from, to); checked {
+				if !compatible {
+					return false
+				}
+				continue
+			}
+		}
+		if !r.recordValueAssignable(from, to, records) {
 			return false
 		}
 	}

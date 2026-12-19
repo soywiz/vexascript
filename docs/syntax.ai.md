@@ -25,9 +25,16 @@ match (str.codePointAt(0)) {
 Backtick templates accept both `${expression}` and `$identifier`; use `\$` for
 a literal dollar sign.
 
-In TypeScript mode, a tag directly before a template receives the JavaScript
-template strings and substitution values. In VexaScript, a template after a
-callable uses string-argument shorthand.
+Use `${value}` in tagged templates in both languages. A tag receives raw
+segments and substitutions. `$value` inside a tagged template is literal.
+Use ``fn(`hello $value`)`` to pass one interpolated VexaScript string.
+
+`fn(42)`, `match(x)`, `defer(1)` and `annotation(x)` are calls. Use
+`match(x) { ... }` for matching and `defer file.close()` for deferred work.
+Contextual names are valid on class and interface members. Both modes accept
+`declare namespace`, `declare module`, interface `get`/`set` properties,
+`<T,>(x: T) => x`, `type Id = <T>(x: T) => T`, and `const`, `in` or `out`
+modifiers in type parameter lists.
 
 ## Variables
 
@@ -115,8 +122,7 @@ function tsStyle(): void {}                              // supported alias
   queries such as `typeof DIRECTIONS[number][2]`. Imported getters such as
   `Application<R = Renderer>.canvas: R["canvas"]` keep their concrete type.
 - Arrow function field initializers capture the instance `this` lexically.
-- Declare local VexaScript variables before any closure that captures them.
-  TypeScript source files allow capture of later local declarations.
+- A closure may capture a later local binding. Initialize it before calling the closure.
 - `if`, `while`, and classic `for` share smart-cast logic. A compound guard
   whose branch continues, breaks, returns, or throws narrows the following
   path.
@@ -183,7 +189,9 @@ useEffect({
 }, [count])                       // brace lambdas also work in expression position
 ```
 
-Trailing lambdas and brace-lambda call arguments use implicit `it` for `{ expr }`. In ordinary expression positions, `{ ... }` is a zero-argument brace lambda unless it is resolved contextually as an object literal or has an explicit `->` parameter list.
+`{ score }` is a shorthand object by default. Write `() => ({ score })` to
+return it from an arrow. `transform({ it })` can be a lambda when a callback
+is expected. Trailing lambdas and `{ x -> x }` always create functions.
 
 Modified brace-lambda grammar: `call(args) (async | sync) { body }` or `call(args, (async | sync) { body })`. The modifier applies to the lambda. `async` requires explicit `await`; `sync` enables implicit auto-await. Both emit JavaScript `async` callbacks. Moving the lambda outside the argument list must preserve its modifier.
 
@@ -268,6 +276,9 @@ implemented interface, declare it with `override`. This applies to imported
 supertypes too. A missing modifier is a non-blocking warning on the member name;
 the quick fix inserts only `override` and preserves the existing declaration
 spelling. Do not require `override` in TypeScript-mode files.
+Methods may ignore trailing parameters from the base class or interface.
+Keep compatible parameter and return types. Do not require extra arguments
+or make an optional parameter required.
 
 Class `const`/`val` fields require in-situ initialization. Class `var` fields
 must be assigned on every path before construction completes, using a field

@@ -1,0 +1,2 @@
+interface Source<out T>{value:T}
+function keep<const T extends string = string>(value:T):T{return value}

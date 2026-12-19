@@ -7,7 +7,7 @@ import type { Player } from '../entities/Player.vx';
 export class EnemyContactHandler extends Component {
   private stompQueued = false;
 
-  onPreSolve(context: ContactContext): void {
+  override onPreSolve(context: ContactContext): void {
     if (context.other.kind !== 'player') return;
     const player = context.other.owner as Player;
     if (isStomp(player)) {
@@ -16,7 +16,7 @@ export class EnemyContactHandler extends Component {
     }
   }
 
-  onBeginContact(context: ContactContext): void {
+  override onBeginContact(context: ContactContext): void {
     if (context.other.kind !== 'player') return;
     const player = context.other.owner as Player;
     if (isStomp(player)) queueStomp(player);

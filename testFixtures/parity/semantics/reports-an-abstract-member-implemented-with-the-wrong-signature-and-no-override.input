@@ -2,6 +2,6 @@ abstract class Test(val ms: number) {
   abstract fun demo(a: int)
 }
 class Demo extends Test {
-  demo(): void {
+  demo(a: int, b: int): void {
   }
 }

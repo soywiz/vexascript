@@ -1,0 +1,5 @@
+const score = 42
+const player = { score }
+const read = () => ({ score })
+function save() { return { score } }
+console.log(player.score, read().score, save().score)

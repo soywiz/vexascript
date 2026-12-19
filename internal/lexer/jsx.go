@@ -2,6 +2,46 @@ package lexer
 
 import "slices"
 
+// A type parameter list can look like an opening tag. Check the
+// parameter list and arrow signature before entering JSX mode.
+func (l *lexer) startsGenericArrow() bool {
+	probe := l.reader
+	skipGroup := func(open, close int) bool {
+		if probe.read() != open {
+			return false
+		}
+		depth := 1
+		for probe.peek() != eof {
+			ch := probe.read()
+			if ch == open {
+				depth++
+			}
+			if ch == close && !(close == '>' && probe.at(probe.pos.Offset-2) == '=') {
+				depth--
+				if depth == 0 {
+					probe.readWhile(whitespace)
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if !skipGroup('<', '>') || !skipGroup('(', ')') {
+		return false
+	}
+	hasReturnType := probe.peek() == ':'
+	for probe.peek() != eof {
+		ch := probe.read()
+		if (ch == '=' || ch == '-') && probe.peek() == '>' {
+			return true
+		}
+		if !hasReturnType || ch == '<' && probe.peek() == '/' {
+			return false
+		}
+	}
+	return false
+}
+
 func jsxNamePart(c int) bool { return identifierPart(c) || c == '-' }
 
 func (l *lexer) punctuation() {

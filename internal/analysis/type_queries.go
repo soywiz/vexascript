@@ -466,10 +466,19 @@ func interfaceField(child syntax.Node, origin *scope) (typeField, bool) {
 		}, true
 	case *syntax.InterfaceMethod:
 		if !property.Computed {
-			return typeField{
-				name: property.Name.Name, optional: property.Optional,
-				member: typeMember{declaration: property.Name, name: "function", scope: origin, method: property},
-			}, true
+			member := typeMember{declaration: property.Name, scope: origin}
+			switch property.Accessor {
+			case "get":
+				member.name = typeName(property.ReturnType, "unknown")
+			case "set":
+				member.name = "unknown"
+				if len(property.Parameters) > 0 {
+					member.name = typeName(property.Parameters[0].TypeAnnotation, "unknown")
+				}
+			default:
+				member.name, member.method = "function", property
+			}
+			return typeField{name: property.Name.Name, optional: property.Optional, member: member}, true
 		}
 	}
 	return typeField{}, false

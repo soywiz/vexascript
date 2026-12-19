@@ -5,8 +5,8 @@ val closure = () => first + second
 val later: int = 7i
 val first: int = 3i, second: int = 4i
 fun fromNested(): int {
-  val local: int = 9i
   val thunk = () => local
+  val local: int = 9i
   return thunk()
 }
 console.log(named(), closure(), fromNested())

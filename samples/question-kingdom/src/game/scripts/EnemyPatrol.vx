@@ -9,13 +9,13 @@ export class EnemyPatrol(public var direction: -1 | 1) extends Component {
   private rigidbody!: Rigidbody;
   private turnCooldown = 0;
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const rigidbody = gameObject.getComponent(Rigidbody);
     if (!rigidbody) throw Error('EnemyPatrol requires a Rigidbody.');
     this.rigidbody = rigidbody;
   }
 
-  update(delta: number): void {
+  override update(delta: number): void {
     if (!(gameObject as BaseEnemy).alive) return;
     turnCooldown = Math.max(0, turnCooldown - delta);
     const position = rigidbody.body.GetPosition();
@@ -37,7 +37,7 @@ export class EnemyPatrol(public var direction: -1 | 1) extends Component {
     rigidbody.body.SetLinearVelocity({ x: direction * 1.65, y: Math.min(velocity.y, 14) });
   }
 
-  lateUpdate(): void {
+  override lateUpdate(): void {
     if (!(gameObject as BaseEnemy).alive) return;
     gameObject.view.scale.x = -this.direction;
   }

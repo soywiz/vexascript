@@ -447,7 +447,15 @@ describe("Go runtime fixtures", async () => {
         for (const target of fixture.targets) {
           const result = await runCommandCapture(resolve(binary), ["build", input, "--target", target, "--out", output], { cwd });
           assert.equal(result.code, 0, result.stderr);
-          await runJavaScriptFixture(await readFile(output, "utf8"), fixture.expected);
+          const code = await readFile(output, "utf8");
+          await runJavaScriptFixture(code, fixture.expected);
+          if (fixture.typescript) {
+            const tsInput = join(cwd, fixture.slug + ".ts");
+            await copyFile(fixture.input, tsInput);
+            const tsMode = await runCommandCapture(resolve(binary), ["build", tsInput, "--target", target, "--out", output, "--transpile-only"], { cwd });
+            assert.equal(tsMode.code, 0, tsMode.stderr);
+            assert.equal(await readFile(output, "utf8"), code);
+          }
         }
       } finally {
         await rm(cwd, { force: true, recursive: true });

@@ -14,7 +14,7 @@ interface CoinParticle {
 export class CoinParticleEmitter extends Component {
   private readonly particles: CoinParticle[] = [];
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const count = 14.0;
     for (let index = 0; index < count; index += 1) {
       const angle = (index / count) * Math.PI * 2 + Math.random() * 0.22;
@@ -37,7 +37,7 @@ export class CoinParticleEmitter extends Component {
     }
   }
 
-  update(delta: number): void {
+  override update(delta: number): void {
     let alive = 0;
     for (const particle of particles) {
       if (particle.lifetime <= 0) continue;

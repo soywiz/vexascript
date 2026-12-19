@@ -97,6 +97,24 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			} else {
 				markToken(node.Argument.Location().End.Offset, node.Operator, joined)
 			}
+		case *syntax.TypeParameter:
+			start := firstToken(node.Range.Start.Offset)
+			if start > 0 && tokens[start-1].Value.String() == "<" {
+				if start > 1 && tokens[start-2].Kind == lexer.Identifier && tokens[start-2].Value.String() != "async" {
+					starts[tokens[start-1].Range.Start.Offset] = joined
+				}
+				starts[node.Range.Start.Offset] = joined
+			}
+			end := firstToken(node.Range.End.Offset)
+			if end < len(tokens) && tokens[end].Value.String() == "," {
+				end++
+			}
+			if end < len(tokens) && strings.HasPrefix(tokens[end].Value.String(), ">") {
+				starts[tokens[end].Range.Start.Offset] = joined
+				if end+1 < len(tokens) && tokens[end+1].Value.String() == "(" {
+					starts[tokens[end+1].Range.Start.Offset] = joined
+				}
+			}
 		case *syntax.Parameter:
 			if node.Optional {
 				markToken(node.Name.Location().End.Offset, "?", joined)
@@ -216,7 +234,13 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				}
 			}
 		case *syntax.Call:
-			markTrailingLambda(node, tokens, firstToken, starts, layout)
+			if node.TemplateParts != nil {
+				if index := firstToken(node.Callee.Location().End.Offset); index < len(tokens) {
+					starts[tokens[index].Range.Start.Offset] = joined
+				}
+			} else {
+				markTrailingLambda(node, tokens, firstToken, starts, layout)
+			}
 		case *syntax.JSX, *syntax.Fragment:
 			span := node.Location()
 			layout.jsx[span.Start.Offset] = span

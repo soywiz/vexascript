@@ -14,11 +14,9 @@
           "kind": 8,
           "name": "dedent"
         },
-        "args": [
-          {
-            "kind": 12,
-            "value": "hello"
-          }
+        "args": [],
+        "templateParts": [
+          "hello"
         ]
       }
     }

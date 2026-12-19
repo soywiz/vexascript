@@ -25,6 +25,8 @@ func genericSignatureOf(node syntax.Node) genericSignature {
 		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
 	case *syntax.InterfaceMethod:
 		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType}
+	case *syntax.Arrow:
+		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync}
 	case *syntax.FunctionValue:
 		return genericSignature{parameters: declaration.Parameters, typeParameters: declaration.TypeParameters, returnType: declaration.ReturnType, async: declaration.Async || declaration.Sync, generator: declaration.Generator}
 	}
@@ -349,7 +351,11 @@ func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserv
 		}
 		if function, ok := field.Value.(*syntax.FunctionValue); field.Method && ok {
 			member.method = function
-			member.name = fieldContractMember(typeField{member: member}).label()
+			contract := fieldContractMember(typeField{member: member})
+			if function.ReturnType == nil {
+				contract.typeRef.name = r.inferredContractReturn(function.Body)
+			}
+			member.name = contract.label()
 		}
 		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
 	}
@@ -443,6 +449,24 @@ func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMembe
 	}
 }
 
+func (r *Result) genericArrowSignature(binding *Binding) (genericSignature, bool) {
+	variable, ok := binding.Declaration.(*syntax.Variable)
+	if !ok || variable.TypeAnnotation != nil {
+		return genericSignature{}, false
+	}
+	arrow, ok := variable.Initializer.(*syntax.Arrow)
+	if !ok || len(arrow.TypeParameters) == 0 {
+		return genericSignature{}, false
+	}
+	signature := genericSignatureOf(arrow)
+	if signature.returnType == nil {
+		if inferred, valid := callableValueSignature(r.typeMembers[arrow]); valid {
+			signature.returnType = inferred.returnType
+		}
+	}
+	return signature, true
+}
+
 func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *scope) {
 	var name *syntax.Identifier
 	switch node := node.(type) {
@@ -480,6 +504,9 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			}
 		}
 		signature := genericSignatureOf(binding.Declaration)
+		if arrow, ok := r.genericArrowSignature(binding); ok {
+			return arrow, binding.declaredIn
+		}
 		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType == nil &&
 			!binding.overloaded && binding.Type != "any" && !function.Generator {
 			signature.returnType = &syntax.Identifier{Name: binding.Type}

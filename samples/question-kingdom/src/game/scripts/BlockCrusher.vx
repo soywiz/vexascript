@@ -21,13 +21,13 @@ export class BlockCrusher(private const homeY: number) extends Component {
     return state === 'falling' && fallSpeed > 2.5;
   }
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const rigidbody = gameObject.getComponent(Rigidbody);
     if (!rigidbody) throw Error('BlockCrusher requires a Rigidbody.');
     this.rigidbody = rigidbody;
   }
 
-  update(delta: number): void {
+  override update(delta: number): void {
     elapsed += delta;
     triggerCooldown = Math.max(0, triggerCooldown - delta);
     if (state !== 'idle' || triggerCooldown > 0) return;
@@ -44,7 +44,7 @@ export class BlockCrusher(private const homeY: number) extends Component {
     }
   }
 
-  fixedUpdate(delta: number): void {
+  override fixedUpdate(delta: number): void {
     const position = rigidbody.body.GetPosition();
     if (state === 'falling') {
       fallSpeed = Math.min(13, fallSpeed + 30 * delta);
@@ -87,7 +87,7 @@ export class BlockCrusher(private const homeY: number) extends Component {
     }
   }
 
-  lateUpdate(): void {
+  override lateUpdate(): void {
     const sprite = gameObject.view.getChildByLabel('block-enemy-sprite') as Sprite | null;
     if (sprite) {
       const texture = state === 'falling'

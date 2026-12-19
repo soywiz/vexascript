@@ -26,7 +26,7 @@ export class Rigidbody(
   body!: b2Body;
   private readonly fixtures: b2Fixture[] = [];
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     body = scene.world.CreateBody(definition);
   }
 
@@ -67,7 +67,7 @@ export class Rigidbody(
     return fixture;
   }
 
-  lateUpdate(): void {
+  override lateUpdate(): void {
     if (options.syncView === false) return;
     const position = body.GetPosition();
     gameObject.view.position.set(
@@ -82,7 +82,7 @@ export class Rigidbody(
     gameObject.view.visible = enabled;
   }
 
-  onDestroy(): void {
+  override onDestroy(): void {
     fixtures.length = 0;
     scene.world.DestroyBody(body);
   }

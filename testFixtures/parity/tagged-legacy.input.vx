@@ -1,2 +1,2 @@
 const identity = (text: string) => text;
-console.log(identity`hello`);
+console.log(identity(`hello`));

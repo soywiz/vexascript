@@ -81,6 +81,7 @@ describe("samples test", async () => {
             expect(result.code.length).toBeGreaterThan(0)
 
             if (!["question-kingdom", "pixi", "threejs"].includes(file)) return
+            expect(result.warnings).toEqual([])
             const unchecked = await createBundledModuleArtifacts(entrypoint, "optimized", project, {}, { typeCheck: false })
             expect(unchecked.errors).toEqual([])
             assert.ok(unchecked.code === result.code, `${file} changed JavaScript with --transpile-only`)

@@ -19,7 +19,7 @@ const __vexaModules = {
   const it = 4;
   const functionArgument = transform((it) => it);
   const objectArgument = consume({it});
-  const standalone = () => it;
+  const standalone = {it};
   const forceObject = {it};
   console.log(functionArgument, objectArgument, standalone.it, forceObject.it);
   exports.transform = transform;

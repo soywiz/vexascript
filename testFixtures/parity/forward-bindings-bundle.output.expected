@@ -17,8 +17,8 @@ const __vexaModules = {
   const later = 7;
   const first = 3, second = 4;
   function fromNested() {
-  const local = 9;
   const thunk = () => local;
+  const local = 9;
   return thunk();
   }
   console.log(named(), closure(), fromNested());

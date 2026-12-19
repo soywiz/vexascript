@@ -1,0 +1,7 @@
+interface Score {
+  get value(): number
+  set value(n: number)
+}
+const score: Score = { value: 41 }
+score.value++
+console.log(score.value)

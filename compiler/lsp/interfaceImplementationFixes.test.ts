@@ -137,7 +137,7 @@ class Demo extends Test {
   say(a: number)
 }
 class Map implements MyInterface {
-  say() {
+  say(a: string) {
   }
 }
 `;
@@ -176,7 +176,7 @@ class Map implements MyInterface {
   abstract fun demo(a: int)
 }
 class Demo extends Test {
-  override fun demo() {
+  override fun demo(a: string) {
   }
 }
 `;
@@ -215,7 +215,7 @@ class Demo extends Test {
   abstract fun demo(a: int)
 }
 class Demo extends Test {
-  demo(): void {
+  demo(a: string): void {
   }
 }
 `;
@@ -254,7 +254,7 @@ class Demo extends Test {
   say(a: number)
 }
 class Map implements MyInterface {
-  say() {
+  say(a: string) {
   }
 }
 `;
@@ -268,7 +268,7 @@ class Map implements MyInterface {
       ast: session.ast,
       diagnostics: [
         semaDiagnostic(
-          "Class 'Map' incorrectly implements interface 'MyInterface'. Property 'say' is of type '() => unknown' but expected '(a: number) => void'"
+          "Class 'Map' incorrectly implements interface 'MyInterface'. Property 'say' is of type '(a: string) => void' but expected '(a: number) => void'"
         )
       ],
       sourceRoots: [root]

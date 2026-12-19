@@ -1,0 +1,8 @@
+const n = 2
+function tag(parts: TemplateStringsArray, value: number) {
+  return parts.raw[0] + value + parts[1]
+}
+const raw = String.raw
+  `prefix:${n}`
+console.log(raw)
+console.log(String.raw`a\n${n}`, tag`b\t${n}!`, String.raw`$n`)

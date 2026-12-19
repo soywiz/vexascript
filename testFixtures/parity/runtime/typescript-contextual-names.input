@@ -1,0 +1,12 @@
+function each(fn: (n: number) => void) {
+  fn(42)
+}
+const match = (n: number) => n + 2
+const annotation = (n: number) => console.log(n)
+const defer = (n: number) => console.log("called", n)
+let val = 39
+val++
+annotation(match(val))
+each(annotation)
+defer(1)
+console.log("after", [1, 2].map(match).join(","))

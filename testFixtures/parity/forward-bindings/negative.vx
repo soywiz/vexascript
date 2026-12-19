@@ -1,6 +1,6 @@
 val read = later
 val later = 1i
 fun local() {
-  val readLocal = () => laterLocal
+  val readLocal = laterLocal
   val laterLocal = 2i
 }
