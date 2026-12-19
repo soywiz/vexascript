@@ -110,7 +110,6 @@ type Result struct {
 	ImportedOverloads       map[*syntax.Identifier][]OverloadImport
 	overloads               map[*Binding][]Overload
 	GetterCalls             map[*syntax.Member]string
-	PropertyWrites          map[*syntax.Binary]string
 	ExtensionCalls          map[*syntax.Call]ExtensionCall
 	extensionMembers        map[*syntax.Member]Extension
 	ExportedExtensions      map[string][]Extension
@@ -220,7 +219,6 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		ImportedOverloads:    make(map[*syntax.Identifier][]OverloadImport),
 		overloads:            make(map[*Binding][]Overload),
 		GetterCalls:          make(map[*syntax.Member]string),
-		PropertyWrites:       make(map[*syntax.Binary]string),
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
 		extensionMembers:     make(map[*syntax.Member]Extension),
 		ExportedExtensions:   make(map[string][]Extension),
@@ -1076,17 +1074,6 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				missingSetter = r.indexOperatorMismatch(member, receiver, "[]=", right)
 			}
 		}
-		if member, ok := node.Left.(*syntax.Member); ok && !member.Computed && !member.Optional && node.Operator == "=" {
-			if name, ok := member.Property.(*syntax.Identifier); ok {
-				extension, known := r.extensionMembers[member]
-				if !known {
-					extension, _ = r.lookupExtension(r.Types[member.Object], name.Name, "any")
-				}
-				if extension.Setter != "" {
-					r.PropertyWrites[node] = extension.Setter
-				}
-			}
-		}
 		if assignment && !r.skipTypeChecks && !missingSetter && r.IndexWrites[node].Name == "" {
 			if readonlyTarget {
 				if r.scopedBindings != nil {
@@ -1125,7 +1112,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 		r.recordIntegerDivisionWarning(node, valueType)
 	case *syntax.Update:
-		if !isUpdateTarget(node.Argument) {
+		if !isAssignmentTarget(node.Argument) || optionalReceiver(node.Argument) {
 			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
 		}
 		valueType = r.expression(node.Argument, s)
@@ -1285,8 +1272,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		} else if name, ok := node.Property.(*syntax.Identifier); ok {
 			var extension Extension
 			var imported bool
+			extensionType := extensionTargetType(node, of)
 			if r.hasImportedExtensions {
-				extension, imported = r.findExtension(of, name.Name, "any", true)
+				extension, imported = r.findExtension(extensionType, name.Name, "any", true)
 			}
 			if !imported {
 				r.checkClassMemberAccess(node, name, of, s)
@@ -1324,7 +1312,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			} else if member, found := r.declaredRuntimeMember(node.Object, name.Name, s); found {
 				valueType = member.name
 				r.typeMembers[node] = member
-			} else if extension, ok := r.lookupExtension(of, name.Name, "any"); ok {
+			} else if extension, ok := r.lookupExtension(extensionType, name.Name, "any"); ok {
 				if extension.Getter {
 					valueType = r.resolveExtensionMember(node, extension, s)
 				}

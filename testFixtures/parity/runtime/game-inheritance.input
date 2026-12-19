@@ -1,0 +1,17 @@
+class Hero(var health: number)
+class Mage extends Hero {}
+var Hero.hearts: number {
+  get => health / 2
+  set { health = newValue * 2 }
+}
+const mage = Mage(10)
+console.log(mage.hearts, mage.health)
+mage.hearts += 1
+console.log(mage.hearts, mage.health)
+fun Hero.heal(count: number) { health += count }
+mage.heal(4)
+console.log(mage.hearts, mage.health)
+class Illusion extends Hero { hearts = 9 }
+const clone = Illusion(10)
+clone.hearts--
+console.log(clone.hearts, clone.health)

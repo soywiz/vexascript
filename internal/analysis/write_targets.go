@@ -17,14 +17,6 @@ func isAssignmentTarget(node syntax.Node) bool {
 	}
 }
 
-func isUpdateTarget(node syntax.Node) bool {
-	if member, ok := node.(*syntax.Member); ok {
-		return !member.Optional && isUpdateTarget(member.Object)
-	}
-	_, identifier := node.(*syntax.Identifier)
-	return identifier
-}
-
 func (r *Result) invalidUpdateType(name string, scope *scope) bool {
 	for _, alternative := range splitTypeList(name, '|') {
 		switch primitiveType(alternative) {
@@ -47,6 +39,10 @@ func (r *Result) invalidUpdateType(name string, scope *scope) bool {
 func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 	switch target := target.(type) {
 	case *syntax.Identifier:
+		if property, _, ok := r.ImplicitProperty(target); ok && property.Setter == "" {
+			r.addIssue(target, "MYL2000", "Cannot assign to readonly member '%s'", target.Name)
+			return true
+		}
 		if binding := r.Bindings[target]; binding != nil {
 			if declaration, ok := binding.Declaration.(*syntax.Variable); ok && (declaration.DeclarationKind == "const" || declaration.DeclarationKind == "val") {
 				r.addIssue(target, "MYL2009", "Cannot assign to '%s' because it is a constant", target.Name)
@@ -54,8 +50,14 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 			}
 		}
 	case *syntax.Member:
-		if extension, found := r.extensionMembers[target]; found && extension.Setter != "" {
-			return false
+		if extension, found := r.extensionMembers[target]; found {
+			if extension.Setter != "" {
+				return false
+			}
+			if extension.Getter {
+				r.addIssue(target.Property, "MYL2000", "Cannot assign to readonly member '%s'", extension.Name)
+				return true
+			}
 		}
 		receiver := r.typeMembers[target.Object]
 		if receiver.name == "" {

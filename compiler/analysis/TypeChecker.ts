@@ -14553,17 +14553,7 @@ export class TypeChecker {
   }
 
   private isLValueExpression(expression: Expr): boolean {
-    if (expression instanceof Identifier) {
-      return true;
-    }
-    if (!(expression instanceof MemberExpression)) {
-      return false;
-    }
-    const member = expression as MemberExpression;
-    if (member.optional === true) {
-      return false;
-    }
-    return this.isLValueExpression(member.object);
+    return this.isAssignmentTargetExpression(expression) && !this.hasOptionalAssignmentTarget(expression);
   }
 
   private isAssignmentTargetExpression(expression: Expr): boolean {
@@ -14585,6 +14575,10 @@ export class TypeChecker {
     return false;
   }
 
+  private isReadonlyExtension(property: VarStatement): boolean {
+    return !property.accessors?.some((accessor) => accessor.accessorKind === "set");
+  }
+
   private validateReadonlyAssignmentTarget(expression: Expr, scope: Scope): boolean {
     if (expression instanceof Identifier) {
       const identifier = expression as Identifier;
@@ -14595,7 +14589,9 @@ export class TypeChecker {
       }
 
       this.issues.push({
-        message: `Cannot assign to '${identifier.name}' because it is a constant`,
+        message: symbol.implicitReceiverExtensionReceiver
+          ? `Cannot assign to readonly member '${identifier.name}'`
+          : `Cannot assign to '${identifier.name}' because it is a constant`,
         node: identifier
       });
       return true;
@@ -14643,7 +14639,8 @@ export class TypeChecker {
 
     const propertyName = (member.property as Identifier).name;
     const receiverType = this.expressionTypes.get(member.object) ?? UNKNOWN_TYPE;
-    if (this.hasReadonlyProperty(receiverType, propertyName)) {
+    const extension = this.extensionPropertyResolutions.get(member);
+    if (extension ? this.isReadonlyExtension(extension.declaration) : this.hasReadonlyProperty(receiverType, propertyName)) {
       this.issues.push({
         message: `Cannot assign to readonly member '${propertyName}'`,
         node: member.property
@@ -15088,7 +15085,7 @@ export class TypeChecker {
           if (declaredExtensionNames.has(name)) continue;
           declaredExtensionNames.add(name);
           const type = this.specializeExtensionPropertyType(receiverType, extensionReceiverName, property);
-          scope.symbols.set(name, new AnalysisSymbol(name, "variable", property.declaration.name, -1, undefined, true, undefined, extensionReceiverName, type, typeToString(type)));
+          scope.symbols.set(name, new AnalysisSymbol(name, "variable", property.declaration.name, -1, this.isReadonlyExtension(property.declaration), true, undefined, extensionReceiverName, type, typeToString(type)));
         }
       }
     }
@@ -15927,6 +15924,12 @@ export class TypeChecker {
     }
   }
 
+  private shadowsInheritedExtension(objectType: AnalysisType, receiver: string, name: string): boolean {
+    const type = removeNullishFromType(objectType);
+    return type instanceof NamedType && type.name !== receiver &&
+      this.resolveNamedTypeMembers(type, name)?.has(name) === true;
+  }
+
   private resolveExtensionPropertyType(
     objectType: AnalysisType,
     propertyName: string,
@@ -15939,6 +15942,7 @@ export class TypeChecker {
       if (!properties) continue;
       const property = properties.get(propertyName);
       if (property) {
+        if (this.shadowsInheritedExtension(objectType, receiverName, propertyName)) return null;
         if (expression) {
           this.extensionPropertyResolutions.set(expression, new ExtensionPropertyResolution(
             expression,
@@ -16005,7 +16009,7 @@ export class TypeChecker {
     const receiverNames = this.extensionReceiverNames(objectType);
     for (const receiverName of receiverNames) {
       const methodType = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
-      if (methodType) return methodType;
+      if (methodType && !this.shadowsInheritedExtension(objectType, receiverName, memberName)) return methodType;
     }
     return null;
   }
@@ -16844,7 +16848,7 @@ export class TypeChecker {
     const receiverNames = this.extensionMethodsByReceiver.size > 0 ? this.extensionReceiverNames(resolvedObjectType) : [];
     for (const receiverName of receiverNames) {
       const type = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
-      if (type) {
+      if (type && !this.shadowsInheritedExtension(resolvedObjectType, receiverName, memberName)) {
         return new AnalysisSymbol(
           memberName,
           "method",

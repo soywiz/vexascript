@@ -78,6 +78,15 @@ func (r *Result) ImplicitProperty(name *syntax.Identifier) (Extension, *syntax.A
 	return implicit.Extension, implicit.Lambda, implicit.Extension.Getter
 }
 
+// Strip nullish alternatives only for extension lookup. Member projection
+// needs the original receiver to resolve constrained type parameters.
+func extensionTargetType(member *syntax.Member, receiver string) string {
+	if member.Optional || member.NonNullAsserted {
+		return assertedNonNullType(receiver)
+	}
+	return receiver
+}
+
 func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
 	if parameter.TypeAnnotation == nil {
 		return false, false
@@ -109,6 +118,9 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	callback, visible := false, false
 	if node.ReceiverBlockShorthand {
 		receiver, label, callback, valueType = calleeType, "apply", true, calleeType
+		if node.Optional {
+			receiver = assertedNonNullType(receiver)
+		}
 	} else {
 		switch callee := node.Callee.(type) {
 		case *syntax.Identifier:
@@ -130,7 +142,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		case *syntax.Member:
 			valueType = calleeType
 			if name, ok := callee.Property.(*syntax.Identifier); ok && !callee.Computed {
-				receiver, label = r.Types[callee.Object], name.Name
+				receiver, label = extensionTargetType(callee, r.Types[callee.Object]), name.Name
 				if extension, found := r.extensionMembers[callee]; found && !extension.Getter {
 					r.ExtensionCalls[node] = ExtensionCall{Name: extension.RuntimeName, Receiver: callee.Object}
 					valueType, callback, visible = extension.Type, extension.Callback, extension.Visible

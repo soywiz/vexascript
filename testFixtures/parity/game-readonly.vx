@@ -1,0 +1,7 @@
+class Hero(var health: number)
+val Hero.hearts: number => health / 2
+const player = Hero(10)
+player.hearts++
+player.hearts += 1
+player.hearts = 2
+player. { hearts-- }

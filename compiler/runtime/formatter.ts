@@ -1503,6 +1503,8 @@ class AstFormatter {
   private hasSemiAfter(node: Node): boolean {
     const lt = ltok(node);
     if (!lt) return false;
+    // Bodyless signatures consume their own separator during parsing.
+    if (lt.value === ";") return true;
     let i = lt.range.end.offset;
     while (i < this.source.length && (this.source[i] === " " || this.source[i] === "\t")) i++;
     return this.source[i] === ";";
@@ -1727,8 +1729,13 @@ class AstFormatter {
       case NodeKind.TryStatement: this.emitTryStmt(stmt as TryStatement); break;
       case NodeKind.ReturnStatement: {
         const s = stmt as ReturnStatement;
-        this.tok("return");
-        if (s.expression) { this.sp(); this.emitExpr(s.expression); }
+        // The parser adds a return for the final expression of a brace lambda.
+        if (s.expression && ftok(s)?.value !== "return") {
+          this.emitExpr(s.expression);
+        } else {
+          this.tok("return");
+          if (s.expression) { this.sp(); this.emitExpr(s.expression); }
+        }
         this.emitTrailSemi(stmt);
         break;
       }
@@ -1874,24 +1881,7 @@ class AstFormatter {
       if (stmt.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(stmt.typeAnnotation as Node); }
       if (stmt.accessors?.length) {
         this.sp();
-        this.write("{");
-        this.nl();
-        this.indentLvl++;
-        for (const accessor of stmt.accessors) {
-          this.applyIndent();
-          this.write(accessor.accessorKind ?? "get");
-          if (accessor.accessorKind === "set" && accessor.parameters[0]) {
-            this.write("(");
-            this.emitFunctionParams(accessor.parameters);
-            this.write(")");
-          }
-          this.sp();
-          this.emitBlock(accessor.body);
-          this.nl();
-        }
-        this.indentLvl--;
-        this.applyIndent();
-        this.write("}");
+        this.emitAccessorBlock(stmt.accessors);
       } else if (stmt.initializer) {
         this.sp(); this.write("=>"); this.sp(); this.emitExpr(stmt.initializer);
       }
@@ -2107,12 +2097,28 @@ class AstFormatter {
   }
 
   private emitCompoundAccessors(kw: string, name: string, members: ClassMethodMember[]): void {
-    this.tok(kw); this.sp(); this.write(name); this.sp(); this.tok("{");
+    this.tok(kw); this.sp(); this.write(name); this.sp();
+    this.emitAccessorBlock(members);
+  }
+
+  private emitAccessorBlock(members: ClassMethodMember[]): void {
+    this.tok("{");
     this.nl();
     this.indentLvl++;
     for (const m of members) {
       this.emitComments(ftok(m as Node));
       this.tok(m.accessorKind!);
+      const parameter = m.parameters[0];
+      // An implicit newValue points to the set token. Inherited annotations
+      // point back to the property rather than inside the parameter list.
+      if (m.accessorKind === "set" && parameter && ftok(parameter) !== accessorTok(m)) {
+        this.write("(");
+        this.emitBindingName(parameter.name);
+        if (parameter.typeAnnotation && (ftok(parameter.typeAnnotation)?.range.start.offset ?? -1) > (ftok(parameter)?.range.start.offset ?? -1)) {
+          this.write(":"); this.sp(); this.emitTypeAnno(parameter.typeAnnotation);
+        }
+        this.write(")");
+      }
       this.sp();
       const bodyFt = ftok(m.body as Node);
       if (bodyFt?.value === "=>") {
@@ -2910,10 +2916,15 @@ class AstFormatter {
       (lastArg as Node) instanceof ArrowFunctionExpression &&
       ftok(lastArg as Node)?.value === "{";
 
-    if (isBraceLambda) {
+    this.emitExpr(expr.callee);
+    if (expr.receiverBlockShorthand) {
+      this.write(expr.optional ? "?." : ".");
+    } else if (expr.optional) {
+      this.write("?.");
+    }
+    if (isBraceLambda && (!expr.optional || expr.receiverBlockShorthand)) {
       const lambda = lastArg as ArrowFunctionExpression;
       const otherArgs = expr.args.slice(0, -1);
-      this.emitExpr(expr.callee);
       if (otherArgs.length > 0) {
         if (expr.typeArguments?.length) this.emitCallTypeArgs(expr.typeArguments as unknown as Node[]);
         this.write("("); this.emitArgList(otherArgs); this.write(")");
@@ -2921,7 +2932,6 @@ class AstFormatter {
       this.sp();
       this.emitModifiedBraceLambda(lambda);
     } else {
-      this.emitExpr(expr.callee);
       if (expr.typeArguments?.length) this.emitCallTypeArgs(expr.typeArguments as unknown as Node[]);
       this.write("("); this.emitArgList(expr.args); this.write(")");
     }

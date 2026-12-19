@@ -1,0 +1,11 @@
+class Hero(var health: number)
+fun Hero.train() {
+  Hero(4). {
+    this.health += 3
+    console.log(health, this.health, it.health)
+  }
+  this.health--
+}
+const player = Hero(10)
+player.train()
+console.log(player.health)

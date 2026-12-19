@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -68,4 +69,76 @@ func (e emitter) optionalAssignment(member *syntax.Member, value syntax.Node, op
 		return "(" + name + " = " + receiver + ", " + assignment + ")"
 	}
 	return "(() => { const " + name + " = " + receiver + "; return " + assignment + "; })()"
+}
+
+// Extension properties are functions at runtime. Preserve evaluation order and
+// the result of the write even if the setter returns nothing.
+func (e emitter) extensionPropertyWrite(write, target syntax.Node) string {
+	var property analysis.Extension
+	var object string
+	switch node := target.(type) {
+	case *syntax.Identifier:
+		implicit, lambda, ok := e.analysis.ImplicitProperty(node)
+		if !ok || implicit.Setter == "" {
+			return ""
+		}
+		property, object = implicit, e.implicitReceiver(lambda)
+	case *syntax.Member:
+		member, ok := e.analysis.MemberExtension(node)
+		if !ok || member.Setter == "" {
+			return ""
+		}
+		property, object = member, e.expression(node.Object, 15)
+	default:
+		return ""
+	}
+	optional := optionalChain(target)
+	if assignment, ok := write.(*syntax.Binary); ok && assignment.Operator == "=" && !optional && write == e.discarded {
+		return property.Setter + "(" + object + ", " + e.expression(assignment.Right, syntax.Precedence("=")) + ")"
+	}
+
+	return e.withAssignmentTemps(func(scope emitter) string {
+		receiver, value := scope.nextOptionalAssignmentTemp(), scope.nextOptionalAssignmentTemp()
+		read := value + " = " + property.RuntimeName + "(" + receiver + "), "
+		store := func(expression string) string {
+			return "(" + property.Setter + "(" + receiver + ", " + expression + "), " + value + ")"
+		}
+		var body string
+		switch node := write.(type) {
+		case *syntax.Update:
+			result, update := value, node.Operator+value
+			if !node.Prefix {
+				result = scope.nextOptionalAssignmentTemp()
+				update = result + " = " + value + node.Operator
+			}
+			body = "(" + read + update + ", " + property.Setter + "(" + receiver + ", " + value + "), " + result + ")"
+		case *syntax.Binary:
+			right := scope.expression(node.Right, syntax.Precedence("="))
+			switch node.Operator {
+			case "=":
+				body = store(value + " = " + right)
+			case "&&=", "||=", "??=":
+				body = "(" + read + value + " " + strings.TrimSuffix(node.Operator, "=") + " " + store(value+" = "+right) + ")"
+			default:
+				updated := value + " " + node.Operator + " " + right
+				if operator, ok := e.operators[node]; ok {
+					updated = value + " = " + operatorCallText(operator, value, right)
+				}
+				body = "(" + read + store(updated) + ")"
+			}
+		}
+		if optional {
+			body = receiver + " == null ? undefined : " + body
+		}
+		return "(" + receiver + " = " + object + ", " + body + ")"
+	})
+}
+
+func (e emitter) withAssignmentTemps(emit func(emitter) string) string {
+	if e.optionalAssignmentTemps != nil {
+		return emit(e)
+	}
+	scope := e.withOptionalAssignmentScope()
+	result := emit(scope)
+	return "(() => { " + scope.optionalAssignmentDeclaration() + " return " + result + "; })()"
 }

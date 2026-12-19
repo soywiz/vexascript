@@ -310,6 +310,15 @@ resolution as ordinary member access. `value?.method(args)` guards the
 extension call for a nullish receiver, while `value!.method(args)` resolves it
 after removing nullish types.
 
+In TypeScript, updating a computed property usually requires an accessor on
+the object or its prototype. VexaScript can also use an imported extension
+property. For example, `nextHero().hearts++` calls the extension getter and
+setter on the same hero and returns the previous count. In
+`hero. { hearts += 1 }`, the innermost receiver supplies both `this` and
+the implicit property target. With `hero?.hearts += bonus()`, a missing hero
+skips the write and the call to `bonus()`. The same guard skips asynchronous
+arguments to optional extension methods.
+
 ### `@JsInline` annotation
 
 A bodyless function with `@JsInline` provides a raw JavaScript template inserted at each call site.

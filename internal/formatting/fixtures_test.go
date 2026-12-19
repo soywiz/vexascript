@@ -32,6 +32,13 @@ func TestSharedFixtures(t *testing.T) {
 			if got != want {
 				t.Errorf("want %q\n got %q", want, got)
 			}
+			again, err := Format(want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again != want {
+				t.Errorf("formatting twice changed %q to %q", want, again)
+			}
 		})
 	}
 }

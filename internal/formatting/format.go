@@ -260,9 +260,11 @@ func spacing(previous, current, beforePrevious string, afterUnary bool) separato
 		return spaced
 	case previous == "...", current == "...":
 		return joined
-	case current == ":", current == ".", current == "?.", current == ",", current == ")", current == "]":
+	case current == ":", current == ".", current == "?.", current == "!.", current == ",", current == ")", current == "]":
 		return joined
-	case previous == ".", previous == "?.", previous == "(", previous == "[":
+	case current == "{" && (previous == "." || previous == "?." || previous == "!."):
+		return spaced
+	case previous == ".", previous == "?.", previous == "!.", previous == "(", previous == "[":
 		return joined
 	case previous == ":":
 		return spaced

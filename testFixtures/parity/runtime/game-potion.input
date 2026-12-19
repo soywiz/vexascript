@@ -1,0 +1,18 @@
+class Hero(var health: number)
+class Potion(var value: number)
+var Hero.hearts: number {
+  get => health / 2
+  set { health = newValue * 2 }
+}
+var Potion.hearts: number {
+  get => value
+  set { value = newValue }
+}
+const player = Hero(4)
+const potion = Potion(3)
+player.hearts += potion.hearts
+potion.hearts--
+console.log(player.hearts, player.health, potion.hearts, potion.value)
+player. { hearts-- }
+potion. { hearts += 2 }
+console.log(player.hearts, player.health, potion.hearts, potion.value)
