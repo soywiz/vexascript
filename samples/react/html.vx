@@ -18,7 +18,7 @@ val todoIdeas = [
     "Share the browser demo"
 ]
 
-fun Metric({ label: string, value: number }) {
+fun Metric({ label :: string, value :: number }) {
     return <span className="metric"><strong>{label}</strong>: {value}</span>
 }
 

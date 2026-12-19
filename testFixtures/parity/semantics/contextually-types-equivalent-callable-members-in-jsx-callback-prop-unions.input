@@ -1,6 +1,6 @@
 type QueryCallback = (query: string) => void
 
-fun SearchBox({ onQuery: QueryCallback | QueryCallback }) {
+fun SearchBox({ onQuery :: QueryCallback | QueryCallback }) {
   return <button onClick={{ onQuery("next") }}></button>
 }
 

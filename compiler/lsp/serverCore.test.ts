@@ -531,7 +531,7 @@ describe("LSP server core", () => {
     const server = startServer(false);
     const declarations = [
       "interface Style { display?: string; gap?: string }",
-      "function Counter({ id: string, style: Style }) { return null }"
+      "function Counter({ id :: string, style :: Style }) { return null }"
     ];
     const attributeCursor = sourceWithCursor([
       ...declarations,
@@ -710,7 +710,7 @@ describe("LSP server core", () => {
   it("consumes an existing auto-inserted brace through the LSP completion route", async () => {
     const server = startServer(false);
     const { source, line, character } = sourceWithCursor([
-      "func View({ items: number[] }) {",
+      "func View({ items :: number[] }) {",
       "  return <div>",
       "    {#for^^^}",
       "  </div>",

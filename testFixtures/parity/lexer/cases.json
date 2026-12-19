@@ -12,7 +12,7 @@
   {"slug":"tokenizes-exclusive-range-operator","title":"tokenizes exclusive range operator"},
   {"slug":"keeps-dot-based-operators-and-member-access-distinct-from-leading-dot-numbers","title":"keeps dot-based operators and member access distinct from leading-dot numbers"},
   {"slug":"tokenizes-chain-operator","title":"tokenizes chain operator"},
-  {"slug":"tokenizes-double-colon-rename-operator","title":"tokenizes double-colon rename operator"},
+  {"slug":"tokenizes-double-colon-operator","title":"tokenizes double-colon operator"},
   {"slug":"tokenizes-arrow-function-operator","title":"tokenizes arrow function operator"},
   {"slug":"tokenizes-tail-lambda-parameter-arrow-operator","title":"tokenizes tail-lambda parameter arrow operator"},
   {"slug":"tokenizes-relational-and-equality-operators","title":"tokenizes relational and equality operators"},

@@ -298,7 +298,7 @@ describe("JSX editor features", () => {
     const cursor = sourceWithCursor(dedent`
       import { render } from "preact"
 
-      function Counter({ count: int, increment: () => void }) {
+      function Counter({ count :: int, increment :: () => void }) {
         return <button onClick={increment}>{count}</button>
       }
 

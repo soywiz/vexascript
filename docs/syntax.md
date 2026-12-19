@@ -136,11 +136,22 @@ tween(view::x[0, 100], time: 1.seconds)
 
 ### Destructuring declarations
 
-Variable declarations support nested object and array binding patterns. Object bindings may use shorthand names, property aliases, inline type annotations, defaults, and rest bindings. In VexaScript object destructuring, `:` introduces an inline type annotation and `::` renames a source property to a local binding. Array bindings may use holes, inline type annotations, defaults, nested patterns, and rest bindings. When the initializer has a tuple type, each introduced array binding receives the corresponding tuple element type unless an inline binding annotation overrides it. TypeScript mode keeps TypeScript destructuring rules: object binding `:` renames properties and destructuring patterns do not accept inline binding type annotations.
+Object binding patterns use the same aliases as TypeScript. In
+`{ score: points }`, `score` is the source key and `points` is the local name.
+The colon always binds a new name or a nested pattern, even if the name is
+also a type such as `string`. Quoted keys require an alias. A colon after
+the closing brace annotates the entire pattern.
+
+In a VexaScript object pattern, use `::` after the local name to annotate
+one field. An initializer follows that annotation. Array elements retain
+`:` for inline types. For a tuple initializer, each binding inherits the
+corresponding tuple element type unless an inline annotation overrides it.
+TypeScript files support whole-pattern annotations only.
 
 ```vexa
-let { id, name :: displayName, nested :: { value = 1 }, ...rest } = source
-let { name : string, title :: displayTitle : string } = props
+let { id, name: displayName, nested: { value = 1 }, ...rest } = source
+const { "level-id": level, score: points }: Player = player
+let { name :: string, title: displayTitle :: string = "Guest" } = props
 const [first : string, , third = 3, ...tail] = values
 const [result, setResult] = useState(0) // result: number, setResult: (newValue: number) => void
 ```
@@ -367,11 +378,11 @@ fun collect(label: string, ...values: int[]) {
 }
 ```
 
-Parameters also support object and array binding patterns, including nesting, property aliases with `::`, inline binding type annotations with `:`, defaults, holes, and rest bindings. The introduced binding names are available throughout the function body, and the patterns are preserved in emitted JavaScript with type-only annotations erased:
+Parameters also support object and array binding patterns, including nesting, property aliases with `:`, inline object field types with `::`, defaults, holes, and rest bindings. The introduced binding names are available throughout the function body, and the patterns are preserved in emitted JavaScript with type-only annotations erased:
 
 ```vexa
 function unpack(
-  { id, nested :: { value = 1 }, label : string, name :: displayName : string, ...metadata },
+  { id, nested: { value = 1 }, label :: string, name: displayName :: string, ...metadata },
   [first : string, , ...tail] = values
 ) {
   return value

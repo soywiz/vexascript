@@ -1,0 +1,6 @@
+const player = { score: 42, stats: { life: 4 }, "level-id": 3, tag: "mage" }
+const { score: points, stats: { life: hearts }, "level-id": level, tag: string } = player
+function report({ score: total, bonus: extra = 1 }: { score: number, bonus?: number }) {
+  return total + extra
+}
+console.log(points, hearts, level, string, report(player))

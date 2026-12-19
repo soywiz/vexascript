@@ -1,7 +1,7 @@
 function MyButton({
-  style: any?,
-  onClick: (() => void)?,
-  children: ComponentChildren?
+  style :: any?,
+  onClick :: (() => void)?,
+  children :: ComponentChildren?
 }) {
   return <button style={style} onClick={onClick}>
     {children}

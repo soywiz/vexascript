@@ -98,7 +98,7 @@ func (p *parser) bindingItem(start lexer.Position, object bool) *BindingItem {
 		} else {
 			property = p.identifier()
 		}
-		if p.take("::") || p.typeScript && p.take(":") {
+		if p.take(":") {
 			name = p.binding()
 		} else {
 			if _, ok := property.(*Identifier); !ok {
@@ -111,7 +111,11 @@ func (p *parser) bindingItem(start lexer.Position, object bool) *BindingItem {
 	}
 	var annotation *Identifier
 	if !p.typeScript && !rest {
-		annotation = p.annotation()
+		if !object {
+			annotation = p.annotation()
+		} else if p.take("::") {
+			annotation = p.typeAnnotation()
+		}
 	}
 	var initializer Node
 	if p.take("=") {

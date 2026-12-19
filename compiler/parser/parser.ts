@@ -5218,7 +5218,6 @@ export class Parser {
         const propertyLiteralToken = this.tokens.peek();
         if (
             allowPropertyName
-            && this.language === "typescript"
             && propertyLiteralToken?.type === TokenType.STRING
         ) {
             this.tokens.skip();
@@ -5237,11 +5236,7 @@ export class Parser {
             const firstName = this.parseBindingName();
             name = firstName;
             const nextToken = this.tokens.peek();
-            if (allowPropertyName && firstName instanceof Identifier && nextToken?.type === TokenType.SYMBOL && nextToken.value === "::") {
-                this.tokens.skip();
-                propertyName = firstName;
-                name = this.parseBindingName();
-            } else if (allowPropertyName && firstName instanceof Identifier && nextToken?.type === TokenType.SYMBOL && nextToken.value === ":" && this.language === "typescript") {
+            if (allowPropertyName && firstName instanceof Identifier && nextToken?.type === TokenType.SYMBOL && nextToken.value === ":") {
                 this.tokens.skip();
                 propertyName = firstName;
                 name = this.parseBindingName();
@@ -5250,7 +5245,8 @@ export class Parser {
             }
         }
         let typeAnnotation: Identifier | undefined;
-        if (!rest && this.language === "vexa" && this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ":") {
+        const typeSeparator = allowPropertyName ? "::" : ":";
+        if (!rest && this.language === "vexa" && this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === typeSeparator) {
             this.tokens.skip();
             typeAnnotation = this.parseTypeAnnotationNode();
         }

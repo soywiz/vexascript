@@ -2,7 +2,7 @@
   {
     "message": "Undefined variable 'source'",
     "line": 0,
-    "column": 68
+    "column": 64
   },
   {
     "message": "Undefined variable 'values'",

@@ -1,7 +1,3 @@
-function unpack({
-  id, nested: {
-    value = 1
-  }, ...meta
-}, [first, , ...tail] = values) {
+function unpack({ id, nested: { value = 1 }, ...meta }, [first, , ...tail] = values) {
   return value
 }

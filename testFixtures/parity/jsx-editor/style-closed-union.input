@@ -4,7 +4,7 @@ interface PanelStyle {
   overflow?: "visible" | "hidden" | "clip" | "scroll" | "auto"
 }
 
-function Panel({ style: PanelStyle }) {
+function Panel({ style :: PanelStyle }) {
   return <div style={style} />
 }
 

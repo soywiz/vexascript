@@ -1,0 +1,6 @@
+const player = { score: 42, life: 4 }
+const { score: points :: number, life :: number } = player
+function report({ score: total :: number, life :: number }) {
+  return total + life
+}
+console.log(points, life, report(player))

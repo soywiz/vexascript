@@ -1,4 +1,4 @@
-fun Page({ name: string, lol: number }) {
+fun Page({ name :: string, lol :: number }) {
   return <h1>{name}</h1>
 }
 

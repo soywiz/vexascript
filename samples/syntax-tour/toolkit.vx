@@ -37,7 +37,7 @@ export function collect(label: string, ...values: number[]): string {
   return `${label}:${values.join("|")}`
 }
 
-export function summarize({ name : string, describe :: makeDescription, ...metadata }: Described & { tag: string }, [first : string, second : string]: Pair<string>): string {
+export function summarize({ name :: string, describe: makeDescription, ...metadata }: Described & { tag: string }, [first : string, second : string]: Pair<string>): string {
   return `${name}:${makeDescription()}:${metadata.tag}:${first}/${second}`
 }
 

@@ -7,7 +7,7 @@ type Checklist = { title: string; checks: string[] }
 val queryClient = new QueryClient()
 val queryKey: ReadonlyArray<string> = ["react-query-sample", "checklist"]
 
-fun QueryStateCard({ label: string, message: string }) {
+fun QueryStateCard({ label :: string, message :: string }) {
   return (
     <article className="card">
       <span className="eyebrow">{label}</span>

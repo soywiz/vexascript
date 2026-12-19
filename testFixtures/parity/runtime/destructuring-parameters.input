@@ -1,4 +1,4 @@
-function unpack({ id, nested :: { value = 4 }, ...metadata }, [first, , third = 3, ...tail] = [10, 20]) {
+function unpack({ id, nested: { value = 4 }, ...metadata }, [first, , third = 3, ...tail] = [10, 20]) {
   console.log(id)
   console.log(value)
   console.log(metadata.extra)

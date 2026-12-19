@@ -140,7 +140,7 @@ function maybeCall(callback?: (value: string) => string): string {
 }
 
 function unpack(
-  { name : string, describe :: makeDescription, ...metadata }: Described & { tag: string },
+  { name :: string, describe: makeDescription, ...metadata }: Described & { tag: string },
   [first : string, , third = "fallback", ...tail]: string[]
 ): string {
   return `${name}|${makeDescription()}|${metadata.tag}|${first}|${third}|${tail.join("+")}`
@@ -191,7 +191,7 @@ boundSlider += 5
 const afterDelegate = boundSlider
 const tweenLabel = tween(slider::x[0, 100])
 
-let { name : string, describe :: makeDescription } = describedThing
+let { name :: string, describe: makeDescription } = describedThing
 let [head : string, , third = "third"] = ["first", , "actual"]
 let dynamicKey = "score"
 let objectLiteral = { sampleName, ...{ tag: "spread" }, [dynamicKey]: 99, "display name": sampleName, 1: "one", method() { return "spread" } }

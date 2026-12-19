@@ -2535,7 +2535,7 @@ class AstFormatter {
       this.write("{ ");
       obp.elements.forEach((el, i) => {
         if (i > 0) { this.write(","); this.sp(); }
-        this.emitBindingElement(el as BindingElement);
+        this.emitBindingElement(el as BindingElement, true);
       });
       this.write(" }");
     } else if (kind === NodeKind.ArrayBindingPattern) {
@@ -2555,7 +2555,7 @@ class AstFormatter {
     }
   }
 
-  private emitBindingElement(el: BindingElement): void {
+  private emitBindingElement(el: BindingElement, object = false): void {
     if (el.rest) this.write("...");
     if (el.propertyName && !el.shorthand) {
       this.write(el.propertyName instanceof Identifier ? el.propertyName.name : JSON.stringify(el.propertyName.value));
@@ -2563,7 +2563,7 @@ class AstFormatter {
       this.sp();
     }
     this.emitBindingName(el.name);
-    if (el.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(el.typeAnnotation as Node); }
+    if (el.typeAnnotation) { this.write(object ? " ::" : ":"); this.sp(); this.emitTypeAnno(el.typeAnnotation as Node); }
     if (el.initializer) { this.sp(); this.write("="); this.sp(); this.emitExpr(el.initializer); }
   }
 

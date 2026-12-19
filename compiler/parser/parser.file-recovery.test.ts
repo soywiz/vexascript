@@ -551,7 +551,7 @@ go = 7
     });
 
     it("parses object and array binding patterns in variable declarations", () => {
-        const program = parseFile(tokenizeReader("let { id, name :: displayName, nested :: { value = 1 }, ...rest } = source\nconst [first, , third = 3, ...tail] = values"));
+        const program = parseFile(tokenizeReader("let { id, name: displayName, nested: { value = 1 }, ...rest } = source\nconst [first, , third = 3, ...tail] = values"));
 
         expect(program.body[0]).toMatchObject({
             kind: NodeKind.VarStatement,
@@ -605,8 +605,8 @@ go = 7
 });
 
 describe("destructured parameters", () => {
-    it("parses VexaScript binding element type annotations and double-colon renames", () => {
-        const program = parseFile(tokenizeReader("function Page({ name : string, title :: displayTitle : string }, [count : int]) { return displayTitle }"));
+    it("parses VexaScript binding element type annotations and single-colon renames", () => {
+        const program = parseFile(tokenizeReader("function Page({ name :: string, title: displayTitle :: string }, [count : int]) { return displayTitle }"));
 
         expect(program.body[0]).toMatchObject({
             kind: NodeKind.FunctionStatement,
@@ -639,7 +639,7 @@ describe("destructured parameters", () => {
     });
 
     it("parses object, array, nested, default, and rest binding patterns", () => {
-        const program = parseFile(tokenizeReader("function unpack({ id, nested :: { value = 1 }, ...meta }, [first, , ...tail] = values) { return value }"));
+        const program = parseFile(tokenizeReader("function unpack({ id, nested: { value = 1 }, ...meta }, [first, , ...tail] = values) { return value }"));
         expect(program.body[0]).toMatchObject({
             kind: NodeKind.FunctionStatement,
             parameters: [
