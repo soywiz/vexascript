@@ -99,7 +99,7 @@ func (sources *declarationSources) moduleSource(importer, specifier string) stri
 	if relative {
 		return ""
 	}
-	return findPackageEntry(importer, specifier, resolvePackageDeclaration)
+	return packageDeclarationEntry(importer, specifier)
 }
 
 func importerPath(importer, specifier string) string {
@@ -111,10 +111,10 @@ func importerPath(importer, specifier string) string {
 }
 
 func (sources *declarationSources) editorSourceFile(path string) string {
-	sourceSuffixes := []string{".vx", ".ts", ".tsx", ".json", ".txt"}
+	sourceSuffixes := []string{".vx", ".ts", ".tsx", ".json", ".txt", ".css"}
 	candidates := []string{path}
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".vx", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".txt":
+	case ".vx", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".txt", ".css":
 	default:
 		candidates = candidates[:0]
 		for _, suffix := range sourceSuffixes {

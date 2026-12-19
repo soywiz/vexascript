@@ -1,0 +1,6 @@
+import { Actor } from "./core.vx"
+
+export class Enemy extends Actor {
+  alive = true
+  start(): void {}
+}

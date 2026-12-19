@@ -216,7 +216,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	for _, statement := range module.Program.Body {
 		if dependency, ok := statement.(*syntax.Import); ok {
 			if asset, exists := module.Assets[dependency]; exists {
-				assets = append(assets, "const "+dependency.DefaultImport.Name+" = "+e.assetLiteral(asset)+";")
+				assets = append(assets, e.assetBindings(dependency, asset)...)
 				continue
 			}
 			code := e.importCode(dependency, true, false)
@@ -268,6 +268,31 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 		assets = append(assets, binding)
 	}
 	return strings.Join(append(assets, body...), "\n"), exported, nil
+}
+
+func (e emitter) assetBindings(decl *syntax.Import, asset modulegraph.Asset) []string {
+	literal := e.assetLiteral(asset)
+	if decl.SideEffectOnly && strings.EqualFold(filepath.Ext(asset.Path), ".css") && !strings.HasSuffix(decl.Path(), "?text") {
+		return []string{
+			`if (typeof document !== "undefined") {`,
+			`  const style = document.createElement("style");`,
+			"  style.textContent = " + literal + ";",
+			"  document.head.appendChild(style);",
+			"}",
+		}
+	}
+	var bindings []string
+	for _, name := range []*syntax.Identifier{decl.DefaultImport, decl.NamespaceImport} {
+		if name != nil {
+			bindings = append(bindings, "const "+name.Name+" = "+literal+";")
+		}
+	}
+	for _, specifier := range decl.Specifiers {
+		if !specifier.TypeOnly {
+			bindings = append(bindings, "const "+specifier.BoundName().Name+" = "+literal+"["+quoted(specifier.Imported.Name)+"];")
+		}
+	}
+	return bindings
 }
 
 func (e emitter) assetLiteral(asset modulegraph.Asset) string {

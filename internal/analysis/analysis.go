@@ -100,7 +100,7 @@ type Result struct {
 	EnumReferences          map[*syntax.Identifier]string
 	Enums                   map[string]*syntax.Enum
 	enumIntegers            map[*syntax.Enumerator]enumInteger
-	ExtensionReferences     map[*syntax.Identifier]string
+	ReceiverBindings        map[*Binding]*syntax.Arrow
 	OperatorCalls           map[syntax.Node]OperatorCall
 	IndexReads              map[*syntax.Member]Extension
 	IndexWrites             map[*syntax.Binary]Extension
@@ -116,9 +116,8 @@ type Result struct {
 	ExportedExtensions      map[string][]Extension
 	extensions              map[string][]Extension
 	hasImportedExtensions   bool
-	ReceiverParameters      map[*syntax.Arrow][]string
-	ReceiverLabels          map[*syntax.ReceiverLabel]string
-	aliases                 map[*Binding]string
+	ReceiverLambdas         map[*syntax.Arrow]ReceiverLambda
+	ReceiverLabels          map[*syntax.ReceiverLabel]*syntax.Arrow
 	implicitExtensions      map[*Binding]implicitExtension
 	initializing            map[*Binding]int
 	generators              []*yieldInference
@@ -141,7 +140,7 @@ type scope struct {
 	names                  map[string]*Binding
 	futureBindings         map[string]*Binding
 	narrowed               map[flowReference]typeMember
-	classDeclarations      map[string]*syntax.Class
+	classDeclarations      map[string]*classMembers
 	namespaces             map[string]*namespaceMembers
 	aliases                map[string]typeAlias
 	arguments              map[string]typeMember
@@ -212,7 +211,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		classes:              make(map[string]classMembers),
 		EnumReferences:       make(map[*syntax.Identifier]string),
 		Enums:                make(map[string]*syntax.Enum),
-		ExtensionReferences:  make(map[*syntax.Identifier]string),
+		ReceiverBindings:     make(map[*Binding]*syntax.Arrow),
 		OperatorCalls:        make(map[syntax.Node]OperatorCall),
 		IndexReads:           make(map[*syntax.Member]Extension),
 		IndexWrites:          make(map[*syntax.Binary]Extension),
@@ -226,9 +225,8 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		extensionMembers:     make(map[*syntax.Member]Extension),
 		ExportedExtensions:   make(map[string][]Extension),
 		extensions:           make(map[string][]Extension),
-		ReceiverParameters:   make(map[*syntax.Arrow][]string),
-		ReceiverLabels:       make(map[*syntax.ReceiverLabel]string),
-		aliases:              make(map[*Binding]string),
+		ReceiverLambdas:      make(map[*syntax.Arrow]ReceiverLambda),
+		ReceiverLabels:       make(map[*syntax.ReceiverLabel]*syntax.Arrow),
 		implicitExtensions:   make(map[*Binding]implicitExtension),
 		initializing:         make(map[*Binding]int),
 	}
@@ -237,12 +235,11 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		extension.imported = true
 		result.installExtension(extension, false)
 	}
-	globals := standardGlobals().child()
+	runtime := standardGlobals()
 	if options.DOMLibrary {
-		for name, binding := range domBindings() {
-			globals.names[name] = binding
-		}
+		runtime = domGlobals()
 	}
+	globals := runtime.child()
 	for _, name := range options.Globals {
 		globals.names[name] = &Binding{Type: "any"}
 	}
@@ -568,7 +565,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
-			r.bindImplicitExtensions(s, node.ReceiverType.Name, "$this")
+			r.bindImplicitExtensions(s, node.ReceiverType.Name, nil)
 			s.declaredTypeParameters = node.TypeParameters
 			if r.reportUnknownTypes(node.ReceiverType, s) {
 				receiver := s.names["this"]
@@ -983,7 +980,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 	case *syntax.ReceiverLabel:
 		if binding := s.lookup("this@" + node.Label); binding != nil {
 			valueType = binding.Type
-			r.ReceiverLabels[node] = r.aliases[binding]
+			r.ReceiverLabels[node] = r.ReceiverBindings[binding]
 		} else {
 			r.addIssue(node, "MYL2001", "Undefined receiver label '%s'", node.Label)
 		}
@@ -1011,15 +1008,11 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.typeMembers[node] = member
 				}
 			}
-			if alias := r.aliases[binding]; alias != "" {
-				r.ExtensionReferences[node] = alias
-			} else if binding.Kind == "extensionReceiver" {
-				r.ExtensionReferences[node] = "$this"
-			} else if binding.Kind == "extensionMember" {
-				r.ExtensionReferences[node] = "$this." + node.Name
-			}
 			if binding.Kind == "enumMember" {
 				r.EnumReferences[node] = binding.Declaration.(*syntax.Enum).Name.Name
+			}
+			if binding.Kind == "field" && binding.declaredIn != nil && r.typeMembers[node].scope == nil {
+				r.typeMembers[node] = typeMember{name: valueType, scope: binding.declaredIn}
 			}
 			if binding.Kind == "field" || binding.Kind == "method" {
 				receiver := r.staticOwners[binding]
@@ -1485,10 +1478,9 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			if !r.skipTypeChecks && valueType != "any" {
 				from := r.expressionType(node.Expression, s).comparisonType()
 				to := (typeMember{name: typeName(node.TypeAnnotation, valueType), scope: s}).comparisonType()
-				if !r.expressionAssignableIn(node.Expression, from.name, to.name, from.scope, to.scope) &&
-					!r.expressionAssignableIn(nil, to.name, from.name, to.scope, from.scope) &&
-					!relatedClasses(from.name, from.scope, to.name, to.scope) {
-					r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other", valueType, asserted)
+				if !r.assertionTypesOverlap(node.Expression, from, to) {
+					r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other",
+						assertionLabel(from, valueType), assertionLabel(to, asserted))
 				}
 			}
 			valueType = asserted

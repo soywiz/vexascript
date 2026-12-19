@@ -102,13 +102,10 @@ func (value jsonAssetValue) member(path []string) (jsonMember, bool) {
 }
 
 func assetImportType(path string, asText bool) analysis.ImportedType {
-	if asText {
+	if asText || isTextAsset(path) {
 		return analysis.ImportedType{Type: "string"}
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".txt":
-		return analysis.ImportedType{Type: "string"}
-	case ".json":
+	if strings.EqualFold(filepath.Ext(path), ".json") {
 		if source, err := os.ReadFile(path); err == nil {
 			if value, ok := parseJSONAsset(source); ok {
 				return analysis.ImportedType{Type: value.typeName}

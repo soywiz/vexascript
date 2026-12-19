@@ -1,0 +1,15 @@
+import { Patrol } from "./patrol.vx"
+import { Enemy } from "./enemy.vx"
+import { Scene } from "./scene.vx"
+
+class Slime extends Enemy {
+  override start(): void {
+    attach()
+    scene.events.emit()
+  }
+}
+
+const level = Scene()
+const slime = Slime(level)
+slime.start()
+console.log(level.events.count, Patrol(slime).moving())

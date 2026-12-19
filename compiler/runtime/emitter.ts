@@ -1886,27 +1886,26 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
             activeExtensionReceiverTypeName = typeToString(receiverInfo.receiverType).replace(/<.*$/, "");
           }
           try {
-          if (arrow.body instanceof BlockStatement) {
-            const block = emitScopedBlock(arrow.body as BlockStatement);
             const receiverAlias = receiverInfo?.implicitReceiverAlias && receiverName
-              ? `\nconst it = ${receiverName};`
+              ? `const it = ${receiverName};`
               : "";
-            return `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => ${receiverAlias ? `{${receiverAlias}${block.slice(1)}` : block}`;
-          }
-          const bodyExpression = arrow.body as Expr;
-          const scope = withOptionalAssignmentTempScope<string>(() => emitExpression(bodyExpression));
-          const bodyText = scope.result;
-          const temps = scope.temps;
-          if (temps.length > 0) {
-            return `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => {\n${emitOptionalAssignmentTempDeclaration(temps)}\nreturn ${bodyText};\n}`;
-          }
-          if (receiverInfo?.implicitReceiverAlias && receiverName) {
-            return `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => { const it = ${receiverName}; return ${bodyText}; }`;
-          }
-          if (conciseArrowBodyStartsWithObjectLiteral(bodyExpression)) {
-            return `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => (${bodyText})`;
-          }
-          return `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => ${bodyText}`;
+            const prefix = `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => `;
+            if (arrow.body instanceof BlockStatement) {
+              const block = emitScopedBlock(arrow.body as BlockStatement);
+              return prefix + (receiverAlias ? `{\n${receiverAlias}${block.slice(1)}` : block);
+            }
+            const bodyExpression = arrow.body as Expr;
+            const scope = withOptionalAssignmentTempScope<string>(() => emitExpression(bodyExpression));
+            const bodyText = scope.result;
+            if (scope.temps.length > 0) {
+              const temps = emitOptionalAssignmentTempDeclaration(scope.temps);
+              const declarations = receiverAlias ? `${receiverAlias}\n${temps}` : temps;
+              return prefix + `{\n${declarations}\nreturn ${bodyText};\n}`;
+            }
+            if (receiverAlias) {
+              return prefix + `{ ${receiverAlias} return ${bodyText}; }`;
+            }
+            return prefix + (conciseArrowBodyStartsWithObjectLiteral(bodyExpression) ? `(${bodyText})` : bodyText);
           } finally {
             activeLambdaReceiverExpression = previousReceiver;
             activeLambdaReceiverLabels = previousLabels;

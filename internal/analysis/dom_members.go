@@ -9,8 +9,9 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
-var domBindings = sync.OnceValue(func() map[string]*Binding {
-	bindings := make(map[string]*Binding)
+var domGlobals = sync.OnceValue(func() *scope {
+	globals := standardGlobals().child()
+	bindings := globals.names
 	name, instance, callable := "", "", false
 	for line := range strings.SplitSeq(vexascript.DOMDeclarations, "\n") {
 		if name != "" {
@@ -31,11 +32,16 @@ var domBindings = sync.OnceValue(func() map[string]*Binding {
 		}
 		declaration, variable := strings.CutPrefix(line, "declare var ")
 		if !variable {
-			if strings.HasPrefix(line, "declare function ") {
+			if strings.HasPrefix(line, "declare function ") || strings.HasPrefix(line, "type ") && strings.HasSuffix(line, ";") {
 				program := syntax.ParseDeclarations(line)
 				if program != nil && len(program.Body) == 1 {
-					if function, ok := program.Body[0].(*syntax.Function); ok && function.ReturnType != nil {
-						bindings[function.Name.Name] = &Binding{Type: function.ReturnType.Name, Kind: "function", Declaration: function}
+					switch node := program.Body[0].(type) {
+					case *syntax.TypeAlias:
+						globals.defineAlias(node.Name.Name, node)
+					case *syntax.Function:
+						if node.ReturnType != nil {
+							bindings[node.Name.Name] = &Binding{Type: node.ReturnType.Name, Kind: "function", Declaration: node, declaredIn: globals}
+						}
 					}
 				}
 			}
@@ -43,6 +49,7 @@ var domBindings = sync.OnceValue(func() map[string]*Binding {
 		}
 		binding, annotation, typed := strings.Cut(declaration, ":")
 		annotation = strings.TrimSuffix(strings.TrimSpace(annotation), ";")
+		annotation = strings.TrimSuffix(annotation, " & typeof globalThis")
 		if !typed || !typeIdentifier(binding) {
 			continue
 		}
@@ -52,7 +59,7 @@ var domBindings = sync.OnceValue(func() map[string]*Binding {
 			bindings[binding] = &Binding{Type: annotation, runtimeType: annotation, Kind: "var"}
 		}
 	}
-	return bindings
+	return globals
 })
 
 func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, caller *scope) (typeMember, bool) {

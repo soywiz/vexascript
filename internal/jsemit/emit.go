@@ -32,13 +32,11 @@ type emitter struct {
 	enums                   map[string]*syntax.Enum
 	bindings                map[*syntax.Identifier]*analysis.Binding
 	delegates               map[*syntax.Variable]analysis.DelegateKind
-	extensionReferences     map[*syntax.Identifier]string
+	lambdaNames             map[*syntax.Arrow]string
 	operators               map[syntax.Node]analysis.OperatorCall
 	getters                 map[*syntax.Member]string
 	extensionCalls          map[*syntax.Call]analysis.ExtensionCall
 	importedExtensions      map[string][]analysis.Extension
-	receiverParameters      map[*syntax.Arrow][]string
-	receiverLabels          map[*syntax.ReceiverLabel]string
 	control                 *controlEmission
 	controlValues           map[syntax.Node]controlValue
 }
@@ -54,16 +52,14 @@ func newEmitter(result *analysis.Result, options Options) emitter {
 		analysis: result, emissionError: new(error),
 		types: result.Types, generated: new(int), options: options,
 		constructors: result.ImplicitConstructors, autoAwaited: result.AutoAwaited, receiverNames: result.ReceiverNames,
-		enumReferences:      result.EnumReferences,
-		enums:               result.Enums,
-		bindings:            result.Bindings,
-		delegates:           result.Delegates,
-		extensionReferences: result.ExtensionReferences,
-		operators:           result.OperatorCalls,
-		getters:             result.GetterCalls,
-		extensionCalls:      result.ExtensionCalls,
-		receiverParameters:  result.ReceiverParameters,
-		receiverLabels:      result.ReceiverLabels,
+		enumReferences: result.EnumReferences,
+		enums:          result.Enums,
+		bindings:       result.Bindings,
+		delegates:      result.Delegates,
+		lambdaNames:    make(map[*syntax.Arrow]string),
+		operators:      result.OperatorCalls,
+		getters:        result.GetterCalls,
+		extensionCalls: result.ExtensionCalls,
 	}
 }
 
@@ -153,13 +149,29 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 	return e.expressionValue(node, parent)
 }
 
+func (e emitter) implicitReceiver(lambda *syntax.Arrow) string {
+	if lambda == nil {
+		return "$this"
+	}
+	return e.lambdaNames[lambda]
+}
+
 func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	switch n := node.(type) {
 	case *syntax.ReceiverLabel:
-		return e.receiverLabels[n]
+		return e.implicitReceiver(e.analysis.ReceiverLabels[n])
 	case *syntax.Identifier:
-		if replacement := e.extensionReferences[n]; replacement != "" {
-			return replacement
+		if binding := e.bindings[n]; binding != nil {
+			switch binding.Kind {
+			case "extensionReceiver":
+				return e.implicitReceiver(e.analysis.ReceiverBindings[binding])
+			case "extensionMember":
+				return e.implicitReceiver(e.analysis.ReceiverBindings[binding]) + "." + n.Name
+			case "implicitExtension":
+				if getter, lambda, ok := e.analysis.ImplicitProperty(n); ok {
+					return getter.RuntimeName + "(" + e.implicitReceiver(lambda) + ")"
+				}
+			}
 		}
 		if enum := e.enumReferences[n]; enum != "" {
 			return enum + "." + n.Name
@@ -310,20 +322,36 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			return e.expression(n.ContextualObjectLiteral, parent)
 		}
 		parameters := e.parameters(n.Parameters)
-		if receiverNames, exists := e.receiverParameters[n]; exists {
-			parameters = strings.Join(receiverNames, ", ")
+		alias := ""
+		if receiver, exists := e.analysis.ReceiverLambdas[n]; exists {
+			name := syntax.ReceiverName(receiver.Label, *e.generated)
+			*e.generated++
+			e.lambdaNames[n] = name
+			if receiver.ImplicitAlias {
+				alias = "const it = " + name + ";"
+				parameters = name
+			} else if parameters == "" {
+				parameters = name
+			} else {
+				parameters = name + ", " + parameters
+			}
 		}
 		text := "(" + parameters + ") => "
 		if n.Async || n.Sync {
 			text = "async " + text
 		}
+		var lowered string
 		if e.control != nil {
-			if body, lowered := e.control.arrowBodies[n]; lowered {
-				return wrap(text+body, 1, parent)
-			}
+			lowered = e.control.arrowBodies[n]
 		}
-		if body, block := n.Body.(*syntax.Block); block {
-			text += e.scopedBlock(body)
+		if body, block := n.Body.(*syntax.Block); block || lowered != "" {
+			if lowered == "" {
+				lowered = e.scopedBlock(body)
+			}
+			if alias != "" {
+				lowered = "{\n" + alias + lowered[1:]
+			}
+			text += lowered
 		} else {
 			bodyEmitter := e.withOptionalAssignmentScope()
 			if parameters != "" {
@@ -331,7 +359,12 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			}
 			bodyText := bodyEmitter.expression(n.Body, 0)
 			if declaration := bodyEmitter.optionalAssignmentDeclaration(); declaration != "" {
+				if alias != "" {
+					declaration = alias + "\n" + declaration
+				}
 				bodyText = controlBlock([]string{declaration, "return " + bodyText + ";"})
+			} else if alias != "" {
+				bodyText = "{ " + alias + " return " + bodyText + "; }"
 			} else if conciseArrowBodyStartsWithObject(n.Body) {
 				bodyText = "(" + bodyText + ")"
 			}
@@ -428,7 +461,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			return "(($$receiver_block) => { (" + body + ")($$receiver_block); return $$receiver_block; })(" + receiver + ")"
 		}
 		if extension, ok := e.extensionCalls[n]; ok {
-			receiver := extension.ReceiverText
+			receiver := e.implicitReceiver(extension.Lambda)
 			if extension.Receiver != nil {
 				receiver = e.expression(extension.Receiver, 0)
 			}
@@ -479,6 +512,11 @@ func conciseArrowBodyStartsWithObject(body syntax.Node) bool {
 }
 
 func (e emitter) binary(node *syntax.Binary, parent int) string {
+	if name, ok := node.Left.(*syntax.Identifier); ok && node.Operator == "=" {
+		if property, lambda, found := e.analysis.ImplicitProperty(name); found && property.Setter != "" {
+			return property.Setter + "(" + e.implicitReceiver(lambda) + ", " + e.expression(node.Right, syntax.Precedence("=")) + ")"
+		}
+	}
 	if setter := e.analysis.PropertyWrites[node]; setter != "" {
 		member := node.Left.(*syntax.Member)
 		return setter + "(" + e.expression(member.Object, 15) + ", " + e.expression(node.Right, syntax.Precedence("=")) + ")"

@@ -1,0 +1,110 @@
+const __vexaDependencyMaps = {
+"__vexa_module_0": {},
+"__vexa_module_1": {"renderer":"__vexa_module_0"},
+"__vexa_entry__": {"renderer":"__vexa_module_0","./extensions.vx":"__vexa_module_1"}
+};
+const __vexaModules = {
+"__vexa_module_0": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_0", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_0", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./node_modules/renderer/index.js";
+  const __dirname = "node_modules/renderer";
+  exports.__esModule = true;
+   class Layer {
+    constructor() { this.x = 0; this.y = 0; }
+    move(dx) { this.x += dx; }
+  }
+
+   class Shape extends Layer {
+    draw() { this.y++; }
+  }
+
+  exports.Layer = Layer;
+  exports.Shape = Shape;
+},
+"__vexa_module_1": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_module_1", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_module_1", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./extensions.vx";
+  const __dirname = ".";
+  const { Layer } = require("renderer");
+  const Layer$$left = ($this) => {
+  return $this.x;
+  };
+  const Layer$$left$set = ($this, newValue) => {
+  $this.x = newValue;
+  };
+  function Layer$$offset$$number($this, delta) {
+  $this.move(delta);
+  }
+  exports.Layer$$left = Layer$$left;
+  exports.Layer$$left$set = Layer$$left$set;
+  exports.Layer$$offset$$number = Layer$$offset$$number;
+},
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "./main.vx";
+  const __dirname = ".";
+  const { Shape } = require("renderer");
+  const { Layer$$left, Layer$$left$set, Layer$$offset$$number } = require("./extensions.vx");
+  const origin = (($$chain_0) => { Layer$$offset$$number($$chain_0, 2); return $$chain_0; })(new Shape());
+  const badge = (($$receiver_block) => { ((__vexa_receiver_apply_1) => {
+  const it = __vexa_receiver_apply_1;
+  __vexa_receiver_apply_1.draw();
+  Layer$$left$set(__vexa_receiver_apply_1, origin.x);
+  return Layer$$offset$$number(__vexa_receiver_apply_1, 3);
+  })($$receiver_block); return $$receiver_block; })(new Shape());
+  console.log(badge.x, badge.y);
+  exports.origin = origin;
+  exports.badge = badge;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaMissingExternal(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaMissingExternal(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_origin = __vexaEntry["origin"];
+const __vexa_export_badge = __vexaEntry["badge"];
+export { __vexa_export_origin as origin, __vexa_export_badge as badge };

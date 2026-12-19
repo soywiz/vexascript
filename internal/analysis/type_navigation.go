@@ -20,7 +20,7 @@ func (r *Result) TypeDeclaration(name string, offset int) (string, syntax.Node) 
 			}
 		}
 		if class := current.classDeclarations[name]; class != nil {
-			return current.declarationPath(class), class
+			return current.declarationPath(class.Declaration), class.Declaration
 		}
 		if alias, exists := current.aliases[name]; exists && alias.definition != nil {
 			return alias.scope.declarationPath(alias.definition), alias.definition

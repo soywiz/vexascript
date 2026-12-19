@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:4:6 - error MYL2008: Argument 1 of type 'Layer<number>' is not assignable to parameter 'layer' of type 'Layer'
+4 draw(Layer<number>(42))
+       ~~~~~
+@WORK@/invalid.vx:4:6 - error MYL2000: Nested type mismatch: expression 'Layer ... )' is 'Layer<number>' but expected 'Layer'
+4 draw(Layer<number>(42))
+       ~~~~~
+@WORK@/invalid.vx:6:19 - error MYL2000: Type assertion from 'number?' to 'T?' may be unsafe because neither type is assignable to the other
+6   return value as T | undefined
+                    ~
+@WORK@/invalid.vx:9:28 - error MYL2000: Type assertion from '(score: string) => void' to '(score: number) => void' may be unsafe because neither type is assignable to the other
+9   const fail = listener as (score: number) => void
+                             ~
+Compilation failed for @WORK@/invalid.vx

@@ -764,6 +764,43 @@
   {"name": "project-imports-error", "args": ["bundle", "project-imports/src/invalid.vx", "--platform", "node", "--out", "project.mjs"], "setup": ["project-imports"], "exitCode": 1},
   {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},
   {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]},
+  {"name": "game-score", "args": ["run", "game-score.vx"]},
+  {"name": "game-styles", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-styles/bundle.expected", "setup": [{"source": "game-styles/main.vx", "destination": "main.vx"}, {"source": "game-styles/hud.css", "destination": "hud.css"}], "files": {"game.mjs": "game-styles/bundle.output.expected"}, "execute": {"file": "game.mjs", "expected": "game-styles/run.expected"}},
+  {"name": "game-dom", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-dom/bundle.expected", "files": {"game.mjs": "game-dom/bundle.output.expected"}, "setup": [
+    {"source": "game-dom/main.vx", "destination": "main.vx"},
+    {"source": "game-dom/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "game-dom-unchecked", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs", "--transpile-only"], "expected": "game-dom/bundle.expected", "files": {"game.mjs": "game-dom/bundle.output.expected"}, "setup": [
+    {"source": "game-dom/main.vx", "destination": "main.vx"},
+    {"source": "game-dom/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "game-actors", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-actors/bundle.expected", "stderrExpected": "game-actors/warnings.expected", "files": {"game.mjs": "game-actors/bundle.output.expected"}, "execute": {"file": "game.mjs", "expected": "game-actors/run.expected"}, "setup": [
+    {"source": "game-actors/core.vx", "destination": "core.vx"},
+    {"source": "game-actors/enemy.vx", "destination": "enemy.vx"},
+    {"source": "game-actors/main.vx", "destination": "main.vx"},
+    {"source": "game-actors/patrol.vx", "destination": "patrol.vx"},
+    {"source": "game-actors/scene.vx", "destination": "scene.vx"}
+  ]},
+  {"name": "game-types-invalid", "args": ["bundle", "invalid.vx", "--platform", "browser", "--out", "game.mjs"], "exitCode": 1, "expected": "game-types/invalid.expected", "setup": [{"source": "game-types/invalid.vx", "destination": "invalid.vx"}]},
+  {"name": "game-types", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-types/bundle.expected", "files": {"game.mjs": "game-types/bundle.output.expected"}, "execute": {"file": "game.mjs", "expected": "game-types/run.expected"}, "setup": [
+    {"source": "game-types/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "game-renderer", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-renderer/bundle.expected", "files": {"game.mjs": "game-renderer/bundle.output.expected"}, "execute": {"file": "game.mjs", "expected": "game-renderer/run.expected"}, "setup": [
+    {"source": "game-renderer/extensions.vx", "destination": "extensions.vx"},
+    {"source": "game-renderer/main.vx", "destination": "main.vx"},
+    {"source": "game-renderer/packages/@types/renderer/index.d.ts", "destination": "node_modules/@types/renderer/index.d.ts"},
+    {"source": "game-renderer/packages/@types/renderer/package.json", "destination": "node_modules/@types/renderer/package.json"},
+    {"source": "game-renderer/packages/renderer/index.js.input", "destination": "node_modules/renderer/index.js"},
+    {"source": "game-renderer/packages/renderer/package.json", "destination": "node_modules/renderer/package.json"}
+  ]},
+  {"name": "game-renderer-unchecked", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs", "--transpile-only"], "expected": "game-renderer/bundle.expected", "files": {"game.mjs": "game-renderer/bundle.output.expected"}, "execute": {"file": "game.mjs", "expected": "game-renderer/run.expected"}, "setup": [
+    {"source": "game-renderer/extensions.vx", "destination": "extensions.vx"},
+    {"source": "game-renderer/main.vx", "destination": "main.vx"},
+    {"source": "game-renderer/packages/@types/renderer/index.d.ts", "destination": "node_modules/@types/renderer/index.d.ts"},
+    {"source": "game-renderer/packages/@types/renderer/package.json", "destination": "node_modules/@types/renderer/package.json"},
+    {"source": "game-renderer/packages/renderer/index.js.input", "destination": "node_modules/renderer/index.js"},
+    {"source": "game-renderer/packages/renderer/package.json", "destination": "node_modules/renderer/package.json"}
+  ]},
   {"name": "install-npm-dependencies", "args": ["run", "project/src/main.vx"], "prependPath": "bin", "setup": [
     {"source": "dependency-install/project", "destination": "project"},
     {"source": "dependency-install/already-present", "destination": "project/node_modules/already-present"},

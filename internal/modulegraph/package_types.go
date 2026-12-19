@@ -114,6 +114,17 @@ func (sources *declarationSources) exportNames(path string, names, visited map[s
 	}
 }
 
+func packageDeclarationEntry(importer, specifier string) string {
+	if path := findPackageEntry(importer, specifier, resolvePackageDeclaration); path != "" || strings.HasPrefix(specifier, "@types/") {
+		return path
+	}
+	// DefinitelyTyped publishes @scope/name as @types/scope__name.
+	if scoped, ok := strings.CutPrefix(specifier, "@"); ok {
+		specifier = strings.Replace(scoped, "/", "__", 1)
+	}
+	return findPackageEntry(importer, "@types/"+specifier, resolvePackageDeclaration)
+}
+
 func resolvePackageDeclaration(root, subpath string) string {
 	pkg := readPackageManifest(root)
 	entry := pkg.Types

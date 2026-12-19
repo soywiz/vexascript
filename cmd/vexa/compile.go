@@ -357,9 +357,10 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 		return file.program, nil
 	})
 	parser.workers.Wait()
+	var diagnosticOrder []*modulegraph.Module
 	if err == nil {
 		start := time.Now()
-		graph.Analyze(modulegraph.AnalysisOptions{
+		diagnosticOrder = graph.Analyze(modulegraph.AnalysisOptions{
 			CheckTypes:    check && externalCheck == nil,
 			TranspileOnly: !check,
 		})
@@ -381,7 +382,7 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	}
 	var warnings []analysis.Issue
 	hasErrors := false
-	for _, module := range graph.CompiledModules() {
+	for _, module := range diagnosticOrder {
 		if file := sources[module.Path]; check && file != nil {
 			file.analysis = module.Analysis
 			hasErrors = file.printErrors(stderr) || hasErrors

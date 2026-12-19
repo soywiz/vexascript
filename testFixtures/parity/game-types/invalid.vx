@@ -1,0 +1,10 @@
+class Actor(val score: string)
+class Layer<T = string>(val item: T)
+func draw(layer: Layer): void {}
+draw(Layer<number>(42))
+func select<T extends Actor>(value: number | undefined): T | undefined {
+  return value as T | undefined
+}
+func register(listener: (score: string) => void): void {
+  const fail = listener as (score: number) => void
+}

@@ -376,7 +376,8 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 		return true
 	}
-	if ambientInterfaceAssignable(from, source, to, target) {
+	if ambientInterfaceAssignable(from, source, to, target) || r.domLibrary && domTypeNames()[from] && domTypeNames()[to] &&
+		r.interfaceExtendsReceiver(from, to) {
 		return true
 	}
 	if right, known := objectShape(to, target); known {

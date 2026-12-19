@@ -139,6 +139,10 @@ TypeScript-style `as const` assertions retain primitive literals and turn
 nested array literals into readonly tuples, so indexed type queries can select
 an exact positional literal union.
 
+For `as T`, VexaScript checks whether the declared constraint on `T` rules
+out the conversion. This check also applies to optional types such as
+`T | undefined`. Assertions introduce no runtime conversion.
+
 These are compatibility rules, not VexaScript-only syntax.
 
 CLI serving checks the complete project semantically by default. The explicit

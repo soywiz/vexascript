@@ -1,0 +1,10 @@
+import { Shape } from "renderer"
+import { left, offset } from "./extensions.vx"
+
+const origin = Shape()..offset(2)
+const badge = Shape(). {
+  draw()
+  left = origin.x
+  offset(3)
+}
+console.log(badge.x, badge.y)

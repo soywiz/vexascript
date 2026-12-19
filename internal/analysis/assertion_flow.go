@@ -166,3 +166,35 @@ func (r *Result) assertionSignature(callee syntax.Node, scope *scope) (genericSi
 	}
 	return r.callSignature(callee, scope)
 }
+
+func assertionLabel(member typeMember, fallback string) string {
+	if _, callable := callableValueSignature(member); callable {
+		return callableAssignmentLabel(member)
+	}
+	return optionalTypeLabel(fallback)
+}
+
+func (member typeMember) assertionBound() typeMember {
+	parts := splitTypeList(member.name, '|')
+	for index, name := range parts {
+		if parameter, owner := member.scope.lexicalTypeParameter(name); parameter != nil && parameter.Constraint != nil {
+			parts[index] = owner.resolveType(parameter.Constraint.Name)
+		}
+	}
+	member.name = strings.Join(parts, " | ")
+	return member
+}
+
+func (r *Result) assertionTypesOverlap(expression syntax.Node, from, to typeMember) bool {
+	from, to = from.assertionBound(), to.assertionBound()
+	if r.expressionAssignableIn(expression, from.name, to.name, from.scope, to.scope) ||
+		r.expressionAssignableIn(nil, to.name, from.name, to.scope, from.scope) {
+		return true
+	}
+	compatible, checked := r.callableAssignments(from, to)
+	if !checked || compatible {
+		return compatible
+	}
+	compatible, _ = r.callableAssignments(to, from)
+	return compatible
+}

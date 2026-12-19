@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -52,6 +53,10 @@ func mangleParameters(parameters []*Parameter) string {
 		return "void"
 	}
 	return strings.Join(names, "$$")
+}
+
+func ReceiverName(label string, index int) string {
+	return fmt.Sprintf("__vexa_receiver_%s_%d", mangle(label), index)
 }
 
 func (f *Function) OverloadName(name string) string {

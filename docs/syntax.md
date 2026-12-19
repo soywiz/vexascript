@@ -1722,6 +1722,8 @@ A callback annotation such as `() => string | null | undefined` permits `null` a
 
 VexaScript supports TypeScript-style `value as TypeName` assertions in expressions. Assertions are erased during JavaScript emission and the semantic checker treats the expression as the asserted target type. The checker reports an unsafe assertion when neither the source type nor target type is assignable to the other.
 
+When checking an assertion involving a constrained type parameter, the checker considers its bound. For `T extends Actor` where `Actor` has a required `score` field, an `Actor | undefined` value can be asserted to `T | undefined`. Asserting a `number | undefined` value to the same target reports an unsafe assertion. Sharing the optional branch alone does not establish assignability.
+
 ```vexa
 let value: unknown = readValue()
 let name: string = value as string

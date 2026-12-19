@@ -41,7 +41,7 @@ func exportTarget(value any) string {
 	return ""
 }
 
-var moduleExtensions = []string{".vx", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".txt"}
+var moduleExtensions = []string{".vx", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".txt", ".css"}
 
 func moduleFile(path string) string {
 	for _, extension := range moduleExtensions {

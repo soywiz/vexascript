@@ -1,4 +1,4 @@
-import { describe, expect, format, it, readFile, readdir } from "../compiler/test/expect";
+import { assert, describe, expect, format, it, mkdtemp, readFile, readdir, rm, tmpdir } from "../compiler/test/expect";
 import { runCli, runFile } from "../cli/cli";
 import {
     createBundledModuleArtifacts,
@@ -79,6 +79,29 @@ describe("samples test", async () => {
             expect(result.errors).toEqual([])
             expect(result.diagnostics).toEqual([])
             expect(result.code.length).toBeGreaterThan(0)
+
+            if (!["question-kingdom", "pixi", "threejs"].includes(file)) return
+            const unchecked = await createBundledModuleArtifacts(entrypoint, "optimized", project, {}, { typeCheck: false })
+            expect(unchecked.errors).toEqual([])
+            assert.ok(unchecked.code === result.code, `${file} changed JavaScript with --transpile-only`)
+
+            if (!go) return
+            const dir = await mkdtemp(resolve(tmpdir(), "vexa-browser-"))
+            try {
+                for (const typeCheck of [true, false]) {
+                    const mode = typeCheck ? "checked" : "transpile-only"
+                    const output = resolve(dir, mode + ".mjs")
+                    const args = ["bundle", entrypoint, "--platform", "browser", "--out", output]
+                    if (!typeCheck) args.push("--transpile-only")
+                    const native = await runCommandCapture(resolve(go), args)
+                    expect(native.code, native.stderr).toBe(0)
+                    const warnings = typeCheck ? result.warnings : unchecked.warnings
+                    expect(native.stderr).toBe(warnings.map(warning => `warning: ${warning}\n`).join(""))
+                    assert.ok(await readFile(output, "utf8") === result.code, `${file} differs in Go (${mode})`)
+                }
+            } finally {
+                await rm(dir, { recursive: true, force: true })
+            }
         })
     }
 })
