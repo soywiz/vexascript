@@ -849,9 +849,32 @@ interface Source<out T> { value: T }
 function identity<const T extends string = string>(input: T): T { return input }
 ```
 
+Named and anonymous function expressions, object methods and tagged templates also accept type arguments or parameters in their TypeScript positions. Generic arrow lookahead ignores delimiters inside quoted strings and comments. A generic callback can use its contextual input type to infer its result. A constraint such as `K extends keyof T` uses the keys of the inferred `T`.
+
+```ts
+const identity = function<T>(x: T): T { return x }
+const read = <T, K extends keyof T>(item: T, key: K) => item[key]
+const scores: number[] = [1, 2].map(<T,>(x: T) => x)
+function pick<T>(parts: TemplateStringsArray, value: T): T { return value }
+const score = pick<number>`score=${read({ score: 42 }, "score")}`
+```
+
+A leading `this: Type` parameter describes the receiver inside a function. It contributes no argument to a call and no parameter to emitted JavaScript. For example, `function move(this: Ship, by: number)` has runtime length one. An arrow inherits its enclosing receiver.
+
 VexaScript keywords such as `val`, `fn`, `match`, `annotation` and `defer` are contextual. For example, `fn(42)` and `defer(1)` are ordinary calls. A `match` expression needs a brace body. A deferred expression such as `defer file.close()` still runs at scope exit. Class members and interface members may also use these names, including `val: number`, `fn(x: number): number` and `sync()`.
 
-Ambient `declare namespace`, `declare module` and `declare global` blocks describe types and disappear from the JavaScript output. Interfaces allow `get` and `set` signatures for properties. An object literal method can access its receiver through `this`.
+Ambient `declare namespace`, `declare module` and `declare global` blocks describe types and disappear from the JavaScript output. Interfaces allow `get` and `set` signatures for properties. Object literal methods and accessors can use `this` to access the receiver, including fields declared later. A getter takes zero value parameters and a setter takes one. Accessors support identifier, quoted and computed keys. A property read uses the getter's result type in either declaration order. Methods named `get()` or `set()` remain ordinary methods.
+
+```ts
+const player = {
+  points: 2,
+  get score(): number { return this.points * 10 },
+  set score(value: number) { this.points = value / 10 },
+  read<T>(value: T): T { return value }
+}
+player.score += 20
+console.log(player.points) // 4
+```
 
 Examples:
 

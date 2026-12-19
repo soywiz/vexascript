@@ -143,13 +143,25 @@ func (context callableContext) bindParameters(r *Result, local *scope, parameter
 	}
 }
 
+func (r *Result) checkAccessorArity(kind, name string, key syntax.Node, parameters []*syntax.Parameter) {
+	arity := len(syntax.ValueParameters(parameters))
+	if kind == "get" && arity != 0 {
+		r.addIssue(key, "MYL2000", "Getter '%s' cannot declare parameters", name)
+	}
+	if kind == "set" && arity != 1 {
+		r.addIssue(key, "MYL2000", "Setter '%s' must declare exactly one parameter", name)
+	}
+}
+
 func (r *Result) functionValueBody(node *syntax.FunctionValue, origin *scope, context callableContext) {
 	local := r.parameterScope(node.Parameters, origin, false, node.TypeParameters, node.ReturnType)
-	context.bindParameters(r, local, node.Parameters)
+	context.bindParameters(r, local, syntax.ValueParameters(node.Parameters))
 	if node.Name != nil {
 		r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))
 	}
-	local.names["this"] = &Binding{Type: "any"}
+	if local.names["this"] == nil {
+		local.names["this"] = &Binding{Type: "any"}
+	}
 	local.synchronous = node.Sync
 	local.control.async = node.Async || node.Sync
 	local.control.generator = node.Generator

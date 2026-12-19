@@ -98,6 +98,11 @@ tween(view::x[0, 100], time: 1.seconds) // if Property<number>.operator[] is def
 
 ## Functions
 
+- Use `function<T>(x: T): T { return x }`, `{ read<T>(v: T) { return v } }` or `<T,>(v: T) => v`. Generic callbacks use contextual inputs. Use `K extends keyof T` for keys of an inferred object.
+- A leading `this: Type` is a type-only receiver. Omit it from positional arguments. Object methods and accessors have a receiver. Arrows inherit theirs.
+- Use `get score() { return this.n }` and `set score(n: number) { this.n = n }`. Computed keys work, e.g. `get [key]()`. Use `get()` for an ordinary method.
+- In `` pick<number>`price=${n}` ``, the type argument is erased. Only braced substitutions contribute tag arguments.
+
 ```vexa
 func add(a: number, b: number): number { return a + b }  // canonical by default
 fn double(x: number): number => x * 2                    // supported alias

@@ -715,6 +715,9 @@ function readTemplateAsConcatenation(
 
   advanceCode(reader);
   let literalStart = snapshot(reader);
+  // Only braced interpolations split raw segments passed to a tag. The parser
+  // can discover the tag after a type argument list, once scanning is done.
+  let rawStart = reader.offset;
   let literalValue = "";
   let segmentStart = reader.offset;
   let hadInterpolation = false;
@@ -731,7 +734,7 @@ function readTemplateAsConcatenation(
       } else {
         pushLiteralString("", start, snapshot(reader));
       }
-      parts.push(reader.str.slice(literalStart.offset, charStart.offset));
+      parts.push(reader.str.slice(rawStart, charStart.offset));
       fragments[0]!.template = { parts, argumentOffsets, endOffset: reader.offset };
       return fragments;
     }
@@ -793,7 +796,6 @@ function readTemplateAsConcatenation(
       literalValue += reader.str.slice(segmentStart, reader.offset - 1);
       hadInterpolation = true;
       const interpolationStart = charStart;
-      parts.push(reader.str.slice(literalStart.offset, interpolationStart.offset));
       if (literalValue.length > 0 || fragments.length === 0) {
         pushPlusIfNeeded(interpolationStart);
         pushLiteralString(literalValue, literalStart, interpolationStart);
@@ -801,7 +803,6 @@ function readTemplateAsConcatenation(
       literalValue = "";
 
       if (isShorthandInterpolation) {
-        argumentOffsets.push(interpolationStart.offset);
         const identifierStart = snapshot(reader);
         const identifier = readIdentifier(reader);
         pushPlusIfNeeded(interpolationStart);
@@ -817,6 +818,7 @@ function readTemplateAsConcatenation(
         continue;
       }
 
+      parts.push(reader.str.slice(rawStart, interpolationStart.offset));
       const interpolationOpen = snapshot(reader);
       argumentOffsets.push(interpolationOpen.offset);
       advanceCode(reader);
@@ -962,6 +964,7 @@ function readTemplateAsConcatenation(
       }
 
       pushSymbol(")", snapshot(reader));
+      rawStart = reader.offset;
       literalStart = snapshot(reader);
       segmentStart = reader.offset;
       continue;
@@ -1159,15 +1162,37 @@ export type TokenizeLanguage = "vexa" | "typescript";
 function startsGenericArrow(reader: StrReader): boolean {
   const text = reader.str;
   let index = reader.offset;
+  const skipTrivia = (): void => {
+    while (index < text.length) {
+      if (isWhitespaceCode(text.charCodeAt(index))) {
+        index++;
+      } else if (text.startsWith("//", index)) {
+        while (index < text.length && text[index] !== "\n") index++;
+      } else if (text.startsWith("/*", index)) {
+        const end = text.indexOf("*/", index + 2);
+        index = end < 0 ? text.length : end + 2;
+      } else {
+        break;
+      }
+    }
+  };
   const skipGroup = (open: string, close: string): boolean => {
     if (text[index] !== open) return false;
     let depth = 1;
-    while (++index < text.length) {
-      const ch = text[index];
-      if (ch === open) depth++;
-      if (ch === close && !(close === ">" && text[index - 1] === "=") && --depth === 0) {
-        index++;
-        while (isWhitespaceCode(text.charCodeAt(index))) index++;
+    index++;
+    while (index < text.length) {
+      skipTrivia();
+      const ch = text[index++];
+      if (ch === "'" || ch === '"' || ch === "`") {
+        while (index < text.length) {
+          const value = text[index++];
+          if (value === ch) break;
+          if (value === "\\") index++;
+        }
+      } else if (ch === open) {
+        depth++;
+      } else if (ch === close && !(close === ">" && text[index - 2] === "=") && --depth === 0) {
+        skipTrivia();
         return true;
       }
     }

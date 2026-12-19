@@ -1,0 +1,4 @@
+const choose = <T extends ">" | "<">(value: T): T => value
+const suffix = <T,> /* helper */ (value: T, end = ")") => String(value) + end
+const id = <T,>(value: T /* ) */) => value
+console.log(choose(">"), suffix(id(42)))

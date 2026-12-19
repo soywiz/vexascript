@@ -704,7 +704,7 @@ function lowerControlExpression(
           if (property instanceof ObjectProperty) {
             const key = values[valueIndex++]!;
             const value = values[valueIndex++]!;
-            return copyNodeBounds(new ObjectProperty(key, value, property.computed, property.shorthand, property.method), property);
+            return copyNodeBounds(new ObjectProperty(key, value, property.computed, property.shorthand, property.method, property.accessorKind), property);
           }
           return copyNodeBounds(new ObjectSpreadProperty(values[valueIndex++]!), property);
         });

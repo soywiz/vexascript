@@ -1,0 +1,4 @@
+function apply<T>(fn: (value: T) => T, arg: T) { return fn(arg) }
+const values: number[] = [1, 2, 3].map(<T,>(x: T) => x)
+const result: number = apply(<T,>(x: T) => x, 42)
+console.log(values.join(","), result)

@@ -48,6 +48,7 @@
   {"slug":"distinguishes-regular-expressions-starting-with-equals-from-division-assignment","title":"distinguishes regular expressions starting with equals from division assignment"},
   {"slug":"keeps-assignment-like-operator-text-inside-regular-expression-bodies","title":"keeps assignment-like operator text inside regular expression bodies"},
   {"slug":"tokenizes-a-self-closing-element-with-attributes","title":"tokenizes a self-closing element with attributes","options":{"jsx":true}},
+  {"slug":"jsx-comment-text","title":"keeps comment-like JSX text literal during generic lookahead","options":{"jsx":true}},
   {"slug":"jsx-parenthesized-text","title":"keeps parenthesized JSX text separate from generic arrows","options":{"jsx":true}},
   {"slug":"tokenizes-element-text-content-as-jsxtext-including-hazardous-characters","title":"tokenizes element text content as jsxText, including hazardous characters","options":{"jsx":true}},
   {"slug":"tokenizes-nested-elements-and-expression-containers","title":"tokenizes nested elements and expression containers","options":{"jsx":true}},

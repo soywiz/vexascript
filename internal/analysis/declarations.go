@@ -53,10 +53,7 @@ func duplicateFunctionKey(function *syntax.Function) string {
 	var key strings.Builder
 	key.WriteString(function.Name.Name)
 	key.WriteString("(")
-	for _, parameter := range function.Parameters {
-		if name, ok := parameter.Name.(*syntax.Identifier); ok && name.Name == "this" {
-			continue
-		}
+	for _, parameter := range syntax.ValueParameters(function.Parameters) {
 		if parameter.Rest {
 			key.WriteString("...")
 		}

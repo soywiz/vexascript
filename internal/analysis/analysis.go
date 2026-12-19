@@ -553,13 +553,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 	case *syntax.Function:
 		if node.Operator != "" && !r.skipTypeChecks {
-			arity := len(node.Parameters)
-			for _, parameter := range node.Parameters {
-				if name, ok := parameter.Name.(*syntax.Identifier); ok && name.Name == "this" {
-					arity--
-				}
-			}
-			r.checkOperatorArity(node.Name, node.Operator, arity)
+			r.checkOperatorArity(node.Name, node.Operator, len(syntax.ValueParameters(node.Parameters)))
 		}
 		if node.ReceiverType != nil {
 			s = r.extensionScope(node.ReceiverType.Name, s)
@@ -783,7 +777,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 	if !r.skipTypeChecks {
 		r.reportUnknownTypes(result, local)
 		for _, parameter := range parameters {
-			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == "this" {
+			if parameter.ThisParameter {
 				continue
 			}
 			if _, object := parameter.Name.(*syntax.ObjectBinding); object {
@@ -806,7 +800,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 	}
 	for _, parameter := range parameters {
 		if !r.skipTypeChecks && requireAnnotation && !r.program.TypeScript && parameter.TypeAnnotation == nil && parameter.DefaultValue == nil {
-			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name != "this" {
+			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && !parameter.ThisParameter {
 				r.addIssue(identifier, "MYL2023", "Parameter '%s' must declare an explicit type annotation", identifier.Name)
 			}
 		}
@@ -1415,6 +1409,16 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			r.typeMembers[node] = shape
 		}
 	case *syntax.ObjectEntry:
+		if node.Accessor != "" {
+			name := objectPropertyName(node.Key)
+			if node.Computed {
+				name = computedObjectKey(node.Key, s)
+				if name == "" {
+					name = "[computed]"
+				}
+			}
+			r.checkAccessorArity(node.Accessor, propertyKey(name), node.Key, node.Value.(*syntax.FunctionValue).Parameters)
+		}
 		if r.objectValueTypes != nil && expected.scope != nil {
 			r.objectValueTypes[node] = expected
 		}

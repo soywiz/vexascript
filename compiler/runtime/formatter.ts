@@ -2533,7 +2533,6 @@ class AstFormatter {
   }
 
   private emitFunctionParam(p: FunctionParameter): void {
-    if (p.thisParameter) { this.write("this"); return; }
     if (p.accessModifier) { this.write(p.accessModifier); this.sp(); }
     if (p.isReadonly) { this.write("readonly"); this.sp(); }
     if (p.rest) this.write("...");
@@ -3092,6 +3091,10 @@ class AstFormatter {
     this.write("function");
     if (expr.generator) this.write("*");
     if (expr.name) { this.sp(); this.write(expr.name.name); }
+    this.emitFunctionTail(expr);
+  }
+
+  private emitFunctionTail(expr: FunctionExpression): void {
     if (expr.typeParameters?.length) this.emitTypeParams(expr.typeParameters);
     this.write("("); this.emitFunctionParams(expr.parameters); this.write(")");
     if (expr.returnType) { this.write(":"); this.sp(); this.emitTypeAnno(expr.returnType as Node); }
@@ -3130,30 +3133,39 @@ class AstFormatter {
   private emitObjectLiteral(expr: ObjectLiteral): void {
     this.write("{");
     if (expr.properties.length > 0) {
-      this.write(" ");
+      const multiline = expr.properties.some(p => p.kind === NodeKind.ObjectProperty && (p as ObjectProperty).method);
+      if (multiline) this.indentLvl++;
       expr.properties.forEach((p, i) => {
-        if (i > 0) { this.write(","); this.sp(); }
+        if (i > 0) this.write(",");
+        if (multiline) { this.nl(); this.applyIndent(); } else this.sp();
         if ((p as Node) instanceof ObjectSpreadProperty) {
           this.write("..."); this.emitExpr((p as ObjectSpreadProperty).argument);
         } else {
           const op = p as ObjectProperty;
+          const method = op.method ? op.value as FunctionExpression : undefined;
+          const modifier = op.accessorKind ?? (method?.async ? "async" : method?.sync ? "sync" : undefined);
+          if (modifier) { this.write(modifier); this.sp(); }
           if (op.computed) {
             this.write("["); this.emitExpr(op.key); this.write("]");
           } else {
             this.emitExpr(op.key);
           }
-          if (!op.shorthand && !op.method) {
+          if (method) {
+            this.emitFunctionTail(method);
+          } else if (!op.shorthand) {
             this.write(":"); this.sp(); this.emitExpr(op.value);
-          } else if (op.method) {
-            this.write("("); this.write(")");
-            this.sp(); this.emitBlock(op.value as unknown as BlockStatement);
           }
         }
       });
-      this.write(" }");
-    } else {
-      this.write("}");
+      if (multiline) {
+        this.indentLvl--;
+        this.nl();
+        this.applyIndent();
+      } else {
+        this.sp();
+      }
     }
+    this.write("}");
   }
 }
 

@@ -1,0 +1,11 @@
+const o = {
+  get invalid(x: number) { return x },
+  set broken() {}
+}
+const read = <T, K extends keyof T>(item: T, key: K) => item[key]
+const score = read({score: 24}, "xs")
+const values: string[] = [1,2].map(<T,>(v:T) => v)
+const box = { n: 1, get value(): number { return this.n } }
+const invalid: string = box.value
+function apply<T, R>(fn:(arg:T)=>R, arg:T):R { return fn(arg) }
+const label: string = apply(<A,>(x:A):A => x, 12)

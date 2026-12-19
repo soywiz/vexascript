@@ -6,20 +6,41 @@ import "slices"
 // parameter list and arrow signature before entering JSX mode.
 func (l *lexer) startsGenericArrow() bool {
 	probe := l.reader
+	skipTrivia := func() {
+		for {
+			probe.readWhile(whitespace)
+			if _, ok := probe.comment(false, true); !ok {
+				return
+			}
+		}
+	}
 	skipGroup := func(open, close int) bool {
 		if probe.read() != open {
 			return false
 		}
 		depth := 1
 		for probe.peek() != eof {
+			skipTrivia()
 			ch := probe.read()
+			if ch == '\'' || ch == '"' || ch == '`' {
+				for probe.peek() != eof {
+					value := probe.read()
+					if value == ch {
+						break
+					}
+					if value == '\\' {
+						probe.read()
+					}
+				}
+				continue
+			}
 			if ch == open {
 				depth++
 			}
 			if ch == close && !(close == '>' && probe.at(probe.pos.Offset-2) == '=') {
 				depth--
 				if depth == 0 {
-					probe.readWhile(whitespace)
+					skipTrivia()
 					return true
 				}
 			}

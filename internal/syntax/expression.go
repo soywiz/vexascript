@@ -160,14 +160,16 @@ type Conditional struct {
 
 func (p *parser) postfix(left Node, start lexer.Position) Node {
 	for !p.startsMatchArm() {
-		if template := p.peek().Template; template != nil {
-			left = p.taggedTemplate(left, start, template)
-			continue
-		}
 		optional := p.take("?.")
 		var typeArguments []*Identifier
 		if p.is("<") {
 			typeArguments = p.typeArgumentsFollowedBy("(")
+		}
+		if template := p.peek().Template; !optional && template != nil {
+			call := p.taggedTemplate(left, start, template)
+			call.TypeArguments = typeArguments
+			left = call
+			continue
 		}
 		switch {
 		case p.take("("):
@@ -265,7 +267,7 @@ func (p *parser) typeArgumentsFollowedBy(next string) (arguments []*Identifier) 
 		}
 	}()
 	arguments = probe.typeIdentifiers()
-	if !probe.is(next) {
+	if !probe.is(next) && !(next == "(" && probe.peek().Template != nil) {
 		return nil
 	}
 	p.index, p.typeClosePrefix = probe.index, probe.typeClosePrefix

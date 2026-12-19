@@ -129,6 +129,18 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			if node.Unchecked {
 				markUnchecked(node.Name)
 			}
+		case *syntax.Object:
+			for _, property := range node.Properties {
+				if field, ok := property.(*syntax.ObjectEntry); ok && field.Method {
+					for _, item := range node.Properties {
+						starts[item.Location().Start.Offset] = lineBreak
+					}
+					break
+				}
+			}
+		case *syntax.FunctionValue:
+			markBody(node.Body, starts)
+			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
 		case *syntax.Function:
 			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
 		case *syntax.TypeAlias:

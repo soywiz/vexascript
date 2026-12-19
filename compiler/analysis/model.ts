@@ -8,6 +8,9 @@ export type AnalysisSymbolKind = "variable" | "parameter" | "function" | "class"
 export type AnalysisValueType = string;
 
 export class AnalysisSymbol {
+  /** Stable property name for a const string or number, even when its displayed type widens. */
+  constantKey?: string;
+
   constructor(
     public name: string,
     public kind: AnalysisSymbolKind,

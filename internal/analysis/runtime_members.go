@@ -203,7 +203,7 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 			if declaration.ReturnType == nil {
 				return true
 			}
-			signature := invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, nil)
+			signature := invocationSignature(declaration.Name.Name, declaredSignatureOf(declaration), nil, nil)
 			if class {
 				for index, label := range signature.Parameters {
 					parameter, annotation, _ := strings.Cut(label, ": ")

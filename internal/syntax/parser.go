@@ -596,7 +596,20 @@ func (p *parser) parameters() []*Parameter {
 		if p.take("=") {
 			defaultValue = p.expression(1)
 		}
-		parameters = append(parameters, &Parameter{p.location(FunctionParameter, parameterStart), declaredType, defaultValue, parameterName, modifiers.access, modifiers.readonly, rest, optional})
+		name, identifier := parameterName.(*Identifier)
+		receiver := identifier && name.Name == "this"
+		if receiver {
+			if modifiers.access != "" || modifiers.readonly {
+				p.fail("A this parameter cannot be a parameter property")
+			}
+			if len(parameters) != 0 || rest || optional || defaultValue != nil {
+				p.fail("A this parameter must be the first non-rest parameter without optional/default syntax")
+			}
+		}
+		parameters = append(parameters, &Parameter{
+			Base: p.location(FunctionParameter, parameterStart), TypeAnnotation: declaredType, DefaultValue: defaultValue,
+			Name: parameterName, AccessModifier: modifiers.access, Readonly: modifiers.readonly, Rest: rest, Optional: optional, ThisParameter: receiver,
+		})
 		if !p.take(",") {
 			p.expect(")")
 			break

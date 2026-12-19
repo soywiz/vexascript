@@ -58,8 +58,8 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			if member.scope == nil {
 				member = typeMember{name: binding.Type, scope: binding.declaredIn}
 			}
-			if arrow, known := r.genericArrowSignature(binding); known {
-				signature, origin = arrow, binding.declaredIn
+			if initializer, known := r.genericInitializerSignature(binding); known {
+				signature, origin = initializer, binding.declaredIn
 			} else if inferred, known := callableValueSignature(member); known {
 				signature, origin = inferred, member.scope
 			}

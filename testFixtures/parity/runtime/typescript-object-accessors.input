@@ -1,0 +1,12 @@
+const player = {
+  get score(): number { return this.points * 10 },
+  points: 2,
+  set score(value: number) { this.points = value / 10 },
+  get() { return this.points },
+  set: function(n: number) { this.points = n }
+}
+const initial: number = player.score
+player.score += 20
+console.log(initial, player.get(), player.score)
+player.set(7)
+console.log(player.score)

@@ -1,0 +1,9 @@
+const a = {
+  x: 1,
+  get n(): number {
+    return this.x
+  },
+  set n(v: number) {
+    this.x = v
+  }
+}

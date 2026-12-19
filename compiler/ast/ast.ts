@@ -582,7 +582,7 @@ export class ArrayComprehension extends Expr {
 export class ObjectProperty extends Node {
     declare kind: NodeKind.ObjectProperty
 
-    constructor(public key: Expr, public value: Expr, public computed?: boolean, public shorthand?: boolean, public method?: boolean) {
+    constructor(public key: Expr, public value: Expr, public computed?: boolean, public shorthand?: boolean, public method?: boolean, public accessorKind?: "get" | "set") {
         super(NodeKind.ObjectProperty)
     }
 }

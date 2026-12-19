@@ -1,0 +1,5 @@
+interface Ship { speed: number }
+function move(this: Ship, by: number): number { return this.speed + by }
+const scale = function(this: Ship, by: number): number { return this.speed * by }
+const ship = { speed: 6, move, scale }
+console.log(ship.move(2), ship.scale(3), move.call(ship, 4), move.length)
