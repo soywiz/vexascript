@@ -1,0 +1,13 @@
+@WORK@/game-readonly.vx:4:8 - error MYL2000: Cannot assign to readonly member 'hearts'
+4 player.hearts++
+         ~~~~~~
+@WORK@/game-readonly.vx:5:8 - error MYL2000: Cannot assign to readonly member 'hearts'
+5 player.hearts += 1
+         ~~~~~~
+@WORK@/game-readonly.vx:6:8 - error MYL2000: Cannot assign to readonly member 'hearts'
+6 player.hearts = 2
+         ~~~~~~
+@WORK@/game-readonly.vx:7:11 - error MYL2000: Cannot assign to readonly member 'hearts'
+7 player. { hearts-- }
+            ~~~~~~
+Compilation failed for @WORK@/game-readonly.vx

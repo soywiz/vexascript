@@ -203,6 +203,24 @@ non-nullish type. Extension methods follow the same rule: `value?.method(args)`
 guards the extension call, and `value!.method(args)` resolves it against the
 non-nullish receiver.
 
+A writable extension needs a setter. Put each accessor on its own line.
+
+```vexa
+class Hero(var health: number)
+var Hero.hearts: number {
+  get => health / 2
+  set { health = newValue * 2 }
+}
+```
+
+Resolve extensions by receiver type. Respect subclass members and the nearest
+receiver block.
+Evaluate the receiver once. Preserve prefix and postfix results. Short-circuit
+the right operand and setter for logical assignments. A nullish receiver in
+`hero?.hearts += bonus()` or `door?.open(fetchKey())` skips the call on the
+right, even when it would implicitly await. Do not use `++` or `--` on an
+optional chain.
+
 ## Classes
 
 ```vexa

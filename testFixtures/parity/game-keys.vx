@@ -1,0 +1,18 @@
+class Door(val id: number)
+fun Door.open(key: number): boolean => id == key
+let lookups = 0
+let requests = 0
+func find(present: boolean): Door | undefined {
+  lookups++
+  return present ? Door(3) : undefined
+}
+sync func fetchKey(): Promise<number> {
+  requests++
+  return 3
+}
+sync func unlock(): Promise<void> {
+  const absent = find(false)?.open(fetchKey())
+  const opened = find(true)?.open(fetchKey())
+  console.log(absent, opened, lookups, requests)
+}
+unlock()

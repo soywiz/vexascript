@@ -17,6 +17,7 @@ type emitter struct {
 	emissionError           *error
 	foreignStructs          map[string]bool
 	chainReceiver           syntax.Node
+	discarded               syntax.Node
 	chainReplacement        string
 	bundled                 bool
 	compactEnumWrapper      bool
@@ -296,6 +297,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			}
 			return wrap(delegate.write(delegate.read()+" "+operator+" 1"), 1, parent)
 		}
+		if update := e.extensionPropertyWrite(n, n.Argument); update != "" {
+			return update
+		}
 		argument := e.expression(n.Argument, 15)
 		if n.Prefix {
 			return wrap(n.Operator+argument, 14, parent)
@@ -392,7 +396,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			return e.indexCall(n.Object, n.Indices(), getter)
 		}
 		if getter := e.getters[n]; getter != "" {
-			return getter + "(" + e.expression(n.Object, 0) + ")"
+			return e.extensionCall(getter, e.expression(n.Object, 0), nil, n.Optional)
 		}
 		of := e.expression(n.Object, 15)
 		if literal, ok := n.Object.(*syntax.Literal); ok && literal.Kind == syntax.IntLiteral {
@@ -458,6 +462,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if n.ReceiverBlockShorthand {
 			receiver := e.expression(n.Callee, 0)
 			body := e.expression(n.Args[0], 0)
+			if n.Optional {
+				return "(($$receiver_block) => $$receiver_block == null ? undefined : (($$receiver_block_value) => { (" + body + ")($$receiver_block_value); return $$receiver_block_value; })($$receiver_block))(" + receiver + ")"
+			}
 			return "(($$receiver_block) => { (" + body + ")($$receiver_block); return $$receiver_block; })(" + receiver + ")"
 		}
 		if extension, ok := e.extensionCalls[n]; ok {
@@ -465,11 +472,8 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			if extension.Receiver != nil {
 				receiver = e.expression(extension.Receiver, 0)
 			}
-			arguments := receiver
-			if len(n.Args) > 0 {
-				arguments += ", " + e.arguments(n.Args)
-			}
-			return extension.Name + "(" + arguments + ")"
+			member, explicit := n.Callee.(*syntax.Member)
+			return e.extensionCall(extension.Name, receiver, n.Args, explicit && member.Optional)
 		}
 		if id, ok := n.Callee.(*syntax.Identifier); ok && id.Name == "int" && len(n.Args) == 1 {
 			if binding := e.bindings[id]; binding != nil && binding.Name == nil {
@@ -511,15 +515,26 @@ func conciseArrowBodyStartsWithObject(body syntax.Node) bool {
 	}
 }
 
-func (e emitter) binary(node *syntax.Binary, parent int) string {
-	if name, ok := node.Left.(*syntax.Identifier); ok && node.Operator == "=" {
-		if property, lambda, found := e.analysis.ImplicitProperty(name); found && property.Setter != "" {
-			return property.Setter + "(" + e.implicitReceiver(lambda) + ", " + e.expression(node.Right, syntax.Precedence("=")) + ")"
-		}
+func (e emitter) extensionCall(name, receiver string, args []syntax.Node, optional bool) string {
+	arguments := ""
+	if len(args) > 0 {
+		arguments = ", " + e.arguments(args)
 	}
-	if setter := e.analysis.PropertyWrites[node]; setter != "" {
-		member := node.Left.(*syntax.Member)
-		return setter + "(" + e.expression(member.Object, 15) + ", " + e.expression(node.Right, syntax.Precedence("=")) + ")"
+	if !optional {
+		return name + "(" + receiver + arguments + ")"
+	}
+	// Keep argument evaluation lazy and in the caller's async or generator scope.
+	return e.withAssignmentTemps(func(scope emitter) string {
+		temp := scope.nextOptionalAssignmentTemp()
+		return "(" + temp + " = " + receiver + ", " + temp + " == null ? undefined : " + name + "(" + temp + arguments + "))"
+	})
+}
+
+func (e emitter) binary(node *syntax.Binary, parent int) string {
+	if node.Kind == syntax.AssignmentExpression {
+		if write := e.extensionPropertyWrite(node, node.Left); write != "" {
+			return write
+		}
 	}
 	if setter, ok := e.analysis.IndexWrites[node]; ok {
 		member := node.Left.(*syntax.Member)
@@ -589,10 +604,17 @@ func (e emitter) indexCall(receiver syntax.Node, arguments []syntax.Node, operat
 }
 
 func (e emitter) operatorCall(node *syntax.Binary, operator analysis.OperatorCall) string {
-	left, right := e.expression(node.Left, 0), e.expression(node.Right, 0)
+	precedence := 0
+	if operator.Instance {
+		precedence = 15
+	}
+	return operatorCallText(operator, e.expression(node.Left, precedence), e.expression(node.Right, 0))
+}
+
+func operatorCallText(operator analysis.OperatorCall, left, right string) string {
 	call := operator.RuntimeName + "(" + left + ", " + right + ")"
 	if operator.Instance {
-		call = e.expression(node.Left, 15) + "." + operator.RuntimeName + "(" + right + ")"
+		call = left + "." + operator.RuntimeName + "(" + right + ")"
 	}
 	if operator.Negate {
 		return "!(" + call + ")"
@@ -698,6 +720,7 @@ func (e emitter) statement(node syntax.Node) string {
 			}
 			return "return " + e.expression(n.Expression, 0) + ";"
 		}
+		e.discarded = n.Expression
 		return e.expression(n.Expression, 0) + ";"
 	case *syntax.If:
 		text := "if (" + e.expression(n.Condition, 0) + ") " + e.statement(n.ThenBranch)

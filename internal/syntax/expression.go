@@ -191,12 +191,12 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			left = &PropertyReference{p.location(PropertyReferenceExpression, start), left, property}
 		case optional || p.take(".") || p.is("!."):
 			nonNull := p.take("!.")
-			if !optional && p.is("{") {
+			if p.is("{") {
 				if nonNull {
 					left = &NonNull{p.location(NonNullExpression, start), left}
 				}
 				body := p.trailingLambda()
-				left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{body}, ReceiverBlockShorthand: true}
+				left = &Call{Base: p.location(CallExpression, start), Callee: left, Args: []Node{body}, Optional: optional, ReceiverBlockShorthand: true}
 				continue
 			}
 			property := p.memberIdentifier()

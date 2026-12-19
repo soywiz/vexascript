@@ -1,0 +1,8 @@
+class OptionalReceiver(var value: number)
+fun maybeReceiver(present: boolean): OptionalReceiver | null {
+  return present ? OptionalReceiver(1) : null
+}
+
+val present = maybeReceiver(true)?. { value += 4 }
+val absent = maybeReceiver(false)?. { throw "optional receiver block ran" }
+console.log(present?.value, absent)

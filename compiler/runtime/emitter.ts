@@ -625,15 +625,15 @@ function resolveExtensionMethodCall(call: CallExpression): string | null {
     return null;
   }
   const methodName = (member.property as Identifier).name;
-  const resolvedAsExtension = activeState.implicitReceiverExtensionIdentifiers.has(member.property as Node);
+  const resolvedReceiver = activeState.implicitReceiverExtensionIdentifiers.get(member.property);
   const methods = [
-    ...(activeState.extensionMethods.get(receiverType) ?? []),
-    ...(resolvedAsExtension
+    ...(activeState.extensionMethods.get(resolvedReceiver ?? receiverType) ?? []),
+    ...(resolvedReceiver
       ? universalExtensionMethods()
       : [])
   ].filter((candidate) => candidate.name === methodName);
   if (!methods || methods.length === 0) {
-    if (!resolvedAsExtension) return null;
+    if (!resolvedReceiver) return null;
     const argumentTypes = call.args.map((argument) => typeMangleName(activeState.expressionTypes?.get(argument as unknown as Node)));
     return resolveImportedExtensionMethodName(methodName, argumentTypes);
   }
@@ -645,7 +645,7 @@ function resolveExtensionMethodCall(call: CallExpression): string | null {
     if (isOverloadMatch(candidate, argumentTypes)) return runtimeExtensionMethodName(candidate);
   }
   if (available) return runtimeExtensionMethodName(available);
-  return resolvedAsExtension ? resolveImportedExtensionMethodName(methodName, argumentTypes) : null;
+  return resolvedReceiver ? resolveImportedExtensionMethodName(methodName, argumentTypes) : null;
 }
 
 function importedExtensionMethodParameterTypes(methodName: string, emittedName: string): string[] | null {
@@ -784,7 +784,7 @@ function emitIdentifier(identifier: Identifier): string {
   if (delegate) {
     return emitVariableDelegateRead(delegate);
   }
-  if (activeExtensionThis && identifier.name === "this") {
+  if (activeExtensionThis && !activeLambdaReceiverExpression && identifier.name === "this") {
     return "$this";
   }
   if (identifier.name === "this" && activeLambdaReceiverExpression) {
@@ -997,31 +997,83 @@ function emitVariableDelegateAssignment(assignment: AssignmentExpression): strin
   return emitVariableDelegateWrite(delegate, valueText);
 }
 
-function emitExtensionPropertyAssignment(assignment: AssignmentExpression): string | null {
-  if (assignment.operator !== "=") {
+function extensionPropertyReceiverType(member: MemberExpression, properties: ReadonlyMap<string, string>): string | null {
+  if (member.computed || !(member.property instanceof Identifier)) return null;
+  const receiverType = properties.get(member.property.name);
+  if (!receiverType) return null;
+  // A property name can be shared by extensions on unrelated types.
+  const resolved = activeState.implicitReceiverExtensionIdentifiers.get(member.property);
+  if (resolved) return resolved;
+  const type = activeState.expressionTypes?.get(member.object);
+  const objectType = type && (member.optional || member.nonNullAsserted) ? removeNullishFromType(type) : type;
+  return receiverTypeMatches(receiverType, objectType, { allowUntyped: true }) ? receiverType : null;
+}
+
+// Keep right operands in their original lexical scope, including await and yield.
+function withAssignmentTemps(emit: () => string): string {
+  if (activeState.optionalAssignmentTempScopes.length > 0) return emit();
+  const scope = withOptionalAssignmentTempScope(emit);
+  return `(() => { ${emitOptionalAssignmentTempDeclaration(scope.temps)} return ${scope.result}; })()`;
+}
+
+function emitExtensionPropertyWrite(write: AssignmentExpression | UpdateExpression, discarded: boolean): string | null {
+  if (activeState.extensionPropertySetters.size === 0) return null;
+  const target = write instanceof AssignmentExpression ? write.left : write.argument;
+  let receiverType: string;
+  let property: string;
+  let object: string;
+  let optional = false;
+  if (target instanceof Identifier) {
+    const implicit = activeState.implicitReceiverExtensionIdentifiers.get(target);
+    if (!implicit || !activeState.extensionPropertySetters.has(target.name)) return null;
+    receiverType = implicit;
+    property = target.name;
+    object = activeLambdaReceiverExpression ?? (activeExtensionThis ? "$this" : "this");
+  } else if (target instanceof MemberExpression && target.property instanceof Identifier) {
+    const explicit = extensionPropertyReceiverType(target, activeState.extensionPropertySetters);
+    if (!explicit) return null;
+    receiverType = explicit;
+    property = target.property.name;
+    object = emitExpression(target.object, PREC_MEMBER, "left");
+    optional = hasOptionalAssignmentTarget(target);
+  } else {
     return null;
   }
-  if (assignment.left instanceof Identifier) {
-    const identifier = assignment.left as Identifier;
-    const receiverType = activeState.implicitReceiverExtensionIdentifiers.get(identifier);
-    if (!receiverType || !activeState.extensionPropertySetters.has(identifier.name)) return null;
-    const receiverText = activeLambdaReceiverExpression ?? (activeExtensionThis ? "$this" : "this");
-    const valueText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
-    return `${extensionPropertySetterRuntimeName(receiverType, identifier.name)}(${receiverText}, ${valueText})`;
+  const setter = extensionPropertySetterRuntimeName(receiverType, property);
+  if (write instanceof AssignmentExpression && write.operator === "=" && discarded && !optional) {
+    return `${setter}(${object}, ${emitExpression(write.right, PREC_ASSIGNMENT, "right")})`;
   }
-  if (!(assignment.left instanceof MemberExpression)) return null;
-  const member = assignment.left as MemberExpression;
-  if (member.computed || !(member.property instanceof Identifier)) {
-    return null;
-  }
-  const propertyName = (member.property as Identifier).name;
-  const receiverType = activeState.extensionPropertySetters.get(propertyName);
-  if (!receiverType || !receiverTypeMatches(receiverType, activeState.expressionTypes?.get(member.object as unknown as Node), { allowUntyped: true })) {
-    return null;
-  }
-  const receiverText = emitExpression(member.object, PREC_MEMBER, "left");
-  const valueText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
-  return `${extensionPropertySetterRuntimeName(receiverType, propertyName)}(${receiverText}, ${valueText})`;
+
+  return withAssignmentTemps(() => {
+    const receiver = reserveOptionalAssignmentTemp();
+    const value = reserveOptionalAssignmentTemp();
+    const getter = extensionPropertyRuntimeName(receiverType, property);
+    const read = `${value} = ${getter}(${receiver}), `;
+    const store = (expression: string): string => `(${setter}(${receiver}, ${expression}), ${value})`;
+    let body: string;
+    if (write instanceof UpdateExpression) {
+      const result = write.prefix ? value : reserveOptionalAssignmentTemp();
+      const update = write.prefix ? `${write.operator}${value}` : `${result} = ${value}${write.operator}`;
+      body = `(${read}${update}, ${setter}(${receiver}, ${value}), ${result})`;
+    } else {
+      const operator = write.operator;
+      const right = emitExpression(write.right, PREC_ASSIGNMENT, "right");
+      if (operator === "=") {
+        body = store(`${value} = ${right}`);
+      } else if (operator === "&&=" || operator === "||=" || operator === "??=") {
+        body = `(${read}${value} ${operator.slice(0, -1)} ${store(`${value} = ${right}`)})`;
+      } else {
+        const binary = compoundAssignmentBinaryOperator(operator);
+        const method = binary && resolveOperatorMethodForArguments(target, binary, [write.right]);
+        const updated = method
+          ? `${value} = ${emitOperatorMethodCall(method, value, right)}`
+          : `${value} ${operator} ${right}`;
+        body = `(${read}${store(updated)})`;
+      }
+    }
+    const result = optional ? `${receiver} == null ? undefined : ${body}` : body;
+    return `(${receiver} = ${object}, ${result})`;
+  });
 }
 
 function computedMemberIndexArguments(member: MemberExpression): Expr[] {
@@ -1113,17 +1165,17 @@ function emitOptionalAssignmentTarget(assignment: AssignmentExpression): string 
   const receiverText = emitExpression(target.object, PREC_ASSIGNMENT, "left");
   const normalizedTarget: MemberExpression = {
     ...target,
-    object: new Identifier(typeof tempName === "string" ? tempName : nextGeneratedSymbol("$$temp")),
+    object: new Identifier(tempName),
     optional: false,
     nonNullAsserted: false
   };
   const targetText = emitExpression(normalizedTarget, PREC_ASSIGNMENT, "left");
   const rightText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
-  if (tempName) {
-    return `(${tempName} = ${receiverText}, ${tempName} != null ? ${targetText} ${assignment.operator} ${rightText} : undefined)`;
+  const assignmentText = `${tempName} != null ? ${targetText} ${assignment.operator} ${rightText} : undefined`;
+  if (activeState.optionalAssignmentTempScopes.length > 0) {
+    return `(${tempName} = ${receiverText}, ${assignmentText})`;
   }
-  const fallbackTempName = ((normalizedTarget.object as Expr) as Identifier).name;
-  return `(() => { const ${fallbackTempName} = ${receiverText}; return ${fallbackTempName} != null ? ${targetText} ${assignment.operator} ${rightText} : undefined; })()`;
+  return `(() => { const ${tempName} = ${receiverText}; return ${assignmentText}; })()`;
 }
 
 function emitVariableDelegateUpdate(update: UpdateExpression): string | null {
@@ -1238,10 +1290,12 @@ function emitExtensionMethodCall(
   argumentTexts: string[],
   optional: boolean
 ): string {
-  const callArguments = [receiverText, ...argumentTexts].join(", ");
-  if (!optional) return `${methodName}(${callArguments})`;
-  const deferredArguments = ["$$optional_extension_receiver", ...argumentTexts].join(", ");
-  return `(($$optional_extension_receiver) => $$optional_extension_receiver == null ? undefined : ${methodName}(${deferredArguments}))(${receiverText})`;
+  const invoke = (receiver: string): string => `${methodName}(${[receiver, ...argumentTexts].join(", ")})`;
+  if (!optional) return invoke(receiverText);
+  return withAssignmentTemps(() => {
+    const receiver = reserveOptionalAssignmentTemp();
+    return `(${receiver} = ${receiverText}, ${receiver} == null ? undefined : ${invoke(receiver)})`;
+  });
 }
 
 function emitChainExpression(chain: ChainExpression): string {
@@ -1518,7 +1572,7 @@ function emitCapturedPatternTest(pattern: Expr, value: string): string {
   return `(($_pattern) => ${emitPatternTest(pattern, "$_pattern")})(${value})`;
 }
 
-function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "left" | "right" = "left"): string {
+function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "left" | "right" = "left", discarded = false): string {
   const currentPrecedence = expressionPrecedence(expression);
 
   const emitSelf = (): string => {
@@ -1615,7 +1669,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         if (delegateAssignment) {
           return delegateAssignment;
         }
-        const extensionPropertyAssignment = emitExtensionPropertyAssignment(assignment);
+        const extensionPropertyAssignment = emitExtensionPropertyWrite(assignment, discarded);
         if (extensionPropertyAssignment) {
           return extensionPropertyAssignment;
         }
@@ -1656,9 +1710,9 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
           : emittedObject;
         if (!member.computed && member.property instanceof Identifier) {
           const propertyName = (member.property as Identifier).name;
-          const receiverType = activeState.extensionProperties.get(propertyName);
-          if (receiverType && receiverTypeMatches(receiverType, activeState.expressionTypes?.get(member.object as unknown as Node), { allowUntyped: true })) {
-            return `${extensionPropertyRuntimeName(receiverType, propertyName)}(${emittedObject})`;
+          const receiverType = extensionPropertyReceiverType(member, activeState.extensionProperties);
+          if (receiverType) {
+            return emitExtensionMethodCall(extensionPropertyRuntimeName(receiverType, propertyName), emittedObject, [], member.optional === true);
           }
           // Member property names are not affected by `@JsName`; emit them as-is
           // rather than routing through identifier renaming.
@@ -1816,6 +1870,8 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         if (delegateUpdate) {
           return delegateUpdate;
         }
+        const extensionUpdate = emitExtensionPropertyWrite(update, discarded);
+        if (extensionUpdate) return extensionUpdate;
         if (update.prefix) {
           return `${update.operator}${emitExpression(update.argument, PREC_UNARY, "right")}`;
         }
@@ -2618,12 +2674,10 @@ function withOptionalAssignmentTempScope<T>(emit: () => T): OptionalAssignmentTe
   }
 }
 
-function reserveOptionalAssignmentTemp(): string | null {
+function reserveOptionalAssignmentTemp(): string {
   const scope = activeState.optionalAssignmentTempScopes[activeState.optionalAssignmentTempScopes.length - 1];
-  if (!scope) {
-    return null;
-  }
   let symbol = nextGeneratedSymbol("$$temp");
+  if (!scope) return symbol;
   while (scope.includes(symbol)) {
     symbol = nextGeneratedSymbol("$$temp");
   }
@@ -2961,7 +3015,7 @@ export function emitStatement(statement: Statement): string {
       return "";
     case NodeKind.ExprStatement: {
       const expression = (statement as ExprStatement).expression;
-      const emitted = emitExpression(expression);
+      const emitted = emitExpression(expression, 0, "left", true);
       return shouldWrapExpressionStatement(expression) ? `(${emitted});` : `${emitted};`;
     }
     case NodeKind.EmptyStatement:

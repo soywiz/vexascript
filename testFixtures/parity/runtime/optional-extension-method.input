@@ -1,0 +1,10 @@
+class Point(val x: number, val y: number)
+fun Point.drawDot(size: number): string => "dot:" + x + ":" + y + ":" + size
+fun maybePoint(present: boolean): Point | null {
+  return present ? Point(2, 3) : null
+}
+
+val optional = maybePoint(true)?.drawDot(4)
+val missing = maybePoint(false)?.drawDot(6)
+val asserted = maybePoint(true)!.drawDot(5)
+console.log(optional, asserted, missing)

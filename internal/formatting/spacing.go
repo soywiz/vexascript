@@ -104,6 +104,10 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
 		case *syntax.Variable:
 			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
+			for _, accessor := range node.Accessors {
+				starts[accessor.Range.Start.Offset] = lineBreak
+				markBody(accessor.Body, starts)
+			}
 			if node.Unchecked {
 				markUnchecked(node.Name)
 			}
@@ -175,6 +179,15 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			}
 			markMatch(node, tokens, firstToken, starts)
 		case *syntax.Method:
+			// Compound accessors start at get/set, after the shared property name.
+			if node.Accessor != "" && node.Name != nil && node.Name.Range.Start.Offset < node.Range.Start.Offset {
+				if index := firstToken(node.Name.Range.Start.Offset); index > 0 {
+					switch tokens[index-1].Value.String() {
+					case "var", "let", "val", "const":
+						starts[tokens[index-1].Range.Start.Offset] = lineBreak
+					}
+				}
+			}
 			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
 			if node.Operator != "" {
 				end := node.Name.Range.End.Offset
@@ -188,6 +201,9 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				markTypeArguments(node.Callee, node.TypeArguments, tokens, firstToken, starts)
 			}
 		case *syntax.Arrow:
+			if block, ok := node.Body.(*syntax.Block); ok {
+				markBody(block, starts)
+			}
 			if len(node.Parameters) > 0 && !node.ImplicitParameter {
 				start := firstToken(node.Range.Start.Offset)
 				if start < len(tokens) && (tokens[start].Value.String() == "sync" || tokens[start].Value.String() == "async") {

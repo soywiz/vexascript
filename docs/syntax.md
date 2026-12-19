@@ -741,6 +741,37 @@ val duration = 10.milliseconds
 
 At JavaScript runtime, declarations and imports are mangled with the receiver type. For example, `number.milliseconds` is exported as `number$$milliseconds`, and `10.milliseconds` is lowered to `number$$milliseconds(10)`.
 
+A writable extension property supplies both a getter and a setter. Inside an
+implicit setter, `newValue` is the assigned value.
+
+```vexa
+class Hero(var health: number)
+var Hero.hearts: number {
+  get => health / 2
+  set { health = newValue * 2 }
+}
+const hero = Hero(6)
+const before = hero.hearts++   // before is 3, health is now 8
+hero. { hearts += 2 }          // health is now 12
+```
+
+An assignment evaluates the receiver once. Plain `=` skips the getter and
+returns the assigned value. Compound assignments and updates read the getter
+once. Postfix updates return the old value and prefix updates return the new
+value. Logical assignments (`&&=`, `||=`, `??=`) only evaluate the right operand
+and call the setter when the condition requires a write. Writing a property
+without a setter is a compile-time error.
+
+If `findHero()` returns a nullish value, `findHero()?.hearts += bonus()` returns
+`undefined` and skips both accessors and `bonus()`. Optional chains cannot be
+the target of `++` or `--`. An optional extension call also skips argument
+evaluation, including implicit awaits, when its receiver is nullish.
+
+Different receiver types can define extensions with the same name. A subclass
+can use a base class extension, but a member declared on the subclass takes
+precedence over the inherited extension. Inside a nested receiver block,
+`this` refers to the innermost receiver.
+
 ### Generic extension methods and properties
 
 Extension methods and extension properties can be generic. Type parameters are written before the receiver type, and the receiver itself may carry type arguments — including built-in collection types such as `Array<T>`:

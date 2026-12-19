@@ -1,0 +1,8 @@
+var Hero.hearts:number{
+get=>health/2
+set{health=newValue*2}
+}
+var Hero.score:number{
+get{return points}
+set(value){points=value}
+}

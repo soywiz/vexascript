@@ -1,0 +1,32 @@
+class Hero(var health: number)
+let reads = 0
+let writes = 0
+let calls = 0
+var Hero.hearts: number {
+  get { reads++; return health / 2 }
+  set { writes++; health = newValue * 2 }
+}
+const player = Hero(10)
+func next(): Hero { calls++; return player }
+const hit = (next().hearts -= 1 + 1)
+const old = next().hearts++
+const healed = ++player.hearts
+console.log(hit, old, healed, player.health, calls, reads, writes)
+player. {
+  hearts *= 2 + 1
+  hearts--
+  --hearts
+}
+console.log(player.health, reads, writes)
+const reset = (next().hearts = 4)
+console.log(reset, player.health, calls, reads, writes)
+let gains = 0
+func bonus(): number { gains++; return 3 }
+func find(present: boolean): Hero | undefined => present ? player : undefined
+const missed = (find(false)?.hearts += bonus())
+const gained = (find(true)?.hearts += bonus())
+console.log(missed, gained, gains, reads, writes, find(false)?.hearts, find(true)!.hearts)
+const kept = (next().hearts ||= bonus())
+const lost = (next().hearts &&= 0)
+const zero = (next().hearts ??= bonus())
+console.log(kept, lost, zero, player.health, calls, gains, reads, writes)

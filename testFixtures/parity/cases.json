@@ -765,6 +765,8 @@
   {"name": "module-navigation", "args": ["mcp"], "input": "module-navigation.input", "setup": ["modules"]},
   {"name": "asset-run", "args": ["run", "asset-modules/main.vx"]},
   {"name": "game-score", "args": ["run", "game-score.vx"]},
+  {"name": "game-keys", "args": ["run", "game-keys.vx"]},
+  {"name": "game-readonly", "args": ["bundle", "game-readonly.vx", "--platform", "node", "--out", "game.mjs"], "exitCode": 1, "setup": ["game-readonly.vx"]},
   {"name": "game-styles", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-styles/bundle.expected", "setup": [{"source": "game-styles/main.vx", "destination": "main.vx"}, {"source": "game-styles/hud.css", "destination": "hud.css"}], "files": {"game.mjs": "game-styles/bundle.output.expected"}, "execute": {"file": "game.mjs", "expected": "game-styles/run.expected"}},
   {"name": "game-dom", "args": ["bundle", "main.vx", "--platform", "browser", "--out", "game.mjs"], "expected": "game-dom/bundle.expected", "files": {"game.mjs": "game-dom/bundle.output.expected"}, "setup": [
     {"source": "game-dom/main.vx", "destination": "main.vx"},

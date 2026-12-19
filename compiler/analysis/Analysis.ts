@@ -533,6 +533,10 @@ export class Analysis {
         result.set(resolution.identifier, resolution.symbol.implicitReceiverExtensionReceiver);
       }
     }
+    for (const resolution of this.extensionPropertyResolutions) {
+      const receiver = resolution.declaration.receiverType;
+      if (receiver) result.set(resolution.expression.property, receiver.name);
+    }
     return result;
   }
 

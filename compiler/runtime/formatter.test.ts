@@ -13,6 +13,7 @@ describe("shared formatter fixtures", async () => {
         readFile(new URL(name + ".expected", fixtures), "utf8"),
       ]);
       assert.equal(formatSource(input), expected);
+      assert.equal(formatSource(expected), expected, "Formatting must be idempotent");
     });
   }
 });

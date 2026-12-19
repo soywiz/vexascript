@@ -54,9 +54,6 @@ func (r *Result) usedExtensionImports(used map[string]bool) {
 	for _, getter := range r.GetterCalls {
 		runtime[getter] = true
 	}
-	for _, setter := range r.PropertyWrites {
-		runtime[setter] = true
-	}
 	for _, extension := range r.importedExtensions {
 		if declarations[extension.Declaration] || runtime[extension.RuntimeName] || runtime[extension.Setter] {
 			used[extension.Name] = true

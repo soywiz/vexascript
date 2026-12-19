@@ -1,0 +1,11 @@
+player. {
+  health += 2
+}
+reserve?. {
+  hearts--
+  notify?.(hearts)
+}
+reserve!. {
+  health = 5
+}
+reserve!.train()
