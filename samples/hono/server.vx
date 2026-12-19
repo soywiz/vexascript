@@ -34,13 +34,13 @@ app.use("*") sync { context, next ->
 }
 
 app.get("/") sync {
-  return it.html(dedent`
+  return it.html(dedent(`
     <!doctype html>
     <html lang="en">
       <head><meta charset="utf-8"><title>VexaScript + Hono</title></head>
       <body><h1>VexaScript + Hono</h1><p>Try <a href="/api/users/7"><code>/api/users/7</code></a>.</p></body>
     </html>
-  `)
+  `))
 }
 
 app.get("/api/users/:id") sync {

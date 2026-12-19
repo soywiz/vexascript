@@ -144,7 +144,7 @@ func (context callableContext) bindParameters(r *Result, local *scope, parameter
 }
 
 func (r *Result) functionValueBody(node *syntax.FunctionValue, origin *scope, context callableContext) {
-	local := r.parameterScope(node.Parameters, origin, false, nil, node.ReturnType)
+	local := r.parameterScope(node.Parameters, origin, false, node.TypeParameters, node.ReturnType)
 	context.bindParameters(r, local, node.Parameters)
 	if node.Name != nil {
 		r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))
@@ -166,7 +166,7 @@ func (r *Result) functionValueBody(node *syntax.FunctionValue, origin *scope, co
 }
 
 func (r *Result) arrowBody(node *syntax.Arrow, origin *scope, context callableContext) {
-	local := r.parameterScope(node.Parameters, origin, false, nil, node.ReturnType)
+	local := r.parameterScope(node.Parameters, origin, false, node.TypeParameters, node.ReturnType)
 	context.bindParameters(r, local, node.Parameters)
 	local.synchronous = node.Sync
 	local.control.async = node.Async || node.Sync

@@ -9,6 +9,7 @@ interface RuntimeCase {
   title: string;
   targets: Array<"optimized" | "conservative">;
   go?: boolean;
+  typescript?: boolean;
 }
 
 interface RuntimeFixture extends RuntimeCase {

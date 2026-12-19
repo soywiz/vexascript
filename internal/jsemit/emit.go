@@ -369,7 +369,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 				bodyText = controlBlock([]string{declaration, "return " + bodyText + ";"})
 			} else if alias != "" {
 				bodyText = "{ " + alias + " return " + bodyText + "; }"
-			} else if conciseArrowBodyStartsWithObject(n.Body) {
+			} else if strings.HasPrefix(bodyText, "{") {
 				bodyText = "(" + bodyText + ")"
 			}
 			text += bodyText
@@ -500,19 +500,6 @@ func wrap(code string, precedence, parent int) string {
 		return "(" + code + ")"
 	}
 	return code
-}
-
-func conciseArrowBodyStartsWithObject(body syntax.Node) bool {
-	switch node := body.(type) {
-	case *syntax.Object:
-		return true
-	case *syntax.Assertion:
-		return conciseArrowBodyStartsWithObject(node.Expression)
-	case *syntax.NonNull:
-		return conciseArrowBodyStartsWithObject(node.Expression)
-	default:
-		return false
-	}
 }
 
 func (e emitter) extensionCall(name, receiver string, args []syntax.Node, optional bool) string {

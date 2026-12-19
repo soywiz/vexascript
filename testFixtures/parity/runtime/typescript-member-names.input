@@ -1,0 +1,18 @@
+interface Target {
+  readonly: number
+  var: number
+  val: number
+  fn(n: number): number
+}
+class Counter implements Target {
+  var = 41
+  readonly = 1
+  const(): number { return this.var }
+  let(n: number) { return this.const() + n }
+  val = 40
+  fn(n: number): number { return this.val + n }
+  sync(): number { return this.fn(2) }
+}
+const point: Target = { val: 41, var: 42, readonly: 1, fn(delta: number) { return this.val + delta } }
+const counter = new Counter()
+console.log(counter.sync(), counter.val, point.fn(1), counter.let(counter.readonly))

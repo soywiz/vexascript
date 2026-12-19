@@ -8,13 +8,13 @@ export class MovingPlatformMotion(
   private rigidbody!: Rigidbody;
   private elapsed = 0;
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const rigidbody = gameObject.getComponent(Rigidbody);
     if (!rigidbody) throw Error('MovingPlatformMotion requires a Rigidbody.');
     this.rigidbody = rigidbody;
   }
 
-  fixedUpdate(delta: number): void {
+  override fixedUpdate(delta: number): void {
     elapsed = (elapsed + delta) % period;
     const angularSpeed = (Math.PI * 2) / period;
     const velocityX = travel * angularSpeed * Math.cos(elapsed * angularSpeed);

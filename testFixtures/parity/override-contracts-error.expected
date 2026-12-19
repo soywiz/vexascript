@@ -1,8 +1,8 @@
 @WORK@/invalid.vx:5:3 - error MYL2026: Class 'Implicit' does not correctly implement abstract member 'demo' from class 'Base'. Expected signature '(value: int) => void'
-5   demo(): void {}
+5   demo(value: string): void {}
     ~~~~
-@WORK@/invalid.vx:8:16 - error MYL2025: Member 'demo' override type '() => void' does not match base type '(value: int) => void'
-8   override fun demo(): void {}
+@WORK@/invalid.vx:8:16 - error MYL2025: Member 'demo' override type '(value: string) => void' does not match base type '(value: int) => void'
+8   override fun demo(value: string): void {}
                  ~~~~
 @WORK@/invalid.vx:11:16 - error MYL2000: Member 'missing' cannot override because no member with that name exists in base type 'Base'
 11   override val missing: int = 0i

@@ -71,7 +71,8 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 				continue
 			}
 			expected, found := r.classContractMember(base, baseScope, requirement.name, make(map[*syntax.Class]bool))
-			if found && expected.method && len(method.Parameters) < requiredContractParameters(expected.parameters) {
+			own, implemented := r.classContractMember(class, origin, requirement.name, make(map[*syntax.Class]bool))
+			if found && expected.method && implemented && !r.satisfiesMemberContract(own, expected) {
 				expectedLabel := expected.label()
 				r.addOverrideTypeIssue("MYL2026", method.Name.Range, class.Name.Name, requirement.owner, requirement.name, expectedLabel,
 					fmt.Sprintf("Class '%s' does not correctly implement abstract member '%s' from class '%s'. Expected signature '%s'",
@@ -80,16 +81,6 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 			break
 		}
 	}
-}
-
-func requiredContractParameters(parameters []*syntax.Parameter) int {
-	count := 0
-	for _, parameter := range parameters {
-		if !optionalContractParameter(parameter) {
-			count++
-		}
-	}
-	return count
 }
 
 type MemberSignature struct {

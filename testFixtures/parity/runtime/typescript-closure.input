@@ -1,0 +1,12 @@
+function play() {
+  const score = 1
+  {
+    const read = () => localScore
+    function add() { return score + 1 }
+    const localScore = 41
+    const score = localScore
+    console.log(read(), add())
+  }
+  console.log(score)
+}
+play()

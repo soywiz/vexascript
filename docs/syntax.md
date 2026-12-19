@@ -15,10 +15,12 @@ const total = `${x + y}`
 
 In VexaScript, `$x` is equivalent to `${x}`. Use braces for member access, calls, operators, and other compound expressions. Escape the dollar sign as `\$` when it should remain literal. TypeScript mode deliberately keeps the TypeScript rule and requires `${x}`; `$x` remains literal text in `.ts` and `.tsx` files.
 
-In TypeScript mode, a tag before the opening backtick receives the template
-strings and interpolated values. The JavaScript emitter preserves the raw
-segments, so tags such as `String.raw` receive the original escapes. In
-VexaScript, a backtick template after a callable uses string-argument shorthand.
+Both languages pass the template strings and substitution values to a tag.
+The raw segments preserve escapes and `$name` remains literal in a tagged
+template. Only `${name}` substitutes a value there. To pass one interpolated
+string to a regular function, use parentheses, as in ``dedent(`Hello $name`)``.
+A newline between a tag and its template is allowed. End the preceding
+statement with a semicolon when a separate expression starts with a backtick.
 
 ```ts
 const property = "title"
@@ -836,7 +838,20 @@ play(0.5)
 
 VexaScript parser supports TypeScript-style function expressions and arrow functions in expression position. An arrow used as a class field initializer captures the instance `this` lexically, matching JavaScript and TypeScript class-field semantics.
 
-TypeScript source files can capture a binding declared later in an enclosing function. Initialize the binding before calling code that reads it. In VexaScript source files, declare local variables before any closure that captures them.
+A closure can capture a later declaration in an enclosing scope. For example, `const read = () => score` can precede `const score = 42`. Initialize the binding before calling code that reads it.
+
+Generic arrows and generic function types support TypeScript syntax. A parameter list followed by an arrow signature distinguishes `<T,>(v: T) => v` from JSX. Type parameter lists accept trailing commas, `const` modifiers, `in` and `out` variance annotations, constraints and defaults. An unmodified parameter named `out` is also legal. Variance annotations are accepted syntactically. They do not add a separate variance validation pass.
+
+```ts
+type Transform = <T>(x: T) => T
+const keep = <T,>(x: T): T => x
+interface Source<out T> { value: T }
+function identity<const T extends string = string>(input: T): T { return input }
+```
+
+VexaScript keywords such as `val`, `fn`, `match`, `annotation` and `defer` are contextual. For example, `fn(42)` and `defer(1)` are ordinary calls. A `match` expression needs a brace body. A deferred expression such as `defer file.close()` still runs at scope exit. Class members and interface members may also use these names, including `val: number`, `fn(x: number): number` and `sync()`.
+
+Ambient `declare namespace`, `declare module` and `declare global` blocks describe types and disappear from the JavaScript output. Interfaces allow `get` and `set` signatures for properties. An object literal method can access its receiver through `this`.
 
 Examples:
 
@@ -848,7 +863,7 @@ Examples:
 
 ### Tail lambdas
 
-VexaScript supports Kotlin/Swift-style tail lambdas after call expressions, brace lambdas inside call argument lists, and brace lambdas anywhere an expression is accepted. Inside an argument list, `{ name }` is context-sensitive: it is a one-parameter lambda with the implicit `it` parameter when the corresponding parameter type is a function, and a shorthand object literal when the parameter is not a function. The same contextual shorthand is preserved in other expression positions when the surrounding type expects an object. The explicit `{ arg1, arg2 -> ... }` form is always a lambda.
+VexaScript supports Kotlin/Swift-style tail lambdas after call expressions, brace lambdas inside call argument lists, and brace lambdas anywhere an expression is accepted. Inside an argument list, `{ name }` is context-sensitive: it is a one-parameter lambda with the implicit `it` parameter when the corresponding parameter type is a function, and a shorthand object literal when the parameter is not a function. With no expected function type, a single shorthand property such as `const player = { score }` creates an object. This also applies in `return { score }` and `() => ({ score })`. Write `() => score` for an explicit closure. The explicit `{ arg1, arg2 -> ... }` form is always a lambda.
 
 A brace lambda may place the `async` or `sync` modifier immediately before its opening brace, either as a trailing lambda or inside the argument list. The modifier applies to the lambda, not to the call. An `async` lambda uses normal explicit-`await` semantics; a `sync` lambda uses VexaScript's implicit auto-await semantics. Both forms emit an asynchronous JavaScript callback:
 
@@ -1446,11 +1461,12 @@ class Square extends Shape {   // error: does not implement 'area'
 }
 ```
 
-Implementing an abstract method with a signature that drops one of its required
-parameters is also reported (`Class 'C' does not correctly implement abstract
-member 'm' from class 'B'. Expected signature '...'`), with a "Fix signature"
-quick fix. Trailing optional parameters may be omitted, so `render()` validly
-implements `render(props?, state?)`.
+A method implementing an interface or overriding a base method, including
+an abstract method, can ignore trailing arguments supplied by the caller.
+It may accept extra optional parameters. It cannot require extra arguments,
+make an optional argument required, or declare incompatible types for the
+parameters it accepts or the result. The editor offers a signature fix for
+incompatible declarations.
 
 ```vexa
 abstract class Test {
@@ -1458,7 +1474,11 @@ abstract class Test {
 }
 
 class Demo extends Test {
-  demo() {}   // error: expected signature '(a: int) => void'
+  override demo() {}   // the caller can still supply a through Test
+}
+
+class Invalid extends Test {
+  override demo(a: int, b: int) {}   // a caller through Test may omit b
 }
 ```
 
@@ -2516,7 +2536,7 @@ try {
 ### Name resolution
 
 - Global scope allows forward references to declarations.
-- Local/function scopes require a symbol to be declared before use.
+- Direct local reads require an earlier declaration. A nested function can capture a later local binding.
 
 ### Builtin types and assignability
 

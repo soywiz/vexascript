@@ -273,16 +273,16 @@ export class Parser {
         if (token?.type === TokenType.IDENTIFIER && (token.value === "enum" || this.isConstEnumStart())) {
             return this.parseEnumStatement();
         }
-        if (token?.type === TokenType.IDENTIFIER && token.value === "annotation") {
+        if (token?.type === TokenType.IDENTIFIER && token.value === "annotation" && this.peekToken(1)?.type === TokenType.IDENTIFIER) {
             return this.parseAnnotationStatement();
         }
-        if (token?.type === TokenType.IDENTIFIER && this.isVariableDeclarationKeyword(token.value)) {
+        if (this.startsVariableDeclaration()) {
             return this.parseVarStatement();
         }
         if (token?.type === TokenType.IDENTIFIER && token.value === "import") {
             return this.parseImportStatement();
         }
-        if (token?.type === TokenType.IDENTIFIER && (this.isFunctionDeclarationKeyword(token.value) || this.isAsyncFunctionDeclarationStart() || this.isSyncFunctionDeclarationStart())) {
+        if (this.startsFunctionDeclaration() || this.isAsyncFunctionDeclarationStart() || this.isSyncFunctionDeclarationStart()) {
             return this.parseFunctionStatement();
         }
         if (this.isTypeAliasStatementStart()) {
@@ -342,7 +342,8 @@ export class Parser {
         if (token?.type === TokenType.IDENTIFIER && token.value === "throw") {
             return this.parseThrowStatement();
         }
-        if (token?.type === TokenType.IDENTIFIER && token.value === "defer") {
+        if (this.language === "vexa" && token?.type === TokenType.IDENTIFIER && token.value === "defer" &&
+            (this.peekToken(1)?.type === TokenType.IDENTIFIER || this.peekToken(1)?.value === "{")) {
             return this.parseDeferStatement();
         }
         if (token?.type === TokenType.IDENTIFIER && token.value === "continue") {
@@ -798,14 +799,14 @@ export class Parser {
             const firstToken = this.tokens.read();
             let token = firstToken;
             let isConst = false;
-            if (this.language === "typescript") {
-                while (
-                    token?.type === TokenType.IDENTIFIER
-                    && ["const", "in", "out"].includes(token.value)
-                ) {
-                    isConst = isConst || token.value === "const";
-                    token = this.tokens.read();
-                }
+            while (
+                token?.type === TokenType.IDENTIFIER &&
+                ["const", "in", "out"].includes(token.value) &&
+                this.tokens.peek()?.type === TokenType.IDENTIFIER &&
+                this.tokens.peek()?.value !== "extends"
+            ) {
+                isConst = isConst || token.value === "const";
+                token = this.tokens.read();
             }
             if (token?.type !== TokenType.IDENTIFIER) {
                 this.fail("Expected type parameter name", this.tokenAt(token));
@@ -1790,6 +1791,47 @@ export class Parser {
         return VARIABLE_DECLARATION_KEYWORDS.includes(value as VariableDeclarationKind);
     }
 
+    private startsVariableDeclaration(): boolean {
+        const token = this.tokens.peek();
+        if (token?.type !== TokenType.IDENTIFIER || !this.isVariableDeclarationKeyword(token.value)) return false;
+        if (token.value !== "val") return true;
+        const next = this.peekToken(1);
+        return next?.type === TokenType.IDENTIFIER || next?.value === "{" ||
+            (next?.value === "<" && !this.startsGenericCall()) ||
+            (next?.value === "[" && next.range.start.offset > token.range.end.offset);
+    }
+
+    private startsFunctionDeclaration(): boolean {
+        const token = this.tokens.peek();
+        if (token?.type !== TokenType.IDENTIFIER || !this.isFunctionDeclarationKeyword(token.value)) return false;
+        if (token.value === "function") return true;
+        const next = this.peekToken(1);
+        if (next?.value === "<") return !this.startsGenericCall();
+        return next?.type === TokenType.IDENTIFIER || next?.value === "*";
+    }
+
+    private startsGenericCall(): boolean {
+        const checkpoint = this.beginTokenCheckpoint();
+        this.tokens.skip();
+        const invocation = this.tryParseInvocationTypeArguments();
+        this.restoreTokenCheckpoint(checkpoint);
+        return invocation !== null;
+    }
+
+    private startsMatchBody(): boolean {
+        const first = this.tokens.peek();
+        if (first?.type !== TokenType.SYMBOL) return false;
+        if (first.value !== "(") return first.value === "{";
+        let depth = 1;
+        for (let index = 1; ; index++) {
+            const token = this.peekToken(index);
+            if (!token || token.type === TokenType.END_OF_FILE) return false;
+            if (token.type !== TokenType.SYMBOL) continue;
+            if (token.value === "(") depth++;
+            if (token.value === ")" && --depth === 0) return this.peekToken(index + 1)?.value === "{";
+        }
+    }
+
     private isFunctionDeclarationKeyword(value: string): boolean {
         if (this.language === "typescript") {
             return value === "function";
@@ -1891,10 +1933,6 @@ export class Parser {
     }
 
     private isDeclareNamespaceStart(): boolean {
-        if (this.language !== "typescript") {
-            return false;
-        }
-
         const first = this.peekToken(0);
         const second = this.peekToken(1);
         return (
@@ -2949,30 +2987,6 @@ export class Parser {
         );
     }
 
-    private attachContextualObjectLiteralToBraceLambda(lambda: ArrowFunctionExpression): ArrowFunctionExpression {
-        if (lambda.contextualObjectLiteral) {
-            return lambda;
-        }
-        if (
-            !(lambda.body instanceof Identifier)
-        ) {
-            return lambda;
-        }
-        const firstParameter = lambda.parameters[0]!;
-        if (
-            lambda.parameters.length > 1 ||
-            (lambda.parameters.length === 1 && (
-                !(firstParameter.name instanceof Identifier) ||
-                (firstParameter.name as Identifier).name !== "it"
-            ))
-        ) {
-            return lambda;
-        }
-        const identifier = lambda.body as Identifier;
-        lambda.contextualObjectLiteral = new ObjectLiteral([new ObjectProperty(identifier, identifier, undefined, true)]);
-        return lambda;
-    }
-
     private shouldTryObjectLiteralBeforeBraceLambda(): boolean {
         const first = this.tokens.peek();
         if (!first) {
@@ -3029,7 +3043,7 @@ export class Parser {
                 }
             }
         }
-        return this.attachContextualObjectLiteralToBraceLambda(this.parseBraceLambdaExpressionFromConsumedOpen(openBrace));
+        return this.parseBraceLambdaExpressionFromConsumedOpen(openBrace);
     }
 
 
@@ -3055,11 +3069,11 @@ export class Parser {
         let sync = false;
         let first = this.tokens.peek();
         let arrowParameterToken: Token | undefined;
-        if (first?.type === TokenType.IDENTIFIER && first.value === "async" && this.peekToken(1)?.type === TokenType.SYMBOL && this.peekToken(1)?.value === "(") {
+        if (first?.type === TokenType.IDENTIFIER && first.value === "async" && this.peekToken(1)?.type === TokenType.SYMBOL && (this.peekToken(1)?.value === "(" || this.peekToken(1)?.value === "<")) {
             async = true;
             this.tokens.skip();
             first = this.tokens.peek();
-        } else if (first?.type === TokenType.IDENTIFIER && first.value === "sync" && this.peekToken(1)?.type === TokenType.SYMBOL && this.peekToken(1)?.value === "(") {
+        } else if (first?.type === TokenType.IDENTIFIER && first.value === "sync" && this.peekToken(1)?.type === TokenType.SYMBOL && (this.peekToken(1)?.value === "(" || this.peekToken(1)?.value === "<")) {
             sync = true;
             this.tokens.skip();
             first = this.tokens.peek();
@@ -3104,20 +3118,21 @@ export class Parser {
             );
         }
 
-        if (!(first.type === TokenType.SYMBOL && first.value === "(")) {
+        if (first.type !== TokenType.SYMBOL || (first.value !== "(" && first.value !== "<")) {
             return null;
         }
 
+        const checkpoint = first.value === "<" ? this.beginTokenCheckpoint() : undefined;
+        let matched = false;
         try {
+            const typeParameters = first.value === "<" ? this.parseTypeParameterList() : undefined;
             const openParen = this.tokens.read();
             if (openParen?.type !== TokenType.SYMBOL || openParen.value !== "(") {
-                this.tokens.offset = startOffset;
                 return null;
             }
             const parameters = this.parseFunctionParameters();
             const closeParen = this.tokens.read();
             if (closeParen?.type !== TokenType.SYMBOL || closeParen.value !== ")") {
-                this.tokens.offset = startOffset;
                 return null;
             }
             let returnType: Identifier | undefined;
@@ -3127,29 +3142,25 @@ export class Parser {
             }
             const arrow = this.tokens.peek();
             if (!(arrow?.type === TokenType.SYMBOL && arrow.value === "=>")) {
-                this.tokens.offset = startOffset;
                 return null;
             }
             this.tokens.skip();
             const body = this.parseArrowFunctionBody();
-            return this.attachNodeBounds(
-                new ArrowFunctionExpression(
-                    body,
-                    parameters,
-                    undefined,
-                    async || undefined,
-                    sync || undefined,
-                    returnType
-                ),
-                first,
-                body.lastToken ?? this.getLastReadToken() ?? first
+            const expression = new ArrowFunctionExpression(
+                body, parameters, undefined, async || undefined, sync || undefined, returnType
             );
+            if (typeParameters?.length) expression.typeParameters = typeParameters;
+            matched = true;
+            return this.attachNodeBounds(expression, first, body.lastToken ?? this.getLastReadToken() ?? first);
         } catch (error) {
-            this.tokens.offset = startOffset;
-            if (error instanceof ParseError) {
-                return null;
-            }
+            if (error instanceof ParseError) return null;
             throw error;
+        } finally {
+            if (checkpoint) {
+                if (matched) this.commitTokenCheckpoint(checkpoint);
+                else this.restoreTokenCheckpoint(checkpoint);
+            }
+            if (!matched) this.tokens.offset = startOffset;
         }
     }
 
@@ -3274,7 +3285,7 @@ export class Parser {
                     typeAnnotation?.lastToken ?? name.lastToken ?? nameToken
                 );
             }
-            if (token.value === "match" && this.language !== "typescript") {
+            if (token.value === "match" && this.language !== "typescript" && this.startsMatchBody()) {
                 return this.parseMatchExpression(token);
             }
             if (token.value === "function") {
@@ -3623,7 +3634,7 @@ export class Parser {
         while (this.tokens.hasMore) {
             const token = this.tokens.peek();
 
-            if (token?.template && this.language === "typescript") {
+            if (token?.template) {
                 const { argumentOffsets, endOffset, parts } = token.template;
                 const argumentsList: Expr[] = [];
                 for (const offset of argumentOffsets) {
@@ -3997,7 +4008,13 @@ export class Parser {
 
 
     private parseCallLambdaArgument(modifier?: "async" | "sync"): ArrowFunctionExpression {
-        return this.attachContextualObjectLiteralToBraceLambda(this.parseTailLambdaArgument(modifier));
+        const shorthand = !modifier && this.peekToken(1)?.type === TokenType.IDENTIFIER && this.peekToken(2)?.value === "}";
+        const lambda = this.parseTailLambdaArgument(modifier);
+        if (shorthand && lambda.body instanceof Identifier) {
+            const identifier = lambda.body;
+            lambda.contextualObjectLiteral = new ObjectLiteral([new ObjectProperty(identifier, identifier, undefined, true)]);
+        }
+        return lambda;
     }
 
     private looksLikeCallLambdaArgument(): boolean {
@@ -6122,10 +6139,6 @@ export class Parser {
             this.markAmbientDeclarations(body.body);
         }
 
-        if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ";") {
-            this.tokens.skip();
-        }
-
         const statement: NamespaceStatement = new NamespaceStatement(
             namespaceKeyword.value,
             body,
@@ -6146,10 +6159,6 @@ export class Parser {
 
         const body = this.parseAmbientNamespaceBody();
         this.markAmbientDeclarations(body.body);
-
-        if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ";") {
-            this.tokens.skip();
-        }
 
         const statement: NamespaceStatement = new NamespaceStatement("namespace", body, true, true);
         return this.attachNodeBounds(statement, declareKeyword ?? globalKeyword, this.getLastReadToken() ?? globalKeyword);
@@ -6451,13 +6460,7 @@ export class Parser {
         let isSyncMember = false;
 
         while (this.tokens.peek()?.type === TokenType.IDENTIFIER && isClassMemberModifier(this.tokens.peek()!.value)) {
-            const peekValue = this.tokens.peek()!.value;
-            // 'async'/'sync' followed by ':' or '?' means it is the member name, not a modifier
-            if ((peekValue === "async" || peekValue === "sync") &&
-                (this.peekToken(1)?.value === ":" || this.peekToken(1)?.value === "?")) {
-                break;
-            }
-            if (this.classMemberModifierLooksLikeName(peekValue)) {
+            if (this.classMemberModifierLooksLikeName()) {
                 break;
             }
             const modifierToken = this.tokens.read()!;
@@ -6487,7 +6490,9 @@ export class Parser {
         let functionDeclarationKeyword: Token | undefined;
         if (this.language === "vexa" && this.tokens.peek()?.type === TokenType.IDENTIFIER) {
             const keywordValue = this.tokens.peek()!.value;
-            if (this.isVariableDeclarationKeyword(keywordValue)) {
+            if (this.isVariableDeclarationKeyword(keywordValue) &&
+                (!this.classMemberModifierLooksLikeName() || (keywordValue === "var" &&
+                    this.peekToken(1)?.value === "!" && this.peekToken(2)?.type === TokenType.IDENTIFIER))) {
                 const declarationKeyword = this.tokens.read()!;
                 memberStartToken ??= declarationKeyword;
                 fieldDeclarationKind = declarationKeyword.value as VariableDeclarationKind;
@@ -6503,7 +6508,7 @@ export class Parser {
                     isReadonlyMember = true;
                     readonlyToken = declarationKeyword;
                 }
-            } else if (this.isFunctionDeclarationKeyword(keywordValue)) {
+            } else if (this.isFunctionDeclarationKeyword(keywordValue) && !this.classMemberModifierLooksLikeName()) {
                 functionDeclarationKeyword = this.tokens.read()!;
                 memberStartToken ??= functionDeclarationKeyword;
             }
@@ -6905,17 +6910,14 @@ export class Parser {
         return [this.attachNodeBounds(fieldMember, memberStartToken, this.getLastReadToken() ?? memberNameToken)];
     }
 
-    private classMemberModifierLooksLikeName(modifier: string): boolean {
+    private classMemberModifierLooksLikeName(): boolean {
         const nextValue = this.peekToken(1)?.value;
         if (!nextValue) {
             return false;
         }
 
-        if (modifier === "async" || modifier === "sync") {
-            return nextValue === ":" || nextValue === "?";
-        }
-
-        return nextValue === "(" ||
+        return nextValue === "=" ||
+            nextValue === "(" ||
             nextValue === "<" ||
             nextValue === ":" ||
             nextValue === "?" ||
@@ -7190,7 +7192,7 @@ export class Parser {
 
             let propertyDeclarationKind: VariableDeclarationKind | undefined;
             let functionDeclarationKeyword: Token | undefined;
-            if (this.language === "vexa" && this.tokens.peek()?.type === TokenType.IDENTIFIER) {
+            if (this.language === "vexa" && this.tokens.peek()?.type === TokenType.IDENTIFIER && !this.classMemberModifierLooksLikeName()) {
                 const keywordValue = this.tokens.peek()!.value;
                 if (this.isVariableDeclarationKeyword(keywordValue)) {
                     propertyDeclarationKind = this.tokens.read()!.value as VariableDeclarationKind;
@@ -7578,10 +7580,7 @@ export class Parser {
         if (!(this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ";")) {
             const initialToken = this.tokens.peek();
             const secondToken = this.tokens.items[this.tokens.offset + 1];
-            if (
-                initialToken?.type === TokenType.IDENTIFIER &&
-                this.isVariableDeclarationKeyword(initialToken.value)
-            ) {
+            if (this.startsVariableDeclaration()) {
                 initializer = this.parseVarStatement();
             } else if (
                 initialToken?.type === TokenType.IDENTIFIER &&

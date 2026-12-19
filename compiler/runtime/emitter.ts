@@ -329,22 +329,6 @@ function maybeWrap(text: string, shouldWrap: boolean): string {
   return shouldWrap ? `(${text})` : text;
 }
 
-function conciseArrowBodyStartsWithObjectLiteral(expression: Expr): boolean {
-  switch (expression.kind) {
-    case NodeKind.ObjectLiteral:
-      return true;
-    case NodeKind.AsExpression:
-      return conciseArrowBodyStartsWithObjectLiteral((expression as AsExpression).expression);
-    case NodeKind.SatisfiesExpression:
-      return conciseArrowBodyStartsWithObjectLiteral((expression as SatisfiesExpression).expression);
-    case NodeKind.NonNullExpression:
-      return conciseArrowBodyStartsWithObjectLiteral((expression as NonNullExpression).expression);
-    default:
-      return false;
-  }
-}
-
-
 function parameterTypeName(parameter: FunctionParameter): string {
   return parameter.typeAnnotation?.name ?? "unknown";
 }
@@ -1961,7 +1945,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
             if (receiverAlias) {
               return prefix + `{ ${receiverAlias} return ${bodyText}; }`;
             }
-            return prefix + (conciseArrowBodyStartsWithObjectLiteral(bodyExpression) ? `(${bodyText})` : bodyText);
+            return prefix + (bodyText.startsWith("{") ? `(${bodyText})` : bodyText);
           } finally {
             activeLambdaReceiverExpression = previousReceiver;
             activeLambdaReceiverLabels = previousLabels;

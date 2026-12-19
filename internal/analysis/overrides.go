@@ -56,7 +56,7 @@ func (r *Result) checkExplicitOverrides(class *syntax.Class, origin *scope) {
 			if hasMember {
 				if !baseScope.packageDependency {
 					own, found := r.classContractMember(class, origin, name.Name, make(map[*syntax.Class]bool))
-					if found && !sameOverrideType(own, expected) {
+					if found && !r.satisfiesMemberContract(own, expected) {
 						expectedLabel := expected.label()
 						r.addOverrideTypeIssue("MYL2025", name.Range, class.Name.Name, class.ExtendsType.Name, name.Name, expectedLabel,
 							fmt.Sprintf("Member '%s' override type '%s' does not match base type '%s'", name.Name, own.label(), expectedLabel))
@@ -84,26 +84,6 @@ func (r *Result) addOverrideTypeIssue(code string, span lexer.Range, class, base
 		Code: code, Range: span, Message: message,
 		Data: overrideTypeDiagnostic{AbstractMemberDiagnostic{class, base, member}, expected},
 	})
-}
-
-func sameOverrideType(own, base contractMember) bool {
-	if own.method != base.method || len(own.parameters) != len(base.parameters) {
-		return false
-	}
-	for i, parameter := range own.parameters {
-		expected := base.parameters[i]
-		if optionalContractParameter(parameter) != optionalContractParameter(expected) || parameter.Rest != expected.Rest {
-			return false
-		}
-		actualType := own.typeRef.scope.resolveType(typeName(parameter.TypeAnnotation, "unknown"))
-		expectedType := base.typeRef.scope.resolveType(typeName(expected.TypeAnnotation, "unknown"))
-		if actualType != expectedType {
-			return false
-		}
-	}
-	actual := own.typeRef.resolvedName(make(map[aliasReference]bool))
-	expected := base.typeRef.resolvedName(make(map[aliasReference]bool))
-	return actual == expected || actual == "unknown" || expected == "unknown"
 }
 
 func (r *Result) checkMissingOverrides(class *syntax.Class, origin *scope) {

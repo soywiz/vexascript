@@ -1,0 +1,4 @@
+declare namespace Game { interface State { score: number } }
+declare module "scores" { export interface Board { name: string } }
+const state: Game.State = { score: 42 }
+console.log(state.score)

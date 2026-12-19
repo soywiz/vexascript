@@ -2,7 +2,8 @@ package lexer
 
 // Template contents become concatenations with synthetic punctuation, which
 // preserves the source ranges used by the parser, diagnostics and editor.
-func (l *lexer) template() []Token {
+func (l *lexer) template(previous *Token) []Token {
+	allowShorthand := !l.options.TypeScript && (allowsRegExp(previous) || previous.Value.String() == "yield")
 	start := l.pos
 	l.read()
 	literalStart := l.pos
@@ -35,7 +36,7 @@ func (l *lexer) template() []Token {
 			value = append(value, l.escape(start, true))
 		case '$':
 			braced := l.peek() == '{'
-			if !braced && (l.options.TypeScript || !identifierStart(l.peek())) {
+			if !braced && (!allowShorthand || !identifierStart(l.peek())) {
 				value = append(value, '$')
 				continue
 			}
@@ -102,7 +103,7 @@ func (l *lexer) templateExpression(fragments []Token, templateStart Position) []
 			token.setLeadingComments(comments)
 			fragments = append(fragments, token)
 		case '`':
-			for _, token := range l.template() {
+			for _, token := range l.template(&previous) {
 				if len(comments) > 0 {
 					token.setLeadingComments(comments)
 					comments = nil

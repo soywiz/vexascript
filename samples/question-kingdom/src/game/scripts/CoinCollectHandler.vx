@@ -14,13 +14,13 @@ export class CoinCollectHandler(
   private collectQueued = false;
   private elapsed = 0;
 
-  onBeginContact(context: ContactContext): void {
+  override onBeginContact(context: ContactContext): void {
     if (context.other.kind !== 'player' || collected || collectQueued) return;
     collectQueued = true;
     scene.defer(() => collect());
   }
 
-  lateUpdate(delta: number): void {
+  override lateUpdate(delta: number): void {
     if (collected) return;
     elapsed += delta;
     gameObject.view.y = homeY * PIXELS_PER_METER + Math.sin(elapsed * 4 + phase) * 7;

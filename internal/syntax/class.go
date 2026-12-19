@@ -290,8 +290,14 @@ func (p *parser) classDelegate(class *Class, annotation *Identifier) {
 		Base: p.location(ClassDelegateKind, annotation.Range.Start), TypeAnnotation: annotation, Expression: expression,
 	})
 }
+
 func (p *parser) declarationKind() string {
-	if p.is("let") || p.is("var") || p.is("val") || p.is("const") {
+	if !p.startsVariable() {
+		return ""
+	}
+	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
+	if next.Kind == lexer.Identifier || p.tokenAfterIs("[") || p.tokenAfterIs("{") ||
+		p.is("var") && p.tokenAfterIs("!") && p.tokens.KindAt(min(p.index+2, p.tokens.Len()-1)) == lexer.Identifier {
 		return p.advance().Value.String()
 	}
 	return ""

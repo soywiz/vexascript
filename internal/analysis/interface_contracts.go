@@ -47,7 +47,7 @@ func (r *Result) checkInterfaceContracts(class *syntax.Class, origin *scope) {
 				}
 				continue
 			}
-			if r.satisfiesInterfaceContract(actual, expected) {
+			if r.satisfiesMemberContract(actual, expected) {
 				continue
 			}
 			location := class.Name.Range
@@ -262,13 +262,20 @@ func (r *Result) inferredContractReturn(body *syntax.Block) string {
 	return "unknown"
 }
 
-func (r *Result) satisfiesInterfaceContract(actual, expected contractMember) bool {
-	if actual.method != expected.method || len(actual.parameters) != len(expected.parameters) {
+func (r *Result) satisfiesMemberContract(actual, expected contractMember) bool {
+	if actual.method != expected.method {
 		return false
 	}
 	for i, given := range actual.parameters {
+		// Implementations may ignore arguments but cannot require extra ones.
+		if i >= len(expected.parameters) {
+			if !optionalContractParameter(given) {
+				return false
+			}
+			continue
+		}
 		required := expected.parameters[i]
-		if optionalContractParameter(given) != optionalContractParameter(required) || given.Rest != required.Rest ||
+		if optionalContractParameter(required) && !optionalContractParameter(given) || given.Rest != required.Rest ||
 			!r.knownContractAssignable(typeMember{name: typeName(required.TypeAnnotation, "unknown"), scope: expected.typeRef.scope},
 				typeMember{name: typeName(given.TypeAnnotation, "unknown"), scope: actual.typeRef.scope}) {
 			return false

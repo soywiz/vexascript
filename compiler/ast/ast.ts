@@ -491,6 +491,7 @@ export abstract class CallableExpression extends Expr {
 }
 export class ArrowFunctionExpression extends CallableExpression {
     declare kind: NodeKind.ArrowFunctionExpression
+    declare typeParameters?: TypeParameter[]
 
     constructor(public body: Expr | BlockStatement, parameters: FunctionParameter[], public contextualObjectLiteral?: ObjectLiteral, async?: boolean, sync?: boolean, returnType?: Identifier) {
         super(NodeKind.ArrowFunctionExpression, parameters, async, sync, returnType)

@@ -252,7 +252,7 @@ func (p *parser) statement() Node {
 		decl := p.interfaceStatement(start)
 		decl.Declared = true
 		return decl
-	case p.typeScript && p.is("declare") && (p.tokenAfterIs("namespace") || p.tokenAfterIs("module") || p.tokenAfterIs("global")):
+	case p.is("declare") && (p.tokenAfterIs("namespace") || p.tokenAfterIs("module") || p.tokenAfterIs("global")):
 		p.advance()
 		return p.namespaceStatement(start, true)
 	case (p.is("namespace") || p.is("module")) && next.Kind == lexer.Identifier:
@@ -272,7 +272,7 @@ func (p *parser) statement() Node {
 		node := p.variable(start, p.ambientDepth > 0)
 		p.endStatement()
 		return node
-	case p.functionKeyword(p.peek()) || (p.is("async") || !p.typeScript && p.is("sync")) && p.functionKeyword(next):
+	case p.startsFunction() || (p.is("async") || !p.typeScript && p.is("sync")) && p.functionKeyword(next):
 		return p.function(start, p.ambientDepth > 0)
 	case p.is("declare") && p.functionKeyword(next):
 		prefix := p.advance()
@@ -336,7 +336,7 @@ func (p *parser) statement() Node {
 		return p.tryStatement(start)
 	case p.take("throw"):
 		return p.keywordExpression(start, ThrowStatement, "throw")
-	case !p.typeScript && p.take("defer"):
+	case !p.typeScript && (next.Kind == lexer.Identifier || p.tokenAfterIs("{")) && p.take("defer"):
 		return p.keywordExpression(start, DeferStatement, "defer")
 	case p.take("break"):
 		return p.branchStatement(BreakStatement, start)
@@ -363,7 +363,34 @@ func (p *parser) statement() Node {
 }
 
 func (p *parser) startsVariable() bool {
-	return p.tokens.KindAt(p.index) == lexer.Identifier && p.canStartVariable(p.value())
+	if p.tokens.KindAt(p.index) != lexer.Identifier || !p.canStartVariable(p.value()) {
+		return false
+	}
+	if !p.is("val") {
+		return true
+	}
+	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
+	return next.Kind == lexer.Identifier || p.tokenAfterIs("{") || p.tokenAfterIs("<") && !p.startsGenericCall() ||
+		p.tokenAfterIs("[") && next.Range.Start.Offset > p.peek().Range.End.Offset
+}
+
+func (p *parser) startsFunction() bool {
+	if !p.functionKeyword(p.peek()) {
+		return false
+	}
+	if p.is("function") {
+		return true
+	}
+	if p.tokenAfterIs("<") {
+		return !p.startsGenericCall()
+	}
+	return p.tokens.KindAt(min(p.index+1, p.tokens.Len()-1)) == lexer.Identifier || p.tokenAfterIs("*")
+}
+
+func (p *parser) startsGenericCall() bool {
+	probe := *p
+	probe.advance()
+	return probe.typeArgumentsFollowedBy("(") != nil
 }
 
 func (p *parser) canStartVariable(keyword string) bool {

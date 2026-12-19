@@ -12,7 +12,7 @@ export class QuestionBlockHandler(private const homeY: number) extends Component
   private bounceTime = 0;
   private hitQueued = false;
 
-  onBeginContact(context: ContactContext): void {
+  override onBeginContact(context: ContactContext): void {
     if (context.other.kind !== 'player' || used || hitQueued) return;
     const playerBody = context.other.owner.getComponent(Rigidbody)?.body;
     const blockBody = gameObject.getComponent(Rigidbody)?.body;
@@ -24,7 +24,7 @@ export class QuestionBlockHandler(private const homeY: number) extends Component
     }
   }
 
-  lateUpdate(delta: number): void {
+  override lateUpdate(delta: number): void {
     if (bounceTime > 0) {
       bounceTime = Math.max(0, bounceTime - delta);
       const progress = 1 - bounceTime / 0.24;

@@ -241,6 +241,7 @@ export function appendChildNodes(node: Node, children: Node[], keys?: string[]):
     }
     case NodeKind.ArrowFunctionExpression: {
       const current = node as ArrowFunctionExpression;
+      appendNodes(children, current.typeParameters, "typeParameters", keys);
       appendNodes(children, current.parameters, "parameters", keys);
       appendNode(children, current.returnType, "returnType", keys);
       appendNode(children, current.body, "body", keys);

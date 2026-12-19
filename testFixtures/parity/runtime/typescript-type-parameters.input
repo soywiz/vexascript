@@ -1,0 +1,7 @@
+interface Source<out T> { value: T }
+interface Sink<in T> { put: (v: T) => void }
+function keep<const T,>(value: T): T { return value }
+function echo<out>(value: out): out { return value }
+const source: Source<number> = { value: 42 }
+const sink: Sink<number> = { put: (n: number) => console.log(n) }
+sink.put(keep(echo(source.value)))

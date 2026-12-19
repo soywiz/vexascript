@@ -14,13 +14,13 @@ export class BeePatrol(
   private rigidbody!: Rigidbody;
   private elapsed = 0;
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const rigidbody = gameObject.getComponent(Rigidbody);
     if (!rigidbody) throw Error('BeePatrol requires a Rigidbody.');
     this.rigidbody = rigidbody;
   }
 
-  update(delta: number): void {
+  override update(delta: number): void {
     if (!(gameObject as BaseEnemy).alive) return;
     elapsed += delta;
     const position = rigidbody.body.GetPosition();
@@ -43,7 +43,7 @@ export class BeePatrol(
     });
   }
 
-  lateUpdate(): void {
+  override lateUpdate(): void {
     if (!(gameObject as BaseEnemy).alive) return;
     gameObject.view.scale.x = -this.direction;
   }

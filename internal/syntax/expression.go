@@ -160,7 +160,7 @@ type Conditional struct {
 
 func (p *parser) postfix(left Node, start lexer.Position) Node {
 	for !p.startsMatchArm() {
-		if template := p.peek().Template; template != nil && p.typeScript {
+		if template := p.peek().Template; template != nil {
 			left = p.taggedTemplate(left, start, template)
 			continue
 		}
@@ -338,8 +338,15 @@ func (p *parser) primary() Node {
 		return p.functionExpression()
 	case !p.typeScript && (p.is("async") || p.is("sync")) && p.tokenAfterIs("{"):
 		return p.trailingLambda()
-	case (p.is("async") || p.is("sync")) && p.hasAsyncArrow():
-		modifier := p.advance().Value.String()
+	case (p.is("async") || p.is("sync")) && p.hasAsyncArrow(), (p.is("(") || p.is("<")) && p.hasArrowParameters():
+		modifier := ""
+		if p.is("async") || p.is("sync") {
+			modifier = p.advance().Value.String()
+		}
+		var typeParameters []*TypeParameter
+		if p.take("<") {
+			typeParameters = p.typeParameters()
+		}
 		var parameters []*Parameter
 		var returnType *Identifier
 		if p.is("(") {
@@ -350,12 +357,9 @@ func (p *parser) primary() Node {
 			parameters = []*Parameter{{Base: p.location(FunctionParameter, name.Range.Start), Name: name}}
 		}
 		p.expect("=>")
-		return p.arrow(start, parameters, returnType, modifier == "async", modifier == "sync")
-	case p.is("(") && p.hasArrowParameters():
-		parameters := p.parameters()
-		returnType := p.returnAnnotation()
-		p.expect("=>")
-		return p.arrow(start, parameters, returnType, false, false)
+		arrow := p.arrow(start, parameters, returnType, modifier == "async", modifier == "sync")
+		arrow.TypeParameters = typeParameters
+		return arrow
 	case p.take("("):
 		if p.take(")") {
 			return p.location(MissingExpression, start)
@@ -392,7 +396,8 @@ func (p *parser) primary() Node {
 		return p.branchExpression(ContinueStatement, start)
 	case p.jsxEnabled && p.take("<"):
 		return p.jsx(start)
-	case !p.typeScript && p.take("match"):
+	case !p.typeScript && p.is("match") && p.startsMatchBody():
+		p.advance()
 		return p.match(start)
 	case p.is("import") && (p.tokenAfterIs("(") || p.tokenAfterIs(".")):
 		p.importExpression = true
@@ -465,15 +470,7 @@ func (p *parser) primary() Node {
 }
 
 func (p *parser) hasArrowParameters() (matches bool) {
-	next := p.afterParentheses(p.index)
-	if next < 0 {
-		return false
-	}
 	probe := *p
-	probe.index = next
-	if !probe.is(":") {
-		return probe.is("=>")
-	}
 	defer func() {
 		if failure := recover(); failure != nil {
 			if _, parseError := failure.(*Error); !parseError {
@@ -482,8 +479,29 @@ func (p *parser) hasArrowParameters() (matches bool) {
 			matches = false
 		}
 	}()
-	probe.returnAnnotation()
+	if probe.take("<") {
+		probe.typeParameters()
+		if !probe.is("(") {
+			return false
+		}
+	}
+	next := probe.afterParentheses(probe.index)
+	if next < 0 {
+		return false
+	}
+	probe.index = next
+	if probe.is(":") {
+		probe.returnAnnotation()
+	}
 	return probe.is("=>")
+}
+
+func (p *parser) startsMatchBody() bool {
+	if !p.tokenAfterIs("(") {
+		return p.tokenAfterIs("{")
+	}
+	next := p.afterParentheses(p.index + 1)
+	return next >= 0 && p.tokens.KindAt(next) == lexer.Symbol && p.tokens.At(next).Value.String() == "{"
 }
 
 func (p *parser) afterParentheses(start int) int {
@@ -512,7 +530,7 @@ func (p *parser) hasAsyncArrow() bool {
 	if probe.position().Line != keyword.Range.End.Line {
 		return false
 	}
-	if probe.is("(") {
+	if probe.is("(") || probe.is("<") {
 		return probe.hasArrowParameters()
 	}
 	if probe.peek().Kind != lexer.Identifier {

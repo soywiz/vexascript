@@ -15,7 +15,7 @@ export class EnemyDefeatAnimation extends Component {
     facing = gameObject.view.scale.x < 0 ? -1 : 1;
   }
 
-  lateUpdate(delta: number): void {
+  override lateUpdate(delta: number): void {
     if (!playing) return;
     elapsed += delta;
 

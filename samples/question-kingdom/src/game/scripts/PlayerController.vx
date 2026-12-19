@@ -32,13 +32,13 @@ export class PlayerController extends Component {
   private animationTime = 0;
   private currentTexture = '';
 
-  protected onAttach(): void {
+  protected override onAttach(): void {
     const rigidbody = gameObject.getComponent(Rigidbody);
     if (!rigidbody) throw Error('PlayerController requires a Rigidbody.');
     this.rigidbody = rigidbody;
   }
 
-  update(delta: number): void {
+  override update(delta: number): void {
     animationTime += delta;
     invulnerableTimer = Math.max(0, invulnerableTimer - delta);
     coyoteTimer = Math.max(0, coyoteTimer - delta);
@@ -99,14 +99,14 @@ export class PlayerController extends Component {
     }
   }
 
-  beforePhysicsStep(): void {
+  override beforePhysicsStep(): void {
     supportedThisStep = false;
     supportedByOneWayThisStep = false;
     supportVelocityXThisStep = 0;
     iceThisStep = false;
   }
 
-  afterPhysicsStep(): void {
+  override afterPhysicsStep(): void {
     grounded = supportedThisStep;
     supportedByOneWay = grounded && supportedByOneWayThisStep;
     supportVelocityX = grounded ? supportVelocityXThisStep : 0;
@@ -114,7 +114,7 @@ export class PlayerController extends Component {
     if (grounded) coyoteTimer = 0.1;
   }
 
-  onPostSolve(context: ContactContext, _impulse: b2ContactImpulse): void {
+  override onPostSolve(context: ContactContext, _impulse: b2ContactImpulse): void {
     if (!context.contact.IsEnabled() || !isTerrain(context.other.kind)) return;
     const manifold = b2WorldManifold();
     context.contact.GetWorldManifold(manifold);
@@ -127,7 +127,7 @@ export class PlayerController extends Component {
     }
   }
 
-  lateUpdate(): void {
+  override lateUpdate(): void {
     const velocity = rigidbody.body.GetLinearVelocity();
     const locomotionVelocityX = velocity.x - supportVelocityX;
     gameObject.view.rotation = Math.sin(animationTime * 16) * (Math.abs(locomotionVelocityX) / 8.4) * 0.025;

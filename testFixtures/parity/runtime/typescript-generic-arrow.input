@@ -1,0 +1,7 @@
+type Transform = <T>(x: T) => T
+const keep = <T,>(v: T): T => v
+const use: Transform = keep
+const second = <A, B>(a: A, b: B) => b
+const val = <T,>(input: T) => console.log(input)
+val<number>(42)
+console.log(keep(42), use("ok"), second(0, "last"))
