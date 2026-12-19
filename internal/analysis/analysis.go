@@ -689,7 +689,10 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.CatchClause != nil {
 			local := s.child()
 			if parameter := node.CatchClause.Parameter; parameter != nil {
-				r.bind(local, parameter, node.CatchClause, "parameter", "any")
+				if annotation := node.CatchClause.TypeAnnotation; annotation != nil && annotation.Name != "any" && annotation.Name != "unknown" {
+					r.addIssue(annotation, "MYL2000", "Catch parameter type must be 'any' or 'unknown'")
+				}
+				r.bindPattern(parameter, node.CatchClause, local, "parameter", typeName(node.CatchClause.TypeAnnotation, "any"))
 			}
 			r.statement(node.CatchClause.Body, local)
 		}
@@ -728,6 +731,9 @@ func (r *Result) bindPattern(node, declaration syntax.Node, s *scope, kind, valu
 			r.bindPattern(element, declaration, s, kind, "any")
 		}
 	case *syntax.BindingItem:
+		if n.Computed {
+			r.expression(n.PropertyName, s)
+		}
 		r.expression(n.Initializer, s)
 		r.bindPattern(n.Name, declaration, s, kind, s.annotationType(n.TypeAnnotation, valueType))
 	}
@@ -748,6 +754,10 @@ func (r *Result) refineObjectBinding(binding *syntax.ObjectBinding, member typeM
 			key = item.Name
 		}
 		property := objectPropertyName(key)
+		if item.Computed {
+			property = computedObjectKey(key, member.scope)
+		}
+		property = propertyKey(property)
 		if property == "" {
 			continue
 		}
@@ -1037,6 +1047,13 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			}
 		}
 		assignment := node.Kind == syntax.AssignmentExpression
+		if assignment && node.Operator == "=" && isDestructuringTarget(node.Left) {
+			valueType = r.expressionInContext(node.Right, s, false, expected)
+			source := r.inferenceType(node.Right, s)
+			r.destructuringWrite(node.Left, source, s)
+			r.typeMembers[node] = source
+			break
+		}
 		if assignment && !isAssignmentTarget(node.Left) {
 			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
 		}

@@ -245,6 +245,22 @@ function normalizeVarKind(kind: string): "let" | "var" | "const" {
   return "let";
 }
 
+function runtimeOperand(expr: Expr): Expr {
+  while (expr instanceof AsExpression || expr instanceof SatisfiesExpression || expr instanceof NonNullExpression) {
+    expr = expr.expression;
+  }
+  return expr;
+}
+
+// ECMAScript forbids mixing ?? with && or || without explicit groups,
+// even when ordinary precedence would produce the desired tree.
+function mixesNullish(operator: string, child: Expr): boolean {
+  if (!(child instanceof BinaryExpression)) return false;
+  return operator === "??"
+    ? child.operator === "||" || child.operator === "&&"
+    : operator === "||" && child.operator === "??";
+}
+
 function binaryPrecedence(operator: BinaryExpression["operator"]): number {
   switch (operator) {
     case "??":
@@ -1437,17 +1453,11 @@ function emitCallArgumentTexts(callee: Expr, args: Expr[]): string[] {
   return ordered;
 }
 
-function emitObjectPropertyKey(property: ObjectProperty): string {
-  if (property.computed) {
-    return `[${emitExpression(property.key)}]`;
-  }
-  if (property.key instanceof Identifier) {
-    return (property.key as Identifier).name;
-  }
-  if (property.key instanceof StringLiteral) {
-    return JSON.stringify((property.key as StringLiteral).value);
-  }
-  return emitExpression(property.key);
+function emitObjectPropertyKey(key: Expr, computed?: boolean): string {
+  if (computed) return `[${emitExpression(key)}]`;
+  if (key instanceof Identifier) return key.name;
+  if (key instanceof StringLiteral) return JSON.stringify(key.value);
+  return emitExpression(key);
 }
 
 function isStructuralMatcherPattern(expression: Expr): boolean {
@@ -1598,14 +1608,13 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         const precedence = binaryPrecedence(binary.operator);
         const assoc: Assoc = binary.operator === "**" ? "right" : "left";
 
-        const leftChildNeedsWrap =
-          binary.left instanceof BinaryExpression &&
-          binaryPrecedence((binary.left as BinaryExpression).operator) === precedence &&
-          assoc === "right";
-        const rightChildNeedsWrap =
-          binary.right instanceof BinaryExpression &&
-          binaryPrecedence((binary.right as BinaryExpression).operator) === precedence &&
-          assoc === "left";
+        const left = runtimeOperand(binary.left);
+        const right = runtimeOperand(binary.right);
+        const leftChildNeedsWrap = mixesNullish(binary.operator, left) ||
+          (assoc === "right" && (left instanceof UnaryExpression ||
+            left instanceof BinaryExpression && binaryPrecedence(left.operator) === precedence));
+        const rightChildNeedsWrap = mixesNullish(binary.operator, right) ||
+          (assoc === "left" && right instanceof BinaryExpression && binaryPrecedence(right.operator) === precedence);
 
         const leftText = maybeWrap(emitExpression(binary.left, precedence, "left"), leftChildNeedsWrap);
         const rightText = maybeWrap(emitExpression(binary.right, precedence, "right"), rightChildNeedsWrap);
@@ -1818,7 +1827,9 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
       }
       case NodeKind.NewExpression: {
         const newExpression = expression as NewExpression;
-        const calleeText = emitExpression(newExpression.callee, PREC_MEMBER, "left");
+        let base = runtimeOperand(newExpression.callee);
+        while (base instanceof MemberExpression) base = runtimeOperand(base.object);
+        const calleeText = maybeWrap(emitExpression(newExpression.callee, PREC_MEMBER, "left"), base instanceof CallExpression);
         if (newExpression.args) {
           return `new ${calleeText}(${emitCallArgumentTexts(newExpression.callee, newExpression.args).join(", ")})`;
         }
@@ -1879,6 +1890,9 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
               return `...${emitExpression((property as ObjectSpreadProperty).argument)}`;
             }
             const objectProperty = property as ObjectProperty;
+            if (objectProperty.shorthand && objectProperty.value instanceof AssignmentExpression) {
+              return emitExpression(objectProperty.value);
+            }
             if (objectProperty.shorthand && objectProperty.key instanceof Identifier) {
               const identifier = objectProperty.key as Identifier;
               const delegate = activeState.variableDelegates.get(identifier.name);
@@ -1886,7 +1900,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
                 ? `${identifier.name}: ${emitVariableDelegateRead(delegate)}`
                 : identifier.name;
             }
-            const key = emitObjectPropertyKey(objectProperty);
+            const key = emitObjectPropertyKey(objectProperty.key, objectProperty.computed);
             if (objectProperty.method && objectProperty.value instanceof FunctionExpression) {
               const fn = objectProperty.value as FunctionExpression;
               const prefix = objectProperty.accessorKind ? objectProperty.accessorKind + " " : asyncEmitPrefix(fn.async, fn.sync);
@@ -2039,7 +2053,7 @@ function emitBindingElement(element: BindingElement, objectPattern: boolean): st
   const rest = element.rest ? "..." : "";
   const name = emitBindingName(element.name);
   const property = objectPattern && element.propertyName
-    ? `${element.propertyName instanceof Identifier ? element.propertyName.name : JSON.stringify(element.propertyName.value)}: `
+    ? `${emitObjectPropertyKey(element.propertyName, element.computed)}: `
     : "";
   const initializer = element.initializer ? ` = ${emitListElement(element.initializer)}` : "";
   return `${rest}${property}${name}${initializer}`;
@@ -2526,8 +2540,9 @@ function emitForStatement(statement: ForStatement): string {
     const awaitPrefix = isAsyncFor(statement) ? "await " : "";
     if (statement.iterator instanceof Identifier) {
       const iteratorName = (statement.iterator as Identifier).name;
-      if (statement.iterationKind === "in" && activeState.sourceLanguage !== "vexa") {
-        return `for ${awaitPrefix}(${iteratorName} in ${emitExpression(statement.iterable)}) ${emitStatement(statement.body)}`;
+      // A reference to an existing binding is an expression. A fresh shorthand iterator is a declaration.
+      if (activeState.sourceLanguage === "typescript" || activeState.expressionTypes?.has(statement.iterator)) {
+        return `for ${awaitPrefix}(${iteratorName} ${statement.iterationKind} ${emitExpression(statement.iterable)}) ${emitStatement(statement.body)}`;
       }
       return `for ${awaitPrefix}(const ${iteratorName} of ${emitExpression(statement.iterable)}) ${emitStatement(statement.body)}`;
     }
@@ -3063,7 +3078,7 @@ export function emitStatement(statement: Statement): string {
       const tryPart = `try ${emitBlock(tryStatement.tryBlock)}`;
       const catchPart = tryStatement.catchClause
         ? tryStatement.catchClause.parameter
-          ? ` catch (${tryStatement.catchClause.parameter.name}) ${emitBlock(tryStatement.catchClause.body)}`
+          ? ` catch (${emitBindingName(tryStatement.catchClause.parameter)}) ${emitBlock(tryStatement.catchClause.body)}`
           : ` catch ${emitBlock(tryStatement.catchClause.body)}`
         : "";
       const finallyPart = tryStatement.finallyBlock

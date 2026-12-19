@@ -1,0 +1,6 @@
+let x: number
+let y: number
+;({user: {x}, stats: {y = 7}} = {user: {x: 4}, stats: {}})
+console.log(x, y)
+;[{x}, {y = x}] = [{x: 11}, {}]
+console.log(x, y)

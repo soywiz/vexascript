@@ -159,6 +159,20 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 		}
 	}
 	switch variable := iterator.(type) {
+	case *syntax.Identifier:
+		existing := parent.lookup(variable.Name)
+		writable := existing != nil && (existing.Kind == "let" || existing.Kind == "var" || existing.Kind == "parameter")
+		_, isRange := iterable.(*syntax.Range)
+		if kind != "" && (r.program.TypeScript || writable && !(kind == "in" && isRange)) {
+			if kind == "in" {
+				member = typeMember{name: "string", scope: parent}
+			}
+			r.destructuringWrite(iterator, member, local)
+			return local, async
+		}
+	case *syntax.Object, *syntax.Array, *syntax.Member:
+		r.destructuringWrite(iterator, member, local)
+		return local, async
 	case *syntax.LoopVariable:
 		name, declarationKind = variable.Name, variable.DeclarationKind
 	case *syntax.Variable:

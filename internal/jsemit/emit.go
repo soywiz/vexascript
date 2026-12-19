@@ -230,6 +230,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		return "{" + e.arguments(n.Properties) + "}"
 	case *syntax.ObjectEntry:
 		if n.Shorthand {
+			if _, assignment := n.Value.(*syntax.Binary); assignment {
+				return e.expression(n.Value, 0)
+			}
 			key := n.Key.(*syntax.Identifier).Name
 			value := e.expression(n.Value, 0)
 			if key != value {
@@ -419,7 +422,19 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return of + dot + e.expression(n.Property, 0)
 	case *syntax.New:
-		return "new " + e.expression(n.Callee, 15) + "(" + e.callArguments(n.Callee, n.Args) + ")"
+		callee := e.expression(n.Callee, 15)
+		base := runtimeOperand(n.Callee)
+		for {
+			member, ok := base.(*syntax.Member)
+			if !ok {
+				break
+			}
+			base = runtimeOperand(member.Object)
+		}
+		if _, call := base.(*syntax.Call); call {
+			callee = "(" + callee + ")"
+		}
+		return "new " + callee + "(" + e.callArguments(n.Callee, n.Args) + ")"
 	case *syntax.Chain:
 		name := fmt.Sprintf("$$chain_%d", *e.generated)
 		*e.generated++
@@ -519,6 +534,29 @@ func (e emitter) extensionCall(name, receiver string, args []syntax.Node, option
 	})
 }
 
+func runtimeOperand(node syntax.Node) syntax.Node {
+	for {
+		switch n := node.(type) {
+		case *syntax.Assertion:
+			node = n.Expression
+		case *syntax.NonNull:
+			node = n.Expression
+		default:
+			return node
+		}
+	}
+}
+
+// JavaScript requires an explicit group at a boundary between ?? and && or ||.
+func logicalOperandPrecedence(operator string, operand syntax.Node, precedence int) int {
+	child, ok := runtimeOperand(operand).(*syntax.Binary)
+	if ok && (operator == "??" && (child.Operator == "&&" || child.Operator == "||") ||
+		(operator == "||" || operator == "&&") && child.Operator == "??") {
+		return syntax.Precedence("&&") + 1
+	}
+	return precedence
+}
+
 func (e emitter) binary(node *syntax.Binary, parent int) string {
 	if node.Kind == syntax.AssignmentExpression {
 		if write := e.extensionPropertyWrite(node, node.Left); write != "" {
@@ -546,8 +584,12 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	if syntax.RightAssociative(operator) {
 		leftPrecedence, rightPrecedence = precedence+1, precedence
 	}
+	if operator == "??" || operator == "||" || operator == "&&" {
+		leftPrecedence = logicalOperandPrecedence(operator, node.Left, leftPrecedence)
+		rightPrecedence = logicalOperandPrecedence(operator, node.Right, rightPrecedence)
+	}
 	if operator == "**" {
-		if _, ok := node.Left.(*syntax.Unary); ok {
+		if _, ok := runtimeOperand(node.Left).(*syntax.Unary); ok {
 			leftPrecedence = 15
 		}
 	}
@@ -711,7 +753,14 @@ func (e emitter) statement(node syntax.Node) string {
 			return "return " + e.expression(n.Expression, 0) + ";"
 		}
 		e.discarded = n.Expression
-		return e.expression(n.Expression, 0) + ";"
+		text := e.expression(n.Expression, 0)
+		if assignment, ok := n.Expression.(*syntax.Binary); ok && assignment.Operator == "=" {
+			switch assignment.Left.(type) {
+			case *syntax.Object, *syntax.Array:
+				text = "(" + text + ")"
+			}
+		}
+		return text + ";"
 	case *syntax.If:
 		text := "if (" + e.expression(n.Condition, 0) + ") " + e.statement(n.ThenBranch)
 		if n.ElseBranch != nil {
@@ -745,7 +794,12 @@ func (e emitter) statement(node syntax.Node) string {
 	case *syntax.ForEach:
 		body := e.statement(n.Body)
 		identifier, single := n.Iterator.(*syntax.Identifier)
-		if interval, ok := n.Iterable.(*syntax.Range); ok && single && n.IterationKind == "of" && !e.options.Conservative && e.controlValues[n.Iterable].code == "" {
+		assignment := false
+		if single {
+			binding := e.analysis.Bindings[identifier]
+			assignment = n.TypeScript || binding != nil && binding.Name != identifier
+		}
+		if interval, ok := n.Iterable.(*syntax.Range); ok && single && !assignment && n.IterationKind == "of" && !e.options.Conservative && e.controlValues[n.Iterable].code == "" {
 			iterator := identifier.Name
 			comparison := "<="
 			if interval.Exclusive {
@@ -760,12 +814,10 @@ func (e emitter) statement(node syntax.Node) string {
 			prefix += "await "
 		}
 		iterator, kind := e.iterator(n.Iterator), n.IterationKind
-		if kind == "in" && single {
-			if n.TypeScript {
-				iterator = identifier.Name
-			} else {
-				kind = "of"
-			}
+		if assignment {
+			iterator = identifier.Name
+		} else if kind == "in" && single {
+			kind = "of"
 		}
 		return prefix + "(" + iterator + " " + kind + " " + e.expression(n.Iterable, 0) + ") " + body
 	case *syntax.Base:

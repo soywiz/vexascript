@@ -205,7 +205,7 @@ func (d *Document) semanticKinds(tokens []lexer.Token, resolved bool) (map[lexer
 			markBinding(n.Name, semanticParameter)
 			mark(n.TypeAnnotation, semanticType)
 		case *syntax.BindingItem:
-			if key, ok := n.PropertyName.(*syntax.Identifier); ok && !n.Shorthand {
+			if key, ok := n.PropertyName.(*syntax.Identifier); ok && !n.Shorthand && !n.Computed {
 				mark(key, semanticProperty)
 			}
 		case *syntax.PrimaryParameter:
@@ -243,7 +243,8 @@ func (d *Document) semanticKinds(tokens []lexer.Token, resolved bool) (map[lexer
 		case *syntax.AnnotationStatement:
 			mark(n.Name, semanticAnnotation)
 		case *syntax.CatchClause:
-			mark(n.Parameter, semanticParameter)
+			markBinding(n.Parameter, semanticParameter)
+			mark(n.TypeAnnotation, semanticType)
 		case *syntax.Assertion:
 			mark(n.TypeAnnotation, semanticType)
 		case *syntax.Import:

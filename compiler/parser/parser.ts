@@ -161,6 +161,7 @@ export class Parser {
     private subjectMatchArmBodyDepth = 0;
     private arrayComprehensionBodyDepth = 0;
     private arrayLiteralElementDepth = 0;
+    private inAssignmentPattern = false;
     private readonly jsxOpenTagNames: Array<string | null> = [];
 
     constructor(public tokens: ListReader<Token>, options: ParserOptions = {}) {
@@ -2324,20 +2325,16 @@ export class Parser {
                 const computed: boolean = parsedKey.computed;
                 let separator = this.tokens.peek();
 
-                if (!modifier && !computed && key instanceof Identifier && (
-                    separator?.type === TokenType.SYMBOL && (separator.value === "," || separator.value === "}")
-                )) {
-                    properties.push(
-                        this.attachNodeBounds(
-                            new ObjectProperty(key, this.attachNodeBounds(
-                                    new Identifier((key as Identifier).name),
-                                    key.firstToken,
-                                    key.lastToken
-                                ), undefined, true),
-                            key.firstToken,
-                            key.lastToken
-                        )
-                    );
+                if (!modifier && !computed && key instanceof Identifier && separator?.type === TokenType.SYMBOL &&
+                    (separator.value === "," || separator.value === "}" || (this.inAssignmentPattern && separator.value === "="))) {
+                    const target = this.attachNodeBounds(new Identifier(key.name), key.firstToken, key.lastToken);
+                    let value: Expr = target;
+                    if (separator.value === "=") {
+                        this.tokens.skip();
+                        const initializer = this.parseAssignment();
+                        value = this.attachNodeBounds(new AssignmentExpression("=", target, initializer), key.firstToken, initializer.lastToken);
+                    }
+                    properties.push(this.attachNodeBounds(new ObjectProperty(key, value, undefined, true), key.firstToken, value.lastToken));
                 } else {
                     let methodTypeParameters: TypeParameter[] | undefined;
                     if (separator?.type === TokenType.SYMBOL && separator.value === "<") {
@@ -3139,6 +3136,55 @@ export class Parser {
         }
     }
 
+    private afterGroup(start: number, close: string): number {
+        const open = this.tokens.items[start]!.value;
+        let depth = 1;
+        for (let i = start + 1; i < this.tokens.items.length; i++) {
+            const token = this.tokens.items[i]!;
+            if (token.type !== TokenType.SYMBOL) continue;
+            if (token.value === open) depth++;
+            if (token.value === close && --depth === 0) return i + 1;
+        }
+        return -1;
+    }
+
+    // A brace inside a destructuring target is an object pattern even when
+    // { x } or { x = value } could otherwise be a VexaScript brace lambda.
+    private startsAssignmentPattern(start: number): boolean {
+        const end = this.afterGroup(start, this.tokens.items[start]!.value === "{" ? "}" : "]");
+        const token = this.tokens.items[end];
+        return token?.type === TokenType.SYMBOL && token.value === "=";
+    }
+
+    // Stop before the loop separator. Ordinary expression parsing treats
+    // `in` as a binary operator, including after a member or index access.
+    private startsForTarget(): boolean {
+        let i = this.tokens.offset;
+        const first = this.tokens.items[i];
+        if (first?.type === TokenType.IDENTIFIER) i++;
+        else if (first?.type !== TokenType.SYMBOL || !["{", "[", "("].includes(first.value)) return false;
+        while (i >= 0) {
+            const token = this.tokens.items[i];
+            if (token?.type === TokenType.IDENTIFIER) return token.value === "in" || token.value === "of";
+            if (token?.type !== TokenType.SYMBOL) return false;
+            if (token.value === "." && this.tokens.items[i + 1]?.type === TokenType.IDENTIFIER) i += 2;
+            else if (token.value === "[") i = this.afterGroup(i, "]");
+            else if (token.value === "(") i = this.afterGroup(i, ")");
+            else if (token.value === "{") i = this.afterGroup(i, "}");
+            else return false;
+        }
+        return false;
+    }
+
+    private parseAssignmentPattern(open: Token): Expr {
+        this.inAssignmentPattern = true;
+        try {
+            return open.value === "{" ? this.parseObjectLiteralFromConsumedOpen(open) : this.parseArrayLiteral();
+        } finally {
+            this.inAssignmentPattern = false;
+        }
+    }
+
     private parsePrimary(): Expr {
         const token = this.tokens.read();
 
@@ -3160,12 +3206,16 @@ export class Parser {
             return expr;
         }
 
+        if (token?.type === TokenType.SYMBOL && (token.value === "[" || token.value === "{") &&
+            !this.inAssignmentPattern && this.startsAssignmentPattern(this.tokens.offset - 1)) {
+            return this.parseAssignmentPattern(token);
+        }
         if (token?.type === TokenType.SYMBOL && token.value === "[") {
             return this.parseArrayLiteral();
         }
 
         if (token?.type === TokenType.SYMBOL && token.value === "{") {
-            if (this.matcherPatternDepth > 0) {
+            if (this.matcherPatternDepth > 0 || this.inAssignmentPattern) {
                 return this.parseObjectLiteralFromConsumedOpen(token);
             }
             return this.parseBraceExpressionFromConsumedOpen(token);
@@ -3644,8 +3694,14 @@ export class Parser {
                 }
             }
 
-            if (token?.type === TokenType.SYMBOL && token.value === "?." && this.peekToken(1)?.type === TokenType.SYMBOL && this.peekToken(1)?.value === "(") {
+            if (token?.type === TokenType.SYMBOL && token.value === "?." && this.peekToken(1)?.type === TokenType.SYMBOL &&
+                (this.peekToken(1)?.value === "(" || this.peekToken(1)?.value === "<")) {
                 this.tokens.skip();
+                if (this.tokens.peek()?.value === "<") {
+                    const typeArguments = this.tryParseInvocationTypeArguments();
+                    if (!typeArguments) this.fail("Expected type arguments for optional call", this.tokens.peek());
+                    pendingTypeArguments = typeArguments;
+                }
                 const parsedArguments = this.parseCallArgumentList();
                 const args = parsedArguments.args;
                 const close = parsedArguments.close;
@@ -5207,34 +5263,24 @@ export class Parser {
         }
         let propertyName: BindingElement["propertyName"];
         let name: BindingName;
-        const propertyLiteralToken = this.tokens.peek();
-        if (
-            allowPropertyName
-            && propertyLiteralToken?.type === TokenType.STRING
-        ) {
-            this.tokens.skip();
-            const separatorToken = this.tokens.peek();
-            if (!(separatorToken?.type === TokenType.SYMBOL && separatorToken.value === ":")) {
-                this.fail("Expected ':' after string literal property name in binding pattern", this.tokenAt(separatorToken));
-            }
-            this.tokens.skip();
-            propertyName = this.attachNodeBounds(
-                new StringLiteral(propertyLiteralToken.value),
-                propertyLiteralToken,
-                propertyLiteralToken
-            );
-            name = this.parseBindingName();
-        } else {
-            const firstName = this.parseBindingName();
-            name = firstName;
-            const nextToken = this.tokens.peek();
-            if (allowPropertyName && firstName instanceof Identifier && nextToken?.type === TokenType.SYMBOL && nextToken.value === ":") {
+        let computed = false;
+        if (allowPropertyName && !rest) {
+            const property = this.parseObjectLiteralKey();
+            computed = property.computed;
+            const separator = this.tokens.peek();
+            if (separator?.type === TokenType.SYMBOL && separator.value === ":") {
                 this.tokens.skip();
-                propertyName = firstName;
+                propertyName = property.key;
                 name = this.parseBindingName();
-            } else if (allowPropertyName && firstName instanceof Identifier) {
+            } else if (!computed && property.key instanceof Identifier) {
+                name = property.key;
                 shorthand = true;
+            } else {
+                this.fail("Expected ':' after property name in binding pattern", this.tokenAt(separator));
             }
+        } else {
+            name = this.parseBindingName();
+            shorthand = allowPropertyName && name instanceof Identifier;
         }
         let typeAnnotation: Identifier | undefined;
         const typeSeparator = allowPropertyName ? "::" : ":";
@@ -5249,6 +5295,7 @@ export class Parser {
         }
         const element: BindingElement = new BindingElement(name);
         if (propertyName) element.propertyName = propertyName;
+        if (computed) element.computed = true;
         if (typeAnnotation) element.typeAnnotation = typeAnnotation;
         if (shorthand) element.shorthand = true;
         if (rest) element.rest = true;
@@ -7553,20 +7600,13 @@ export class Parser {
 
         let initializer: VarStatement | Expr | undefined;
         if (!(this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ";")) {
-            const initialToken = this.tokens.peek();
-            const secondToken = this.tokens.items[this.tokens.offset + 1];
             if (this.startsVariableDeclaration()) {
                 initializer = this.parseVarStatement();
-            } else if (
-                initialToken?.type === TokenType.IDENTIFIER &&
-                secondToken?.type === TokenType.IDENTIFIER &&
-                (secondToken.value === "in" || secondToken.value === "of")
-            ) {
-                const identifierToken = this.tokens.read();
-                if (identifierToken?.type !== TokenType.IDENTIFIER) {
-                    this.fail("Expected identifier iterator in VexaScript for-in/of statement", this.tokenAt(identifierToken));
-                }
-                initializer = this.buildIdentifierFromToken(identifierToken);
+            } else if (this.startsForTarget()) {
+                const token = this.tokens.peek()!;
+                initializer = token.value === "{" || token.value === "["
+                    ? this.parseAssignmentPattern(this.tokens.read()!)
+                    : this.parsePostfix();
             } else {
                 initializer = this.parseExpressionOrThrow();
             }
@@ -7593,7 +7633,8 @@ export class Parser {
                     this.fail("for-in/of iterator declaration cannot have an initializer", iteratorDeclaration.firstToken);
                 }
             } else {
-                if (this.language === "vexa" && !(initializer instanceof Identifier)) {
+                if (this.language === "vexa" && !(initializer instanceof Identifier || initializer instanceof MemberExpression ||
+                    initializer instanceof ObjectLiteral || initializer instanceof ArrayLiteral)) {
                     this.fail("Expected identifier iterator in VexaScript for-in/of statement", initializer.firstToken);
                 }
             }
@@ -7955,15 +7996,15 @@ export class Parser {
         let catchClause: CatchClause | undefined;
         if (this.tokens.peek()?.type === TokenType.IDENTIFIER && this.tokens.peek()?.value === "catch") {
             const catchKeyword = this.tokens.read();
-            let parameter: Identifier | undefined;
+            let parameter: BindingName | undefined;
+            let typeAnnotation: Identifier | undefined;
             if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "(") {
                 this.tokens.skip();
-                const parameterToken = this.tokens.read();
-                if (parameterToken?.type !== TokenType.IDENTIFIER) {
-                    this.fail("Expected catch parameter identifier", this.tokenAt(parameterToken));
+                parameter = this.parseBindingName();
+                if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ":") {
+                    this.tokens.skip();
+                    typeAnnotation = this.parseTypeAnnotationNode();
                 }
-                parameter = this.buildIdentifierFromToken(parameterToken);
-
                 const closeParen = this.tokens.read();
                 if (closeParen?.type !== TokenType.SYMBOL || closeParen.value !== ")") {
                     this.fail("Expected ')' after catch parameter", this.tokenAt(closeParen));
@@ -7971,10 +8012,7 @@ export class Parser {
             }
 
             const catchBody = this.parseBlockStatement();
-            catchClause = new CatchClause(catchBody);
-            if (parameter) {
-                catchClause.parameter = parameter;
-            }
+            catchClause = new CatchClause(catchBody, parameter, typeAnnotation);
             this.attachNodeBounds(catchClause, catchKeyword, catchBody.lastToken ?? this.getLastReadToken() ?? catchKeyword);
         }
 

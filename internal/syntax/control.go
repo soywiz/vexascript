@@ -105,8 +105,44 @@ type Try struct {
 
 type CatchClause struct {
 	Base
-	Body      *Block      `json:"body"`
-	Parameter *Identifier `json:"parameter,omitempty"`
+	Body           *Block      `json:"body"`
+	Parameter      Node        `json:"parameter,omitempty"`
+	TypeAnnotation *Identifier `json:"typeAnnotation,omitempty"`
+}
+
+// Keep the in separator out of binary expressions after a member or index.
+func (p *parser) startsForTarget() bool {
+	i := p.index
+	if p.peek().Kind == lexer.Identifier {
+		i++
+	} else if !p.is("{") && !p.is("[") && !p.is("(") {
+		return false
+	}
+	for i >= 0 && i < p.tokens.Len()-1 {
+		token := p.tokens.At(i)
+		if token.Kind == lexer.Identifier {
+			return token.Value.String() == "in" || token.Value.String() == "of"
+		}
+		if token.Kind != lexer.Symbol {
+			return false
+		}
+		switch token.Value.String() {
+		case ".":
+			if p.tokens.KindAt(i+1) != lexer.Identifier {
+				return false
+			}
+			i += 2
+		case "[":
+			i = p.afterGroup(i, "[", "]")
+		case "(":
+			i = p.afterParentheses(i)
+		case "{":
+			i = p.afterGroup(i, "{", "}")
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 func (p *parser) forStatement(start lexer.Position) Node {
@@ -117,8 +153,12 @@ func (p *parser) forStatement(start lexer.Position) Node {
 	switch {
 	case p.startsVariable():
 		initializer = p.variable(initializerStart, false)
-	case p.peek().Kind == lexer.Identifier && (p.tokenAfterIs("of") || p.tokenAfterIs("in")):
-		initializer = p.identifier()
+	case p.startsForTarget():
+		if p.is("{") || p.is("[") {
+			initializer = p.assignmentPattern()
+		} else {
+			initializer = p.postfix(p.primary(), initializerStart)
+		}
 	case !p.is(";"):
 		initializer = p.sequenceExpression()
 	}
@@ -147,13 +187,15 @@ func (p *parser) tryStatement(start lexer.Position) Node {
 	node := &Try{TryBlock: p.block()}
 	catchStart := p.position()
 	if p.take("catch") {
-		var parameter *Identifier
+		var parameter Node
+		var annotation *Identifier
 		if p.take("(") {
-			parameter = p.identifier()
+			parameter = p.binding()
+			annotation = p.annotation()
 			p.expect(")")
 		}
 		body := p.block()
-		node.CatchClause = &CatchClause{p.location(CatchClauseKind, catchStart), body, parameter}
+		node.CatchClause = &CatchClause{p.location(CatchClauseKind, catchStart), body, parameter, annotation}
 	}
 	if p.take("finally") {
 		node.FinallyBlock = p.block()

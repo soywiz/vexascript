@@ -90,10 +90,6 @@ function copyNodeBounds<T extends Node>(target: T, source: Node): T {
   return target;
 }
 
-function cloneIdentifier(identifier: Identifier): Identifier {
-  return copyNodeBounds(new Identifier(identifier.name, identifier.receiverLabel), identifier);
-}
-
 function cloneFunctionParameter(parameter: FunctionParameter): FunctionParameter {
   return copyNodeBounds(new FunctionParameter(
     parameter.name,
@@ -869,7 +865,8 @@ function lowerControlStatement(
       const catchClause = tried.catchClause
         ? copyNodeBounds(new CatchClause(
             lowerControlStatement(tried.catchClause.body, state)[0] as BlockStatement,
-            tried.catchClause.parameter
+            tried.catchClause.parameter,
+            tried.catchClause.typeAnnotation
           ), tried.catchClause)
         : undefined;
       const finallyBlock = tried.finallyBlock
@@ -997,7 +994,8 @@ function lowerForStatement(statement: ForStatement, options: LoweringOptions): F
     ), statement);
   }
 
-  if (options.lowerRangeForLoops !== false && statement.iterationKind === "of" && statement.iterable instanceof RangeExpression) {
+  if (options.lowerRangeForLoops !== false && statement.iterationKind === "of" && statement.iterable instanceof RangeExpression &&
+      !(statement.iterator instanceof Identifier && options.expressionTypeName?.(statement.iterator))) {
     const iteratorName =
       statement.iterator instanceof Identifier
         ? (statement.iterator as Identifier).name
@@ -1028,9 +1026,7 @@ function lowerForStatement(statement: ForStatement, options: LoweringOptions): F
 
   const iterator = statement.iterator instanceof VarStatement
     ? cloneVarStatement(statement.iterator)
-    : statement.iterator instanceof Identifier
-      ? cloneIdentifier(statement.iterator)
-      : statement.iterator;
+    : statement.iterator;
   return copyNodeBounds(new ForStatement(
     lowerStatement(statement.body, options),
     statement.isAwait,
@@ -1176,7 +1172,8 @@ function lowerStatement(statement: Statement, options: LoweringOptions): Stateme
       const catchClause = s.catchClause
         ? copyNodeBounds(new CatchClause(
             lowerBlockStatement(s.catchClause.body, options),
-            s.catchClause.parameter
+            s.catchClause.parameter,
+            s.catchClause.typeAnnotation
           ), s.catchClause)
         : undefined;
       return copyNodeBounds(new TryStatement(

@@ -647,7 +647,7 @@ export class FunctionParameter extends CallableParameterNode {
 export class BindingElement extends Node {
     declare kind: NodeKind.BindingElement
 
-    constructor(public name: BindingName, public propertyName?: Identifier | StringLiteral, public typeAnnotation?: Identifier, public shorthand?: boolean, public rest?: boolean, public initializer?: Expr) {
+    constructor(public name: BindingName, public propertyName?: Expr, public typeAnnotation?: Identifier, public shorthand?: boolean, public rest?: boolean, public initializer?: Expr, public computed?: boolean) {
         super(NodeKind.BindingElement)
     }
 }
@@ -961,7 +961,7 @@ export class BreakStatement extends Expr {
 export class CatchClause extends Node {
     declare kind: NodeKind.CatchClause
 
-    constructor(public body: BlockStatement, public parameter?: Identifier) {
+    constructor(public body: BlockStatement, public parameter?: BindingName, public typeAnnotation?: Identifier) {
         super(NodeKind.CatchClause)
     }
 }

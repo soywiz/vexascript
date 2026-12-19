@@ -2,11 +2,83 @@ package analysis
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
+
+func isDestructuringTarget(node syntax.Node) bool {
+	switch node.(type) {
+	case *syntax.Array, *syntax.Object:
+		return true
+	}
+	return false
+}
+
+// A destructuring assignment writes existing locations. Its result has the
+// type of the original right hand side, including fields the pattern omits.
+func (r *Result) destructuringWrite(target syntax.Node, source typeMember, s *scope) {
+	switch node := target.(type) {
+	case *syntax.Array:
+		for index, value := range node.Elements {
+			if hole, ok := value.(syntax.Base); ok && hole.Kind == syntax.ArrayHole {
+				continue
+			}
+			if rest, ok := value.(*syntax.Spread); ok {
+				r.destructuringWrite(rest.Argument, source, s)
+			} else {
+				r.destructuringWrite(value, expectedArrayElement(source, index), s)
+			}
+		}
+		return
+	case *syntax.Object:
+		for _, entry := range node.Properties {
+			switch field := entry.(type) {
+			case *syntax.ObjectSpread:
+				r.destructuringWrite(field.Argument, typeMember{}, s)
+			case *syntax.ObjectEntry:
+				name := objectPropertyName(field.Key)
+				if field.Computed {
+					r.expression(field.Key, s)
+					name = computedObjectKey(field.Key, s)
+				}
+				var member typeMember
+				if name != "" && source.scope != nil {
+					member, _ = source.at(strconv.Quote(propertyKey(name)), make(map[aliasReference]bool))
+				}
+				r.destructuringWrite(field.Value, member, s)
+			}
+		}
+		return
+	case *syntax.Binary:
+		if node.Operator == "=" {
+			r.expression(node.Right, s)
+			fallback := r.inferenceType(node.Right, s)
+			if source.scope == nil || source.name == "undefined" || source.name == "unknown" {
+				source = fallback
+			}
+			r.destructuringWrite(node.Left, source, s)
+			return
+		}
+	}
+	if !isAssignmentTarget(target) || optionalReceiver(target) {
+		r.addIssue(target, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
+		return
+	}
+	previous := r.pureWriteTarget
+	r.pureWriteTarget = target
+	r.expression(target, s)
+	r.pureWriteTarget = previous
+	if r.skipTypeChecks || r.checkReadonlyWrite(target, s) || source.scope == nil {
+		return
+	}
+	expected := r.expressionType(target, s)
+	if expected.scope != nil && !r.knownContractAssignable(source, expected) {
+		r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", source.comparisonType().name, expected.comparisonType().name)
+	}
+}
 
 func isAssignmentTarget(node syntax.Node) bool {
 	switch node.(type) {

@@ -1,4 +1,4 @@
-import { BindingHole, Identifier, ObjectBindingPattern, StringLiteral } from "compiler/ast/ast";
+import { BindingHole, FloatLiteral, Identifier, IntLiteral, ObjectBindingPattern, StringLiteral } from "compiler/ast/ast";
 import type { BindingElement, BindingName, Node } from "./ast";
 
 export function bindingIdentifiers(binding: BindingName): Identifier[] {
@@ -29,12 +29,11 @@ export function bindingElements(binding: BindingName): BindingElement[] {
 }
 
 export function bindingElementPropertyName(element: BindingElement): string | undefined {
-  if (element.propertyName instanceof Identifier) {
-    return element.propertyName.name;
+  if (element.propertyName instanceof StringLiteral || element.propertyName instanceof IntLiteral || element.propertyName instanceof FloatLiteral) {
+    return String(element.propertyName.value);
   }
-  if (element.propertyName instanceof StringLiteral) {
-    return element.propertyName.value;
-  }
+  if (element.computed) return undefined;
+  if (element.propertyName instanceof Identifier) return element.propertyName.name;
   if (element.name instanceof Identifier) {
     return element.name.name;
   }

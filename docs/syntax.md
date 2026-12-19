@@ -136,12 +136,12 @@ fun Property<number>.operator[](src: number, dst: number): TweenTarget => TweenT
 tween(view::x[0, 100], time: 1.seconds)
 ```
 
-### Destructuring declarations
+### Destructuring declarations and assignments
 
 Object binding patterns use the same aliases as TypeScript. In
 `{ score: points }`, `score` is the source key and `points` is the local name.
 The colon always binds a new name or a nested pattern, even if the name is
-also a type such as `string`. Quoted keys require an alias. A colon after
+also a type such as `string`. Quoted, numeric and computed keys require an alias. A colon after
 the closing brace annotates the entire pattern.
 
 In a VexaScript object pattern, use `::` after the local name to annotate
@@ -156,6 +156,27 @@ const { "level-id": level, score: points }: Player = player
 let { name :: string, title: displayTitle :: string = "Guest" } = props
 const [first : string, , third = 3, ...tail] = values
 const [result, setResult] = useState(0) // result: number, setResult: (newValue: number) => void
+```
+
+In an assignment, each target refers to an existing writable variable or
+property. Parenthesize an object assignment at the start of a statement.
+The result of the assignment is the original right-hand value. Computed keys
+are evaluated once per binding. A default runs only for an undefined value.
+
+```vexa
+const key = "score"
+const { [key]: initial, 1: label } = { score: 4, 1: "first" }
+let points = initial
+let lives = 0
+;({ score: points, stats: { lives = 3 } } = player)
+;[points, lives] = [lives, points]
+```
+
+A catch parameter can bind an object or array. Its optional annotation
+applies to the entire parameter and must be `any` or `unknown`.
+
+```vexa
+try { read() } catch ({ message: reason }: any) { report(reason) }
 ```
 
 ## Functions
@@ -2191,11 +2212,23 @@ sync fun consume(stream: Stream) {
 A non-iterable `for-of` source is a type error, and the diagnostic range covers
 the source expression after `of` rather than the whole loop.
 
+A fresh shorthand iterator is scoped to the loop. If the name refers to a
+mutable variable or parameter, `for (value of items)` writes each element to
+that binding and `for (key in object)` writes each enumerable key. The last
+write remains visible after the loop. An empty loop leaves the value intact.
+Use an explicit declaration for a new binding that shadows an existing one.
+
+```vexa
+let last = 0
+for (last of [1, 2, 3]) {}
+for ({ score: last } of players) display(last)
+```
+
 Declaration-based array and object destructuring is supported in `for-of` loops:
 
 ```vexa
 for (val [key, value] of entries) consume(key, value)
-for (val { name: string } of records) console.log(name)
+for (val { name :: string } of records) console.log(name)
 ```
 
 Range iteration syntax is supported and transpiles to a classic index loop:

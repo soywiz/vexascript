@@ -27,6 +27,7 @@ type parser struct {
 	doBodyDepth            int
 	ambientDepth           int
 	formatTypeAssignment   bool
+	inAssignmentPattern    bool
 	armDepth               int
 	suppressTrailingLambda int
 	suppressChain          int

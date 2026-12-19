@@ -174,7 +174,8 @@ export class Analysis {
       program,
       externalDeclarations,
       ambientDeclarations,
-      importedSymbols
+      importedSymbols,
+      options.language === "typescript"
     ).bind();
     options.profile?.({ phase: "binding", elapsedMs: monotonicNow() - phaseStartedAt });
     this.rootScope = bound.rootScope;

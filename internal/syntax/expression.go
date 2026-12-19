@@ -333,6 +333,34 @@ func (p *parser) callArguments() []Node {
 	return args
 }
 
+// Identify the whole target before interpreting nested braces as lambdas.
+func (p *parser) startsAssignmentPattern() bool {
+	if !p.is("{") && !p.is("[") {
+		return false
+	}
+	close := "}"
+	if p.is("[") {
+		close = "]"
+	}
+	end := p.afterGroup(p.index, p.value(), close)
+	if end < 0 {
+		return false
+	}
+	next := p.tokens.At(end)
+	return next.Kind == lexer.Symbol && next.Value.String() == "="
+}
+
+func (p *parser) assignmentPattern() Node {
+	p.inAssignmentPattern = true
+	defer func() { p.inAssignmentPattern = false }()
+	start := p.position()
+	if p.take("{") {
+		return p.object(start)
+	}
+	p.expect("[")
+	return p.array(start)
+}
+
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
@@ -379,7 +407,12 @@ func (p *parser) primary() Node {
 		}
 		p.expect(")")
 		return value
+	case !p.inAssignmentPattern && p.startsAssignmentPattern():
+		return p.assignmentPattern()
 	case p.take("{"):
+		if p.inAssignmentPattern {
+			return p.object(start)
+		}
 		return p.braceExpression(start)
 	case p.take("new"):
 		return p.newExpression(start)
@@ -507,6 +540,10 @@ func (p *parser) startsMatchBody() bool {
 }
 
 func (p *parser) afterParentheses(start int) int {
+	return p.afterGroup(start, "(", ")")
+}
+
+func (p *parser) afterGroup(start int, open, close string) int {
 	depth := 0
 	for i := start; i < p.tokens.Len()-1; i++ {
 		token := p.tokens.At(i)
@@ -514,9 +551,9 @@ func (p *parser) afterParentheses(start int) int {
 			continue
 		}
 		switch token.Value.String() {
-		case "(":
+		case open:
 			depth++
-		case ")":
+		case close:
 			depth--
 			if depth == 0 {
 				return i + 1

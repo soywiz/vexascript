@@ -49,6 +49,18 @@ func (p *parser) object(start lexer.Position) *Object {
 	return &Object{Base: p.location(ObjectLiteral, start), Properties: properties, TrailingComma: trailingComma}
 }
 
+func (p *parser) objectKey() (Node, bool) {
+	if p.take("[") {
+		key := p.expression(1)
+		p.expect("]")
+		return key, true
+	}
+	if p.tokens.KindAt(p.index) == lexer.String || p.tokens.KindAt(p.index) == lexer.Number {
+		return p.primary(), false
+	}
+	return p.identifier(), false
+}
+
 func (p *parser) objectProperty() Node {
 	propertyStart := p.position()
 	if p.take("...") {
@@ -59,16 +71,7 @@ func (p *parser) objectProperty() Node {
 	if modifier != "" {
 		p.advance()
 	}
-	computed := p.take("[")
-	var key Node
-	if computed {
-		key = p.expression(1)
-		p.expect("]")
-	} else if p.tokens.KindAt(p.index) == lexer.String || p.tokens.KindAt(p.index) == lexer.Number {
-		key = p.primary()
-	} else {
-		key = p.identifier()
-	}
+	key, computed := p.objectKey()
 	var typeParameters []*TypeParameter
 	if p.take("<") {
 		typeParameters = p.typeParameters()
@@ -97,6 +100,10 @@ func (p *parser) objectProperty() Node {
 		value = p.expression(1)
 	} else if _, ok := key.(*Identifier); ok && !computed {
 		shorthand = true
+		if p.inAssignmentPattern && p.take("=") {
+			initializer := p.expression(1)
+			value = &Binary{p.location(AssignmentExpression, propertyStart), "=", key, initializer}
+		}
 	} else {
 		p.fail("Expected ':'")
 	}

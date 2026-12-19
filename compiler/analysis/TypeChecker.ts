@@ -1521,9 +1521,7 @@ export class TypeChecker {
         ) {
           this.reportTypeMismatch(initializerType, explicitType, declaration.name, declaration.initializer ?? declaration.delegate);
         }
-        for (const element of bindingElements(declaration.name)) {
-          if (element.initializer) this.visitExpression(element.initializer, scope);
-        }
+        this.visitBindingExpressions(declaration.name, scope);
         if (declaration.delegate) {
           this.validateVariableDelegateType(delegateType ?? UNKNOWN_TYPE, declaration.delegate);
           if (bindingIdentifiers(declaration.name).length !== 1) {
@@ -1569,9 +1567,7 @@ export class TypeChecker {
     ) {
       this.reportTypeMismatch(initializerType, explicitType, statement.name, statement.initializer ?? statement.delegate);
     }
-    for (const element of bindingElements(statement.name)) {
-      if (element.initializer) this.visitExpression(element.initializer, scope);
-    }
+    this.visitBindingExpressions(statement.name, scope);
     if (statement.delegate) {
       this.validateVariableDelegateType(delegateType ?? UNKNOWN_TYPE, statement.delegate);
       if (bindingIdentifiers(statement.name).length !== 1) {
@@ -1828,6 +1824,20 @@ export class TypeChecker {
     }
   }
 
+  private visitBindingExpressions(binding: BindingName, scope: Scope): void {
+    for (const element of bindingElements(binding)) {
+      if (element.computed && element.propertyName) this.visitExpression(element.propertyName, scope);
+      if (element.initializer) this.visitExpression(element.initializer, scope);
+    }
+  }
+
+  private bindingKey(element: BindingElement, scope: Scope): string | undefined {
+    if (element.computed && element.propertyName instanceof Identifier) {
+      return this.resolve(element.propertyName.name, scope, nodeStartOffset(element.propertyName))?.constantKey;
+    }
+    return bindingElementPropertyName(element);
+  }
+
   private updateObjectBindingSymbolTypes(scope: Scope, binding: ObjectBindingPattern, sourceType: AnalysisType): void {
     const excludedNames = new Set<string>();
     for (const element of binding.elements) {
@@ -1835,7 +1845,7 @@ export class TypeChecker {
         this.updateBindingSymbolTypes(scope, element.name, this.objectRestBindingType(sourceType, excludedNames));
         continue;
       }
-      const propertyName = bindingElementPropertyName(element);
+      const propertyName = this.bindingKey(element, scope);
       const inferredPropertyType = propertyName ? this.memberTypeFromObjectType(sourceType, propertyName) ?? UNKNOWN_TYPE : UNKNOWN_TYPE;
       const propertyType = element.typeAnnotation
         ? this.resolveTypeAnnotation(element.typeAnnotation, scope) ?? UNKNOWN_TYPE
@@ -1883,7 +1893,7 @@ export class TypeChecker {
     const objectBinding = binding as ObjectBindingPattern;
     const excludedNames = new Set<string>();
     for (const element of objectBinding.elements) {
-      const propertyName = bindingElementPropertyName(element);
+      const propertyName = this.bindingKey(element, scope);
       const inferredPropertyType = element.rest === true
         ? this.objectRestBindingType(sourceType, excludedNames)
         : !propertyName
@@ -1999,9 +2009,7 @@ export class TypeChecker {
             : parameterType;
           if (this.validateTypes) this.validateRestParameterType(parameter, effectiveParameterType);
           this.updateBindingSymbolTypes(functionScope, parameter.name, effectiveParameterType);
-          for (const element of bindingElements(parameter.name)) {
-            if (element.initializer) this.visitExpression(element.initializer, functionScope);
-          }
+          this.visitBindingExpressions(parameter.name, functionScope);
         }
 
         const functionFlow = new FlowContext(
@@ -2348,9 +2356,7 @@ export class TypeChecker {
                 (parameter.defaultValue ? this.visitExpression(parameter.defaultValue, methodScope) : UNKNOWN_TYPE);
               if (this.validateTypes) this.validateRestParameterType(parameter, parameterType);
               for (const identifier of bindingIdentifiers(parameter.name)) this.updateSymbolType(methodScope, identifier.name, parameterType);
-              for (const element of bindingElements(parameter.name)) {
-                if (element.initializer) this.visitExpression(element.initializer, methodScope);
-              }
+              this.visitBindingExpressions(parameter.name, methodScope);
             }
             const methodReturnType = declaredMethodReturnType ?? UNKNOWN_TYPE;
             const methodFlow = new FlowContext(
@@ -2458,10 +2464,6 @@ export class TypeChecker {
     );
 
     if (statement.iterationKind && statement.iterator && statement.iterable) {
-      if (!(statement.iterator instanceof VarStatement) && !(statement.iterator instanceof Identifier)) {
-        this.visitExpression(statement.iterator as Expr, loopScope);
-      }
-
       const iterableType = this.visitExpression(statement.iterable, loopScope);
       const iteration = this.resolveIteration(iterableType);
       if (iteration?.isAsync === true || statement.isAwait === true) {
@@ -2480,7 +2482,13 @@ export class TypeChecker {
         });
       }
       const iteratorType = iteration?.elementType ?? UNKNOWN_TYPE;
-      this.propagateIteratorType(statement.iterator, iteratorType, loopScope);
+      if (statement.iterator instanceof VarStatement ||
+          statement.iterator instanceof Identifier && loopScope.symbols.has(statement.iterator.name)) {
+        this.propagateIteratorType(statement.iterator, iteratorType, loopScope);
+      } else {
+        const valueType = statement.iterationKind === "in" ? builtinType("string") : iteratorType;
+        this.visitDestructuringWrite(statement.iterator, valueType, loopScope);
+      }
       this.visitStatement(statement.body, loopScope, loopFlow);
       return;
     }
@@ -4235,6 +4243,16 @@ export class TypeChecker {
 
     if (statement.catchClause) {
       const catchScope = this.scopeFor(statement.catchClause, scope);
+      const { parameter, typeAnnotation } = statement.catchClause;
+      if (parameter) {
+        this.visitBindingExpressions(parameter, catchScope);
+        if (typeAnnotation && typeAnnotation.name !== "any" && typeAnnotation.name !== "unknown") {
+          this.issues.push({ message: "Catch parameter type must be 'any' or 'unknown'", node: typeAnnotation });
+        }
+        if (typeAnnotation?.name === "any") {
+          for (const identifier of bindingIdentifiers(parameter)) this.updateSymbolType(catchScope, identifier.name, builtinType("any"));
+        }
+      }
       for (const child of statement.catchClause.body.body) {
         this.visitStatement(child, catchScope, flow);
       }
@@ -4375,6 +4393,11 @@ export class TypeChecker {
       }
       case NodeKind.AssignmentExpression: {
         const assignment = expression as AssignmentExpression;
+        if (assignment.operator === "=" && (assignment.left instanceof ArrayLiteral || assignment.left instanceof ObjectLiteral)) {
+          result = this.visitExpression(assignment.right, scope, expectedType);
+          this.visitDestructuringWrite(assignment.left, result, scope);
+          break;
+        }
         if (!this.isAssignmentTargetExpression(assignment.left)) {
           this.issues.push({
             message: "Invalid assignment target: left side must be an identifier or member access",
@@ -14570,6 +14593,49 @@ export class TypeChecker {
     return this.isAssignmentTargetExpression(expression) && !this.hasOptionalAssignmentTarget(expression);
   }
 
+  private visitDestructuringWrite(target: Expr, source: AnalysisType, scope: Scope): void {
+    if (target instanceof ArrayLiteral) {
+      target.elements.forEach((element, index) => {
+        if (element instanceof ArrayHole) return;
+        const member = this.arrayBindingElementType(source, index, element instanceof SpreadExpression);
+        this.visitDestructuringWrite(element instanceof SpreadExpression ? element.argument : element, member, scope);
+      });
+      return;
+    }
+    if (target instanceof ObjectLiteral) {
+      const excluded = new Set<string>();
+      for (const property of target.properties) {
+        if (property instanceof ObjectSpreadProperty) {
+          this.visitDestructuringWrite(property.argument, this.objectRestBindingType(source, excluded), scope);
+          continue;
+        }
+        const keyType = property.computed ? this.visitExpression(property.key, scope) : undefined;
+        const key = this.staticObjectPropertyName(property, keyType, scope);
+        if (key !== undefined) excluded.add(key);
+        const member = key !== undefined ? this.memberTypeFromObjectType(source, key) : undefined;
+        this.visitDestructuringWrite(property.value, member ?? UNKNOWN_TYPE, scope);
+      }
+      return;
+    }
+    if (target instanceof AssignmentExpression && target.operator === "=") {
+      const fallback = this.visitExpression(target.right, scope);
+      const defined = propertyTypeWithoutUndefined(source);
+      this.visitDestructuringWrite(target.left, defined && !isUnknownType(defined) ? combineTypes([defined, fallback]) : fallback, scope);
+      return;
+    }
+    if (!this.isLValueExpression(target)) {
+      this.issues.push({ message: "Invalid assignment target: left side must be an identifier or member access", node: target });
+      return;
+    }
+    if (target instanceof MemberExpression) this.pureWriteTargetNodes.add(target);
+    const resolved = this.visitExpression(target, scope);
+    if (!this.validateTypes || this.validateReadonlyAssignmentTarget(target, scope)) return;
+    const expected = target instanceof Identifier ? this.declaredIdentifierAssignmentType(target, scope) ?? resolved : resolved;
+    if (!isUnknownType(source) && !isUnknownType(expected) && !this.isTypeAssignable(source, expected)) {
+      this.reportTypeMismatch(source, expected, target);
+    }
+  }
+
   private isAssignmentTargetExpression(expression: Expr): boolean {
     if (expression instanceof Identifier) {
       return true;
@@ -15027,9 +15093,7 @@ export class TypeChecker {
         expectedParameterType ??
         (parameter.defaultValue ? this.visitExpression(parameter.defaultValue, functionScope) : UNKNOWN_TYPE);
       this.validateRestParameterType(parameter, parameterType);
-      for (const element of bindingElements(parameter.name)) {
-        if (element.initializer) this.visitExpression(element.initializer, functionScope);
-      }
+      this.visitBindingExpressions(parameter.name, functionScope);
       this.defineBindingParameterSymbols(functionScope, parameter.name, parameterType);
     }
     return functionScope;

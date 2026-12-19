@@ -457,7 +457,12 @@ func (p *parser) classMembers(declared bool) []Node {
 }
 
 func (p *parser) newExpression(start lexer.Position) *New {
-	var callee Node = p.identifier()
+	var callee Node
+	if p.is("(") {
+		callee = p.primary()
+	} else {
+		callee = p.identifier()
+	}
 	for p.take(".") {
 		property := p.memberIdentifier()
 		callee = &Member{Base: p.location(MemberExpression, callee.Location().Start), Object: callee, Property: property}

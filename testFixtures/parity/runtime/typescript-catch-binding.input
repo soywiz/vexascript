@@ -1,0 +1,4 @@
+try { throw {message: "game over", code: 4} }
+catch ({message: reason, code}: any) { console.log(reason, code) }
+try { throw [1,2] }
+catch ([first, second]: any) { console.log(first + second) }

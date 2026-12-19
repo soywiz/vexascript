@@ -98,7 +98,9 @@ class Injected {
 
 Both languages bind the local name `displayName` in
 `const { name: displayName } = person`. VexaScript also allows an inline
-field type after `::`.
+field type after `::`. Both accept computed keys such as `{ [key]: value }`,
+numeric keys, destructured catch parameters and assignment to existing
+targets such as `({ name: displayName } = person)`.
 
 ```vexa
 let { name: displayName :: string, age :: number } = person
@@ -820,7 +822,11 @@ try {
 
 ### `for-in` / `for-of` without declaration keyword
 
-In VexaScript mode, loop iterators do not require a declaration keyword.
+VexaScript can introduce a fresh loop iterator without a declaration keyword.
+An existing mutable variable or parameter instead receives each value in
+`for (item of items)` or each key in `for (key in object)`, as in TypeScript.
+Use `const` to explicitly shadow an outer variable. The following examples
+assume fresh names.
 
 ```vexa
 for (item of items) process(item)

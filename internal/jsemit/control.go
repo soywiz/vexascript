@@ -31,7 +31,7 @@ func (e emitter) try(node *syntax.Try) string {
 	if clause := node.CatchClause; clause != nil {
 		code += " catch"
 		if clause.Parameter != nil {
-			code += " (" + clause.Parameter.Name + ")"
+			code += " (" + e.binding(clause.Parameter) + ")"
 		}
 		code += " " + e.statement(clause.Body)
 	}
