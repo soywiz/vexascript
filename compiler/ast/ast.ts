@@ -233,6 +233,8 @@ export abstract class Statement extends Node {
  * expressions are still wrapped in ExprStatement by the parser.
  */
 export abstract class Expr extends Statement {
+    /** Explicit expression grouping, distinct from call and control-flow delimiters. */
+    declare groupCloseToken?: Token
     /** Original surface syntax retained when an expression is lowered during parsing. */
     matchSyntax?: MatchExpressionSyntax
 
@@ -483,6 +485,16 @@ export class CallExpression extends Expr {
         super(NodeKind.CallExpression)
     }
 }
+/** An explicit group ends optional short-circuiting before the next access or call. */
+export function isOptionalChain(expression: Expr): boolean {
+    while (expression instanceof MemberExpression || expression instanceof CallExpression) {
+        if (expression.optional) return true
+        expression = expression instanceof MemberExpression ? expression.object : expression.callee
+        if (expression.groupCloseToken) return false
+    }
+    return false
+}
+
 export abstract class CallableExpression extends Expr {
 
     protected constructor(kind: NodeKind, public parameters: FunctionParameter[], public async?: boolean, public sync?: boolean, public returnType?: Identifier) {

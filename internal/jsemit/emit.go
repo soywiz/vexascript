@@ -147,6 +147,9 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 	if e.autoAwaited[node] {
 		return wrap("await "+e.expressionValue(node, 14), 14, parent)
 	}
+	if parent == 15 && syntax.GroupEnd(node) != nil && syntax.IsOptionalChain(node) {
+		return "(" + e.expressionValue(node, 0) + ")"
+	}
 	return e.expressionValue(node, parent)
 }
 
@@ -593,7 +596,7 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 			leftPrecedence = 15
 		}
 	}
-	if member, ok := node.Left.(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression && optionalChain(member) {
+	if member, ok := node.Left.(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression && syntax.IsOptionalChain(member) {
 		return e.optionalAssignment(member, node.Right, operator)
 	}
 	left := e.expression(node.Left, leftPrecedence)
@@ -654,11 +657,6 @@ func operatorCallText(operator analysis.OperatorCall, left, right string) string
 		return "(" + call + " " + operator.Comparison + " 0)"
 	}
 	return call
-}
-
-func optionalChain(expression syntax.Node) bool {
-	member, ok := expression.(*syntax.Member)
-	return ok && (member.Optional || optionalChain(member.Object))
 }
 
 func (e emitter) parameters(parameters []*syntax.Parameter) string {

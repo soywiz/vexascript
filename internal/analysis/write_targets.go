@@ -63,7 +63,7 @@ func (r *Result) destructuringWrite(target syntax.Node, source typeMember, s *sc
 			return
 		}
 	}
-	if !isAssignmentTarget(target) || optionalReceiver(target) {
+	if !isAssignmentTarget(target) || syntax.IsOptionalChain(target) {
 		r.addIssue(target, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
 		return
 	}

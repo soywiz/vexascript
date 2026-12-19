@@ -340,6 +340,9 @@ func expectedArrayElement(expected typeMember, index int) typeMember {
 }
 
 func computedObjectKey(key syntax.Node, caller *scope) string {
+	if comma, ok := key.(*syntax.Comma); ok && len(comma.Expressions) > 0 {
+		return computedObjectKey(comma.Expressions[len(comma.Expressions)-1], caller)
+	}
 	if id, ok := key.(*syntax.Identifier); ok {
 		binding := caller.lookup(id.Name)
 		if binding == nil {

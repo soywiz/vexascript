@@ -229,7 +229,7 @@ export class Parser {
                     this.tokens.offset > statementStartOffset
                         ? this.tokens.items[this.tokens.offset - 1]
                         : undefined;
-                this.consumeStatementSeparator("file", previousToken);
+                this.consumeStatementSeparator("file", previousToken, statement);
             } catch (error) {
                 this.emitErrorFrom(error);
                 if (error instanceof ParseError) {
@@ -532,7 +532,7 @@ export class Parser {
 
             const statement = this.parseStatementOrThrow();
             body.push(statement);
-            this.consumeStatementSeparator("file", this.getLastReadToken());
+            this.consumeStatementSeparator("file", this.getLastReadToken(), statement);
         }
 
         return this.attachNodeBounds(
@@ -2020,9 +2020,19 @@ export class Parser {
         return preferred ?? this.tokens.peek() ?? this.getLastReadToken();
     }
 
+    private endsWithStatementBlock(statement: Statement | undefined): boolean {
+        if (statement instanceof ExportStatement) return this.endsWithStatementBlock(statement.declaration);
+        if (statement instanceof IfStatement) return this.endsWithStatementBlock(statement.elseBranch ?? statement.thenBranch);
+        if (statement instanceof WhileStatement || statement instanceof ForStatement) return this.endsWithStatementBlock(statement.body);
+        return statement instanceof BlockStatement || statement instanceof TryStatement || statement instanceof SwitchStatement ||
+            statement instanceof FunctionStatement || statement instanceof ClassStatement || statement instanceof InterfaceStatement ||
+            statement instanceof NamespaceStatement || statement instanceof EnumStatement;
+    }
+
     private consumeStatementSeparator(
         context: "file" | "block",
-        previousToken: Token | undefined
+        previousToken: Token | undefined,
+        statement?: Statement
     ): void {
         if (!this.tokens.hasMore) {
             return;
@@ -2050,7 +2060,7 @@ export class Parser {
         if (
             previousToken?.type === TokenType.SYMBOL &&
             previousToken.value === "}" &&
-            isLikelyStatementStart(next)
+            (isLikelyStatementStart(next) || this.endsWithStatementBlock(statement))
         ) {
             return;
         }
@@ -2911,7 +2921,7 @@ export class Parser {
                     this.tokens.offset > statementStartOffset
                         ? this.tokens.items[this.tokens.offset - 1]
                         : undefined;
-                this.consumeStatementSeparator("block", previousToken);
+                this.consumeStatementSeparator("block", previousToken, statement);
             } catch (error) {
                 this.emitErrorFrom(error);
                 if (error instanceof ParseError) {
@@ -3203,7 +3213,7 @@ export class Parser {
             if (close?.type !== TokenType.SYMBOL || close.value !== ")") {
                 this.fail("Expected ')' after parenthesized expression", this.tokenAt(close));
             }
-            return expr;
+            return this.attachNonEnumerableToken(expr, "groupCloseToken", close);
         }
 
         if (token?.type === TokenType.SYMBOL && (token.value === "[" || token.value === "{") &&
@@ -3551,7 +3561,7 @@ export class Parser {
                     ) {
                         break;
                     }
-                    this.consumeStatementSeparator("block", previousToken);
+                    this.consumeStatementSeparator("block", previousToken, statement);
                 }
             }
 
@@ -3579,7 +3589,7 @@ export class Parser {
                 !(following?.type === TokenType.SYMBOL && following.value === "}") &&
                 !this.isMatchArmStart(subject !== undefined)
             ) {
-                this.consumeStatementSeparator("block", previousToken);
+                this.consumeStatementSeparator("block", previousToken, body);
             }
         }
 
@@ -7495,7 +7505,7 @@ export class Parser {
                     this.tokens.offset > statementStartOffset
                         ? this.tokens.items[this.tokens.offset - 1]
                         : undefined;
-                this.consumeStatementSeparator("block", previousToken);
+                this.consumeStatementSeparator("block", previousToken, statement);
             } catch (error) {
                 this.emitErrorFrom(error);
                 if (error instanceof ParseError) {

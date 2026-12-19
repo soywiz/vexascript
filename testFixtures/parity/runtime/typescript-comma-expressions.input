@@ -1,0 +1,6 @@
+let n = 2
+const next = () => (n++, n + 1)
+console.log(next(), n)
+for (const value of (n++, [2,3])) { console.log(n, value) }
+const o = { [(n++, "x")]: 42 }
+console.log(o.x, n)

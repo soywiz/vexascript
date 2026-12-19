@@ -479,7 +479,7 @@ func (r *Result) comparedFlowType(expression syntax.Node) string {
 }
 
 func (r *Result) narrowOptionalComparison(expression, other syntax.Node, target *scope, equal, strict bool) {
-	if !optionalReceiver(expression) {
+	if !syntax.IsOptionalChain(expression) {
 		return
 	}
 	compared := r.expressionType(other, target).comparisonType()

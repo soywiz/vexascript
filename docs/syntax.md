@@ -1653,8 +1653,13 @@ Supported literals:
 
 ### Character and string literals
 
-As in TypeScript, both single and double quotes create strings. Prefix either
-form with `#` to create an integer character literal. A character literal must
+Single and double quotes create strings. A Unicode escape can specify a
+UTF-16 code unit (`\u0041`) or a code point (`\u{1F30D}`). The braced form
+requires at least one hexadecimal digit and accepts values up to U+10FFFF.
+A supplementary character takes two UTF-16 code units, so `"\u{1F30D}".length`
+is 2. These escapes also work in template literals.
+
+Prefix either quoted form with `#` to create an integer character literal. A character literal must
 decode to exactly one Unicode code point:
 
 ```vexa
@@ -1956,6 +1961,11 @@ Supported member access forms:
 
 Optional member and computed access include `undefined` in their inferred result type. Non-null asserted access removes `null` and `undefined` from the receiver type before resolving the member and is erased to normal dot access during JavaScript emission.
 
+Parentheses end optional short-circuiting. If `item` is null, `item?.data.score`
+returns `undefined`. In `(item?.data).score` the second access runs on
+`undefined` and throws. The checker reports this access when the grouped
+result can be nullish. Use `item?.data?.score` if either value can be missing.
+
 These access forms also resolve extension methods. For `value?.method(args)`,
 the receiver is checked once and the extension method is skipped for a nullish
 receiver; `value!.method(args)` resolves the extension against the non-nullish
@@ -1964,6 +1974,10 @@ receiver type.
 Assignments may also target optional member chains such as `countRef.current?.style?.background = "grey"`. These are emitted as guarded JavaScript expressions that first capture the nullable receiver into a temporary and only perform the final write when that receiver is non-nullish.
 
 ### Array literals
+
+A final comma after a value is a separator. Each additional comma creates
+an empty slot. For example, `[1,]` has length 1 and `[1,,]` has length 2.
+In the latter array, `1 in array` is false.
 
 Array literals preserve TypeScript/JavaScript sparse holes during emission and runtime execution. A hole contributes `undefined` to semantic element inference, so `[1, , 3]` is compatible with an `(int | undefined)[]` expectation and emits as a sparse JavaScript array. VexaScript also supports an unbraced `if` without `else` as a conditional element: the element is included only when the condition is true, equivalent to spreading `if (condition) [value] else []`. The comma after its branch is the array separator, not part of a comma expression; use parentheses for an intentional comma expression such as `[(a, b)]`. TypeScript-style tuple type annotations use square brackets, including labeled tuple elements such as `[value: T, setter: (newValue: T) => void]`.
 
@@ -2512,12 +2526,9 @@ try {
 
 ## Program structure
 
-Statements can be separated by:
-
-- semicolons
-- newlines
-
-Examples:
+Use semicolons or newlines to separate statements. A declaration or
+control-flow statement that ends in a block also allows the next statement
+on the same line, as in `function f() { return 1 } f()`.
 
 ```vexa
 let a = 1

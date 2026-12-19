@@ -1,0 +1,2 @@
+const planet = #'\u{1F30D}'
+console.log(planet, "\u{10ffff}".length, "\u{0}".length, "\uD83C\uDF0D" === "\u{1F30D}")

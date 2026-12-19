@@ -36,7 +36,7 @@ func (l *lexer) template(previous *Token) []Token {
 			fragments[0].Template = template
 			return fragments
 		case '\\':
-			value = append(value, l.escape(start, true))
+			value = l.appendEscape(value, start, true)
 		case '$':
 			braced := l.peek() == '{'
 			if !braced && (!allowShorthand || !identifierStart(l.peek())) {

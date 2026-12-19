@@ -1,0 +1,5 @@
+function load(f: any) {
+  try { return (f?.()).value } catch { return "end" }
+}
+function direct(obj: any) { return obj?.a.b ?? "missing" }
+console.log(load(null), load(() => ({ value: 9 })), direct(null))

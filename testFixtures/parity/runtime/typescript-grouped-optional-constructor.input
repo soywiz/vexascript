@@ -1,0 +1,3 @@
+class Box { n = 3 }
+const registry: any = { Box }
+console.log(new (registry?.Box)().n)

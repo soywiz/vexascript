@@ -26,6 +26,9 @@ converts the value to a string. Character literals emit as direct integer
 constants in JavaScript, avoiding one-character string allocation. The
 prefix is VexaScript-only; TypeScript quote behavior remains unchanged.
 
+Both languages support `\uXXXX` for one UTF-16 code unit and `\u{1F30D}`
+for a code point. In VexaScript, `#'\u{1F30D}'` is the integer 127757.
+
 ### String-template shorthand
 
 Backtick templates accept both the JavaScript-compatible `${expression}` form
@@ -781,6 +784,13 @@ Standard-library properties such as
 ES2025 declarations contain no VexaScript `int` types.
 
 ## Statements
+
+### Grouping and optional access
+
+Parentheses end an optional chain in both languages. In `(player?.stats).hp`,
+the access to `hp` always runs, including when `player` is null. Use
+`player?.stats?.hp` to guard both accesses. Preserve explicit groups when
+formatting, particularly in the first argument of a call.
 
 ### Range expressions
 

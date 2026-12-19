@@ -10,6 +10,7 @@ VexaScript (`.vx` files) is derived from TypeScript and keeps its ecosystem, wit
 - `"text"` and `'text'` are both `string` values.
 - Prefix either quote style with `#` for an `int` Unicode code point: `#'a'` is `97`, `#"😀"` is `128512`, and `#'\n'` is `10`.
 - A `#`-prefixed quoted literal must contain exactly one decoded code point. `#'aaa'` and `#""` are errors; remove `#` for a string (the editor offers a quick fix).
+- Use `\u0041` for a UTF-16 code unit or `\u{1F30D}` for a Unicode code point in strings and templates. Braced escapes accept hexadecimal values through U+10FFFF.
 - Character literals emit as direct integer constants in JavaScript.
 - The `#` prefix is VexaScript-only. TypeScript mode keeps its normal single- and double-quoted strings.
 
@@ -239,7 +240,8 @@ Evaluate the receiver once. Preserve prefix and postfix results. Short-circuit
 the right operand and setter for logical assignments. A nullish receiver in
 `hero?.hearts += bonus()` or `door?.open(fetchKey())` skips the call on the
 right, even when it would implicitly await. Do not use `++` or `--` on an
-optional chain.
+optional chain. Parentheses end the chain. In `(item?.data).score`, the
+second access can throw. Use `item?.data?.score` to guard both accesses.
 
 ## Classes
 

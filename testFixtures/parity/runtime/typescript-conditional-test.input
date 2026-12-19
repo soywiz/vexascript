@@ -1,0 +1,4 @@
+function test(first: boolean, second: boolean) {
+  return (first ? second : true) ? "yes" : "no"
+}
+console.log(test(true, false), test(false, false), test(true, true))

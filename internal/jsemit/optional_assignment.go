@@ -92,7 +92,7 @@ func (e emitter) extensionPropertyWrite(write, target syntax.Node) string {
 	default:
 		return ""
 	}
-	optional := optionalChain(target)
+	optional := syntax.IsOptionalChain(target)
 	if assignment, ok := write.(*syntax.Binary); ok && assignment.Operator == "=" && !optional && write == e.discarded {
 		return property.Setter + "(" + object + ", " + e.expression(assignment.Right, syntax.Precedence("=")) + ")"
 	}

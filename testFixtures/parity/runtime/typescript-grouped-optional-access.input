@@ -1,0 +1,16 @@
+function read(obj: any) {
+  try { return (obj?.a).b } catch { return "end" }
+}
+function index(obj: any) {
+  try { return (obj?.a.b)[0] } catch { return "end" }
+}
+function call(obj: any) {
+  try { return (obj?.get)() } catch { return "end" }
+}
+const item = { a: {b: "yes"}, value: 42, get(){ return this.value } }
+console.log(read(null), index(null), call(null))
+console.log(read(item), index(item), call(item))
+function bump(obj: any) {
+  try { return ++(obj?.state).n } catch { return "end" }
+}
+console.log(bump(null), bump({ state: { n: 1 } }))

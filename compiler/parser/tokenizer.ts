@@ -634,7 +634,20 @@ function readHexEscape(reader: StrReader, start: SourcePosition, context: string
 }
 
 function readUnicodeEscape(reader: StrReader, start: SourcePosition, context: string): string {
-  return String.fromCharCode(readHexValue(reader, 4, `Invalid unicode escape sequence in ${context}`, start));
+  const message = `Invalid unicode escape sequence in ${context}`;
+  if (reader.peekCode() !== CODE_LBRACE) {
+    return String.fromCharCode(readHexValue(reader, 4, message, start));
+  }
+  advanceCode(reader);
+  let codePoint = 0;
+  do {
+    codePoint = codePoint * 16 + readHexValue(reader, 1, message, start);
+    if (codePoint > 0x10ffff) {
+      throw new TokenizeError(message, sourceRange(start, snapshot(reader)));
+    }
+  } while (reader.peekCode() !== CODE_RBRACE);
+  advanceCode(reader);
+  return String.fromCodePoint(codePoint);
 }
 
 class TokenFragment {
