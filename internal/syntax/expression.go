@@ -406,6 +406,14 @@ func (p *parser) primary() Node {
 			value = &Comma{p.location(CommaExpression, start), expressions}
 		}
 		p.expect(")")
+		switch target := value.(type) {
+		case *Member:
+			end := p.previousEnd()
+			target.GroupEnd = &end
+		case *Call:
+			end := p.previousEnd()
+			target.GroupEnd = &end
+		}
 		return value
 	case !p.inAssignmentPattern && p.startsAssignmentPattern():
 		return p.assignmentPattern()

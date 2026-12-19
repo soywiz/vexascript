@@ -1,4 +1,4 @@
-import { AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
 import type { Node } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
@@ -4104,7 +4104,7 @@ export class TypeChecker {
     truthy: boolean
   ): { expression: Expr; type: AnalysisType } | null {
     const predicate = this.callTypePredicates.get(call);
-    if (!predicate || !truthy && this.hasOptionalAssignmentTarget(call)) return null;
+    if (!predicate || !truthy && isOptionalChain(call)) return null;
     const original = this.expandTypeAliases(this.expressionTypeForNarrowing(predicate.expression, scope));
     const members = original instanceof UnionType ? original.types : [original];
     const asserted = predicate.type;
@@ -4458,7 +4458,7 @@ export class TypeChecker {
           this.updateResolvedSymbolType(scope, identifier, rightType);
         }
         const assignmentResultType = compoundOverload?.type ?? rightType;
-        result = this.hasOptionalAssignmentTarget(assignment.left)
+        result = isOptionalChain(assignment.left)
           ? unionType([assignmentResultType, builtinType("undefined")])
           : assignmentResultType;
         break;
@@ -4609,7 +4609,7 @@ export class TypeChecker {
             if (enumStatement) {
               result = this.resolveOptionalAccessType(
                 this.resolveEnumComputedAccessType(enumStatement, member.property, propertyType),
-                this.hasOptionalAssignmentTarget(member)
+                isOptionalChain(member)
               );
               break;
             }
@@ -4617,7 +4617,7 @@ export class TypeChecker {
           const indexGetterOverload = this.resolveOperatorOverloadForArguments("[]", objectType, indexArgumentTypes, scope);
           if (indexGetterOverload) {
             this.operatorResolutions.push(new OperatorResolution(member, indexGetterOverload.symbol));
-            result = this.resolveOptionalAccessType(indexGetterOverload.type, this.hasOptionalAssignmentTarget(member));
+            result = this.resolveOptionalAccessType(indexGetterOverload.type, isOptionalChain(member));
             if (!this.pureWriteTargetNodes.has(member)) {
               result = this.narrowedExpressionType(scope, member) ?? result;
             }
@@ -4628,7 +4628,7 @@ export class TypeChecker {
           }
           result = this.resolveOptionalAccessType(
             this.resolveComputedMemberType(objectType, this.computedPropertyType(member.property, propertyType)),
-            this.hasOptionalAssignmentTarget(member)
+            isOptionalChain(member)
           );
           if (!this.pureWriteTargetNodes.has(member)) {
             result = this.narrowedExpressionType(scope, member) ?? result;
@@ -4671,7 +4671,7 @@ export class TypeChecker {
           : null;
         result = this.resolveOptionalAccessType(
           writeMemberType ?? readableMemberType ?? UNKNOWN_TYPE,
-          this.hasOptionalAssignmentTarget(member)
+          isOptionalChain(member)
         );
         if (!this.pureWriteTargetNodes.has(member)) {
           result = this.narrowedExpressionType(scope, member) ?? result;
@@ -14590,7 +14590,7 @@ export class TypeChecker {
   }
 
   private isLValueExpression(expression: Expr): boolean {
-    return this.isAssignmentTargetExpression(expression) && !this.hasOptionalAssignmentTarget(expression);
+    return this.isAssignmentTargetExpression(expression) && !isOptionalChain(expression);
   }
 
   private visitDestructuringWrite(target: Expr, source: AnalysisType, scope: Scope): void {
@@ -14641,18 +14641,6 @@ export class TypeChecker {
       return true;
     }
     return expression instanceof MemberExpression;
-  }
-
-  private hasOptionalAssignmentTarget(expression: Expr): boolean {
-    if (expression instanceof MemberExpression) {
-      const member = expression as MemberExpression;
-      return member.optional === true || this.hasOptionalAssignmentTarget(member.object);
-    }
-    if (expression instanceof CallExpression) {
-      const call = expression as CallExpression;
-      return call.optional === true || this.hasOptionalAssignmentTarget(call.callee);
-    }
-    return false;
   }
 
   private isReadonlyExtension(property: VarStatement): boolean {
@@ -16425,14 +16413,13 @@ export class TypeChecker {
       return;
     }
     if (
-      member.optional === true ||
       member.nonNullAsserted === true ||
-      this.hasOptionalAssignmentTarget(member.object) ||
+      isOptionalChain(member) ||
       !hasNullishUnionMember(objectType)
     ) {
       return;
     }
-    const objectLastToken = member.object.lastToken;
+    const objectLastToken = member.object.groupCloseToken ?? member.object.lastToken;
     const propertyFirstToken = member.property.firstToken;
     const range =
       objectLastToken && propertyFirstToken
@@ -17229,6 +17216,9 @@ export class TypeChecker {
   }
 
   private computedPropertyType(property: Expr, fallback: AnalysisType): AnalysisType {
+    if (property instanceof CommaExpression && property.expressions.length > 0) {
+      return this.computedPropertyType(property.expressions[property.expressions.length - 1]!, fallback);
+    }
     switch (property.kind) {
       case NodeKind.IntLiteral:
       case NodeKind.CharacterLiteral:

@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:2:22 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+2   return (item?.data).score
+                       ~
+Compilation failed for @WORK@/invalid.vx

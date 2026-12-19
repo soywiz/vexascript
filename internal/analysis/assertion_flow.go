@@ -60,7 +60,7 @@ func callNarrowingTarget(call *syntax.Call, signature genericSignature, name str
 }
 
 func (r *Result) narrowPredicateCall(call *syntax.Call, target *scope, truthy bool) {
-	if !truthy && optionalReceiver(call) {
+	if !truthy && syntax.IsOptionalChain(call) {
 		return
 	}
 	signature, origin := r.assertionSignature(call.Callee, target)

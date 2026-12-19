@@ -312,7 +312,7 @@ func firstParameterType(parameters []*syntax.Parameter) string {
 func (r *Result) operator(node *syntax.Binary, left, right string) (OperatorCall, bool) {
 	operation := node.Operator
 	if node.Kind == syntax.AssignmentExpression {
-		if operation == "=" || optionalReceiver(node.Left) {
+		if operation == "=" || syntax.IsOptionalChain(node.Left) {
 			return OperatorCall{}, false
 		}
 		operation = strings.TrimSuffix(operation, "=")

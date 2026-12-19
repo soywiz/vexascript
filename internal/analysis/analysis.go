@@ -1113,7 +1113,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.typeMembers[node] = member
 				}
 			}
-			if assignment && node.Operator == "=" && optionalReceiver(node.Left) && nullishUnion(left) {
+			if assignment && node.Operator == "=" && syntax.IsOptionalChain(node.Left) && nullishUnion(left) {
 				valueType = optionalTypeLabel(joinedTypeUnion([]string{right, "undefined"}))
 			}
 			if r.checkArithmetic(node, left, right, s) && valueType != "any" {
@@ -1123,13 +1123,13 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		}
 		r.recordIntegerDivisionWarning(node, valueType)
 	case *syntax.Update:
-		if !isAssignmentTarget(node.Argument) || optionalReceiver(node.Argument) {
+		if !isAssignmentTarget(node.Argument) || syntax.IsOptionalChain(node.Argument) {
 			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
 		}
 		valueType = r.expression(node.Argument, s)
 		if !r.skipTypeChecks && !r.checkReadonlyWrite(node.Argument, s) {
 			operand := valueType
-			if optionalReceiver(node.Argument) && primitiveType(operand) != "" {
+			if syntax.IsOptionalChain(node.Argument) && primitiveType(operand) != "" {
 				operand += " | undefined"
 			}
 			if r.invalidUpdateType(operand, s) {
@@ -1188,7 +1188,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		valueType = r.expressionInContext(node.Value, s, false, expected)
 	case *syntax.Call:
 		valueType = r.call(node, s, expected)
-		if optionalReceiver(node) {
+		if syntax.IsOptionalChain(node) {
 			valueType = r.optionalExpressionType(node, valueType)
 		}
 	case *syntax.New:
@@ -1272,7 +1272,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				} else if name := writePropertyName(node); name != "" {
 					if binding := r.member(of, name); binding != nil {
 						valueType = binding.Type
-					} else if member, found := r.expressionMember(node.Object, name, s, optionalReceiver(node)); found {
+					} else if member, found := r.expressionMember(node.Object, name, s, syntax.IsOptionalChain(node)); found {
 						valueType = member.resolvedName(make(map[aliasReference]bool))
 						r.typeMembers[node] = member
 					}
@@ -1317,7 +1317,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			} else if member, known := r.namespaceValue(node.Object, name); known {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
-			} else if member, found := r.expressionMember(node.Object, name.Name, s, optionalReceiver(node) || node.NonNullAsserted || nullishUnion(of)); found {
+			} else if member, found := r.expressionMember(node.Object, name.Name, s, syntax.IsOptionalChain(node) || node.NonNullAsserted || nullishUnion(of)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
 			} else if member, found := r.declaredRuntimeMember(node.Object, name.Name, s); found {
@@ -1333,7 +1333,7 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 				valueType = "unknown"
 			}
 		}
-		if node.Optional || optionalReceiver(node.Object) && nullishUnion(of) {
+		if node.Optional || syntax.IsOptionalChain(node) && nullishUnion(of) {
 			valueType = r.optionalExpressionType(node, valueType)
 		}
 		if narrowed := s.narrowedType(r.flowReference(node)); narrowed.name != "" && node != r.pureWriteTarget {

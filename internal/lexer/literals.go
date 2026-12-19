@@ -1,5 +1,7 @@
 package lexer
 
+import "unicode/utf16"
+
 func hexValue(c int) int {
 	switch {
 	case digit(c):
@@ -90,7 +92,16 @@ func (r *reader) number(start Position) Text {
 	return r.span(start)
 }
 
-func (r *reader) escape(start Position, template bool) uint16 {
+func (r *reader) appendEscape(value Text, start Position, template bool) Text {
+	code := r.escape(start, template)
+	// Preserve individual UTF-16 code units, including escaped surrogates.
+	if code <= 0xffff {
+		return append(value, uint16(code))
+	}
+	return utf16.AppendRune(value, rune(code))
+}
+
+func (r *reader) escape(start Position, template bool) int {
 	context := "string literal"
 	if template {
 		context = "template literal"
@@ -118,10 +129,25 @@ func (r *reader) escape(start Position, template bool) uint16 {
 	case 'x':
 		return r.hexEscape(start, 2, "Invalid hex escape sequence in "+context)
 	case 'u':
-		return r.hexEscape(start, 4, "Invalid unicode escape sequence in "+context)
+		message := "Invalid unicode escape sequence in " + context
+		if r.peek() != '{' {
+			return r.hexEscape(start, 4, message)
+		}
+		r.read()
+		code := 0
+		for {
+			code = code*16 + r.hexEscape(start, 1, message)
+			if code > 0x10ffff {
+				r.fail(start, message)
+			}
+			if r.peek() == '}' {
+				r.read()
+				return code
+			}
+		}
 	}
 	if escaped >= 33 && escaped <= 126 {
-		return uint16(escaped)
+		return escaped
 	}
 	if template {
 		start = escapeStart
@@ -130,14 +156,14 @@ func (r *reader) escape(start Position, template bool) uint16 {
 	return 0
 }
 
-func (r *reader) hexEscape(start Position, width int, message string) uint16 {
-	var value uint16
+func (r *reader) hexEscape(start Position, width int, message string) int {
+	var value int
 	for range width {
 		digit := hexValue(r.read())
 		if digit < 0 {
 			r.fail(start, message)
 		}
-		value = value<<4 | uint16(digit)
+		value = value<<4 | digit
 	}
 	return value
 }
@@ -164,7 +190,7 @@ func (r *reader) quoted(start Position, kind Kind) Token {
 		}
 		if c == '\\' {
 			value = append(value, r.source[segment:r.pos.Offset-1]...)
-			value = append(value, r.escape(start, false))
+			value = r.appendEscape(value, start, false)
 			segment = r.pos.Offset
 		}
 	}

@@ -2589,7 +2589,7 @@ class AstFormatter {
 
   // ── expressions ────────────────────────────────────────────────────
 
-  private emitExpr(expr: Expr, binaryOperand = false): void {
+  private emitExpr(expr: Expr): void {
     this.applyIndent();
     this.emitComments(ftok(expr as Node));
     const ft = ftok(expr as Node);
@@ -2600,10 +2600,7 @@ class AstFormatter {
       this.write(this.source.slice(ft.range.start.offset - 1, lt.range.end.offset + 1));
       return;
     }
-    // Explicit grouping parentheses
-    if (ft && ft.range.start.offset > 0 && this.source[ft.range.start.offset - 1] === '('
-      && lt && this.source[lt.range.end.offset] === ')'
-      && (binaryOperand || !this.out.endsWith('('))) {
+    if (expr.groupCloseToken) {
       this.write('(');
       this.emitExprSwitch(expr);
       this.write(')');
@@ -2769,12 +2766,12 @@ class AstFormatter {
       this.emitExpr(expr.right);
       return;
     }
-    this.emitExpr(expr.left, true);
+    this.emitExpr(expr.left);
     const operator = expr.matcherCombinator === true
       ? expr.operator === "&&" ? "and" : "or"
       : expr.operator;
     this.sp(); this.write(operator); this.sp();
-    this.emitExpr(expr.right, true);
+    this.emitExpr(expr.right);
   }
 
   private emitMatchExpr(expr: Expr): void {
@@ -2916,6 +2913,7 @@ class AstFormatter {
       this.emitExpr(expr.argument);
     } else {
       this.write(op);
+      if ((op === "+" || op === "-") && ftok(expr.argument)?.value.startsWith(op)) this.sp();
       this.emitExpr(expr.argument);
     }
   }
@@ -3111,6 +3109,7 @@ class AstFormatter {
       if (i > 0) { this.write(","); this.sp(); }
       if (!((el as Node) instanceof ArrayHole)) this.emitExpr(el as Expr);
     });
+    if (expr.elements[expr.elements.length - 1] instanceof ArrayHole) this.write(",");
     this.write("]");
   }
 

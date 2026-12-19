@@ -252,7 +252,7 @@ func spacing(previous, current, beforePrevious string, afterUnary bool) separato
 	case previous == "," && current == ",":
 		return spaced
 	case afterUnary:
-		if current == previous && (current == "+" || current == "-") {
+		if (previous == "+" || previous == "-") && strings.HasPrefix(current, previous) {
 			return spaced
 		}
 		return joined
@@ -270,7 +270,7 @@ func spacing(previous, current, beforePrevious string, afterUnary bool) separato
 		return spaced
 	case current == "(":
 		switch previous {
-		case ",", "if", "while", "for", "switch", "catch", "return", "typeof", "void", "delete":
+		case ",", "=>", "if", "while", "for", "switch", "catch", "return", "typeof", "void", "delete":
 			return spaced
 		}
 		if syntax.Precedence(previous) == 0 {

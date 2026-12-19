@@ -1,4 +1,4 @@
-import { ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingHole, BlockStatement, BooleanLiteral, CallExpression, ChainExpression, CharacterLiteral, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, DoWhileStatement, EnumStatement, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMember, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, JsxAttribute, JsxAttributeLike, JsxChild, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, JsxText, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, NonNullExpression, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingHole, BlockStatement, BooleanLiteral, CallExpression, ChainExpression, CharacterLiteral, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, DoWhileStatement, EnumStatement, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMember, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxAttributeLike, JsxChild, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, JsxText, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, NonNullExpression, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
 import type { BindingElement, BindingName, Node } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
@@ -1035,7 +1035,7 @@ function emitExtensionPropertyWrite(write: AssignmentExpression | UpdateExpressi
     receiverType = explicit;
     property = target.property.name;
     object = emitExpression(target.object, PREC_MEMBER, "left");
-    optional = hasOptionalAssignmentTarget(target);
+    optional = isOptionalChain(target);
   } else {
     return null;
   }
@@ -1104,7 +1104,7 @@ function emitIndexOperatorAssignment(assignment: AssignmentExpression): string |
 }
 
 function emitOverloadedCompoundAssignment(assignment: AssignmentExpression): string | null {
-  if (hasOptionalAssignmentTarget(assignment.left)) {
+  if (isOptionalChain(assignment.left)) {
     return null;
   }
   const operator = compoundAssignmentBinaryOperator(assignment.operator);
@@ -1147,16 +1147,8 @@ function isConstructableCallee(expression: Expr): boolean {
     && (activeState.classNames.has(memberName) || activeState.constructableOnlyNames.has(memberName));
 }
 
-function hasOptionalAssignmentTarget(expression: Expr): boolean {
-  if (!(expression instanceof MemberExpression)) {
-    return false;
-  }
-  const member = expression as MemberExpression;
-  return member.optional === true || hasOptionalAssignmentTarget(member.object);
-}
-
 function emitOptionalAssignmentTarget(assignment: AssignmentExpression): string | null {
-  if (!(assignment.left instanceof MemberExpression) || !hasOptionalAssignmentTarget(assignment.left)) {
+  if (!(assignment.left instanceof MemberExpression) || !isOptionalChain(assignment.left)) {
     return null;
   }
 
@@ -1215,7 +1207,7 @@ function emitListElement(expression: Expr): string {
     return emitListElement((expression as NamedArgument).value);
   }
   const text = emitExpression(expression);
-  return expression instanceof CommaExpression ? `(${text})` : text;
+  return runtimeOperand(expression) instanceof CommaExpression ? `(${text})` : text;
 }
 
 function replaceChainReceiver(expression: Expr, receiver: Expr, replacement: Identifier): Expr {
@@ -1454,7 +1446,7 @@ function emitCallArgumentTexts(callee: Expr, args: Expr[]): string[] {
 }
 
 function emitObjectPropertyKey(key: Expr, computed?: boolean): string {
-  if (computed) return `[${emitExpression(key)}]`;
+  if (computed) return `[${emitListElement(key)}]`;
   if (key instanceof Identifier) return key.name;
   if (key instanceof StringLiteral) return JSON.stringify(key.value);
   return emitExpression(key);
@@ -1690,7 +1682,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         return emitExpression((expression as NonNullExpression).expression, parentPrecedence, side);
       case NodeKind.ConditionalExpression: {
         const conditional = expression as ConditionalExpression;
-        const test = emitExpression(conditional.test, PREC_CONDITIONAL, "left");
+        const test = emitExpression(conditional.test, PREC_CONDITIONAL + 1, "left");
         const consequent = emitExpression(conditional.consequent, PREC_ASSIGNMENT, "right");
         const alternate = emitExpression(conditional.alternate, PREC_ASSIGNMENT, "right");
         return `${test} ? ${consequent} : ${alternate}`;
@@ -1856,7 +1848,10 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
           unary.operator === "yield*"
             ? `${unary.operator} `
             : unary.operator;
-        const unaryText = `${unaryOperator}${emitExpression(unary.argument, PREC_UNARY, "right")}`;
+        const operand = emitExpression(unary.argument, PREC_UNARY, "right");
+        // Adjacent signs would become an increment or decrement token.
+        const separate = (unaryOperator === "+" || unaryOperator === "-") && operand.startsWith(unaryOperator);
+        const unaryText = unaryOperator + maybeWrap(operand, separate);
         return wrapLongExpressionIfNeeded(expression, unaryText);
       }
       case NodeKind.UpdateExpression: {
@@ -1878,8 +1873,11 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         // Reached only when a named argument is emitted outside a call's
         // argument list; emit its value so the output stays valid.
         return emitExpression((expression as NamedArgument).value, parentPrecedence, side);
-      case NodeKind.ArrayLiteral:
-        return `[${(expression as ArrayLiteral).elements.map((element) => emitListElement(element)).join(", ")}]`;
+      case NodeKind.ArrayLiteral: {
+        const elements = (expression as ArrayLiteral).elements;
+        const trailingHole = elements[elements.length - 1] instanceof ArrayHole;
+        return `[${elements.map(emitListElement).join(", ")}${trailingHole ? "," : ""}]`;
+      }
       case NodeKind.ArrayComprehension:
         return emitArrayComprehension(expression as ArrayComprehension);
       case NodeKind.ObjectLiteral: {
@@ -1950,7 +1948,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
               return prefix + (receiverAlias ? `{\n${receiverAlias}${block.slice(1)}` : block);
             }
             const bodyExpression = arrow.body as Expr;
-            const scope = withOptionalAssignmentTempScope<string>(() => emitExpression(bodyExpression));
+            const scope = withOptionalAssignmentTempScope<string>(() => emitListElement(bodyExpression));
             const bodyText = scope.result;
             if (scope.temps.length > 0) {
               const temps = emitOptionalAssignmentTempDeclaration(scope.temps);
@@ -1997,7 +1995,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
     effectivePrecedence = PREC_UNARY;
   }
 
-  if (effectivePrecedence < parentPrecedence) {
+  if (effectivePrecedence < parentPrecedence || parentPrecedence === PREC_MEMBER && expression.groupCloseToken && isOptionalChain(expression)) {
     return `(${self})`;
   }
 
@@ -2542,12 +2540,12 @@ function emitForStatement(statement: ForStatement): string {
       const iteratorName = (statement.iterator as Identifier).name;
       // A reference to an existing binding is an expression. A fresh shorthand iterator is a declaration.
       if (activeState.sourceLanguage === "typescript" || activeState.expressionTypes?.has(statement.iterator)) {
-        return `for ${awaitPrefix}(${iteratorName} ${statement.iterationKind} ${emitExpression(statement.iterable)}) ${emitStatement(statement.body)}`;
+        return `for ${awaitPrefix}(${iteratorName} ${statement.iterationKind} ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
       }
-      return `for ${awaitPrefix}(const ${iteratorName} of ${emitExpression(statement.iterable)}) ${emitStatement(statement.body)}`;
+      return `for ${awaitPrefix}(const ${iteratorName} of ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
     }
 
-    return `for ${awaitPrefix}(${emitForIteratorHeader(statement.iterator)} ${statement.iterationKind} ${emitExpression(statement.iterable)}) ${emitStatement(statement.body)}`;
+    return `for ${awaitPrefix}(${emitForIteratorHeader(statement.iterator)} ${statement.iterationKind} ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
   }
 
   const initializer = statement.initializer

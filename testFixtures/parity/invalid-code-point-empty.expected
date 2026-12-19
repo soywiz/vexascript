@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:1:11 - error MYL1001: Invalid unicode escape sequence in template literal
+1 const x = `\u{}`
+            ~~~~~
+Compilation failed for @WORK@/invalid.vx

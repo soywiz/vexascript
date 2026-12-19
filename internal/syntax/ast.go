@@ -424,11 +424,12 @@ type Range struct {
 
 type Member struct {
 	Base
-	Object          Node `json:"object"`
-	Property        Node `json:"property"`
-	Computed        bool `json:"computed"`
-	Optional        bool `json:"optional,omitempty"`
-	NonNullAsserted bool `json:"nonNullAsserted,omitempty"`
+	GroupEnd        *lexer.Position `json:"-"`
+	Object          Node            `json:"object"`
+	Property        Node            `json:"property"`
+	Computed        bool            `json:"computed"`
+	Optional        bool            `json:"optional,omitempty"`
+	NonNullAsserted bool            `json:"nonNullAsserted,omitempty"`
 }
 
 func (member *Member) Indices() []Node {
@@ -438,13 +439,51 @@ func (member *Member) Indices() []Node {
 	return []Node{member.Property}
 }
 
+// GroupEnd returns the position after the closing parenthesis of a grouped receiver.
+func GroupEnd(node Node) *lexer.Position {
+	switch n := node.(type) {
+	case *Member:
+		return n.GroupEnd
+	case *Call:
+		return n.GroupEnd
+	}
+	return nil
+}
+
+// IsOptionalChain stops at explicit groups, which end short-circuiting.
+func IsOptionalChain(node Node) bool {
+	for {
+		switch n := node.(type) {
+		case *Member:
+			if n.Optional {
+				return true
+			}
+			node = n.Object
+		case *Call:
+			if n.Optional {
+				return true
+			}
+			node = n.Callee
+		default:
+			return false
+		}
+		if GroupEnd(node) != nil {
+			return false
+		}
+	}
+}
+
 // MemberAccessRange locates the operator between a member and its receiver.
 func (p *Program) MemberAccessRange(member *Member) (lexer.Range, bool) {
 	_, last, found := p.BoundaryTokens(member.Object.Location())
 	if !found {
 		return lexer.Range{}, false
 	}
-	start, end := last.Range.End, last.Range.End
+	start := last.Range.End
+	if group := GroupEnd(member.Object); group != nil {
+		start = *group
+	}
+	end := start
 	if start.Column < member.Property.Location().Start.Column {
 		end.Column++
 		end.Offset++
@@ -466,12 +505,13 @@ type NamedArgument struct {
 
 type Call struct {
 	Base
-	Callee                 Node          `json:"callee"`
-	Args                   []Node        `json:"args"`
-	TypeArguments          []*Identifier `json:"typeArguments,omitempty"`
-	Optional               bool          `json:"optional,omitempty"`
-	ReceiverBlockShorthand bool          `json:"receiverBlockShorthand,omitempty"`
-	TemplateParts          []lexer.Text  `json:"templateParts,omitempty"`
+	GroupEnd               *lexer.Position `json:"-"`
+	Callee                 Node            `json:"callee"`
+	Args                   []Node          `json:"args"`
+	TypeArguments          []*Identifier   `json:"typeArguments,omitempty"`
+	Optional               bool            `json:"optional,omitempty"`
+	ReceiverBlockShorthand bool            `json:"receiverBlockShorthand,omitempty"`
+	TemplateParts          []lexer.Text    `json:"templateParts,omitempty"`
 }
 
 type Arrow struct {

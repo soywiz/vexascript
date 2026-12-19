@@ -1,0 +1,5 @@
+const a = [1,,]
+const b = [,,]
+const c = [,]
+const d = [1,]
+console.log(a.length, b.length, c.length, d.length, 1 in a, 0 in b, 0 in c)

@@ -1,0 +1,3 @@
+const planet = "\u{1F30D}"
+const message = `\u{41}${planet}\u{1F680}`
+console.log(planet, planet.length, message, "\u{000000000062}", "\u0063")

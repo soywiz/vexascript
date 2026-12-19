@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:1:11 - error MYL1001: Invalid unicode escape sequence in string literal
+1 const x = "\u{110000}"
+            ~~~~~~~~~~
+Compilation failed for @WORK@/invalid.vx

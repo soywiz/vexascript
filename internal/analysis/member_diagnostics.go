@@ -20,7 +20,7 @@ func (r *Result) MemberDeclaration(member *syntax.Member) syntax.Node {
 }
 
 func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver string) {
-	if r.skipTypeChecks || member.NonNullAsserted || optionalReceiver(member) || !nullishUnion(receiver) {
+	if r.skipTypeChecks || member.NonNullAsserted || syntax.IsOptionalChain(member) || !nullishUnion(receiver) {
 		return
 	}
 	span, found := r.program.MemberAccessRange(member)
@@ -41,17 +41,6 @@ func (r *Result) optionalExpressionType(node syntax.Node, valueType string) stri
 		r.typeMembers[node] = member
 	}
 	return joinedTypeUnion([]string{valueType, "undefined"})
-}
-
-func optionalReceiver(expression syntax.Node) bool {
-	switch node := expression.(type) {
-	case *syntax.Member:
-		return node.Optional || optionalReceiver(node.Object)
-	case *syntax.Call:
-		return node.Optional || optionalReceiver(node.Callee)
-	default:
-		return false
-	}
 }
 
 func nullishUnion(name string) bool {
