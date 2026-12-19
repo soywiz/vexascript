@@ -1,0 +1,4 @@
+const field = "points"
+function score({ [field]: n = 2 }: {points?:number}) { return n * 10 }
+const { [field]: points } = { points: 6 }
+console.log(score({}), score({points:4}), points)

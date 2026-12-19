@@ -1,0 +1,16 @@
+@WORK@/invalid.vx:2:11 - error MYL2009: Cannot assign to 'frozen' because it is a constant
+2 ;({score: frozen} = {score: 2})
+            ~~~~~~
+@WORK@/invalid.vx:3:3 - error MYL2009: Cannot assign to 'frozen' because it is a constant
+3 ;[frozen] = [3]
+    ~~~~~~
+@WORK@/invalid.vx:5:4 - error MYL2002: Type 'string' is not assignable to type 'number'
+5 ;({n} = {n: "bad"})
+     ~
+@WORK@/invalid.vx:6:3 - error MYL2002: Type 'string' is not assignable to type 'number'
+6 ;[n] = ["bad"]
+    ~
+@WORK@/invalid.vx:7:32 - error MYL2000: Catch parameter type must be 'any' or 'unknown'
+7 try { throw 1 } catch (reason: number) {}
+                                 ~~~~~~
+Compilation failed for @WORK@/invalid.vx

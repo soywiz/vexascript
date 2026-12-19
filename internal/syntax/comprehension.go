@@ -43,6 +43,7 @@ type BindingItem struct {
 	PropertyName   Node        `json:"propertyName,omitempty"`
 	TypeAnnotation *Identifier `json:"typeAnnotation,omitempty"`
 	Shorthand      bool        `json:"shorthand,omitempty"`
+	Computed       bool        `json:"computed,omitempty"`
 	Rest           bool        `json:"rest,omitempty"`
 	Initializer    Node        `json:"initializer,omitempty"`
 }
@@ -91,17 +92,13 @@ func (p *parser) binding() Node {
 func (p *parser) bindingItem(start lexer.Position, object bool) *BindingItem {
 	rest := p.take("...")
 	var name, property Node
-	shorthand := false
+	shorthand, computed := false, false
 	if object && !rest {
-		if p.peek().Kind == lexer.String {
-			property = p.primary()
-		} else {
-			property = p.identifier()
-		}
+		property, computed = p.objectKey()
 		if p.take(":") {
 			name = p.binding()
 		} else {
-			if _, ok := property.(*Identifier); !ok {
+			if _, ok := property.(*Identifier); !ok || computed {
 				p.fail("Expected binding alias")
 			}
 			name, property, shorthand = property, nil, true
@@ -121,7 +118,8 @@ func (p *parser) bindingItem(start lexer.Position, object bool) *BindingItem {
 	if p.take("=") {
 		initializer = p.expression(1)
 	}
-	return &BindingItem{p.location(BindingElement, start), name, property, annotation, shorthand, rest, initializer}
+	return &BindingItem{Base: p.location(BindingElement, start), Name: name, PropertyName: property, TypeAnnotation: annotation,
+		Shorthand: shorthand, Computed: computed, Rest: rest, Initializer: initializer}
 }
 
 func BindingIdentifiers(node Node) []*Identifier {

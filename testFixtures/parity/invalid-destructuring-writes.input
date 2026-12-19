@@ -1,0 +1,7 @@
+const frozen = 1
+;({score: frozen} = {score: 2})
+;[frozen] = [3]
+let n = 0
+;({n} = {n: "bad"})
+;[n] = ["bad"]
+try { throw 1 } catch (reason: number) {}

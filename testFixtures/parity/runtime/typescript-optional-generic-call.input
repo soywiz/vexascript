@@ -1,0 +1,4 @@
+let n = 0
+const enabled = { pick<T>(v: T) { return v } }
+const disabled: {pick?: <T>(v: T) => T} = {}
+console.log(enabled.pick?.<number>(++n), disabled.pick?.<number>(++n) ?? 0, n)

@@ -1,0 +1,1 @@
+const { [key()]: value, 2: two, ...other } = source

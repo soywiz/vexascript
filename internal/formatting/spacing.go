@@ -74,6 +74,11 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				tokens[close-1].Value.String() == "," && len(tokens[close-1].Comments()) == 0 {
 				layout.skipped[tokens[close-1].Range.Start.Offset] = true
 			}
+		case *syntax.Binary:
+			if pattern, ok := node.Left.(*syntax.Object); ok && node.Operator == "=" && len(pattern.Properties) > 0 {
+				starts[pattern.Properties[0].Location().Start.Offset] = spaced
+				markToken(pattern.Range.End.Offset-1, "}", spaced)
+			}
 		case *syntax.ObjectBinding:
 			if len(node.Elements) > 0 {
 				starts[node.Elements[0].Location().Start.Offset] = spaced
@@ -246,6 +251,9 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				}
 			}
 		case *syntax.Call:
+			if len(node.TypeArguments) != 0 {
+				markTypeArguments(node.Callee, node.TypeArguments, tokens, firstToken, starts)
+			}
 			if node.TemplateParts != nil {
 				if index := firstToken(node.Callee.Location().End.Offset); index < len(tokens) {
 					starts[tokens[index].Range.Start.Offset] = joined

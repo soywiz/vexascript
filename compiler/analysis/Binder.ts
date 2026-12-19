@@ -1,6 +1,6 @@
 import { AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, AssignmentExpression, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, ForStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, UpdateExpression, VarStatement } from "compiler/ast/ast";
 import type { BindingName, CatchClause, DoWhileStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
-import { ClassInitBlock } from "compiler/ast/ast";
+import { ClassInitBlock, RangeExpression } from "compiler/ast/ast";
 
 
 import {
@@ -27,7 +27,7 @@ import {
   tupleElementTypeText
 } from "./typeNames";
 import type { AnalysisType, BuiltinTypeName } from "./types";
-import { AnalysisSymbol, Scope } from "./model";
+import { AnalysisSymbol, resolveScopeSymbol, Scope } from "./model";
 import type { AnalysisSymbolKind, BoundAnalysis } from "./model";
 import type { AnalysisIssue } from "./model";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
@@ -120,7 +120,8 @@ export class Binder {
     private readonly program: Program,
     private readonly externalDeclarations: Statement[] = [],
     private readonly ambientDeclarations: Statement[] = [],
-    private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution> = new Map()
+    private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution> = new Map(),
+    private readonly typeScriptSource = false
   ) {
     this.rootScope = this.createScope(undefined, program);
   }
@@ -1211,7 +1212,13 @@ export class Binder {
         this.bindVarStatement(statement.iterator as VarStatement, loopScope);
       } else if (statement.iterator instanceof Identifier) {
         const iteratorIdentifier = statement.iterator as Identifier;
-        this.declare(loopScope, new AnalysisSymbol(iteratorIdentifier.name, "variable", iteratorIdentifier, -1, undefined, undefined, undefined, undefined, UNKNOWN_TYPE, typeToString(UNKNOWN_TYPE)));
+        const existing = resolveScopeSymbol(iteratorIdentifier.name, scope, nodeStartOffset(iteratorIdentifier));
+        const writable = existing && (existing.kind === "parameter" ||
+          existing.kind === "variable" && !existing.isReadonly && existing.declaredOffset >= 0);
+        const rangeShorthand = statement.iterationKind === "in" && statement.iterable instanceof RangeExpression;
+        if (!this.typeScriptSource && (!writable || rangeShorthand)) {
+          this.declare(loopScope, new AnalysisSymbol(iteratorIdentifier.name, "variable", iteratorIdentifier, -1, undefined, undefined, undefined, undefined, UNKNOWN_TYPE, typeToString(UNKNOWN_TYPE)));
+        }
       }
       this.bindStatement(statement.body, loopScope);
       return;
@@ -1258,7 +1265,9 @@ export class Binder {
   private bindCatchClause(catchClause: CatchClause, scope: Scope): void {
     const catchScope = this.createScope(scope, catchClause);
     if (catchClause.parameter) {
-      this.declare(catchScope, new AnalysisSymbol(catchClause.parameter.name, "variable", catchClause.parameter, -1, undefined, undefined, undefined, undefined, UNKNOWN_TYPE, typeToString(UNKNOWN_TYPE)));
+      for (const identifier of bindingIdentifiers(catchClause.parameter)) {
+        this.declare(catchScope, new AnalysisSymbol(identifier.name, "variable", identifier, -1, undefined, undefined, undefined, undefined, UNKNOWN_TYPE, typeToString(UNKNOWN_TYPE)));
+      }
     }
     this.bindStatements(catchClause.body.body, catchScope);
   }

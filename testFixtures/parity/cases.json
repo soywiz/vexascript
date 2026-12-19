@@ -1406,6 +1406,9 @@
   {"name": "class-generics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-generics/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "class-generics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-generics-bundle.run.expected"}},
+  {"name": "invalid-destructuring-writes", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "invalid-destructuring-writes.input", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "callable-objects-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "callable-objects-invalid.input", "destination": "invalid.vx"}
   ], "exitCode": 1},

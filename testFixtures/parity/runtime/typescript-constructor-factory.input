@@ -1,0 +1,4 @@
+let calls = 0
+class Player { constructor(public n: number) {} }
+function make() { calls++; return Player }
+console.log(new (make())(42).n, calls)

@@ -1,0 +1,4 @@
+let x = 0, sum = 0
+for ({x} of [{x: 2}, {x: 3}]) { sum += x }
+for ([x] of [[4],[5]]) { sum += x }
+console.log(x, sum)

@@ -2448,7 +2448,9 @@ class AstFormatter {
       this.nl();
       this.tok("catch");
       if (stmt.catchClause.parameter) {
-        this.sp(); this.write("("); this.write(stmt.catchClause.parameter.name); this.write(")");
+        this.sp(); this.write("("); this.emitBindingName(stmt.catchClause.parameter);
+        if (stmt.catchClause.typeAnnotation) { this.write(": "); this.emitTypeAnno(stmt.catchClause.typeAnnotation); }
+        this.write(")");
       }
       this.sp();
       this.emitBlock(stmt.catchClause.body);
@@ -2574,7 +2576,9 @@ class AstFormatter {
   private emitBindingElement(el: BindingElement, object = false): void {
     if (el.rest) this.write("...");
     if (el.propertyName && !el.shorthand) {
-      this.write(el.propertyName instanceof Identifier ? el.propertyName.name : JSON.stringify(el.propertyName.value));
+      if (el.computed) this.write("[");
+      this.emitExpr(el.propertyName);
+      if (el.computed) this.write("]");
       this.write(":");
       this.sp();
     }
@@ -2585,7 +2589,7 @@ class AstFormatter {
 
   // ── expressions ────────────────────────────────────────────────────
 
-  private emitExpr(expr: Expr): void {
+  private emitExpr(expr: Expr, binaryOperand = false): void {
     this.applyIndent();
     this.emitComments(ftok(expr as Node));
     const ft = ftok(expr as Node);
@@ -2599,7 +2603,7 @@ class AstFormatter {
     // Explicit grouping parentheses
     if (ft && ft.range.start.offset > 0 && this.source[ft.range.start.offset - 1] === '('
       && lt && this.source[lt.range.end.offset] === ')'
-      && !this.out.endsWith('(')) {
+      && (binaryOperand || !this.out.endsWith('('))) {
       this.write('(');
       this.emitExprSwitch(expr);
       this.write(')');
@@ -2765,12 +2769,12 @@ class AstFormatter {
       this.emitExpr(expr.right);
       return;
     }
-    this.emitExpr(expr.left);
+    this.emitExpr(expr.left, true);
     const operator = expr.matcherCombinator === true
       ? expr.operator === "&&" ? "and" : "or"
       : expr.operator;
     this.sp(); this.write(operator); this.sp();
-    this.emitExpr(expr.right);
+    this.emitExpr(expr.right, true);
   }
 
   private emitMatchExpr(expr: Expr): void {
@@ -3152,6 +3156,8 @@ class AstFormatter {
           }
           if (method) {
             this.emitFunctionTail(method);
+          } else if (op.shorthand && op.value instanceof AssignmentExpression) {
+            this.write(" = "); this.emitExpr(op.value.right);
           } else if (!op.shorthand) {
             this.write(":"); this.sp(); this.emitExpr(op.value);
           }

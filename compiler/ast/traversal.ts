@@ -627,6 +627,7 @@ export function appendChildNodes(node: Node, children: Node[], keys?: string[]):
       const current = node as CatchClause;
       appendNode(children, current.body, "body", keys);
       appendNode(children, current.parameter, "parameter", keys);
+      appendNode(children, current.typeAnnotation, "typeAnnotation", keys);
       break;
     }
     case NodeKind.TryStatement: {

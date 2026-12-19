@@ -1,0 +1,8 @@
+let last = 0
+for (last of [1, 2, 3]) {}
+let key = ""
+for (key in {a: 1, b: 2}) {}
+const state = { key: "", value: 0 }
+for (state.key in { a: 1, b: 2, c: 3 }) {}
+for (state["value"] of [4, 5]) {}
+console.log(last, key, state.key, state.value)

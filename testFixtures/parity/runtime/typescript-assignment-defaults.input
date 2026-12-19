@@ -1,0 +1,7 @@
+let calls = 0
+function next() { calls++; return 7 }
+let a = 1, b = 2
+;({a = next(), b = next()} = {b: 9})
+console.log(a, b, calls)
+;({a = 3} = {})
+console.log(a)

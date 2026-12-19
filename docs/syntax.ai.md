@@ -54,6 +54,9 @@ Object destructuring uses `key: local` for renaming, as in TypeScript.
 Use `::` for VexaScript field types after the local name. Even `{ age: number }`
 binds a variable named `number`. Keep `:` after an entire pattern and for
 array element types. Apply the same rules in parameters and nested bindings.
+Use `{ [key]: value, 0: first }` for computed and numeric keys. Write existing
+targets with `({ score: points } = player)` or `[a, b] = [b, a]`. A catch
+pattern can have an `any` annotation, as in `catch ({ message }: any)`.
 
 ```vexa
 let { name: alias :: string, age :: number } = obj
@@ -399,7 +402,7 @@ type forms and generic arguments such as `T?[]`, `Context<User?>`, and
 ## Statements
 
 ```vexa
-for (item of items) { }           // no declaration keyword needed
+for (item of items) { }           // writes an existing mutable item or introduces a fresh local
 for (key in map) { }
 
 for (n of 0 ..< 10) { }           // exclusive range → for (let n = 0; n < 10; n++)

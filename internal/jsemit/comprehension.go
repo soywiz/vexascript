@@ -50,8 +50,10 @@ func (e emitter) iterator(node syntax.Node) string {
 			kind = "const"
 		}
 		return kind + " " + e.binding(n.Name)
-	default:
+	case *syntax.Identifier, *syntax.ObjectBinding, *syntax.ArrayBinding:
 		return "const " + e.binding(n)
+	default:
+		return e.expression(n, 0)
 	}
 }
 
@@ -81,7 +83,11 @@ func (e emitter) binding(node syntax.Node) string {
 	case *syntax.BindingItem:
 		text := e.binding(n.Name)
 		if n.PropertyName != nil {
-			text = e.expression(n.PropertyName, 0) + ": " + text
+			key := e.expression(n.PropertyName, 0)
+			if n.Computed {
+				key = "[" + key + "]"
+			}
+			text = key + ": " + text
 		}
 		if n.Rest {
 			text = "..." + text

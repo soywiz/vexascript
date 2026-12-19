@@ -1,0 +1,5 @@
+let calls = 0
+function key(): string { calls++; return "score" }
+const { [key()]: value, ...other } = { score: 42, name: "Ada" } as Record<string, number | string>
+const { 1: a, 2: b } = { 1: "one", 2: "two" }
+console.log(value, calls, other.name, "score" in other, a, b)

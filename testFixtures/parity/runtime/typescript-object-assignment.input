@@ -1,0 +1,5 @@
+let a = 1, b = 2
+const state = { life: 0 }
+;({a, b} = {a: 3, b: 4})
+const result = ({life: state.life, points: a} = {life: 8, points: 42})
+console.log(a, b, state.life, result.points)

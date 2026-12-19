@@ -1,0 +1,5 @@
+function test(n: number | null, b: number, c: number) {
+  console.log((n ?? b) || c, (n || b) ?? c, n ?? (b && c), (n ?? b) && c, n || (b ?? c))
+}
+test(0, 1, 2)
+test(null, 3, 4)

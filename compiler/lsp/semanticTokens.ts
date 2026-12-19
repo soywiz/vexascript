@@ -300,7 +300,8 @@ function collectTokenKindsFromAst(program: Program, tokens: readonly Token[]): M
   const visitVarDeclarator = (declaration: VarDeclarator): void => {
     for (const identifier of bindingIdentifiers(declaration.name)) markIdentifier(kinds, identifier, "variable");
     for (const element of bindingElements(declaration.name)) {
-      if (element.propertyName instanceof Identifier) {
+      if (element.computed && element.propertyName) visitExpression(element.propertyName);
+      else if (element.propertyName instanceof Identifier) {
         markIdentifier(kinds, element.propertyName, "property");
       }
       if (element.initializer) visitExpression(element.initializer);
@@ -314,7 +315,8 @@ function collectTokenKindsFromAst(program: Program, tokens: readonly Token[]): M
   const visitParameter = (parameter: FunctionParameter): void => {
     for (const identifier of bindingIdentifiers(parameter.name)) markIdentifier(kinds, identifier, "parameter");
     for (const element of bindingElements(parameter.name)) {
-      if (element.propertyName instanceof Identifier) {
+      if (element.computed && element.propertyName) visitExpression(element.propertyName);
+      else if (element.propertyName instanceof Identifier) {
         markIdentifier(kinds, element.propertyName, "property");
       }
       if (element.initializer) visitExpression(element.initializer);
@@ -360,7 +362,8 @@ function collectTokenKindsFromAst(program: Program, tokens: readonly Token[]): M
 
   const visitCatchClause = (catchClause: CatchClause): void => {
     if (catchClause.parameter) {
-      markIdentifier(kinds, catchClause.parameter, "parameter");
+      for (const name of bindingIdentifiers(catchClause.parameter)) markIdentifier(kinds, name, "parameter");
+      markTypeAnnotation(kinds, catchClause.typeAnnotation);
     }
     visitBlock(catchClause.body);
   };
@@ -422,7 +425,8 @@ function collectTokenKindsFromAst(program: Program, tokens: readonly Token[]): M
         } else {
           for (const identifier of bindingIdentifiers(variableStatement.name)) markIdentifier(kinds, identifier, "variable");
           for (const element of bindingElements(variableStatement.name)) {
-            if (element.propertyName instanceof Identifier) {
+            if (element.computed && element.propertyName) visitExpression(element.propertyName);
+            else if (element.propertyName instanceof Identifier) {
               markIdentifier(kinds, element.propertyName, "property");
             }
             if (element.initializer) visitExpression(element.initializer);
