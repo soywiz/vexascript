@@ -1,4 +1,4 @@
-function Page({ name: string }) {
+function Page({ name :: string }) {
   return <h1>{name}</h1>
 }
 

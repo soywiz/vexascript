@@ -1,4 +1,4 @@
-fun MyButton({ onClick: () => void }) {
+fun MyButton({ onClick :: () => void }) {
   return <button onClick={onClick}></button>
 }
 

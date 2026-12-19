@@ -31,6 +31,8 @@
   {"slug": "property-references-as-delegates", "title": "executes property references as value delegates", "targets": ["optimized"], "go": true},
   {"slug": "computed-async-iterator", "title": "executes computed async-iterator class methods", "targets": ["optimized"], "go": true},
   {"slug": "destructuring-declarations", "title": "executes nested object and array destructuring declarations", "targets": ["optimized"], "go": true},
+  {"slug": "destructuring-aliases", "title": "keeps TypeScript destructuring aliases including quoted keys and type names", "targets": ["optimized", "conservative"], "go": true},
+  {"slug": "destructuring-fields", "title": "erases destructuring field annotations while retaining aliases", "targets": ["optimized", "conservative"], "go": true},
   {"slug": "enum-indexing", "title": "supports VexaScript enum indexing by name, raw value, and enum value", "targets": ["optimized"], "go": true},
   {"slug": "enum-computed-members", "title": "supports numeric enum bitwise constants and computed members at runtime", "targets": ["optimized"], "go": true},
   {"slug": "destructuring-parameters", "title": "executes nested object and array parameter patterns with defaults, holes, and rest bindings", "targets": ["optimized"], "go": true},

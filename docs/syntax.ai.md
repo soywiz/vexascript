@@ -43,10 +43,14 @@ declaration. `var x: T` may omit it, but every path must assign `x` before a
 read. Use `var! x: T` only when external code guarantees initialization and the
 compiler cannot prove it.
 
-Destructuring: `:` = type annotation, `::` = rename (reversed from TS):
+Object destructuring uses `key: local` for renaming, as in TypeScript.
+Use `::` for VexaScript field types after the local name. Even `{ age: number }`
+binds a variable named `number`. Keep `:` after an entire pattern and for
+array element types. Apply the same rules in parameters and nested bindings.
 
 ```vexa
-let { name :: alias, age: number } = obj
+let { name: alias :: string, age :: number } = obj
+let { stats: { score: points } }: Player = player
 ```
 
 Property references: `expr::field` captures a bindable `Property<T>` for the field. The receiver is evaluated once, and the emitted value has `name: string` plus a get/set `value: T` property compatible with `by`.

@@ -1,4 +1,4 @@
-fun MyButton({ children: unknown }) {
+fun MyButton({ children :: unknown }) {
   return <button>{children}</button>
 }
 

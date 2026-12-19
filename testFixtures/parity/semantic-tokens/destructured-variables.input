@@ -1,2 +1,2 @@
-let { source :: target, nested :: { value }, ...rest } = input
+let { source: target, nested: { value }, ...rest } = input
 const [first, , ...tail] = values

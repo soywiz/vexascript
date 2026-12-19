@@ -1,0 +1,1 @@
+const{score:points::number,life::number}=player

@@ -74,20 +74,25 @@ class Injected {
 }
 ```
 
-### Destructuring: `::` for renaming and `:` for inline types
+### Object destructuring and inline types
 
-In VexaScript destructuring, the colon (`:`) introduces an **inline type annotation**, and the double-colon (`::`) **renames** a source property to a local binding. This is the reverse of TypeScript, where `:` renames.
+Both languages bind the local name `displayName` in
+`const { name: displayName } = person`. VexaScript also allows an inline
+field type after `::`.
 
 ```vexa
-// VexaScript
-let { name :: displayName, age: number } = person
-//          ^^^ renames    ^^^ type annotation
+let { name: displayName :: string, age :: number } = person
 ```
 
 ```typescript
-// TypeScript equivalent
-let { name: displayName, age }: { name: string; age: number } = person
+let { name: displayName, age }: { name: string, age: number } = person
 ```
+
+When migrating older VexaScript object patterns, change `name :: alias` to
+`name: alias` and `age: number` to `age :: number`. An unchanged
+`{ age: number }` now creates a local variable called `number`. Update
+declarations, parameters and nested patterns together. Leave array element
+types, whole-pattern annotations and property references unchanged.
 
 ## Functions
 
@@ -679,7 +684,7 @@ TypeScript has no delegated variable syntax.
 
 ### Property references
 
-`expr::field` captures a concrete property as `Property<T>`. At runtime the receiver is evaluated once and the property reference exposes `name: string` plus a get/set `value: T` property. It is intentionally different from the `::` used inside destructuring patterns: in expression position it creates a bindable property reference, while in object binding patterns it renames a source property.
+`expr::field` captures a concrete property as `Property<T>`. At runtime the receiver is evaluated once and the property reference exposes `name: string` plus a get/set `value: T` property. In an object binding pattern, `::` instead introduces the type of a field.
 
 ```vexa
 class View(var x: number)

@@ -2541,8 +2541,8 @@ let bad = "Ada" satisfies number
   });
 
 
-  it("uses VexaScript inline destructuring type annotations and double-colon renames", async () => {
-    const source = await readSemanticFixtureSource("uses-vexascript-inline-destructuring-type-annotations-and-double-colon-renames");
+  it("uses VexaScript inline destructuring type annotations and single-colon renames", async () => {
+    const source = await readSemanticFixtureSource("uses-vexascript-inline-destructuring-type-annotations-and-single-colon-renames");
 
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);

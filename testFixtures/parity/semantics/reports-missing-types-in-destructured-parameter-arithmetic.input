@@ -1,1 +1,1 @@
-function unpack({ id, nested :: { value = 1 }, ...meta }, [first, , ...tail]) { return id + value + first; meta; tail }
+function unpack({ id, nested: { value = 1 }, ...meta }, [first, , ...tail]) { return id + value + first; meta; tail }

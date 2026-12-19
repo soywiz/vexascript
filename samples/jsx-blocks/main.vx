@@ -8,7 +8,7 @@ class React {
   }
 }
 
-func MyComponent({ items: number[], children: any[] }) {
+func MyComponent({ items :: number[], children :: any[] }) {
   return <>
     {children}
     <ul>

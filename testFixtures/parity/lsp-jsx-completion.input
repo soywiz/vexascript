@@ -1,8 +1,8 @@
 {"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
 {"jsonrpc":"2.0","method":"initialized","params":{}}
-{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view2.vx","languageId":"vexa","version":1,"text":"func View({ items: number[] }) {\n  return <ul>\n    {#\n  </ul>\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view2.vx","languageId":"vexa","version":1,"text":"func View({ items :: number[] }) {\n  return <ul>\n    {#\n  </ul>\n}\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view2.vx"},"position":{"line":2,"character":6}},"id":2}
-{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view3.vx","languageId":"vexa","version":1,"text":"func View({ items: number[] }) {\n  return <ul>\n    {#for}\n  </ul>\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view3.vx","languageId":"vexa","version":1,"text":"func View({ items :: number[] }) {\n  return <ul>\n    {#for}\n  </ul>\n}\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view3.vx"},"position":{"line":2,"character":9}},"id":3}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/view4.vx","languageId":"vexa","version":1,"text":"func View() {\n  return <div>\n    {/\n  </div>\n}\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/view4.vx"},"position":{"line":2,"character":6}},"id":4}

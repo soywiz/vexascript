@@ -1,4 +1,4 @@
-fun Button({ onAbort: (() => void)? }) {
+fun Button({ onAbort :: (() => void)? }) {
   return <button></button>
 }
 

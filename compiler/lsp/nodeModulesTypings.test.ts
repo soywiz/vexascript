@@ -3445,7 +3445,7 @@ describe("node_modules typings resolution", () => {
     const source = dedent`
       import { ComponentChildren } from "preact"
 
-      fun MyButton({ children: ComponentChildren }) {
+      fun MyButton({ children :: ComponentChildren }) {
         return children
       }
     `;
@@ -4054,7 +4054,7 @@ describe("node_modules typings resolution", () => {
     const source = dedent`
       import { ComponentChildren } from "preact"
 
-      fun MyButton({ children: ComponentChildren? }) {
+      fun MyButton({ children :: ComponentChildren? }) {
         return children
       }
     `;

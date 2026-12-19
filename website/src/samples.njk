@@ -58,7 +58,7 @@ const key = PathKey()[2, 4, 8]
 import { h } from "preact"
 import { useState } from "preact/hooks"
 
-func Counter({ initial: number }) {
+func Counter({ initial :: number }) {
   var count by useState(initial)
 
   return <button onClick={ { count++ } }>
@@ -80,7 +80,7 @@ class React {
     }
   }
 }
-func MyComponent({ items: number[], children: any[] }) {
+func MyComponent({ items :: number[], children :: any[] }) {
   return <>
     {children}
     <ul>

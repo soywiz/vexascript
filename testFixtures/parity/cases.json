@@ -2449,6 +2449,8 @@
     {"source":"extension-precedence/imported-method/box.vx","destination":"imported-method/box.vx"},
     {"source":"extension-precedence/imported-method/ext.vx","destination":"imported-method/ext.vx"}
   ]},
+  {"name": "destructuring-aliases-ts", "args": ["build", "input.ts", "--out", "out.js", "--transpile-only"], "setup": [{"source": "runtime/destructuring-aliases.input", "destination": "input.ts"}], "expected": "destructuring/ts.expected", "timing": true, "files": {"out.js": "destructuring/output.expected"}},
+  {"name": "destructuring-aliases-vx", "args": ["build", "input.vx", "--out", "out.js", "--transpile-only"], "setup": [{"source": "runtime/destructuring-aliases.input", "destination": "input.vx"}], "expected": "destructuring/vx.expected", "timing": true, "files": {"out.js": "destructuring/output.expected"}},
   {"name": "package-destructuring-bundle", "args": ["bundle", "destructure.vx", "--platform", "node", "--out", "checked.mjs"], "files": {"checked.mjs": "package-destructuring-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "package-destructuring-bundle.run.expected"}, "setup": [
     {"source": "package-contextual-callback/destructure.vx", "destination": "destructure.vx"},
     {"source": "package-contextual-callback/package", "destination": "node_modules/callable-api"}

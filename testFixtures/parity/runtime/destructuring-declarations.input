@@ -1,4 +1,4 @@
-let { id, name :: displayName, nested :: { value = 4 }, ...rest } = { id: 1, name: "Ada", nested: {}, extra: 7 }
+let { id, name: displayName, nested: { value = 4 }, ...rest } = { id: 1, name: "Ada", nested: {}, extra: 7 }
 const [first, , third = 3, ...tail] = [10, 20]
 console.log(id)
 console.log(displayName)
