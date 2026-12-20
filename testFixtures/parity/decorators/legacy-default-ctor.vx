@@ -1,0 +1,2 @@
+function mark(...args: any[]) { console.log(args.length,typeof args[0],args[2]) }
+export default class { constructor(@mark id: string) {} }

@@ -1,0 +1,9 @@
+function takesThree(a: any, b: any, c: any) {}
+function tag(a: string) { return takesThree }
+function primitive(value: any, context: any): number { return 3 }
+function needs(value: any, context: ClassFieldDecoratorContext) {}
+@tag("decorated")
+class Test {
+  @primitive read() {}
+  @needs accessor z = 2
+}

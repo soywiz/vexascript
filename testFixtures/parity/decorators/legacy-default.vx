@@ -1,0 +1,11 @@
+function sealed(value: Function) {
+  console.log("name", value.name, arguments.length)
+  Object.seal(value)
+}
+function method(target: any, key: string, desc: PropertyDescriptor) {
+  console.log("method", key, desc.value.call(target))
+}
+@sealed
+export default class {
+  @method read() { return 7 }
+}

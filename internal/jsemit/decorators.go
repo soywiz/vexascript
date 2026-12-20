@@ -15,15 +15,16 @@ type decoratorRuntime struct {
 }
 
 type classDecorators struct {
-	state        string
-	arguments    string
-	prelude      []string
-	legacyKeys   map[syntax.Node]string
-	calls        []string
-	replaceClass bool
-	binding      string
-	keys         map[syntax.Node]string
-	indices      map[syntax.Node]string
+	state          string
+	arguments      string
+	prelude        []string
+	classicDefault string
+	legacyKeys     map[syntax.Node]string
+	calls          []string
+	replaceClass   bool
+	binding        string
+	keys           map[syntax.Node]string
+	indices        map[syntax.Node]string
 }
 
 func (e emitter) withDecoratorRuntime(code string) string {
@@ -98,7 +99,7 @@ func hasMemberAnnotations(node *syntax.Class) bool {
 func (e emitter) classDecorators(node *syntax.Class, inferredName string) classDecorators {
 	var plan classDecorators
 	if e.options.ExperimentalDecorators {
-		return e.legacyDecorators(node)
+		return e.legacyDecorators(node, inferredName)
 	}
 	classes := e.decoratorValues(&node.Base)
 	if len(classes) != 0 {
@@ -274,12 +275,18 @@ func (e emitter) parameterMetadata(parameters []*syntax.Parameter) string {
 	return e.legacyHelper() + ".metadata(\"design:paramtypes\", [" + strings.Join(types, ", ") + "])"
 }
 
-func (e emitter) legacyDecorators(node *syntax.Class) classDecorators {
+func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) classDecorators {
 	var plan classDecorators
+	var name string
 	if node.Kind == syntax.ClassExpression {
-		return plan
+		if inferredName != "default" {
+			return plan
+		}
+		name = unusedIdentifierName(node, "default_1")
+		plan.classicDefault = name
+	} else {
+		name = annotatedName(node, node.Name.Name)
 	}
-	name := annotatedName(node, node.Name.Name)
 	classes := e.decoratorValues(&node.Base)
 	classDecorated := len(classes) > 0
 	var statics []string
@@ -325,6 +332,18 @@ func (e emitter) legacyDecorators(node *syntax.Class) classDecorators {
 		}
 		helper := e.legacyHelper()
 		if e.options.EmitDecoratorMetadata {
+			if method != nil && method.Accessor != "" {
+				if pair := node.AccessorPartner(method); pair != nil {
+					if pair.Accessor == "set" {
+						params = syntax.ValueParameters(pair.Parameters)
+						if property == nil && len(params) > 0 {
+							property = params[0].TypeAnnotation
+						}
+					} else if pair.ReturnType != nil {
+						property = pair.ReturnType
+					}
+				}
+			}
 			typ := "Function"
 			if method == nil || method.Accessor != "" {
 				typ = e.designType(property)

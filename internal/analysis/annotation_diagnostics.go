@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/soywiz/vexascript"
@@ -33,20 +34,13 @@ func (r *Result) checkNodeAnnotations(node syntax.Node, scope *scope) {
 			declaration = resolveAnnotation(annotation.Name.Name, scope)
 		}
 		if declaration == nil && (annotation.Expression != nil || r.skipTypeChecks || scope.lookup(annotation.Name.Name) != nil) {
-			switch target := node.(type) {
+			switch node.(type) {
 			case *syntax.Class, *syntax.Field, *syntax.Method, *syntax.Parameter:
-				value := r.expression(annotation.DecoratorExpression(), scope)
+				expr := annotation.DecoratorExpression()
+				value := r.expression(expr, scope)
 				r.Types[annotation] = value
-				if r.skipTypeChecks {
-					continue
-				}
-				if method, ok := target.(*syntax.Method); ok && method.Name.Name == "constructor" {
-					r.addIssue(annotation.Name, "MYL2000", "Decorators cannot be applied to constructors")
-					continue
-				}
-				switch value {
-				case "string", "number", "boolean", "int", "void", "undefined", "null", "bigint":
-					r.addIssue(annotation.Name, "MYL2000", "A decorator must be a function")
+				if !r.skipTypeChecks {
+					r.validateDecoratorSignature(node, annotation, expr, value, scope)
 				}
 				continue
 			}
@@ -70,6 +64,147 @@ func (r *Result) checkNodeAnnotations(node syntax.Node, scope *scope) {
 			r.checkNamedAnnotationArguments(annotation, declaration.Parameters, scope)
 		} else {
 			r.checkPositionalAnnotationArguments(annotation, declaration.Parameters, scope)
+		}
+	}
+}
+
+func decoratorTarget(node syntax.Node) string {
+	switch member := node.(type) {
+	case *syntax.Class:
+		return "class"
+	case *syntax.Parameter:
+		return "parameter"
+	case *syntax.Field:
+		if member.AutoAccessor {
+			return "accessor"
+		}
+		return "field"
+	case *syntax.Method:
+		if member.Name.Name == "constructor" {
+			return "constructor"
+		}
+		if member.Accessor != "" {
+			return member.Accessor + "ter"
+		}
+	}
+	return "method"
+}
+
+func decoratorPrimitive(name string) bool {
+	switch name {
+	case "string", "number", "boolean", "int", "null", "bigint", "symbol":
+		return true
+	}
+	return false
+}
+
+func (r *Result) validateDecoratorSignature(node syntax.Node, item *syntax.AnnotationApplication, expr syntax.Node, value string, s *scope) {
+	target := decoratorTarget(node)
+	if target == "constructor" {
+		r.addIssue(item.Name, "MYL2000", "Decorators cannot be applied to constructors")
+		return
+	}
+	signature, known := callableValueSignature(r.expressionType(expr, s))
+	if !known {
+		if id, ok := expr.(*syntax.Identifier); ok {
+			if binding := r.Bindings[id]; binding != nil && binding.Kind == "function" && !binding.overloaded {
+				signature = genericSignatureOf(binding.Declaration)
+				known = true
+			}
+		}
+	}
+	if !known {
+		if decoratorPrimitive(value) || value == "void" || value == "undefined" {
+			r.addIssue(item.Name, "MYL2000", "A decorator must be a function")
+		}
+		return
+	}
+	arity := 2
+	if r.experimentalDecorators {
+		if target == "class" {
+			arity = 1
+		} else if target != "field" {
+			arity = 3
+		}
+	}
+	required := 0
+	for i, parameter := range signature.parameters {
+		if !parameter.Rest && !parameter.Optional && parameter.DefaultValue == nil {
+			required = i + 1
+		}
+	}
+	if required > arity {
+		r.addIssue(item.Name, "MYL2000", "The %s decorator requires %d arguments but receives %d", target, required, arity)
+		return
+	}
+	if !r.experimentalDecorators && len(signature.parameters) > 1 {
+		context, _ := typeReference(typeName(signature.parameters[1].TypeAnnotation, ""))
+		kind := strings.TrimSuffix(strings.TrimPrefix(context, "Class"), "DecoratorContext")
+		if context == "Class"+kind+"DecoratorContext" {
+			if kind == "" {
+				kind = "Class"
+			}
+			switch kind {
+			case "Class", "Method", "Getter", "Setter", "Accessor", "Field":
+				if strings.ToLower(kind) != target {
+					r.addIssue(item.Name, "MYL2000", "%s is incompatible with decorator target '%s'", context, target)
+					return
+				}
+			}
+		}
+	}
+	if decoratorPrimitive(typeName(signature.returnType, "")) && !(r.experimentalDecorators && (target == "field" || target == "parameter")) {
+		r.addIssue(item.Name, "MYL2000", "The %s decorator cannot return a primitive value", target)
+	}
+}
+
+func (r *Result) runtimeDecorator(base *syntax.Base) *syntax.AnnotationApplication {
+	if base.AnnotationMetadata != nil {
+		for _, annotation := range base.Annotations {
+			if _, ok := r.Types[annotation]; ok {
+				return annotation
+			}
+		}
+	}
+	return nil
+}
+
+func (r *Result) validateClassicTargets(class *syntax.Class) {
+	if !r.experimentalDecorators || r.skipTypeChecks {
+		return
+	}
+	expression := class.Kind == syntax.ClassExpression && !slices.ContainsFunc(r.program.Body, func(stmt syntax.Node) bool {
+		export, ok := stmt.(*syntax.Export)
+		if !ok || !export.Default {
+			return false
+		}
+		expr, ok := export.Declaration.(*syntax.Expression)
+		return ok && expr.Expression == class
+	})
+	const invalidExpression = "Classic decorators cannot be applied to class expressions"
+	if item := r.runtimeDecorator(&class.Base); expression && item != nil {
+		r.addIssue(item.Name, "MYL2000", invalidExpression)
+	}
+	for i, member := range class.Members {
+		var item *syntax.AnnotationApplication
+		var name string
+		switch m := member.(type) {
+		case *syntax.Method:
+			item, name = r.runtimeDecorator(&m.Base), m.Name.Name
+		case *syntax.Field:
+			item, name = r.runtimeDecorator(&m.Base), m.Name.Name
+		}
+		if item == nil {
+			continue
+		}
+		if expression {
+			r.addIssue(item.Name, "MYL2000", invalidExpression)
+		} else if strings.HasPrefix(name, "#") {
+			r.addIssue(item.Name, "MYL2000", "Classic decorators cannot be applied to private identifiers")
+		} else if method, ok := member.(*syntax.Method); ok && method.Accessor != "" {
+			if pair := class.AccessorPartner(method); pair != nil && r.runtimeDecorator(&pair.Base) != nil && slices.Contains(class.Members[:i], syntax.Node(pair)) {
+				r.addIssue(item.Name, "MYL2000", "Only one accessor in a get/set pair may have classic decorators")
+			}
 		}
 	}
 }

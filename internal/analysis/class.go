@@ -313,6 +313,23 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		r.expression(delegate.Expression, local)
 	}
 	for _, node := range class.Members {
+		// Check decorators in source order before the separate method body pass.
+		if method, ok := node.(*syntax.Method); ok {
+			for _, parameter := range method.Parameters {
+				if parameter.AnnotationMetadata == nil {
+					continue
+				}
+				if r.experimentalDecorators || r.skipTypeChecks {
+					r.checkNodeAnnotations(parameter, s)
+				} else {
+					for _, decorator := range parameter.Annotations {
+						r.addIssue(decorator.Name, "MYL2000", "Parameter decorators require experimentalDecorators")
+					}
+				}
+			}
+			r.checkNodeAnnotations(method, s)
+			continue
+		}
 		if field, ok := node.(*syntax.Field); ok {
 			r.checkNodeAnnotations(field, s)
 			if !class.Declared && !field.Declared && field.Initializer == nil && (field.DeclarationKind == "val" || field.DeclarationKind == "const") {
@@ -339,19 +356,6 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
-			for _, parameter := range method.Parameters {
-				if parameter.AnnotationMetadata == nil {
-					continue
-				}
-				if r.experimentalDecorators || r.skipTypeChecks {
-					r.checkNodeAnnotations(parameter, s)
-				} else {
-					for _, decorator := range parameter.Annotations {
-						r.addIssue(decorator.Name, "MYL2000", "Parameter decorators require experimentalDecorators")
-					}
-				}
-			}
-			r.checkNodeAnnotations(method, s)
 			if method.Abstract && !class.Abstract && !class.Declared {
 				r.addIssue(method.Name, "MYL2000", "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
 			}

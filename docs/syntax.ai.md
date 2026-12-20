@@ -267,6 +267,10 @@ second access can throw. Use `item?.data?.score` to guard both accesses.
 - Standard mode receives `(value, context)`. Use `context.addInitializer`
   for per-instance work. A field may return an initializer. An `accessor`
   may return `{ get, set, init }`. Class decorators can replace constructors.
+- Match the decorator's required argument count and context to its target.
+  Classic mode allows decorated anonymous default declarations. Use standard
+  decorators for class expressions, private names and decorating both halves
+  of a get/set pair.
 - `compilerOptions.experimentalDecorators: true` selects classic TypeScript
   signatures including `(target, key, descriptor)` for methods and
   `(target, key, index)` for parameters. `emitDecoratorMetadata` uses

@@ -122,6 +122,9 @@ func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 		code = name + " {\n" + strings.Join(methods, "\n") + "\n}"
 	}
 	if len(decorations.calls) > 0 {
+		if target := decorations.classicDefault; target != "" {
+			return "(() => {\nlet " + target + " = " + code + ";\n" + strings.Join(decorations.calls, "\n") + "\nreturn " + target + ";\n})()"
+		}
 		if binding := decorations.binding; binding != "" {
 			code = "let " + binding + ";\n" + binding + " = " + code + ";"
 		} else if decorations.replaceClass {

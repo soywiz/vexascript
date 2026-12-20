@@ -1,0 +1,13 @@
+function trace(...args: any[]) {}
+function modern(value: any, context: ClassDecoratorContext) {}
+function tooMany(a: any, b: any, c: any, d: any) {}
+@modern
+class Invalid {
+  @trace #token = 1
+  @trace #read() { return this.#token }
+  @trace get item() { return this.#token }
+  @trace set item(v: number) { this.#token = v }
+  @tooMany read(@tooMany value: number) {}
+}
+const Box = @trace class Inner {}
+const Unnamed = class { @trace f() {} }

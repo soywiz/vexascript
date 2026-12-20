@@ -1,0 +1,6 @@
+design:type Number
+design:paramtypes Number
+design:type String
+design:paramtypes String
+design:type Boolean
+design:type Store

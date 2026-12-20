@@ -1,0 +1,13 @@
+function legacy(target: any, key: string, descriptor: PropertyDescriptor) {}
+function takesThree(a: any, b: any, c: any) {}
+function invalid(value: any, context: any): number { return 3 }
+function wrong(value: any, context: ClassMethodDecoratorContext) {}
+function method(value: any, context: ClassFieldDecoratorContext) {}
+@invalid
+@wrong
+class Invalid {
+  @legacy read() {}
+  @takesThree x = 1
+  @invalid y = 2
+  @method f() {}
+}

@@ -814,6 +814,15 @@ export class ClassStatement extends Statement {
         super(NodeKind.ClassStatement, annotations, jsName)
     }
 }
+// Getter and setter declarations share one descriptor and one metadata type.
+export function accessorPartner(owner: ClassStatement | ClassExpression, method: ClassMethodMember): ClassMethodMember | undefined {
+    if (!method.accessorKind) return undefined
+    const kind = method.accessorKind === "get" ? "set" : "get"
+    return owner.members.find((candidate): candidate is ClassMethodMember =>
+        candidate instanceof ClassMethodMember && candidate.accessorKind === kind &&
+        !!candidate.isStatic === !!method.isStatic && candidate.name.name === method.name.name)
+}
+
 export class InterfacePropertyMember extends NamedNode {
     declare kind: NodeKind.InterfacePropertyMember
 
