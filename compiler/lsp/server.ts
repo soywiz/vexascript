@@ -16,7 +16,7 @@ import {
 } from "vscode-languageserver/node.js";
 import { TextDocument as LspTextDocument, type TextDocument } from "vscode-languageserver-textdocument";
 import { AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "./analysisSession";
-import { collectAllImportedDeclarations } from "./importedDeclarations";
+import { collectAllImportedDeclarations, preparePackageImport } from "./importedDeclarations";
 import { loadGlobalSymbolDeclarationFiles } from "compiler/runtime/moduleGraph";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
 import { loadProject } from "compiler/project";
@@ -221,7 +221,7 @@ async function getSessionForFilePathFromOpenDocuments(filePath: string) {
   return projectIndex.getSessionForFilePath(resolvePath(filePath));
 }
 
-const analysisSessions = new AnalysisSessionCache(async (document, baseSession): Promise<ResolvedExternals> => {
+const analysisSessions = new AnalysisSessionCache(async (document, baseSession, progress): Promise<ResolvedExternals> => {
   const recoveredSource = baseSession.ast ? null : recoverSourceForJsxTagCompletion(document.getText());
   const importAst = baseSession.ast ?? (recoveredSource ? createAnalysisSession(recoveredSource).ast : null);
   if (!importAst) {
@@ -271,6 +271,7 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession):
     ]));
 
   const context = {
+    progress,
     uri: document.uri,
     sourceRoots,
     importMappings,
@@ -338,6 +339,16 @@ const environment: LspServerEnvironment = {
     }
   },
   workspace: {
+    async prepareSharedImports(isIdle) {
+      // Allow for multiple projects, with a soft time budget and a hard
+      // request cap. Never start another package while the editor is busy.
+      const deadline = Date.now() + 250;
+      for (const shared of projectIndex.sharedPackageImports().slice(0, 4)) {
+        if (!isIdle() || Date.now() >= deadline) break;
+        await preparePackageImport(shared.filePath, shared.packageName, shared.names);
+        await new Promise<void>(resolve => globalThis.setTimeout(resolve, 0));
+      }
+    },
     refreshDiagnosticsCommand: REFRESH_DIAGNOSTICS_COMMAND,
     installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
     installDependencies,

@@ -75,7 +75,7 @@ import {
   type ImportedSymbolDeclarationOrigin,
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
-import { Analysis } from "compiler/analysis/Analysis";
+import { Analysis, type AnalysisOptions } from "compiler/analysis/Analysis";
 import type { DeclarationLocation } from "./analysisSession";
 
 /**
@@ -126,7 +126,6 @@ const ambientModuleResolutionCaches = new WeakMap<ReadonlyMap<string, Statement[
 
 interface NodeModuleDeclarationIndex {
   declarationsByName: Map<string, Statement[]>;
-  dependencyNamesByStatement: WeakMap<Statement, readonly string[]>;
   localExportBindingNamesByExportedName: Map<string, readonly string[]>;
 }
 
@@ -171,7 +170,6 @@ function getNodeModuleDeclarationIndex(declarations: readonly Statement[]): Node
   }
 
   const declarationsByName = new Map<string, Statement[]>();
-  const dependencyNamesByStatement = new WeakMap<Statement, readonly string[]>();
   const localExportBindingNamesByExportedName = new Map<string, string[]>();
 
   for (const declaration of declarations) {
@@ -184,15 +182,6 @@ function getNodeModuleDeclarationIndex(declarations: readonly Statement[]): Node
         declarationsByName.set(declarationName, [declaration]);
       }
     }
-
-    let dependencyNames = nodeModuleDependencyNamesByStatement.get(declaration);
-    if (!dependencyNames) {
-      const collectedDependencyNames = new Set<string>();
-      collectTypeQueryDependencyNames(declaration, collectedDependencyNames);
-      dependencyNames = [...collectedDependencyNames];
-      nodeModuleDependencyNamesByStatement.set(declaration, dependencyNames);
-    }
-    dependencyNamesByStatement.set(declaration, dependencyNames);
 
     const exportedName = declaration.kind === NodeKind.ExprStatement ? detectAmbientExportEqualsName([declaration]) : null;
     if (exportedName) {
@@ -216,7 +205,6 @@ function getNodeModuleDeclarationIndex(declarations: readonly Statement[]): Node
 
   const created: NodeModuleDeclarationIndex = {
     declarationsByName,
-    dependencyNamesByStatement,
     localExportBindingNamesByExportedName
   };
   nodeModuleDeclarationIndexes.set(declarations, created);
@@ -772,6 +760,27 @@ function resolveNodeModuleNamedImportType(
 
   resolutionCache.namedImportTypes.set(importedName, null);
   return null;
+}
+
+interface PackageExport {
+  type: AnalysisType | null;
+  displayType: string | null;
+}
+
+// Filtering by export creates a new array, defeating the declaration-based
+// weak caches. Retain the resolved type, not a filtered graph for every name.
+const packageExports = new WeakMap<NodeModuleTypings, Map<string, PackageExport>>();
+
+function resolvePackageExport(typings: NodeModuleTypings, name: string): PackageExport {
+  const byName = packageExports.get(typings) ?? new Map<string, PackageExport>();
+  const cached = byName.get(name);
+  if (cached) return cached;
+  const declarations = declarationsForNodeModuleExport(typings, name);
+  const type = resolveNodeModuleNamedImportType(declarations, name);
+  const result = { type, displayType: type ? displayTypeForExternalFunction(declarations, name) : null };
+  byName.set(name, result);
+  packageExports.set(typings, byName);
+  return result;
 }
 
 function declarationsForNodeModuleExport(
@@ -3135,7 +3144,59 @@ export function ambientModuleHasNamedExport(
   return false;
 }
 
+interface MemberRequest {
+  localName: string;
+  ready(type: AnalysisType, declarations: Statement[], locations: Map<Statement, DeclarationLocation>): Promise<void>;
+}
+
+export interface ImportProgress {
+  member?: MemberRequest;
+}
+
+// Give interactive requests a turn during a long diagnostic pull, even
+// when the typings are cached and there are no filesystem waits left.
+function checkImportedModule(
+  program: Program,
+  options: AnalysisOptions,
+  statement: ImportStatement,
+  progress: ImportProgress,
+  declarations: Statement[],
+  locations: Map<Statement, DeclarationLocation>
+): Promise<Analysis> {
+  const available = new Set<string>();
+  let nextYield = Date.now() + 16;
+  let answered = false;
+  function answer(typeOf: (name: string) => AnalysisType | undefined): Promise<void> | undefined {
+    const request = progress.member;
+    if (!request) return;
+    const name = statement.specifiers.find(specifier =>
+      (specifier.local ?? specifier.imported).name === request.localName
+    )?.imported.name;
+    if (!name || !available.has(name)) return;
+    const type = typeOf(name);
+    if (!type) return;
+    answered = true;
+    return request.ready(type, declarations, locations);
+  }
+
+  return Analysis.withCheckpoints(program, options, (candidate, typeOf) => {
+    if (answered) return;
+    const value = unwrapExportedDeclaration(candidate);
+    if (candidate instanceof ExportStatement && value instanceof VarStatement &&
+      (value.declarationKind === "const" || value.declarationKind === "val") && value.name instanceof Identifier) {
+      available.add(value.name.name);
+    }
+    if (progress.member) return answer(typeOf);
+    if (Date.now() < nextYield) return;
+    nextYield = Date.now() + 16;
+    return new Promise<void>(resolve => globalThis.setTimeout(resolve, 0)).then<void>(async () => {
+      await answer(typeOf);
+    });
+  });
+}
+
 export interface CollectImportedDeclarationsContext extends ProjectContext {
+  progress?: ImportProgress;
   uri?: string;
   ambientDeclarations?: readonly Statement[];
   ambientModuleDeclarations?: ReadonlyMap<string, Statement[]>;
@@ -3472,7 +3533,10 @@ const TYPE_BEARING_DECLARATION_KEYS = new Set([
   "declarations"
 ]);
 
-function collectTypeQueryDependencyNames(statement: Statement, collected: Set<string>): void {
+function typeQueryDependencies(statement: Statement): readonly string[] {
+  const cached = nodeModuleDependencyNamesByStatement.get(statement);
+  if (cached) return cached;
+  const collected = new Set<string>();
   const rawDeclaration = unwrapExportedDeclaration(statement) ?? statement;
   const queue: unknown[] = [rawDeclaration];
   const visited = new WeakSet<object>();
@@ -3494,10 +3558,11 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
       collectTypeQueryDependencyNamesFromText(typeName, collected);
     }
 
-    for (const [key, value] of Object.entries(next)) {
+    for (const key of Object.keys(next)) {
       if (!TYPE_BEARING_DECLARATION_KEYS.has(key)) {
         continue;
       }
+      const value = (next as Record<string, unknown>)[key];
       if (Array.isArray(value)) {
         queue.push(...value);
         continue;
@@ -3511,6 +3576,9 @@ function collectTypeQueryDependencyNames(statement: Statement, collected: Set<st
       queue.push(value);
     }
   }
+  const dependencies = [...collected];
+  nodeModuleDependencyNamesByStatement.set(statement, dependencies);
+  return dependencies;
 }
 
 /**
@@ -3542,6 +3610,17 @@ export async function collectAllImportedDeclarations(
   } catch (error) {
     cache.delete(currentFilePath);
     throw error;
+  }
+}
+
+// Use the regular selective caches, never publish a speculative session.
+export async function preparePackageImport(file: string, packageName: string, names: string[]): Promise<void> {
+  const typings = await getNodeModuleTypingsForImportNames(file, packageName, new Set(names));
+  if (!typings) return;
+  getNodeModuleDeclarationIndex(typings.declarations);
+  getNodeModuleDeclarationOrigins(typings);
+  for (const name of names) {
+    resolvePackageExport(typings, name);
   }
 }
 
@@ -3661,8 +3740,6 @@ async function collectAllImportedDeclarationsUncached(
           context.workCounters
       );
       if (nodeModuleTypings) {
-        const declarationsForExport = (exportedName: string): readonly Statement[] =>
-          declarationsForNodeModuleExport(nodeModuleTypings, exportedName);
         const nodeModuleIndex = getNodeModuleDeclarationIndex(nodeModuleTypings.declarations);
         const { nodeModulePathByStatement, declarationOriginByExportedName } = getNodeModuleDeclarationOrigins(nodeModuleTypings);
         if (nodeModuleTypings.defaultExportName && (importStatement.defaultImport || importStatement.namespaceImport)) {
@@ -3675,7 +3752,7 @@ async function collectAllImportedDeclarationsUncached(
         const seenNodeModuleStatements = new Set<Statement>();
         const queuedSupportingDeclarationNames = new Set<string>();
         const queueSupportingDependencyNames = (targetStatement: Statement): void => {
-          for (const dependencyName of nodeModuleIndex.dependencyNamesByStatement.get(targetStatement) ?? []) {
+          for (const dependencyName of typeQueryDependencies(targetStatement)) {
             if (supportingDeclarationNames.has(dependencyName)) {
               continue;
             }
@@ -3800,7 +3877,7 @@ async function collectAllImportedDeclarationsUncached(
                   if (Object.prototype.hasOwnProperty.call(namespaceExportProperties, name)) {
                     continue;
                   }
-                  const type = resolveNodeModuleNamedImportType(declarationsForExport(name), name);
+                  const type = resolvePackageExport(nodeModuleTypings, name).type;
                   if (type) {
                     namespaceExportProperties[name] = type;
                   }
@@ -3850,41 +3927,15 @@ async function collectAllImportedDeclarationsUncached(
               );
             }
           }
-          for (const specifier of importStatement.specifiers) {
-            const localName = (specifier.local ?? specifier.imported).name;
-            const exportDeclarations = declarationsForExport(specifier.imported.name);
-            const importedType = resolveNodeModuleNamedImportType(exportDeclarations, specifier.imported.name);
-            if (importedType) {
-              setImportedSymbolType(importedSymbols, localName, importedType);
-              const displayType = displayTypeForExternalFunction(exportDeclarations, specifier.imported.name);
-              if (displayType) {
-                setImportedSymbolDisplayType(importedSymbols, localName, displayType);
-              }
-              const declarationOrigin = declarationOriginByExportedName.get(specifier.imported.name);
-              if (declarationOrigin) {
-                setImportedSymbolDeclarationOrigin(
-                  importedSymbols,
-                  localName,
-                  declarationOrigin.statement,
-                  declarationOrigin.filePath,
-                  declarationOrigin.exportedName
-                );
-              }
-            }
-          }
         } else if (importStatement.defaultImport) {
           markInvalidImportedBinding(importedSymbols, importStatement.defaultImport.name);
         }
         for (const specifier of importStatement.specifiers) {
           const localName = (specifier.local ?? specifier.imported).name;
-          if (importedSymbols.get(localName)?.type) {
-            continue;
-          }
-          const exportDeclarations = declarationsForExport(specifier.imported.name);
-          const importedType = resolveNodeModuleNamedImportType(exportDeclarations, specifier.imported.name);
+          if (!nodeModuleTypings.defaultExportName && importedSymbols.get(localName)?.type) continue;
+          const { type: importedType, displayType } = resolvePackageExport(nodeModuleTypings, specifier.imported.name);
           if (importedType) {
             setImportedSymbolType(importedSymbols, localName, importedType);
-            const displayType = displayTypeForExternalFunction(exportDeclarations, specifier.imported.name);
             if (displayType) {
               setImportedSymbolDisplayType(importedSymbols, localName, displayType);
             }
@@ -3898,7 +3949,7 @@ async function collectAllImportedDeclarationsUncached(
                 declarationOrigin.exportedName
               );
             }
-          } else {
+          } else if (!importedSymbols.get(localName)?.type) {
             markInvalidImportedBinding(importedSymbols, localName);
           }
         }
@@ -4034,13 +4085,14 @@ async function collectAllImportedDeclarationsUncached(
     }
 
     const targetSession = await getProjectSessionForFilePath(targetFilePath, context);
-    let targetAnalysis = targetSession?.analysis ?? null;
-    if (targetSession?.ast && !resolvingFilePaths.has(targetFilePath)) {
-      const nestedImports = await collectAllImportedDeclarations(targetSession.ast, {
+    const nestedImports = targetSession?.ast && !resolvingFilePaths.has(targetFilePath)
+      ? await collectAllImportedDeclarations(targetSession.ast, {
         ...context,
         uri: pathToFileURL(targetFilePath).toString(),
         resolvingFilePaths
-      });
+      })
+      : undefined;
+    if (nestedImports) {
       for (const supportingDeclaration of nestedImports.externalDeclarations) {
         const declaration = unwrapDeclaration(supportingDeclaration);
         if (!declaration || seen.has(declaration)) continue;
@@ -4050,28 +4102,6 @@ async function collectAllImportedDeclarationsUncached(
           nestedImports.externalDeclarationLocations.get(supportingDeclaration)?.filePath
             ?? nestedImports.externalDeclarationLocations.get(declaration)?.filePath
         );
-      }
-      const cachedAnalysis = context.importedAnalysisCache?.get(targetFilePath);
-      if (cachedAnalysis) {
-        if (context.workCounters) {
-          context.workCounters.importedAnalysisCacheHits =
-            (context.workCounters.importedAnalysisCacheHits ?? 0) + 1;
-        }
-        targetAnalysis = await cachedAnalysis;
-      } else {
-        if (context.workCounters) {
-          context.workCounters.importedAnalysisBuilds =
-            (context.workCounters.importedAnalysisBuilds ?? 0) + 1;
-        }
-        const pendingAnalysis = Promise.resolve(new Analysis(targetSession.ast, {
-          externalDeclarations: nestedImports.externalDeclarations,
-          externalDeclarationLocations: nestedImports.externalDeclarationLocations,
-          importedSymbols: nestedImports.importedSymbols,
-          invalidImportedBindings: nestedImports.invalidImportedBindings,
-          ambientDeclarations: [...(context.ambientDeclarations ?? context.ambientGlobalDeclarations ?? [])]
-        }));
-        context.importedAnalysisCache?.set(targetFilePath, pendingAnalysis);
-        targetAnalysis = await pendingAnalysis;
       }
     }
     const exportedNames = new Set<string>();
@@ -4098,6 +4128,37 @@ async function collectAllImportedDeclarationsUncached(
       }
     }
 
+    let targetAnalysis: Analysis | null;
+    if (targetSession?.ast && nestedImports) {
+      const cachedAnalysis = context.importedAnalysisCache?.get(targetFilePath);
+      if (cachedAnalysis) {
+        if (context.workCounters) {
+          context.workCounters.importedAnalysisCacheHits =
+            (context.workCounters.importedAnalysisCacheHits ?? 0) + 1;
+        }
+        targetAnalysis = await cachedAnalysis;
+      } else {
+        if (context.workCounters) {
+          context.workCounters.importedAnalysisBuilds =
+            (context.workCounters.importedAnalysisBuilds ?? 0) + 1;
+        }
+        const options = {
+          externalDeclarations: nestedImports.externalDeclarations,
+          externalDeclarationLocations: nestedImports.externalDeclarationLocations,
+          importedSymbols: nestedImports.importedSymbols,
+          invalidImportedBindings: nestedImports.invalidImportedBindings,
+          ambientDeclarations: [...(context.ambientDeclarations ?? context.ambientGlobalDeclarations ?? [])]
+        };
+        const progress = context.resolvingFilePaths ? undefined : context.progress;
+        const pendingAnalysis = progress && importStatement.specifiers.length
+          ? checkImportedModule(targetSession.ast, options, importStatement, progress, externalDeclarations, externalDeclarationLocations)
+          : Promise.resolve(new Analysis(targetSession.ast, options));
+        context.importedAnalysisCache?.set(targetFilePath, pendingAnalysis);
+        targetAnalysis = await pendingAnalysis;
+      }
+    } else {
+      targetAnalysis = targetSession?.analysis ?? null;
+    }
     if (targetAnalysis && wantedNames.size > 0) {
       for (const specifier of importStatement.specifiers) {
         const localName = (specifier.local ?? specifier.imported).name;
@@ -4144,9 +4205,7 @@ async function collectAllImportedDeclarationsUncached(
             specifier.imported.name
           );
         }
-        if (importedSymbols.get(localName)?.type) {
-          continue;
-        }
+        if (importedSymbols.get(localName)?.type) continue;
         if (!exportedNames.has(specifier.imported.name)) {
           markInvalidImportedBinding(importedSymbols, localName);
         }

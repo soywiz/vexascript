@@ -43,7 +43,16 @@ async function prepare() {
   return root;
 }
 
-module.exports = { commonSource, projects };
+function selectSamples(samples, compare, requested) {
+  const available = compare ? samples.filter(([id]) => projects.some(name => id === name + "/main")) : samples;
+  if (compare && available.length !== projects.length) throw new Error("Missing comparison samples");
+  if (!requested) return available;
+  const sample = available.find(([id]) => id === requested);
+  if (!sample) throw new Error("Unknown sample " + requested);
+  return [sample];
+}
+
+module.exports = { commonSource, projects, selectSamples };
 if (require.main === module) {
   prepare().then(console.log).catch(error => {
     console.error(error);

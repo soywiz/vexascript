@@ -2,6 +2,34 @@ import { describe, expect, it, join, mkdtemp, tmpdir, writeFile } from "../test/
 import { getProjectIndex } from "./projectIndex";
 
 describe("ProjectIndex", () => {
+  it("ranks shared package values across files using only indexed syntax", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-index-imports-"));
+    const index = getProjectIndex([root]);
+    for (const filename of ["a.vx", "b.vx"]) {
+      await writeFile(join(root, filename), [
+        'import { local } from "./lib"',
+        'import { join } from "node:path"',
+        'import { api as client } from "shared"',
+        'import { api as other } from "shared"',
+        'import type { Flags } from "types"',
+        'import { type Name } from "names"',
+        'import { second } from "another"'
+      ].join("\n"));
+    }
+    await writeFile(join(root, "c.vx"), 'import { test } from "single"\nimport { api } from "shared"');
+    await index.getSessionForFilePath(join(root, "a.vx"));
+    expect(index.sharedPackageImports()).toEqual([]);
+    await index.collectWorkspaceTopLevelDeclarations("");
+    const before = index.getMetrics();
+    const imports = index.sharedPackageImports();
+    expect(imports.map(item => [item.packageName, item.names, item.count])).toEqual([
+      ["shared", ["api"], 3],
+      ["another", ["second"], 2]
+    ]);
+    expect(index.getMetrics()).toEqual(before);
+    expect(index.getMetrics().analysisBuilds).toBe(0);
+  });
+
   it("indexes syntax without checking every unopened file and shares a later analysis", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-index-types-"));
     const file = join(root, "first.vx");

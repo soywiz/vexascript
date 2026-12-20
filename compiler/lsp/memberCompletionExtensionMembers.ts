@@ -115,7 +115,7 @@ export async function collectAvailableExtensionMembers(
 
   const maybePushStatement = async (
     statement: Statement,
-    statementAnalysis: Analysis | null,
+    session: { analysis: Analysis | null },
     visibleImportedNames?: ReadonlySet<string>
   ): Promise<void> => {
     const candidate = statement instanceof ExportStatement
@@ -142,7 +142,7 @@ export async function collectAvailableExtensionMembers(
           name: bindingName,
           receiverType,
           kind: "property",
-          returnTypeName: inferExtensionReturnTypeName(variable, statementAnalysis)
+          returnTypeName: inferExtensionReturnTypeName(variable, session.analysis)
         });
       }
       return;
@@ -168,13 +168,14 @@ export async function collectAvailableExtensionMembers(
         name: fn.name.name,
         receiverType,
         kind: "method",
-        returnTypeName: inferExtensionReturnTypeName(fn, statementAnalysis)
+        returnTypeName: inferExtensionReturnTypeName(fn, session.analysis)
       });
     }
   };
 
+  const currentSession = { analysis };
   for (const statement of ast.body) {
-    await maybePushStatement(statement, analysis);
+    await maybePushStatement(statement, currentSession);
     if (!(statement instanceof ImportStatement)) {
       continue;
     }
@@ -201,13 +202,9 @@ export async function collectAvailableExtensionMembers(
       continue;
     }
     const importedSession = await options.getSessionForFilePath(targetFilePath);
-    const importedAst = importedSession?.ast;
-    const importedAnalysis = importedSession?.analysis ?? null;
-    if (!importedAst) {
-      continue;
-    }
-    for (const importedStatement of importedAst.body) {
-      await maybePushStatement(importedStatement, importedAnalysis, importedNames);
+    if (!importedSession || !importedSession.ast) continue;
+    for (const importedStatement of importedSession.ast.body) {
+      await maybePushStatement(importedStatement, importedSession, importedNames);
     }
   }
 

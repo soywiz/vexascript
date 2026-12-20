@@ -6,7 +6,7 @@ import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { compileParsedSource } from "compiler/pipeline/compile";
 import { parseSource } from "compiler/pipeline/parse";
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
-import { extname, resolve } from "compiler/utils/path";
+import { dirname, extname, resolve } from "compiler/utils/path";
 import { vfs, type Vfs } from "compiler/vfs";
 
 export interface ProjectSessionLike {
@@ -76,6 +76,13 @@ export interface ProjectImportBinding {
     start: { line: number; character: number };
     end: { line: number; character: number };
   };
+}
+
+interface SharedPackageImport {
+  filePath: string;
+  packageName: string;
+  names: string[];
+  count: number;
 }
 
 interface IndexedFileData {
@@ -344,6 +351,32 @@ export class ProjectIndex {
       this.diskSessions.clear();
       this.pendingDiskSessions.clear();
     }
+  }
+
+  // Use only syntax already read for workspace symbols. Sibling files
+  // resolve a bare specifier from the same package lookup directory.
+  sharedPackageImports(): SharedPackageImport[] {
+    const groups = new Map<string, SharedPackageImport>();
+    for (const [filePath, entry] of this.diskSessions) {
+      const ast = (this.openOverrides.get(filePath) ?? entry)?.session.ast;
+      if (!ast) continue;
+      const seen = new Set<string>();
+      for (const statement of ast.body) {
+        if (!(statement instanceof ImportStatement) || statement.defaultImport || statement.namespaceImport ||
+          statement.typeOnly || !statement.specifiers.some(specifier => !specifier.typeOnly)) continue;
+        const packageName = statement.from.value;
+        if (!/^[a-zA-Z0-9@_][a-zA-Z0-9@_./-]*$/.test(packageName) || packageName.includes("..") || this.importMappings[packageName]) continue;
+        const names = statement.specifiers.map(item => item.imported.name).sort();
+        if (!names.length) continue;
+        const key = [dirname(filePath), packageName, ...names].join("\0");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const group = groups.get(key) ?? { filePath, packageName, names, count: 0 };
+        group.count++;
+        groups.set(key, group);
+      }
+    }
+    return [...groups.values()].filter(group => group.count > 1).sort((a, b) => b.count - a.count);
   }
 
   async scanMyFiles(): Promise<string[]> {

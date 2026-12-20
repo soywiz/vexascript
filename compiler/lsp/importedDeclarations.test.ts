@@ -1,5 +1,6 @@
-import { NodeKind } from "compiler/ast/ast";
+import { ExportStatement, FunctionStatement, NodeKind } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
+import { getNodeModuleTypingsForImportNames } from "./nodeModulesTypings";
 import { createAnalysisSession } from "./analysisSession";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { parseSource } from "compiler/pipeline/parse";
@@ -17,6 +18,48 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 }
 
 describe("collectAllImportedDeclarations — ambient module type resolution", () => {
+  it("shares the selected package export across local aliases", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-types-"));
+    const pkg = join(root, "node_modules", "pkg");
+    await mkdir(pkg, { recursive: true });
+    await writeFile(join(pkg, "package.json"), JSON.stringify({ types: "index.d.ts" }));
+    await writeFile(join(pkg, "index.d.ts"), "export function make(value: string): number;");
+    async function read(name: string) {
+      const ast = parseSource(`import { make as ${name} } from "pkg"`, {}).ast!;
+      const result = await collectAllImportedDeclarations(ast, {
+        uri: pathToFileURL(join(root, name + ".vx")).toString()
+      });
+      return result.importedSymbols.get(name)!;
+    }
+    const first = await read("one");
+    const second = await read("two");
+    expect(first.type).toBeDefined();
+    expect(second.type).toBe(first.type);
+    expect(second.displayType).toBe(first.displayType);
+    expect(second.declarationOrigin?.filePath).toBe(join(pkg, "index.d.ts"));
+  });
+
+  it("only walks type query dependencies for selected package declarations", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-dependencies-"));
+    const pkg = join(root, "node_modules", "pkg");
+    await mkdir(pkg, { recursive: true });
+    await writeFile(join(pkg, "package.json"), JSON.stringify({ types: "index.d.ts" }));
+    await writeFile(join(pkg, "index.d.ts"), [
+      "export interface Selected { id: number }",
+      "export function unused(): string;"
+    ].join("\n"));
+    const file = join(root, "main.vx");
+    const typings = await getNodeModuleTypingsForImportNames(file, "pkg", new Set(["Selected"]));
+    const unused = (typings!.declarations[1] as ExportStatement).declaration as FunctionStatement;
+    const result = unused.returnType;
+    let reads = 0;
+    Object.defineProperty(unused, "returnType", { get() { reads++; return result; } });
+    const ast = parseSource('import { Selected } from "pkg"', {}).ast!;
+    const imported = await collectAllImportedDeclarations(ast, { uri: pathToFileURL(file).toString() });
+    expect(imported.importedSymbols.has("Selected")).toBe(true);
+    expect(reads).toBe(0);
+  });
+
   it("reuses resolved analyses for shared local dependencies", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-analysis-cache-"));
     const sharedFile = join(root, "shared.vx");

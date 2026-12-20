@@ -5,8 +5,8 @@ import { Parser, parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import { Analysis } from "./Analysis";
 import type { AnalysisSymbol } from "./Analysis";
-import { builtinType, typeToString, NamedType, BuiltinType } from "./types";
-import type { VarStatement } from "compiler/ast/ast";
+import { builtinType, typeToString, NamedType, BuiltinType, ObjectType, type AnalysisType } from "./types";
+import type { InterfacePropertyMember, VarStatement } from "compiler/ast/ast";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 import dedent from "compiler/utils/dedent";
 import { sourceWithCursor } from "compiler/test/sourceWithCursor";
@@ -26,6 +26,77 @@ function symbolsOfVisibleSymbolsAt(source: string, line: number, character: numb
 }
 
 describe("Analysis", () => {
+  it("can resume a module check after exposing one immutable export", async () => {
+    const program = parseFile(tokenizeReader([
+      'export const first = 41',
+      'export const current = first + 1',
+      'export const last: number = "broken"'
+    ].join("\n")));
+    const later = program.body[2]!;
+    let reads = 0;
+    const kind = later.kind;
+    Object.defineProperty(later, "kind", { get() { reads++; return kind; } });
+    let countAtPause = -1;
+    const analysis = await Analysis.withCheckpoints(program, {}, (statement, typeOf) => {
+      if (statement !== program.body[1]) return;
+      expect(typeToString(typeOf("current")!)).toBe("number");
+      countAtPause = reads;
+      return Promise.resolve();
+    });
+    expect(countAtPause).toBeGreaterThan(0);
+    expect(reads).toBeGreaterThan(countAtPause);
+    expect(analysis.getIssues().length).toBeGreaterThan(0);
+    expect(analysis.getIssues().map(issue => issue.message)).toEqual(
+      new Analysis(program).getIssues().map(issue => issue.message)
+    );
+  });
+
+  it("checks small structural constraints without resolving unrelated interface fields", () => {
+    const declarations = parseFile(tokenizeReader(dedent`
+      interface Source<T> extends Base<T> { unused: Array<T> }
+      interface Base<T> { id: T; name: string }
+      interface Pair { id: number; name: string }
+      declare const value: Source<number>
+    `), { language: "typescript" }).body;
+    const program = parseFile(tokenizeReader(dedent`
+      const valid: { id: number } = value
+      const pair: Pair = value
+      const invalid: { id: string } = value
+    `));
+    const bound = new Binder(program, [], declarations).bind();
+    const checker = new TypeChecker(program, bound, [], declarations);
+    const field = (declarations[0] as InterfaceStatement).members[0] as InterfacePropertyMember;
+    const annotation = field.typeAnnotation;
+    let reads = 0;
+    Object.defineProperty(field, "typeAnnotation", { get() { reads++; return annotation; } });
+    const checked = checker.check();
+    expect(checked.issues).toHaveLength(1);
+    expect(checked.issues[0]?.message).toContain("string");
+    expect(reads).toBe(0);
+  });
+
+  it("reads a namespace member without expanding or copying unrelated properties", () => {
+    const properties = new Map<string, AnalysisType>([
+      ["amount", new NamedType("Amount")],
+      ["unused", new NamedType("Unrelated")]
+    ]);
+    let scans = 0;
+    properties[Symbol.iterator] = () => {
+      scans++;
+      return properties.entries();
+    };
+    const program = parseFile(tokenizeReader([
+      'import { api } from "lib"',
+      'type Amount = number',
+      'const total = api.amount'
+    ].join("\n")));
+    const analysis = new Analysis(program, {
+      importedSymbols: new Map([["api", { type: new ObjectType(properties), displayType: "API" }]])
+    });
+    expect(typeToString(analysis.getTopLevelSymbolType("total")!)).toBe("number");
+    expect(scans).toBe(0);
+  });
+
   it("does not resolve props for every unused JSX intrinsic element", () => {
     const ambientProgram = parseFile(tokenizeReader(dedent`
       declare namespace JSX {
