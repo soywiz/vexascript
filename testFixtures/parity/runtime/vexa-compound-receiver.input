@@ -1,0 +1,6 @@
+class Counter(var points:int)
+let reads=0
+val player=Counter(7i)
+func target():Counter{reads++;return player}
+val result=(target().points /= 2i)
+console.log(player.points,result,reads)

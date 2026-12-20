@@ -14,7 +14,7 @@ const __vexaModules = {
   constructor(value) { this.value = value; }
   }
   function Counter$$plus$$int($this, amount) {
-  return $this.value + amount;
+  return $this.value + amount | 0;
   }
   let counter = new Counter(5);
   let total = Counter$$plus$$int(counter, 2);

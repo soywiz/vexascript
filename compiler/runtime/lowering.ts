@@ -27,6 +27,8 @@ import {
   FunctionStatement,
   Identifier,
   IfStatement,
+  IntLiteral,
+  FloatLiteral,
   LabeledStatement,
   MemberExpression,
   NamedArgument,
@@ -57,12 +59,12 @@ import {
   WithStatement
 } from "compiler/ast/ast";
 
-import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { ArrayComprehension } from "compiler/ast/ast";
-import { childNodes, walkAst } from "compiler/ast/traversal";
+import { childNodes, someInFunction, unusedIdentifierName, walkAst } from "compiler/ast/traversal";
 
 export interface LoweringOptions {
   lowerRangeForLoops?: boolean;
+  autoAwaitExpressions?: ReadonlySet<Node>;
   expressionTypeName?: (expression: Expr) => string | undefined;
 }
 
@@ -217,7 +219,8 @@ function containsControlExpression(expression: Expr): boolean {
     }
     case NodeKind.CallExpression: {
       const call = expression as CallExpression;
-      return containsControlExpression(call.callee) || call.args.some(containsControlExpression);
+      return call.matchSubjectLowering === true && call.callee instanceof ArrowFunctionExpression && call.callee.body instanceof IfStatement ||
+        containsControlExpression(call.callee) || call.args.some(containsControlExpression);
     }
     case NodeKind.NewExpression: {
       const construct = expression as NewExpression;
@@ -602,6 +605,16 @@ function lowerControlExpression(
     }
     case NodeKind.CallExpression: {
       const call = expression as CallExpression;
+      if (call.matchSubjectLowering && call.callee instanceof ArrowFunctionExpression && call.callee.body instanceof IfStatement) {
+        const subjectName = call.callee.parameters[0]!.name;
+        const body = call.callee.body;
+        return lowerControlExpression(call.args[0]!, state, (subject) => [
+          new BlockStatement([
+            new VarStatement("val", subjectName, undefined, undefined, undefined, undefined, undefined, undefined, subject),
+            ...lowerIfExpression(body, state, continuation)
+          ])
+        ]);
+      }
       if (call.callee instanceof MemberExpression && call.args.some(containsControlExpression)) {
         const member = call.callee;
         return lowerControlExpression(member.object, state, (object) =>
@@ -927,13 +940,22 @@ function lowerControlStatement(
   }
 }
 
-function lowerNestedFunctionBodies(root: Node, state: ControlExpressionLoweringState): void {
+function lowerNestedFunctionBodies(root: Node, state: ControlExpressionLoweringState, options: LoweringOptions): void {
   const pending = childNodes(root);
   const visited = new WeakSet<object>();
   while (pending.length > 0) {
     const node = pending.pop()!;
     if (visited.has(node)) continue;
     visited.add(node);
+    // Keep an arm that can leave or suspend its enclosing function in that
+    // function. The control-expression pass will bind the subject in a block.
+    if (node instanceof CallExpression && node.matchSubjectLowering && node.callee instanceof ArrowFunctionExpression &&
+        someInFunction(node.callee.body, (part) => part instanceof ReturnStatement || part instanceof BreakStatement ||
+          part instanceof ContinueStatement || options.autoAwaitExpressions?.has(part) === true ||
+          part instanceof UnaryExpression && (part.operator === "await" || part.operator === "yield" || part.operator === "yield*"))) {
+      pending.push(...node.args, node.callee.body);
+      continue;
+    }
     if (node instanceof ArrowFunctionExpression) {
       if (node.body instanceof BlockStatement) {
         node.body = lowerControlStatement(node.body, state)[0] as BlockStatement;
@@ -968,7 +990,7 @@ function lowerControlExpressions(program: Program, options: LoweringOptions): Pr
     usedNames,
     ...(options.expressionTypeName ? { expressionTypeName: options.expressionTypeName } : {})
   };
-  lowerNestedFunctionBodies(program, state);
+  lowerNestedFunctionBodies(program, state, options);
   return copyNodeBounds(new Program(
     program.body.flatMap((statement) => lowerControlStatement(statement, state)),
     program.__vexaRecoveryMarkers
@@ -994,34 +1016,34 @@ function lowerForStatement(statement: ForStatement, options: LoweringOptions): F
     ), statement);
   }
 
-  if (options.lowerRangeForLoops !== false && statement.iterationKind === "of" && statement.iterable instanceof RangeExpression &&
-      !(statement.iterator instanceof Identifier && options.expressionTypeName?.(statement.iterator))) {
-    const iteratorName =
-      statement.iterator instanceof Identifier
-        ? (statement.iterator as Identifier).name
-        : statement.iterator instanceof VarStatement
-          ? (bindingIdentifiers((statement.iterator as VarStatement).declarations?.[0]?.name ?? (statement.iterator as VarStatement).name)[0]?.name)
-          : null;
-
-    if (iteratorName) {
-      const range = statement.iterable as RangeExpression;
-      const loweredInitializer: VarStatement = new VarStatement("let", new Identifier(iteratorName), undefined, undefined, undefined, undefined, undefined, undefined, cloneExpression(range.start));
-      const loweredCondition: Expr = new BinaryExpression(range.exclusive ? "<" : "<=", new Identifier(iteratorName), cloneExpression(range.end));
-      const loweredUpdate: UpdateExpression = new UpdateExpression("++", new Identifier(iteratorName), false);
-
-      return copyNodeBounds(new ForStatement(
-        lowerStatement(statement.body, options),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        loweredInitializer,
-        loweredCondition,
-        loweredUpdate,
-        statement.annotations,
-        statement.jsName
-      ), statement);
+  // Only an implicit fresh binding can double as the induction variable.
+  // An explicit mutable binding must start each iteration with the next value.
+  if (options.lowerRangeForLoops !== false && statement.iterationKind === "of" && !statement.isAwait &&
+      statement.iterable instanceof RangeExpression && statement.iterator instanceof Identifier &&
+      !options.expressionTypeName?.(statement.iterator)) {
+    const iteratorName = statement.iterator.name;
+    const range = statement.iterable;
+    const iterator = new Identifier(iteratorName);
+    const initializer = new VarStatement("let", iterator);
+    let bound = range.end;
+    if (bound instanceof IntLiteral || bound instanceof FloatLiteral) {
+      initializer.initializer = range.start;
+    } else {
+      const end = new Identifier(unusedIdentifierName(statement, "$$rangeEnd"));
+      initializer.declarations = [
+        new VarDeclarator(iterator, undefined, range.start),
+        new VarDeclarator(end, undefined, bound)
+      ];
+      bound = end;
     }
+    const condition = new BinaryExpression(range.exclusive ? "<" : "<=", new Identifier(iteratorName), bound);
+    const update = new UpdateExpression("++", new Identifier(iteratorName), false);
+    return copyNodeBounds(new ForStatement(
+      lowerStatement(statement.body, options),
+      undefined, undefined, undefined, undefined,
+      initializer, condition, update,
+      statement.annotations, statement.jsName
+    ), statement);
   }
 
   const iterator = statement.iterator instanceof VarStatement

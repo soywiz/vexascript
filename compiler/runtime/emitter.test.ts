@@ -897,7 +897,8 @@ describe("emit embedded XML / JSX", () => {
       </ul>
     `);
 
-    expect(code).toContain("for (const it of items)");
+    expect(code).toContain("for (const it of $$items)");
+    expect(code).toContain("})(items)");
     expect(code).toContain('it % 2 == 0 ? React.createElement("li"');
     expect(code).toContain('it % 3 == 1 ? React.createElement("li"');
     expect(code).toContain('React.createElement("li", null, it, "?")');

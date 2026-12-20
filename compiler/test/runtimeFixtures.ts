@@ -28,8 +28,8 @@ export async function runtimeFixtures(): Promise<RuntimeFixture[]> {
 
 export async function runJavaScriptFixture(code: string, expected: URL): Promise<void> {
   const logs: unknown[][] = [];
-  const context = createContext({ console: { log: (...args: unknown[]) => logs.push(args) }, BigInt });
-  new Script(code).runInContext(context);
+  const context = createContext({ console: { log: (...args: unknown[]) => logs.push(args) }, BigInt }, { microtaskMode: "afterEvaluate" });
+  new Script(code).runInContext(context, { timeout: 5000 });
   const output = JSON.stringify(logs, (_key, value: unknown) => {
     if (typeof value === "bigint") return { $bigint: value.toString() };
     if (value === undefined) return { $undefined: true };

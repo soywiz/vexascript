@@ -2,7 +2,7 @@ class View {
 static base = 2;
 offset = 1;
 get count() {
-return View.base + this.offset;
+return View.base + this.offset | 0;
 }
 get label() {
 return "name";

@@ -20,7 +20,7 @@ const __vexaModules = {
   }
   class Final extends Middle {
   demo(result) {
-  return result + 1;
+  return result + 1 | 0;
   }
   }
   console.log(new Final().demo(7));

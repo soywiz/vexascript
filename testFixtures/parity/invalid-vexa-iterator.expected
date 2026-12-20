@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:1:22 - error MYL2009: Cannot assign to 'n' because it is a constant
+1 for (n of 1 ... 3) { n += 1 }
+                       ~
+Compilation failed for @WORK@/invalid.vx

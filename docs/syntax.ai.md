@@ -83,6 +83,9 @@ tween(view::x[0, 100], time: 1.seconds) // if Property<number>.operator[] is def
 - Append `i` to create a signed 32-bit `int`: `10i`, `0xffi`. The literal is
   truncated with `|0`. Unsuffixed literals and arbitrary `number` expressions
   are never converted implicitly to `int`.
+- Addition, subtraction, multiplication, negation, compound arithmetic and
+  updates preserve signed width for `int` (32 bits) and `long` (64 bits).
+  `7i / 2i + 2i` is `5i`. With `let n = 7i`, `n /= 2i` stores `3i`.
 - `int(value)` explicitly converts an expression with `value | 0` and returns
   `int`.
 - `left \\ right` accepts `number` operands, performs division, truncates the
@@ -178,6 +181,8 @@ Use `go expr` inside `sync` to keep a Promise unawaited: `const p: Promise<User>
 In `.vx` files, public top-level runtime declarations are exported implicitly unless marked `private`, so `export` is optional for normal module symbols.
 
 **Named arguments:** `connect(port: 8080, host: "localhost")`
+
+Evaluate arguments once in written order, then pass values in parameter order.
 
 **Tail lambdas:**
 
@@ -487,6 +492,11 @@ protocol applies, report the error on the source expression after `of`. Do not
 invent iterability from the class name or unrelated members. Keep `for-in`
 object-key behavior separate from this `for-of` validation.
 
+Evaluate range endpoints once, left to right. Fresh implicit iterators are
+read-only. Changing a `let` iterator does not change range progression.
+In comprehensions evaluate the source outside the iterator scope. In an async
+function the source, filter and result can use `await` and run in order.
+
 Array-comprehension grammar: `[` `for` `(` iterator (`of` | `in`) iterable
 `)` result-expression `]`. It supports one loop header and one expression;
 classic `for` headers, statement bodies, and `for await` are invalid.
@@ -527,7 +537,9 @@ if (path is /^\/users\/[0-9]+$/i) { const text: string = path }
 `match` is an expression with ordered arms and optional subject. With `->`, omit
 `when`; with `:`, `when` is mandatory. `else` and `default` are equivalent. A
 braced arm yields its last expression without `do`, and the subject is evaluated
-once with narrowed types available inside successful arms.
+once with narrowed types available inside successful arms. Semicolons can
+separate arms. `await` and `return` refer to the enclosing function even when
+the subject is a call or other expression.
 
 ```vexa
 const label = match {

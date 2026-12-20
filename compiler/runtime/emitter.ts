@@ -24,7 +24,7 @@ import { primitiveMatcherKind } from "compiler/analysis/matcherPatterns";
 import { removeNullishFromType } from "compiler/analysis/typeOperations";
 import { parseObjectTypeAnnotation } from "compiler/analysis/typeNames";
 
-import { unwrapExportedDeclaration, walkAst } from "compiler/ast/traversal";
+import { containsIdentifier, someInFunction, unusedIdentifierName, unwrapExportedDeclaration, walkAst } from "compiler/ast/traversal";
 import {
   emitCommonJsExportStatement,
   emitCommonJsImportStatement,
@@ -704,13 +704,20 @@ function emitTypedIntegerBinary(binary: BinaryExpression, leftText: string, righ
   }
 
   switch (binary.operator) {
+    case "+":
+    case "-":
     case "*":
-      return `Math.imul(${leftText}, ${rightText})`;
     case "/":
-      return `(${leftText} / ${rightText}) | 0`;
+      return intOperation(leftText, binary.operator, rightText);
     default:
       return null;
   }
+}
+
+function intOperation(left: string, operator: string, right: string): string {
+  if (operator === "*") return `Math.imul(${left}, ${right})`;
+  if (operator === "/") return `(${left} / ${right}) | 0`;
+  return `${left} ${operator} ${right} | 0`;
 }
 
 function operatorMethodName(operator: OverloadableOperator, parameters: FunctionParameter[]): string {
@@ -1014,6 +1021,42 @@ function withAssignmentTemps(emit: () => string): string {
   if (activeState.optionalAssignmentTempScopes.length > 0) return emit();
   const scope = withOptionalAssignmentTempScope(emit);
   return `(() => { ${emitOptionalAssignmentTempDeclaration(scope.temps)} return ${scope.result}; })()`;
+}
+
+// A compound write reads through the original reference before evaluating its RHS.
+function emitIntegerWrite(target: Expr, operator: string | null, operand?: Expr, prefix = false): string | null {
+  if (!operator || operator === "&&" || operator === "||" || operator === "??" || operator === ">>>") return null;
+  const left = runtimeOperand(target);
+  const intOperands = (operator === "+" || operator === "-" || operator === "/" || operator === "*") &&
+    isBuiltinTypeNamed(activeState.expressionTypes?.get(left), "int") &&
+    (!operand || isBuiltinTypeNamed(activeState.expressionTypes?.get(operand), "int"));
+  if (!intOperands && !isLongExpression(left)) return null;
+
+  const write = (target: string): string => {
+    const value = operand ? emitListElement(operand) : (intOperands ? "1" : "1n");
+    const right = !operand || operator === "*" && intOperands ? value : `(${value})`;
+    const operation = (value: string): string => intOperands
+      ? intOperation(value, operator, right)
+      : `BigInt.asIntN(64, ${value} ${operator} ${right})`;
+    if (operand) return `${target} = ${operation(target)}`;
+    if (prefix) return `(${target} = ${operation(target)})`;
+    const previous = reserveOptionalAssignmentTemp();
+    return `(${previous} = ${target}, ${target} = ${operation(previous)}, ${previous})`;
+  };
+  if (left instanceof Identifier) {
+    const name = emitExpression(left);
+    return !operand && !prefix ? withAssignmentTemps(() => write(name)) : write(name);
+  }
+  if (!(left instanceof MemberExpression)) return null;
+  return withAssignmentTemps(() => {
+    const receiver = reserveOptionalAssignmentTemp();
+    const init = `${receiver} = ${emitListElement(left.object)}`;
+    if (!left.computed && left.property instanceof Identifier) {
+      return `(${init}, ${write(receiver + "." + left.property.name)})`;
+    }
+    const key = reserveOptionalAssignmentTemp();
+    return `(${init}, ${key} = ${emitListElement(left.property)}, ${write(receiver + "[" + key + "]")})`;
+  });
 }
 
 function emitExtensionPropertyWrite(write: AssignmentExpression | UpdateExpression, discarded: boolean): string | null {
@@ -1408,41 +1451,35 @@ function emitCallArgumentTexts(callee: Expr, args: Expr[]): string[] {
   if (!parameterNames) {
     return args.map((argument) => emitListElement(argument));
   }
-  const slots: (string | undefined)[] = parameterNames.map(() => undefined);
-  const extra: string[] = [];
-  let positionalIndex = 0;
-  for (const argument of args) {
-    if (argument instanceof NamedArgument) {
-      const named = argument as NamedArgument;
-      const parameterIndex = parameterNames.indexOf(named.name.name);
-      const text = emitListElement(named.value);
-      if (parameterIndex >= 0) {
-        slots[parameterIndex] = text;
-      } else {
-        extra.push(text);
-      }
-      continue;
-    }
-    const text = emitListElement(argument);
-    if (positionalIndex < slots.length) {
-      slots[positionalIndex] = text;
+  const slots = parameterNames.map(() => -1);
+  const extra: number[] = [];
+  const texts = args.map((argument) => emitListElement(argument));
+  let position = 0;
+  let last = -1;
+  let canReorder = true;
+  for (let i = 0; i < args.length; i++) {
+    const argument = args[i]!;
+    const index = argument instanceof NamedArgument ? parameterNames.indexOf(argument.name.name) : position++;
+    const value = argument instanceof NamedArgument ? argument.value : argument;
+    if (!(value instanceof IntLiteral || value instanceof FloatLiteral || value instanceof BigIntLiteral ||
+      value instanceof LongLiteral || value instanceof CharacterLiteral || value instanceof StringLiteral ||
+      value instanceof BooleanLiteral || value instanceof RegExpLiteral || value.kind === NodeKind.NullLiteral ||
+      value.kind === NodeKind.UndefinedLiteral)) canReorder = false;
+    if (index < 0 || index >= slots.length) {
+      extra.push(i);
     } else {
-      extra.push(text);
-    }
-    positionalIndex += 1;
-  }
-  let lastFilledSlot = -1;
-  for (let index = 0; index < slots.length; index += 1) {
-    if (slots[index] !== undefined) {
-      lastFilledSlot = index;
+      slots[index] = i;
+      last = Math.max(last, index);
     }
   }
-  const ordered: string[] = [];
-  for (let index = 0; index <= lastFilledSlot; index += 1) {
-    ordered.push(slots[index] ?? "undefined");
+  const order = slots.slice(0, last + 1).concat(extra);
+  // Evaluate effects in the caller (including await/yield and optional calls),
+  // then permute only the resulting values.
+  if (!canReorder && order.filter((i) => i >= 0).some((i, j) => i !== j)) {
+    const values = order.map((i) => i < 0 ? "undefined" : `$$args[${i}]`);
+    return [`...((...$$args) => [${values.join(", ")}])(${texts.join(", ")})`];
   }
-  ordered.push(...extra);
-  return ordered;
+  return order.map((i) => i < 0 ? "undefined" : texts[i]!);
 }
 
 function emitObjectPropertyKey(key: Expr, computed?: boolean): string {
@@ -1559,7 +1596,7 @@ function emitCapturedPatternTest(pattern: Expr, value: string): string {
 }
 
 function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "left" | "right" = "left", discarded = false): string {
-  const currentPrecedence = expressionPrecedence(expression);
+  let currentPrecedence = expressionPrecedence(expression);
 
   const emitSelf = (): string => {
     switch (expression.kind) {
@@ -1623,9 +1660,11 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         }
         const typedIntegerBinary = emitTypedIntegerBinary(binary, leftText, rightText);
         if (typedIntegerBinary) {
+          currentPrecedence = binary.operator === "*" ? PREC_MEMBER : PREC_BITWISE_OR;
           return typedIntegerBinary;
         }
         if (binary.operator === "\\") {
+          currentPrecedence = PREC_BITWISE_OR;
           return `(${leftText} / ${rightText}) | 0`;
         }
         // The three-way comparison (spaceship) operator has no native JS form.
@@ -1639,12 +1678,13 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         }
         const emittedOperator = binary.operator === "is" ? "instanceof" : binary.operator;
         const binaryText = `${leftText} ${emittedOperator} ${rightText}`;
+        if (isLongExpression(expression)) currentPrecedence = PREC_MEMBER;
         return wrapLongExpressionIfNeeded(expression, binaryText);
       }
       case NodeKind.RangeExpression: {
         const range = expression as RangeExpression;
         const cmp = range.exclusive ? "<" : "<=";
-        return `(function*(s, e) { for (let n = s; n ${cmp} e; n++) yield n })(${emitExpression(range.start)}, ${emitExpression(range.end)})`;
+        return `(function*(s, e) { for (let n = s; n ${cmp} e; n++) yield n })(${emitListElement(range.start)}, ${emitListElement(range.end)})`;
       }
       case NodeKind.ChainExpression:
         return emitChainExpression(expression as ChainExpression);
@@ -1670,6 +1710,8 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         if (optionalAssignment) {
           return optionalAssignment;
         }
+        const integerAssignment = emitIntegerWrite(assignment.left, compoundAssignmentBinaryOperator(assignment.operator), assignment.right);
+        if (integerAssignment) return integerAssignment;
         const leftText = emitExpression(assignment.left, PREC_ASSIGNMENT, "left");
         const rightText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
         return `${leftText} ${assignment.operator} ${rightText}`;
@@ -1852,6 +1894,11 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         // Adjacent signs would become an increment or decrement token.
         const separate = (unaryOperator === "+" || unaryOperator === "-") && operand.startsWith(unaryOperator);
         const unaryText = unaryOperator + maybeWrap(operand, separate);
+        if (unary.operator === "-" && isBuiltinTypeNamed(activeState.expressionTypes?.get(expression), "int")) {
+          currentPrecedence = PREC_MEMBER;
+          return `(${unaryText} | 0)`;
+        }
+        if (isLongExpression(expression)) currentPrecedence = PREC_MEMBER;
         return wrapLongExpressionIfNeeded(expression, unaryText);
       }
       case NodeKind.UpdateExpression: {
@@ -1862,6 +1909,11 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         }
         const extensionUpdate = emitExtensionPropertyWrite(update, discarded);
         if (extensionUpdate) return extensionUpdate;
+        const integerUpdate = emitIntegerWrite(update.argument, update.operator === "++" ? "+" : "-", undefined, update.prefix);
+        if (integerUpdate) {
+          currentPrecedence = PREC_MEMBER;
+          return integerUpdate;
+        }
         if (update.prefix) {
           return `${update.operator}${emitExpression(update.argument, PREC_UNARY, "right")}`;
         }
@@ -2511,8 +2563,17 @@ function isAsyncFor(statement: ForStatement): boolean {
   return false;
 }
 
+function containsAwait(root: Node): boolean {
+  return someInFunction(root, (node) =>
+    node instanceof UnaryExpression && node.operator === "await" || activeState.autoAwaitExpressions.has(node)
+  );
+}
+
 function emitArrayComprehension(comprehension: ArrayComprehension): string {
-  const resultName = nextGeneratedSymbol("$$comprehension");
+  const resultName = unusedIdentifierName(comprehension, nextGeneratedSymbol("$$comprehension"));
+  const sourceName = unusedIdentifierName(comprehension, "$$items");
+  const source = emitListElement(comprehension.iterable);
+  const asynchronous = containsAwait(comprehension.body);
   const filter = comprehension.body instanceof IfStatement && !comprehension.body.elseBranch
     ? comprehension.body
     : undefined;
@@ -2528,9 +2589,11 @@ function emitArrayComprehension(comprehension: ArrayComprehension): string {
     undefined,
     "of",
     comprehension.iterator,
-    comprehension.iterable
+    new Identifier(sourceName)
   );
-  return `(() => { const ${resultName} = []; ${emitForStatement(loop)} return ${resultName}; })()`;
+  // Evaluate the source outside the iterator's scope, including any await.
+  const call = `(${asynchronous ? "async " : ""}(${sourceName}) => { const ${resultName} = []; ${emitForStatement(loop)} return ${resultName}; })(${source})`;
+  return asynchronous ? `(await ${call})` : call;
 }
 
 function emitForStatement(statement: ForStatement): string {
@@ -2545,7 +2608,15 @@ function emitForStatement(statement: ForStatement): string {
       return `for ${awaitPrefix}(const ${iteratorName} of ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
     }
 
-    return `for ${awaitPrefix}(${emitForIteratorHeader(statement.iterator)} ${statement.iterationKind} ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
+    const header = emitForIteratorHeader(statement.iterator);
+    const iterable = emitListElement(statement.iterable);
+    if (statement.iterable instanceof RangeExpression && statement.iterator instanceof VarStatement &&
+        statement.iterator.name instanceof Identifier && containsIdentifier(statement.iterable, statement.iterator.name.name)) {
+      // Evaluate the source in the outer scope even when the loop shadows a bound.
+      const item = unusedIdentifierName(statement, "$$rangeItem");
+      return `for ${awaitPrefix}(const ${item} of ${iterable}) { ${header} = ${item}; ${emitStatement(statement.body)} }`;
+    }
+    return `for ${awaitPrefix}(${header} ${statement.iterationKind} ${iterable}) ${emitStatement(statement.body)}`;
   }
 
   const initializer = statement.initializer

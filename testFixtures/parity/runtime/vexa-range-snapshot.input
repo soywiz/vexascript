@@ -1,0 +1,6 @@
+let limit = 3
+let sum = 0
+for (n of 1 ... limit) { sum += n; limit = 1 }
+let calls = 0
+val values = (calls++, 1) ... (calls++, 3)
+console.log(sum, [...values].join(","), calls)

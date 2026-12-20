@@ -253,6 +253,7 @@ sync fun demo(): void {
 ### Named arguments
 
 Arguments can be passed by parameter name in any order, freely mixed with leading positional arguments.
+Their expressions run in the order written, even when the parameters are declared in a different order.
 
 ```vexa
 fun connect(host: string, port: number): void { }
@@ -763,7 +764,9 @@ Unsuffixed numeric literals have TypeScript's `number` type, including literals
 whose spelling has no decimal point. Use the VexaScript-only `i` suffix for an
 explicit signed 32-bit literal. It truncates with JavaScript `|0`; arbitrary
 `number` values do not convert to `int` implicitly. The intrinsic `int(value)`
-performs that explicit `|0` conversion and returns `int`.
+performs that explicit `|0` conversion and returns `int`. Signed arithmetic
+wraps at 32 bits for `int` and 64 bits for `long`, including compound writes
+and updates. For example, incrementing `2147483647i` stores `-2147483648i`.
 
 ```vexa
 val count: int = 0i
@@ -801,7 +804,9 @@ Ranges are first-class expressions with inclusive (`...`) and exclusive (`..<`) 
 0 ..< 10   // exclusive: 0 through 9
 ```
 
-Range iteration transpiles to a classic index loop:
+Both endpoints are evaluated once, from left to right. A fresh shorthand
+iterator is read-only. Assigning to an explicit `let` iterator affects only
+that iteration. Optimized shorthand iteration can use a classic index loop:
 
 ```vexa
 for (n of 0 ..< 10) console.log(n)
@@ -875,7 +880,9 @@ types.
 ### Array comprehensions
 
 VexaScript can collect a loop expression directly into a new array. TypeScript
-requires an explicit array operation or loop instead.
+requires an explicit array operation or loop instead. The source is evaluated
+outside the iterator binding. An async function can await the source, filter
+and result in iteration order.
 
 ```vexa
 val doubled = [for (value of values) value * 2]
@@ -1014,7 +1021,9 @@ statement-only.
 
 `match` is an expression lowered to a typed `if`/`else` representation in
 JavaScript. Arms are ordered and braced bodies evaluate to their final
-expression without a `do` keyword.
+expression without a `do` keyword. Semicolons can separate arms. An explicit
+`return` exits the surrounding function even for a computed subject, and
+`await` in an arm uses the surrounding async function.
 
 ```vexa
 val label = match {

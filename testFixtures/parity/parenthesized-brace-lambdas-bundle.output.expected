@@ -13,7 +13,7 @@ const __vexaModules = {
   const objectLambda = ({ amount, points }) => amount + points;
   const arrayLambda = ([left, right]) => left + right;
   const recovered = Promise.reject("failure").catch((it) => "fallback");
-  const flattened = [1, 3].flatMap((it) => [it, it + 1]);
+  const flattened = [1, 3].flatMap((it) => [it, it + 1 | 0]);
   const result = objectLambda({amount: 1, points: 2});
   const sum = arrayLambda([3, 4]);
   console.log(result, sum, await recovered, flattened.join(","));

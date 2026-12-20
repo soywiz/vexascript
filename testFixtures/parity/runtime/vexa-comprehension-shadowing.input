@@ -1,0 +1,5 @@
+val $$comprehension_0 = 5
+val values = [1, 2, 3]
+val scores = [for (n in 0 ..< 3) n + $$comprehension_0]
+val doubled = [for (values of values) values * 2]
+console.log(scores.join(","), doubled.join(","))

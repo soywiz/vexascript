@@ -1,6 +1,7 @@
 import { AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, CatchClause, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, ConditionalExpression, ContinueStatement, DebuggerStatement, DeferStatement, DoWhileStatement, EmptyStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionDeclarationKind, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportSpecifier, ImportStatement, InterfaceMember, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, JsxAttribute, JsxAttributeLike, JsxChild, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, JsxText, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, Node, NodeKind, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectLiteralProperty, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchCase, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VarDeclarator, VariableDeclarationKind, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
 import { ListReader } from "compiler/utils/ListReader";
 import { ArrayComprehension } from "compiler/ast/ast";
+import { containsIdentifier } from "compiler/ast/traversal";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { SourcePosition, SourceRange, Token, TokenType, type TokenizeLanguage } from "./tokenizer";
 import { hasLineBreakBetween, isClassMemberModifier, isEofToken, isLikelyStatementStart, typeTokenText } from "./tokenHelpers";
@@ -3470,8 +3471,6 @@ export class Parser {
             }
         }
 
-        const subjectName = subject instanceof Identifier ? subject.name : "__vexa_match_subject";
-        const subjectIdentifier = (): Identifier => new Identifier(subjectName);
         const openBrace = this.tokens.read();
         if (openBrace?.type !== TokenType.SYMBOL || openBrace.value !== "{") {
             this.fail("Expected '{' after 'match'", this.tokenAt(openBrace));
@@ -3562,6 +3561,9 @@ export class Parser {
                         break;
                     }
                     this.consumeStatementSeparator("block", previousToken, statement);
+                    if (following?.value === ";" && (this.tokens.peek()?.value === "}" || this.isMatchArmStart(subject !== undefined))) {
+                        break;
+                    }
                 }
             }
 
@@ -3600,6 +3602,15 @@ export class Parser {
             this.fail("Expected at least one arm in match expression", this.tokenAt(openBrace));
         }
 
+        let subjectName = subject instanceof Identifier ? subject.name : "__vexa_match_subject";
+        if (subject && !(subject instanceof Identifier)) {
+            let suffix = 0;
+            while (containsIdentifier(subject, subjectName) || arms.some((arm) =>
+                (arm.condition && containsIdentifier(arm.condition, subjectName)) || containsIdentifier(arm.body, subjectName))) {
+                subjectName = "__vexa_match_subject_" + suffix++;
+            }
+        }
+        const subjectIdentifier = (): Identifier => new Identifier(subjectName);
         let fallback: Statement | undefined;
         let expression: Expr | undefined;
         for (let index = arms.length - 1; index >= 0; index -= 1) {

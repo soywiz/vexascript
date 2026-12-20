@@ -1,10 +1,11 @@
 function calculate(limit) {
+let $$temp_0;
 let total = 0;
 try {
 try {
-for (let index = 0; index < limit; index++) {
+for (let index = 0; index < limit; ($$temp_0 = index, index = $$temp_0 + 1 | 0, $$temp_0)) {
 if (index == 2) throw new Error("stop");
-total += index;
+total = total + (index) | 0;
 }
 } catch (problem) {
 console.log("caught");

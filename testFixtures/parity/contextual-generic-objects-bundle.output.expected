@@ -13,9 +13,9 @@ const __vexaModules = {
   function mapValue(value, mapper) {
   return mapper.map(value);
   }
-  const doubled = mapValue(2, {map: (item) => item + item});
+  const doubled = mapValue(2, {map: (item) => item + item | 0});
   const upper = mapValue("hello", {map: (item) => item.toUpperCase()});
-  const inferred = mapValue(3, {map: (item) => item + item});
+  const inferred = mapValue(3, {map: (item) => item + item | 0});
   const actual = inferred;
   console.log(doubled, upper, actual);
   exports.mapValue = mapValue;

@@ -1,0 +1,8 @@
+func choose(n: number) {
+  val v = match (n + 1) {
+    2 -> { return 7 }
+    else -> 5
+  }
+  return v + 1
+}
+console.log(choose(1), choose(3))

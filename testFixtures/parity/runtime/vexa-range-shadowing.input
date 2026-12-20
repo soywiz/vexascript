@@ -1,0 +1,7 @@
+val limit = 3
+let total = 0
+for (val limit of 1 ... limit) {
+  total += limit
+  if (total > 6) break
+}
+console.log(total, limit)

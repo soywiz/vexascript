@@ -1406,6 +1406,9 @@
   {"name": "class-generics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "class-generics/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "class-generics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "class-generics-bundle.run.expected"}},
+  {"name": "invalid-vexa-iterator", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "invalid-vexa-iterator.input", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "invalid-grouped-chain", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "invalid-grouped-chain.input", "destination": "invalid.vx"}
   ], "exitCode": 1},

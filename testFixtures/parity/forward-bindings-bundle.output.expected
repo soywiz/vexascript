@@ -13,7 +13,7 @@ const __vexaModules = {
   function named() {
   return later;
   }
-  const closure = () => first + second;
+  const closure = () => first + second | 0;
   const later = 7;
   const first = 3, second = 4;
   function fromNested() {

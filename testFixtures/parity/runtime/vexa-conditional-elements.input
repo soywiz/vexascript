@@ -1,0 +1,5 @@
+let calls = 0
+val values = [if (++calls == 1) ++calls, if (false) ++calls, if (true) ++calls]
+console.log(values.join(","), calls)
+val empty = [if (++calls == 0) ++calls, 9]
+console.log(empty.join(","), calls)

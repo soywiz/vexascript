@@ -2,6 +2,7 @@ package jsemit
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -18,30 +19,57 @@ func (e emitter) callArguments(callee syntax.Node, arguments []syntax.Node) stri
 	if len(names) == 0 {
 		return e.arguments(arguments)
 	}
-	slots := make([]string, len(names))
-	var extra []string
-	position := 0
-	last := -1
-	for _, argument := range arguments {
+	slots := make([]int, len(names))
+	for i := range slots {
+		slots[i] = -1
+	}
+	var extra []int
+	texts := make([]string, len(arguments))
+	position, last := 0, -1
+	canReorder := true
+	for i, argument := range arguments {
 		index := position
 		if named, ok := argument.(*syntax.NamedArgument); ok {
 			index = slices.Index(names, named.Name.Name)
+			argument = named.Value
 		} else {
 			position++
 		}
-		text := e.expression(argument, 0)
+		if _, literal := argument.(*syntax.Literal); !literal {
+			canReorder = false
+		}
+		texts[i] = e.expression(argument, syntax.Precedence("="))
 		if index < 0 || index >= len(slots) {
-			extra = append(extra, text)
+			extra = append(extra, i)
 			continue
 		}
-		slots[index] = text
+		slots[index] = i
 		last = max(last, index)
 	}
-	slots = slots[:last+1]
-	for index, value := range slots {
-		if value == "" {
-			slots[index] = "undefined"
+	order := append(slots[:last+1], extra...)
+	// Evaluate arguments in the caller before permuting values with side effects.
+	permute := false
+	next := 0
+	for _, index := range order {
+		if index >= 0 {
+			permute = permute || index != next
+			next++
 		}
 	}
-	return strings.Join(append(slots, extra...), ", ")
+	values := make([]string, len(order))
+	for i, index := range order {
+		switch {
+		case index < 0:
+			values[i] = "undefined"
+		case permute && !canReorder:
+			values[i] = "$$args[" + strconv.Itoa(index) + "]"
+		default:
+			values[i] = texts[index]
+		}
+	}
+	result := strings.Join(values, ", ")
+	if permute && !canReorder {
+		return "...((...$$args) => [" + result + "])(" + strings.Join(texts, ", ") + ")"
+	}
+	return result
 }

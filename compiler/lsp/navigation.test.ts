@@ -33,7 +33,7 @@ describe("lsp navigation", () => {
     expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
     expect(createHover(analysis, marked.line, marked.character, ast)?.contents).toEqual({
       kind: "markdown",
-      value: "```typescript\nlet item: number\n```"
+      value: "```typescript\nconst item: number\n```"
     });
   });
 

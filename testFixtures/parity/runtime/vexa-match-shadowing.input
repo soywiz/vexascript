@@ -1,0 +1,13 @@
+val __vexa_match_subject = 41
+func next(n: number) {
+  val v = match (n + 1) {
+    2 -> { return __vexa_match_subject }
+    else -> 5
+  }
+  return v
+}
+val v = match (1 + 1) {
+  2 -> __vexa_match_subject
+  else -> 0
+}
+console.log(next(1), v)
