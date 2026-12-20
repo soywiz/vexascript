@@ -471,6 +471,25 @@ describe("import quick fixes", () => {
     );
   });
 
+  it("filters unrelated receivers before resolving and deduplicating import paths", async () => {
+    let unrelatedPathReads = 0;
+    const suggestions = await buildExtensionAutoImportSuggestions({
+      uri: "file:///workspace/consumer.vx",
+      ast: parseSource("const n = 1").ast,
+      sourceRoots: [],
+      receiverType: "int",
+      getExportedSymbols: () => [
+        {
+          name: "seconds", kind: "variable", receiverType: "string",
+          get filePath() { unrelatedPathReads++; return "/workspace/time.vx"; }
+        },
+        { name: "seconds", kind: "variable", receiverType: "number", filePath: "/workspace/time.vx" }
+      ]
+    });
+    expect(unrelatedPathReads).toBe(0);
+    expect(suggestions.map(item => item.symbol.receiverType)).toEqual(["number"]);
+  });
+
   it("filters extension auto-import suggestions by receiver type", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-fix-"));
     const durationFile = join(root, "duration.vx");

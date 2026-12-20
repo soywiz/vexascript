@@ -515,7 +515,9 @@ export async function createCompletionItemsForPosition(
     options
   );
   if (memberCompletions !== null && memberCompletions.length > 0) {
-    return memberCompletions.map(withCallSnippet);
+    const items = memberCompletions.map(withCallSnippet);
+    options.onMemberItems?.(items);
+    return items;
   }
   const memberTarget = parseMemberAccessTarget(options.text, line, character);
   const literalReceiverType = memberTarget ? inferLiteralTypeName(memberTarget.objectPath) : null;
