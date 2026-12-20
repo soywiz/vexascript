@@ -1,0 +1,25 @@
+@WORK@/invalid.vx:9:7 - error MYL2002: Type 'B' is not assignable to type 'number'
+9 const first: number = pair.first
+        ~~~~~
+@WORK@/invalid.vx:9:23 - error MYL2000: Nested type mismatch: expression 'pair ... first' is 'B' but expected 'number'
+9 const first: number = pair.first
+                        ~~~~
+@WORK@/invalid.vx:10:7 - error MYL2002: Type 'B' is not assignable to type 'number'
+10 const third: number = pair.third
+         ~~~~~
+@WORK@/invalid.vx:10:23 - error MYL2000: Nested type mismatch: expression 'pair ... third' is 'B' but expected 'number'
+10 const third: number = pair.third
+                         ~~~~
+@WORK@/invalid.vx:11:7 - error MYL2002: Type 'B' is not assignable to type 'number'
+11 const inside: number = box.first
+         ~~~~~~
+@WORK@/invalid.vx:11:24 - error MYL2000: Nested type mismatch: expression 'box ... first' is 'B' but expected 'number'
+11 const inside: number = box.first
+                          ~~~
+@WORK@/invalid.vx:12:7 - error MYL2002: Type 'B' is not assignable to type 'number'
+12 const value: number = get<B, number>(new B(), 1)
+         ~~~~~
+@WORK@/invalid.vx:12:23 - error MYL2000: Nested type mismatch: expression 'get ... )' is 'B' but expected 'number'
+12 const value: number = get<B, number>(new B(), 1)
+                         ~~~
+Compilation failed for @WORK@/invalid.vx

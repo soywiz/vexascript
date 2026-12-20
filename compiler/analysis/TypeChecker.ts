@@ -181,6 +181,14 @@ interface SupertypeMemberContext {
   hasSupertype: boolean;
 }
 
+// Single-property queries on one instantiation share their argument bindings
+// and direct bases. Each traversal keeps its own cycle guard.
+interface InterfaceLookup {
+  members: Map<string, Map<string, AnalysisType> | null>;
+  substitutions?: Map<string, AnalysisType>;
+  parents: Map<Identifier, AnalysisType>;
+}
+
 interface JsxIntrinsicElementInfo {
   props: Map<string, AnalysisType>;
   propsType: AnalysisType;
@@ -266,7 +274,7 @@ export class TypeChecker {
   private readonly activeTypeParameterConstraintScopes: Array<Map<string, AnalysisType>> = [];
   private readonly activeContextualThisTypes: AnalysisType[] = [];
   private readonly namedTypeMembersCache: Map<string, Map<string, AnalysisType> | null> = new Map();
-  private readonly interfaceMemberQueries = new Map<string, Map<string, Map<string, AnalysisType> | null>>();
+  private readonly interfaceMemberQueries = new Map<string, InterfaceLookup>();
   private readonly resolvingNamedTypeMembers: Set<string> = new Set();
   private readonly setterOnlyMembersCache: Map<string, Set<string>> = new Map();
   private readonly pureWriteTargetNodes = new WeakSet<Node>();
@@ -8788,6 +8796,8 @@ export class TypeChecker {
       }
     }
 
+    // Supplied and inferred arguments belong to the caller. Only declaration
+    // defaults and bounds can refer to this function's other type parameters.
     const deferredDefaults = !substituteReturnType && applyTypeParameterDefaults
       ? this.typeParametersInContextualReturns(calleeType.parameters, typeParameters)
       : new Set<string>();
@@ -8802,11 +8812,10 @@ export class TypeChecker {
           !deferredDefaults.has(typeParameter)
         ) resolvedType = defaultType;
         else if (constraintType !== undefined) resolvedType = constraintType;
-        substitutions.set(typeParameter, resolvedType);
+        substitutions.set(typeParameter, resolveDependentSubstitutions && (defaultType || constraintType)
+          ? this.substituteTypeParameters(resolvedType, substitutions)
+          : resolvedType);
       }
-    }
-    if (resolveDependentSubstitutions) {
-      this.resolveSubstitutionDependencies(substitutions);
     }
 
     const substitutedConstraints = this.transformTypeMap(
@@ -8854,25 +8863,6 @@ export class TypeChecker {
       this.callTypeArguments.set(instantiated, substitutions);
     }
     return instantiated;
-  }
-
-  private resolveSubstitutionDependencies(substitutions: Map<string, AnalysisType>): void {
-    for (let pass = 0; pass < substitutions.size; pass += 1) {
-      let changed = false;
-      for (const [name, type] of substitutions) {
-        const dependencies = new Map(substitutions);
-        dependencies.delete(name);
-        const resolved = this.substituteTypeParameters(type, dependencies);
-        if (resolved === type || typeToString(resolved) === typeToString(type)) {
-          continue;
-        }
-        substitutions.set(name, resolved);
-        changed = true;
-      }
-      if (!changed) {
-        break;
-      }
-    }
   }
 
   private resolveTypeArguments(typeArguments: readonly Identifier[], scope: Scope): AnalysisType[] {
@@ -18058,7 +18048,7 @@ export class TypeChecker {
         && (type.interfaceDeclaration !== undefined || this.interfaceStatementsByName.has(type.name))) {
         return this.resolveInterfaceMember(type, cacheKey, memberName);
       }
-      const resolved = this.resolveNamedTypeMembersInternal(type, new Set<string>());
+      const resolved = this.resolveNamedTypeMembersInternal(type, new Set<string>(), undefined, cacheKey);
       this.namedTypeMembersCache.set(cacheKey, resolved);
       return resolved;
     } finally {
@@ -18066,16 +18056,21 @@ export class TypeChecker {
     }
   }
 
-  private resolveInterfaceMember(type: NamedType, typeKey: string, memberName: string): Map<string, AnalysisType> | null {
-    let queries = this.interfaceMemberQueries.get(typeKey);
-    if (!queries) {
-      queries = new Map<string, Map<string, AnalysisType> | null>();
-      this.interfaceMemberQueries.set(typeKey, queries);
+  private interfaceLookup(typeKey: string): InterfaceLookup {
+    let lookup = this.interfaceMemberQueries.get(typeKey);
+    if (!lookup) {
+      lookup = { members: new Map(), parents: new Map() };
+      this.interfaceMemberQueries.set(typeKey, lookup);
     }
+    return lookup;
+  }
+
+  private resolveInterfaceMember(type: NamedType, typeKey: string, memberName: string): Map<string, AnalysisType> | null {
+    const queries = this.interfaceLookup(typeKey).members;
     const name = normalizePropertyName(memberName);
     const cached = queries.get(name);
     if (cached !== undefined) return cached;
-    const resolved = this.resolveNamedTypeMembersInternal(type, new Set<string>(), name);
+    const resolved = this.resolveNamedTypeMembersInternal(type, new Set<string>(), name, typeKey);
     queries.set(name, resolved);
     return resolved;
   }
@@ -18121,7 +18116,8 @@ export class TypeChecker {
     visited: Set<string>,
     preferExistingMembers: boolean,
     contextualThisTypeName: string,
-    memberNameFilter?: string
+    memberNameFilter?: string,
+    lookup?: InterfaceLookup
   ): void {
     const namespaceSeparator = contextualThisTypeName.lastIndexOf(".");
     const namespaceName = namespaceSeparator > 0
@@ -18231,10 +18227,14 @@ export class TypeChecker {
       // Parent declarations only fill missing members. A direct match wins
       // over inherited index signatures and later parents.
       if (memberNameFilter !== undefined && members.has(memberNameFilter)) break;
-      const resolvedParentType = qualifyMemberType(
-        this.ambientImportedClassType(parentType.name, parentType)
-        ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)
-      );
+      let resolvedParentType = lookup?.parents.get(parentType);
+      if (!resolvedParentType) {
+        resolvedParentType = qualifyMemberType(
+          this.ambientImportedClassType(parentType.name, parentType)
+          ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)
+        );
+        lookup?.parents.set(parentType, resolvedParentType);
+      }
       const parentMembers = resolvedParentType instanceof NamedType
         ? this.resolveNamedTypeMembersInternal(resolvedParentType, visited, memberNameFilter)
         : this.membersForType(resolvedParentType, memberNameFilter);
@@ -18295,9 +18295,9 @@ export class TypeChecker {
   private resolveNamedTypeMembersInternal(
     type: NamedType,
     visited: Set<string>,
-    memberNameFilter?: string
+    memberNameFilter?: string,
+    visitKey = this.namedTypeResolutionKey(type)
   ): Map<string, AnalysisType> | null {
-    const visitKey = this.namedTypeResolutionKey(type);
     if (visited.has(visitKey)) {
       return null;
     }
@@ -18549,8 +18549,11 @@ export class TypeChecker {
     if (!interfaceStatement) {
       return null;
     }
-    const substitutions = this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
-    this.collectInterfaceMembersInto(members, interfaceStatement, substitutions, visited, false, typeToString(type), memberNameFilter);
+    const lookup = memberNameFilter === undefined ? undefined : this.interfaceLookup(visitKey);
+    const substitutions = lookup?.substitutions ?? this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
+    if (lookup) lookup.substitutions = substitutions;
+    const label = type.interfaceDeclaration ? typeToString(type) : visitKey;
+    this.collectInterfaceMembersInto(members, interfaceStatement, substitutions, visited, false, label, memberNameFilter, lookup);
     return members;
   }
 
@@ -19292,7 +19295,7 @@ export class TypeChecker {
     }
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
-      return intersectionType(intersectionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
+      return this.intersectionWithNonNullishObjectIdentity(intersectionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
     }
     const computedType = this.typeFromComputedTypeNameLoose(typeName);
     if (computedType) {
@@ -20229,13 +20232,16 @@ export class TypeChecker {
       if (!parameterName) {
         continue;
       }
-      substitutions.set(
-        parameterName,
-        typeArguments[i]
-          ?? (typeParameter?.defaultType ? this.typeFromTypeNameLoose(typeParameter.defaultType.name) : namedType(parameterName))
-      );
+      const provided = typeArguments[i];
+      if (provided) {
+        substitutions.set(parameterName, provided);
+        continue;
+      }
+      const fallback = typeParameter?.defaultType;
+      substitutions.set(parameterName, fallback
+        ? this.substituteTypeParameters(this.typeFromTypeNameLoose(fallback.name), substitutions)
+        : namedType(parameterName));
     }
-    this.resolveSubstitutionDependencies(substitutions);
     return substitutions;
   }
 
@@ -20582,23 +20588,19 @@ export class TypeChecker {
     typeName: string,
     substitutions: Map<string, AnalysisType>
   ): string {
-    let result = typeName;
-    for (const name of substitutions.keys()) {
-      if (!result.includes(name)) continue;
-      const escapedName = this.escapeRegexText(name);
-      const pattern = new RegExp(`(^|[^A-Za-z0-9_$])${escapedName}(?![A-Za-z0-9_$])`, "g");
-      if (!pattern.test(result)) continue;
-      const substitution = substitutions.get(name)!;
-      const substitutionText = typeToString(substitution);
-      const safeSubstitutionText = substitution instanceof UnionType
+    if (!substitutions.size) return typeName;
+    // Replace each original identifier once, preserving quoted literal types.
+    // For Pair<B, number>, replacing A with B must not rewrite that B again.
+    return typeName.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_$][\w$]*/g, (name) => {
+      const substitution = substitutions.get(name);
+      if (!substitution) return name;
+      const text = typeToString(substitution);
+      return substitution instanceof UnionType
         || substitution instanceof IntersectionType
         || substitution instanceof FunctionType
-        ? `(${substitutionText})`
-        : substitutionText;
-      const escapedReplacement = safeSubstitutionText.split("$").join("$$");
-      result = result.replace(pattern, `$1${escapedReplacement}`);
-    }
-    return result;
+        ? `(${text})`
+        : text;
+    });
   }
 
   private resolveFunctionTypeAnnotation(typeName: string, node: Node, scope: Scope): AnalysisType | null {

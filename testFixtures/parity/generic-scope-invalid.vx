@@ -1,0 +1,12 @@
+class B { label = "demo" }
+interface Base<X, Y> { first: X; second: Y }
+interface Pair<A, B, C = A> extends Base<A, B> { third: C }
+class Box<A, B> { constructor(public first: A, public second: B) {} }
+function get<A, B>(a: A, b: B): A { return a }
+
+declare const pair: Pair<B, number>
+declare const box: Box<B, number>
+const first: number = pair.first
+const third: number = pair.third
+const inside: number = box.first
+const value: number = get<B, number>(new B(), 1)

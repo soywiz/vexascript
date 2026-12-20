@@ -1351,12 +1351,16 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 					}
 				}
 				if member.Kind == "field" && member.declaredIn != nil {
-					origin := member.declaredIn
+					field := typeMember{name: valueType, scope: member.declaredIn}
 					if class := member.methodOwner; class != nil && len(class.TypeParameters) > 0 {
-						origin = classInstanceScope(r.expressionType(node.Object, s), class, origin)
-						valueType = origin.resolveType(valueType)
+						receiver := r.expressionType(node.Object, s)
+						seen := make(map[aliasReference]bool)
+						if projected, ok := receiver.projectClassMember(member.Declaration, class, member.declaredIn, seen); ok {
+							field = projected
+							valueType = field.resolvedName(seen)
+						}
 					}
-					r.typeMembers[node] = typeMember{name: valueType, scope: origin}
+					r.typeMembers[node] = field
 				}
 			} else if member, known := r.importedNamespaceValue(node, s); known {
 				valueType = member.resolvedName(make(map[aliasReference]bool))

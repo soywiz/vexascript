@@ -1,0 +1,24 @@
+class B { label = "demo" }
+interface Base<X, Y> { first: X; second: Y }
+interface Pair<A, B, C = A> extends Base<A, B> { third: C }
+class Box<A, B> { constructor(public first: A, public second: B) {} }
+function get<A, B>(a: A, b: B): A { return a }
+
+const pair: Pair<B, number> = { first: new B(), second: 2, third: new B() }
+const box = new Box<B, number>(new B(), 3)
+const key: B = pair["first"]
+const other: B = pair.third
+const inside: B = box.first
+const value: B = get<B, number>(inside, 4)
+console.log(key.label, other.label, inside.label, value.label, pair.second, box.second)
+
+interface Tagged<A> extends Base<"A", A> {}
+const tag: Tagged<number> = { first: "A", second: 2 }
+const kind: "A" = tag.first
+console.log(kind, tag.second)
+
+interface Roles<T> { role: T }
+interface Group<A> extends Roles<("admin" | "editor" | "user") & {}> { id: A }
+const group: Group<number> = { role: "editor", id: 2 }
+const role: "admin" | "editor" | "user" = group.role
+console.log(role, group.id)

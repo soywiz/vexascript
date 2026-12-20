@@ -59,6 +59,27 @@ describe("Analysis", () => {
     expect(lookup(20)).toBe(lookup(0));
   });
 
+  it("shares instantiated parents across distinct indexed properties", () => {
+    const properties = Array.from({ length: 16 }, (_, i) => `field${i}: T;`).join(" ");
+    const parents = Array.from({ length: 20 }, (_, i) =>
+      `interface Base${i}<T> extends Base${i + 1}<T> {}`
+    ).join("\n");
+    const externalDeclarations = parseSource(`
+      ${parents}
+      interface Base20<T> { ${properties} }
+      export interface Derived<T> extends Base0<T> {}
+    `, { language: "typescript" }).ast!.body;
+    const queries = Array.from({ length: 16 }, (_, i) =>
+      `const v${i}: Derived<string>["field${i}"] = 42`
+    ).join("\n");
+    const ast = parseFile(tokenizeReader(`import { Derived } from "lib"\n${queries}`));
+    resetTypeRenderMetrics();
+    const analysis = new Analysis(ast, { externalDeclarations });
+    const errors = analysis.getIssues().filter(issue => issue.message.includes("not assignable to type 'string'"));
+    expect(errors.length).toBe(16);
+    expect(getTypeRenderMetrics().work).toBeLessThan(1_500);
+  });
+
   it("shares the receiver type across callable overloads", () => {
     const context = objectTypeWithProperties(new Map(
       Array.from({ length: 60 }, (_, i) => ["p" + i, namedType("Item")])

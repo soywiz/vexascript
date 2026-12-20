@@ -132,6 +132,10 @@ As in TypeScript, generic methods can shadow type parameters of a class or
 interface. In `reduce` and `reduceRight` the initial value can supply an
 accumulator type different from the array element type.
 
+Type arguments keep their meaning at the call site in both languages.
+Given `get<A, B>(a: A, b: B): A` and a class `B`, the expression
+`get<B, number>(new B(), 1)` has type `B`.
+
 Both languages accept generic call signatures such as `<T>(value: T): T`
 inside an interface. Explicit type arguments rule out non-generic overloads.
 TypeScript uses a single implementation for an overloaded function.

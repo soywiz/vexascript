@@ -962,6 +962,12 @@ A callback's type arguments can also come from later arguments. With
 `strings.reduce((total, s) => total + s.length, 0)`, the accumulator and the
 result are numbers.
 
+Type arguments resolve in the caller's scope. Given a class `B` and
+`interface Pair<A, B, C = A> { first: A; second: B; third: C }`, the type
+`Pair<B, number>` has `first` and `third` of class `B` and `second` of type
+`number`. Defaults can refer to earlier parameters. The same rules apply
+when forwarding type arguments to a parent interface.
+
 Function declarations support generic type parameters, and explicit generic type arguments on calls specialize parameter and return types:
 
 ```vexa

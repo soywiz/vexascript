@@ -130,6 +130,7 @@ function tsStyle(): void {}                              // supported alias
   Preserve the selected implementation during emission. Check every explicit
   constraint, including parameters absent from the arguments and return type.
   In interfaces, `<T>(value: T): T` declares a generic call signature.
+- Resolve supplied arguments in the caller's scope and defaults against preceding parameters. For `Pair<A, B, C = A>` instantiated as `Pair<B, number>`, `A` and `C` refer to the caller's `B`.
 - Resolve method type parameters before same-named enclosing parameters.
   Use the initial accumulator type when reducing a collection into another type.
 - Preserve matching literal arguments during constrained generic inference. Infer unseen constructor type arguments from the actual array elements. An expected instance type supplies the constructor argument types when it refers to the same class.
