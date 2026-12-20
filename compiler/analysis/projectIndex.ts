@@ -3,7 +3,8 @@ import type { Identifier, Program, Statement } from "compiler/ast/ast";
 import type { Analysis } from "./Analysis";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
-import { compileSource } from "compiler/pipeline/compile";
+import { compileParsedSource } from "compiler/pipeline/compile";
+import { parseSource } from "compiler/pipeline/parse";
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
 import { extname, resolve } from "compiler/utils/path";
 import { vfs, type Vfs } from "compiler/vfs";
@@ -33,6 +34,7 @@ export interface ProjectIndexMetrics {
   diskStatCalls: number;
   diskReadCalls: number;
   diskSessionBuilds: number;
+  analysisBuilds: number;
 }
 
 function emptyProjectIndexMetrics(): ProjectIndexMetrics {
@@ -48,7 +50,8 @@ function emptyProjectIndexMetrics(): ProjectIndexMetrics {
     pendingDiskSessionReuses: 0,
     diskStatCalls: 0,
     diskReadCalls: 0,
-    diskSessionBuilds: 0
+    diskSessionBuilds: 0,
+    analysisBuilds: 0
   };
 }
 
@@ -268,14 +271,6 @@ async function indexFileData(
   return { declarations, imports };
 }
 
-function compileToSession(source: string): ProjectSessionLike {
-  const compiled = compileSource(source);
-  return {
-    ast: compiled.ast,
-    analysis: compiled.analysis
-  };
-}
-
 const VFS_KEYS = new WeakMap<Vfs, number>();
 let nextVfsKey = 1;
 
@@ -316,6 +311,13 @@ export class ProjectIndex {
   private readonly openOverrides = new Map<string, OpenFileOverride>();
   private readonly pendingOpenOverrides = new Map<string, PendingOpenFileOverride>();
   private metrics = emptyProjectIndexMetrics();
+  private watchedFiles: Promise<string[]> | undefined;
+  private watchingFiles = false;
+
+  /** Only clients reporting workspace file changes can reuse directory listings. */
+  enableFileWatching(): void {
+    this.watchingFiles = true;
+  }
 
   constructor(sourceRoots: string[], vfsValue: Vfs = vfs(), importMappings: Readonly<Record<string, string>> = {}) {
     this.sourceRoots = [...sourceRoots];
@@ -338,12 +340,19 @@ export class ProjectIndex {
     this.sourceRoots.push(...sourceRoots);
     this.importMappings = importMappings;
     if (configurationChanged) {
+      this.watchedFiles = undefined;
       this.diskSessions.clear();
       this.pendingDiskSessions.clear();
     }
   }
 
   async scanMyFiles(): Promise<string[]> {
+    if (!this.watchingFiles) return this.readWorkspaceFiles();
+    this.watchedFiles ??= this.readWorkspaceFiles();
+    return [...await this.watchedFiles];
+  }
+
+  private async readWorkspaceFiles(): Promise<string[]> {
     const files: string[] = [];
     const stack = [...this.sourceRoots];
 
@@ -375,6 +384,24 @@ export class ProjectIndex {
     return files;
   }
 
+  // Workspace searches only need syntax. Type-check a file when a semantic
+  // request first asks for it, sharing the same parse and the same result.
+  private createSession(source: string): ProjectSessionLike {
+    const parsed = parseSource(source);
+    let analysis: Analysis | null | undefined;
+    const metrics = this.metrics;
+    return {
+      ast: parsed.ast,
+      get analysis(): Analysis | null {
+        if (analysis === undefined) {
+          metrics.analysisBuilds += 1;
+          analysis = compileParsedSource(parsed).analysis;
+        }
+        return analysis ?? null;
+      }
+    };
+  }
+
   async upsertOpenDocument(filePath: string, source: string): Promise<void> {
     const normalized = resolve(filePath);
     if (this.openOverrides.get(normalized)?.source === source) {
@@ -386,7 +413,7 @@ export class ProjectIndex {
       return existingPending.result;
     }
     this.metrics.openSessionBuilds += 1;
-    const session = compileToSession(source);
+    const session = this.createSession(source);
     const pending: PendingOpenFileOverride = {
       source,
       result: Promise.resolve()
@@ -413,6 +440,7 @@ export class ProjectIndex {
   }
 
   invalidateFile(filePath: string): void {
+    this.watchedFiles = undefined;
     const normalized = resolve(filePath);
     this.diskSessions.delete(normalized);
     this.pendingDiskSessions.delete(normalized);
@@ -440,7 +468,7 @@ export class ProjectIndex {
       return null;
     }
     this.metrics.diskSessionBuilds += 1;
-    const session = compileToSession(source);
+    const session = this.createSession(source);
     const indexed = await indexFileData(session.ast, normalized, this.vfs, this.importMappings);
     const next: CachedDiskSession = {
       session,

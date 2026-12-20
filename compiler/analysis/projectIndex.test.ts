@@ -2,6 +2,40 @@ import { describe, expect, it, join, mkdtemp, tmpdir, writeFile } from "../test/
 import { getProjectIndex } from "./projectIndex";
 
 describe("ProjectIndex", () => {
+  it("indexes syntax without checking every unopened file and shares a later analysis", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-index-types-"));
+    const file = join(root, "first.vx");
+    await writeFile(file, "class First", "utf8");
+    const index = getProjectIndex([root]);
+    expect(await index.collectWorkspaceTopLevelDeclarations("First")).toHaveLength(1);
+    const session = await index.getSessionForFilePath(file);
+    expect(index.getMetrics().analysisBuilds).toBe(0);
+    expect(session?.analysis?.getIssues()).toEqual([]);
+    expect(session?.analysis).toBe((await index.getSessionForFilePath(file))?.analysis);
+    expect(index.getMetrics().analysisBuilds).toBe(1);
+  });
+
+
+  it("reuses watched workspace listings and invalidates on file or root changes", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-watch-index-"));
+    const next = await mkdtemp(join(tmpdir(), "vexa-watch-root-"));
+    const before = join(root, "first.vx");
+    const after = join(root, "second.vx");
+    const index = getProjectIndex([root]);
+    expect(await index.scanMyFiles()).toEqual([]);
+    await writeFile(before, "class First", "utf8");
+    index.enableFileWatching();
+    const [left, right] = await Promise.all([index.scanMyFiles(), index.scanMyFiles()]);
+    left.length = 0;
+    expect(right).toEqual([before]);
+    await writeFile(after, "class Second", "utf8");
+    expect(await index.scanMyFiles()).toEqual([before]);
+    index.invalidateFile(after);
+    expect((await index.scanMyFiles()).sort()).toEqual([before, after]);
+    index.setSourceRoots([next]);
+    expect(await index.scanMyFiles()).toEqual([]);
+  });
+
   it("indexes top-level declarations and importer bindings across project files", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-project-index-"));
     const fileA = join(root, "a.vx");

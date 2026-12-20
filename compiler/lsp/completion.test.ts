@@ -44,6 +44,23 @@ function recoverSessionFrom(source: string, session: ReturnType<typeof createAna
 }
 
 describe("createCompletionItemsForPosition", () => {
+  for (const [kind, expected, excluded] of [
+    ["mapped", ["id", "title"], []],
+    ["union", ["resize"], ["clear", "flush"]]
+  ] as const) {
+    it(`completes members of a ${kind} receiver from its checked type`, async () => {
+      const fixture = await readMemberCompletionFixture(`${kind}-members`);
+      const { source, line, character } = sourceWithCursor(fixture);
+      const session = createAnalysisSession(source);
+      const items = await createCompletionItemsForPosition(
+        session.ast, line, character, session.analysis, [], { text: source }
+      );
+      const labels = items.map((item) => item.label);
+      for (const name of expected) expect(labels).toContain(name);
+      for (const name of excluded) expect(labels.includes(name)).toBe(false);
+    });
+  }
+
   it("completes the nearest pending JSX closing tag", async () => {
     const source = await readLspFixtureDocument("lsp-jsx-completion.input", "view6.vx");
     const cursor = sourceWithCursor(source.replace("</", "</^^^"));

@@ -9550,7 +9550,7 @@ export class TypeChecker {
       for (const typeParameter of typeParameters) {
         if (
           type.name === typeParameter
-          || new RegExp(`(?:^|[^A-Za-z0-9_$])${this.escapeRegexText(typeParameter)}(?![A-Za-z0-9_$])`).test(type.name)
+          || type.name.includes(typeParameter) && new RegExp(`(?:^|[^A-Za-z0-9_$])${this.escapeRegexText(typeParameter)}(?![A-Za-z0-9_$])`).test(type.name)
         ) {
           return true;
         }
@@ -15516,6 +15516,47 @@ export class TypeChecker {
     return undefined;
   }
 
+  // Use instantiated property types where a string-based declaration lookup
+  // loses mapped keys or the common members of a union.
+  completionMembers(type: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
+    if (type instanceof NamedType && (!type.typeArguments?.length || !this.typeAliasForResolution(type.name))) {
+      return undefined;
+    }
+    if (!(type instanceof NamedType || type instanceof UnionType || type instanceof IntersectionType)) return undefined;
+    return this.completionProperties(this.expandTypeAliases(type));
+  }
+
+  private completionProperties(type: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
+    if (type instanceof UnionType) {
+      let common: Map<string, AnalysisType> | undefined;
+      for (const branch of type.types) {
+        if (isNullishType(branch)) continue;
+        const properties = this.completionProperties(branch);
+        if (!properties) return undefined;
+        if (!common) common = new Map(properties);
+        else {
+          for (const name of common.keys()) {
+            if (!properties.has(name)) common.delete(name);
+          }
+        }
+      }
+      return common;
+    }
+    if (type instanceof IntersectionType) {
+      const members = new Map<string, AnalysisType>();
+      for (const branch of type.types) {
+        const properties = this.completionProperties(branch);
+        if (properties) for (const [name, value] of properties) members.set(name, value);
+      }
+      return members;
+    }
+    if (type instanceof NamedType) {
+      const properties = this.resolveNamedTypeMembers(type);
+      return properties ? this.publicInstanceProperties(type, properties) : undefined;
+    }
+    return type instanceof ObjectType ? type.properties : undefined;
+  }
+
   private expectedObjectProperties(
     expectedType: AnalysisType | undefined
   ): Map<string, AnalysisType> | undefined {
@@ -17996,7 +18037,7 @@ export class TypeChecker {
         this.addResolvedMemberType(
           members,
           methodMember.name.name,
-          this.substituteTypeParameters(methodType, substitutions)
+          this.specializeMethod(methodType, substitutions)
         );
       }
     }
@@ -18220,7 +18261,7 @@ export class TypeChecker {
         this.addResolvedMemberType(
           members,
           methodMember.name.name,
-          this.substituteTypeParameters(methodType, substitutions)
+          this.specializeMethod(methodType, substitutions)
         );
       }
 
@@ -19836,7 +19877,12 @@ export class TypeChecker {
         }
       }
       const typeAlias = this.typeAliasForResolution(namedSource.name);
-      if (!typeAlias || this.activeTypeAliasNames.has(namedSource.name)) {
+      // Declaration graphs may contain an unrelated private alias and a
+      // generic class with the same spelling. A non-generic alias cannot
+      // describe a reference with explicit class type arguments.
+      const classReference = typeAlias && expandedArguments?.length && !typeAlias.typeParameters?.length &&
+        this.classStatementsByName.get(namedSource.name)?.typeParameters?.length;
+      if (!typeAlias || classReference || this.activeTypeAliasNames.has(namedSource.name)) {
         return !expandedArguments || sourceArguments!.every((argument, index) => argument === expandedArguments[index])
           ? namedSource
           : namedType(namedSource.name, expandedArguments, namedSource.interfaceDeclaration);
@@ -19970,6 +20016,16 @@ export class TypeChecker {
       expanded.set(name, result);
     }
     return expanded ?? source;
+  }
+
+  private specializeMethod(method: FunctionType, substitutions: Map<string, AnalysisType>): AnalysisType {
+    // Method type parameters bind inside the class or interface scope.
+    if (!method.typeParameters?.some((name) => substitutions.has(name))) {
+      return this.substituteTypeParameters(method, substitutions);
+    }
+    const outer = new Map(substitutions);
+    for (const name of method.typeParameters) outer.delete(name);
+    return this.substituteTypeParameters(method, outer);
   }
 
   private typeParameterSubstitutions(
@@ -20340,8 +20396,11 @@ export class TypeChecker {
   ): string {
     let result = typeName;
     for (const name of substitutions.keys()) {
-      const substitution = substitutions.get(name)!;
+      if (!result.includes(name)) continue;
       const escapedName = this.escapeRegexText(name);
+      const pattern = new RegExp(`(^|[^A-Za-z0-9_$])${escapedName}(?![A-Za-z0-9_$])`, "g");
+      if (!pattern.test(result)) continue;
+      const substitution = substitutions.get(name)!;
       const substitutionText = typeToString(substitution);
       const safeSubstitutionText = substitution instanceof UnionType
         || substitution instanceof IntersectionType
@@ -20349,10 +20408,7 @@ export class TypeChecker {
         ? `(${substitutionText})`
         : substitutionText;
       const escapedReplacement = safeSubstitutionText.split("$").join("$$");
-      result = result.replace(
-        new RegExp(`(^|[^A-Za-z0-9_$])${escapedName}(?![A-Za-z0-9_$])`, "g"),
-        `$1${escapedReplacement}`
-      );
+      result = result.replace(pattern, `$1${escapedReplacement}`);
     }
     return result;
   }

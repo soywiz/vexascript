@@ -587,7 +587,7 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 			if signature, origin := r.promiseMethodSignature(node, s); origin != nil {
 				return signature, origin
 			}
-			if signature, origin := r.runtimeArraySignature(node, name, s, false); origin != nil {
+			if signature, origin := r.runtimeArraySignature(node, name, s, false, false); origin != nil {
 				return signature, origin
 			}
 			if _, extension := r.extensionMembers[node]; name != nil && !extension {
@@ -667,7 +667,7 @@ func importedCalleeName(node syntax.Node) (*syntax.Identifier, string) {
 	return nil, ""
 }
 
-func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Identifier, caller *scope, predicate bool) (genericSignature, *scope) {
+func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Identifier, caller *scope, predicate, accumulator bool) (genericSignature, *scope) {
 	if name == nil {
 		return genericSignature{}, nil
 	}
@@ -692,6 +692,13 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 			}
 			if guard != predicate || predicate && predicateResult(method.ReturnType.Name) != "" {
 				continue
+			}
+			if accumulator {
+				// Look for the generic (callback, seed: U) => U overload.
+				if len(method.TypeParameters) != 1 || len(method.Parameters) != 2 || method.Parameters[1].TypeAnnotation == nil ||
+					method.ReturnType.Name != method.TypeParameters[0].Name.Name || method.Parameters[1].TypeAnnotation.Name != method.ReturnType.Name {
+					continue
+				}
 			}
 			origin := caller.child()
 			value := r.expressionType(member.Object, caller)
@@ -731,5 +738,5 @@ func (r *Result) runtimeArrayPredicateSignature(call *syntax.Call, caller *scope
 		return genericSignature{}, nil
 	}
 	name, _ := member.Property.(*syntax.Identifier)
-	return r.runtimeArraySignature(member, name, caller, true)
+	return r.runtimeArraySignature(member, name, caller, true, false)
 }

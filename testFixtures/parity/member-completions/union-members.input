@@ -1,0 +1,6 @@
+class Canvas { resize(width: number) {}
+clear() {} }
+class WebGL { resize(width: number) {}
+flush() {} }
+class App<R> { constructor(public renderer: R) {} }
+function draw(app: App<Canvas | WebGL>) { app.renderer.^^^resize(12) }

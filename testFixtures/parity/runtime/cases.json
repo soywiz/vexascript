@@ -1,4 +1,6 @@
 [
+  {"slug": "generic-method-shadowing", "title": "Method type parameters shadow class parameters", "targets": ["optimized", "conservative"], "go": true},
+  {"slug": "reduce-typed-accumulator", "title": "Array reduce uses the initial accumulator type", "targets": ["optimized", "conservative"], "go": true},
   {"slug": "vexa-match-shadowing", "title": "VexaScript regression: match subject name collision", "targets": ["optimized", "conservative"], "go": true},
   {"slug": "vexa-integer-updates", "title": "VexaScript regression: signed prefix and postfix updates", "targets": ["optimized", "conservative"], "go": true},
   {"slug": "vexa-integer-boundaries", "title": "VexaScript regression: signed integer boundaries", "targets": ["optimized", "conservative"], "go": true},

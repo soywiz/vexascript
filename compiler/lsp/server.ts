@@ -324,6 +324,9 @@ const environment: LspServerEnvironment = {
   onInitialize: (params) => {
     sourceRoots = resolveSourceRoots(params);
     projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
+    if (params.initializationOptions?.workspaceFileWatcher === true) {
+      projectIndex.enableFileWatching();
+    }
   },
   onDocumentOpenedOrChanged: syncOpenDocumentWithProjectIndex,
   onDocumentClosed: (document) => {
@@ -338,7 +341,12 @@ const environment: LspServerEnvironment = {
     refreshDiagnosticsCommand: REFRESH_DIAGNOSTICS_COMMAND,
     installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
     installDependencies,
-    onWatchedFileChanged: (filePath) => projectIndex.invalidateFile(filePath)
+    onWatchedFileChanged: (filePath) => {
+      projectIndex.invalidateFile(filePath);
+      // Declaration lookup also scans the roots without project-specific aliases.
+      const workspace = getProjectIndex(sourceRoots);
+      if (workspace !== projectIndex) workspace.invalidateFile(filePath);
+    }
   }
 };
 

@@ -23,13 +23,42 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 	if element, _, array := arrayType(value.name); array {
 		value.name = "Array<" + element + ">"
 	}
-	receiverClass, _ := typeReference(value.name)
 	static := false
 	if name, ok := receiver.(*syntax.Identifier); ok {
 		binding := r.Bindings[name]
 		static = binding != nil && binding.Kind == "class"
 	}
 
+	if !static {
+		alternatives := value.unionAlternatives(make(map[aliasReference]bool))
+		if len(alternatives) > 1 {
+			var common []ClassMember
+			for _, branch := range alternatives {
+				if branch.name == "null" || branch.name == "undefined" {
+					continue
+				}
+				visible := r.classMembersForType(branch, false)
+				if common == nil {
+					common = visible
+				} else {
+					shared := make(map[string]bool, len(visible))
+					for _, member := range visible {
+						shared[member.Name] = true
+					}
+					common = slices.DeleteFunc(common, func(member ClassMember) bool { return !shared[member.Name] })
+				}
+				if len(common) == 0 {
+					return nil
+				}
+			}
+			return slices.DeleteFunc(common, func(member ClassMember) bool { return member.Name == "constructor" })
+		}
+	}
+	return r.classMembersForType(value, static)
+}
+
+func (r *Result) classMembersForType(value typeMember, static bool) []ClassMember {
+	receiverClass, _ := typeReference(value.name)
 	var members []ClassMember
 	seenClasses := make(map[*syntax.Class]bool)
 	seenNames := make(map[string]bool)
@@ -311,7 +340,16 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) []RuntimeMember {
 	}
 	var members []RuntimeMember
 	for _, field := range shape.fields {
-		valueType := optionalTypeLabel(field.readType().resolvedName(make(map[aliasReference]bool)))
+		typ := field.readType()
+		// Resolve indexed property types in their mapped key's scope before
+		// rendering an inline object. Text substitution alone loses that scope.
+		seen := make(map[aliasReference]bool)
+		if strings.HasPrefix(typ.name, "{") && strings.Contains(typ.name, "[") {
+			if properties, ok := typ.record(seen); ok {
+				typ.shape = properties
+			}
+		}
+		valueType := optionalTypeLabel(typ.resolvedName(seen))
 		_, _, callable := functionTypeParts(valueType)
 		members = append(members, RuntimeMember{Name: propertyKey(field.name), Type: valueType, Method: callable, Computed: !typeIdentifier(propertyKey(field.name))})
 	}

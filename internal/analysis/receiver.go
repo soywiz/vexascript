@@ -185,6 +185,15 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	if standardArrayCall {
 		signature, origin = arrayFrom, standardGlobals()
 	}
+	// A generic array reduction gets its callback context from the initial
+	// accumulator, which can differ from the array element type.
+	seeded := false
+	if member, ok := node.Callee.(*syntax.Member); ok && !member.Computed && len(node.Args) == 2 && len(signature.parameters) == 1 {
+		name, _ := member.Property.(*syntax.Identifier)
+		if candidate, owner := r.runtimeArraySignature(member, name, s, false, true); owner != nil {
+			signature, origin, seeded = candidate, owner, true
+		}
+	}
 	contextual := origin
 	var inferred map[string]typeMember
 	if len(signature.typeParameters) > 0 {
@@ -202,9 +211,20 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			}
 		}
 	}
+	if seeded {
+		r.expression(node.Args[1], s)
+		if len(node.TypeArguments) == 0 {
+			name := signature.typeParameters[0].Name.Name
+			inferred[name] = r.inferenceType(node.Args[1], s)
+			contextual.arguments[name] = inferred[name]
+		}
+	}
 	name, direct := node.Callee.(*syntax.Identifier)
 	unresolved := direct && r.Bindings[name] == nil
 	for index, argument := range node.Args {
+		if seeded && index == 1 {
+			continue
+		}
 		if lambda, ok := argument.(*syntax.Arrow); ok && index == 0 && callback {
 			r.receiverLambda(lambda, receiver, label, visible, s, callableContext{unknownParameters: unresolved})
 		} else if parameter := callParameter(signature.parameters, argument, index); parameter != nil && parameter.TypeAnnotation != nil {

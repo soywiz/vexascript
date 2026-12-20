@@ -81,5 +81,11 @@
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-114.vx","languageId":"vexa","version":1}},"sourceFixture":"member-completions/inherited-generics.input"}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-114.vx"},"position":{"line":9,"character":8}},"id":114}
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-114.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-115.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/union-members.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-115.vx"}},"id":115,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-115.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-116.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/mapped-members.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-116.vx"}},"id":116,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-116.vx"}}}
 {"jsonrpc":"2.0","method":"shutdown","id":1000}
 {"jsonrpc":"2.0","method":"exit"}

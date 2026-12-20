@@ -101,6 +101,8 @@ export interface AnalysisOptions {
    * Defaults to true.
    */
   checkTypes?: boolean;
+  /** Retain lazy member queries for interactive editor sessions. */
+  editorMemberQueries?: boolean;
   /** Skip editor metadata when callers only use diagnostics and exported types. */
   diagnosticsOnly?: boolean;
   /**
@@ -150,6 +152,7 @@ export class Analysis {
   private readonly operatorResolutions: OperatorResolution[];
   private readonly extensionPropertyResolutions: ExtensionPropertyResolution[];
   private readonly expressionTypes: Map<Node, AnalysisType>;
+  readonly completionMembers?: (type: AnalysisType) => ReadonlyMap<string, AnalysisType> | undefined;
   private readonly contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, string>>;
   private readonly selectedCallResolutions: SelectedCallResolution[];
@@ -207,7 +210,7 @@ export class Analysis {
 
     phaseStartedAt = monotonicNow();
     const validateTypes = options.checkTypes ?? true;
-    const checked = new TypeChecker(
+    const checker = new TypeChecker(
       program,
       bound,
       externalDeclarations,
@@ -219,7 +222,11 @@ export class Analysis {
       importedSymbols,
       options.externalDeclarationIndex,
       options.diagnosticsOnly
-    ).check();
+    );
+    const checked = checker.check();
+    if (options.editorMemberQueries) {
+      this.completionMembers = (type) => checker.completionMembers(type);
+    }
     options.profile?.({
       phase: validateTypes ? "type-checking" : "type-inference",
       elapsedMs: monotonicNow() - phaseStartedAt
