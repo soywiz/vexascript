@@ -164,14 +164,12 @@ export class Analysis {
   private readonly topLevelTypeAliases: ReadonlyMap<string, AnalysisType>;
   private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution>;
 
-  constructor(program: Program, options: AnalysisOptions = {}) {
-    this.program = program;
+  private static prepare(program: Program, options: AnalysisOptions) {
     const externalDeclarations = options.externalDeclarations ?? [];
     const ambientDeclarations = options.ambientDeclarations ?? [];
     const invalidImportedBindings = options.invalidImportedBindings ?? new Set<string>();
     const importedSymbolViews = normalizeImportedSymbolSources(options);
     const importedSymbols: Map<string, ImportedSymbolResolution> = importedSymbolViews.importedSymbols;
-    this.importedSymbols = importedSymbols;
     let phaseStartedAt: number = monotonicNow();
     const bound = new Binder(
       program,
@@ -181,9 +179,50 @@ export class Analysis {
       options.language === "typescript"
     ).bind();
     options.profile?.({ phase: "binding", elapsedMs: monotonicNow() - phaseStartedAt });
+    phaseStartedAt = monotonicNow();
+    const validateTypes = options.checkTypes ?? true;
+    const checker = options.inferTypes === false ? undefined : new TypeChecker(
+      program,
+      bound,
+      externalDeclarations,
+      ambientDeclarations,
+      invalidImportedBindings,
+      options.language ?? "vexascript",
+      options.externalDeclarationLocations ?? new Map(),
+      validateTypes,
+      importedSymbols,
+      options.externalDeclarationIndex,
+      options.diagnosticsOnly
+    );
+    return { bound, importedSymbols, checker, phaseStartedAt, validateTypes };
+  }
+
+  // Only the finished Analysis escapes. Editors can yield between top-level
+  // statements and read already inferred exports without a second checker.
+  static async withCheckpoints(
+    program: Program,
+    options: AnalysisOptions,
+    checkpoint: (statement: Statement, typeOf: (name: string) => AnalysisType | undefined) => Promise<void> | undefined
+  ): Promise<Analysis> {
+    const prepared = Analysis.prepare(program, options);
+    if (prepared.checker) {
+      const typeOf = (name: string) => prepared.bound.rootScope.symbols.get(name)?.type;
+      for (const statement of program.body) {
+        prepared.checker.checkThrough(statement);
+        const pause = checkpoint(statement, typeOf);
+        if (pause) await pause;
+      }
+    }
+    return new Analysis(program, options, prepared);
+  }
+
+  constructor(program: Program, options: AnalysisOptions = {}, prepared = Analysis.prepare(program, options)) {
+    const { bound, importedSymbols, checker, phaseStartedAt, validateTypes } = prepared;
+    this.program = program;
+    this.importedSymbols = importedSymbols;
     this.rootScope = bound.rootScope;
 
-    if (options.inferTypes === false) {
+    if (!checker) {
       options.profile?.({ phase: "type-inference", elapsedMs: 0 });
       this.issues = [...bound.issues];
       const identifierResolutions: IdentifierResolution[] = [];
@@ -208,21 +247,6 @@ export class Analysis {
       return;
     }
 
-    phaseStartedAt = monotonicNow();
-    const validateTypes = options.checkTypes ?? true;
-    const checker = new TypeChecker(
-      program,
-      bound,
-      externalDeclarations,
-      ambientDeclarations,
-      invalidImportedBindings,
-      options.language ?? "vexascript",
-      options.externalDeclarationLocations ?? new Map(),
-      validateTypes,
-      importedSymbols,
-      options.externalDeclarationIndex,
-      options.diagnosticsOnly
-    );
     const checked = checker.check();
     if (options.editorMemberQueries) {
       this.completionMembers = (type) => checker.completionMembers(type);

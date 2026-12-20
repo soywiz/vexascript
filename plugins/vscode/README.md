@@ -136,3 +136,7 @@ The built-in TypeScript provider remains available with `--disable-extensions`.
 Check its TypeScript output log for the selected server version. For comparisons,
 repeat with fresh profiles, alternate the order and compare medians for the
 same operation on the same file.
+
+To include extension startup in a particular sample's first completion, run
+the same loop with `export VEXA_SAMPLE=zod/main` and fresh profiles. Only
+that file opens. Run `unset VEXA_SAMPLE` to restore the normal sequence.

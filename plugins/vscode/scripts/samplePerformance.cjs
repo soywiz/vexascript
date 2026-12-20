@@ -5,7 +5,7 @@ const path = require("node:path");
 const { performance } = require("node:perf_hooks");
 const vscode = require("vscode");
 
-const { projects } = require("./sampleComparison.cjs");
+const { selectSamples } = require("./sampleComparison.cjs");
 const compare = process.env.VEXA_COMPARE;
 assert.ok(!compare || compare === "vx" || compare === "ts", "Use VEXA_COMPARE=vx or ts");
 const provider = compare === "ts" ? "vscode.typescript-language-features" : "soywiz.vexascript-vscodeext";
@@ -125,8 +125,7 @@ async function measure(root, [sample, text, member]) {
 exports.run = async function run() {
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const report = { vscode: vscode.version, provider, results: [] };
-  const selected = compare ? samples.filter(([id]) => projects.some(name => id === name + "/main")) : samples;
-  if (compare) assert.equal(selected.length, projects.length);
+  const selected = selectSamples(samples, compare, process.env.VEXA_SAMPLE);
   for (const sample of selected) {
     const result = await measure(root, sample);
     report.results.push(result);

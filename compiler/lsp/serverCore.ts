@@ -34,6 +34,7 @@ import {
 import { parseSource } from "compiler/pipeline/parse";
 import { AnalysisSessionCache, createAnalysisSession, editorParserOptions } from "./analysisSession";
 import type { AnalysisSession } from "./analysisSession";
+import { completePendingImport } from "./importedMemberCompletion";
 import { MemberCompletionCache } from "./memberCompletionCache";
 import { collectCodeActions } from "./codeActionsAggregate";
 import { resolveDeferredCodeAction } from "./codeActions";
@@ -44,7 +45,7 @@ import {
   getCrossFileMemberDiagnosticWorkMetrics
 } from "./memberDiagnostics";
 import { collectCrossFileTypeDiagnostics, collectModuleNotFoundDiagnostics } from "./crossFileTypeDiagnostics";
-import { buildAmbientModuleSymbolExports, buildSymbolExports, uriToFilePath } from "./importFixes";
+import { buildAmbientModuleSymbolExports, buildSymbolExports, uriToFilePath, type SymbolExport } from "./importFixes";
 import {
   completionSessionOptions,
   createCompletionItemsForPosition,
@@ -103,6 +104,7 @@ export type GetSessionForFilePath = (
 
 /** Workspace-wide capabilities only available when a file-system workspace exists. */
 export interface LspWorkspaceFeatures {
+  prepareSharedImports?: (isIdle: () => boolean) => Promise<void>;
   /** Command id advertised via executeCommandProvider that re-publishes diagnostics. */
   refreshDiagnosticsCommand: string;
   /** Command id and Node-only callback used by missing dependency quick fixes. */
@@ -318,7 +320,21 @@ export function startLspServer(options: LspServerOptions): void {
     connection.languages.diagnostics.refresh();
   }
 
+  let prepareSharedImports = environment.workspace?.prepareSharedImports;
   analysisSessions.setSessionUpdatedObserver((document) => {
+    // Defer speculative work until the first real analysis and workspace
+    // index have finished. Stop if the user has resumed editing.
+    if (prepareSharedImports) {
+      const prepare = prepareSharedImports;
+      prepareSharedImports = undefined;
+      const version = document.version;
+      const isIdle = () => document.version === version && documents.get(document.uri) === document;
+      void getWorkspaceSymbolExports().then(() => {
+        globalThis.setTimeout(() => {
+          if (isIdle()) void prepare(isIdle).catch(() => undefined);
+        }, 400);
+      });
+    }
     refreshDiagnostics();
     const notification = connection.sendNotification?.(LANGUAGE_AUTO_AWAIT_REFRESH_NOTIFICATION, {
       uri: document.uri,
@@ -375,12 +391,14 @@ export function startLspServer(options: LspServerOptions): void {
     };
   }
 
-  function getWorkspaceSymbolExports() {
-    workspaceSymbolExportsPromise ??= buildSymbolExports(
+  function getWorkspaceSymbolExports(): Promise<SymbolExport[]> {
+    if (workspaceSymbolExportsPromise) return workspaceSymbolExportsPromise;
+    const pendingExports = buildSymbolExports(
       environment.getSourceRoots(),
       environment.getImportMappings?.() ?? {}
     );
-    return workspaceSymbolExportsPromise;
+    workspaceSymbolExportsPromise = pendingExports;
+    return pendingExports;
   }
 
   async function getExportedSymbolsForSession(session: AnalysisSession) {
@@ -707,7 +725,18 @@ export function startLspServer(options: LspServerOptions): void {
     const cached = memberCompletions.lookup(currentDoc.uri, text, offset);
     if (cached) return cached;
     const onMemberItems = memberCompletions.capture(currentDoc.uri, text, offset);
-    const session = await getAnalysisSessionForRequest("textDocument/completion", currentDoc);
+    const version = currentDoc.version;
+    const isCurrent = () => documents.get(currentDoc.uri) === currentDoc && currentDoc.version === version;
+    const fullSession = getAnalysisSessionForRequest("textDocument/completion", currentDoc);
+    const pending = analysisSessions.pendingImports(currentDoc);
+    if (pending) {
+      const early = await completePendingImport(pending, params.position, {
+        text, ...featureContext(currentDoc.uri), getExportedSymbols: getWorkspaceSymbolExports
+      });
+      if (early && isCurrent() && analysisSessions.pendingImports(currentDoc) === pending) return early;
+    }
+    const session = await fullSession;
+    if (!isCurrent()) return [];
     const triggerOptions = triggerCharacter ? { triggerCharacter } : {};
     const completionOptions = {
       text,

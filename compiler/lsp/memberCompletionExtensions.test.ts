@@ -1,4 +1,5 @@
-import { describe, expect, it } from "../test/expect";
+import { describe, expect, it, join, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
+import { collectAvailableExtensionMembers } from "./memberCompletionExtensionMembers";
 import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import type { FunctionStatement, VarStatement } from "compiler/ast/ast";
@@ -10,6 +11,23 @@ import {
 } from "./memberCompletionExtensions";
 
 describe("memberCompletionExtensions", () => {
+  it("does not force project analysis for imports without matching extensions", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-extension-candidates-"));
+    const imported = "export const total = 3";
+    await writeFile(join(root, "lib.vx"), imported);
+    const ast = parseFile(tokenizeReader('import { total } from "./lib.vx"'));
+    let checks = 0;
+    const items = await collectAvailableExtensionMembers(ast, "Box", {
+      uri: pathToFileURL(join(root, "main.vx")).toString(),
+      getSessionForFilePath: async () => ({
+        ast: parseFile(tokenizeReader(imported)),
+        get analysis() { checks++; return null; }
+      })
+    });
+    expect(items).toEqual([]);
+    expect(checks).toBe(0);
+  });
+
   it("matches extension receivers against normalized and array-shaped type names", () => {
     expect(extensionReceiverMatches("Point", "Point")).toBe(true);
     expect(extensionReceiverMatches("number", "int")).toBe(true);

@@ -730,7 +730,7 @@ export class TypeChecker {
   }
 
   check(): CheckedAnalysis {
-    this.visitProgram(this.program, this.bound.rootScope, new FlowContext(0, 0, []));
+    this.checkThrough();
     this.resolveRecursiveGeneratorReturnTypes();
     this.validatePendingYieldTypes();
     if (!this.diagnosticsOnly) this.collectJsxIntrinsicElementSymbols();
@@ -892,9 +892,15 @@ export class TypeChecker {
     this.generatorFunctionStack.pop();
   }
 
-  private visitProgram(program: Program, scope: Scope, flow: FlowContext): void {
-    for (const statement of program.body) {
-      this.visitStatement(statement, scope, flow);
+  private nextStatement = 0;
+  private readonly programFlow = new FlowContext(0, 0, []);
+
+  // Keep the same scope and flow across a pause for an editor request.
+  checkThrough(stopAt?: Statement): void {
+    while (this.nextStatement < this.program.body.length) {
+      const statement = this.program.body[this.nextStatement++]!;
+      this.visitStatement(statement, this.bound.rootScope, this.programFlow);
+      if (statement === stopAt) break;
     }
   }
 
@@ -6798,14 +6804,12 @@ export class TypeChecker {
     }
 
     if (sourceType instanceof NamedType && targetType instanceof ObjectType) {
-      const sourceMembers = this.resolveNamedTypeMembers(sourceType as NamedType);
+      const properties = targetType.properties;
+      const sourceMembers = this.sourceMembersForAssignment(sourceType, properties);
       if (!sourceMembers) {
         return false;
       }
-      return this.objectPropertiesAreAssignable(
-        this.publicInstanceProperties(sourceType, sourceMembers),
-        (targetType as ObjectType).properties
-      );
+      return this.objectPropertiesAreAssignable(this.publicInstanceProperties(sourceType, sourceMembers), properties);
     }
 
     if (sourceType instanceof ObjectType && targetType instanceof NamedType) {
@@ -7084,6 +7088,24 @@ export class TypeChecker {
     return newId;
   }
 
+  // A small structural constraint should only instantiate the requested
+  // interface members. Index signatures need the complete source, and for
+  // wider targets one traversal is cheaper than many individual lookups.
+  private sourceMembersForAssignment(
+    source: NamedType,
+    target: ReadonlyMap<string, AnalysisType>
+  ): ReadonlyMap<string, AnalysisType> | null {
+    if (target.size === 0 || target.size > 3) return this.resolveNamedTypeMembers(source);
+    const selected = new Map<string, AnalysisType>();
+    for (const key of target.keys()) {
+      if (isDynamicPropertyName(key)) return this.resolveNamedTypeMembers(source);
+      const members = this.resolveNamedTypeMembers(source, key);
+      if (!members || target.size === 1) return members;
+      for (const [name, type] of members) selected.set(name, type);
+    }
+    return selected;
+  }
+
   private isNamedTypeStructurallyAssignable(
     sourceType: NamedType,
     targetType: NamedType
@@ -7103,7 +7125,7 @@ export class TypeChecker {
       return false;
     }
     const targetMembers = this.withOptionalInterfaceMembers(targetType, resolvedTargetMembers);
-    const sourceMembers = this.resolveNamedTypeMembers(sourceType);
+    const sourceMembers = this.sourceMembersForAssignment(sourceType, targetMembers);
     if (!sourceMembers) {
       return false;
     }
@@ -16550,7 +16572,9 @@ export class TypeChecker {
       return;
     }
 
-    const knownMembers = this.membersForType(resolvedObjectType, propertyName);
+    const knownMembers = resolvedObjectType instanceof ObjectType
+      ? resolvedObjectType.properties
+      : this.membersForType(resolvedObjectType, propertyName);
     if (!knownMembers) {
       return;
     }
@@ -16861,6 +16885,12 @@ export class TypeChecker {
       return null;
     }
 
+    // Structural object types have no named extension receiver. Expanding
+    // a namespace here would visit every unrelated export before lookup.
+    if (objectType instanceof ObjectType) {
+      const field = this.memberTypeFromProperties(objectType.properties, member.property.name);
+      if (field) return this.expandTypeAliases(field);
+    }
     const resolvedObjectType = this.normalizeLooseNamedType(this.expandTypeAliases(
       this.resolveConstrainedNamedExpressionType(member.object, objectType) ?? objectType
     ));

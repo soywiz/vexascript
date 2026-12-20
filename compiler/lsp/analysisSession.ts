@@ -5,6 +5,7 @@ import type { TokenizeError } from "compiler/parser/tokenizer";
 import { compileSource } from "compiler/pipeline/compile";
 import { parseSource } from "compiler/pipeline/parse";
 import type { TextDocument } from "vscode-languageserver-textdocument";
+import type { ImportProgress } from "./importedDeclarations";
 import type { AmbientModuleLocation } from "./ambientTypesLoader";
 import {
   inlineTypeImports,
@@ -124,7 +125,8 @@ export interface ResolvedExternals {
 
 export type ExternalDeclarationsResolver = (
   document: TextDocument,
-  session: AnalysisSession
+  session: AnalysisSession,
+  progress: ImportProgress
 ) => ResolvedExternals | Promise<ResolvedExternals>;
 
 export interface AnalysisSessionCacheMetrics {
@@ -266,6 +268,8 @@ export class AnalysisSessionCache {
   private readonly pending = new Map<string, {
     version: number;
     source: string;
+    baseSession: AnalysisSession;
+    progress: ImportProgress;
     promise: Promise<AnalysisSession>;
   }>();
   private readonly resolvedExternals = new Map<string, { key: string; resolved: ResolvedExternals }>();
@@ -306,6 +310,11 @@ export class AnalysisSessionCache {
     return pending.version === document.version || pending.source === document.getText()
       ? pending.promise
       : undefined;
+  }
+
+  pendingImports(document: TextDocument) {
+    const pending = this.pending.get(document.uri);
+    return pending?.source === document.getText() ? pending : undefined;
   }
 
   private createTrackedSession(
@@ -374,13 +383,14 @@ export class AnalysisSessionCache {
   private resolveExternals(
     document: TextDocument,
     baseSession: AnalysisSession,
-    resolver: ExternalDeclarationsResolver
+    resolver: ExternalDeclarationsResolver,
+    progress: ImportProgress
   ): Promise<ResolvedExternals> {
     const key = externalResolutionKey(document.getText(), baseSession);
     if (key === null) {
       this.metrics.externalCacheMisses += 1;
       this.metrics.externalResolverRuns += 1;
-      return Promise.resolve(resolver(document, baseSession));
+      return Promise.resolve(resolver(document, baseSession, progress));
     }
     const cached = this.resolvedExternals.get(document.uri);
     if (cached?.key === key) {
@@ -397,7 +407,7 @@ export class AnalysisSessionCache {
     this.metrics.externalResolverRuns += 1;
 
     let promise: Promise<ResolvedExternals>;
-    promise = Promise.resolve(resolver(document, baseSession)).then((resolved) => {
+    promise = Promise.resolve(resolver(document, baseSession, progress)).then((resolved) => {
       if (this.pendingExternals.get(document.uri)?.promise === promise) {
         this.resolvedExternals.set(document.uri, { key, resolved });
       }
@@ -424,10 +434,11 @@ export class AnalysisSessionCache {
       this.cacheResolvedSession(document, docText, baseSession);
       return Promise.resolve(baseSession);
     }
+    const progress: ImportProgress = {};
     let pendingPromise: Promise<AnalysisSession> | undefined;
     pendingPromise = (async () => {
       try {
-        const resolved = await this.resolveExternals(document, baseSession, resolveExternalDeclarations);
+        const resolved = await this.resolveExternals(document, baseSession, resolveExternalDeclarations, progress);
         const buildStartedAt = monotonicNow();
         const session = buildSessionFromResolved(
           docText,
@@ -466,7 +477,7 @@ export class AnalysisSessionCache {
         }
       }
     })();
-    this.pending.set(docUri, { version: docVersion, source: docText, promise: pendingPromise });
+    this.pending.set(docUri, { version: docVersion, source: docText, baseSession, progress, promise: pendingPromise });
     return pendingPromise;
   }
 

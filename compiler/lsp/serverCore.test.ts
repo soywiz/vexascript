@@ -527,6 +527,81 @@ describe("LSP server core", () => {
     assert.equal(hover?.contents.value.includes("add"), true);
   });
 
+  it("answers direct imported member requests while diagnostics are still resolving", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-first-"));
+    await writeFile(join(root, "values.vx"), [
+      "export interface Box { size: number; read(): string }",
+      "export const box: Box = { size: 2, read: () => \"hello\" }"
+    ].join("\n"));
+    const { source, line, character } = sourceWithCursor([
+      'import { box as value } from "./values.vx"',
+      'value.^^^read()',
+      'const broken: number = "wrong"'
+    ].join("\n"));
+    const uri = pathToFileURL(join(root, "consumer.vx")).toString();
+    let finished = false;
+    const analysisSessions = new AnalysisSessionCache(async (_doc, base, progress) => {
+      // Let the completion join a diagnostic pull already in progress.
+      await new Promise(resolve => setTimeout(resolve, 15));
+      const externals = await collectAllImportedDeclarations(base.ast!, { uri, progress });
+      finished = true;
+      return externals;
+    });
+    const server = startServer(true, undefined, analysisSessions);
+    const document = openedDocument(server, source, uri);
+    const diagnostics = server.fakeConnection.handlers.get("diagnostics")!({
+      textDocument: { uri }
+    }) as Promise<{ items: Array<{ message: string }> }>;
+    const complete = () => server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri }, position: { line, character }
+    }) as Promise<Array<{ label: string }>>;
+    const early = await complete();
+    assert.ok(early.some(item => item.label === "read"));
+    assert.equal(finished, false);
+    assert.equal(analysisSessions.peekForDocument(document), undefined);
+    const report = await diagnostics;
+    assert.ok(report.items.some(item => item.message.includes("number")));
+    assert.equal(analysisSessions.getMetrics().externalResolverRuns, 1);
+    assert.deepEqual(await complete(), early);
+  });
+
+  it("drops pending completions when the document changes during import resolution", async () => {
+    const cache = new AnalysisSessionCache(async () => {
+      await Promise.resolve();
+      server.fakeDocuments.change(TextDocument.update(doc, [{ text: "const other = 1" }], 2));
+      return { externalDeclarations: [] };
+    });
+    const server = startServer(true, undefined, cache);
+    const { source, line, character } = sourceWithCursor(
+      'import { box } from "./lib"\nconst local = { size: 2 }\nlocal.^^^size'
+    );
+    const doc = openedDocument(server, source);
+    const result = server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    });
+    assert.deepEqual(await result, []);
+    assert.equal(doc.version, 2);
+  });
+
+  it("does not request the imported type for a shadowed local", async () => {
+    let requested: boolean | undefined;
+    const cache = new AnalysisSessionCache(async (_doc, _base, progress) => {
+      await Promise.resolve();
+      requested = !!progress.member;
+      return { externalDeclarations: [] };
+    });
+    const server = startServer(true, undefined, cache);
+    const { source, line, character } = sourceWithCursor(
+      'import { box } from "./lib"\nfunction run() { const box = { width: 3 }; return box.^^^width }'
+    );
+    const doc = openedDocument(server, source);
+    const result = await server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    }) as Array<{ label: string }>;
+    assert.equal(requested, false);
+    assert.ok(result.some(item => item.label === "width"));
+  });
+
   it("filters a member list across prefix edits without rechecking the file", async () => {
     const server = startServer(true);
     const uri = "file:///workspace/member.vx";
