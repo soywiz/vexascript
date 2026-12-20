@@ -1,0 +1,74 @@
+name: Publish packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    # Only releases with an explicit publish.sha256 file opt in. A tag push alone is safe.
+    if: >-
+      github.ref_type == 'tag' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.release.assets.*.name, 'publish.sha256'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        registry: [npm, marketplace]
+    steps:
+      - name: Download the tested release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$GITHUB_REF_NAME"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$version" --repo "$GITHUB_REPOSITORY" \
+            -p "vexascript-$version.tgz" -p "vexascript-vscodeext-$version.vsix" -p publish.sha256
+
+      - name: Verify checksums, identities and versions
+        run: |
+          version="$GITHUB_REF_NAME"
+          tgz="vexascript-$version.tgz"
+          vsix="vexascript-vscodeext-$version.vsix"
+          sha256sum "$tgz" "$vsix" | diff -u publish.sha256 -
+          tar -xOf "$tgz" package/package.json |
+            jq -e --arg v "$version" '.name == "vexascript" and .version == $v'
+          unzip -p "$vsix" extension/package.json |
+            jq -e --arg v "$version" '.publisher == "soywiz" and .name == "vexascript-vscodeext" and .version == $v'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Publish to npm
+        if: matrix.registry == 'npm'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -n "$NODE_AUTH_TOKEN" ]]; then
+            echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
+          fi
+          npm publish "./vexascript-$GITHUB_REF_NAME.tgz" --access public --ignore-scripts
+
+      - name: Install vsce
+        if: matrix.registry == 'marketplace'
+        run: npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund @vscode/vsce@4.1.1
+
+      - name: Publish to the Visual Studio Marketplace
+        if: matrix.registry == 'marketplace'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          args=()
+          if [[ -z "$VSCE_PAT" ]]; then
+            args+=(--oidc)
+          fi
+          "$RUNNER_TEMP/tools/node_modules/.bin/vsce" publish "${args[@]}" \
+            --packagePath "vexascript-vscodeext-$GITHUB_REF_NAME.vsix"
