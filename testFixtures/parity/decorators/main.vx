@@ -1,0 +1,7 @@
+import { trace, identify } from "./trace"
+@identify
+export class Score {
+  @trace read(): number { return 7 }
+}
+const instance: any = new Score()
+console.log(instance.read(), instance.bonus)

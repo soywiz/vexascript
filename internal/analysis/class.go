@@ -19,6 +19,14 @@ func (r *Result) Interface(name string) *syntax.Interface {
 	return r.Interfaces[base]
 }
 
+// RuntimeTypeName resolves an emitted constructor reference in decorator metadata.
+func (r *Result) RuntimeTypeName(name string) string {
+	if class := r.classes[name].Declaration; class != nil && class.JavaScriptName() != nil {
+		return *class.JavaScriptName()
+	}
+	return name
+}
+
 func (r *Result) RuntimeBaseName(class *syntax.Class) string {
 	base := class.BaseName()
 	if !class.TypeScript && r.Interface(base) != nil && r.classes[base].Declaration == nil {
@@ -306,7 +314,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if field, ok := node.(*syntax.Field); ok {
-			r.checkNodeAnnotations(field, local)
+			r.checkNodeAnnotations(field, s)
 			if !class.Declared && !field.Declared && field.Initializer == nil && (field.DeclarationKind == "val" || field.DeclarationKind == "const") {
 				r.addIssue(field.Name, "MYL2000", "'%s' declarations must be initialized", field.DeclarationKind)
 			}
@@ -331,7 +339,19 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	}
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
-			r.checkNodeAnnotations(method, local)
+			for _, parameter := range method.Parameters {
+				if parameter.AnnotationMetadata == nil {
+					continue
+				}
+				if r.experimentalDecorators || r.skipTypeChecks {
+					r.checkNodeAnnotations(parameter, s)
+				} else {
+					for _, decorator := range parameter.Annotations {
+						r.addIssue(decorator.Name, "MYL2000", "Parameter decorators require experimentalDecorators")
+					}
+				}
+			}
+			r.checkNodeAnnotations(method, s)
 			if method.Abstract && !class.Abstract && !class.Declared {
 				r.addIssue(method.Name, "MYL2000", "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
 			}

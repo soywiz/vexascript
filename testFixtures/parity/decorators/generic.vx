@@ -1,0 +1,21 @@
+function logged<This, Args extends any[], Result>(
+  original: (this: This, ...args: Args) => Result,
+  context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Result>
+) {
+  const name = String(context.name)
+  function replacement(this: This, ...args: Args): Result {
+    console.log("enter", name)
+    const result = original.call(this, ...args)
+    console.log("exit", name)
+    return result
+  }
+  return replacement
+}
+
+class Greeter {
+  label = "Hello"
+  @logged greet(name: string): string {
+    return this.label + " " + name
+  }
+}
+console.log(new Greeter().greet("Ada"))

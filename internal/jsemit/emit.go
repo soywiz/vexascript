@@ -13,6 +13,7 @@ import (
 )
 
 type emitter struct {
+	decorators              *decoratorRuntime
 	analysis                *analysis.Result
 	emissionError           *error
 	foreignStructs          map[string]bool
@@ -50,7 +51,7 @@ func newEmitter(result *analysis.Result, options Options) emitter {
 		options.JSXFragmentFactory = "React.Fragment"
 	}
 	return emitter{
-		analysis: result, emissionError: new(error),
+		analysis: result, emissionError: new(error), decorators: &decoratorRuntime{},
 		types: result.Types, generated: new(int), options: options,
 		constructors: result.ImplicitConstructors, autoAwaited: result.AutoAwaited, receiverNames: result.ReceiverNames,
 		enumReferences: result.EnumReferences,
@@ -73,18 +74,21 @@ type Options struct {
 	RewriteImports            bool
 	Conservative              bool
 	PreserveSourceLineOffsets bool
+	ExperimentalDecorators    bool
+	EmitDecoratorMetadata     bool
 	JSXFactory                string
 	JSXFragmentFactory        string
 }
 
 func Emit(program *syntax.Program, result *analysis.Result, options Options) (Output, error) {
 	e := newEmitter(result, options).withOptionalAssignmentScope()
+	e.decorators.root = program
 	e.prepareForeignStructs(program)
 	e.prepareControlFlow(program)
 	var segments []string
 	var lines []int
 	for _, statement := range program.Body {
-		code := e.statement(statement)
+		code := e.withDecoratorRuntime(e.statement(statement))
 		if code == "" {
 			continue
 		}
@@ -257,6 +261,8 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 			return key + "(" + e.parameters(function.Parameters) + ") " + e.scopedBlock(function.Body)
 		}
 		return key + ": " + e.expression(n.Value, 0)
+	case *syntax.Class:
+		return e.class(n)
 	case *syntax.FunctionValue:
 		prefix := "function"
 		if n.Generator {

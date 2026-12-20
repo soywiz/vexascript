@@ -10,7 +10,7 @@ import (
 
 type Class struct {
 	Base
-	Name                 *Identifier         `json:"name"`
+	Name                 *Identifier         `json:"name,omitempty"`
 	Members              []Node              `json:"members"`
 	Declared             bool                `json:"declared,omitempty"`
 	Abstract             bool                `json:"abstract,omitempty"`
@@ -58,6 +58,8 @@ type PrimaryParameter struct {
 
 type Field struct {
 	Base
+	AutoAccessor       bool        `json:"autoAccessor,omitempty"`
+	ComputedKey        Node        `json:"computedKey,omitempty"`
 	Computed           bool        `json:"-"`
 	Name               *Identifier `json:"name"`
 	DeclarationKind    string      `json:"declarationKind,omitempty"`
@@ -163,7 +165,7 @@ func (p *parser) modifiers() modifiers {
 	var result modifiers
 	for p.tokens.KindAt(p.index) == lexer.Identifier {
 		next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
-		if next.Kind != lexer.Identifier && !p.tokenAfterIs("[") && !p.tokenAfterIs("*") {
+		if next.Kind != lexer.Identifier && !p.tokenAfterIs("[") && !p.tokenAfterIs("*") && !p.tokenAfterIs("#") {
 			return result
 		}
 		switch p.value() {
@@ -194,11 +196,19 @@ func (p *parser) modifiers() modifiers {
 }
 
 func (p *parser) classStatement(declared bool) *Class {
+	return p.classLike(declared, ClassStatement)
+}
+
+func (p *parser) classLike(declared bool, kind Kind) *Class {
 	start := p.position()
 	comments := p.peek().Comments()
 	abstract := p.take("abstract")
 	p.expect("class")
-	class := &Class{Name: p.identifier(), Members: make([]Node, 0), Comments: comments, Declared: declared, Abstract: abstract, TypeScript: p.typeScript}
+	var name *Identifier
+	if kind == ClassStatement || (p.peek().Kind == lexer.Identifier && !p.is("extends") && !p.is("implements")) {
+		name = p.identifier()
+	}
+	class := &Class{Name: name, Members: make([]Node, 0), Comments: comments, Declared: declared, Abstract: abstract, TypeScript: p.typeScript}
 	if p.take("<") {
 		class.TypeParameters = p.typeParameters()
 	}
@@ -263,7 +273,7 @@ func (p *parser) classStatement(declared bool) *Class {
 	} else if p.typeScript && class.PrimaryParameters == nil {
 		p.fail("Expected class body")
 	}
-	class.Base = p.location(ClassStatement, start)
+	class.Base = p.location(kind, start)
 	return class
 }
 
@@ -364,9 +374,13 @@ func (p *parser) classMembers(declared bool) []Node {
 	}
 	generator := p.take("*")
 	accessor := ""
-	if next := p.tokens.At(min(p.index+1, p.tokens.Len()-1)); (p.is("get") || p.is("set")) &&
-		(next.Kind == lexer.Identifier || next.Kind == lexer.Symbol && next.Value.String() == "[") {
-		accessor = p.advance().Value.String()
+	autoAccessor := false
+	if next := p.tokens.At(min(p.index+1, p.tokens.Len()-1)); (p.is("get") || p.is("set") || p.is("accessor")) &&
+		(next.Kind == lexer.Identifier || p.tokenAfterIs("[") || p.tokenAfterIs("#")) {
+		autoAccessor = p.take("accessor")
+		if !autoAccessor {
+			accessor = p.advance().Value.String()
+		}
 	}
 	var name *Identifier
 	var key Node
@@ -446,7 +460,8 @@ func (p *parser) classMembers(declared bool) []Node {
 		value = p.expression(1)
 	}
 	field := &Field{
-		Base: p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind, Computed: key != nil,
+		AutoAccessor: autoAccessor,
+		Base:         p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind, Computed: key != nil, ComputedKey: key,
 		Override: modifiers.override, Optional: optional, DefiniteAssignment: definite, Unchecked: unchecked,
 		TypeAnnotation: annotation, Initializer: value, AccessModifier: modifiers.access,
 		Readonly: modifiers.readonly || kind == "val", Static: modifiers.static,

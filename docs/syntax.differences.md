@@ -405,6 +405,16 @@ methods. Their arguments are checked like top-level annotation applications and
 the annotations themselves are erased unless a compiler-recognized annotation
 defines lowering behavior.
 
+### Decorators and annotations
+
+TypeScript's standard decorators use `(value, context)` by default. Set
+`compilerOptions.experimentalDecorators` for the classic API and parameter
+decorators. The classic mode also supports `emitDecoratorMetadata` with a
+metadata provider. VexaScript preserves `@factory()` as a call and erases
+declared annotations such as `@JsName` even in a mixed stack. Decorators
+are emitted by both backends. The VexaScript checkers currently validate a
+subset of TypeScript's decorator signature and metadata rules.
+
 ### JavaScript FFI annotations
 
 `@FFILibrary("candidate", ...)` attaches

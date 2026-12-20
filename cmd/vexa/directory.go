@@ -23,7 +23,7 @@ type projectConfig struct {
 }
 
 func compilerOptions(input string, flags map[string]string) jsemit.Options {
-	jsx := project.ResolveJSXOptions(filepath.Dir(input))
+	settings := project.ResolveEmitOptions(filepath.Dir(input))
 	jsxOption := func(flag, configured string) string {
 		if option := flags[flag]; option != "" {
 			return option
@@ -31,9 +31,11 @@ func compilerOptions(input string, flags map[string]string) jsemit.Options {
 		return configured
 	}
 	return jsemit.Options{
-		Conservative:       flags["--target"] == "conservative",
-		JSXFactory:         jsxOption("--jsx-factory", jsx.Factory),
-		JSXFragmentFactory: jsxOption("--jsx-fragment-factory", jsx.Fragment),
+		ExperimentalDecorators: settings.ExperimentalDecorators,
+		EmitDecoratorMetadata:  settings.EmitDecoratorMetadata,
+		Conservative:           flags["--target"] == "conservative",
+		JSXFactory:             jsxOption("--jsx-factory", settings.Factory),
+		JSXFragmentFactory:     jsxOption("--jsx-fragment-factory", settings.Fragment),
 	}
 }
 

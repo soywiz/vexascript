@@ -23,15 +23,37 @@ var runtimeAnnotations = sync.OnceValue(func() map[string]*syntax.AnnotationStat
 })
 
 func (r *Result) checkNodeAnnotations(node syntax.Node, scope *scope) {
-	if r.skipTypeChecks {
-		return
-	}
 	base, ok := node.(interface{ Metadata() *syntax.Base })
 	if !ok || base.Metadata().AnnotationMetadata == nil {
 		return
 	}
 	for _, annotation := range base.Metadata().Annotations {
-		declaration := resolveAnnotation(annotation.Name.Name, scope)
+		var declaration *syntax.AnnotationStatement
+		if len(annotation.Path) == 0 {
+			declaration = resolveAnnotation(annotation.Name.Name, scope)
+		}
+		if declaration == nil && (r.skipTypeChecks || scope.lookup(annotation.Name.Name) != nil) {
+			switch target := node.(type) {
+			case *syntax.Class, *syntax.Field, *syntax.Method, *syntax.Parameter:
+				value := r.expression(annotation.DecoratorExpression(), scope)
+				r.Types[annotation] = value
+				if r.skipTypeChecks {
+					continue
+				}
+				if method, ok := target.(*syntax.Method); ok && method.Name.Name == "constructor" {
+					r.addIssue(annotation.Name, "MYL2000", "Decorators cannot be applied to constructors")
+					continue
+				}
+				switch value {
+				case "string", "number", "boolean", "int", "void", "undefined", "null", "bigint":
+					r.addIssue(annotation.Name, "MYL2000", "A decorator must be a function")
+				}
+				continue
+			}
+		}
+		if r.skipTypeChecks {
+			continue
+		}
 		if declaration == nil {
 			r.addIssue(annotation.Name, "MYL2000", "Unknown annotation '%s'", annotation.Name.Name)
 		}

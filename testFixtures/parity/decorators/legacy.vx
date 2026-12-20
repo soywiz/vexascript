@@ -1,0 +1,34 @@
+const events: string[] = []
+function record(label: string) {
+  events.push("evaluate " + label)
+  return function(target: any, key?: any, descriptor?: any) {
+    events.push(label + " " + (typeof target) + " " + String(key) + " " + typeof descriptor)
+  }
+}
+function wrap(target: any, key: string, descriptor: PropertyDescriptor) {
+  const original = descriptor.value
+  descriptor.value = function(this: any, delta: number) {
+    return original.call(this, delta) * 2
+  }
+  return descriptor
+}
+function replace(target: any): any {
+  return class extends target {
+    badge = "decorated"
+  }
+}
+
+@record("class")
+@replace
+class Metric {
+  @record("static") static enabled = true
+  @record("field") count: number
+  constructor(@record("ctor") initial: number) { this.count = initial }
+  @record("method")
+  @wrap
+  add(@record("arg") delta: number): number { return this.count + delta }
+  @record("get") get value(): number { return this.count }
+}
+const metric: any = new Metric(3)
+console.log(metric.badge, metric.add(7), metric.value)
+console.log(events.join("|"))

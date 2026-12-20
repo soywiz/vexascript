@@ -1,0 +1,9 @@
+export function trace(value: any, context: ClassMethodDecoratorContext) {
+  return function(this: any) { return value.call(this) + 1 }
+}
+export function identify(value: any, context: ClassDecoratorContext) {
+  console.log("class", context.name)
+  return class extends value {
+    bonus = 3
+  }
+}

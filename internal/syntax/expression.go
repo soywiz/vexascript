@@ -463,7 +463,9 @@ func (p *parser) primary() Node {
 			p.advance()
 			base.Kind = UndefinedLiteral
 			return base
-		case "class", "interface", "import", "enum", "switch", "new", "yield", "await":
+		case "class":
+			return p.classLike(false, ClassExpression)
+		case "interface", "import", "enum", "switch", "new", "yield", "await":
 			p.fail("Unsupported syntax '" + token.Value.String() + "'")
 		}
 		id := p.identifier()

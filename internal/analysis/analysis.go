@@ -21,19 +21,20 @@ type ImportedType struct {
 }
 
 type Options struct {
-	Globals             []string
-	Imports             map[string]ImportedType
-	Extensions          []Extension
-	Types               map[string]TypeImport
-	TypeModules         func(string) TypeImport
-	AmbientDeclarations []syntax.Node
-	AmbientOrigins      map[syntax.Node]string
-	AmbientTypeImports  func(syntax.Node) map[string]TypeImport
-	DOMLibrary          bool
-	JSXIntrinsicTypes   []TypeImport
-	TrackScopes         bool
-	SourcePath          string
-	SkipTypeChecks      bool
+	Globals                []string
+	Imports                map[string]ImportedType
+	Extensions             []Extension
+	Types                  map[string]TypeImport
+	TypeModules            func(string) TypeImport
+	AmbientDeclarations    []syntax.Node
+	AmbientOrigins         map[syntax.Node]string
+	AmbientTypeImports     func(syntax.Node) map[string]TypeImport
+	DOMLibrary             bool
+	JSXIntrinsicTypes      []TypeImport
+	TrackScopes            bool
+	SourcePath             string
+	ExperimentalDecorators bool
+	SkipTypeChecks         bool
 	// ExportTypesOnly uses declared callable signatures where bodies cannot
 	// change exported types. A checked bundle still checks those bodies.
 	ExportTypesOnly bool
@@ -70,6 +71,7 @@ type Result struct {
 	assignmentCounts        map[string]int
 	integerDivisionWarnings map[*syntax.Binary]Issue
 	program                 *syntax.Program
+	experimentalDecorators  bool
 	skipTypeChecks          bool
 	exportTypesOnly         bool
 	domLibrary              bool
@@ -271,6 +273,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 			result.addJSXIntrinsicElements(declaration, file.importScope(intrinsic))
 		}
 	}
+	result.experimentalDecorators = options.ExperimentalDecorators
 	result.skipTypeChecks = options.SkipTypeChecks
 	result.statements(program.Body, file)
 	result.resolveGeneratorTypes()
@@ -954,6 +957,12 @@ func (r *Result) expressionWithAwait(node syntax.Node, s *scope, preservePromise
 }
 
 func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise bool, expected typeMember) string {
+	return r.visitExpression(node, s, preservePromise, expected, false)
+}
+
+// A method binding stores its result for direct calls. Reading the same
+// member as a value needs its whole signature, including parameter types.
+func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise bool, expected typeMember, callee bool) string {
 	valueType := "any"
 	switch node := node.(type) {
 	case nil:
@@ -1005,9 +1014,12 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.typeMembers[node] = member
 				}
 			}
-			if binding.Kind == "function" && binding.declaredIn != nil && r.typeMembers[node].scope == nil {
+			if (binding.Kind == "function" || binding.Kind == "method" && !callee) && binding.declaredIn != nil && r.typeMembers[node].scope == nil {
 				if member := functionDeclarationType(binding); member.scope != nil {
 					r.typeMembers[node] = member
+					if binding.Kind == "method" {
+						valueType = member.name
+					}
 				}
 			}
 			if binding.Kind == "enumMember" {
@@ -1026,6 +1038,14 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 		} else {
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
+	case *syntax.Class:
+		class := *node
+		if class.Name == nil {
+			class.Name = &syntax.Identifier{Base: syntax.Base{Kind: syntax.IdentifierKind, Range: node.Range}}
+		}
+		local := s.child()
+		r.analyzeClass(&class, local)
+		valueType = "unknown"
 	case *syntax.FunctionValue:
 		r.functionValueBody(node, s, callableContextFor(expected))
 	case *syntax.Arrow:
@@ -1290,6 +1310,12 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 			if !imported {
 				r.checkClassMemberAccess(node, name, of, s)
 			}
+			if owner, ok := node.Object.(*syntax.Identifier); ok && name.Name == "prototype" {
+				if binding := r.Bindings[owner]; binding != nil && binding.Kind == "class" {
+					valueType = of
+					break
+				}
+			}
 			propertyType, property := strings.CutPrefix(of, "Property<")
 			if imported {
 				valueType = r.resolveExtensionMember(node, extension, s)
@@ -1303,6 +1329,12 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 					r.addIssue(name, "MYL2000", "Property '%s' on type '%s' has no getter", name.Name, of)
 				}
 				valueType = member.Type
+				if !callee && member.Kind == "method" && member.declaredIn != nil {
+					if callable := functionDeclarationType(member); callable.scope != nil {
+						r.typeMembers[node] = callable
+						valueType = callable.name
+					}
+				}
 				if member.Kind == "field" && member.declaredIn != nil {
 					origin := member.declaredIn
 					if class := member.methodOwner; class != nil && len(class.TypeParameters) > 0 {

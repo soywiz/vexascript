@@ -27,6 +27,12 @@ var Help string
 //go:embed cli/bundle-runtime.txt
 var BundleRuntime string
 
+//go:embed compiler/runtime/legacy-decorator-runtime.txt
+var LegacyDecoratorRuntime string
+
+//go:embed compiler/runtime/decorator-runtime.txt
+var DecoratorRuntime string
+
 //go:embed compiler/runtime/foreign-library-runtime.txt
 var ForeignLibraryRuntime string
 

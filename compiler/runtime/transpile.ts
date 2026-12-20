@@ -1,3 +1,4 @@
+import { decoratorOptions, type DecoratorOptions } from "./decorators";
 import {
   compileParsedSource,
   type CompilationArtifacts,
@@ -125,7 +126,7 @@ interface SourceMapV3 {
   mappings: string;
 }
 
-export interface TranspileOptions {
+export interface TranspileOptions extends DecoratorOptions {
   /** Precomputed parse+analysis artifacts to reuse instead of recompiling the source. */
   compilationArtifacts?: CompilationArtifacts;
   sourceFilePath?: string;
@@ -416,6 +417,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
       externalDeclarations,
       ambientDeclarations,
       importedSymbols,
+      experimentalDecorators: options.experimentalDecorators === true,
       language: parserOptions.language === "typescript" ? "typescript" : "vexascript"
     });
     options.profile?.({ phase: "analysis", elapsedMs: monotonicNow() - analysisStartedAt });
@@ -529,6 +531,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     autoAwaitExpressions,
     contextProgram,
     {
+      ...decoratorOptions(options),
       sourceLanguage: parserOptions.language ?? "vexa",
       ...(parserOptions.language !== "typescript" && externalDeclarations.length === 0 &&
           !options.importedSymbols?.size

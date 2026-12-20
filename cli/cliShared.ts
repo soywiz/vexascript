@@ -142,6 +142,7 @@ export async function createBundledModuleArtifacts(
     ...(options.changedFiles ? { changedFiles: options.changedFiles } : {}),
     ...(project?.baseUrl ? { baseUrl: project.baseUrl } : {}),
     ...(project?.globalSymbols ? { globalSymbols: project.globalSymbols } : {}),
+    ...(project?.decorators ?? {}),
     ...(project?.jsxFactory ? { jsxFactory: project.jsxFactory } : {}),
     ...(project?.jsxFragmentFactory ? { jsxFragmentFactory: project.jsxFragmentFactory } : {}),
     ...(project?.jsxImportSource ? { jsxImportSource: project.jsxImportSource } : {}),

@@ -596,6 +596,79 @@ class Test extends Behaviour {
 }
 ```
 
+### TypeScript decorators
+
+A value used with `@` on a class or class element is a runtime decorator.
+An `annotation` declaration, including the built-in `@JsName`, keeps its
+compile-time meaning. Both forms can appear on one declaration. The compiler
+evaluates decorator expressions in source order. Each stack applies from the
+bottom up. `@trace` passes the function directly and `@trace()` calls a
+factory even when the argument list is empty. Dotted names such as
+`@tools.trace` can also select a decorator.
+
+The default mode follows TypeScript's standard decorator calling convention.
+A decorator receives the previous value and a context. Methods, getters and
+setters may return replacements. A field receives `undefined` and may return
+an initializer. An `accessor` field provides a get/set pair and accepts a
+replacement object with optional `get`, `set` and `init` methods.
+
+```vexa
+function double(value: undefined, context: ClassFieldDecoratorContext) {
+  return function(initial: number) { return initial * 2 }
+}
+class Counter {
+  @double count = 3
+}
+console.log(new Counter().count) // 6
+```
+
+Member contexts provide `kind`, `name`, `static`, `private` and `access`.
+`addInitializer` registers work for the class or each instance, and must be
+called while the decorator runs. When the host defines `Symbol.metadata`,
+decorators on a class share a metadata object that inherits the base class's
+metadata. A class decorator may return a replacement constructor.
+
+#### Classic TypeScript decorators
+
+Set `compilerOptions.experimentalDecorators` to `true` in `tsconfig.json`
+or `vexascript.json` for the classic TypeScript convention.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  }
+}
+```
+
+```vexa
+function sealed(constructor: Function) {
+  Object.seal(constructor)
+  Object.seal(constructor.prototype)
+}
+@sealed
+class BugReport {
+  type = "report"
+  title: string
+  constructor(title: string) { this.title = title }
+}
+```
+
+Classic class decorators receive the constructor. An instance member receives
+the prototype and key, and a static member receives the constructor and key.
+Methods and accessors also receive a property descriptor. Parameter decorators
+receive the parameter index as their third argument and require classic mode.
+The generated helper uses `Reflect.decorate` when available.
+
+The optional `emitDecoratorMetadata` setting emits `design:type`,
+`design:paramtypes` and `design:returntype` through `Reflect.metadata`.
+Load a metadata provider before executing the module to consume these values.
+Erased types generally use `Object`. Both CLI backends preserve decorators with
+`--transpile-only`. VexaScript checks value names, factory arguments and basic
+target restrictions. Full TypeScript signature compatibility diagnostics are
+still incomplete.
+
 ### Test files
 
 The CLI `test` command discovers files ending in `.test.vx` and runs the generated modules with Node's `node:test` runner. Each test file receives `test` from `node:test` and `assert` from `node:assert/strict` without imports:

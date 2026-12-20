@@ -2,6 +2,7 @@ package jsemit
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -25,11 +26,15 @@ func (e emitter) class(node *syntax.Class) string {
 	if node.Declared {
 		return ""
 	}
-	name := "class " + annotatedName(node, node.Name.Name)
+	decorations := e.classDecorators(node)
+	name := "class"
+	if node.Name != nil && decorations.binding == "" {
+		name += " " + annotatedName(node, node.Name.Name)
+	}
 	if base := e.analysis.RuntimeBaseName(node); base != "" {
 		name += " extends " + base
 	}
-	var methods []string
+	methods := decorations.prelude
 	explicitConstructor := false
 	for _, member := range node.Members {
 		if method, ok := member.(*syntax.Method); ok && method.Name.Name == "constructor" {
@@ -39,7 +44,7 @@ func (e emitter) class(node *syntax.Class) string {
 	hasPrimary := !explicitConstructor && (len(node.PrimaryParameters) > 0 || node.ExtendsArguments != nil)
 	init := e.classInitializers(node)
 	if hasPrimary {
-		methods = append(methods, e.primaryConstructor(node, init))
+		methods = append(methods, e.primaryConstructor(node, init, decorations))
 	} else if !explicitConstructor && len(init) > 0 {
 		constructor := "constructor() {"
 		if e.analysis.RuntimeBaseName(node) != "" {
@@ -47,29 +52,83 @@ func (e emitter) class(node *syntax.Class) string {
 		}
 		methods = append(methods, constructor+"\n"+strings.Join(init, "\n")+"\n}")
 	}
-	for _, member := range node.Members {
+	for memberIndex, member := range node.Members {
 		switch member := member.(type) {
 		case *syntax.Field:
 			if member.Declared {
 				continue
 			}
 			declaration := member.Name.Name
-			if member.Static {
-				declaration = "static " + declaration
+			index, decorated := decorations.indices[member]
+			if key := decorations.keys[member]; key != "" {
+				declaration = "[" + decorations.state + ".key(" + key + ")]"
+			} else if key := decorations.legacyKeys[member]; key != "" {
+				declaration = "[" + key + " = " + e.expression(member.ComputedKey, 0) + "]"
+			} else if member.ComputedKey != nil {
+				declaration = "[" + e.expression(member.ComputedKey, 0) + "]"
 			}
-			if member.Initializer != nil && (!hasPrimary || member.Static) {
+			prefix := ""
+			if member.Static {
+				prefix = "static "
+			}
+			suffix := ""
+			if member.AutoAccessor {
+				name := declaration
+				declaration = "#$$accessor" + strconv.Itoa(memberIndex)
+				hidden := decorated && strings.HasPrefix(name, "#")
+				key := name
+				if hidden {
+					key = "[" + decorations.state + ".hidden(" + index + ")]"
+				}
+				suffix = "\n" + prefix + "get " + key + "() { return this." + declaration + "; }\n" + prefix + "set " + key + "(value) { this." + declaration + " = value; }"
+				if hidden {
+					suffix += "\n" + prefix + "get " + name + "() { return " + decorations.state + ".descriptor(" + index + ").get.call(this); }"
+					suffix += "\n" + prefix + "set " + name + "(value) { " + decorations.state + ".descriptor(" + index + ").set.call(this, value); }"
+				}
+			}
+			declaration = prefix + declaration
+			inConstructor := hasPrimary && len(node.PrimaryParameters) > 0 && !member.Static && !member.Computed
+			if decorated && !inConstructor {
+				value := e.decoratedInitialValue(decorations.state, index, member)
+				after := "#" + decorations.state + "After" + index + " = " + decorations.state + ".after(" + index + ", this);"
+				if member.Static {
+					after = "static { " + decorations.state + ".after(" + index + ", this); }"
+				}
+				methods = append(methods, declaration+" = "+value+";", after+suffix)
+				continue
+			}
+			if member.Initializer != nil && !inConstructor {
 				declaration += " = " + e.expression(member.Initializer, 0)
 			}
-			methods = append(methods, declaration+";")
+			methods = append(methods, declaration+";"+suffix)
 		case *syntax.Method:
-			methods = append(methods, e.method(member, init))
+			methods = append(methods, e.method(member, init, decorations))
 		}
 	}
 	methods = append(methods, e.classDelegates(node)...)
-	if len(methods) == 0 {
-		return name + " {}"
+	code := name + " {}"
+	if len(methods) != 0 {
+		code = name + " {\n" + strings.Join(methods, "\n") + "\n}"
 	}
-	return name + " {\n" + strings.Join(methods, "\n") + "\n}"
+	if len(decorations.calls) > 0 {
+		if binding := decorations.binding; binding != "" {
+			code = "let " + binding + ";\n" + binding + " = " + code + ";"
+		} else if decorations.replaceClass {
+			code = "let " + annotatedName(node, node.Name.Name) + " = " + code + ";"
+		}
+		return code + "\n" + strings.Join(decorations.calls, "\n")
+	}
+	if decorations.state == "" {
+		return code
+	}
+	if binding := decorations.binding; binding != "" {
+		code = "{ let " + binding + "; return " + code + "; }"
+	}
+	decorated := e.decorators.helper + "(" + decorations.arguments + ", " + decorations.state + " => " + code + ")"
+	if node.Kind == syntax.ClassExpression {
+		return decorated
+	}
+	return "let " + annotatedName(node, node.Name.Name) + " = " + decorated + ";"
 }
 
 func (e emitter) classDelegates(class *syntax.Class) []string {
@@ -144,7 +203,7 @@ func (e emitter) classInitializers(node *syntax.Class) []string {
 	return lines
 }
 
-func (e emitter) primaryConstructor(node *syntax.Class, init []string) string {
+func (e emitter) primaryConstructor(node *syntax.Class, init []string, decorations classDecorators) string {
 	var body []string
 	if e.analysis.RuntimeBaseName(node) != "" {
 		body = append(body, "super("+e.arguments(node.ExtendsArguments)+");")
@@ -160,7 +219,14 @@ func (e emitter) primaryConstructor(node *syntax.Class, init []string) string {
 		body = append(body, assignProperty(name, name))
 	}
 	for _, member := range node.Members {
-		if field, ok := member.(*syntax.Field); ok && !field.Declared && !field.Static && field.Initializer != nil {
+		field, ok := member.(*syntax.Field)
+		if !ok || field.Declared || field.Static || field.Computed || len(node.PrimaryParameters) == 0 {
+			continue
+		}
+		if index, decorated := decorations.indices[field]; decorated {
+			value := e.decoratedInitialValue(decorations.state, index, field)
+			body = append(body, assignProperty(field.Name.Name, value), decorations.state+".after("+index+", this);")
+		} else if field.Initializer != nil {
 			body = append(body, assignProperty(field.Name.Name, e.expression(field.Initializer, 0)))
 		}
 	}
@@ -181,7 +247,7 @@ func (e emitter) primaryConstructor(node *syntax.Class, init []string) string {
 
 func assignProperty(name, value string) string { return "this." + name + " = " + value + ";" }
 
-func (e emitter) method(node *syntax.Method, init []string) string {
+func (e emitter) method(node *syntax.Method, init []string, decorations classDecorators) string {
 	prefix := ""
 	if node.Static {
 		prefix = "static "
@@ -197,10 +263,30 @@ func (e emitter) method(node *syntax.Method, init []string) string {
 	}
 	name := node.Name.Name
 	if node.Computed {
-		name = "[" + e.expression(node.ComputedKey, 0) + "]"
+		if index, computed := decorations.keys[node]; computed {
+			name = "[" + decorations.state + ".key(" + index + ")]"
+		} else if key := decorations.legacyKeys[node]; key != "" {
+			name = "[" + key + " = " + e.expression(node.ComputedKey, 0) + "]"
+		} else {
+			name = "[" + e.expression(node.ComputedKey, 0) + "]"
+		}
 	}
 	if node.Operator != "" {
 		name = syntax.OperatorRuntimeName(node.Operator, node.Parameters)
+	}
+	if index, decorated := decorations.indices[node]; decorated && strings.HasPrefix(name, "#") {
+		descriptor := decorations.state + ".descriptor(" + index + ")"
+		forward := "get " + name + "() { return " + descriptor + ".value; }"
+		switch node.Accessor {
+		case "get":
+			forward = "get " + name + "() { return " + descriptor + ".get.call(this); }"
+		case "set":
+			forward = "set " + name + "(value) { " + descriptor + ".set.call(this, value); }"
+		}
+		if node.Static {
+			forward = "static " + forward
+		}
+		return prefix + "[" + decorations.state + ".hidden(" + index + ")](" + e.parameters(node.Parameters) + ") " + e.scopedBlock(node.Body) + "\n" + forward
 	}
 	start := prefix + name + "(" + e.parameters(node.Parameters) + ") "
 	if node.Name.Name != "constructor" {

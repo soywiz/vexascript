@@ -57,10 +57,11 @@ func (m *Module) EmitsRawTypeScript() bool {
 type Graph struct {
 	Entry *Module
 	// Dependencies precede their importers. IDs are assigned on discovery.
-	Modules         []*Module
-	GlobalModules   []*Module
-	AssumeGlobals   bool
-	analysisSources <-chan *declarationSources
+	Modules                []*Module
+	GlobalModules          []*Module
+	AssumeGlobals          bool
+	experimentalDecorators bool
+	analysisSources        <-chan *declarationSources
 }
 
 type ReadModule func(string) (*syntax.Program, error)
@@ -75,7 +76,9 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 	graph := &Graph{}
 	root := filepath.Dir(entry)
 	paths := project.ResolveImportPaths(root)
-	jsxRuntime := project.ResolveJSXOptions(root).ImportSource
+	settings := project.ResolveEmitOptions(root)
+	graph.experimentalDecorators = settings.ExperimentalDecorators
+	jsxRuntime := settings.ImportSource
 	programs := make(map[string]*syntax.Program)
 	readProgram := func(path string) (*syntax.Program, error) {
 		if program := programs[path]; program != nil {
@@ -594,7 +597,8 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 		analysisOptions := analysis.Options{
 			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
 			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
-			SkipTypeChecks: !options.CheckTypes, DOMLibrary: domLibrary,
+			ExperimentalDecorators: g.experimentalDecorators,
+			SkipTypeChecks:         !options.CheckTypes, DOMLibrary: domLibrary,
 			ExportTypesOnly: options.TranspileOnly && module.EmitsRawTypeScript(),
 		}
 		signatureOptions := analysisOptions

@@ -104,6 +104,7 @@ async function transformVexaScript(
     ambientDeclarations: resolvedSemanticDeclarations,
     externalDeclarations: imported?.externalDeclarations ?? [],
     importedSymbols: imported?.importedSymbols ?? new Map(),
+    ...(project?.decorators ?? {}),
     ...(jsxFactory ? { jsxFactory } : {}),
     ...(jsxFragmentFactory ? { jsxFragmentFactory } : {}),
     ...(jsxImportSource ? { jsxImportSource } : {})

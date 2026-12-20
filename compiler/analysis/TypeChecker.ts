@@ -317,7 +317,8 @@ export class TypeChecker {
     private readonly validateTypes: boolean = true,
     private readonly importedSymbols: ReadonlyMap<string, ImportedSymbolResolution> = new Map(),
     private readonly externalDeclarationIndex: ExternalDeclarationIndex = new ExternalDeclarationIndex(),
-    private readonly diagnosticsOnly: boolean = false
+    private readonly diagnosticsOnly: boolean = false,
+    private readonly experimentalDecorators: boolean = false
   ) {
     this.externalDeclarationStatements = new Set(externalDeclarations);
     for (const statement of this.externalDeclarationStatements) this.externalDeclarationIndex.add(statement);
@@ -1186,7 +1187,7 @@ export class TypeChecker {
 
   private visitStatementAnnotations(statement: Statement, scope: Scope): void {
     for (const annotation of statement.annotations ?? []) {
-      this.visitAnnotationApplication(annotation, scope);
+      this.visitAnnotationApplication(annotation, scope, statement instanceof ClassStatement ? "class" : undefined);
     }
   }
 
@@ -1207,13 +1208,27 @@ export class TypeChecker {
     });
   }
 
-  private visitAnnotationApplication(annotation: AnnotationApplication, scope: Scope): void {
+  private visitAnnotationApplication(annotation: AnnotationApplication, scope: Scope, target?: string): void {
     const usageOffset = nodeStartOffset(annotation.name);
     const symbol = this.resolve(annotation.name.name, scope, usageOffset);
     if (symbol?.kind === "annotation") {
       this.recordIdentifierResolution(annotation.name, symbol);
     }
-    const declaration = this.resolveAnnotationStatement(annotation.name.name);
+    const declaration = annotation.path ? null : this.resolveAnnotationStatement(annotation.name.name);
+    if (!declaration && target && (symbol || !this.validateTypes)) {
+      // Preserve the distinction across lowering. Compile-time annotations
+      // visit only their arguments, runtime decorators are value expressions.
+      const value = this.visitExpression(annotation.decoratorExpression(), scope);
+      this.expressionTypes.set(annotation, value);
+      if (this.validateTypes && target === "constructor") {
+        this.issues.push({ message: "Decorators cannot be applied to constructors", node: annotation.name });
+      } else if (this.validateTypes && (value instanceof LiteralType ||
+          (value instanceof BuiltinType && ["string", "number", "boolean", "int", "void", "undefined", "null", "bigint"].includes(value.name)))) {
+        this.issues.push({ message: "A decorator must be a function", node: annotation.name });
+      }
+      return;
+    }
+    if (!this.validateTypes) return;
     if (!declaration) {
       this.issues.push({
         message: `Unknown annotation '${annotation.name.name}'`,
@@ -2245,10 +2260,20 @@ export class TypeChecker {
       }
 
       for (const member of statement.members) {
-        if (this.validateTypes) {
-          for (const annotation of member.annotations ?? []) {
-            this.visitAnnotationApplication(annotation, classScope);
+        if (member instanceof ClassMethodMember) {
+          for (const parameter of member.parameters) {
+            for (const decorator of parameter.annotations ?? []) {
+              if (this.validateTypes && !this.experimentalDecorators) {
+                this.issues.push({ message: "Parameter decorators require experimentalDecorators", node: decorator.name });
+              } else {
+                this.visitAnnotationApplication(decorator, scope, "parameter");
+              }
+            }
           }
+        }
+        for (const annotation of member.annotations ?? []) {
+          const target = member instanceof ClassMethodMember && member.name.name === "constructor" ? "constructor" : "member";
+          this.visitAnnotationApplication(annotation, scope, target);
         }
         if (member instanceof ClassFieldMember) {
           const field = member as ClassFieldMember;
@@ -4643,6 +4668,11 @@ export class TypeChecker {
           if (!this.pureWriteTargetNodes.has(member)) {
             result = this.narrowedExpressionType(scope, member) ?? result;
           }
+          break;
+        }
+        if (member.property instanceof Identifier && member.property.name === "prototype" &&
+            member.object instanceof Identifier && this.resolve(member.object.name, scope, nodeStartOffset(member.object))?.kind === "class") {
+          result = objectType;
           break;
         }
         this.validateKnownMemberAccess(member, objectType, scope);
@@ -16693,7 +16723,7 @@ export class TypeChecker {
     if (!className) {
       return false;
     }
-    const classMember = this.findClassMember(className, propertyName)?.member;
+    const classMember = this.findClassMember(className, propertyName, new Set(), true)?.member;
     if (!classMember || (
       (classMember instanceof ClassFieldMember || classMember instanceof ClassMethodMember) &&
       classMember.isStatic === true
@@ -16831,11 +16861,16 @@ export class TypeChecker {
   private findClassMember(
     className: string,
     memberName: string,
-    visited = new Set<string>()
+    visited = new Set<string>(),
+    preferStatic = false
   ): { member: ClassFieldMember | ClassMethodMember | ClassPrimaryConstructorParameter | FunctionParameter; declaringClassName: string } | null {
     const classStatement = this.classStatementsByName.get(className);
     if (!classStatement || visited.has(className)) {
       return null;
+    }
+    if (preferStatic) {
+      const match = classStatement.members.find(item => item.isStatic && item.name.name === memberName);
+      if (match) return { member: match, declaringClassName: className };
     }
     visited.add(className);
     for (const parameter of classStatement.primaryConstructorParameters ?? []) {
@@ -16868,7 +16903,7 @@ export class TypeChecker {
     if (!(extendsType instanceof NamedType)) {
       return null;
     }
-    return this.findClassMember(extendsType.name, memberName, visited);
+    return this.findClassMember(extendsType.name, memberName, visited, preferStatic);
   }
 
   private enclosingClassName(scope: Scope): string | null {

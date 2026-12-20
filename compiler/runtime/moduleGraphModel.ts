@@ -1,3 +1,4 @@
+import type { DecoratorOptions } from "./decorators";
 import type { Statement } from "compiler/ast/ast";
 import type { Vfs } from "compiler/vfs";
 
@@ -27,7 +28,7 @@ export interface ModuleGraphProfileEvent {
 /** Opaque state retained by long-running module graph consumers such as `vexa serve`. */
 export interface ModuleGraphIncrementalCache {}
 
-export interface ModuleGraphOptions {
+export interface ModuleGraphOptions extends DecoratorOptions {
   vfs?: Vfs;
   jsxFactory?: string;
   jsxFragmentFactory?: string;

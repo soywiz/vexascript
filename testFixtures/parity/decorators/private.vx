@@ -1,0 +1,16 @@
+function capture(value: any, context: any): any {
+  console.log(context.kind, context.name, context.private)
+  context.addInitializer(function(this: any) {
+    console.log(context.access.has(this), context.access.has({}))
+  })
+  if (context.kind === "method") {
+    return function(this: any) { return value.call(this) + 1 }
+  }
+  return function(initial: number) { return initial * 2 }
+}
+class Vault {
+  @capture #count = 3
+  @capture #read(): number { return this.#count }
+  show(): number { return this.#read() }
+}
+console.log(new Vault().show())

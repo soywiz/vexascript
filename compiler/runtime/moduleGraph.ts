@@ -1,3 +1,4 @@
+import { decoratorOptions } from "./decorators";
 import { ExportStatement, FunctionStatement, Identifier, ImportStatement, NodeKind, VarStatement } from "compiler/ast/ast";
 import type { Program, Statement } from "compiler/ast/ast";
 
@@ -347,6 +348,8 @@ function sameStatementArray(left: readonly Statement[], right: readonly Statemen
 
 function incrementalModuleGraphState(
   entryFilePath: string,
+  target: TranspileTarget,
+  moduleFormat: "esm" | "commonjs",
   importMappings: Readonly<Record<string, string>>,
   baseUrl: string | undefined,
   ambientDeclarations: readonly Statement[],
@@ -358,6 +361,9 @@ function incrementalModuleGraphState(
   }
 
   const configurationKey = JSON.stringify([
+    target, moduleFormat, options.typeCheck ?? true,
+    options.jsxFactory, options.jsxFragmentFactory, options.jsxImportSource,
+    decoratorOptions(options),
     baseUrl ?? "",
     Object.entries(importMappings).sort(([left], [right]) => left.localeCompare(right)),
     options.globalSymbols ?? null
@@ -943,21 +949,17 @@ export async function bundleModuleGraph(
 
     // Store this module's analysis (resolved with its own cross-file types) so
     // modules that import from it can read their imported value types.
+    const analysisOptions = {
+      externalDeclarations: prioritizedExternalDeclarations,
+      externalDeclarationLocations,
+      externalDeclarationIndex,
+      ambientDeclarations: moduleAmbientDeclarations,
+      experimentalDecorators: options.experimentalDecorators === true,
+      importedSymbols
+    };
     const compilationArtifacts = parsed
-        ? compileParsedSource(parsed, {
-          externalDeclarations: prioritizedExternalDeclarations,
-          externalDeclarationLocations,
-          externalDeclarationIndex,
-          ambientDeclarations: moduleAmbientDeclarations,
-          importedSymbols
-        })
-      : compileSource(source, parserOptions, {
-          externalDeclarations: prioritizedExternalDeclarations,
-          externalDeclarationLocations,
-          externalDeclarationIndex,
-          ambientDeclarations: moduleAmbientDeclarations,
-          importedSymbols
-        });
+      ? compileParsedSource(parsed, analysisOptions)
+      : compileSource(source, parserOptions, analysisOptions);
     analysisByPath.set(filePath, compilationArtifacts.analysis?.getTopLevelTypes() ?? null);
 
     const result = transpile(source, {
@@ -974,6 +976,7 @@ export async function bundleModuleGraph(
         [...moduleAmbientDeclarations, ...prioritizedExternalDeclarations],
         externalDeclarationLocations
       ),
+      ...decoratorOptions(options),
       ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
       ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
       ...(options.jsxImportSource ? { jsxImportSource: options.jsxImportSource } : {})
@@ -1025,6 +1028,7 @@ export async function bundleModuleGraph(
       const globals = ambientDeclarationsForGlobalFile(parsed.ast, ambientDeclarations, globalDeclarations);
       const result = transpile(source, {
         compilationArtifacts: compileParsedSource(parsed, {
+          experimentalDecorators: options.experimentalDecorators === true,
           ambientDeclarations: globals
         }),
         sourceFilePath: filePath,
@@ -1033,6 +1037,7 @@ export async function bundleModuleGraph(
         parserOptions: parserOptionsForModulePath(filePath),
         ambientDeclarations: globals,
         typeCheck: options.typeCheck ?? true,
+        ...decoratorOptions(options),
         ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
         ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
         ...(options.jsxImportSource ? { jsxImportSource: options.jsxImportSource } : {})
@@ -1106,6 +1111,8 @@ export async function bundleModuleGraphAsModules(
   const moduleFormat = options.moduleFormat ?? "esm";
   const incrementalState = incrementalModuleGraphState(
     entryFilePath,
+    target,
+    moduleFormat,
     importMappings,
     options.baseUrl,
     ambientDeclarations,
@@ -1426,6 +1433,7 @@ export async function bundleModuleGraphAsModules(
       externalDeclarations: prioritizedExternalDeclarations,
       externalDeclarationLocations,
       externalDeclarationIndex,
+      experimentalDecorators: options.experimentalDecorators === true,
       checkTypes: options.typeCheck ?? true,
       diagnosticsOnly: checkOnly,
       ambientDeclarations: relevantAmbientDeclarations,
@@ -1460,6 +1468,7 @@ export async function bundleModuleGraphAsModules(
       ambientDeclarations: relevantAmbientDeclarations,
       typeCheck: options.typeCheck ?? true,
       ...(emitRuntimeSeed ? { emitRuntimeSeed } : {}),
+      ...decoratorOptions(options),
       ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
       ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
       ...(options.jsxImportSource ? { jsxImportSource: options.jsxImportSource } : {})
@@ -1549,7 +1558,7 @@ export async function bundleModuleGraphAsModules(
       const analysisStartedAt = monotonicNow();
       workCounts.analyzedModuleCount += 1;
       const globals = ambientDeclarationsForGlobalFile(parsed.ast, ambientDeclarations, globalDeclarations);
-      const compilationArtifacts = compileParsedSource(parsed, { ambientDeclarations: globals });
+      const compilationArtifacts = compileParsedSource(parsed, { ambientDeclarations: globals, experimentalDecorators: options.experimentalDecorators === true });
       phaseTimings.analysis += monotonicNow() - analysisStartedAt;
       const emitStartedAt = monotonicNow();
       workCounts.emittedModuleCount += 1;
@@ -1562,6 +1571,7 @@ export async function bundleModuleGraphAsModules(
         parserOptions: parserOptionsForModulePath(filePath),
         ambientDeclarations: globals,
         typeCheck: options.typeCheck ?? true,
+        ...decoratorOptions(options),
         ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
         ...(options.jsxFragmentFactory ? { jsxFragmentFactory: options.jsxFragmentFactory } : {}),
         ...(options.jsxImportSource ? { jsxImportSource: options.jsxImportSource } : {})

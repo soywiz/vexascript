@@ -2,12 +2,15 @@ import { dirname, resolve } from "./utils/path";
 import { vfs, type Vfs } from "./vfs";
 import { canonicalSyntaxFromConfig, type CanonicalSyntax } from "./canonicalSyntax";
 
+import type { DecoratorOptions } from "./runtime/decorators";
+
 export interface VexaProject {
   projectDir: string;
   dependencies: Record<string, string>;
   importMappings?: Record<string, string>;
   baseUrl?: string;
   globalSymbols?: VexaGlobalSymbols;
+  decorators?: DecoratorOptions;
   jsxFactory?: string;
   jsxFragmentFactory?: string;
   jsxImportSource?: string;
@@ -30,6 +33,8 @@ export interface VexaGlobalSymbols {
 }
 
 type CompilerOptionsRecord = Record<string, any> & {
+  experimentalDecorators?: unknown;
+  emitDecoratorMetadata?: unknown;
   jsx?: unknown;
   jsxFactory?: unknown;
   jsxFragmentFactory?: unknown;
@@ -362,6 +367,9 @@ export async function loadProject(startPath: string, activeVfs: Vfs = vfs()): Pr
     ...(canonicalSyntax ? { canonicalSyntax } : {}),
     ...(bundleEntrypoint !== undefined ? { bundleEntrypoint } : {}),
     ...(buildOutputDir !== undefined ? { buildOutputDir } : {}),
+    ...(config?.compilerOptions?.experimentalDecorators === true
+      ? { decorators: { experimentalDecorators: true, emitDecoratorMetadata: config.compilerOptions.emitDecoratorMetadata === true } }
+      : {}),
     ...jsxOptionsFromConfig(config)
   };
 }

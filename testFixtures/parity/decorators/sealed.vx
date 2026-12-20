@@ -1,0 +1,17 @@
+// @experimentalDecorators
+function sealed(constructor: Function) {
+  Object.seal(constructor);
+  Object.seal(constructor.prototype);
+}
+// ---cut---
+@sealed
+class BugReport {
+  type = "report";
+  title: string;
+
+  constructor(t: string) {
+    this.title = t;
+  }
+}
+const report = new BugReport("sample")
+console.log(report.type, report.title, Object.isSealed(BugReport), Object.isSealed(BugReport.prototype))

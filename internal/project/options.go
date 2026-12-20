@@ -9,22 +9,26 @@ import (
 )
 
 type Options struct {
-	OutDir             string
-	JSXFactory         *string
-	JSXFragmentFactory *string
-	JSXImportSource    *string
-	BaseURL            *string `json:"baseUrl"`
-	Types              json.RawMessage
-	Lib                json.RawMessage
+	OutDir                 string
+	ExperimentalDecorators *bool
+	EmitDecoratorMetadata  *bool
+	JSXFactory             *string
+	JSXFragmentFactory     *string
+	JSXImportSource        *string
+	BaseURL                *string `json:"baseUrl"`
+	Types                  json.RawMessage
+	Lib                    json.RawMessage
 }
 
-type JSXOptions struct {
-	Factory      string
-	Fragment     string
-	ImportSource string
+type EmitOptions struct {
+	ExperimentalDecorators bool
+	EmitDecoratorMetadata  bool
+	Factory                string
+	Fragment               string
+	ImportSource           string
 }
 
-func ResolveJSXOptions(root string) JSXOptions {
+func ResolveEmitOptions(root string) EmitOptions {
 	vexa, _ := NearestCompilerOptions(root, "vexascript.json")
 	ts, _ := NearestCompilerOptions(root, "tsconfig.json")
 	option := func(primary, fallback *string) string {
@@ -39,10 +43,21 @@ func ResolveJSXOptions(root string) JSXOptions {
 	factory := option(vexa.JSXFactory, ts.JSXFactory)
 	fragment := option(vexa.JSXFragmentFactory, ts.JSXFragmentFactory)
 	importSource := option(vexa.JSXImportSource, ts.JSXImportSource)
-	if factory == "" && fragment == "" && importSource == "preact" {
-		return JSXOptions{Factory: "__vexaJsxFactory", Fragment: "__vexaJsxFragment", ImportSource: importSource}
+	flag := func(primary, fallback *bool) bool {
+		if primary != nil {
+			return *primary
+		}
+		return fallback != nil && *fallback
 	}
-	return JSXOptions{Factory: factory, Fragment: fragment}
+	options := EmitOptions{
+		Factory: factory, Fragment: fragment,
+		ExperimentalDecorators: flag(vexa.ExperimentalDecorators, ts.ExperimentalDecorators),
+		EmitDecoratorMetadata:  flag(vexa.EmitDecoratorMetadata, ts.EmitDecoratorMetadata),
+	}
+	if factory == "" && fragment == "" && importSource == "preact" {
+		options.Factory, options.Fragment, options.ImportSource = "__vexaJsxFactory", "__vexaJsxFragment", importSource
+	}
+	return options
 }
 
 func TypePackages(root string) []string {
