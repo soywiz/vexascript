@@ -89,7 +89,8 @@ VEXA_EDITOR_REPORT="$profile/measurements.json" code --new-window --wait \
 
 The test opens eight files across Hono, Drizzle, Kysely, Effect, Zod, PixiJS
 and Three.js. It checks the expected suggestion, repeats the request six times,
-and makes three temporary partial edits. It also introduces a type mismatch
+and tries up to three distinct prefixes of the member name (e.g. `p`, `pa`,
+`par` for `parse`). It also introduces a type mismatch
 and an invalid member access separately, checks each diagnostic, undoes the
 edit and waits for diagnostics to clear. It never saves the edits.
 

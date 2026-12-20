@@ -92,8 +92,9 @@ async function measure(root, [sample, text, member]) {
     repeated.push(elapsed(requested));
   }
   const typed = [];
-  for (let i = 0; i < 3; i++) {
-    const prefix = cursor.translate(0, 1);
+  // Repeating the same edit can reuse the analysis of an identical document.
+  for (let length = 1; length <= 3 && length < member.length; length++) {
+    const prefix = cursor.translate(0, length);
     await withEdit(new vscode.Range(prefix, end), "", async (changed) => {
       assert.ok(await complete(prefix), `Missing ${member} after a partial edit in ${sample}`);
       typed.push(elapsed(changed));

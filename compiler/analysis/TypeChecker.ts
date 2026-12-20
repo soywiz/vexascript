@@ -12915,7 +12915,7 @@ export class TypeChecker {
       if (structuralObject instanceof ObjectType) {
         return this.memberTypeFromProperties(structuralObject.properties, propertyName);
       }
-      const namedMembers = this.resolveNamedTypeMembers(expanded) ?? new Map();
+      const namedMembers = this.resolveNamedTypeMembers(expanded, propertyName) ?? new Map();
       if (propertyName === "parse") {
         const syntheticOutputType = this.syntheticSchemaOutputType(expanded);
         const parseMember = this.memberTypeFromProperties(namedMembers, propertyName);
@@ -18048,8 +18048,8 @@ export class TypeChecker {
         ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)
       );
       const parentMembers = resolvedParentType instanceof NamedType
-        ? this.resolveNamedTypeMembersInternal(resolvedParentType, visited)
-        : this.membersForType(resolvedParentType);
+        ? this.resolveNamedTypeMembersInternal(resolvedParentType, visited, memberNameFilter)
+        : this.membersForType(resolvedParentType, memberNameFilter);
       if (!parentMembers) {
         continue;
       }
