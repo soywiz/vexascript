@@ -1,4 +1,4 @@
-import { BooleanLiteral, ClassMethodMember, ClassStatement, EnumStatement, FloatLiteral, ExportStatement, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, StringLiteral, IntLiteral, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
+import { BooleanLiteral, ClassMethodMember, ClassStatement, EnumStatement, FloatLiteral, ExportStatement, FunctionStatement, Identifier, ImportSpecifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, StringLiteral, IntLiteral, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
 import type { FunctionParameter, InterfaceMember, Program, Statement, TypeParameter } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
@@ -3151,6 +3151,7 @@ interface MemberRequest {
 
 export interface ImportProgress {
   member?: MemberRequest;
+  dependencies?: Set<string>;
 }
 
 // Give interactive requests a turn during a long diagnostic pull, even
@@ -3714,26 +3715,57 @@ async function collectAllImportedDeclarationsUncached(
   const resolvingFilePaths = new Set(context.resolvingFilePaths ?? []);
   resolvingFilePaths.add(currentFilePath);
 
-  for (const statement of [...ast.body, ...inlineTypeImports(ast)]) {
-    if (!(statement instanceof ImportStatement)) {
-      continue;
+  const imports = [
+    ...ast.body.filter((statement): statement is ImportStatement => statement instanceof ImportStatement),
+    ...inlineTypeImports(ast)
+  ].map(statement => ({ statement, importer: currentFilePath }));
+  const forwarded = new Set<string>();
+
+  // Only enqueue requested names. The local binding belongs to the consumer,
+  // while each new module path is relative to the file forwarding the name.
+  function followNamedReexports(statement: ImportStatement, program: Program, filePath: string): ImportStatement {
+    let direct = statement.specifiers;
+    for (const item of program.body) {
+      if (!(item instanceof ExportStatement) || !item.from || !item.specifiers?.length) continue;
+      const next: ImportSpecifier[] = [];
+      direct = direct.filter(binding => {
+        const name = binding.imported.name;
+        const exported = item.specifiers?.find(specifier => specifier.exported.name === name);
+        if (!exported) return true;
+        const local = binding.local ?? binding.imported;
+        const key = JSON.stringify([filePath, name, local.name]);
+        if (forwarded.has(key)) {
+          markInvalidImportedBinding(importedSymbols, local.name);
+        } else {
+          forwarded.add(key);
+          next.push(new ImportSpecifier(exported.local ?? exported.exported, local, binding.typeOnly));
+        }
+        return false;
+      });
+      if (next.length) imports.push({ statement: new ImportStatement(next, item.from), importer: filePath });
+      if (direct.length === 0) break;
     }
-    const importStatement = statement as ImportStatement;
+    return direct.length === statement.specifiers.length ? statement
+      : new ImportStatement(direct, statement.from, statement.defaultImport, statement.namespaceImport, statement.typeOnly);
+  }
+
+  for (const { statement, importer } of imports) {
+    let importStatement = statement;
     const wantedNames = new Set(
       importStatement.specifiers.map((specifier) => specifier.imported.name)
     );
-    const targetFilePath = await resolveImportTargetInContext(currentFilePath, importStatement.from.value, context);
+    const targetFilePath = await resolveImportTargetInContext(importer, importStatement.from.value, context);
 
     if (!targetFilePath) {
       const nodeModuleTypings = importStatement.defaultImport || importStatement.namespaceImport
         ? await getNodeModuleTypings(
-          currentFilePath,
+          importer,
           importStatement.from.value,
           { vfs: context.vfs },
           context.workCounters
         )
         : await getNodeModuleTypingsForImportNames(
-          currentFilePath,
+          importer,
           importStatement.from.value,
           wantedNames,
           { vfs: context.vfs },
@@ -4084,7 +4116,18 @@ async function collectAllImportedDeclarationsUncached(
       continue;
     }
 
+    // Nested imports share this set. Record reads before awaiting an open
+    // document so that an edit can invalidate even an unfinished resolution.
+    context.progress?.dependencies?.add(targetFilePath);
     const targetSession = await getProjectSessionForFilePath(targetFilePath, context);
+    if (targetSession?.ast && wantedNames.size > 0) {
+      importStatement = followNamedReexports(statement, targetSession.ast, targetFilePath);
+      if (importStatement !== statement) {
+        if (!importStatement.specifiers.length && !statement.defaultImport && !statement.namespaceImport) continue;
+        wantedNames.clear();
+        for (const specifier of importStatement.specifiers) wantedNames.add(specifier.imported.name);
+      }
+    }
     const nestedImports = targetSession?.ast && !resolvingFilePaths.has(targetFilePath)
       ? await collectAllImportedDeclarations(targetSession.ast, {
         ...context,
@@ -4110,15 +4153,14 @@ async function collectAllImportedDeclarationsUncached(
     if (targetSession?.ast && wantedNames.size > 0) {
       for (const targetStatement of targetSession.ast.body) {
         const declaration = unwrapDeclaration(targetStatement);
-        if (!declaration || seen.has(declaration)) {
-          continue;
-        }
+        if (!declaration) continue;
         for (const name of importableTopLevelDeclarationNames(targetStatement, targetFilePath)) {
           exportedNames.add(name);
           if (!declarationByExportedName.has(name)) {
             declarationByExportedName.set(name, declaration);
           }
         }
+        if (seen.has(declaration)) continue;
         const isHelperTypeDeclaration = TYPE_DECLARATION_KINDS.has(declaration.kind);
         if (!isHelperTypeDeclaration && !importableTopLevelDeclarationNames(targetStatement, targetFilePath).some((name) => wantedNames.has(name))) {
           continue;

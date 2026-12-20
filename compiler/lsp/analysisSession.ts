@@ -2,8 +2,8 @@ import type { Analysis, AnalysisIssue, AnalysisProfileEvent } from "compiler/ana
 import { ExportStatement, ImportStatement, type Program, type Statement } from "compiler/ast/ast";
 import type { ParseIssue, ParserOptions } from "compiler/parser/parser";
 import type { TokenizeError } from "compiler/parser/tokenizer";
-import { compileSource } from "compiler/pipeline/compile";
-import { parseSource } from "compiler/pipeline/parse";
+import { compileParsedSource } from "compiler/pipeline/compile";
+import { parseSource, type ParseArtifacts } from "compiler/pipeline/parse";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { ImportProgress } from "./importedDeclarations";
 import type { AmbientModuleLocation } from "./ambientTypesLoader";
@@ -62,6 +62,10 @@ export function createAnalysisSession(
   source: string,
   options: AnalysisSessionOptions = {}
 ): AnalysisSession {
+  return analyzeParsedSource(parseSource(source, options.parserOptions), options);
+}
+
+function analyzeParsedSource(parsed: ParseArtifacts, options: AnalysisSessionOptions): AnalysisSession {
   const externalDeclarations = options.externalDeclarations ?? [];
   const externalDeclarationLocations = options.externalDeclarationLocations ?? new Map();
   const ambientDeclarations = options.ambientDeclarations ?? [];
@@ -75,7 +79,7 @@ export function createAnalysisSession(
     importedSymbols: options.importedSymbols,
     invalidImportedBindings: options.invalidImportedBindings
   });
-  const artifacts = compileSource(source, options.parserOptions, {
+  const artifacts = compileParsedSource(parsed, {
     editorMemberQueries: true,
     externalDeclarations,
     externalDeclarationLocations,
@@ -139,6 +143,7 @@ export interface AnalysisSessionCacheMetrics {
   externalCacheMisses: number;
   pendingExternalReuses: number;
   externalResolverRuns: number;
+  sourceParses: number;
   baseSessionBuilds: number;
   resolvedSessionBuilds: number;
 }
@@ -172,6 +177,7 @@ function emptyAnalysisSessionCacheMetrics(): AnalysisSessionCacheMetrics {
     externalCacheMisses: 0,
     pendingExternalReuses: 0,
     externalResolverRuns: 0,
+    sourceParses: 0,
     baseSessionBuilds: 0,
     resolvedSessionBuilds: 0
   };
@@ -205,75 +211,30 @@ function externalResolutionKeyFromProgram(source: string, program: Program | nul
   return statements.join("\0");
 }
 
-function externalResolutionKey(source: string, session: AnalysisSession): string | null {
-  return externalResolutionKeyFromProgram(source, session.ast);
+function hasExternals(resolved: ResolvedExternals): boolean {
+  return !!(resolved.externalDeclarations?.length ||
+    resolved.externalDeclarationLocations?.size || resolved.importedSymbols?.size ||
+    resolved.invalidImportedBindings?.size || resolved.ambientDeclarations?.length ||
+    resolved.ambientDeclarationLocations?.size || resolved.ambientModuleDeclarations?.size ||
+    resolved.ambientModuleLocations?.size);
 }
 
-function externalResolutionKeyFromSource(source: string, parserOptions: ParserOptions): string | null {
-  return externalResolutionKeyFromProgram(source, parseSource(source, parserOptions).ast);
-}
-
-function createSessionFromResolved(
-  docText: string,
-  resolved: ResolvedExternals,
-  parserOptions: ParserOptions,
-  profile?: (event: AnalysisProfileEvent) => void
-): AnalysisSession {
-  return createAnalysisSession(docText, {
-    parserOptions,
-    externalDeclarations: resolved.externalDeclarations ?? [],
-    externalDeclarationLocations: resolved.externalDeclarationLocations ?? new Map(),
-    ambientDeclarations: resolved.ambientDeclarations ?? [],
-    ambientModuleDeclarations: resolved.ambientModuleDeclarations ?? new Map(),
-    ambientModuleLocations: resolved.ambientModuleLocations ?? new Map(),
-    invalidImportedBindings: resolved.invalidImportedBindings ?? new Set(),
-    ambientDeclarationLocations: resolved.ambientDeclarationLocations ?? new Map(),
-    importedSymbols: resolved.importedSymbols ?? new Map(),
-    ...(profile ? { profile } : {})
-  });
-}
-
-function buildSessionFromResolved(
-  docText: string,
-  baseSession: AnalysisSession,
-  resolved: ResolvedExternals,
-  parserOptions: ParserOptions,
-  profile?: (event: AnalysisProfileEvent) => void
-): AnalysisSession {
-  const externalDeclarations = resolved.externalDeclarations ?? [];
-  const externalDeclarationLocations = resolved.externalDeclarationLocations ?? new Map();
-  const importedSymbols = resolved.importedSymbols ?? new Map();
-  const ambientDeclarations = resolved.ambientDeclarations ?? [];
-  const ambientDeclarationLocations = resolved.ambientDeclarationLocations ?? new Map();
-  const ambientModuleDeclarations = resolved.ambientModuleDeclarations ?? new Map();
-  const invalidImportedBindings = resolved.invalidImportedBindings ?? new Set();
-  if (
-    externalDeclarations.length === 0 &&
-    externalDeclarationLocations.size === 0 &&
-    importedSymbols.size === 0 &&
-    invalidImportedBindings.size === 0 &&
-    ambientDeclarations.length === 0 &&
-    ambientDeclarationLocations.size === 0 &&
-    ambientModuleDeclarations.size === 0
-  ) {
-    return baseSession;
-  }
-  return createSessionFromResolved(docText, resolved, parserOptions, profile);
+interface PendingAnalysisSession {
+  version: number;
+  source: string;
+  baseSession: AnalysisSession;
+  invalidated?: boolean;
+  progress: ImportProgress;
+  promise: Promise<AnalysisSession>;
 }
 
 export class AnalysisSessionCache {
   private readonly cache = new Map<string, { version: number; source: string; session: AnalysisSession }>();
   // Pending stores both version and source so no-op version changes can reuse
   // the exact same in-flight semantic work.
-  private readonly pending = new Map<string, {
-    version: number;
-    source: string;
-    baseSession: AnalysisSession;
-    progress: ImportProgress;
-    promise: Promise<AnalysisSession>;
-  }>();
-  private readonly resolvedExternals = new Map<string, { key: string; resolved: ResolvedExternals }>();
-  private readonly pendingExternals = new Map<string, { key: string; promise: Promise<ResolvedExternals> }>();
+  private readonly pending = new Map<string, PendingAnalysisSession>();
+  private readonly resolvedExternals = new Map<string, { key: string; dependencies: Set<string>; resolved: ResolvedExternals }>();
+  private readonly pendingExternals = new Map<string, { key: string; dependencies: Set<string>; promise: Promise<ResolvedExternals> }>();
   private metrics = emptyAnalysisSessionCacheMetrics();
   private profileObserver: ((event: AnalysisSessionCacheProfileEvent) => void) | undefined;
   private sessionUpdatedObserver: ((document: TextDocument) => void) | undefined;
@@ -312,17 +273,18 @@ export class AnalysisSessionCache {
       : undefined;
   }
 
-  pendingImports(document: TextDocument) {
+  pendingImports(document: TextDocument): PendingAnalysisSession | undefined {
     const pending = this.pending.get(document.uri);
     return pending?.source === document.getText() ? pending : undefined;
   }
 
   private createTrackedSession(
     document: TextDocument,
-    source: string,
-    build: "base" | "resolved",
+    parsed: ParseArtifacts,
+    startedAt: number,
     resolved?: ResolvedExternals
   ): AnalysisSession {
+    const build: "base" | "resolved" = resolved ? "resolved" : "base";
     const observer = this.profileObserver;
     const profile = observer
       ? (event: AnalysisProfileEvent) => observer({
@@ -332,11 +294,7 @@ export class AnalysisSessionCache {
           build
         })
       : undefined;
-    const startedAt = monotonicNow();
-    const parserOptions = editorParserOptions(document.uri);
-    const session = resolved
-      ? createSessionFromResolved(source, resolved, parserOptions, profile)
-      : createAnalysisSession(source, { parserOptions, ...(profile ? { profile } : {}) });
+    const session = analyzeParsedSource(parsed, { ...resolved, ...(profile ? { profile } : {}) });
     observer?.({
       uri: document.uri,
       version: document.version,
@@ -345,17 +303,6 @@ export class AnalysisSessionCache {
       elapsedMs: monotonicNow() - startedAt
     });
     return session;
-  }
-
-  private cachedExternalsForSource(document: TextDocument, source: string): ResolvedExternals | undefined {
-    const cached = this.resolvedExternals.get(document.uri);
-    if (!cached) return undefined;
-    const key = externalResolutionKeyFromSource(source, editorParserOptions(document.uri));
-    if (key === null || cached.key !== key) {
-      return undefined;
-    }
-    this.metrics.externalCacheHits += 1;
-    return cached.resolved;
   }
 
   private cachedSessionForDocument(document: TextDocument): AnalysisSession | undefined {
@@ -380,22 +327,17 @@ export class AnalysisSessionCache {
     }
   }
 
-  private resolveExternals(
+  private async resolveExternals(
     document: TextDocument,
     baseSession: AnalysisSession,
     resolver: ExternalDeclarationsResolver,
-    progress: ImportProgress
+    progress: ImportProgress,
+    key: string | null
   ): Promise<ResolvedExternals> {
-    const key = externalResolutionKey(document.getText(), baseSession);
     if (key === null) {
       this.metrics.externalCacheMisses += 1;
       this.metrics.externalResolverRuns += 1;
       return Promise.resolve(resolver(document, baseSession, progress));
-    }
-    const cached = this.resolvedExternals.get(document.uri);
-    if (cached?.key === key) {
-      this.metrics.externalCacheHits += 1;
-      return Promise.resolve(cached.resolved);
     }
     const pending = this.pendingExternals.get(document.uri);
     if (pending?.key === key) {
@@ -406,10 +348,12 @@ export class AnalysisSessionCache {
     this.metrics.externalCacheMisses += 1;
     this.metrics.externalResolverRuns += 1;
 
+    const dependencies = new Set<string>();
+    progress.dependencies = dependencies;
     let promise: Promise<ResolvedExternals>;
     promise = Promise.resolve(resolver(document, baseSession, progress)).then((resolved) => {
       if (this.pendingExternals.get(document.uri)?.promise === promise) {
-        this.resolvedExternals.set(document.uri, { key, resolved });
+        this.resolvedExternals.set(document.uri, { key, dependencies, resolved });
       }
       return resolved;
     }).finally(() => {
@@ -417,48 +361,29 @@ export class AnalysisSessionCache {
         this.pendingExternals.delete(document.uri);
       }
     });
-    this.pendingExternals.set(document.uri, { key, promise });
+    this.pendingExternals.set(document.uri, { key, dependencies, promise });
     return promise;
   }
 
   private startAsyncResolution(
     document: TextDocument,
     baseSession: AnalysisSession,
-    snapshotResolver?: ExternalDeclarationsResolver
+    parsed: ParseArtifacts,
+    key: string | null,
+    resolver: ExternalDeclarationsResolver,
+    isSnapshot: boolean
   ): Promise<AnalysisSession> {
-    const resolveExternalDeclarations = snapshotResolver ?? this.resolveExternalDeclarations;
     const docText = document.getText();
     const docVersion = document.version;
     const docUri = document.uri;
-    if (!resolveExternalDeclarations) {
-      this.cacheResolvedSession(document, docText, baseSession);
-      return Promise.resolve(baseSession);
-    }
     const progress: ImportProgress = {};
     let pendingPromise: Promise<AnalysisSession> | undefined;
     pendingPromise = (async () => {
       try {
-        const resolved = await this.resolveExternals(document, baseSession, resolveExternalDeclarations, progress);
-        const buildStartedAt = monotonicNow();
-        const session = buildSessionFromResolved(
-          docText,
-          baseSession,
-          resolved,
-          editorParserOptions(document.uri),
-          (event) => this.profileObserver?.({
-            ...event,
-            uri: document.uri,
-            version: document.version,
-            build: "resolved"
-          })
-        );
-        this.profileObserver?.({
-          uri: document.uri,
-          version: document.version,
-          build: "resolved",
-          phase: "total",
-          elapsedMs: monotonicNow() - buildStartedAt
-        });
+        const resolved = await this.resolveExternals(document, baseSession, resolver, progress, key);
+        const session = hasExternals(resolved)
+          ? this.createTrackedSession(document, parsed, monotonicNow(), resolved)
+          : baseSession;
         this.metrics.resolvedSessionBuilds += 1;
         // TextDocument can be mutated in place or closed while imports load.
         if (this.pending.get(docUri)?.promise === pendingPromise && document.getText() === docText) {
@@ -468,7 +393,7 @@ export class AnalysisSessionCache {
       } catch (error) {
         // A worker request must report failure so the client can retry.
         // Background desktop resolution still falls back to local analysis.
-        if (snapshotResolver) throw error;
+        if (isSnapshot) throw error;
         return baseSession;
       } finally {
         const pending = this.pending.get(docUri);
@@ -481,45 +406,51 @@ export class AnalysisSessionCache {
     return pendingPromise;
   }
 
+  private getOrStart(document: TextDocument, snapshotResolver?: ExternalDeclarationsResolver): {
+    session: AnalysisSession;
+    pending?: Promise<AnalysisSession>;
+  } {
+    const cached = this.cachedSessionForDocument(document);
+    if (cached) {
+      this.metrics.sessionCacheHits += 1;
+      return { session: cached };
+    }
+    const source = document.getText();
+    const pending = this.pending.get(document.uri);
+    if (pending?.source === source) {
+      this.metrics.pendingSessionReuses += 1;
+      return { session: pending.baseSession, pending: pending.promise };
+    }
+
+    // One syntax tree serves the import key, local bindings and the final
+    // analysis. Each analysis owns its own semantic state.
+    this.metrics.sessionCacheMisses += 1;
+    const startedAt = monotonicNow();
+    this.metrics.sourceParses += 1;
+    const parsed = parseSource(source, editorParserOptions(document.uri));
+    const resolver = snapshotResolver ?? this.resolveExternalDeclarations;
+    const key = resolver ? externalResolutionKeyFromProgram(source, parsed.ast) : null;
+    const external = this.resolvedExternals.get(document.uri);
+    if (external && key === external.key) {
+      this.metrics.externalCacheHits += 1;
+      const session = this.createTrackedSession(document, parsed, startedAt, external.resolved);
+      this.metrics.resolvedSessionBuilds += 1;
+      this.cacheResolvedSession(document, source, session);
+      return { session };
+    }
+    const session = this.createTrackedSession(document, parsed, startedAt);
+    this.metrics.baseSessionBuilds += 1;
+    if (!resolver) {
+      this.cacheResolvedSession(document, source, session);
+      return { session };
+    }
+    return { session, pending: this.startAsyncResolution(document, session, parsed, key, resolver, !!snapshotResolver) };
+  }
+
   getForDocument(document: TextDocument): AnalysisSession {
     this.metrics.synchronousRequests += 1;
-    const cached = this.cache.get(document.uri);
-    const cachedSession = this.cachedSessionForDocument(document);
-    if (cachedSession) {
-      this.metrics.sessionCacheHits += 1;
-      return cachedSession;
-    }
-
-    this.metrics.sessionCacheMisses += 1;
-
-    const docText = document.getText();
-    const docVersion = document.version;
-    const docUri = document.uri;
-    const cachedExternals = this.resolveExternalDeclarations
-      ? this.cachedExternalsForSource(document, docText)
-      : undefined;
-    if (cachedExternals) {
-      const session = this.createTrackedSession(document, docText, "resolved", cachedExternals);
-      this.metrics.resolvedSessionBuilds += 1;
-      this.cacheResolvedSession(document, docText, session);
-      return session;
-    }
-    const baseSession = this.createTrackedSession(document, docText, "base");
-    this.metrics.baseSessionBuilds += 1;
-
-    if (!this.resolveExternalDeclarations) {
-      this.cacheResolvedSession(document, docText, baseSession);
-      return baseSession;
-    }
-
-    // Kick off async resolution if not already in progress for this version
-    const pending = this.pending.get(docUri);
-    if (!pending || pending.version !== docVersion) {
-      this.startAsyncResolution(document, baseSession);
-    }
-
-    // Return stale or base session until async resolution completes
-    return cached?.session ?? baseSession;
+    const { session, pending } = this.getOrStart(document);
+    return pending ? this.cache.get(document.uri)?.session ?? session : session;
   }
 
   // A snapshot resolver belongs to the calling request. Its owner must
@@ -529,42 +460,25 @@ export class AnalysisSessionCache {
     snapshotResolver?: ExternalDeclarationsResolver
   ): Promise<AnalysisSession> {
     this.metrics.asynchronousRequests += 1;
-    const cachedSession = this.cachedSessionForDocument(document);
-    if (cachedSession) {
-      this.metrics.sessionCacheHits += 1;
-      return cachedSession;
-    }
+    const { session, pending } = this.getOrStart(document, snapshotResolver);
+    return pending ?? session;
+  }
 
-    // A no-op version bump represents the same semantic input and can share
-    // the exact in-flight resolution.
-    const pending = this.pending.get(document.uri);
-    if (
-      pending
-      && (pending.version === document.version || pending.source === document.getText())
-    ) {
-      this.metrics.pendingSessionReuses += 1;
-      return pending.promise;
-    }
-
-    this.metrics.sessionCacheMisses += 1;
-
-    const docText = document.getText();
-    const cachedExternals = snapshotResolver || this.resolveExternalDeclarations
-      ? this.cachedExternalsForSource(document, docText)
-      : undefined;
-    if (cachedExternals) {
-      const session = this.createTrackedSession(document, docText, "resolved", cachedExternals);
-      this.metrics.resolvedSessionBuilds += 1;
-      this.cacheResolvedSession(document, docText, session);
-      return session;
-    }
-    const baseSession = this.createTrackedSession(document, docText, "base");
-    this.metrics.baseSessionBuilds += 1;
-    return this.startAsyncResolution(document, baseSession, snapshotResolver);
+  invalidateImporters(filePath: string, changedUri: string): string[] {
+    const affected = new Set<string>();
+    const collect = (entry: { dependencies: Set<string> }, uri: string) => {
+      if (uri !== changedUri && entry.dependencies.has(filePath)) affected.add(uri);
+    };
+    this.resolvedExternals.forEach(collect);
+    this.pendingExternals.forEach(collect);
+    for (const uri of affected) this.delete(uri);
+    return [...affected];
   }
 
   delete(uri: string): void {
     this.cache.delete(uri);
+    const pending = this.pending.get(uri);
+    if (pending) pending.invalidated = true;
     this.pending.delete(uri);
     this.resolvedExternals.delete(uri);
     this.pendingExternals.delete(uri);
@@ -572,6 +486,7 @@ export class AnalysisSessionCache {
 
   clear(): void {
     this.cache.clear();
+    for (const pending of this.pending.values()) pending.invalidated = true;
     this.pending.clear();
     this.resolvedExternals.clear();
     this.pendingExternals.clear();

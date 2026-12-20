@@ -303,7 +303,7 @@ async function createWorkspaceAnalysisSessionCache(workspaceRoot: string): Promi
     return projectIndex.getSessionForFilePath(resolvePath(filePath));
   }
 
-  const analysisSessions = new AnalysisSessionCache(async (document, baseSession) => {
+  const analysisSessions = new AnalysisSessionCache(async (document, baseSession, progress) => {
     if (!baseSession.ast) {
       return {
         externalDeclarations: [],
@@ -315,6 +315,7 @@ async function createWorkspaceAnalysisSessionCache(workspaceRoot: string): Promi
 
     const { externalDeclarations, importedSymbols, invalidImportedBindings } =
       await collectAllImportedDeclarations(baseSession.ast, {
+        progress,
         uri: document.uri,
         sourceRoots: [workspaceRoot],
         getSessionForFilePath,
@@ -583,6 +584,29 @@ describe("LSP server core", () => {
     assert.equal(doc.version, 2);
   });
 
+  it("retries a completion if the imported file changes while loading its types", async () => {
+    let calls = 0;
+    const cache = new AnalysisSessionCache(async (_doc, _base, progress) => {
+      progress.dependencies?.add(fileURLToPath(api.uri));
+      const snapshot = api.getText();
+      if (++calls === 1) {
+        await Promise.resolve();
+        server.fakeDocuments.change(TextDocument.update(api, [{ text: "interface Account { email: string }" }], 2));
+      }
+      return { externalDeclarations: parseSource(snapshot).ast!.body };
+    });
+    const server = startServer(true, undefined, cache);
+    const api = openedDocument(server, "interface Account { name: string }", "file:///workspace/api.vx");
+    const { source, line, character } = sourceWithCursor("function show(a: Account) { return a.^^^name }");
+    const doc = openedDocument(server, source);
+    const items = await server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    }) as Array<{ label: string }>;
+    assert.deepEqual(items.map(item => item.label), ["email"]);
+    assert.equal(calls, 2);
+    assert.equal(doc.version, 1);
+  });
+
   it("does not request the imported type for a shadowed local", async () => {
     let requested: boolean | undefined;
     const cache = new AnalysisSessionCache(async (_doc, _base, progress) => {
@@ -667,6 +691,37 @@ describe("LSP server core", () => {
     await complete();
     await complete();
     assert.equal(calls, 2);
+  });
+
+  it("refreshes only consumers of an edited open import, including diagnostics on close", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-live-import-"));
+    const file = join(root, "api.vx");
+    const original = "export class Account { name(): string { return 'Ada' } }";
+    await writeFile(file, original);
+    const server = await startWorkspaceBackedServer(root);
+    const api = openedDocument(server, original, pathToFileURL(file).href);
+    const user = openedDocument(server, 'import { Account } from "./api.vx"\nfunction show(a: Account) { return a.name() }', pathToFileURL(join(root, "user.vx")).href);
+    const unrelated = openedDocument(server, "const x = 1", pathToFileURL(join(root, "other.vx")).href);
+    const diagnostics = async () => {
+      const report = await server.fakeConnection.handlers.get("diagnostics")!({
+        textDocument: { uri: user.uri }
+      }) as { items: { message: string }[] };
+      return report.items.map(item => item.message);
+    };
+    assert.deepEqual(await diagnostics(), []);
+    const cache = server.analysisSessions;
+    const other = await cache.getForDocumentAsync(unrelated);
+    cache.resetMetrics();
+    server.fakeDocuments.change(TextDocument.update(api, [{ text: original }], 2));
+    assert.deepEqual(await diagnostics(), []);
+    assert.equal(cache.getMetrics().externalResolverRuns, 0);
+    server.fakeDocuments.change(TextDocument.update(api, [{ text: original.replace("name", "email") }], 3));
+    assert.deepEqual(await diagnostics(), ["Property 'name' does not exist on type 'Account'"]);
+    assert.equal(cache.getMetrics().externalResolverRuns, 1);
+    assert.equal(await cache.getForDocumentAsync(unrelated), other);
+    server.fakeDocuments.close(api);
+    assert.deepEqual(await diagnostics(), []);
+    assert.equal(cache.getMetrics().externalResolverRuns, 2);
   });
 
   it("drops member completions after dependency changes and document reopen", async () => {
@@ -981,6 +1036,7 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 1,
       baseSessionBuilds: 1,
       resolvedSessionBuilds: 0
     });
@@ -1063,6 +1119,7 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 0,
       baseSessionBuilds: 0,
       resolvedSessionBuilds: 0
     });
@@ -1233,6 +1290,7 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 1,
       baseSessionBuilds: 1,
       resolvedSessionBuilds: 0
     });
@@ -1267,6 +1325,7 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 1,
       baseSessionBuilds: 1,
       resolvedSessionBuilds: 0
     });
@@ -1303,6 +1362,7 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 0,
       baseSessionBuilds: 0,
       resolvedSessionBuilds: 0
     });
@@ -1340,6 +1400,7 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 0,
       baseSessionBuilds: 0,
       resolvedSessionBuilds: 0
     });
@@ -1619,10 +1680,13 @@ describe("LSP server core", () => {
       externalCacheMisses: 0,
       pendingExternalReuses: 0,
       externalResolverRuns: 0,
+      sourceParses: 0,
       baseSessionBuilds: 0,
       resolvedSessionBuilds: 0
     };
     const analysisSessions = {
+      invalidateImporters: () => [],
+      pendingImports: () => undefined,
       getForDocument: () => badSession,
       getForDocumentAsync: async () => goodSession,
       getMetrics: () => emptyMetrics,
@@ -1761,6 +1825,7 @@ describe("LSP server core", () => {
         externalCacheMisses: 0,
         pendingExternalReuses: 0,
         externalResolverRuns: 0,
+        sourceParses: 0,
         baseSessionBuilds: 0,
         resolvedSessionBuilds: 0
       }),

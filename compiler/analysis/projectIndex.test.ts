@@ -119,6 +119,21 @@ describe("ProjectIndex", () => {
     expect(index.getMetrics().openSessionBuilds).toBeLessThanOrEqual(1);
   });
 
+  it("serves the latest open syntax while its imports are still being indexed", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-project-index-pending-"));
+    const file = join(root, "editing.vx");
+    const index = getProjectIndex([root]);
+    await index.upsertOpenDocument(file, "class OldName");
+    const previous = await index.getSessionForFilePath(file);
+    const pending = index.upsertOpenDocument(file, 'import { x } from "./dep"\nclass NewName');
+    const current = await index.getSessionForFilePath(file);
+    expect(current).not.toBe(previous);
+    expect(await index.findTopLevelDeclaration(file, "NewName")).toBeTruthy();
+    await pending;
+    expect(await index.getSessionForFilePath(file)).toBe(current);
+    expect(index.getMetrics().analysisBuilds).toBe(0);
+  });
+
   it("keeps the original index when a pending edit is immediately undone", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-project-index-undo-"));
     const file = join(root, "fast-undo.vx");

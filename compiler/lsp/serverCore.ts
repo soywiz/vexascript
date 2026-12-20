@@ -307,7 +307,15 @@ export function startLspServer(options: LspServerOptions): void {
       `resolvedBuilds=${after.resolvedSessionBuilds - before.resolvedSessionBuilds}`
     ].join(" "));
     logSlowTimingWarning(`${operationName}::analysisSession self`, selfDurationMs);
-    return promise;
+    const pending = analysisSessions.pendingImports(document);
+    if (!pending) return promise;
+    // The consumer can still be on the same version when an unsaved
+    // dependency changes. Retry only while the same document is open.
+    return promise.then(session =>
+      pending.invalidated && documents.get(document.uri) === document && document.getText() === pending.source
+        ? getAnalysisSessionForRequest(operationName, document)
+        : session
+    );
   }
 
   analysisSessions.setProfileObserver((event) => {
@@ -358,6 +366,14 @@ export function startLspServer(options: LspServerOptions): void {
       if (key.startsWith(`${uri}|`)) {
         semanticTokensCache.delete(key);
       }
+    }
+  }
+
+  function invalidateImporters(uri: string): void {
+    const path = uriToFilePath(uri);
+    if (!path) return;
+    for (const importer of analysisSessions.invalidateImporters(path, uri)) {
+      invalidateDocumentCaches(importer);
     }
   }
 
@@ -668,6 +684,7 @@ export function startLspServer(options: LspServerOptions): void {
   documents.onDidOpen((event) => {
     logTimedOperationSync("textDocument/didOpen", () => {
       memberCompletions.invalidate();
+      invalidateImporters(event.document.uri);
       documentSources.set(event.document.uri, event.document.getText());
       diagnosticIdleUntil.delete(event.document.uri);
       invalidateDocumentCaches(event.document.uri);
@@ -682,6 +699,7 @@ export function startLspServer(options: LspServerOptions): void {
       if (documentSources.get(event.document.uri) === source) {
         diagnosticIdleUntil.delete(event.document.uri);
       } else {
+        invalidateImporters(event.document.uri);
         diagnosticIdleUntil.set(event.document.uri, nowMs() + DOCUMENT_DIAGNOSTIC_IDLE_MS);
       }
       documentSources.set(event.document.uri, source);
@@ -693,6 +711,7 @@ export function startLspServer(options: LspServerOptions): void {
   documents.onDidClose((event) => {
     logTimedOperationSync("textDocument/didClose", () => {
       memberCompletions.invalidate();
+      invalidateImporters(event.document.uri);
       documentSources.delete(event.document.uri);
       diagnosticIdleUntil.delete(event.document.uri);
       invalidateDocumentCaches(event.document.uri);

@@ -33,7 +33,9 @@ type server struct {
 
 type openDocument struct {
 	*editor.Document
-	version int
+	version      int
+	dependencies map[string]bool
+	dirty        bool
 }
 
 type textDocument struct {
@@ -44,7 +46,7 @@ type textDocument struct {
 
 func (s *server) workspace() editor.Workspace {
 	return editor.Workspace{Roots: s.roots, OpenDocument: func(uri string) *editor.Document {
-		return s.docs[uri].Document
+		return s.currentDocument(uri).Document
 	}}
 }
 
@@ -126,11 +128,11 @@ func (s *server) notify(request jsonrpc.Request) error {
 	uri := params.TextDocument.URI
 	switch request.Method {
 	case "textDocument/didOpen":
-		doc := editor.OpenWithImports(uri, params.TextDocument.Text, s.openProgram)
+		doc := s.analyzeDocument(uri, params.TextDocument.Text, params.TextDocument.Version)
 		if _, alreadyOpen := s.docs[uri]; !alreadyOpen {
 			s.documentURIs = append(s.documentURIs, uri)
 		}
-		return s.updateOpenDocument(uri, openDocument{doc, params.TextDocument.Version})
+		return s.updateOpenDocument(uri, doc)
 	case "textDocument/didChange":
 		if doc, found := s.docs[uri]; found {
 			source := doc.Source
@@ -141,12 +143,15 @@ func (s *server) notify(request jsonrpc.Request) error {
 					source = editor.Apply(source, editor.Edit{Range: *change.Range, NewText: change.Text})
 				}
 			}
-			updated := editor.OpenWithImports(uri, source, s.openProgram)
-			return s.updateOpenDocument(uri, openDocument{updated, params.TextDocument.Version})
+			if source != doc.Source {
+				doc = s.analyzeDocument(uri, source, params.TextDocument.Version)
+			}
+			doc.version = params.TextDocument.Version
+			return s.updateOpenDocument(uri, doc)
 		}
 	case "textDocument/didClose":
 		delete(s.docs, uri)
-		clear(s.artifacts)
+		s.invalidateImporters(uri)
 		s.documentURIs = slices.DeleteFunc(s.documentURIs, func(openURI string) bool { return openURI == uri })
 		return s.sendClientRequest("workspace/diagnostic/refresh", nil)
 	}
@@ -161,9 +166,45 @@ func (s *server) openProgram(path string) (*syntax.Program, bool) {
 	return document.Program, true
 }
 
+func (s *server) analyzeDocument(uri, source string, version int) openDocument {
+	doc := openDocument{version: version, dependencies: make(map[string]bool)}
+	doc.Document = editor.OpenWithImports(uri, source, func(path string) (*syntax.Program, bool) {
+		// Track disk reads as well so opening an edited dependency supersedes them.
+		doc.dependencies[editor.URI(path)] = true
+		return s.openProgram(path)
+	})
+	return doc
+}
+
+// Leave the parsed document available to openProgram. Only rebuild a consumer
+// when queried, even if its dependencies changed several times in one burst.
+func (s *server) invalidateImporters(uri string) {
+	delete(s.artifacts, uri)
+	for importer, doc := range s.docs {
+		if importer != uri && doc.dependencies[uri] {
+			doc.dirty = true
+			s.docs[importer] = doc
+			delete(s.artifacts, importer)
+		}
+	}
+}
+
+func (s *server) currentDocument(uri string) openDocument {
+	doc := s.docs[uri]
+	if doc.dirty {
+		doc = s.analyzeDocument(uri, doc.Source, doc.version)
+		s.docs[uri] = doc
+	}
+	return doc
+}
+
 func (s *server) updateOpenDocument(uri string, doc openDocument) error {
+	if previous, found := s.docs[uri]; !found || previous.Source != doc.Source {
+		s.invalidateImporters(uri)
+	} else {
+		delete(s.artifacts, uri)
+	}
 	s.docs[uri] = doc
-	clear(s.artifacts)
 	if err := s.sendClientRequest("workspace/diagnostic/refresh", nil); err != nil {
 		return err
 	}
@@ -277,7 +318,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		if err := json.Unmarshal(request.Params, &params); err != nil {
 			return request.Fail(-32602, err.Error())
 		}
-		return request.Reply(s.docs[params.TextDocument.URI].AutoAwaitDecorations(params.Range))
+		return request.Reply(s.currentDocument(params.TextDocument.URI).AutoAwaitDecorations(params.Range))
 	}
 	var params struct {
 		TextDocument textDocument
@@ -307,9 +348,9 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	}
 	switch request.Method {
 	case "callHierarchy/incomingCalls":
-		return request.Reply(s.docs[params.Item.URI].IncomingCalls(params.Item))
+		return request.Reply(s.currentDocument(params.Item.URI).IncomingCalls(params.Item))
 	case "callHierarchy/outgoingCalls":
-		return request.Reply(s.docs[params.Item.URI].OutgoingCalls(params.Item))
+		return request.Reply(s.currentDocument(params.Item.URI).OutgoingCalls(params.Item))
 	case "vexa/onTypeFormatting", "textDocument/onTypeFormatting":
 		if request.Method == "vexa/onTypeFormatting" && params.Text != nil {
 			return request.Reply(editor.OnTypeFormatting(*params.Text, params.Position, params.Ch))
@@ -322,7 +363,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	if !strings.HasPrefix(request.Method, "textDocument/") {
 		return request.Fail(-32601, "Method not found")
 	}
-	open := s.docs[params.TextDocument.URI]
+	open := s.currentDocument(params.TextDocument.URI)
 	if open.Document != nil {
 		switch request.Method {
 		case "textDocument/diagnostic", "textDocument/hover", "textDocument/completion", "textDocument/signatureHelp",

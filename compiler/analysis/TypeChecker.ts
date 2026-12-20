@@ -8748,7 +8748,7 @@ export class TypeChecker {
         const dependencies = new Map(substitutions);
         dependencies.delete(name);
         const resolved = this.substituteTypeParameters(type, dependencies);
-        if (typeToString(resolved) === typeToString(type)) {
+        if (resolved === type || typeToString(resolved) === typeToString(type)) {
           continue;
         }
         substitutions.set(name, resolved);
@@ -10122,6 +10122,7 @@ export class TypeChecker {
       return [];
     }
 
+    const interfaceSubstitutions = this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
     const overloads: FunctionType[] = [];
 
     for (const interfaceMember of interfaceStatement.members) {
@@ -10130,9 +10131,11 @@ export class TypeChecker {
       }
       const methodMember = interfaceMember as InterfaceMethodMember;
       const ownerTypeParameters = this.interfaceMemberOwnerTypeParameters.get(methodMember)
-        ?? interfaceStatement.typeParameters
-        ?? [];
-      const substitutions = this.typeParameterSubstitutions(ownerTypeParameters, type);
+        ?? interfaceStatement.typeParameters;
+      // Merged declarations can bind their own type parameters.
+      const substitutions = ownerTypeParameters === interfaceStatement.typeParameters
+        ? interfaceSubstitutions
+        : this.typeParameterSubstitutions(ownerTypeParameters, type);
 
       const methodTypeParameterNames = typeParameterNameList(methodMember.typeParameters ?? []);
       const availableTypeParameterNames: string[] = [...substitutions.keys(), ...methodTypeParameterNames];
@@ -10145,7 +10148,7 @@ export class TypeChecker {
             this.typeFromAnnotationLooseWithTypeParameters(
               parameter.typeAnnotation,
               availableTypeParameterNames,
-              typeToString(type)
+              cacheKey
             ) ?? UNKNOWN_TYPE,
             undefined,
             parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
@@ -10157,11 +10160,11 @@ export class TypeChecker {
           this.typeFromAnnotationLooseWithTypeParameters(
             methodMember.returnType,
             availableTypeParameterNames,
-            typeToString(type)
+            cacheKey
           ) ?? builtinType("void"),
           methodTypeParameterNames,
-          this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, typeToString(type)),
-          this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, typeToString(type)),
+          this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, cacheKey),
+          this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, cacheKey),
           undefined,
           constTypeParameterNameSet(methodMember.typeParameters ?? [])
         );
@@ -10190,11 +10193,10 @@ export class TypeChecker {
       overloads.push(resolvedOverload);
     }
 
-    const substitutions = this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
     for (const parentType of interfaceStatement.extendsTypes ?? []) {
       const resolvedParentType = this.substituteTypeParameters(
         this.typeFromTypeNameLoose(parentType.name),
-        substitutions
+        interfaceSubstitutions
       );
       if (!(resolvedParentType instanceof NamedType)) {
         continue;
@@ -18076,6 +18078,9 @@ export class TypeChecker {
     }
 
     for (const parentType of interfaceStatement.extendsTypes ?? []) {
+      // Parent declarations only fill missing members. A direct match wins
+      // over inherited index signatures and later parents.
+      if (memberNameFilter !== undefined && members.has(memberNameFilter)) break;
       const resolvedParentType = qualifyMemberType(
         this.ambientImportedClassType(parentType.name, parentType)
         ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)

@@ -329,6 +329,10 @@
     {"source": "diagnostic-projects/dependencies/ambient-builtin/packages/@types/node/package.json","destination": "ambient-builtin/node_modules/@types/node/package.json"},
     {"source": "diagnostic-projects/dependencies/ambient-builtin/tsconfig.json","destination": "ambient-builtin/tsconfig.json"}
   ]},
+  {"name": "lsp-unsaved-import", "args": ["lsp", "--stdio"], "input": "lsp-unsaved-import.input", "protocol": "lsp", "setup": [
+    {"source": "unsaved-import/api.vx", "destination": "api.vx"},
+    {"source": "unsaved-import/barrel.vx", "destination": "barrel.vx"}
+  ]},
   {"name": "lsp-cross-file-diagnostic-corpus", "args": ["lsp", "--stdio"], "input": "lsp-cross-file-diagnostic-corpus.input", "protocol": "lsp", "setup": [
     {"source": "diagnostic-projects/extension-property/html.vx","destination": "extension-property/html.vx"},
     {"source": "diagnostic-projects/extension-property/utils.vx","destination": "extension-property/utils.vx"},

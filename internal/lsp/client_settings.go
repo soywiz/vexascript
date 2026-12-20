@@ -2,8 +2,6 @@ package lsp
 
 import (
 	"encoding/json"
-
-	"github.com/soywiz/vexascript/internal/editor"
 )
 
 func (s *server) sendClientRequest(method string, params any) error {
@@ -76,8 +74,7 @@ func (s *server) refreshDocuments() error {
 	clear(s.artifacts)
 	for _, uri := range s.documentURIs {
 		doc := s.docs[uri]
-		updated := editor.OpenWithImports(uri, doc.Source, s.openProgram)
-		s.docs[uri] = openDocument{updated, doc.version}
+		s.docs[uri] = s.analyzeDocument(uri, doc.Source, doc.version)
 	}
 	return s.sendClientRequest("workspace/diagnostic/refresh", nil)
 }

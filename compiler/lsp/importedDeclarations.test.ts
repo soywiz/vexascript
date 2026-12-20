@@ -60,6 +60,35 @@ describe("collectAllImportedDeclarations — ambient module type resolution", ()
     expect(reads).toBe(0);
   });
 
+  it("follows named re-exports selectively, including mixed direct imports and cycles", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-forward-"));
+    const api = join(root, "api.vx");
+    const dir = join(root, "lib");
+    await mkdir(dir);
+    await writeFile(api, "export interface Account { name: string }");
+    await writeFile(join(dir, "index.vx"), [
+      'export { Account as Profile } from "../api.vx"',
+      'export { Unused } from "../unused.vx"',
+      'export { Circular } from "./cycle.vx"',
+      'export interface Direct { id: number }'
+    ].join("\n"));
+    await writeFile(join(root, "unused.vx"), "export interface Unused {}");
+    await writeFile(join(dir, "cycle.vx"), 'export { Circular } from "./index.vx"');
+    const ast = parseSource([
+      'import { Account } from "./api.vx"',
+      'import { Profile as User, Direct, Circular } from "./lib/index.vx"'
+    ].join("\n")).ast!;
+    const dependencies = new Set<string>();
+    const result = await collectAllImportedDeclarations(ast, {
+      uri: pathToFileURL(join(root, "main.vx")).href,
+      progress: { dependencies }
+    });
+    expect(result.importedSymbols.get("User")?.declarationOrigin?.filePath).toBe(api);
+    expect(result.importedSymbols.get("Direct")?.declarationOrigin?.filePath).toBe(join(dir, "index.vx"));
+    expect([...result.invalidImportedBindings]).toEqual(["Circular"]);
+    expect(dependencies.has(join(root, "unused.vx"))).toBe(false);
+  });
+
   it("reuses resolved analyses for shared local dependencies", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-analysis-cache-"));
     const sharedFile = join(root, "shared.vx");
