@@ -97,6 +97,42 @@ edit and waits for diagnostics to clear. It never saves the edits.
 The JSON report records milliseconds as observed by the extension host.
 `ready` includes opening the file and waiting for the first correct suggestion.
 The first file also includes extension activation. `repeated` measures warm
-requests and `typed` includes applying an edit. `local` and `typo` record time
+requests and `typed` includes applying a member prefix edit. `afterEdit` measures
+completion after appending an unrelated comment to the file, so a cached
+list for that member cannot answer it. `local` and `typo` record time
 to show and clear diagnostics. Compare runs with the same sample order,
 workspace root, extension settings and machine load.
+
+### Compare with VS Code's built-in TypeScript extension
+
+Build the extension as above. From the repository root, prepare two temporary
+workspaces and run one extension host per language. The script links the same
+installed packages into both workspaces. It writes identical sources and
+compiler options for Hono, Drizzle, Kysely, Effect and Zod. The Zod copies
+use `function`, `const` and extensionless imports. The original files stay
+untouched. Each test checks the language ID, active provider, expected
+suggestion and diagnostic transitions.
+
+```sh
+for project in hono drizzle kysely effect zod; do
+  pnpm --dir "samples/$project" install --frozen-lockfile --ignore-scripts
+done
+pair=$(node plugins/vscode/scripts/sampleComparison.cjs)
+for ext in ts vx; do
+  profile="$pair/profile-$ext"
+  mkdir -p "$profile/User"
+  echo '{"editor.wordBasedSuggestions":"off","editor.quickSuggestions":false,"files.autoSave":"off"}' > "$profile/User/settings.json"
+  VEXA_COMPARE="$ext" VEXA_EDITOR_REPORT="$pair/$ext.json" code --new-window --wait \
+    --user-data-dir="$profile" --extensions-dir="$profile/extensions" \
+    --disable-extensions --skip-welcome --skip-release-notes \
+    --extensionDevelopmentPath="$PWD/plugins/vscode" \
+    --extensionTestsPath="$PWD/plugins/vscode/scripts/samplePerformance.cjs" "$pair/$ext"
+done
+echo "$pair"
+```
+
+The `ts.json` and `vx.json` files in the printed directory contain raw timings.
+The built-in TypeScript provider remains available with `--disable-extensions`.
+Check its TypeScript output log for the selected server version. For comparisons,
+repeat with fresh profiles, alternate the order and compare medians for the
+same operation on the same file.

@@ -405,6 +405,9 @@ export class ProjectIndex {
   async upsertOpenDocument(filePath: string, source: string): Promise<void> {
     const normalized = resolve(filePath);
     if (this.openOverrides.get(normalized)?.source === source) {
+      // Undo can restore the indexed version while a later edit is still
+      // resolving imports. Do not let that edit replace the restored index.
+      this.pendingOpenOverrides.delete(normalized);
       return;
     }
     const existingPending = this.pendingOpenOverrides.get(normalized);

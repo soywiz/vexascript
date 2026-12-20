@@ -227,12 +227,12 @@ interface StartedServer {
 
 function startServer(
   withWorkspace: boolean,
-  waitForDocumentDiagnosticIdle: () => Promise<void> = async () => undefined
+  waitForDocumentDiagnosticIdle: () => Promise<void> = async () => undefined,
+  analysisSessions = new AnalysisSessionCache()
 ): StartedServer {
   const fakeConnection = createFakeConnection();
   const fakeDocuments = createFakeDocuments();
   const environmentEvents: string[] = [];
-  const analysisSessions = new AnalysisSessionCache();
   const environment: LspServerEnvironment = {
     getSourceRoots: () => [],
     getSessionForFilePath: () => null,
@@ -527,6 +527,101 @@ describe("LSP server core", () => {
     assert.equal(hover?.contents.value.includes("add"), true);
   });
 
+  it("filters a member list across prefix edits without rechecking the file", async () => {
+    const server = startServer(true);
+    const uri = "file:///workspace/member.vx";
+    const textDocument = { uri };
+    let version = 0;
+    async function complete(expression: string, type = "name: string") {
+      const { source, line, character } = sourceWithCursor(
+        `class Account { ${type} = "Ada"; age: number = 1 }\nconst user = new Account()\n${expression}\n`
+      );
+      const doc = TextDocument.create(uri, "vexa", ++version, source);
+      if (version === 1) server.fakeDocuments.open(doc);
+      else server.fakeDocuments.change(doc);
+      return await server.fakeConnection.handlers.get("completion")!({
+        textDocument, position: { line, character }
+      }) as Array<{ label: string; detail?: string }>;
+    }
+    const builds = () => server.analysisSessions.getMetrics().asynchronousRequests;
+    const all = await complete("user.^^^name");
+    assert.ok(all.some(item => item.label === "age"));
+    const names = all.filter(item => item.label === "name");
+    assert.equal(names.length, 1);
+    assert.deepEqual(await complete("user.^^^name"), all);
+    assert.deepEqual(await complete("user.n^^^"), names);
+    assert.deepEqual(await complete("user.Na^^^"), names);
+    assert.deepEqual(await complete("user.n^^^ame"), names);
+    assert.equal(builds(), 1);
+    const report = await server.fakeConnection.handlers.get("diagnostics")!({ textDocument }) as { resultId: string };
+    assert.equal(report.resultId, "5");
+    assert.ok(builds() > 1);
+
+    const next = await complete("user.^^^title", "title: string");
+    assert.ok(next.some(item => item.label === "title"));
+    assert.ok(!next.some(item => item.label === "name"));
+    const before = builds();
+    await complete("user.t^^^ + 1", "title: string");
+    assert.equal(builds(), before + 1);
+  });
+
+  it("skips a superseded completion when the document was updated in place", async () => {
+    const server = startServer(true);
+    const { source, line, character } = sourceWithCursor("const point = { x: 1 }\npoint.^^^");
+    const doc = openedDocument(server, source);
+    const pending = server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    });
+    server.fakeDocuments.change(TextDocument.update(doc, [{ text: source + "x" }], 2));
+    assert.deepEqual(await pending, []);
+    assert.equal(server.analysisSessions.getMetrics().asynchronousRequests, 0);
+  });
+
+  it("retries member analysis after the resolver returned only a local fallback", async () => {
+    let calls = 0;
+    const cache = new AnalysisSessionCache(async () => {
+      if (++calls === 1) throw new Error("unavailable");
+      return { externalDeclarations: [] };
+    });
+    const server = startServer(false, undefined, cache);
+    const { source, line, character } = sourceWithCursor('const user = { name: "Ada" }\nuser.^^^name');
+    const doc = openedDocument(server, source);
+    const complete = () => server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    });
+    await complete();
+    await complete();
+    assert.equal(calls, 2);
+  });
+
+  it("drops member completions after dependency changes and document reopen", async () => {
+    const server = startServer(true);
+    const { source, line, character } = sourceWithCursor('const user = { name: "Ada" }\nuser.^^^name');
+    const doc = openedDocument(server, source);
+    const complete = () => server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    });
+    const requests = () => server.analysisSessions.getMetrics().asynchronousRequests;
+    await complete();
+    await complete();
+    assert.equal(requests(), 1);
+    const dependency = openedDocument(server, "let x = 1", "file:///workspace/other.vx");
+    await complete();
+    assert.equal(requests(), 2);
+    server.fakeDocuments.change(TextDocument.create(dependency.uri, "vexa", 2, "let x = 2"));
+    await complete();
+    assert.equal(requests(), 3);
+    server.fakeConnection.handlers.get("didChangeWatchedFiles")!({
+      changes: [{ uri: dependency.uri, type: 2 }]
+    });
+    await complete();
+    assert.equal(requests(), 4);
+    server.fakeDocuments.close(doc);
+    openedDocument(server, source);
+    await complete();
+    assert.equal(requests(), 5);
+  });
+
   it("serves contextual JSX and object completions for space and comma triggers", async () => {
     const server = startServer(false);
     const declarations = [
@@ -741,6 +836,27 @@ describe("LSP server core", () => {
 
     assert.equal(report.kind, "full");
     assert.equal(report.items.length > 0, true);
+  });
+
+  it("coalesces in-place TextDocument updates while waiting for diagnostics", async () => {
+    const waiters: Array<() => void> = [];
+    const server = startServer(false, () => new Promise<void>((resolve) => waiters.push(resolve)));
+    const document = openedDocument(server, "let value = 1");
+    const change = (version: number) => {
+      server.fakeDocuments.change(TextDocument.update(document, [{ text: `let value = ${version}` }], version));
+    };
+    change(2);
+    const result = server.fakeConnection.handlers.get("diagnostics")!({
+      textDocument: { uri: document.uri }
+    }) as Promise<{ resultId: string }>;
+    change(3);
+    waiters.shift()!();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(waiters.length, 1);
+    assert.equal(server.analysisSessions.getMetrics().asynchronousRequests, 0);
+    waiters.shift()!();
+    assert.equal((await result).resultId, "3");
   });
 
   it("coalesces intermediate document versions into one diagnostic analysis", async () => {

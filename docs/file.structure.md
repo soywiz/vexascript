@@ -260,6 +260,7 @@ This section is the fast onboarding map for agents and contributors.
   - Shared, package-independent declaration-graph primitives for .d.ts files (source/program parsing with per-file caches, relative-specifier resolution, and the `/// <reference path>` extractor), reused by both the node_modules typings loader and the ambient types loader so the two do not diverge; see the generalize-dts-declaration-loading task doc for the planned full general loader: `compiler/lsp/dtsModuleGraph.ts`
   - Project-level analysis adapter: `compiler/lsp/projectAnalysis.ts`
   - Session cache: `compiler/lsp/analysisSession.ts`
+  - The shared server keeps the last list of members in `compiler/lsp/memberCompletionCache.ts` for repeated requests and isolated prefix changes. Diagnostic analysis still uses the current document.
   - Completion orchestrator that runs the completion strategies in priority order (annotations, member access, named call arguments, ranked in-scope symbols, auto-imports, keyword fallback): `compiler/lsp/completion.ts`
   - Desktop and playground completion requests use `completionSessionOptions` in the same module to share imported declarations, locations and recovery behavior.
   - Shared synthetic invocation context for base-constructor arguments in `extends Base(...)`, reused by signature help, completion, hover, and definition: `compiler/lsp/baseConstructorInvocation.ts`
@@ -308,6 +309,7 @@ This section is the fast onboarding map for agents and contributors.
   - Generated website build artifacts are created during `website/scripts/build.ts` and `website/scripts/buildEmbed.ts`; keep this map focused on checked-in source files so architecture consistency tests pass in a clean checkout.
   - Website package scripts and type-checking configuration: `website/package.json`, `website/tsconfig.json`
 - VS Code extension and syntax highlighting (project root: `plugins/vscode/`):
+  - Extension host benchmarks in `plugins/vscode/scripts/samplePerformance.cjs` exercise the repository samples or the matching TypeScript and VexaScript workspaces prepared by `plugins/vscode/scripts/sampleComparison.cjs`.
   - Extension entrypoint (LSP client that launches `compiler/lsp/server.ts` over stdio): `plugins/vscode/extension.js`
   - Window-focus dependency refresh bridge that asks the LSP server to invalidate module-resolution caches after external installs: `plugins/vscode/dependencyRefresh.js`
   - TextMate grammar generated from the compiler's shared syntax source and checked in for packaging: `plugins/vscode/syntaxes/vexa.tmLanguage.json`

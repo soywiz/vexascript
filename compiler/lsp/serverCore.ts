@@ -34,6 +34,7 @@ import {
 import { parseSource } from "compiler/pipeline/parse";
 import { AnalysisSessionCache, createAnalysisSession, editorParserOptions } from "./analysisSession";
 import type { AnalysisSession } from "./analysisSession";
+import { MemberCompletionCache } from "./memberCompletionCache";
 import { collectCodeActions } from "./codeActionsAggregate";
 import { resolveDeferredCodeAction } from "./codeActions";
 import { createFullDocumentFormatEdit, createRangeFormatEdit } from "./formatting";
@@ -134,15 +135,15 @@ export interface LspServerOptions {
   documents: TextDocuments<TextDocument>;
   analysisSessions: AnalysisSessionCache;
   environment: LspServerEnvironment;
-  waitForDocumentDiagnosticIdle?: () => Promise<void>;
+  waitForDocumentDiagnosticIdle?: (remainingMs: number) => Promise<void>;
 }
 
 const SLOW_LSP_OPERATION_MS = 250;
 const SUPER_SLOW_LSP_OPERATION_MS = 750;
-const DOCUMENT_DIAGNOSTIC_IDLE_MS = 500;
+const DOCUMENT_DIAGNOSTIC_IDLE_MS = 225;
 
-function waitForDefaultDocumentDiagnosticIdle(): Promise<void> {
-  return new Promise((resolve) => globalThis.setTimeout(resolve, DOCUMENT_DIAGNOSTIC_IDLE_MS));
+function waitForDefaultDocumentDiagnosticIdle(remainingMs: number): Promise<void> {
+  return new Promise((resolve) => globalThis.setTimeout(resolve, remainingMs));
 }
 
 export function slowLspTimingWarning(operationName: string, durationMs: number): string | null {
@@ -173,8 +174,9 @@ export function startLspServer(options: LspServerOptions): void {
   const workspaceMemberDiagnosticsCache = new Map<string, { version: number; promise: Promise<Diagnostic[]> }>();
   const semanticTokensCache = new Map<string, { version: number; promise: Promise<SemanticTokens> }>();
   const codeActionCache = new Map<string, { version: number; promise: Promise<CodeAction[]> }>();
+  const memberCompletions = new MemberCompletionCache();
   const documentSources = new Map<string, string>();
-  const documentsNeedingDiagnosticIdle = new Set<string>();
+  const diagnosticIdleUntil = new Map<string, number>();
   let workspaceSymbolExportsPromise: ReturnType<typeof buildSymbolExports> | null = null;
 
   function nowMs(): number {
@@ -245,30 +247,35 @@ export function startLspServer(options: LspServerOptions): void {
   }
 
   async function currentDocumentAfterPendingChanges(document: TextDocument): Promise<TextDocument | null> {
+    const version = document.version;
     await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 0));
     const current = documents.get(document.uri);
-    return current?.version === document.version ? current : null;
+    return current === document && document.version === version ? document : null;
   }
 
   async function currentDocumentAfterDiagnosticIdle(document: TextDocument): Promise<TextDocument | null> {
-    let observed = document;
+    // The language server updates TextDocument in place. Snapshot the values
+    // before waiting, and count quiet time from the edit, including client delay.
+    const requestedVersion = document.version;
+    let observedSource = document.getText();
     let coalescedVersions = 0;
     while (true) {
-      await waitForDocumentDiagnosticIdle();
+      const remaining = (diagnosticIdleUntil.get(document.uri) ?? 0) - nowMs();
+      if (remaining > 0) await waitForDocumentDiagnosticIdle(remaining);
       const current = documents.get(document.uri);
       if (!current) {
         return null;
       }
-      if (current.version === observed.version || current.getText() === observed.getText()) {
+      if (current.getText() === observedSource) {
         if (coalescedVersions > 0) {
           logTimingMessage(
-            `textDocument/diagnostic work requestedVersion=${document.version} `
+            `textDocument/diagnostic work requestedVersion=${requestedVersion} `
             + `analyzedVersion=${current.version} coalescedVersions=${coalescedVersions}`
           );
         }
         return current;
       }
-      observed = current;
+      observedSource = current.getText();
       coalescedVersions += 1;
     }
   }
@@ -339,6 +346,7 @@ export function startLspServer(options: LspServerOptions): void {
   }
 
   function invalidateAllCaches(): void {
+    memberCompletions.invalidate();
     documentDiagnosticCache.clear();
     workspaceDiagnosticCache.clear();
     crossFileTypeDiagnosticsCache.clear();
@@ -641,8 +649,9 @@ export function startLspServer(options: LspServerOptions): void {
 
   documents.onDidOpen((event) => {
     logTimedOperationSync("textDocument/didOpen", () => {
+      memberCompletions.invalidate();
       documentSources.set(event.document.uri, event.document.getText());
-      documentsNeedingDiagnosticIdle.delete(event.document.uri);
+      diagnosticIdleUntil.delete(event.document.uri);
       invalidateDocumentCaches(event.document.uri);
       environment.onDocumentOpenedOrChanged?.(event.document);
       refreshDiagnostics();
@@ -650,11 +659,12 @@ export function startLspServer(options: LspServerOptions): void {
   });
   documents.onDidChangeContent((event) => {
     logTimedOperationSync("textDocument/didChange", () => {
+      memberCompletions.invalidate(event.document.uri);
       const source = event.document.getText();
       if (documentSources.get(event.document.uri) === source) {
-        documentsNeedingDiagnosticIdle.delete(event.document.uri);
+        diagnosticIdleUntil.delete(event.document.uri);
       } else {
-        documentsNeedingDiagnosticIdle.add(event.document.uri);
+        diagnosticIdleUntil.set(event.document.uri, nowMs() + DOCUMENT_DIAGNOSTIC_IDLE_MS);
       }
       documentSources.set(event.document.uri, source);
       invalidateDocumentCaches(event.document.uri);
@@ -664,8 +674,9 @@ export function startLspServer(options: LspServerOptions): void {
   });
   documents.onDidClose((event) => {
     logTimedOperationSync("textDocument/didClose", () => {
+      memberCompletions.invalidate();
       documentSources.delete(event.document.uri);
-      documentsNeedingDiagnosticIdle.delete(event.document.uri);
+      diagnosticIdleUntil.delete(event.document.uri);
       invalidateDocumentCaches(event.document.uri);
       analysisSessions.delete(event.document.uri);
       environment.onDocumentClosed?.(event.document);
@@ -692,10 +703,17 @@ export function startLspServer(options: LspServerOptions): void {
       logStaleDocumentRequest("textDocument/completion", doc);
       return [];
     }
+    const offset = currentDoc.offsetAt(params.position);
+    const cached = memberCompletions.lookup(currentDoc.uri, text, offset);
+    if (cached) return cached;
+    const onMemberItems = memberCompletions.capture(currentDoc.uri, text, offset);
     const session = await getAnalysisSessionForRequest("textDocument/completion", currentDoc);
     const triggerOptions = triggerCharacter ? { triggerCharacter } : {};
     const completionOptions = {
       text,
+      // A transient resolution failure returns a local fallback without
+      // publishing a session. The next completion must retry that analysis.
+      ...(analysisSessions.peekForDocument(currentDoc) === session ? { onMemberItems } : {}),
       ...triggerOptions,
       ...featureContext(currentDoc.uri),
       getExportedSymbols: () => getExportedSymbolsForSession(session),
@@ -980,7 +998,7 @@ export function startLspServer(options: LspServerOptions): void {
     const cached = documentDiagnosticCache.get(doc.uri);
     const currentDoc = cached?.version === doc.version
       ? doc
-      : documentsNeedingDiagnosticIdle.has(doc.uri)
+      : diagnosticIdleUntil.has(doc.uri)
         ? await currentDocumentAfterDiagnosticIdle(doc)
         : doc;
     if (!currentDoc) {
@@ -989,7 +1007,7 @@ export function startLspServer(options: LspServerOptions): void {
         items: [] as Diagnostic[]
       };
     }
-    documentsNeedingDiagnosticIdle.delete(currentDoc.uri);
+    diagnosticIdleUntil.delete(currentDoc.uri);
     const { items, resultId } = await getDocumentDiagnosticArtifacts(currentDoc);
     return {
       kind: DocumentDiagnosticReportKind.Full,

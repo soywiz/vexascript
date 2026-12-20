@@ -649,25 +649,7 @@ export async function buildExtensionAutoImportSuggestions(params: {
   memberKind?: "property" | "method";
   excludeSymbols?: Set<string>;
 }): Promise<AutoImportSuggestion[]> {
-  const { receiverType, memberKind } = params;
-  return (await buildAutoImportSuggestions({
-    ...params,
-    allowEmptyPrefix: true
-  })).filter(({ symbol }) => {
-    if (!symbol.receiverType) {
-      return false;
-    }
-    const receiverMatches =
-      symbol.receiverType === receiverType ||
-      (receiverType === "int" && symbol.receiverType === "number");
-    if (!receiverMatches) {
-      return false;
-    }
-    if (memberKind && symbol.memberKind !== memberKind) {
-      return false;
-    }
-    return true;
-  });
+  return buildAutoImportSuggestions({ ...params, allowEmptyPrefix: true });
 }
 
 export async function buildAutoImportSuggestions(params: {
@@ -679,8 +661,10 @@ export async function buildAutoImportSuggestions(params: {
   prefix?: string;
   allowEmptyPrefix?: boolean;
   excludeSymbols?: Set<string>;
+  receiverType?: string;
+  memberKind?: "property" | "method";
 }): Promise<AutoImportSuggestion[]> {
-  const { uri, ast, sourceRoots, prefix, allowEmptyPrefix, excludeSymbols } = params;
+  const { uri, ast, sourceRoots, prefix, allowEmptyPrefix, excludeSymbols, receiverType, memberKind } = params;
   if (!ast) {
     return [];
   }
@@ -695,8 +679,13 @@ export async function buildAutoImportSuggestions(params: {
     ...(params.importMappings ? { importMappings: params.importMappings } : {}),
     ...(params.getExportedSymbols ? { getExportedSymbols: params.getExportedSymbols } : {}),
   });
-  const nodeModuleExports = await collectNodeModuleExports(ast, currentFilePath);
-  const availableSymbols = [...exportedSymbols, ...nodeModuleExports];
+  // Node module exports carry no VexaScript receiver. Filter before path
+  // resolution and deduplication so a namesake on another type cannot win.
+  const availableSymbols = receiverType !== undefined
+    ? exportedSymbols.filter(symbol =>
+        (symbol.receiverType === receiverType || (receiverType === "int" && symbol.receiverType === "number")) &&
+        (!memberKind || symbol.memberKind === memberKind))
+    : [...exportedSymbols, ...await collectNodeModuleExports(ast, currentFilePath)];
   if (availableSymbols.length === 0) {
     return [];
   }

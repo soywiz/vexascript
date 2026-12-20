@@ -91,6 +91,21 @@ describe("ProjectIndex", () => {
     expect(index.getMetrics().openSessionBuilds).toBeLessThanOrEqual(1);
   });
 
+  it("keeps the original index when a pending edit is immediately undone", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-project-index-undo-"));
+    const file = join(root, "fast-undo.vx");
+    const index = getProjectIndex([root]);
+    const original = "class Original\n";
+    await index.upsertOpenDocument(file, original);
+    const pending = index.upsertOpenDocument(file, "class Intermediate\n");
+    await index.upsertOpenDocument(file, original);
+    await pending;
+
+    expect(await index.findTopLevelDeclaration(file, "Original")).toBeTruthy();
+    expect(await index.findTopLevelDeclaration(file, "Intermediate")).toBeFalsy();
+    expect(index.getMetrics().openSessionBuilds).toBe(2);
+  });
+
   it("deduplicates concurrent builds for the same open document", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-project-index-open-pending-"));
     const file = join(root, "pending-open.vx");

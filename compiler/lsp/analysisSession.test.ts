@@ -82,6 +82,31 @@ describe("lsp analysis session", () => {
     expect(session.invalidImportedBindings.has("missing")).toBe(true);
   });
 
+  it("discards late imports when the document was closed during resolution", async () => {
+    let calls = 0;
+    const cache = new AnalysisSessionCache(async () => {
+      calls++;
+      return { externalDeclarations: [] };
+    });
+    const doc = TextDocument.create("file:///reopen.vx", "vexa", 1, 'import { x } from "./dep"');
+    const pending = cache.getForDocumentAsync(doc);
+    cache.delete(doc.uri);
+    await pending;
+    await cache.getForDocumentAsync(doc);
+    expect(calls).toBe(2);
+  });
+
+  it("does not label a late analysis with a newer in-place document version", async () => {
+    const cache = new AnalysisSessionCache(async () => ({ externalDeclarations: [] }));
+    const doc = TextDocument.create("file:///changing.vx", "vexa", 1, "const n = 1");
+    const first = cache.getForDocumentAsync(doc);
+    TextDocument.update(doc, [{ text: 'const n: number = "broken"' }], 2);
+    await first;
+    expect(cache.peekForDocument(doc) === undefined).toBe(true);
+    const current = await cache.getForDocumentAsync(doc);
+    expect(current.semanticIssues.length).toBeGreaterThan(0);
+  });
+
   it("reuses cached session for same uri+version and rebuilds on version change", () => {
     const cache = new AnalysisSessionCache();
     const uri = "file:///demo.vx";

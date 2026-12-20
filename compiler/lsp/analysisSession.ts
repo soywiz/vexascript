@@ -398,7 +398,9 @@ export class AnalysisSessionCache {
 
     let promise: Promise<ResolvedExternals>;
     promise = Promise.resolve(resolver(document, baseSession)).then((resolved) => {
-      this.resolvedExternals.set(document.uri, { key, resolved });
+      if (this.pendingExternals.get(document.uri)?.promise === promise) {
+        this.resolvedExternals.set(document.uri, { key, resolved });
+      }
       return resolved;
     }).finally(() => {
       if (this.pendingExternals.get(document.uri)?.promise === promise) {
@@ -447,7 +449,10 @@ export class AnalysisSessionCache {
           elapsedMs: monotonicNow() - buildStartedAt
         });
         this.metrics.resolvedSessionBuilds += 1;
-        this.cacheResolvedSession(document, docText, session);
+        // TextDocument can be mutated in place or closed while imports load.
+        if (this.pending.get(docUri)?.promise === pendingPromise && document.getText() === docText) {
+          this.cacheResolvedSession(document, docText, session);
+        }
         return session;
       } catch (error) {
         // A worker request must report failure so the client can retry.

@@ -104,6 +104,7 @@ export interface CompletionRequestOptions {
   getExportedSymbols?: SymbolExportProvider;
   recoverAnalysisSession?: (source: string) => CompletionSessionLike | Promise<CompletionSessionLike>;
   classResolverCache?: ClassResolverCache;
+  onMemberItems?: (items: CompletionItem[]) => void;
 }
 
 export interface MemberAccessTarget {
