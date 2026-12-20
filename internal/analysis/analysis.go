@@ -153,6 +153,7 @@ type scope struct {
 	namedInterfaces        bool
 	packageDependency      bool
 	sourcePath             string
+	hasArguments           bool
 	functionDepth          int
 	global                 bool
 	synchronous            bool
@@ -168,7 +169,7 @@ type scope struct {
 }
 
 func (s *scope) child() *scope {
-	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, synchronous: s.synchronous, returns: s.returns, control: s.control}
+	return &scope{parent: s, names: make(map[string]*Binding), functionDepth: s.functionDepth, hasArguments: s.hasArguments, synchronous: s.synchronous, returns: s.returns, control: s.control}
 }
 
 func (s *scope) lookup(name string) *Binding {
@@ -576,6 +577,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 		}
 		local := r.parameterScope(node.Parameters, s, true, node.TypeParameters, node.ReturnType)
+		local.hasArguments = true
 		for _, parameter := range node.Parameters {
 			if parameter.TypeAnnotation != nil {
 				r.trackScope(parameter.TypeAnnotation, local)
@@ -997,6 +999,10 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		}
 	case *syntax.Identifier:
 		binding := s.lookup(node.Name)
+		if binding == nil && node.Name == "arguments" && s.hasArguments {
+			valueType = "IArguments"
+			break
+		}
 		depth, initializing := r.initializing[binding]
 		checkedVar := binding != nil && binding.Kind == "var" && !r.program.TypeScript
 		if binding != nil && (!initializing || s.functionDepth > depth || checkedVar) {
@@ -1039,13 +1045,20 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
 		}
 	case *syntax.Class:
+		r.checkNodeAnnotations(node, s)
 		class := *node
-		if class.Name == nil {
-			class.Name = &syntax.Identifier{Base: syntax.Base{Kind: syntax.IdentifierKind, Range: node.Range}}
-		}
+		// The expression owns its type and self binding. Two class expressions
+		// may share a name without introducing that name in the outer scope.
 		local := s.child()
+		if class.Name == nil {
+			class.Name = &syntax.Identifier{Base: syntax.Base{Kind: syntax.IdentifierKind, Range: node.Range}, Name: "__anonymous"}
+		} else {
+			r.bind(local, class.Name, &class, "class", class.Name.Name)
+		}
+		*local.declareClassType(&class) = r.collectClassMembers(&class, local)
 		r.analyzeClass(&class, local)
-		valueType = "unknown"
+		valueType = "typeof " + class.Name.Name
+		r.typeMembers[node] = typeMember{name: valueType, scope: local}
 	case *syntax.FunctionValue:
 		r.functionValueBody(node, s, callableContextFor(expected))
 	case *syntax.Arrow:

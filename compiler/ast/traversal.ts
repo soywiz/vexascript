@@ -259,6 +259,7 @@ export function appendChildNodes(node: Node, children: Node[], keys?: string[]):
     }
     case NodeKind.ClassExpression: {
       const current = node as ClassExpression;
+      appendNodes(children, current.annotations, "annotations", keys);
       appendNodes(children, current.members, "members", keys);
       appendNode(children, current.name, "name", keys);
       appendNodes(children, current.typeParameters, "typeParameters", keys);
@@ -411,6 +412,8 @@ export function appendChildNodes(node: Node, children: Node[], keys?: string[]):
     }
     case NodeKind.AnnotationApplication: {
       const current = node as AnnotationApplication;
+      appendNode(children, current.expression, "expression", keys);
+      appendNodes(children, current.typeArguments, "typeArguments", keys);
       appendNodes(children, current.path, "path", keys);
       appendNode(children, current.name, "name", keys);
       appendNodes(children, current.args, "args", keys);

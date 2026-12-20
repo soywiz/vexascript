@@ -1,0 +1,8 @@
+function typed<T>(x: T) {
+  return function(value: any, context: ClassDecoratorContext) { console.log(x, context.name) }
+}
+@typed<string>("example")
+class First {}
+const tools = { typed }
+@tools.typed<number>(42)
+class Second {}

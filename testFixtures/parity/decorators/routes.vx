@@ -1,0 +1,32 @@
+const routes = new Map<string, () => string>()
+function route(path: string) {
+  return function<This>(method: (this: This) => string, context: ClassMethodDecoratorContext<This, (this: This) => string>) {
+    context.addInitializer(function(this: This) {
+      routes.set(path, () => method.call(this))
+    })
+  }
+}
+function header(value: string) {
+  return function<This>(method: (this: This) => string, context: ClassMethodDecoratorContext<This>) {
+    return function(this: This) { return value + method.call(this) }
+  }
+}
+function register(value: Function, context: ClassDecoratorContext) {
+  console.log("register", context.name)
+}
+@register
+class Questions {
+  title = "Kingdom"
+  @header("Q: ")
+  @route("/question")
+  question() { return this.title }
+  @route("/answer")
+  @header("A: ")
+  answer() { return "42" }
+}
+const questions = new Questions()
+console.log(questions.question())
+for (const path of ["/question", "/answer", "/missing"]) {
+  const view = routes.get(path)
+  console.log(path, view ? view() : "404")
+}

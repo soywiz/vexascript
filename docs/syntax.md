@@ -606,6 +606,27 @@ bottom up. `@trace` passes the function directly and `@trace()` calls a
 factory even when the argument list is empty. Dotted names such as
 `@tools.trace` can also select a decorator.
 
+Factories can take explicit type arguments, as in `@tag<string>("title")`.
+Wrap an inline function, conditional or chain of calls in parentheses, for
+example `@(enabled ? trace : ignore)` or `@(factory(1)(2))`. The expression
+inside the parentheses supplies the decorator value.
+
+Standard decorators also work on class expressions. The class name exposed
+to the decorator is the explicit name, the binding name for an anonymous
+variable initializer, or `"default"` for an anonymous default export.
+
+```vexa
+function logName(value: Function, context: ClassDecoratorContext) {
+  console.log(context.name)
+}
+const Report = @logName class {} // Report
+export default @logName class {} // default
+```
+
+An ordinary function can inspect `arguments`. An arrow function uses its
+enclosing function's arguments. Calling a typed method through
+`method.call(this, ...args)` preserves its declared return type.
+
 The default mode follows TypeScript's standard decorator calling convention.
 A decorator receives the previous value and a context. Methods, getters and
 setters may return replacements. A field receives `undefined` and may return

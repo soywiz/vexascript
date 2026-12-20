@@ -364,6 +364,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 			}
 			r.expression(method.ComputedKey, s)
 			methodScope := r.parameterScope(method.Parameters, local, true, method.TypeParameters, method.ReturnType)
+			methodScope.hasArguments = true
 			methodScope.enclosingMethod = method
 			methodScope.synchronous = method.Sync
 			async := method.Async || method.Sync

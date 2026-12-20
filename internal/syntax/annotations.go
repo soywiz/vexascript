@@ -14,12 +14,17 @@ type AnnotationStatement struct {
 
 type AnnotationApplication struct {
 	Base
-	Name *Identifier   `json:"name"`
-	Args []Node        `json:"args"`
-	Path []*Identifier `json:"path,omitempty"`
+	Name          *Identifier   `json:"name"`
+	Args          []Node        `json:"args"`
+	TypeArguments []*Identifier `json:"typeArguments,omitempty"`
+	Expression    Node          `json:"expression,omitempty"`
+	Path          []*Identifier `json:"path,omitempty"`
 }
 
 func (a *AnnotationApplication) DecoratorExpression() Node {
+	if a.Expression != nil {
+		return a.Expression
+	}
 	var target Node = a.Name
 	for _, part := range a.Path {
 		target = &Member{Base: Base{Kind: MemberExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: part.Range.End}}, Object: target, Property: part}
@@ -28,7 +33,7 @@ func (a *AnnotationApplication) DecoratorExpression() Node {
 	if target.Location().End.Offset == a.Range.End.Offset {
 		return target
 	}
-	return &Call{Base: Base{Kind: CallExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: a.Range.End}}, Callee: target, Args: a.Args}
+	return &Call{Base: Base{Kind: CallExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: a.Range.End}}, Callee: target, Args: a.Args, TypeArguments: a.TypeArguments}
 }
 
 func (p *parser) annotationStatement(start lexer.Position) *AnnotationStatement {
@@ -61,15 +66,20 @@ func (p *parser) annotated(parse func() Node) Node {
 	start := p.position()
 	annotations := p.annotationApplications()
 	node := parse()
+	target := node
 	if export, ok := node.(*Export); ok {
-		if class, ok := export.Declaration.(*Class); ok && !class.Declared {
-			export.Range.Start = start
-			if class.AnnotationMetadata != nil {
-				annotations = append(annotations, class.Annotations...)
-			}
-			p.applyAnnotations(class, annotations, class.Range.Start)
-			return export
+		target = export.Declaration
+	}
+	if expr, ok := target.(*Expression); ok {
+		target = expr.Expression
+	}
+	if class, ok := target.(*Class); ok && !class.Declared && target != node {
+		node.(interface{ Metadata() *Base }).Metadata().Range.Start = start
+		if class.AnnotationMetadata != nil {
+			annotations = append(annotations, class.Annotations...)
 		}
+		p.applyAnnotations(class, annotations, class.Range.Start)
+		return node
 	}
 	return p.applyAnnotations(node, annotations, start)
 }
@@ -78,16 +88,26 @@ func (p *parser) annotationApplications() []*AnnotationApplication {
 	var annotations []*AnnotationApplication
 	for p.take("@") {
 		at := p.tokens.StartAt(p.index - 1)
+		if p.is("(") {
+			location := &Identifier{Base: p.location(IdentifierKind, at)}
+			expression := p.primary()
+			annotations = append(annotations, &AnnotationApplication{Base: p.location(AnnotationApplicationKind, at), Name: location, Args: []Node{}, Expression: expression})
+			continue
+		}
 		name := p.identifier()
 		var path []*Identifier
 		for p.take(".") {
 			path = append(path, p.identifier())
 		}
+		var typeArguments []*Identifier
+		if p.is("<") {
+			typeArguments = p.typeArgumentsFollowedBy("(")
+		}
 		args := make([]Node, 0)
 		if p.take("(") {
 			args = p.callArguments()
 		}
-		annotations = append(annotations, &AnnotationApplication{Base: p.location(AnnotationApplicationKind, at), Name: name, Args: args, Path: path})
+		annotations = append(annotations, &AnnotationApplication{Base: p.location(AnnotationApplicationKind, at), Name: name, Args: args, Path: path, TypeArguments: typeArguments})
 	}
 	return annotations
 }

@@ -1,0 +1,22 @@
+const registry = new Map<Function, Function[]>()
+const reflection: any = Reflect
+reflection.metadata = (key: string, value: any) => (target: Function) => {
+  if (key === "design:paramtypes") registry.set(target, value)
+}
+function Injectable(value: Function) {
+  console.log("service", value.name)
+}
+function resolve(type: any): any {
+  const args = registry.get(type) ?? []
+  return new type(...args.map(resolve))
+}
+@Injectable
+class DataStore {
+  find() { return "red" }
+}
+@Injectable
+class Quiz {
+  constructor(public store: DataStore) {}
+  color() { return this.store.find() }
+}
+console.log(resolve(Quiz).color())

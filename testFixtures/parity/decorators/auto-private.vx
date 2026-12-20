@@ -1,0 +1,9 @@
+function trace(v: any, context: ClassAccessorDecoratorContext) {
+  console.log(context.name)
+}
+class C {
+  #$$accessor1 = 1
+  @trace accessor name = "value"
+  get() { return this.name + this.#$$accessor1 }
+}
+console.log(new C().get())

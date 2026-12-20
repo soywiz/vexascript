@@ -155,6 +155,7 @@ func (r *Result) checkAccessorArity(kind, name string, key syntax.Node, paramete
 
 func (r *Result) functionValueBody(node *syntax.FunctionValue, origin *scope, context callableContext) {
 	local := r.parameterScope(node.Parameters, origin, false, node.TypeParameters, node.ReturnType)
+	local.hasArguments = true
 	context.bindParameters(r, local, syntax.ValueParameters(node.Parameters))
 	if node.Name != nil {
 		r.bind(local, node.Name, node, "function", typeName(node.ReturnType, "any"))

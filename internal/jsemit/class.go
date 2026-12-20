@@ -9,6 +9,17 @@ import (
 )
 
 func (e emitter) class(node *syntax.Class) string {
+	return e.classWithName(node, "")
+}
+
+func (e emitter) namedInitializer(value syntax.Node, name string) string {
+	if class, ok := value.(*syntax.Class); ok && class.Name == nil {
+		return e.classWithName(class, name)
+	}
+	return e.expression(value, 0)
+}
+
+func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 	if annotation := syntax.FindAnnotation(node, "FFILibrary"); annotation != nil {
 		code, err := e.foreignLibrary(node, annotation)
 		if err != nil && *e.emissionError == nil {
@@ -26,7 +37,7 @@ func (e emitter) class(node *syntax.Class) string {
 	if node.Declared {
 		return ""
 	}
-	decorations := e.classDecorators(node)
+	decorations := e.classDecorators(node, inferredName)
 	name := "class"
 	if node.Name != nil && decorations.binding == "" {
 		name += " " + annotatedName(node, node.Name.Name)
@@ -74,7 +85,7 @@ func (e emitter) class(node *syntax.Class) string {
 			suffix := ""
 			if member.AutoAccessor {
 				name := declaration
-				declaration = "#$$accessor" + strconv.Itoa(memberIndex)
+				declaration = unusedIdentifierName(node, "#$$accessor"+strconv.Itoa(memberIndex))
 				hidden := decorated && strings.HasPrefix(name, "#")
 				key := name
 				if hidden {

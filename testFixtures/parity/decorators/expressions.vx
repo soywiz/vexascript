@@ -1,0 +1,13 @@
+function recordName(value: any, context: ClassDecoratorContext) {
+  console.log(value.name, context.name)
+}
+function increment(original: any, context: ClassMethodDecoratorContext) {
+  return function(this: any) { return original.call(this) + 1 }
+}
+const Box = @recordName class Inner {
+  @increment value() { return 2 }
+}
+console.log(Box.name, new Box().value())
+const Other = @recordName class {}
+console.log(Other.name)
+export default @recordName class {}

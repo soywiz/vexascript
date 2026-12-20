@@ -1,0 +1,9 @@
+function wrap(n: number) {
+  return (m: number) => (value: any, context: ClassDecoratorContext) => {
+    console.log(n + m, context.name)
+  }
+}
+@(wrap(1)(2))
+class A {}
+@(wrap(2)(4))
+class B {}

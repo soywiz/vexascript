@@ -2138,12 +2138,24 @@ function emitBindingName(binding: BindingName): string {
   return `[${elements}${trailingHole}]`;
 }
 
+function emitNamedInitializer(expression: Expr, name: string | undefined): string {
+  return expression instanceof ClassExpression && !expression.name && name
+    ? emitClassLike(expression, undefined, name)
+    : emitListElement(expression);
+}
+
+function emitDefaultExpression(expression: Expr): string {
+  return expression instanceof ClassExpression && !expression.name
+    ? emitClassLike(expression, undefined, "default")
+    : emitExpression(expression);
+}
+
 function emitVarDeclarator(declarator: VarDeclarator): string {
   if (declarator.delegate && declarator.name instanceof Identifier) {
     return `${variableDelegateBackingName(declarator.name.name)} = ${emitListElement(declarator.delegate)}`;
   }
   if (declarator.initializer) {
-    return `${emitBindingName(declarator.name)} = ${emitListElement(declarator.initializer)}`;
+    return `${emitBindingName(declarator.name)} = ${emitNamedInitializer(declarator.initializer, declarator.name instanceof Identifier ? declarator.name.name : undefined)}`;
   }
   return emitBindingName(declarator.name);
 }
@@ -2153,7 +2165,7 @@ function emitVarStatementBody(statement: VarStatement): string {
     return statement.declarations.map((declaration) => emitVarDeclarator(declaration)).join(", ");
   }
   if (statement.initializer) {
-    return `${emitBindingName(statement.name)} = ${emitListElement(statement.initializer)}`;
+    return `${emitBindingName(statement.name)} = ${emitNamedInitializer(statement.initializer, statement.name instanceof Identifier ? statement.name.name : undefined)}`;
   }
   return emitBindingName(statement.name);
 }
@@ -2400,7 +2412,7 @@ function emitClassMember(
   member: ClassFieldMember | ClassMethodMember,
   initBlocks: readonly ClassInitBlock[] = [],
   initializeInstanceFieldInConstructor = false,
-  memberIndex = 0,
+  accessorName = "",
   decorations?: ClassDecorators,
   legacyKey?: string
 ): string {
@@ -2421,7 +2433,7 @@ function emitClassMember(
     let declaration = fieldName;
     let suffix = "";
     if (field.autoAccessor) {
-      declaration = `#$$accessor${memberIndex}`;
+      declaration = accessorName;
       const hidden = index !== undefined && fieldName.startsWith("#");
       const key = hidden ? `[${state}.hidden(${index})]` : fieldName;
       suffix = `\n${staticPrefix}get ${key}() { return this.${declaration}; }\n${staticPrefix}set ${key}(value) { this.${declaration} = value; }`;
@@ -2562,7 +2574,7 @@ function emitForeignStructClass(statement: ClassStatement, resolvedName: string)
   ].join("\n");
 }
 
-function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName?: string): string {
+function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName?: string, inferredName?: string): string {
   const members = classLike.members.filter(member =>
     !(member instanceof ClassFieldMember) || member.declared !== true
   );
@@ -2588,7 +2600,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
         () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp)
     : undefined;
   const decorations = mode.experimentalDecorators ? undefined
-    : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding);
+    : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding, inferredName);
   if (decorations && !activeState.decorators.helper) {
     activeState.decorators.helper = unusedIdentifierName(activeState.decorators.root ?? classLike, "$$vexaDecorate");
   }
@@ -2623,7 +2635,8 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
         member.isStatic !== true &&
         member.computed !== true &&
         (member.initializer !== undefined || decorations?.indices.has(member) === true),
-      memberIndex,
+      member instanceof ClassFieldMember && member.autoAccessor
+        ? unusedIdentifierName(classLike, `#$$accessor${memberIndex}`) : "",
       decorations,
       legacy?.keys.get(member)
     )),
@@ -2866,7 +2879,7 @@ function commonJsEmitterContext() {
   return {
     rewriteImportPath,
     nextGeneratedSymbol,
-    emitExpression,
+    emitExpression: emitDefaultExpression,
     emitStatement,
     commonJsRuntimeExportBindings,
     resolveJsName,
@@ -3012,7 +3025,7 @@ export function emitStatement(statement: Statement): string {
         return "";
       }
       if (exportStatement.isDefault && exportStatement.declaration instanceof ExprStatement) {
-        return `export default ${emitExpression((exportStatement.declaration as ExprStatement).expression)};`;
+        return `export default ${emitDefaultExpression(exportStatement.declaration.expression)};`;
       }
       const emitted = emitStatement(exportStatement.declaration);
       if (!emitted) {

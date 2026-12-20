@@ -49,6 +49,28 @@ the sealed class alone is insufficient to identify the calling convention.
 - Moving every exported class annotation to the declaration changed the FFI
   AST contract. Exported ambient classes retain the original wrapper metadata.
 
+## Expression and callback follow-up
+
+A separate differential run compared 28 programs to TypeScript 6.0.3. After
+the initial runtime work both checkers still failed five. The parser treated
+generic factories as JSX, only accepted names after `@`, and expected a name
+after `export default @dec class`. A decorator on a class expression needed
+an expression path through analysis and emission. Reading `arguments.length`
+also failed inside an ordinary function. Both backends now match the runtime
+output for all 28 cases in checked and transpile-only builds.
+
+An early parser fix only checked the value of the next token. The checkers
+then failed to compile the parser's own string literal `"@"`. Require a symbol
+token at the start of the decorator. The new cases include a collision
+between an auto-accessor backing field and an explicit private field.
+
+The separate route registration sample stored a callback returning
+`method.call(this)` in a typed map. TypeScript's VexaScript checker inferred
+`unknown` and Go let invalid arguments through. Derive the call signature
+from the declared function and put the explicit receiver before the ordinary
+parameters. A minimal fixture checks both the argument and result diagnostics.
+The injection sample exercises classic reflected constructor metadata.
+
 ## Remaining scope
 
 The compiler emits both calling conventions. TypeScript has more extensive

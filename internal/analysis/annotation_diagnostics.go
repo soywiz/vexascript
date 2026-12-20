@@ -29,10 +29,10 @@ func (r *Result) checkNodeAnnotations(node syntax.Node, scope *scope) {
 	}
 	for _, annotation := range base.Metadata().Annotations {
 		var declaration *syntax.AnnotationStatement
-		if len(annotation.Path) == 0 {
+		if len(annotation.Path) == 0 && annotation.Expression == nil {
 			declaration = resolveAnnotation(annotation.Name.Name, scope)
 		}
-		if declaration == nil && (r.skipTypeChecks || scope.lookup(annotation.Name.Name) != nil) {
+		if declaration == nil && (annotation.Expression != nil || r.skipTypeChecks || scope.lookup(annotation.Name.Name) != nil) {
 			switch target := node.(type) {
 			case *syntax.Class, *syntax.Field, *syntax.Method, *syntax.Parameter:
 				value := r.expression(annotation.DecoratorExpression(), scope)
