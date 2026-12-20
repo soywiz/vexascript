@@ -100,6 +100,85 @@ func decoratorContextTarget(context string) string {
 	return ""
 }
 
+// DecoratorMetadataType returns the runtime constructor name used for
+// classic decorator metadata. Rest parameters describe a single argument.
+func DecoratorMetadataType(text string, rest bool) string {
+	name := unparenthesizedType(strings.TrimSpace(text))
+	if rest {
+		if element, array := strings.CutSuffix(name, "[]"); array {
+			return DecoratorMetadataType(element, false)
+		}
+		if _, args := typeReference(name); len(args) == 1 {
+			return DecoratorMetadataType(args[0], false)
+		}
+		return "Object"
+	}
+	if topLevelTypeIndex(name, "=>") >= 0 {
+		return "Function"
+	}
+	for _, separator := range []rune{'|', '&'} {
+		parts := splitTypeList(name, separator)
+		if len(parts) <= 1 {
+			continue
+		}
+		common := ""
+		for _, part := range parts {
+			if separator == '|' && part == "never" || separator == '&' && part == "unknown" {
+				continue
+			}
+			if separator == '&' && part == "never" {
+				return "undefined"
+			}
+			typ := DecoratorMetadataType(part, false)
+			if common != "" && common != typ {
+				return "Object"
+			}
+			common = typ
+		}
+		if common == "" {
+			return "undefined"
+		}
+		return common
+	}
+	switch name {
+	case "string":
+		return "String"
+	case "number", "int", "float":
+		return "Number"
+	case "boolean", "true", "false":
+		return "Boolean"
+	case "bigint":
+		return "BigInt"
+	case "symbol":
+		return "Symbol"
+	case "never", "void", "undefined", "null":
+		return "undefined"
+	case "unknown", "any", "object", "this", "":
+		return "Object"
+	}
+	switch {
+	case strings.HasSuffix(name, "[]"), strings.HasPrefix(strings.TrimPrefix(name, "readonly "), "["), strings.HasPrefix(name, "Array<"), strings.HasPrefix(name, "ReadonlyArray<"):
+		return "Array"
+	case name[0] == '"' || name[0] == '\'':
+		return "String"
+	case name[0] >= '0' && name[0] <= '9' || name[0] == '-':
+		if strings.HasSuffix(name, "n") {
+			return "BigInt"
+		}
+		return "Number"
+	}
+	typ, _, _ := strings.Cut(name, "<")
+	for i, c := range typ {
+		if !(c >= '0' && c <= '9' && i > 0 || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' || c == '$') {
+			return "Object"
+		}
+	}
+	if typ == "" {
+		return "Object"
+	}
+	return typ
+}
+
 func decoratorPrimitive(name string) bool {
 	switch name {
 	case "string", "number", "boolean", "int", "null", "bigint", "symbol":

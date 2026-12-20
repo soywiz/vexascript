@@ -644,6 +644,10 @@ console.log(new Counter().count) // 6
 ```
 
 Member contexts provide `kind`, `name`, `static`, `private` and `access`.
+A computed key is converted once, before the next decorator expression.
+Symbols keep their identity. A member such as `[17]() {}` exposes the string
+`"17"` as its name. A decorated member may immediately follow a method's
+closing brace on the same line.
 `addInitializer` registers work for the class or each instance, and must be
 called while the decorator runs. When the host defines `Symbol.metadata`,
 decorators on a class share a metadata object that inherits the base class's
@@ -704,6 +708,10 @@ The generated helper uses `Reflect.decorate` when available.
 The optional `emitDecoratorMetadata` setting emits `design:type`,
 `design:paramtypes` and `design:returntype` through `Reflect.metadata`.
 Load a metadata provider before executing the module to consume these values.
+A rest parameter such as `...items: number[]` contributes `Number` to
+`design:paramtypes`. A regular array contributes `Array`. A union with a
+common runtime constructor such as `"yes" | "no"` contributes `String`.
+Mixed constructors such as `"left" | 1` produce `Object`.
 Erased types generally use `Object`. Both CLI backends preserve decorators with
 `--transpile-only`. VexaScript checks value names, factory arguments and basic
 target restrictions. Full TypeScript signature compatibility diagnostics are

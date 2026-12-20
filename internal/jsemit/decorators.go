@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/soywiz/vexascript"
+	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -149,7 +150,8 @@ func (e emitter) classDecorators(node *syntax.Class, inferredName string) classD
 				plan.keys = make(map[syntax.Node]string)
 			}
 			plan.keys[member] = index
-			property = e.expression(key, syntax.Precedence("="))
+			// Convert each key once, before evaluating the next decorator.
+			property = `((key) => typeof key === "symbol" ? key : "".concat(key))(` + e.expression(key, syntax.Precedence("=")) + ")"
 			if len(decorators) == 0 {
 				entries = append(entries, `[[], "key", `+property+"]")
 				continue
@@ -223,45 +225,16 @@ func (e emitter) legacyHelper() string {
 	return e.decorators.helper
 }
 
-func (e emitter) designType(annotation *syntax.Identifier) string {
+func (e emitter) designType(annotation *syntax.Identifier, rest bool) string {
 	if annotation == nil {
 		return "Object"
 	}
-	name := strings.TrimSpace(annotation.Name)
-	switch name {
-	case "string":
-		return "String"
-	case "number", "int", "float":
-		return "Number"
-	case "boolean", "true", "false":
-		return "Boolean"
-	case "bigint":
-		return "BigInt"
-	case "symbol":
-		return "Symbol"
-	case "never", "void", "undefined", "null":
+	typ := analysis.DecoratorMetadataType(annotation.Name, rest)
+	switch typ {
+	case "undefined":
 		return "void 0"
-	case "unknown", "any", "object", "this", "":
-		return "Object"
-	}
-	switch {
-	case strings.HasSuffix(name, "[]"), strings.HasPrefix(name, "["), strings.HasPrefix(name, "Array<"), strings.HasPrefix(name, "ReadonlyArray<"):
-		return "Array"
-	case strings.Contains(name, "=>"):
-		return "Function"
-	case name[0] == '"' || name[0] == '\'':
-		return "String"
-	case name[0] >= '0' && name[0] <= '9' || name[0] == '-':
-		return "Number"
-	}
-	typ, _, _ := strings.Cut(name, "<")
-	for i, c := range typ {
-		if !(c >= '0' && c <= '9' && i > 0 || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' || c == '$') {
-			return "Object"
-		}
-	}
-	if typ == "" {
-		return "Object"
+	case "Object", "Array", "Function", "String", "Number", "Boolean", "BigInt", "Symbol":
+		return typ
 	}
 	typ = e.analysis.RuntimeTypeName(typ)
 	return "(typeof " + typ + " === \"function\" ? " + typ + " : Object)"
@@ -270,7 +243,7 @@ func (e emitter) designType(annotation *syntax.Identifier) string {
 func (e emitter) parameterMetadata(parameters []*syntax.Parameter) string {
 	types := make([]string, len(parameters))
 	for i, p := range parameters {
-		types[i] = e.designType(p.TypeAnnotation)
+		types[i] = e.designType(p.TypeAnnotation, p.Rest)
 	}
 	return e.legacyHelper() + ".metadata(\"design:paramtypes\", [" + strings.Join(types, ", ") + "])"
 }
@@ -346,7 +319,7 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 			}
 			typ := "Function"
 			if method == nil || method.Accessor != "" {
-				typ = e.designType(property)
+				typ = e.designType(property, false)
 			}
 			values = append(values, helper+".metadata(\"design:type\", "+typ+")")
 			if method != nil {
@@ -356,7 +329,7 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 					if method.Async {
 						result = "Promise"
 					} else if method.ReturnType != nil {
-						result = e.designType(method.ReturnType)
+						result = e.designType(method.ReturnType, false)
 					}
 					values = append(values, helper+".metadata(\"design:returntype\", "+result+")")
 				}

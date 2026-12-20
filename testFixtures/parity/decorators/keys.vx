@@ -1,0 +1,21 @@
+const calls: string[] = []
+let conversions = 0
+const key: any = {
+  toString() { calls.push("key"); conversions++; return "method" + conversions }
+}
+const token = Symbol("id")
+function mark(label: string) {
+  calls.push(label)
+  return function(value: any, context: any) {
+    calls.push(typeof context.name + " " + String(context.name))
+  }
+}
+
+class Box {
+  @mark("a") [key]() { return 7 }
+  @mark("b") [17]() { return 8 }
+  @mark("c") [token]() { return 9 }
+}
+const box: any = new Box()
+console.log(calls.join(","), conversions)
+console.log(box.method1(), box[17](), box[token]())

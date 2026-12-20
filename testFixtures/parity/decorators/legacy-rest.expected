@@ -1,0 +1,10 @@
+design:type Function
+design:paramtypes Number
+design:returntype Number
+design:type Function
+design:paramtypes Boolean,String,Object
+design:returntype Object
+design:type Function
+design:paramtypes Function,Number
+design:returntype String
+design:paramtypes Store,Array,String

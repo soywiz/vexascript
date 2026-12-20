@@ -2808,7 +2808,9 @@ export class Parser {
 
             const parsedMembers = this.parseClassMember(declared);
             members.push(...parsedMembers);
-            this.consumeStatementSeparator("block", this.getLastReadToken());
+            const last = parsedMembers[parsedMembers.length - 1];
+            const body = last instanceof ClassMethodMember && !last.missingBody ? last.body : undefined;
+            this.consumeStatementSeparator("block", this.getLastReadToken(), body);
         }
 
         this.fail("Expected '}' to close class body", this.tokenAt(openBrace), "block");

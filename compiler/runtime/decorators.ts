@@ -3,6 +3,7 @@ import {
   ClassMethodMember, ClassStatement, type Expr, type FunctionParameter, type Node, type OverloadableOperator
 } from "compiler/ast/ast";
 import { unusedIdentifierName } from "compiler/ast/traversal";
+import { looksLikeFunctionTypeAnnotation, parseTypeNameShape, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
 
 export interface DecoratorOptions {
@@ -57,9 +58,14 @@ export function classDecorators(
     // left-to-right evaluation, including keys without decorators.
     if (!decorators.length && !member.computedKey) continue;
     const index = entries.length;
-    if (member.computedKey) keys.set(member, index);
-    if (!decorators.length && member.computedKey) {
-      entries.push(`[[], "key", ${emit(member.computedKey)}]`);
+    // Coerce before the next decorator expression. Passing the key as an
+    // argument keeps await, yield and the caller's bindings in their own scope.
+    const computed = member.computedKey
+      ? `((key) => typeof key === "symbol" ? key : "".concat(key))(${emit(member.computedKey)})`
+      : undefined;
+    if (computed) keys.set(member, index);
+    if (!decorators.length && computed) {
+      entries.push(`[[], "key", ${computed}]`);
       continue;
     }
     indices.set(member, index);
@@ -67,7 +73,7 @@ export function classDecorators(
       : member.accessorKind === "get" ? "getter" : member.accessorKind === "set" ? "setter" : "method";
     const name = member instanceof ClassMethodMember && member.operator
       ? operatorName(member.operator, member.parameters) : member.name.name;
-    const key = member.computedKey ? emit(member.computedKey) : JSON.stringify(name);
+    const key = computed ?? JSON.stringify(name);
     entries.push(`[[${decorators.join(", ")}], "${kind}", ${key}, ${!!member.isStatic}]`);
     if (!member.isStatic && kind !== "field" && kind !== "accessor") startInstance = true;
     if (name.startsWith("#")) {
@@ -93,11 +99,30 @@ export function classDecorators(
 
 // Legacy metadata can refer to runtime constructors. Erased types carry
 // Object, except for primitives, arrays, functions and an absent return.
-function designType(annotation: string | undefined, resolve: (name: string) => string): string {
+function designType(annotation: string | undefined, resolve: (name: string) => string, rest?: boolean): string {
   if (!annotation) return "Object";
-  const name = annotation.trim();
-  if (name.endsWith("[]") || name.startsWith("[") || /^(Readonly)?Array</.test(name)) return "Array";
-  if (name.includes("=>")) return "Function";
+  const name = stripEnclosingTypeParens(annotation.trim());
+  if (rest) {
+    if (name.endsWith("[]")) return designType(name.slice(0, -2), resolve);
+    const args = parseTypeNameShape(name).typeArguments;
+    return args.length === 1 ? designType(args[0], resolve) : "Object";
+  }
+  if (looksLikeFunctionTypeAnnotation(name)) return "Function";
+  for (const separator of ["|", "&"] as const) {
+    const parts = splitTopLevelTypeText(name, separator);
+    if (parts.length <= 1) continue;
+    let common: string | undefined;
+    for (const part of parts) {
+      if (separator === "|" && part === "never" || separator === "&" && part === "unknown") continue;
+      if (separator === "&" && part === "never") return "void 0";
+      const type = designType(part, resolve);
+      if (common !== undefined && common !== type) return "Object";
+      common = type;
+    }
+    return common ?? "void 0";
+  }
+  if (name.endsWith("[]") || /^(?:readonly\s+)?\[|^(Readonly)?Array</.test(name)) return "Array";
+  if (/^-?\d.*n$/.test(name)) return "BigInt";
   if (/^(["']|string$)/.test(name)) return "String";
   if (/^(-?\d|number$|int$|float$)/.test(name)) return "Number";
   if (/^(boolean|true|false)$/.test(name)) return "Boolean";
@@ -107,6 +132,7 @@ function designType(annotation: string | undefined, resolve: (name: string) => s
   if (/^(unknown|any|object|this)$/.test(name)) return "Object";
   const type = name.split("<", 1)[0]!;
   if (!/^[$a-zA-Z_][$a-zA-Z_0-9]*$/.test(type)) return "Object";
+  if (/^(Array|String|Number|Boolean|Function|Object|BigInt|Symbol)$/.test(type)) return type;
   const constructor = resolve(type);
   return `(typeof ${constructor} === "function" ? ${constructor} : Object)`;
 }
@@ -128,7 +154,7 @@ export function legacyDecorators(
   const keys = new Map<ClassMember, string>();
   let constructorParameters: FunctionParameter[] = [];
   const parameterTypes = (params: FunctionParameter[]) =>
-    `[${params.map(p => designType(p.typeAnnotation?.name, resolve)).join(", ")}]`;
+    `[${params.map(p => designType(p.typeAnnotation?.name, resolve, p.rest)).join(", ")}]`;
   for (const member of node.members) {
     const method = member instanceof ClassMethodMember ? member : undefined;
     const ctor = method && member.name.name === "constructor";

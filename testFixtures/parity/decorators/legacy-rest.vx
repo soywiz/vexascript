@@ -1,0 +1,13 @@
+const reflection: any = Reflect
+reflection.metadata = (key: string, value: any) => {
+  const name = Array.isArray(value) ? value.map((t: any) => t?.name).join(",") : value?.name
+  console.log(key, name)
+}
+function tag(...args: any[]) {}
+class Store {}
+@tag class Report {
+  constructor(store: Store, pair: readonly [number, number], ...labels: string[]) {}
+  @tag sum(...items: Array<number>): number { return items.length }
+  @tag show(flag: true | false, choice: "left" | "right", mixed: "left" | 1): string | undefined { return "ok" }
+  @tag stringify(fn: (arg: string) => string[], value: number | never): string { return "" }
+}

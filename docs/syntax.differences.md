@@ -425,6 +425,10 @@ halves of one accessor pair. Both checkers detect excess required arguments,
 mismatched standard context types and primitive replacements. More complex
 signatures and metadata can still differ from TypeScript.
 
+As in TypeScript, a computed decorator key is a string or symbol. In classic
+metadata, `...names: string[]` describes each argument with `String`, whereas
+`names: string[]` describes a single `Array` argument.
+
 The browser Playground accepts leading `// @experimentalDecorators` and
 `// @emitDecoratorMetadata` example directives. They override project
 options in the Playground only. Use `tsconfig.json` or `vexascript.json`

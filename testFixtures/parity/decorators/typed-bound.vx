@@ -1,0 +1,18 @@
+function bound(method: any, context: ClassMethodDecoratorContext) {
+  const name = context.name
+  context.addInitializer(function(this: any) { this[name] = this[name].bind(this) })
+}
+function logged<This, Args extends any[], Result>(
+  method: (this: This, ...args: Args) => Result,
+  context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Result>
+) {
+  return function(this: This, ...args: Args): Result {
+    console.log("called", context.name)
+    return method.call(this, ...args)
+  }
+}
+class Person {
+  constructor(public name: string) {} @bound @logged greet(suffix: string) { return this.name + suffix }
+}
+const greet = new Person("Ada").greet
+console.log(greet("!"))

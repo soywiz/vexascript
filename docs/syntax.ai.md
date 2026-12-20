@@ -263,6 +263,8 @@ second access can throw. Use `item?.data?.score` to guard both accesses.
 - `@tag<string>("title")` calls a generic factory. Use `@(a ? f : g)` for
   computed decorators. Standard `const C = @trace class {}` exposes `"C"`
   as `context.name`. An anonymous default export exposes `"default"`.
+- Standard `context.name` preserves symbol keys and converts numeric keys to
+  strings. Classic parameter metadata uses the element type for rest arguments.
 - `method.call(this, ...args)` preserves a typed method's return. Arrows
   capture `arguments` from their nearest ordinary function or method.
 - Standard mode receives `(value, context)`. Use `context.addInitializer`
