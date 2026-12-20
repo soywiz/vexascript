@@ -16,6 +16,29 @@ function symbolsOfVisibleSymbolsAt(source: string, line: number, character: numb
 }
 
 describe("Analysis", () => {
+  it("keeps indexed access to inherited properties independent of unrelated generic methods", () => {
+    function lookup(methodCount: number) {
+      const methods = Array.from({ length: methodCount }, (_, index) =>
+        `unused${index}(item: Box<T, ${index}>): Box<T, ${index}>;`
+      ).join("\n");
+      const externalDeclarations = parseSource(`
+        export interface Box<T, N> { value: T; index: N }
+        export interface Base<T> { value: T; ${methods} }
+        export interface Derived<T> extends Base<T> {}
+      `, { language: "typescript" }).ast!.body;
+      const ast = parseFile(tokenizeReader(dedent`
+        import { Derived } from "lib"
+        const value: Derived<string>["value"] = 42
+      `));
+      resetTypeRenderMetrics();
+      const analysis = new Analysis(ast, { externalDeclarations });
+      expect(analysis.getIssues().some((issue) => issue.message.includes("not assignable to type 'string'"))).toBe(true);
+      return getTypeRenderMetrics().work;
+    }
+
+    expect(lookup(100)).toBe(lookup(0));
+  });
+
   it("bounds type rendering for an invalid call through overloaded generic declarations", () => {
     const properties = Array.from({ length: 100 }, (_, index) => `p${index}: string`).join(";\n");
     const overloads = Array.from({ length: 12 }, (_, overloadIndex) => {
