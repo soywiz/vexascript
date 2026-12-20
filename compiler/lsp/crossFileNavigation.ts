@@ -116,12 +116,20 @@ async function resolveImportedSymbolDefinitionLocation(
   };
 }
 
-async function resolveJsxDefinition(context: ResolveContext): Promise<Location | null> {
+// Only probe adjacent columns when the cursor has no bound symbol. At the
+// start of a call argument, the preceding column can still match the callee.
+function navigationCharacters(context: ResolveContext): number[] {
+  return context.session.analysis?.getSymbolAt(context.line, context.character)
+    ? [context.character]
+    : candidateCharacters(context.character);
+}
+
+async function resolveJsxDefinition(context: ResolveContext, characters: number[]): Promise<Location | null> {
   const analysis = context.session.analysis;
   if (!analysis) {
     return null;
   }
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const element = analysis.getJsxElementResolutionAt(context.line, character);
     if (element) {
       const definition = await resolveTypeDefinitionAcrossFiles(context, element.resolution.symbol.name);
@@ -369,11 +377,11 @@ async function resolveQualifiedTypeMemberDefinition(
   return resolveNodeModuleTypePath(context, receiverImport.from, memberPath);
 }
 
-async function resolveTypeIdentifierDefinition(context: ResolveContext): Promise<Location | null> {
+async function resolveTypeIdentifierDefinition(context: ResolveContext, characters: number[]): Promise<Location | null> {
   if (!context.session.ast) {
     return null;
   }
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const typeIdentifier = findTypeIdentifierAtPosition(context.session.ast, context.line, character);
     if (!typeIdentifier) {
       continue;
@@ -401,11 +409,11 @@ async function resolveTypeIdentifierDefinition(context: ResolveContext): Promise
   return null;
 }
 
-async function resolveTypeIdentifierHover(context: ResolveContext): Promise<Hover | null> {
+async function resolveTypeIdentifierHover(context: ResolveContext, characters: number[]): Promise<Hover | null> {
   if (!context.session.ast) {
     return null;
   }
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const typeIdentifier = findTypeIdentifierAtPosition(context.session.ast, context.line, character);
     if (!typeIdentifier) {
       continue;
@@ -764,12 +772,13 @@ export async function resolveDefinitionAcrossFiles(context: ResolveContext): Pro
     return importSpecifierDefinition;
   }
 
-  const jsxDefinition = await resolveJsxDefinition(context);
+  const characters = navigationCharacters(context);
+  const jsxDefinition = await resolveJsxDefinition(context, characters);
   if (jsxDefinition) {
     return jsxDefinition;
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const namedArgument = await resolveNamedArgumentParameter(
       context,
       character,
@@ -780,7 +789,7 @@ export async function resolveDefinitionAcrossFiles(context: ResolveContext): Pro
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const baseConstructorCall = await resolveBaseConstructorCall(context, character);
     if (baseConstructorCall) {
       return baseConstructorCall.location;
@@ -791,14 +800,14 @@ export async function resolveDefinitionAcrossFiles(context: ResolveContext): Pro
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const objectLiteralPropertyDefinition = await resolveContextualObjectLiteralPropertyDefinition({ ...context, character });
     if (objectLiteralPropertyDefinition) {
       return objectLiteralPropertyDefinition;
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const memberDefinition = await resolveMemberDefinitionAcrossFiles({ ...context, character });
     if (memberDefinition) {
       return memberDefinition;
@@ -810,26 +819,26 @@ export async function resolveDefinitionAcrossFiles(context: ResolveContext): Pro
     return implicitReceiverDefinition;
   }
 
-  const typeIdentifierDefinition = await resolveTypeIdentifierDefinition(context);
+  const typeIdentifierDefinition = await resolveTypeIdentifierDefinition(context, characters);
   if (typeIdentifierDefinition) {
     return typeIdentifierDefinition;
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const ambientImportedSymbolDefinition = await resolveAmbientImportedSymbolDefinition({ ...context, character });
     if (ambientImportedSymbolDefinition) {
       return ambientImportedSymbolDefinition;
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const importedBindingDefinition = await resolveImportedBindingDefinitionFromSession(context, character);
     if (importedBindingDefinition) {
       return importedBindingDefinition;
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const symbol = await resolveCanonicalSymbol({ ...context, character });
     if (symbol) {
       return {
@@ -840,7 +849,7 @@ export async function resolveDefinitionAcrossFiles(context: ResolveContext): Pro
   }
 
   if (context.session.analysis) {
-    for (const character of candidateCharacters(context.character)) {
+    for (const character of characters) {
       const symbolAt =
         context.session.analysis.getSymbolAt(context.line, character) ??
         context.session.analysis.getOperatorSymbolAt(context.line, character);
@@ -956,12 +965,13 @@ export async function resolveHoverWithLocalFallback(context: ResolveContext): Pr
       : null;
   }
 
+  const characters = navigationCharacters(context);
   const importHover = await resolveImportPathHover(context);
   if (importHover) {
     return importHover;
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const namedArgument = await resolveNamedArgumentParameter(
       context,
       character,
@@ -980,7 +990,7 @@ export async function resolveHoverWithLocalFallback(context: ResolveContext): Pr
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const baseConstructorCall = await resolveBaseConstructorCall(context, character);
     if (baseConstructorCall) {
       return {
@@ -997,14 +1007,14 @@ export async function resolveHoverWithLocalFallback(context: ResolveContext): Pr
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const objectLiteralPropertyHover = await resolveContextualObjectLiteralPropertyHover({ ...context, character });
     if (objectLiteralPropertyHover) {
       return objectLiteralPropertyHover;
     }
   }
 
-  for (const character of candidateCharacters(context.character)) {
+  for (const character of characters) {
     const memberHover = await resolveMemberHoverAcrossFiles({ ...context, character });
     if (memberHover) {
       return memberHover;
@@ -1014,7 +1024,7 @@ export async function resolveHoverWithLocalFallback(context: ResolveContext): Pr
   if (!context.session.analysis) {
     return null;
   }
-  const typeIdentifierHover = await resolveTypeIdentifierHover(context);
+  const typeIdentifierHover = await resolveTypeIdentifierHover(context, characters);
   if (typeIdentifierHover) {
     return typeIdentifierHover;
   }

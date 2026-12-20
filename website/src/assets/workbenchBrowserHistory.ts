@@ -145,7 +145,7 @@ export function writeWorkbenchBrowserHistorySnapshot(
   const baseState = state && typeof state === "object"
     ? { ...(state as Record<string, unknown>) }
     : {};
-  const historyState = baseState.__vexaWorkbenchHistory;
+  const historyState = baseState["__vexaWorkbenchHistory"];
   const historyMap = historyState && typeof historyState === "object"
     ? { ...(historyState as Record<string, WorkbenchBrowserHistorySnapshot>) }
     : {};
@@ -154,6 +154,6 @@ export function writeWorkbenchBrowserHistorySnapshot(
     current: normalizeWorkbenchBrowserHistoryEntry(snapshot.current),
     forward: snapshot.forward.map(normalizeWorkbenchBrowserHistoryEntry),
   };
-  baseState.__vexaWorkbenchHistory = historyMap;
+  baseState["__vexaWorkbenchHistory"] = historyMap;
   return baseState;
 }

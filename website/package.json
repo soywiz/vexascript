@@ -9,7 +9,7 @@
     "build:site": "eleventy --config eleventy.config.mjs",
     "build:embeds": "tsx scripts/buildEmbed.ts",
     "dev": "tsx scripts/dev.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsx scripts/buildEmbed.ts --prepare-only && tsc --noEmit"
   },
   "dependencies": {
     "@11ty/eleventy": "^3.1.2",

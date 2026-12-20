@@ -12,7 +12,7 @@ import {
   pathToUri,
   type WorkspaceEntry,
 } from "./workspace";
-import { createCachedWorkspaceSessionResolver } from "./workspaceSessions";
+import { createCachedWorkspaceSessionResolver, createWorkspaceSymbolIndex } from "./workspaceSessions";
 import { WorkspaceVfs } from "./workspaceVfs";
 import { collectWorkspaceDiagnostics } from "./workspaceDiagnostics";
 
@@ -264,6 +264,39 @@ async function buildLegacyPlaygroundSession(
   const collected = await collectAllImportedDeclarations(ast, resolverContext);
   return createAnalysisSession(mainSource, { externalDeclarations: collected.externalDeclarations, importedSymbols: collected.importedSymbols, ambientDeclarations: ambientDeclarations });
 }
+
+describe("workspace symbol index", () => {
+  it("reuses unchanged symbols across snapshots and drops stale files, names and aliases", () => {
+    const collect = createWorkspaceSymbolIndex();
+    const runtime = createFileEntry("/runtime/lib.d.ts", "interface Lib {}", { readOnly: true });
+    const module = createFileEntry("/lib.vx", "export const alpha = 1");
+    const first = collect([runtime, module], { pkg: module.path });
+    expect(first.map((symbol) => symbol.name)).toEqual(["Lib", "alpha"]);
+    expect(first[1]?.importPath).toBe("pkg");
+
+    const next = collect([{ ...runtime }, { ...module, content: "export const bravo = 2" }], {});
+    expect(next[0]).toBe(first[0]);
+    expect(next.map((symbol) => symbol.name)).toEqual(["Lib", "bravo"]);
+    expect(next[1]?.importPath).toBe(undefined);
+
+    const renamed = createFileEntry("/moved.vx", module.content);
+    const moved = collect([renamed], { newPkg: renamed.path });
+    expect(moved).toEqual([{ name: "alpha", kind: "variable", filePath: "/moved.vx", importPath: "newPkg" }]);
+    expect(collect([renamed], {})[0]?.importPath).toBe(undefined);
+    expect(collect([], {})).toEqual([]);
+    expect(collect([runtime], {})[0]).not.toBe(first[0]);
+  });
+
+  it("preserves extension metadata and uses unsaved text for the active file", () => {
+    const collect = createWorkspaceSymbolIndex();
+    const module = createFileEntry("/library.vx", "export const old = 1");
+    const current = { uri: module.uri, source: "export fun string.shout(): string { return this }" };
+    expect(collect([module], {}, current)).toEqual([{
+      name: "shout", kind: "function", filePath: module.path, receiverType: "string", memberKind: "method",
+    }]);
+    expect(collect([module], {})[0]?.name).toBe("old");
+  });
+});
 
 describe("workspace session cache", () => {
   it("does not report imports used by receiver blocks or operator overloads as unused", async () => {

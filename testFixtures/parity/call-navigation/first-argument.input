@@ -1,0 +1,6 @@
+class Sink {
+  log(value: number) {}
+}
+const sink = new Sink()
+const count: number = 1
+sink.log(^^^count)

@@ -4,10 +4,7 @@
     "baseUrl": "..",
     "allowImportingTsExtensions": true,
     "moduleResolution": "Bundler",
-    "types": [
-      "node",
-      "vite/client"
-    ],
+    "types": ["node"],
     "noEmit": true,
     "exactOptionalPropertyTypes": false,
     "noUnusedLocals": false,
@@ -15,8 +12,9 @@
   },
   "include": [
     "src/**/*.ts",
+    "src/**/*.mts",
     "scripts/**/*.ts",
     "test/**/*.ts",
-    "vite.config.ts"
+    "../compiler/textModules.d.ts"
   ]
 }

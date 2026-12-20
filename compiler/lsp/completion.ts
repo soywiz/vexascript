@@ -28,6 +28,7 @@ import {
   withCallSnippet
 } from "./completionModel";
 import type { CompletionRequestOptions } from "./completionModel";
+import { createAnalysisSession, editorParserOptions, type AnalysisSession } from "./analysisSession";
 import { buildExtensionMemberCompletionItems, buildMemberAccessCompletions } from "./memberCompletion";
 import { parseMemberAccessTarget } from "./memberCompletionParsing";
 import { inferLiteralTypeName } from "./memberCompletionTypeNames";
@@ -437,6 +438,18 @@ function buildJsxAttributeCompletionItems(
     });
   }
   return items;
+}
+
+export function completionSessionOptions(session: AnalysisSession, uri: string) {
+  return {
+    ambientModuleDeclarations: session.ambientModuleDeclarations,
+    externalDeclarations: session.externalDeclarations,
+    externalDeclarationLocations: session.externalDeclarationLocations,
+    recoverAnalysisSession: (source: string) => createAnalysisSession(source, {
+      ...session,
+      parserOptions: editorParserOptions(uri)
+    })
+  };
 }
 
 export async function createCompletionItemsForPosition(

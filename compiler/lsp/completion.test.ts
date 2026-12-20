@@ -9,6 +9,7 @@ import { parseSource } from "compiler/pipeline/parse";
 import { createAnalysisSession } from "./analysisSession";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 import {
+  completionSessionOptions,
   createCompletionItemsForPosition,
   createKeywordOnlyCompletionItems
 } from "./completion";
@@ -44,6 +45,25 @@ function recoverSessionFrom(source: string, session: ReturnType<typeof createAna
 }
 
 describe("createCompletionItemsForPosition", () => {
+  it("offers external schema methods through a factory result", async () => {
+    const { source, line, character } = sourceWithCursor(dedent`
+      import { Factory } from "schema-lib"
+      const schema = new Factory().create()
+      schema.^^^parse(1)
+    `);
+    const external = parseSource(dedent`
+      interface Schema { parse(value: unknown): string; }
+      declare class Factory { create(): Schema; }
+    `).ast!;
+    const uri = "file:///src/main.vx";
+    const session = createAnalysisSession(source, { externalDeclarations: external.body });
+    const items = await createCompletionItemsForPosition(
+      session.ast, line, character, session.analysis, [],
+      { text: source, uri, ...completionSessionOptions(session, uri) }
+    );
+    expect(items.map((item) => item.label)).toContain("parse");
+  });
+
   for (const [kind, expected, excluded] of [
     ["mapped", ["id", "title"], []],
     ["union", ["resize"], ["clear", "flush"]]
