@@ -483,7 +483,7 @@ function toMonacoPos(position: { line: number; character: number }): monaco.IPos
 
 function registerCompletionProvider(): void {
   monaco.languages.registerCompletionItemProvider("vexa", {
-    triggerCharacters: [".", ":", "$", "#", "/", "<"],
+    triggerCharacters: [".", "@", ":", "$", "#", "/", "<"],
     async provideCompletionItems(model, position) {
       const word = model.getWordUntilPosition(position);
       const fallbackRange = new monaco.Range(
@@ -1805,6 +1805,7 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
       const { files, ambientDeclarations } = await runtime.ready();
       refreshBundledRuntimeEntries(files);
       const result = await bundleModuleGraph(activeEntry.path, "optimized", {
+        ...await workspaceVfs.decoratorOptions(activeEntry.path, getWorkspaceFileSource(activeEntry.uri) ?? activeEntry.content),
         vfs: workspaceVfs,
         ambientDeclarations,
         importMappings,

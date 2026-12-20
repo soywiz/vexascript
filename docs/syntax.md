@@ -682,6 +682,12 @@ class BugReport {
 }
 ```
 
+The browser Playground also accepts leading example comments such as
+`// @experimentalDecorators` and `// @emitDecoratorMetadata: true`. An
+explicit `: false` overrides the workspace setting. The Playground reads
+these comments before the first line of code. For CLI builds and VS Code,
+put the settings in the project configuration.
+
 An anonymous default export is a class declaration and accepts classic
 decorators on either side of `export default`. A class used as an expression
 in a variable initializer requires standard decorators. Classic decorators

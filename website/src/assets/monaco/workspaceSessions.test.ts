@@ -303,6 +303,21 @@ describe("workspace document analysis", () => {
     expect(calls).toBe(2);
   });
 
+  it("refreshes parameter diagnostics when a playground directive changes without new imports", async () => {
+    const analyze = createWorkspaceAnalysisResolver();
+    const body = "function inject(...args: any[]) {}\nclass Model { constructor(@inject id: number) {} }";
+    const vfs = new WorkspaceVfs({ getEntries: () => [active], readWorkspaceFile: () => null });
+    const errors = async (source: string) => {
+      const session = await analyze({ ...snapshot, source }, async () => ({
+        externalDeclarations: [], ...await vfs.decoratorOptions(active.path, source)
+      }));
+      return session.semanticIssues.map(issue => issue.message);
+    };
+    expect(await errors(body)).toEqual(["Parameter decorators require experimentalDecorators"]);
+    expect(await errors("// @experimentalDecorators\n" + body)).toEqual([]);
+    expect(await errors(body)).toEqual(["Parameter decorators require experimentalDecorators"]);
+  });
+
   it("retries a failed snapshot instead of silently publishing incomplete analysis", async () => {
     const analyze = createWorkspaceAnalysisResolver();
     let calls = 0;

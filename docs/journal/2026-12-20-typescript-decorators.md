@@ -91,6 +91,28 @@ primitive return values and classic-only target restrictions. Running the
 Go field pass before the method pass initially reported the same errors in
 a different order. Check member decorators together in source order.
 
+## Playground and editor checks
+
+The single-argument sealing example worked even when the Playground ignored
+the selected calling convention. Checking `arguments.length` exposed that
+the worker and browser bundle both used standard mode. Both now resolve
+workspace settings and leading Playground directives through the same VFS.
+A local edit normally reuses external analysis inputs. Switching decorator
+mode must invalidate that cache even when imports stay identical.
+
+The editor resolved a definition from `@logged` but offered no completion
+after `@lo`. The annotation path only inspected annotation declarations.
+Both implementations now inspect visible signatures, including imported
+aliases and factories. In Go, recovering a bare `@` by parsing a placeholder
+without analysis recovered the annotations but lost the decorators. Opening
+the recovered document with imports restored lexical scope. Verify both
+the bare trigger and a partially typed name.
+
+Chromium verified a standard / classic / standard switch in a single model,
+then ran the sealing and constructor injection examples using a virtual
+`tsconfig.json`. VS Code checked completions, definition and error recovery
+in an isolated extension host with word suggestions disabled.
+
 ## Remaining scope
 
 The compiler emits both calling conventions. TypeScript has more extensive

@@ -57,7 +57,7 @@ import {
   rangeType,
   tupleType,
   typeToString,
-  unionType, UnknownType, LiteralType
+  unionType, UnknownType, LiteralType, decoratorContextTarget
 } from "./types";
 import {
   type ArraySuffixTypeName,
@@ -1233,8 +1233,8 @@ export class TypeChecker {
     }
     const context = value.parameters[1]?.type;
     if (!this.experimentalDecorators && context instanceof NamedType) {
-      const kind = /^Class(Method|Getter|Setter|Accessor|Field)?DecoratorContext$/.exec(context.name);
-      if (kind && (kind[1]?.toLowerCase() ?? "class") !== target) {
+      const kind = decoratorContextTarget(context.name);
+      if (kind && kind !== target) {
         this.issues.push({ message: `${context.name} is incompatible with decorator target '${target}'`, node });
         return;
       }

@@ -5,6 +5,7 @@ import {
   type ExternalDeclarationsResolver,
 } from "compiler/lsp/analysisSession";
 import { clearNodeModuleTypingsCache } from "compiler/lsp/nodeModulesTypings";
+import { playgroundDecoratorDirectives, type WorkspaceVfs } from "./workspaceVfs";
 import { normalizeWorkspacePath } from "./workspacePaths";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Statement } from "compiler/ast/ast";
@@ -41,7 +42,12 @@ function sameWorkspaceInputs(previous: VexaLanguageWorkerSnapshot, next: VexaLan
 
   // The active buffer normally supplies only the document text. If it also
   // declares workspace globals, edits can change the external declarations.
-  if (previous.source !== next.source && isWorkspaceGlobal(next.path, next)) return false;
+  if (previous.source !== next.source) {
+    if (isWorkspaceGlobal(next.path, next)) return false;
+    // The analysis cache normally retains project options across body edits.
+    if (playgroundDecoratorDirectives(previous.source).experimentalDecorators !==
+        playgroundDecoratorDirectives(next.source).experimentalDecorators) return false;
+  }
 
   return next.entries.every((entry, index) => {
     const old = previous.entries[index];
@@ -113,6 +119,7 @@ interface CachedWorkspaceSessionEntry {
 }
 
 export interface CachedWorkspaceSessionResolverOptions {
+  workspaceVfs?: WorkspaceVfs;
   getAmbientDeclarations(): Promise<Statement[]>;
   getGlobalDeclarations?(): Promise<WorkspaceGlobalDeclarations>;
   getWorkspaceFileSource(uri: string): string | null;
@@ -157,7 +164,9 @@ export function createCachedWorkspaceSessionResolver(
         declarations: [],
         locations: new Map()
       };
+      const decorators = await options.workspaceVfs?.decoratorOptions(filePath, source);
       return createAnalysisSession(source, {
+        ...decorators,
         ambientDeclarations: [
           ...globalDeclarations.declarations,
           ...await options.getAmbientDeclarations()

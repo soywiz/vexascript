@@ -62,7 +62,7 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	if items := d.jsxAttributeCompletions(position); items != nil {
 		return items
 	}
-	if items := d.annotationCompletions(position); items != nil {
+	if items := w.annotationCompletions(d, position); items != nil {
 		return items
 	}
 	if members, handled := w.completeMembers(d, position); handled {

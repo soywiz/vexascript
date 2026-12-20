@@ -92,6 +92,69 @@ func (b Binding) HasTypeName(name string) bool {
 	return false
 }
 
+func decoratorSignature(signature genericSignature) bool {
+	parameters := signature.parameters
+	if len(parameters) > 1 {
+		context, _ := typeReference(typeName(parameters[1].TypeAnnotation, ""))
+		if decoratorContextTarget(context) != "" {
+			return true
+		}
+	}
+	return len(parameters) == 1 && typeName(parameters[0].TypeAnnotation, "") == "Function"
+}
+
+func decoratorType(name string) bool {
+	switch name {
+	case "ClassDecorator", "MethodDecorator", "PropertyDecorator", "ParameterDecorator":
+		return true
+	}
+	return false
+}
+
+// DecoratorCompletion checks the visible binding and the signature returned
+// by a factory. Resolve a returned generic function through its bound identifier
+// when the rendered return type does not retain its type parameters.
+func (r *Result) DecoratorCompletion(binding Binding) (factory, available bool) {
+	decl := binding.Declaration
+	if _, imported := decl.(*syntax.Import); imported {
+		decl = binding.declaredIn.importedType(binding.Name.Name).Declaration
+	}
+	if variable, ok := decl.(*syntax.Variable); ok {
+		if decoratorType(typeName(variable.TypeAnnotation, "")) {
+			return false, true
+		}
+		decl = variable.Initializer
+	}
+	signature := genericSignatureOf(decl)
+	if signature.parameters == nil {
+		signature, _ = callableValueSignature(binding.member)
+	}
+	if decoratorSignature(signature) {
+		return false, true
+	}
+	result := typeName(signature.returnType, binding.Type)
+	if decoratorType(result) {
+		return true, true
+	}
+	if strings.Contains(result, "=>") {
+		if returned, ok := callableValueSignature(typeMember{name: result, scope: binding.declaredIn}); ok && decoratorSignature(returned) {
+			return true, true
+		}
+	}
+	if function, ok := decl.(*syntax.Function); ok && function.Body != nil && len(function.Body.Body) == 1 {
+		if ret, ok := function.Body.Body[0].(*syntax.Expression); ok && ret.Kind == syntax.ReturnStatement {
+			value := ret.Expression
+			if id, ok := value.(*syntax.Identifier); ok && r.Bindings[id] != nil {
+				value = r.Bindings[id].Declaration
+			}
+			if decoratorSignature(genericSignatureOf(value)) {
+				return true, true
+			}
+		}
+	}
+	return false, false
+}
+
 // ImportedFunctionSignature returns the declared signature of an imported function.
 func (b Binding) ImportedFunctionSignature() *InvocationSignature {
 	if _, ok := b.Declaration.(*syntax.Import); !ok {

@@ -421,6 +421,11 @@ halves of one accessor pair. Both checkers detect excess required arguments,
 mismatched standard context types and primitive replacements. More complex
 signatures and metadata can still differ from TypeScript.
 
+The browser Playground accepts leading `// @experimentalDecorators` and
+`// @emitDecoratorMetadata` example directives. They override project
+options in the Playground only. Use `tsconfig.json` or `vexascript.json`
+for the command line and VS Code.
+
 ### JavaScript FFI annotations
 
 `@FFILibrary("candidate", ...)` attaches

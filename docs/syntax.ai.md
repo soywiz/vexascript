@@ -267,6 +267,9 @@ second access can throw. Use `item?.data?.score` to guard both accesses.
 - Standard mode receives `(value, context)`. Use `context.addInitializer`
   for per-instance work. A field may return an initializer. An `accessor`
   may return `{ get, set, init }`. Class decorators can replace constructors.
+- In the Playground, leading `// @experimentalDecorators` and
+  `// @emitDecoratorMetadata` comments set options for the example.
+  Use project configuration in the CLI and VS Code.
 - Match the decorator's required argument count and context to its target.
   Classic mode allows decorated anonymous default declarations. Use standard
   decorators for class expressions, private names and decorating both halves

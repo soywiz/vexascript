@@ -90,6 +90,16 @@ func decoratorTarget(node syntax.Node) string {
 	return "method"
 }
 
+func decoratorContextTarget(context string) string {
+	switch context {
+	case "ClassDecoratorContext":
+		return "class"
+	case "ClassMethodDecoratorContext", "ClassGetterDecoratorContext", "ClassSetterDecoratorContext", "ClassAccessorDecoratorContext", "ClassFieldDecoratorContext":
+		return strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(context, "Class"), "DecoratorContext"))
+	}
+	return ""
+}
+
 func decoratorPrimitive(name string) bool {
 	switch name {
 	case "string", "number", "boolean", "int", "null", "bigint", "symbol":
@@ -139,18 +149,9 @@ func (r *Result) validateDecoratorSignature(node syntax.Node, item *syntax.Annot
 	}
 	if !r.experimentalDecorators && len(signature.parameters) > 1 {
 		context, _ := typeReference(typeName(signature.parameters[1].TypeAnnotation, ""))
-		kind := strings.TrimSuffix(strings.TrimPrefix(context, "Class"), "DecoratorContext")
-		if context == "Class"+kind+"DecoratorContext" {
-			if kind == "" {
-				kind = "Class"
-			}
-			switch kind {
-			case "Class", "Method", "Getter", "Setter", "Accessor", "Field":
-				if strings.ToLower(kind) != target {
-					r.addIssue(item.Name, "MYL2000", "%s is incompatible with decorator target '%s'", context, target)
-					return
-				}
-			}
+		if kind := decoratorContextTarget(context); kind != "" && kind != target {
+			r.addIssue(item.Name, "MYL2000", "%s is incompatible with decorator target '%s'", context, target)
+			return
 		}
 	}
 	if decoratorPrimitive(typeName(signature.returnType, "")) && !(r.experimentalDecorators && (target == "field" || target == "parameter")) {

@@ -1,7 +1,28 @@
+import { loadProject } from "compiler/project";
+import { decoratorOptions, type DecoratorOptions } from "compiler/runtime/decorators";
 import { Vfs, VfsDirEntry, VfsStat } from "compiler/vfs";
 import type { WorkspaceEntry } from "./workspace";
 import { pathToUri } from "./workspace";
 import { normalizeWorkspacePath as normalizePath, workspacePathDirname as dirname } from "./workspacePaths";
+
+// Playground directives affect the example only. Match leading line comments
+// and stop at the first line of code, including a multiline string opener.
+export function playgroundDecoratorDirectives(source: string): DecoratorOptions {
+  const options: DecoratorOptions = {};
+  for (let start = 0; start < source.length;) {
+    const end = source.indexOf("\n", start);
+    const line = source.slice(start, end < 0 ? source.length : end).trim();
+    if (line && !line.startsWith("//")) break;
+    const match = /^\/\/\s*@(experimentalDecorators|emitDecoratorMetadata)(?:\s*:\s*(true|false))?$/.exec(line);
+    if (match) {
+      if (match[1] === "experimentalDecorators") options.experimentalDecorators = match[2] !== "false";
+      else options.emitDecoratorMetadata = match[2] !== "false";
+    }
+    if (end < 0) break;
+    start = end + 1;
+  }
+  return options;
+}
 
 function contentVersion(content: string): number {
   let hash = 0;
@@ -20,6 +41,14 @@ export interface WorkspaceVfsOptions {
 export class WorkspaceVfs extends Vfs {
   constructor(private readonly options: WorkspaceVfsOptions) {
     super()
+  }
+
+  async decoratorOptions(path: string, source: string): Promise<DecoratorOptions> {
+    const hasConfig = this.options.getEntries().some(entry =>
+      entry.path.endsWith("/tsconfig.json") || entry.path.endsWith("/vexascript.json")
+    );
+    const project = hasConfig ? await loadProject(path, this) : null;
+    return decoratorOptions({ ...project?.decorators, ...playgroundDecoratorDirectives(source) });
   }
 
   override async readFile(path: string): Promise<string> {

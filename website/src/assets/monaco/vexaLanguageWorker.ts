@@ -148,6 +148,7 @@ function createWorkerContext(snapshot: VexaLanguageWorkerSnapshot) {
   };
 
   const getWorkspaceSessionForFilePath = createCachedWorkspaceSessionResolver({
+    workspaceVfs,
     getAmbientDeclarations: async () => (await runtime.ready()).ambientDeclarations,
     getGlobalDeclarations: getWorkspaceGlobalDeclarations,
     getWorkspaceFileSource,
@@ -167,7 +168,7 @@ function createWorkerContext(snapshot: VexaLanguageWorkerSnapshot) {
     getExportedSymbols: getWorkspaceExportedSymbols,
   };
 
-  return { getWorkspaceGlobalDeclarations, resolverContext };
+  return { getWorkspaceGlobalDeclarations, resolverContext, workspaceVfs };
 }
 
 async function createSession(snapshot: VexaLanguageWorkerSnapshot, context: ReturnType<typeof createWorkerContext>) {
@@ -178,10 +179,12 @@ async function createSession(snapshot: VexaLanguageWorkerSnapshot, context: Retu
     const { ambientDeclarations } = await runtime.ready();
     const recoveredSource = session.ast ? null : recoverSourceForJsxTagCompletion(snapshot.source);
     const importAst = session.ast ?? (recoveredSource ? parseSource(recoveredSource).ast : null);
-    if (!importAst) return { externalDeclarations: [], ambientDeclarations };
+    const decorators = await context.workspaceVfs.decoratorOptions(snapshot.path, snapshot.source);
+    if (!importAst) return { externalDeclarations: [], ambientDeclarations, ...decorators };
     const imports = await collectAllImportedDeclarations(importAst, context.resolverContext);
     const globals = await context.getWorkspaceGlobalDeclarations();
     return {
+      ...decorators,
       ...imports,
       ambientDeclarations: [...globals.declarations, ...ambientDeclarations],
       ambientDeclarationLocations: globals.locations,

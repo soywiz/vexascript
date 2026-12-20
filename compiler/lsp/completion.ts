@@ -490,7 +490,7 @@ export async function createCompletionItemsForPosition(
   const resolvedAnalysis = analysis ?? new Analysis(ast);
   const annotationPrefix = annotationPrefixAtPosition(options.text, line, character);
   if (annotationPrefix !== null) {
-    return annotationCompletionItems(ast, annotationPrefix);
+    return annotationCompletionItems(ast, annotationPrefix, resolvedAnalysis.getVisibleSymbolsAt(line, character));
   }
   const jsxTagPrefix = jsxTagPrefixAtPosition(options.text, line, character);
   if (jsxTagPrefix !== null) {

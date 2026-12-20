@@ -110,6 +110,11 @@ export class NamedType extends NamedAnalysisType {
   }
 }
 
+export function decoratorContextTarget(name: string): string | undefined {
+  const match = /^Class(Method|Getter|Setter|Accessor|Field)?DecoratorContext$/.exec(name);
+  return match ? match[1]?.toLowerCase() ?? "class" : undefined;
+}
+
 export class FunctionTypeParameter {
   constructor(
     public name: string,

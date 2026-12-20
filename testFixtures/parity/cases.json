@@ -688,6 +688,7 @@
   {"name": "lsp-member-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-member-completions-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-completion", "args": ["lsp"], "input": "lsp-completion.input", "protocol": "lsp"},
   {"name": "lsp-completion-keywords", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-keywords.input", "setup": []},
+  {"name": "lsp-decorator-values", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-decorator-values.input", "setup": [{"source": "decorators/trace.vx", "destination": "trace.vx"}]},
   {"name": "lsp-completion-annotations", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-completion-annotations.input", "setup": []},
   {"name": "lsp-jsx-completion", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-jsx-completion.input", "setup": []},
   {"name": "lsp-visible-completion", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-visible-completion.input", "setup": []},

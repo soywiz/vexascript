@@ -199,7 +199,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks open string-indexed and finite literal-key record assignments in `internal/analysis/record_assignments.go`.
 - Go inlay hints live in `internal/editor/inlay.go`. Go call emission and inlay hints share parameter-name resolution in `internal/analysis/call_parameters.go`.
 - Await decorations use the same Promise and iteration metadata as JavaScript emission. The editor implementations live in `compiler/lsp/autoAwaitDecorations.ts` and `internal/editor/auto_await.go` and share the fixtures in `testFixtures/parity/auto-await/`.
-- Editor keyword completions use `compiler/lsp/keyword-completions.json`. Annotation completion uses the declarations in `compiler/runtime/vexascript.d.vx` and each open document, with the Go implementation in `internal/editor/annotation_completion.go`.
+- Editor keyword completions use `compiler/lsp/keyword-completions.json`. After `@`, `compiler/lsp/completionContext.ts` and `internal/editor/annotation_completion.go` combine annotation declarations with visible decorators and factories selected by their signatures.
 - Go LSP request timings and versioned diagnostic and semantic token results live in `internal/lsp/timings.go`.
 - Go semantic token classification, deprecation modifiers, and range slicing live in `internal/editor/semantic_tokens.go`. JSX recovery for highlighting uses `internal/syntax/jsx.go`. Shared highlighting inputs live in `testFixtures/parity/semantic-tokens/`.
 - Go local call hierarchy and reference code lenses live in `internal/editor/call_hierarchy.go` and `internal/editor/code_lens.go`.
@@ -243,7 +243,7 @@ This section is the fast onboarding map for agents and contributors.
   - `syntax` command prints embedded VexaScript syntax definitions for popular editor targets such as Monaco, VS Code/TextMate, and CodeMirror.
 - Monaco editor support for the website embeds (project folder: `website/src/assets/monaco/`):
   - Browser-only virtual-workspace and persistence helpers (workspace tabs, folders, runtime declarations, `localStorage`): `website/src/assets/monaco/workspace.ts`
-  - Monaco virtual file-system adapter that exposes workspace files through the compiler's async VFS interface: `website/src/assets/monaco/workspaceVfs.ts`
+  - `website/src/assets/monaco/workspaceVfs.ts` exposes workspace files through the compiler's async VFS interface and resolves Playground decorator settings for the worker and bundle.
   - Dedicated browser language worker that owns parsing, analysis, diagnostics, navigation, semantic tokens, code actions, inlay hints, and formatting so editor-triggered compiler work stays off the UI thread: `website/src/assets/monaco/vexaLanguageWorker.ts`
   - Worker request client that preserves valid empty/null language results separately from transport failures, preventing accidental main-thread retries: `website/src/assets/monaco/languageWorkerClient.ts`
   - `website/src/assets/monaco/workspaceSessions.ts` defines the worker snapshot, resolves imported sessions per request and reuses syntax-only symbol lists across snapshots. It uses `compiler/lsp/analysisSession.ts` for the active document, resetting the cache when the workspace inputs change.

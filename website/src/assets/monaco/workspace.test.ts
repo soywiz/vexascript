@@ -187,6 +187,31 @@ describe("monaco workspace VFS", () => {
     await expect(vfs.readDir("missing")).rejects.toThrow(/doesn't exists/);
   });
 
+  it("resolves playground decorator directives and workspace configuration together", async () => {
+    const entries = [
+      createFileEntry("/src/main.vx", ""),
+      createFileEntry("/tsconfig.json", JSON.stringify({
+        compilerOptions: { experimentalDecorators: true, emitDecoratorMetadata: true }
+      }))
+    ];
+    const vfs = new WorkspaceVfs({
+      getEntries: () => entries,
+      readWorkspaceFile: uri => entries.find(file => file.uri === uri)?.content ?? null,
+    });
+    const file = "/src/main.vx";
+    expect(await vfs.decoratorOptions(file, "class Demo {}")).toEqual({
+      experimentalDecorators: true, emitDecoratorMetadata: true
+    });
+    expect(await vfs.decoratorOptions(file, "// @experimentalDecorators: false\nclass Demo {}")).toEqual({});
+    entries.pop();
+    const flags = "// Example\r\n\r\n// @experimentalDecorators\r\n// @emitDecoratorMetadata: true\r\n";
+    expect(await vfs.decoratorOptions(file, flags + "class Demo {}")).toEqual({
+      experimentalDecorators: true, emitDecoratorMetadata: true
+    });
+    expect(await vfs.decoratorOptions(file, "class Demo {}\n" + flags)).toEqual({});
+    expect(await vfs.decoratorOptions(file, "// @experimentalDecoratorsOther\n")).toEqual({});
+  });
+
   it("supports shared compiler project loading when installed as the active VFS", async () => {
     const entries = [
       ...resolveWorkspaceEntries("default", "runtime", new MemoryStorage()),

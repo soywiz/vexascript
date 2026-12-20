@@ -1,6 +1,8 @@
 import { ClassMethodMember, ClassStatement, FunctionStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, VarStatement } from "compiler/ast/ast";
 import type { Identifier, Program } from "compiler/ast/ast";
 
+import { decoratorContextTarget, FunctionType, NamedType, type AnalysisType } from "compiler/analysis/types";
+import type { AnalysisSymbol } from "compiler/analysis/model";
 import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { containsPosition, nodeRange } from "./ranges";
@@ -44,34 +46,44 @@ export function annotationPrefixAtPosition(
   return match ? match[1] ?? "" : null;
 }
 
-export function annotationCompletionItems(program: Program, prefix: string): CompletionItem[] {
-  const normalizedPrefix = prefix.trim();
+function decoratorValue(type: AnalysisType | undefined): boolean {
+  if (type instanceof NamedType) return /^(Class|Method|Property|Parameter)Decorator$/.test(type.name);
+  if (!(type instanceof FunctionType)) return false;
+  const first = type.parameters[0]?.type;
+  const second = type.parameters[1]?.type;
+  if (second instanceof NamedType && decoratorContextTarget(second.name)) return true;
+  return first instanceof NamedType && first.name === "Function" && type.parameters.length === 1;
+}
+
+export function annotationCompletionItems(program: Program, prefix: string, symbols: AnalysisSymbol[] = []): CompletionItem[] {
   const items: CompletionItem[] = [];
-  for (const annotation of collectAvailableAnnotations(program)) {
-    const label = annotation.name.name;
-    if (normalizedPrefix.length > 0 && !label.startsWith(normalizedPrefix)) {
-      continue;
-    }
+  const seen = new Set<string>();
+  const add = (label: string, detail: string, call: boolean) => {
+    seen.add(label);
     items.push({
       label,
       kind: CompletionItemKind.Function,
-      detail: "Annotation",
-      ...(annotation.parameters.length > 0
-        ? {
-            insertText: `${label}($1)`,
-            insertTextFormat: CompletionItemInsertTextFormat.Snippet,
-            command: {
-              title: "Trigger parameter hints",
-              command: CompletionCommand.TriggerParameterHints,
-            }
-          }
-        : {
-            insertText: label
-          }),
-      sortText: `0-${label}`
+      detail,
+      insertText: call ? `${label}($1)` : label,
+      ...(call ? {
+        insertTextFormat: CompletionItemInsertTextFormat.Snippet,
+        command: { title: "Trigger parameter hints", command: CompletionCommand.TriggerParameterHints }
+      } : {}),
+      sortText: `${detail === "Annotation" ? 0 : 1}-${label}`
     });
+  };
+  for (const annotation of collectAvailableAnnotations(program)) {
+    const label = annotation.name.name;
+    if (label.startsWith(prefix)) add(label, "Annotation", annotation.parameters.length > 0);
   }
-  return items;
+  for (const symbol of symbols) {
+    if (!symbol.name.startsWith(prefix) || seen.has(symbol.name) || symbol.implicitReceiver) continue;
+    if (decoratorValue(symbol.type)) add(symbol.name, "Decorator", false);
+    else if (symbol.type instanceof FunctionType && decoratorValue(symbol.type.returnType)) {
+      add(symbol.name, "Decorator factory", true);
+    }
+  }
+  return items.sort((a, b) => a.label.localeCompare(b.label));
 }
 
 interface JsxBlockCompletionContext {
