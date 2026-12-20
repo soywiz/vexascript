@@ -1,0 +1,2 @@
+function log(value: any) { console.log(value.name, value.x) }
+export default @log class { static x = 7 }

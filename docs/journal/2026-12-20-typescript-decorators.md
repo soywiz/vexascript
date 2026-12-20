@@ -71,6 +71,26 @@ from the declared function and put the explicit receiver before the ordinary
 parameters. A minimal fixture checks both the argument and result diagnostics.
 The injection sample exercises classic reflected constructor metadata.
 
+## Classic default exports and signature diagnostics
+
+A classic decorated anonymous default export used the class expression
+emitter. Early returns for expressions silently dropped its decorators.
+TypeScript treats this position as a declaration. A local binding now gives
+the helper a constructor and keeps the generated name out of the module.
+The tests exercise both placements of `export default` and a decorated
+constructor parameter.
+
+An accessor pair with the setter first exposed a separate duplicate getter
+binding. The getter supplies the read type in either order. The metadata
+generator must also inspect the paired setter for the parameter list.
+
+Three negative programs triggered 17 errors in TypeScript 6.0.3. VexaScript
+previously accepted them and could throw during class initialization. The
+new checks cover required parameter counts, incompatible built-in contexts,
+primitive return values and classic-only target restrictions. Running the
+Go field pass before the method pass initially reported the same errors in
+a different order. Check member decorators together in source order.
+
 ## Remaining scope
 
 The compiler emits both calling conventions. TypeScript has more extensive

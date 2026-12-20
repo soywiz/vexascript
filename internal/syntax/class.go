@@ -132,6 +132,21 @@ func (field *Field) MarshalJSON() ([]byte, error) {
 	}{(*fieldJSON)(field), field.Annotations, field.Unchecked})
 }
 
+// AccessorPartner finds the other declaration of the same descriptor.
+func (class *Class) AccessorPartner(method *Method) *Method {
+	if method.Accessor == "" {
+		return nil
+	}
+	for _, member := range class.Members {
+		other, ok := member.(*Method)
+		if ok && other.Accessor != "" && other.Accessor != method.Accessor &&
+			other.Static == method.Static && other.Name.Name == method.Name.Name {
+			return other
+		}
+	}
+	return nil
+}
+
 func (method *Method) MarshalJSON() ([]byte, error) {
 	type methodJSON Method
 	if method.AnnotationMetadata == nil {

@@ -1,5 +1,5 @@
 import {
-  type AnnotationApplication, type ClassExpression, ClassFieldMember, type ClassMember,
+  accessorPartner, type AnnotationApplication, type ClassExpression, ClassFieldMember, type ClassMember,
   ClassMethodMember, ClassStatement, type Expr, type FunctionParameter, type Node, type OverloadableOperator
 } from "compiler/ast/ast";
 import { unusedIdentifierName } from "compiler/ast/traversal";
@@ -122,7 +122,7 @@ export function legacyDecorators(
   emit: (expr: Expr) => string, metadata: boolean, getHelper: () => string,
   resolve: (name: string) => string, reserve: () => string
 ): LegacyDecorators | undefined {
-  if (!(node instanceof ClassStatement) || !types) return undefined;
+  if (!types || !name) return undefined;
   const classes = decoratorValues(node.annotations, types, emit);
   const instance: string[] = [], statics: string[] = [];
   const keys = new Map<ClassMember, string>();
@@ -147,11 +147,13 @@ export function legacyDecorators(
     const helper = getHelper();
     const field = member instanceof ClassFieldMember ? member : undefined;
     if (metadata) {
+      const pair = method?.accessorKind ? accessorPartner(node, method) : undefined;
+      const metadataParameters = pair?.accessorKind === "set" ? pair.parameters.filter(p => !p.thisParameter) : parameters;
       const property = field ? designType(field.typeAnnotation?.name, resolve)
-        : !method?.accessorKind ? "Function" : designType(method.returnType?.name ?? parameters[0]?.typeAnnotation?.name, resolve);
+        : !method?.accessorKind ? "Function" : designType(method.returnType?.name ?? pair?.returnType?.name ?? metadataParameters[0]?.typeAnnotation?.name, resolve);
       decorators.push(`${helper}.metadata("design:type", ${property})`);
       if (method) {
-        decorators.push(`${helper}.metadata("design:paramtypes", ${parameterTypes(parameters)})`);
+        decorators.push(`${helper}.metadata("design:paramtypes", ${parameterTypes(metadataParameters)})`);
         if (!method.accessorKind) {
           const result = method.async ? "Promise" : method.returnType ? designType(method.returnType.name, resolve) : "void 0";
           decorators.push(`${helper}.metadata("design:returntype", ${result})`);

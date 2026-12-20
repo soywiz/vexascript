@@ -649,6 +649,12 @@ called while the decorator runs. When the host defines `Symbol.metadata`,
 decorators on a class share a metadata object that inherits the base class's
 metadata. A class decorator may return a replacement constructor.
 
+Checked builds report decorators that require more arguments than the
+selected calling convention provides. They also report a mismatched built-in
+context type such as `ClassFieldDecoratorContext` on a method and reject
+known primitive return types where a replacement or initializer is expected.
+A classic parameter or field decorator can return a value that is ignored.
+
 #### Classic TypeScript decorators
 
 Set `compilerOptions.experimentalDecorators` to `true` in `tsconfig.json`
@@ -675,6 +681,13 @@ class BugReport {
   constructor(title: string) { this.title = title }
 }
 ```
+
+An anonymous default export is a class declaration and accepts classic
+decorators on either side of `export default`. A class used as an expression
+in a variable initializer requires standard decorators. Classic decorators
+cannot target a `#private` name or both halves of a get/set pair. When
+metadata is enabled, a decorated getter uses the paired setter's parameter
+types, even when the setter appears first.
 
 Classic class decorators receive the constructor. An instance member receives
 the prototype and key, and a static member receives the constructor and key.

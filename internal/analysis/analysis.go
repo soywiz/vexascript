@@ -476,6 +476,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.recordImportTypes(s, node.ExtraExtendsTypes...)
 		r.recordImportTypes(s, node.ExtraImplementsTypes...)
 		r.analyzeClass(node, s)
+		r.validateClassicTargets(node)
 	case *syntax.TypeAlias:
 		if !r.skipTypeChecks {
 			local := s.child()
@@ -1057,6 +1058,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		}
 		*local.declareClassType(&class) = r.collectClassMembers(&class, local)
 		r.analyzeClass(&class, local)
+		r.validateClassicTargets(node)
 		valueType = "typeof " + class.Name.Name
 		r.typeMembers[node] = typeMember{name: valueType, scope: local}
 	case *syntax.FunctionValue:

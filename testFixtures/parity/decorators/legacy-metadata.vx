@@ -1,0 +1,14 @@
+const r: any = Reflect
+r.metadata = function(name: string, data: any) {
+  console.log(name, Array.isArray(data) ? data.map((x: any) => x.name).join(",") : data?.name)
+}
+function tag(...args: any[]) {}
+class Store {}
+class RecordBox {
+  @tag set first(value: number) {}
+  get first() {return 1}
+  @tag get second(): string {return ""}
+  set second(v: string) {}
+  @tag val!: boolean
+  @tag item: Store = new Store()
+}

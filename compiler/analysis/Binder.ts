@@ -1,4 +1,4 @@
-import { AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, AssignmentExpression, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, ForStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, UpdateExpression, VarStatement } from "compiler/ast/ast";
+import { accessorPartner, AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, AssignmentExpression, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, ForStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, UpdateExpression, VarStatement } from "compiler/ast/ast";
 import type { BindingName, CatchClause, DoWhileStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
 import { ClassInitBlock, RangeExpression } from "compiler/ast/ast";
 
@@ -1141,7 +1141,8 @@ export class Binder {
         continue;
       }
       if (method.accessorKind === "set") {
-        if (method.computed) {
+        // A paired getter supplies the property's read type in either order.
+        if (method.computed || accessorPartner(statement, method)) {
           continue;
         }
         if (!scope.symbols.has(method.name.name)) {

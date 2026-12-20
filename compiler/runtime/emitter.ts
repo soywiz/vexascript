@@ -2595,8 +2595,10 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
   // replaced class must instead close over the final decorated constructor.
   const binding = classLike instanceof ClassStatement && classLike.annotations?.some(item => activeState.expressionTypes?.has(item)) &&
     members.some(member => containsIdentifier(member, classLike.name.name)) ? name : "";
-  const legacy = mode.experimentalDecorators
-    ? legacyDecorators(classLike, name, activeState.expressionTypes, emitListElement, !!mode.emitDecoratorMetadata,
+  const classicDefault = mode.experimentalDecorators && classLike instanceof ClassExpression && inferredName === "default"
+    ? unusedIdentifierName(classLike, "default_1") : "";
+  const legacy = mode.experimentalDecorators && (classLike instanceof ClassStatement || classicDefault)
+    ? legacyDecorators(classLike, classicDefault || name, activeState.expressionTypes, emitListElement, !!mode.emitDecoratorMetadata,
         () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp)
     : undefined;
   const decorations = mode.experimentalDecorators ? undefined
@@ -2647,6 +2649,9 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
   if (binding && legacy?.replaceClass) memberLines.unshift(`static { ${name} = this; }`);
   const code = `class${internalName.length > 0 ? ` ${internalName}` : ""}${extendsClause} {${memberLines.length > 0 ? `\n${memberLines.join("\n")}\n` : ""}}`;
   if (legacy) {
+    if (classicDefault) {
+      return `(() => {\nlet ${classicDefault} = ${code};\n${legacy.calls.join("\n")}\nreturn ${classicDefault};\n})()`;
+    }
     const declaration = !legacy.replaceClass ? code
       : binding ? `let ${name};\n${name} = ${code};` : `let ${name} = ${code};`;
     return [declaration, ...legacy.calls].join("\n");

@@ -1,0 +1,10 @@
+@WORK@/main.vx:5:2 - error MYL2000: The class decorator requires 3 arguments but receives 2
+5 @tag("decorated")
+   ~~~
+@WORK@/main.vx:7:4 - error MYL2000: The method decorator cannot return a primitive value
+7   @primitive read() {}
+     ~~~~~~~~~
+@WORK@/main.vx:8:4 - error MYL2000: ClassFieldDecoratorContext is incompatible with decorator target 'accessor'
+8   @needs accessor z = 2
+     ~~~~~
+Compilation failed for @WORK@/main.vx

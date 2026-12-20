@@ -1,4 +1,4 @@
-import { AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { accessorPartner, AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
 import type { Node } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
@@ -1208,6 +1208,69 @@ export class TypeChecker {
     });
   }
 
+  private validateDecoratorSignature(annotation: AnnotationApplication, value: AnalysisType, target: string): void {
+    const node = annotation.name;
+    if (target === "constructor") {
+      this.issues.push({ message: "Decorators cannot be applied to constructors", node });
+      return;
+    }
+    const primitive = (type: AnalysisType): boolean => type instanceof LiteralType ||
+      (type instanceof BuiltinType && ["string", "number", "boolean", "int", "null", "bigint", "symbol"].includes(type.name));
+    if (primitive(value) || (value instanceof BuiltinType && (value.name === "void" || value.name === "undefined"))) {
+      this.issues.push({ message: "A decorator must be a function", node });
+      return;
+    }
+    if (!(value instanceof FunctionType)) return;
+    const arity = !this.experimentalDecorators ? 2 : target === "class" ? 1 : target === "field" ? 2 : 3;
+    let required = 0;
+    for (let i = 0; i < value.parameters.length; i++) {
+      const parameter = value.parameters[i]!;
+      if (!parameter.optional && !parameter.rest) required = i + 1;
+    }
+    if (required > arity) {
+      this.issues.push({ message: `The ${target} decorator requires ${required} arguments but receives ${arity}`, node });
+      return;
+    }
+    const context = value.parameters[1]?.type;
+    if (!this.experimentalDecorators && context instanceof NamedType) {
+      const kind = /^Class(Method|Getter|Setter|Accessor|Field)?DecoratorContext$/.exec(context.name);
+      if (kind && (kind[1]?.toLowerCase() ?? "class") !== target) {
+        this.issues.push({ message: `${context.name} is incompatible with decorator target '${target}'`, node });
+        return;
+      }
+    }
+    // Classic field and parameter decorators ignore the return value.
+    if (primitive(value.returnType) && !(this.experimentalDecorators && (target === "field" || target === "parameter"))) {
+      this.issues.push({ message: `The ${target} decorator cannot return a primitive value`, node });
+    }
+  }
+
+  private validateClassicTargets(owner: ClassStatement | ClassExpression): void {
+    if (!this.experimentalDecorators || !this.validateTypes) return;
+    const expression = owner instanceof ClassExpression && !this.program.body.some(statement =>
+      statement instanceof ExportStatement && statement.isDefault &&
+      statement.declaration instanceof ExprStatement && statement.declaration.expression === owner);
+    const runtimeDecorator = (items: AnnotationApplication[] | undefined): AnnotationApplication | undefined =>
+      items?.find(item => this.expressionTypes.has(item));
+    const invalidExpression = "Classic decorators cannot be applied to class expressions";
+    const classDecorator = runtimeDecorator(owner.annotations);
+    if (expression && classDecorator) this.issues.push({ message: invalidExpression, node: classDecorator.name });
+    for (const member of owner.members) {
+      const decorator = runtimeDecorator(member.annotations);
+      if (!decorator) continue;
+      if (expression) {
+        this.issues.push({ message: invalidExpression, node: decorator.name });
+      } else if (member.name.name.startsWith("#")) {
+        this.issues.push({ message: "Classic decorators cannot be applied to private identifiers", node: decorator.name });
+      } else if (member instanceof ClassMethodMember && member.accessorKind) {
+        const partner = accessorPartner(owner, member);
+        if (partner && runtimeDecorator(partner.annotations) && owner.members.indexOf(partner) < owner.members.indexOf(member)) {
+          this.issues.push({ message: "Only one accessor in a get/set pair may have classic decorators", node: decorator.name });
+        }
+      }
+    }
+  }
+
   private visitAnnotationApplication(annotation: AnnotationApplication, scope: Scope, target?: string): void {
     const usageOffset = nodeStartOffset(annotation.name);
     const symbol = this.resolve(annotation.name.name, scope, usageOffset);
@@ -1220,12 +1283,7 @@ export class TypeChecker {
       // visit only their arguments, runtime decorators are value expressions.
       const value = this.visitExpression(annotation.decoratorExpression(), scope);
       this.expressionTypes.set(annotation, value);
-      if (this.validateTypes && target === "constructor") {
-        this.issues.push({ message: "Decorators cannot be applied to constructors", node: annotation.name });
-      } else if (this.validateTypes && (value instanceof LiteralType ||
-          (value instanceof BuiltinType && ["string", "number", "boolean", "int", "void", "undefined", "null", "bigint"].includes(value.name)))) {
-        this.issues.push({ message: "A decorator must be a function", node: annotation.name });
-      }
+      if (this.validateTypes) this.validateDecoratorSignature(annotation, value, target);
       return;
     }
     if (!this.validateTypes) return;
@@ -2200,7 +2258,8 @@ export class TypeChecker {
       }
     }
     for (const annotation of member.annotations ?? []) {
-      const target = member instanceof ClassMethodMember && member.name.name === "constructor" ? "constructor" : "member";
+      const target = member instanceof ClassFieldMember ? (member.autoAccessor ? "accessor" : "field")
+        : member.name.name === "constructor" ? "constructor" : member.accessorKind ? member.accessorKind + "ter" : "method";
       this.visitAnnotationApplication(annotation, scope, target);
     }
   }
@@ -2446,6 +2505,7 @@ export class TypeChecker {
         this.validateImplementedInterfaces(statement);
         this.validateAbstractMemberImplementations(statement);
       }
+      this.validateClassicTargets(statement);
     } finally {
       if (classTypeParameterScopeWasAdded) this.endTypeParameterScope();
     }
@@ -5168,6 +5228,7 @@ export class TypeChecker {
         const cls = expression as ClassExpression;
         this.visitStatementAnnotations(cls, scope);
         for (const member of cls.members) this.visitMemberDecorators(member, scope);
+        this.validateClassicTargets(cls);
         break;
       }
       case NodeKind.NewExpression: {
