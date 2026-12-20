@@ -50,11 +50,19 @@ func (r *Result) bindOverloadImport(binding *Binding, overloads []Overload) {
 	}
 }
 
-func (r *Result) resolveOverload(binding *Binding, args []syntax.Node) (Overload, bool) {
-	var fallback Overload
+func (r *Result) resolveOverload(binding *Binding, call *syntax.Call, caller *scope) (Overload, bool) {
+	args := call.Args
+	var fallback, widest Overload
 	for _, overload := range r.overloads[binding] {
+		types := overload.Function.TypeParameters
+		if len(call.TypeArguments) > len(types) {
+			if widest.Function == nil || len(types) > len(widest.Function.TypeParameters) {
+				widest = overload
+			}
+			continue
+		}
 		parameters := overload.Function.Parameters
-		if len(parameters) == len(args) && fallback.Function == nil {
+		if fallback.Function == nil && (len(parameters) == len(args) || len(call.TypeArguments) > 0) {
 			fallback = overload
 		}
 		required := 0
@@ -69,9 +77,17 @@ func (r *Result) resolveOverload(binding *Binding, args []syntax.Node) (Overload
 		if len(args) < required || !rest && len(args) > len(parameters) {
 			continue
 		}
-		if r.matchesOverload(parameters, args) {
+		if len(call.TypeArguments) > 0 && len(call.TypeArguments) == len(types) {
+			origin := explicitCallTypes(types, call.TypeArguments, caller, caller)
+			if r.matchesAmbientOverload(parameters, args, caller, origin) {
+				return overload, true
+			}
+		} else if r.matchesOverload(parameters, args) {
 			return overload, true
 		}
+	}
+	if fallback.Function == nil {
+		return widest, false
 	}
 	return fallback, false
 }
@@ -106,6 +122,45 @@ func (r *Result) matchesOverload(parameters []*syntax.Parameter, args []syntax.N
 	return true
 }
 
+// A member lookup returns the first matching declaration. A call with
+// explicit type arguments may need a later signature from the same interface.
+func (r *Result) explicitInterfaceSignature(call *syntax.Call, caller *scope) (genericSignature, *scope) {
+	receiver, name := call.Callee, "call"
+	if member, ok := receiver.(*syntax.Member); ok && !member.Computed {
+		property, ok := member.Property.(*syntax.Identifier)
+		if !ok {
+			return genericSignature{}, nil
+		}
+		receiver, name = member.Object, property.Name
+	}
+	value := r.expressionType(receiver, caller)
+	base, args := typeReference(value.name)
+	for owner := value.scope; owner != nil; owner = owner.parent {
+		alias, found := owner.aliasAt(base)
+		if !found {
+			continue
+		}
+		if alias.object == nil {
+			break
+		}
+		origin, valid := alias.specialize(value.scope, args, make(map[aliasReference]bool))
+		if !valid {
+			break
+		}
+		for _, item := range alias.object.Members {
+			method, ok := item.(*syntax.InterfaceMethod)
+			if !ok || method.Computed || method.Name.Name != name || len(method.TypeParameters) < len(call.TypeArguments) {
+				continue
+			}
+			signature := genericSignatureOf(method)
+			signature.receiver = value
+			return signature, origin
+		}
+		break
+	}
+	return genericSignature{}, nil
+}
+
 func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syntax.Function, *scope) {
 	imported, owner := r.importedCalleeType(call.Callee, caller)
 	if owner == nil || len(imported.AmbientSignatures) < 2 {
@@ -113,7 +168,14 @@ func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syn
 	}
 	origin := owner.importScope(imported)
 	for _, candidate := range imported.AmbientSignatures {
-		if len(candidate.TypeParameters) == 0 && r.matchesAmbientOverload(candidate.Parameters, call.Args, caller, origin) {
+		if len(candidate.TypeParameters) != len(call.TypeArguments) {
+			continue
+		}
+		context := origin
+		if len(call.TypeArguments) > 0 {
+			context = explicitCallTypes(candidate.TypeParameters, call.TypeArguments, origin, caller)
+		}
+		if r.matchesAmbientOverload(candidate.Parameters, call.Args, caller, context) {
 			return candidate, origin
 		}
 	}

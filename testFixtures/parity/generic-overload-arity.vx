@@ -1,0 +1,3 @@
+function pick(value: string): number { return 1 }
+function pick<T>(value: T): T { return value }
+pick<string, number>("hello")

@@ -1,0 +1,9 @@
+function pick(value: string): number { return 1 }
+function pick<T>(value: T): T { return value }
+pick<number>("hello")
+interface Options {
+  choose(value: string): number;
+  choose<T>(value: T): T;
+}
+declare const obj: Options
+obj.choose<number>("hello")

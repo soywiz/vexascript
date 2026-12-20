@@ -1170,9 +1170,9 @@ export interface TokenizeOptions {
 
 export type TokenizeLanguage = "vexa" | "typescript";
 
-// JSX and generic arrows both start with <Name>. Only switch to code
-// when the type list is followed by a parameter list and an arrow signature.
-function startsGenericArrow(reader: StrReader): boolean {
+// Both generic arrows and interface call signatures start with a type
+// parameter list followed by a parameter list, which can resemble JSX.
+function startsGenericSignature(reader: StrReader, previous: ScannedToken | undefined): boolean {
   const text = reader.str;
   let index = reader.offset;
   const skipTrivia = (): void => {
@@ -1213,7 +1213,9 @@ function startsGenericArrow(reader: StrReader): boolean {
   };
   if (!skipGroup("<", ">") || !skipGroup("(", ")")) return false;
   const hasReturnType = text[index] === ":";
+  const member = previous?.value === "{" || previous?.value === ";" || previous?.value === ",";
   do {
+    if (member && hasReturnType && (text[index] === ";" || text[index] === "}")) return true;
     if (text.startsWith("=>", index) || text.startsWith("->", index)) return true;
     if (text.startsWith("</", index)) return false;
   } while (hasReturnType && ++index < text.length);
@@ -1427,7 +1429,7 @@ function scanTokens(input: string, options: TokenizeOptions, visit?: (token: Sca
         tokenAllowsRegExpLiteral(previousSignificantToken)
       ) {
         const nextCode = peekNextCode(reader);
-        if (nextCode === CODE_GT || (isIdentifierStartCode(nextCode) && !startsGenericArrow(reader))) {
+        if (nextCode === CODE_GT || (isIdentifierStartCode(nextCode) && !startsGenericSignature(reader, previousSignificantToken))) {
           readJsxElement();
           atContainerStart = false;
           continue;
@@ -1639,7 +1641,7 @@ function scanTokens(input: string, options: TokenizeOptions, visit?: (token: Sca
       tokenAllowsRegExpLiteral(previousSignificantToken)
     ) {
       const nextCode = peekNextCode(reader);
-      if (nextCode === CODE_GT || (isIdentifierStartCode(nextCode) && !startsGenericArrow(reader))) {
+      if (nextCode === CODE_GT || (isIdentifierStartCode(nextCode) && !startsGenericSignature(reader, previousSignificantToken))) {
         readJsxElement();
         continue;
       }

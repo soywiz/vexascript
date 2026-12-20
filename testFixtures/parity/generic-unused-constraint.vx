@@ -1,0 +1,2 @@
+function marker<T extends string>(): number { return 1 }
+marker<number>()

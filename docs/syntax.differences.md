@@ -132,6 +132,12 @@ As in TypeScript, generic methods can shadow type parameters of a class or
 interface. In `reduce` and `reduceRight` the initial value can supply an
 accumulator type different from the array element type.
 
+Both languages accept generic call signatures such as `<T>(value: T): T`
+inside an interface. Explicit type arguments rule out non-generic overloads.
+TypeScript uses a single implementation for an overloaded function.
+VexaScript can provide separate bodies and uses the selected implementation
+when emitting a direct call, including in transpile-only builds.
+
 VexaScript follows TypeScript for several call inference details. Class construction infers generic type arguments from argument values and uses a surrounding instance annotation to check the constructor arguments.
 
 - an unannotated parameter with a default infers the default's type and is

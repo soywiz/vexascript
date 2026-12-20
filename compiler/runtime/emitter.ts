@@ -48,6 +48,7 @@ function rewriteImportPath(path: string): string {
 }
 
 interface RuntimeOverloadInfo {
+  typeParameters?: string[];
   emittedName: string;
   parameterTypes: string[];
   hasBody: boolean;
@@ -455,8 +456,21 @@ function resolveOverloadedFunctionCall(call: CallExpression): string | null {
     return null;
   }
   const argumentTypes = call.args.map((argument) => typeMangleName(activeState.expressionTypes?.get(argument as unknown as Node)));
-  const match = overloads.find((candidate) => candidate.hasBody && isOverloadMatch(candidate, argumentTypes))
-    ?? overloads.find((candidate) => candidate.hasBody && candidate.parameterTypes.length === call.args.length);
+  const explicit = call.typeArguments ?? [];
+  // Transpile-only also needs the explicit substitutions to select the
+  // correct implementation. Its emitted name still uses the original types.
+  const candidates = explicit.length
+    ? overloads.filter(candidate => (candidate.typeParameters?.length ?? 0) >= explicit.length)
+      .map(candidate => ({
+        ...candidate,
+        parameterTypes: candidate.parameterTypes.map(name => {
+          const index = candidate.typeParameters?.indexOf(name) ?? -1;
+          return explicit[index]?.name ?? name;
+        })
+      }))
+    : overloads;
+  const match = candidates.find(candidate => candidate.hasBody && isOverloadMatch(candidate, argumentTypes))
+    ?? candidates.find(candidate => candidate.hasBody && candidate.parameterTypes.length === call.args.length);
   if (!match) return null;
   return match.emittedName;
 }
@@ -3546,6 +3560,7 @@ function distinctRuntimeOverloads(name: string, functions: readonly FunctionStat
     if (!existing || !existing.hasBody && fn.missingBody !== true) {
       overloads.set(emittedName, {
         emittedName,
+        typeParameters: (fn.typeParameters ?? []).map(parameter => parameter.name.name),
         parameterTypes: visibleParameterTypeNames(fn.parameters),
         hasBody: fn.missingBody !== true,
         rest: fn.parameters.some((parameter) => parameter.rest === true)
