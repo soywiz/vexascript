@@ -315,6 +315,7 @@ async function startRuntimeAssetWatchers(): Promise<void> {
 
 async function runBuild(): Promise<void> {
   await ensureGeneratedEmbedSupportFiles();
+  if (process.argv.includes("--prepare-only")) return;
   await removeLegacyPlaygroundArtifacts();
   await copyRuntimeAssets();
   if (isWatch) {

@@ -3,7 +3,9 @@ export interface SimpleContentChangeLike {
   rangeLength?: number;
 }
 
-function isSimpleInsertion(change: SimpleContentChangeLike | undefined): boolean {
+function isSimpleInsertion(
+  change: SimpleContentChangeLike | undefined,
+): change is SimpleContentChangeLike & { text: string } {
   if (!change || typeof change.text !== "string") {
     return false;
   }
@@ -24,7 +26,7 @@ export function shouldTriggerValueSuggestions(contentChanges: readonly SimpleCon
   if (!isSimpleInsertion(change)) {
     return false;
   }
-  return /:\s*$/u.test(change.text!);
+  return /:\s*$/u.test(change.text);
 }
 
 export function shouldKeepValueSuggestions(
@@ -38,5 +40,5 @@ export function shouldKeepValueSuggestions(
   if (!isSimpleInsertion(change)) {
     return false;
   }
-  return /^[\t ]+$/u.test(change.text!);
+  return /^[\t ]+$/u.test(change.text);
 }

@@ -1,5 +1,5 @@
-// @ts-nocheck
-import { collectTopLevelDeclarationsFromAst } from "compiler/analysis/projectIndex";
+import type { IPosition, IRange } from "monaco-editor";
+import type { Diagnostic, Range } from "vscode-languageserver/node.js";
 import type { Statement } from "compiler/ast/ast";
 import { parseSource } from "compiler/pipeline/parse";
 import {
@@ -10,6 +10,7 @@ import { createAnalysisSession } from "compiler/lsp/analysisSession";
 import { createAutoAwaitDecorations } from "compiler/lsp/autoAwaitDecorations";
 import { collectCodeActions } from "compiler/lsp/codeActionsAggregate";
 import {
+  completionSessionOptions,
   createCompletionItemsForPosition,
   recoverSourceForJsxTagCompletion,
 } from "compiler/lsp/completion";
@@ -36,35 +37,38 @@ import { createDocumentSymbols } from "compiler/lsp/symbols";
 import { createSemanticTokens } from "compiler/lsp/semanticTokens";
 import { setVfs } from "compiler/vfs";
 import type { AmbientModuleLocation } from "compiler/lsp/ambientTypesLoader";
-import type { SymbolExport } from "compiler/lsp/importFixes";
 import {
   bundledDomRuntimeUrl,
   bundledRuntimeUrl,
   bundledVexaRuntimeUrl,
 } from "../../generated/embed-asset-manifest";
 import { WorkspaceVfs } from "./workspaceVfs";
-import { createCachedWorkspaceSessionResolver } from "./workspaceSessions";
+import { createCachedWorkspaceSessionResolver, createWorkspaceSymbolIndex } from "./workspaceSessions";
 import { collectWorkspaceDiagnostics } from "./workspaceDiagnostics";
 import {
   createFileEntry,
   createFolderEntry,
   pathToUri,
-  updateFileContent,
   type WorkspaceEntry,
   type WorkspaceFile,
 } from "./workspace";
 import {
   normalizeWorkspacePath as normalizePath,
-  workspacePathBasename as basename,
   workspacePathDirname as dirname,
 } from "./workspacePaths";
 
-type WorkerRequest = {
-  id: number;
-  feature: string;
-  snapshot: WorkerSnapshot;
-  params?: Record<string, unknown>;
-};
+type WorkerRequest = { id: number; snapshot: WorkerSnapshot } & (
+  | { feature: "formatDocument" | "diagnostics" | "autoAwaitDecorations" | "documentSymbols" | "foldingRanges"; params?: Record<string, never> }
+  | { feature: "formatRange" | "inlayHints"; params: { range: IRange } }
+  | { feature: "formatOnType"; params: { position: IPosition; character: string } }
+  | { feature: "completion" | "hover" | "signatureHelp" | "definition" | "renameLocation"
+      | "documentHighlights" | "linkedEditingRanges"; params: IPosition }
+  | { feature: "references"; params: IPosition & { includeDeclaration: boolean } }
+  | { feature: "renameEdits"; params: IPosition & { newName: string } }
+  | { feature: "codeActions"; params: { range: Range; diagnostics: Diagnostic[] } }
+  | { feature: "selectionRanges"; params: { positions: IPosition[] } }
+  | { feature: "semanticTokens"; params?: { range?: IRange } }
+);
 
 type WorkerSnapshot = {
   uri: string;
@@ -212,6 +216,8 @@ function ensureFoldersForEntries(entries: WorkspaceEntry[]): WorkspaceEntry[] {
   ];
 }
 
+const collectWorkspaceSymbols = createWorkspaceSymbolIndex();
+
 function createWorkerContext(snapshot: WorkerSnapshot) {
   const entries = ensureFoldersForEntries([
     ...snapshot.entries.filter((entry) => !isRuntimeDeclarationPath(entry.path) && entry.path !== "/runtime"),
@@ -280,27 +286,7 @@ function createWorkerContext(snapshot: WorkerSnapshot) {
     pathToUri,
   });
 
-  const getWorkspaceExportedSymbols = async (): Promise<SymbolExport[]> => {
-    const symbols: SymbolExport[] = [];
-    const aliasByPath = new Map(Object.entries(importMappings).map(([specifier, targetPath]) => [targetPath, specifier]));
-    for (const entry of entries) {
-      if (entry.kind !== "file" || entry.language !== "vexa") {
-        continue;
-      }
-      const session = await getWorkspaceSessionForFilePath(entry.path);
-      for (const declaration of collectTopLevelDeclarationsFromAst(session?.ast ?? null)) {
-        symbols.push({
-          name: declaration.name,
-          kind: declaration.kind,
-          filePath: entry.path,
-          ...(aliasByPath.get(entry.path) ? { importPath: aliasByPath.get(entry.path) } : {}),
-          ...(declaration.receiverType ? { receiverType: declaration.receiverType } : {}),
-          ...(declaration.memberKind ? { memberKind: declaration.memberKind } : {}),
-        });
-      }
-    }
-    return symbols;
-  };
+  const getWorkspaceExportedSymbols = () => collectWorkspaceSymbols(entries, importMappings, snapshot);
 
   const resolverContext = {
     uri: snapshot.uri,
@@ -311,17 +297,7 @@ function createWorkerContext(snapshot: WorkerSnapshot) {
     getExportedSymbols: getWorkspaceExportedSymbols,
   };
 
-  return {
-    entries,
-    importMappings,
-    globalSymbols,
-    workspaceVfs,
-    getWorkspaceFileSource,
-    getWorkspaceGlobalDeclarations,
-    getWorkspaceSessionForFilePath,
-    getWorkspaceExportedSymbols,
-    resolverContext,
-  };
+  return { getWorkspaceGlobalDeclarations, resolverContext };
 }
 
 async function createSession(snapshot: WorkerSnapshot, context: ReturnType<typeof createWorkerContext>) {
@@ -335,11 +311,12 @@ async function createSession(snapshot: WorkerSnapshot, context: ReturnType<typeo
   if (!importAst) {
     return createAnalysisSession(snapshot.source, { ambientDeclarations });
   }
-  const { externalDeclarations, importedSymbols, invalidImportedBindings } =
+  const { externalDeclarations, externalDeclarationLocations, importedSymbols, invalidImportedBindings } =
     await collectAllImportedDeclarations(importAst, context.resolverContext);
   const globalDeclarations = await context.getWorkspaceGlobalDeclarations();
   return createAnalysisSession(snapshot.source, {
     externalDeclarations,
+    externalDeclarationLocations,
     ambientDeclarations: [...globalDeclarations.declarations, ...ambientDeclarations],
     ambientDeclarationLocations: globalDeclarations.locations,
     invalidImportedBindings,
@@ -347,7 +324,7 @@ async function createSession(snapshot: WorkerSnapshot, context: ReturnType<typeo
   });
 }
 
-function toLspRange(range: any) {
+function toLspRange(range: IRange) {
   return {
     start: { line: range.startLineNumber - 1, character: range.startColumn - 1 },
     end: { line: range.endLineNumber - 1, character: range.endColumn - 1 },
@@ -355,18 +332,18 @@ function toLspRange(range: any) {
 }
 
 async function runFeature(request: WorkerRequest): Promise<unknown> {
-  const params = request.params ?? {};
-  switch (request.feature) {
+  const { feature, params } = request;
+  switch (feature) {
     case "formatDocument":
       return createFullDocumentFormatEdit(request.snapshot.source);
     case "formatRange":
       return createRangeFormatEdit(request.snapshot.source, toLspRange(params.range));
     case "formatOnType": {
-      const position = params.position as { lineNumber: number; column: number };
+      const position = params.position;
       return createOnTypeFormattingEdits(
         request.snapshot.source,
         { line: position.lineNumber - 1, character: position.column - 1 },
-        params.character as string
+        params.character
       );
     }
   }
@@ -375,7 +352,7 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
   const context = createWorkerContext(request.snapshot);
   const session = await createSession(request.snapshot, context);
 
-  switch (request.feature) {
+  switch (feature) {
     case "diagnostics":
       return collectWorkspaceDiagnostics(
         {
@@ -384,7 +361,7 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
           getPositionAt: (offset: number) => offsetToPosition(request.snapshot.source, offset),
         },
         session,
-        context
+        context.resolverContext
       );
 
     case "autoAwaitDecorations":
@@ -395,44 +372,25 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
         text: request.snapshot.source,
         ...context.resolverContext,
         ambientDeclarations: session.ambientDeclarations,
-        recoverAnalysisSession: (source: string) => createAnalysisSession(source, {
-          externalDeclarations: session.externalDeclarations,
-          ambientDeclarations: session.ambientDeclarations,
-          ambientModuleDeclarations: session.ambientModuleDeclarations,
-          ambientModuleLocations: session.ambientModuleLocations,
-          invalidImportedBindings: session.invalidImportedBindings,
-          ambientDeclarationLocations: session.ambientDeclarationLocations,
-          importedSymbols: session.importedSymbols
-        }),
+        ...completionSessionOptions(session, request.snapshot.uri),
         classResolverCache: createClassResolverCache(),
       };
-      if (!session.ast || !session.analysis) {
-        const items = await createCompletionItemsForPosition(
-          session.ast,
-          (params.lineNumber as number) - 1,
-          (params.column as number) - 1,
-          session.analysis,
-          [],
-          completionOptions
-        );
-        return { keywordOnly: true, items };
-      }
       const items = await createCompletionItemsForPosition(
         session.ast,
-        (params.lineNumber as number) - 1,
-        (params.column as number) - 1,
+        params.lineNumber - 1,
+        params.column - 1,
         session.analysis,
         [],
         completionOptions
       );
-      return { keywordOnly: false, items };
+      return { keywordOnly: !session.ast || !session.analysis, items };
     }
 
     case "hover": {
       if (!session.analysis || !session.ast) return null;
       return resolveHoverWithLocalFallback({
-        line: (params.lineNumber as number) - 1,
-        character: (params.column as number) - 1,
+        line: params.lineNumber - 1,
+        character: params.column - 1,
         session,
         ...context.resolverContext,
       });
@@ -443,8 +401,8 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
       return createSignatureHelp(
         session.ast,
         session.analysis,
-        (params.lineNumber as number) - 1,
-        (params.column as number) - 1,
+        params.lineNumber - 1,
+        params.column - 1,
         {
           ...context.resolverContext,
           ambientDeclarations: session.ambientDeclarations,
@@ -456,8 +414,8 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
     case "definition": {
       if (!session.analysis || !session.ast) return [];
       const location = await resolveDefinitionWithLocalFallback({
-        line: (params.lineNumber as number) - 1,
-        character: (params.column as number) - 1,
+        line: params.lineNumber - 1,
+        character: params.column - 1,
         session,
         ...context.resolverContext,
       });
@@ -468,8 +426,8 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
       if (!session.analysis || !session.ast) return [];
       return resolveReferencesAcrossFiles(
         {
-          line: (params.lineNumber as number) - 1,
-          character: (params.column as number) - 1,
+          line: params.lineNumber - 1,
+          character: params.column - 1,
           session,
           ...context.resolverContext,
         },
@@ -480,8 +438,8 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
       if (!session.analysis) return null;
       return createPrepareRename(
         session.analysis,
-        (params.lineNumber as number) - 1,
-        (params.column as number) - 1,
+        params.lineNumber - 1,
+        params.column - 1,
         session.ast ?? undefined
       );
     }
@@ -489,11 +447,11 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
     case "renameEdits":
       if (!session.analysis || !session.ast) return { changes: {} };
       return await resolveRenameAcrossFiles({
-        line: (params.lineNumber as number) - 1,
-        character: (params.column as number) - 1,
+        line: params.lineNumber - 1,
+        character: params.column - 1,
         session,
         ...context.resolverContext,
-      }, params.newName as string) ?? { changes: {} };
+      }, params.newName) ?? { changes: {} };
 
     case "codeActions":
       if (!session.ast) return [];
@@ -508,11 +466,11 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
 
     case "documentHighlights":
       if (!session.analysis) return [];
-      return createDocumentHighlights(session.analysis, (params.lineNumber as number) - 1, (params.column as number) - 1);
+      return createDocumentHighlights(session.analysis, params.lineNumber - 1, params.column - 1);
 
     case "linkedEditingRanges": {
       if (!session.analysis) return null;
-      const ranges = session.analysis.getRenameRangesAt((params.lineNumber as number) - 1, (params.column as number) - 1);
+      const ranges = session.analysis.getRenameRangesAt(params.lineNumber - 1, params.column - 1);
       return ranges.length <= 1 ? null : ranges;
     }
 
@@ -524,7 +482,7 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
 
     case "selectionRanges":
       return session.ast
-        ? createSelectionRanges(session.ast, (params.positions as Array<{ lineNumber: number; column: number }>).map((position) => ({
+        ? createSelectionRanges(session.ast, params.positions.map((position) => ({
             line: position.lineNumber - 1,
             character: position.column - 1,
           })))
@@ -544,13 +502,13 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
         text: request.snapshot.source,
         ast: session.ast,
         analysis: session.analysis,
-        ...(params.range ? { range: toLspRange(params.range) } : {}),
+        ...(params?.range ? { range: toLspRange(params.range) } : {}),
         tokenModifiersByRangeKey,
       })?.data ?? [];
     }
 
     default:
-      throw new Error(`Unknown VexaScript language worker feature: ${request.feature}`);
+      throw new Error(`Unknown VexaScript language worker feature: ${feature}`);
   }
 }
 

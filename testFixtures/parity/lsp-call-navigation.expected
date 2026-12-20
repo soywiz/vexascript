@@ -5,4 +5,6 @@
 {"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter width: int\n```"},"range":{"start":{"line":2,"character":42},"end":{"line":2,"character":47}}}}
 {"id":6,"result":{"uri":"file://@WORK@/primary/main.vx","range":{"start":{"line":3,"character":6},"end":{"line":3,"character":11}}}}
 {"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\nparameter width: int\n```"},"range":{"start":{"line":7,"character":42},"end":{"line":7,"character":47}}}}
-{"id":8,"result":null}
+{"id":8,"result":{"uri":"file://@WORK@/argument/main.vx","range":{"start":{"line":4,"character":6},"end":{"line":4,"character":11}}}}
+{"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst count: number\n```"},"range":{"start":{"line":5,"character":9},"end":{"line":5,"character":14}}}}
+{"id":10,"result":null}

@@ -45,6 +45,7 @@ import {
 import { collectCrossFileTypeDiagnostics, collectModuleNotFoundDiagnostics } from "./crossFileTypeDiagnostics";
 import { buildAmbientModuleSymbolExports, buildSymbolExports, uriToFilePath } from "./importFixes";
 import {
+  completionSessionOptions,
   createCompletionItemsForPosition,
   createKeywordOnlyCompletionItems,
   isContextualSpaceCompletionPosition
@@ -698,20 +699,7 @@ export function startLspServer(options: LspServerOptions): void {
       ...triggerOptions,
       ...featureContext(currentDoc.uri),
       getExportedSymbols: () => getExportedSymbolsForSession(session),
-      ambientModuleDeclarations: session.ambientModuleDeclarations,
-      externalDeclarations: session.externalDeclarations,
-      externalDeclarationLocations: session.externalDeclarationLocations,
-      recoverAnalysisSession: (source: string) => createAnalysisSession(source, {
-        parserOptions: editorParserOptions(currentDoc.uri),
-        externalDeclarations: session.externalDeclarations,
-        externalDeclarationLocations: session.externalDeclarationLocations,
-        ambientDeclarations: session.ambientDeclarations,
-        ambientModuleDeclarations: session.ambientModuleDeclarations,
-        ambientModuleLocations: session.ambientModuleLocations,
-        invalidImportedBindings: session.invalidImportedBindings,
-        ambientDeclarationLocations: session.ambientDeclarationLocations,
-        importedSymbols: session.importedSymbols
-      })
+      ...completionSessionOptions(session, currentDoc.uri)
     };
     if (!session.ast) {
       return createCompletionItemsForPosition(

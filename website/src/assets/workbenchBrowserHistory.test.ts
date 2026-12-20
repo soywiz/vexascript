@@ -74,8 +74,8 @@ describe("website workbench browser history", () => {
       snapshot
     );
 
-    expect(state.page).toBe("playground");
-    expect(state.nested).toEqual({ keep: true });
+    expect(state["page"]).toBe("playground");
+    expect(state["nested"]).toEqual({ keep: true });
     expect(readWorkbenchBrowserHistorySnapshot(state, "playground-editor")).toEqual(snapshot);
   });
 
