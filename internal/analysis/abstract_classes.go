@@ -29,7 +29,7 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 	if class.Abstract || class.Declared || class.ExtendsType == nil {
 		return
 	}
-	parent, parentScope := origin.classType(class.BaseName())
+	parent, parentScope := origin.classType(origin.parentName(class))
 	if parent == nil {
 		return
 	}

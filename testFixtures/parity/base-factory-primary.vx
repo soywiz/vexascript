@@ -1,0 +1,5 @@
+class Parent(val name: string)
+class Primary(name: string) extends Parent(name) {}
+class Fixed extends Parent("fixed") {}
+class Empty() extends Parent("empty") {}
+console.log(new Primary("via").name, new Fixed().name, new Empty().name)

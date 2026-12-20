@@ -230,7 +230,7 @@ func classMemberForAccess(class *syntax.Class, origin *scope, name string, prefe
 				}
 			}
 		}
-		class, origin = origin.classType(class.BaseName())
+		class, origin = origin.classType(origin.parentName(class))
 	}
 	return nil, nil
 }

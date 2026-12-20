@@ -2587,13 +2587,19 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
     !(member instanceof ClassFieldMember) || member.declared !== true
   );
   const initBlocks = classLike.initBlocks ?? [];
-  const runtimeBaseName = classLike.extendsType &&
+  let runtimeBaseName = classLike.extendsType &&
     (activeState.sourceLanguage === "typescript" ||
       !activeState.interfaceNames.has(classLike.extendsType.name) ||
       activeState.classNames.has(classLike.extendsType.name) ||
       activeState.runtimeConstructorNames.has(eraseTypeArguments(classLike.extendsType.name)))
     ? eraseTypeArguments(classLike.extendsType.name)
     : null;
+  const factory = classLike.extendsType && classLike.extendsArguments &&
+    (activeState.sourceLanguage === "typescript" || activeState.expressionTypes?.has(classLike.extendsType));
+  if (factory && classLike.extendsType && classLike.extendsArguments) {
+    const callee = new Identifier(eraseTypeArguments(classLike.extendsType.name));
+    runtimeBaseName = emitListElement(new CallExpression(callee, classLike.extendsArguments));
+  }
   const explicitConstructor = members.some(
     (member) => member instanceof ClassMethodMember && member.name.name === "constructor"
   );
@@ -2610,7 +2616,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
         () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp)
     : undefined;
   const decorations = mode.experimentalDecorators ? undefined
-    : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding, inferredName);
+    : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding, inferredName, runtimeBaseName);
   if (decorations && !activeState.decorators.helper) {
     activeState.decorators.helper = unusedIdentifierName(activeState.decorators.root ?? classLike, "$$vexaDecorate");
   }
@@ -2618,7 +2624,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
     classLike.primaryConstructorParameters,
     members,
     initBlocks,
-    classLike.extendsArguments,
+    factory ? undefined : classLike.extendsArguments,
     runtimeBaseName !== null,
     decorations
   );
@@ -2652,7 +2658,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
     )),
     ...emitClassDelegateMembers(classLike as ClassStatement, members)
   );
-  const extendsClause = runtimeBaseName ? ` extends ${runtimeBaseName}` : "";
+  const extendsClause = runtimeBaseName ? ` extends ${decorations ? decorations.state + ".base" : runtimeBaseName}` : "";
   const internalName = binding ? "" : name;
   if (binding && legacy?.replaceClass) memberLines.unshift(`static { ${name} = this; }`);
   const code = `class${internalName.length > 0 ? ` ${internalName}` : ""}${extendsClause} {${memberLines.length > 0 ? `\n${memberLines.join("\n")}\n` : ""}}`;

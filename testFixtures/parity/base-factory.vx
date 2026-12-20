@@ -1,0 +1,20 @@
+const events: string[] = []
+class Parent {
+  constructor(public name: string) {}
+  hello() { return this.name }
+}
+function dec(label: string) {
+  events.push("eval " + label)
+  return function(value: any, context: any) { events.push("apply " + label) }
+}
+function base() {
+  events.push("base")
+  return Parent
+}
+@dec("class")
+class Child extends base() {
+  @dec("method") label() { return "child" }
+}
+const a = new Child("Ada")
+const b = new Child("Grace")
+console.log(events.join(","), a.hello(), b.hello(), a.label())

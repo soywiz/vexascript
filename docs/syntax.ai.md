@@ -314,6 +314,10 @@ zero-argument call. If the base constructor has required parameters,
 `extends Base` is an error and `extends Base(arguments...)` is required. Omit
 the invocation only when every base parameter is optional or defaulted.
 
+For a function returning a class, write `class Child extends chooseBase() {}`.
+Omit the primary parameter list. The factory runs once at class definition.
+Pass instance arguments to `new Child(...)`.
+
 Never instantiate an abstract class directly. Both `Entity(...)` and
 `new Entity(...)` are errors; construction is valid only through a concrete
 subclass.

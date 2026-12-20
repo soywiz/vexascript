@@ -1,5 +1,5 @@
 import { BinaryExpression, Identifier, ImportStatement, JsxAttribute, JsxElement, nodeStartOffset, UnaryExpression } from "compiler/ast/ast";
-import type { Node, ObjectLiteral, Program, Statement } from "compiler/ast/ast";
+import type { ClassStatement, Node, ObjectLiteral, Program, Statement } from "compiler/ast/ast";
 
 import { childNodes } from "compiler/ast/traversal";
 import { Binder } from "./Binder";
@@ -17,7 +17,7 @@ import type {
 import { TypeChecker } from "./TypeChecker";
 import type { ExternalDeclarationIndex } from "./declarationIndex";
 import { DefiniteAssignmentChecker } from "./DefiniteAssignmentChecker";
-import { type AnalysisType, typeToString, FunctionType, isUnknownType } from "./types";
+import { type AnalysisType, typeToString, FunctionType, NamedType, isUnknownType } from "./types";
 import { normalizeImportedSymbolSources, type ImportedSymbolResolution } from "compiler/importedSymbols";
 import { IdentifierResolution, resolveScopeSymbol, type BoundAnalysis } from "./model";
 import { monotonicNow } from "compiler/utils/time";
@@ -152,6 +152,7 @@ export class Analysis {
   private readonly jsxPropsByElement: ReadonlyMap<JsxElement, ReadonlyMap<string, AnalysisType>>;
   private readonly operatorResolutions: OperatorResolution[];
   private readonly extensionPropertyResolutions: ExtensionPropertyResolution[];
+  private readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
   readonly completionMembers?: (type: AnalysisType) => ReadonlyMap<string, AnalysisType> | undefined;
   private readonly contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
@@ -270,6 +271,7 @@ export class Analysis {
     this.jsxPropsByElement = checked.jsxPropsByElement;
     this.operatorResolutions = checked.operatorResolutions;
     this.extensionPropertyResolutions = checked.extensionPropertyResolutions;
+    this.classDeclarations = checked.classDeclarations;
     this.expressionTypes = checked.expressionTypes;
     this.contextualObjectLiteralProperties = checked.contextualObjectLiteralProperties;
     this.contextualObjectLiteralPropertyOwnerTypeNames = checked.contextualObjectLiteralPropertyOwnerTypeNames;
@@ -310,6 +312,15 @@ export class Analysis {
       result.push(value);
     }
     return result;
+  }
+
+  // Constructor calls on a primary base belong to the derived constructor.
+  // Only a factory call carries an inferred base expression type.
+  inheritedClass(statement: ClassStatement): ClassStatement | undefined {
+    if (!statement.extendsType) return undefined;
+    if (!statement.extendsArguments) return this.classDeclarations?.get(statement.extendsType.name);
+    const parent = this.expressionTypes.get(statement.extendsType);
+    return parent instanceof NamedType ? this.classDeclarations?.get(parent.name) : undefined;
   }
 
   getExpressionType(node: Node): AnalysisType | undefined {

@@ -250,7 +250,7 @@ func (p *parser) classLike(declared bool, kind Kind) *Class {
 				continue
 			}
 			class.ExtendsType = parent
-			if !p.typeScript && p.take("(") {
+			if p.take("(") {
 				class.ExtendsArguments = p.callArguments()
 			}
 			continue

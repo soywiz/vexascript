@@ -3,6 +3,7 @@ package analysis
 import (
 	"iter"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -152,6 +153,15 @@ func (r *Result) classHierarchy(name string, origin *scope) iter.Seq[classMember
 	}
 }
 
+func (s *scope) parentName(class *syntax.Class) string {
+	if class.ExtendsArguments != nil && class.Name != nil {
+		if info := s.classInfo(class); info != nil {
+			return info.Parent
+		}
+	}
+	return class.BaseName()
+}
+
 func (s *scope) classInfo(class *syntax.Class) *classMembers {
 	for current := s; current != nil; current = current.parent {
 		if declared := current.classDeclarations[class.Name.Name]; declared != nil && declared.Declaration == class {
@@ -236,7 +246,7 @@ func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool
 			return true
 		}
 		seen[class] = true
-		base := class.BaseName()
+		base := origin.parentName(class)
 		if base == "" {
 			return false
 		}
@@ -257,7 +267,67 @@ func (r *Result) member(class, name string) *Binding {
 	return nil
 }
 
+func (r *Result) analyzeBaseFactory(class *syntax.Class, s *scope) bool {
+	base := class.ExtendsType
+	if base == nil || class.ExtendsArguments == nil || class.PrimaryParameters != nil {
+		return false
+	}
+	name, typeArgs := typeReference(base.Name)
+	parts := strings.Split(name, ".")
+	if !class.TypeScript {
+		binding := s.lookup(parts[0])
+		if binding == nil {
+			return false
+		}
+		if len(parts) != 1 || binding.Kind != "function" {
+			member := binding.member
+			for _, property := range parts[1:] {
+				var ok bool
+				member, ok = member.at(strconv.Quote(property), make(map[aliasReference]bool))
+				if !ok {
+					return false
+				}
+			}
+			if _, callable := callableValueSignature(member); !callable && member.method == nil && member.name != "function" {
+				return false
+			}
+		}
+	}
+	identifier := func(name string) *syntax.Identifier {
+		return &syntax.Identifier{Base: base.Base, Name: name}
+	}
+	var callee syntax.Node = base
+	if len(parts) > 1 || len(typeArgs) > 0 {
+		callee = identifier(parts[0])
+		for _, part := range parts[1:] {
+			callee = &syntax.Member{Base: syntax.Base{Kind: syntax.MemberExpression, Range: base.Range}, Object: callee, Property: identifier(part)}
+		}
+	}
+	call := &syntax.Call{Base: syntax.Base{Kind: syntax.CallExpression, Range: base.Range}, Callee: callee, Args: class.ExtendsArguments}
+	for _, argument := range typeArgs {
+		call.TypeArguments = append(call.TypeArguments, identifier(argument))
+	}
+	if r.BaseFactories == nil {
+		r.BaseFactories = make(map[*syntax.Identifier]*syntax.Call)
+	}
+	r.BaseFactories[base] = call
+	result := strings.TrimPrefix(r.expression(call, s), "typeof ")
+	if !r.skipTypeChecks {
+		r.checkPrimitiveInvocation(base, result, "constructable")
+	}
+	if class.Kind == syntax.ClassStatement {
+		info := r.classes[class.Name.Name]
+		info.Parent = result
+		r.classes[class.Name.Name] = info
+		if declaration := s.classInfo(class); declaration != nil {
+			declaration.Parent = result
+		}
+	}
+	return true
+}
+
 func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
+	factory := r.analyzeBaseFactory(class, s)
 	if !r.skipTypeChecks {
 		r.checkClassDeclaration(class)
 	}
@@ -275,10 +345,12 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		inferred := r.expression(parameter.DefaultValue, ctor)
 		r.bind(ctor, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, inferred))
 	}
-	for _, argument := range class.ExtendsArguments {
-		r.expression(argument, ctor)
+	if !factory {
+		for _, argument := range class.ExtendsArguments {
+			r.expression(argument, ctor)
+		}
 	}
-	if !r.skipTypeChecks && class.ExtendsType != nil && (class.PrimaryParameters != nil || len(class.ExtendsArguments) > 0) {
+	if !factory && !r.skipTypeChecks && class.ExtendsType != nil && (class.PrimaryParameters != nil || len(class.ExtendsArguments) > 0) {
 		base, arguments := typeReference(class.ExtendsType.Name)
 		if parent, origin := ctor.classType(base); parent != nil {
 			if parameters, known := classConstructorParameters(parent); known {

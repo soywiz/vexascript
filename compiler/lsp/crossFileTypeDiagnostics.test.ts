@@ -8,6 +8,22 @@ import { loadAmbientTypesForProject } from "./ambientTypesLoader";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations";
 
 describe("cross-file type diagnostics", () => {
+  it("uses the inherited constructor when a base factory returns a class", async () => {
+    const session = createAnalysisSession(dedent`
+      class Parent { constructor(public name: string) {} }
+      function base() { return Parent }
+      class Child extends base() {}
+      new Child("Ada")
+    `);
+    const diagnostics = await collectCrossFileTypeDiagnostics({
+      uri: "file:///base-factory.vx",
+      session,
+      sourceRoots: [],
+      getSessionForFilePath: async () => null
+    });
+    expect(diagnostics).toEqual([]);
+  });
+
   it("does not search the workspace for ambient member calls already resolved by analysis", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-resolved-ambient-"));
     await writeFile(join(root, "unrelated.vx"), "class Unrelated {}\n", "utf8");

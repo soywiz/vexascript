@@ -133,7 +133,7 @@ func (r *Result) classMembersForType(value typeMember, static bool) []ClassMembe
 				}
 			}
 		}
-		name, current = class.BaseName(), origin
+		name, current = origin.parentName(class), origin
 	}
 	return members
 }

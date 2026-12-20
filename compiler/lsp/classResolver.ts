@@ -757,14 +757,21 @@ export function classPropertyParameters(
   return [...(classStatement.primaryConstructorParameters ?? []), ...constructorParameterProperties(classStatement)];
 }
 
-function resolvedConstructorParameters(classStatement: ClassStatement): ResolvedParameter[] {
-  const constructorMember = classStatement.members.find(
-    (member): member is ClassStatement["members"][number] =>
-      member instanceof ClassMethodMember && member.name.name === "constructor"
-  );
-  const parameters = constructorMember instanceof ClassMethodMember
-    ? constructorMember.parameters
-    : (classStatement.primaryConstructorParameters ?? []);
+function resolvedConstructorParameters(classStatement: ClassStatement, analysis: Analysis): ResolvedParameter[] {
+  let parameters: (ClassPrimaryConstructorParameter | FunctionParameter)[] = [];
+  const seen = new Set<ClassStatement>();
+  for (let current: ClassStatement | undefined = classStatement; current && !seen.has(current); current = analysis.inheritedClass(current)) {
+    seen.add(current);
+    const constructor = current.members.find(member => member instanceof ClassMethodMember && member.name.name === "constructor");
+    if (constructor instanceof ClassMethodMember) {
+      parameters = constructor.parameters;
+      break;
+    }
+    if (current.primaryConstructorParameters) {
+      parameters = current.primaryConstructorParameters;
+      break;
+    }
+  }
   return parameters.map((parameter) => ({
     name: bindingNameText(parameter.name),
     typeName: parameter.typeAnnotation?.name ?? "unknown",
@@ -924,6 +931,20 @@ async function resolveInterfaceMemberRecursive(
   return null;
 }
 
+async function resolveParentClass(
+  statement: ClassStatement,
+  declaredType: Identifier,
+  substitutions: Map<string, string>,
+  context: ResolutionContext
+): Promise<{ typeName: string; resolution: ResolvedClassStatement | null }> {
+  const factoryBase = statement.extendsArguments && context.analysis?.inheritedClass(statement);
+  const typeName = substituteTypeNameText(factoryBase?.name.name ?? declaredType.name, substitutions);
+  const resolution = factoryBase
+    ? { classStatement: factoryBase, filePath: context.options.uri ? uriToFilePath(context.options.uri) ?? "" : "" }
+    : await resolveClassStatementAcrossFiles(context.ast, baseTypeName(typeName), context.options, context.cache);
+  return { typeName, resolution };
+}
+
 async function resolveClassMemberRecursive(
   classStatement: ClassStatement,
   memberName: string,
@@ -972,12 +993,8 @@ async function resolveClassMemberRecursive(
   }
 
   if (classStatement.extendsType) {
-    const parentTypeName = substituteTypeNameText(classStatement.extendsType.name, substitutions);
-    const parentResolution = await resolveClassStatementAcrossFiles(
-      context.ast,
-      baseTypeName(parentTypeName),
-      context.options,
-      context.cache
+    const { typeName: parentTypeName, resolution: parentResolution } = await resolveParentClass(
+      classStatement, classStatement.extendsType, substitutions, context
     );
     if (parentResolution) {
       const specializedParentType = await specializeInheritedParentTypeFromChild(
@@ -1155,12 +1172,8 @@ async function resolveClassMemberDeclarationRecursive(
   if (!classStatement.extendsType) {
     return null;
   }
-  const specializedParentType = substituteTypeNameText(classStatement.extendsType.name, substitutions);
-  const parentResolution = await resolveClassStatementAcrossFiles(
-    context.ast,
-    baseTypeName(specializedParentType),
-    context.options,
-    context.cache
+  const { typeName: specializedParentType, resolution: parentResolution } = await resolveParentClass(
+    classStatement, classStatement.extendsType, substitutions, context
   );
   if (!parentResolution) {
     return null;
@@ -1228,12 +1241,8 @@ export async function resolveInheritedClassMemberDeclarations(
   const declarations: ResolvedTypeMemberDeclaration[] = [];
 
   if (classStatement.extendsType) {
-    const parentTypeName = substituteTypeNameText(classStatement.extendsType.name, substitutions);
-    const parentResolution = await resolveClassStatementAcrossFiles(
-      context.ast,
-      baseTypeName(parentTypeName),
-      context.options,
-      resolutionContext.cache
+    const { typeName: parentTypeName, resolution: parentResolution } = await resolveParentClass(
+      classStatement, classStatement.extendsType, substitutions, resolutionContext
     );
     if (parentResolution) {
       addUniqueTypeMemberDeclaration(
@@ -1384,12 +1393,8 @@ async function collectClassMemberNamesRecursive(
   const substitutions = typeParameterSubstitutions(classStatement.typeParameters ?? [], objectTypeName);
 
   if (classStatement.extendsType) {
-    const specializedParentType = substituteTypeNameText(classStatement.extendsType.name, substitutions);
-    const parentResolution = await resolveClassStatementAcrossFiles(
-      context.ast,
-      baseTypeName(specializedParentType),
-      context.options,
-      context.cache
+    const { typeName: specializedParentType, resolution: parentResolution } = await resolveParentClass(
+      classStatement, classStatement.extendsType, substitutions, context
     );
     if (parentResolution) {
       await collectClassMemberNamesRecursive(
@@ -1954,7 +1959,7 @@ export async function resolveCallableSignature(
     if (classResolution) {
       return {
         name: identifier.name,
-        parameters: resolvedConstructorParameters(classResolution.classStatement),
+        parameters: resolvedConstructorParameters(classResolution.classStatement, analysis),
         returnTypeName: classResolution.classStatement.name.name
       };
     }
@@ -2097,7 +2102,7 @@ export async function resolveCallableSignatures(
     if (classResolution) {
       return [{
         name: identifier.name,
-        parameters: resolvedConstructorParameters(classResolution.classStatement),
+        parameters: resolvedConstructorParameters(classResolution.classStatement, analysis),
         returnTypeName: classResolution.classStatement.name.name
       }];
     }
@@ -2234,7 +2239,7 @@ export async function resolveConstructorSignature(
   if (classResolution) {
     return {
       className: classResolution.classStatement.name.name,
-      parameters: resolvedConstructorParameters(classResolution.classStatement)
+      parameters: resolvedConstructorParameters(classResolution.classStatement, analysis)
     };
   }
 
@@ -2294,7 +2299,7 @@ export async function resolveConstructorSignature(
   if (resolvedClass) {
     return {
       className,
-      parameters: resolvedConstructorParameters(resolvedClass.classStatement)
+      parameters: resolvedConstructorParameters(resolvedClass.classStatement, analysis)
     };
   }
 

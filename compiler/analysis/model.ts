@@ -1,5 +1,5 @@
 import { NodeKind } from "compiler/ast/ast";
-import type { Identifier, JsxAttribute, JsxElement, MemberExpression, Node, ObjectLiteral, VarStatement } from "compiler/ast/ast";
+import type { ClassStatement, Identifier, JsxAttribute, JsxElement, MemberExpression, Node, ObjectLiteral, VarStatement } from "compiler/ast/ast";
 import type { AnalysisRange } from "./Analysis";
 import type { AnalysisType, FunctionType } from "./types";
 import type { AnalysisIssueCode, AnalysisIssueData } from "./issueCodes";
@@ -150,6 +150,7 @@ export class ReceiverLambdaInfo {
 }
 
 export interface CheckedAnalysis {
+  classDeclarations: ReadonlyMap<string, ClassStatement>;
   topLevelTypeAliases: ReadonlyMap<string, AnalysisType>;
   issues: AnalysisIssue[];
   identifierResolutions: IdentifierResolution[];

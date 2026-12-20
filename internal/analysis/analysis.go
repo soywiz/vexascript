@@ -91,6 +91,7 @@ type Result struct {
 	importedExtensions      []Extension
 	importTypeUses          map[*Binding]bool
 	Calls                   []*syntax.Call
+	BaseFactories           map[*syntax.Identifier]*syntax.Call
 	ImplicitConstructors    map[*syntax.Call]bool
 	AutoAwaited             map[syntax.Node]bool
 	AsyncForStatements      map[*syntax.ForEach]bool

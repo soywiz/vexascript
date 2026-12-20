@@ -1,0 +1,21 @@
+class Parent {
+  constructor(public name: string) {}
+}
+function augment(Base: typeof Parent) {
+  return class extends Base {
+    x = 5
+  }
+}
+function select<T>(value: T) {
+  console.log(value)
+  return Parent
+}
+const scope = { base() { return Parent } }
+class Mixin extends augment(Parent) {}
+class Explicit extends scope.base() {
+  constructor() { super("Ada") }
+}
+class Generic extends select<string>("generic") {}
+const Inline = class extends scope.base() {}
+const o = new Mixin("hello")
+console.log(o.name, o.x, new Explicit().name, new Generic("B").name, new Inline("C").name)

@@ -607,7 +607,7 @@ func classFieldAssignmentShape(class *syntax.Class, declaredIn *scope, seen map[
 			seen = make(map[*syntax.Class]bool)
 		}
 		seen[class] = true
-		parent, parentScope := declaredIn.classType(class.BaseName())
+		parent, parentScope := declaredIn.classType(declaredIn.parentName(class))
 		ancestorFields, known := classFieldAssignmentShape(parent, parentScope, seen)
 		if !known {
 			return nil, false

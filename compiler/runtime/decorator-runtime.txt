@@ -1,4 +1,4 @@
-(classDecorators, members, define) {
+(classDecorators, base, members, define) {
   const instance = [], statics = [], finish = [];
   let result, metadata;
   const run = (callbacks, receiver) => {
@@ -74,6 +74,7 @@
     }
   }
   define({
+    base,
     key: i => members[i][2],
     hidden: i => members[i].hidden ??= Symbol(),
     descriptor: i => members[i].descriptor,

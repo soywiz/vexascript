@@ -1516,6 +1516,26 @@ as in `class User(id: int) extends Entity`, is checked as a zero-argument base
 call and is therefore an error. The invocation may be omitted only when every
 base-constructor parameter is optional or defaulted.
 
+### Base class factories
+
+A function call in `extends` can select a constructor. When a VexaScript
+class has no primary constructor and the callee resolves to a function,
+the call runs once as the class is defined. The default derived constructor
+forwards its arguments to the selected base. A declared constructor can
+call `super(...)` explicitly.
+
+```typescript
+class Parent {
+  constructor(public name: string) {}
+}
+function chooseBase() { return Parent }
+class Child extends chooseBase() {}
+new Child("Ada")
+```
+
+With standard decorators, the base call runs after the class decorator
+expressions and before the member decorator expressions.
+
 ### Class fields
 
 Class fields support:

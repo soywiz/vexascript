@@ -1,0 +1,27 @@
+function yes(flag = false) {
+  if (flag) return "yes"
+  return "no"
+}
+const no = (flag = true) => {
+  if (!flag) return "no"
+  return "yes"
+}
+const label = function(flag = false) {
+  if (flag) return "on"
+  return "off"
+}
+class Switch {
+  read(flag = false) {
+    if (flag) return 1
+    return 0
+  }
+  test() { return this.read(true) }
+}
+const choice: boolean = true
+console.log(yes(choice), yes(), no(false), no(), label(choice), label(), new Switch().test())
+
+function* choices(flag = false) {
+  if (flag) return
+  yield "no"
+}
+console.log(Array.from(choices(true)).length, Array.from(choices()).length)

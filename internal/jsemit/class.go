@@ -37,12 +37,20 @@ func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 	if node.Declared {
 		return ""
 	}
-	decorations := e.classDecorators(node, inferredName)
+	base := e.analysis.RuntimeBaseName(node)
+	factory := e.analysis.BaseFactories[node.ExtendsType]
+	if factory != nil {
+		base = e.expression(factory, 0)
+	}
+	decorations := e.classDecorators(node, inferredName, base)
 	name := "class"
 	if node.Name != nil && decorations.binding == "" {
 		name += " " + annotatedName(node, node.Name.Name)
 	}
-	if base := e.analysis.RuntimeBaseName(node); base != "" {
+	if base != "" {
+		if decorations.state != "" {
+			base = decorations.state + ".base"
+		}
 		name += " extends " + base
 	}
 	methods := decorations.prelude
@@ -52,7 +60,7 @@ func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 			explicitConstructor = true
 		}
 	}
-	hasPrimary := !explicitConstructor && (len(node.PrimaryParameters) > 0 || node.ExtendsArguments != nil)
+	hasPrimary := !explicitConstructor && (len(node.PrimaryParameters) > 0 || node.ExtendsArguments != nil && factory == nil)
 	init := e.classInitializers(node)
 	if hasPrimary {
 		methods = append(methods, e.primaryConstructor(node, init, decorations))

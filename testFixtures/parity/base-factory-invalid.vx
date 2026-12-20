@@ -1,0 +1,6 @@
+class Parent { constructor(public name:string) {} }
+function base(s:string){return Parent}
+class Child extends base(3) {}
+new Child(2)
+function bad(): number { return 1 }
+class Invalid extends bad() {}

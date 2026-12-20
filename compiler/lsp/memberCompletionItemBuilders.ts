@@ -59,6 +59,7 @@ export async function buildClassMemberCompletionItems(
   };
 
   const memberNames = await resolveClassMemberNames(classStatement, objectTypeName, {
+    analysis,
     ast: resolverContext.ast,
     options: resolverContext.options,
     cache: resolverContext.cache,

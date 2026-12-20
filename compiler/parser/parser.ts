@@ -2681,11 +2681,7 @@ export class Parser {
                 const typeAnnotation = this.parseHeritageTypeNode();
                 if (extendsType === undefined) {
                     extendsType = typeAnnotation;
-                    if (
-                        this.language === "vexa" &&
-                        this.tokens.peek()?.type === TokenType.SYMBOL &&
-                        this.tokens.peek()?.value === "("
-                    ) {
+                    if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "(") {
                         const parsedArguments = this.parseCallArgumentList();
                         extendsArguments = parsedArguments.args;
                         extendsArgumentsCloseParen = parsedArguments.close;

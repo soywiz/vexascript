@@ -488,6 +488,11 @@ class User(id: int, val name: string) : Entity(id)
 // formatted as: class User(const id: int, val name: string) extends Entity(id)
 ```
 
+TypeScript treats `extends chooseBase()` as a call producing a constructor.
+VexaScript uses this interpretation when the callee resolves to a function
+and the derived class omits its primary parameter list. For a base class
+like `Entity`, `extends Entity(id)` still passes `id` to `super` on construction.
+
 The arguments are type-checked against the base constructor and execute before
 derived property initialization. If the base constructor has required
 parameters, a class with a primary constructor must include `extends Base(...)`

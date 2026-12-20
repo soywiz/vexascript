@@ -97,7 +97,7 @@ func hasMemberAnnotations(node *syntax.Class) bool {
 	return false
 }
 
-func (e emitter) classDecorators(node *syntax.Class, inferredName string) classDecorators {
+func (e emitter) classDecorators(node *syntax.Class, inferredName, base string) classDecorators {
 	var plan classDecorators
 	if e.options.ExperimentalDecorators {
 		return e.legacyDecorators(node, inferredName)
@@ -206,7 +206,10 @@ func (e emitter) classDecorators(node *syntax.Class, inferredName string) classD
 	if startInstance {
 		plan.prelude = append(plan.prelude, "#"+state+"Start = "+state+".start(this);")
 	}
-	plan.arguments = "[" + strings.Join(classes, ", ") + "], [" + strings.Join(entries, ", ") + "]"
+	if base == "" {
+		base = "void 0"
+	}
+	plan.arguments = "[" + strings.Join(classes, ", ") + "], " + base + ", [" + strings.Join(entries, ", ") + "]"
 	return plan
 }
 

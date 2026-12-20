@@ -26,7 +26,7 @@ func (r *Result) checkInterfaceContracts(class *syntax.Class, origin *scope) {
 	checked := make(map[*syntax.Interface]bool)
 	interfaces := class.ImplementsTypes
 	if class.ExtendsType != nil {
-		if parent, _ := origin.classType(class.BaseName()); parent == nil {
+		if parent, _ := origin.classType(origin.parentName(class)); parent == nil {
 			interfaces = append([]*syntax.Identifier{class.ExtendsType}, interfaces...)
 		}
 	}

@@ -753,6 +753,7 @@ export class TypeChecker {
     }
     return {
       issues: this.distinctIssues(),
+      classDeclarations: this.classStatementsByName,
       topLevelTypeAliases: this.topLevelTypeAliases,
       identifierResolutions: [...this.identifierResolutions],
       jsxAttributeResolutions: [...this.jsxAttributeResolutions],
@@ -2083,7 +2084,8 @@ export class TypeChecker {
           this.validateAsyncReturnTypeAnnotation(declaredReturnType, statement.returnType ?? statement.name);
         }
         const returnType = declaredReturnType ?? UNKNOWN_TYPE;
-        const fnType = this.buildFunctionType(statement.parameters, returnType, functionScope, statement.typeParameters ?? [], statement.returnType?.name);
+        const signature = this.captureFunctionSignature(statement.parameters, functionScope, statement.typeParameters ?? [], statement.returnType?.name);
+        const fnType = signature(returnType);
         const existingSymbolType = scope.symbols.get(statement.name.name)?.type;
         if ((statement.missingBody !== true || statement.declared === true) && !(existingSymbolType instanceof UnionType)) {
           this.updateSymbolType(scope, statement.name.name, fnType);
@@ -2121,13 +2123,7 @@ export class TypeChecker {
           statement.generator === true
         );
         if ((statement.missingBody !== true || statement.declared === true) && !(existingSymbolType instanceof UnionType)) {
-          const resolvedFunctionType = this.buildFunctionType(
-            statement.parameters,
-            resolvedReturnType,
-            functionScope,
-            statement.typeParameters ?? [],
-            statement.returnType?.name
-          );
+          const resolvedFunctionType = returnType === resolvedReturnType ? fnType : signature(resolvedReturnType);
           this.updateSymbolType(
             scope,
             statement.name.name,
@@ -2272,6 +2268,47 @@ export class TypeChecker {
     }
   }
 
+  private visitBaseFactory(statement: ClassStatement | ClassExpression, scope: Scope): boolean {
+    const base = statement.extendsType;
+    if (!base || !statement.extendsArguments || statement.primaryConstructorParameters !== undefined) return false;
+    const parsed = parseTypeNameShape(base.name);
+    const path = parsed.baseName.split(".");
+    const target = this.resolve(path[0]!, scope, nodeStartOffset(base));
+    if (this.sourceLanguage !== "typescript") {
+      const callable = path.length > 1 ? this.resolveQualifiedTypeName(parsed.baseName, [], base, scope) : target?.type;
+      if (!(callable instanceof FunctionType) && !(path.length === 1 && target?.kind === "function")) return false;
+    }
+    const identifier = (name: string): Identifier => {
+      const id = new Identifier(name);
+      if (base.firstToken) id.firstToken = base.firstToken;
+      if (base.lastToken) id.lastToken = base.lastToken;
+      return id;
+    };
+    let callee: Expr = path.length === 1 && !parsed.typeArguments.length ? base : identifier(path[0]!);
+    for (const part of path.slice(1)) callee = new MemberExpression(callee, identifier(part), false);
+    const call = new CallExpression(callee, statement.extendsArguments, parsed.typeArguments.map(identifier));
+    if (base.firstToken) call.firstToken = base.firstToken;
+    const close = statement.extendsArgumentsCloseParen ?? base.lastToken;
+    if (close) call.lastToken = close;
+    const parent = this.visitExpression(call, scope);
+    if (this.validateTypes && isPrimitiveLikeOperatorType(parent) && !(parent instanceof BuiltinType && parent.name === "any")) {
+      this.issues.push({
+        message: `Type '${typeToDiagnosticLabel(parent)}' is not constructable`,
+        node: base,
+        code: ANALYSIS_ISSUE_CODES.TYPE_NOT_CONSTRUCTABLE
+      });
+    }
+    // The heritage node represents the whole expression for inheritance and emission.
+    this.expressionTypes.set(base, parent);
+    return true;
+  }
+
+  private baseType(base: Identifier, substitutions?: Map<string, AnalysisType>): AnalysisType {
+    return this.expressionTypes.get(base) ?? (substitutions
+      ? this.typeFromTypeNameLooseWithSubstitutions(base.name, substitutions)
+      : this.typeFromTypeNameLoose(base.name));
+  }
+
   private visitClassStatement(statement: ClassStatement, scope: Scope): void {
     const classType = namedType(statement.name.name);
     this.updateSymbolType(scope, statement.name.name, classType);
@@ -2295,7 +2332,7 @@ export class TypeChecker {
           });
         }
       }
-      if (statement.extendsType) {
+      if (statement.extendsType && !this.visitBaseFactory(statement, scope)) {
         this.resolveTypeAnnotation(statement.extendsType, classScope);
       }
       for (const implementedType of statement.implementsTypes ?? []) {
@@ -2424,21 +2461,13 @@ export class TypeChecker {
               this.validateAsyncReturnTypeAnnotation(declaredMethodReturnType, method.returnType ?? method.name);
             }
             const methodScope = this.scopeFor(method, classScope);
-            const methodSymbolType = (returnType: AnalysisType): AnalysisType => {
-              if (method.accessorKind === "get" || method.getterShorthand === true) {
-                return returnType;
-              }
-              if (method.accessorKind === "set") {
-                return this.resolveTypeAnnotation(method.parameters[0]?.typeAnnotation, classScope) ?? UNKNOWN_TYPE;
-              }
-              return this.buildFunctionType(
-                method.parameters,
-                returnType,
-                methodScope,
-                method.typeParameters ?? [],
-                method.returnType?.name
-              );
-            };
+            const parent = statement.extendsType && this.expressionTypes.get(statement.extendsType);
+            if (parent) this.updateSymbolType(methodScope, "super", parent);
+            const methodSymbolType = method.accessorKind === "get" || method.getterShorthand === true
+              ? (result: AnalysisType): AnalysisType => result
+              : method.accessorKind === "set"
+                ? (): AnalysisType => this.resolveTypeAnnotation(method.parameters[0]?.typeAnnotation, classScope) ?? UNKNOWN_TYPE
+                : this.captureFunctionSignature(method.parameters, methodScope, method.typeParameters ?? [], method.returnType?.name);
             this.updateSymbolType(
               classScope,
               method.name.name,
@@ -2760,7 +2789,7 @@ export class TypeChecker {
         });
       if (direct.length > 0) return direct;
       if (classStatement.extendsType) {
-        const baseType = this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
+        const baseType = this.baseType(classStatement.extendsType, substitutions);
         return this.iteratorProtocolReturnTypes(baseType, memberName, visited);
       }
       return [];
@@ -2989,17 +3018,13 @@ export class TypeChecker {
           isAsyncLike(statement.async, statement.sync) ? "AsyncGenerator" : "Generator",
           [elementType]
         );
-        this.updateSymbolType(
-          declarationScope,
-          statement.name.name,
-          this.buildFunctionType(
-            statement.parameters,
-            returnType,
-            functionScope,
-            statement.typeParameters ?? [],
-            statement.returnType?.name
-          )
-        );
+        const signature = declarationScope.symbols.get(statement.name.name)?.type;
+        if (signature instanceof FunctionType) {
+          this.updateSymbolType(declarationScope, statement.name.name, functionType(
+            signature.parameters, returnType, signature.typeParameters, signature.typeParameterConstraints,
+            signature.typeParameterDefaults, signature.assertion, signature.constTypeParameters
+          ));
+        }
       }
     } finally {
       this.generatorInferenceFunctions = [];
@@ -5235,8 +5260,24 @@ export class TypeChecker {
       case NodeKind.ClassExpression: {
         const cls = expression as ClassExpression;
         this.visitStatementAnnotations(cls, scope);
+        const factory = this.visitBaseFactory(cls, scope);
         for (const member of cls.members) this.visitMemberDecorators(member, scope);
         this.validateClassicTargets(cls);
+        if (cls.extendsType) {
+          // A mixin can return a local class extending a constructor parameter.
+          // Keep the lexical parent and give each expression a private identity
+          // so normal member and constructor lookup can follow the same chain.
+          const parent = factory ? this.baseType(cls.extendsType)
+            : this.resolve(cls.extendsType.name, scope, nodeStartOffset(cls.extendsType))?.type;
+          if (parent instanceof NamedType && this.classStatementsByName.has(parent.name)) {
+            const name = new Identifier(`<class ${this.classStatementsByName.size}>`);
+            const declaration = new ClassStatement(name, cls.members, false, cls.abstract, cls.typeParameters,
+              new Identifier(typeToString(parent)), cls.implementsTypes);
+            if (cls.primaryConstructorParameters) declaration.primaryConstructorParameters = cls.primaryConstructorParameters;
+            this.classStatementsByName.set(name.name, declaration);
+            result = namedType(name.name);
+          }
+        }
         break;
       }
       case NodeKind.NewExpression: {
@@ -5614,6 +5655,8 @@ export class TypeChecker {
             return this.inferObjectLiteralType(arrow.contextualObjectLiteral, scope, expectedType);
           }
           const arrowScope = this.createFunctionLikeExpressionScope(scope, arrow, arrow.parameters, expectedFunctionType);
+          const valueParameters = this.contextualValueParameters(arrow, arrow.parameters, expectedFunctionType);
+          const signature = this.captureFunctionSignature(valueParameters, arrowScope, arrowTypes, arrow.returnType?.name);
           const declaredReturnType = this.resolveTypeAnnotation(arrow.returnType, arrowScope);
           if (arrowIsAsyncLike && arrow.returnType) {
             this.validateAsyncReturnTypeAnnotation(declaredReturnType, arrow.returnType);
@@ -5692,18 +5735,9 @@ export class TypeChecker {
             }
           }
           const receiverInfo = this.receiverLambdas.get(arrow);
-          const valueParameters = this.contextualValueParameters(arrow, arrow.parameters, expectedFunctionType);
-          const inferredFunction = this.buildFunctionType(
-            valueParameters,
-            returnType,
-            arrowScope,
-            arrowTypes,
-            arrow.returnType?.name
-          );
-          if (receiverInfo && inferredFunction instanceof FunctionType) {
-            (inferredFunction as FunctionType).parameters.unshift(
-              new FunctionTypeParameter("this", receiverInfo.receiverType, true)
-            );
+          const inferredFunction = signature(returnType);
+          if (receiverInfo) {
+            inferredFunction.parameters.unshift(new FunctionTypeParameter("this", receiverInfo.receiverType, true));
           }
           return inferredFunction;
               })
@@ -5725,6 +5759,7 @@ export class TypeChecker {
             scope
           );
           const functionScope = this.createFunctionLikeExpressionScope(scope, fn, fn.parameters, expectedFunctionType);
+          const signature = this.captureFunctionSignature(fn.parameters, functionScope, fnTypes, fn.returnType?.name);
           const declaredReturnType = this.resolveTypeAnnotation(fn.returnType, functionScope);
           let diagnosticNode: Node = fn;
           if (fn.name) diagnosticNode = fn.name;
@@ -5757,13 +5792,7 @@ export class TypeChecker {
             fn.generator === true
           );
           this.reportMissingReturnPath(fn.body, returnType, diagnosticNode, fnIsAsyncLike, fn.generator === true);
-          return this.buildFunctionType(
-            fn.parameters,
-            returnType,
-            functionScope,
-            fnTypes,
-            fn.returnType?.name
-          );
+          return signature(returnType);
               })
             )
           ), this.typeParameterConstraintMap(fnTypes, scope)
@@ -7319,7 +7348,7 @@ export class TypeChecker {
       const substitutions = this.typeParameterSubstitutions(classStatement.typeParameters, type);
       if (classStatement.extendsType?.name) {
         const parentType = this.ambientImportedClassType(classStatement.extendsType.name, classStatement.extendsType)
-          ?? this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
+          ?? this.baseType(classStatement.extendsType, substitutions);
         if (parentType instanceof NamedType) parents.push(parentType);
       }
       for (const implementedType of classStatement.implementsTypes ?? []) {
@@ -7498,28 +7527,29 @@ export class TypeChecker {
     return definedTargetType ? this.isTypeAssignable(sourceType, definedTargetType) : false;
   }
 
-  private buildFunctionType(
+  // A guard inside the body can narrow a parameter in the local scope.
+  // Capture the public signature before visiting statements and only fill
+  // in the inferred return type afterwards.
+  private captureFunctionSignature(
     parameters: FunctionParameter[],
-    returnType: AnalysisType,
     scope: Scope,
-    typeParameters: TypeParameter[] = [],
+    typeParameters: TypeParameter[],
     returnTypeText?: string
-  ): AnalysisType {
-    return functionType(
-      parameters.filter((parameter) => parameter.thisParameter !== true).map((parameter) => new FunctionTypeParameter(
-        bindingNameText(parameter.name),
-        this.functionParameterType(parameter, scope),
-        undefined,
-        parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-        parameter.rest === true
-      )),
-      returnTypeText && parseTypePredicateTarget(returnTypeText) ? namedType(returnTypeText) : returnType,
-      typeParameterNameList(typeParameters),
-      this.typeParameterConstraintMap(typeParameters, scope),
-      this.typeParameterDefaultMap(typeParameters, scope),
-      this.assertionTypeFromText(returnTypeText, scope),
-      constTypeParameterNameSet(typeParameters)
-    );
+  ): (result: AnalysisType) => FunctionType {
+    const params = parameters.filter(parameter => !parameter.thisParameter).map(parameter => new FunctionTypeParameter(
+      bindingNameText(parameter.name),
+      this.functionParameterType(parameter, scope),
+      undefined,
+      parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
+      parameter.rest === true
+    ));
+    const predicate = returnTypeText && parseTypePredicateTarget(returnTypeText) ? namedType(returnTypeText) : undefined;
+    const names = typeParameterNameList(typeParameters);
+    const constraints = this.typeParameterConstraintMap(typeParameters, scope);
+    const defaults = this.typeParameterDefaultMap(typeParameters, scope);
+    const assertion = this.assertionTypeFromText(returnTypeText, scope);
+    const constant = constTypeParameterNameSet(typeParameters);
+    return result => functionType(params, predicate ?? result, names, constraints, defaults, assertion, constant);
   }
 
   private functionParameterType(parameter: FunctionParameter, scope: Scope): AnalysisType {
@@ -11271,9 +11301,14 @@ export class TypeChecker {
         }
       }
       if (!constructorMember && classStatement.primaryConstructorParameters === undefined &&
-          classStatement.extendsArguments === undefined && classStatement.extendsType && !derived.has(classStatement)) {
+          classStatement.extendsType && (!classStatement.extendsArguments || this.expressionTypes.has(classStatement.extendsType)) &&
+          !derived.has(classStatement)) {
         derived.add(classStatement);
-        const baseType = this.typeFromTypeNameLoose(classStatement.extendsType.name);
+        const baseType = this.baseType(classStatement.extendsType);
+        if (this.expressionTypes.has(classStatement.extendsType) &&
+            (!(baseType instanceof NamedType) || !this.classStatementsByName.has(baseType.name))) {
+          parameters.push(new FunctionTypeParameter("args", arrayType(UNKNOWN_TYPE), undefined, true, true));
+        }
         if (baseType instanceof NamedType) {
           const base = this.classStatementsByName.get(baseType.name);
           if (base && !derived.has(base)) {
@@ -13164,7 +13199,7 @@ export class TypeChecker {
         return directSetterType;
       }
       if (classStatement.extendsType) {
-        const parentType = this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
+        const parentType = this.baseType(classStatement.extendsType, substitutions);
         const inheritedSetterType = this.setterMemberTypeFromObjectType(parentType, propertyName, new Set(visited));
         if (inheritedSetterType) {
           return inheritedSetterType;
@@ -15852,7 +15887,7 @@ export class TypeChecker {
       const substitutions = this.typeParameterSubstitutions(classStatement.typeParameters, type);
       if (classStatement.extendsType) {
         const resolvedParent = this.substituteTypeParameters(
-          this.typeFromTypeNameLoose(classStatement.extendsType.name),
+          this.baseType(classStatement.extendsType),
           substitutions
         );
         if (resolvedParent instanceof NamedType && !this.namedTypeHasCompleteKnownObjectShape(resolvedParent, visited)) {
@@ -16968,7 +17003,7 @@ export class TypeChecker {
     if (!classStatement.extendsType) {
       return null;
     }
-    const extendsType = this.typeFromTypeNameLoose(classStatement.extendsType.name);
+    const extendsType = this.baseType(classStatement.extendsType);
     if (!(extendsType instanceof NamedType)) {
       return null;
     }
@@ -17000,7 +17035,7 @@ export class TypeChecker {
     let current = this.classStatementsByName.get(className);
     const visited = new Set<string>();
     while (current?.extendsType) {
-      const extendsType = this.typeFromTypeNameLoose(current.extendsType.name);
+      const extendsType = this.baseType(current.extendsType);
       if (!extendsType || !(extendsType instanceof NamedType) || visited.has(extendsType.name)) {
         return false;
       }
@@ -17327,7 +17362,7 @@ export class TypeChecker {
     }
 
     if (classStatement.extendsType) {
-      const extendsType = this.typeFromTypeNameLoose(classStatement.extendsType.name);
+      const extendsType = this.baseType(classStatement.extendsType);
       if (extendsType instanceof NamedType) {
         const inheritedClassSymbol = this.findNamedTypeMemberSymbol(extendsType.name, memberName, visited);
         if (inheritedClassSymbol) {
@@ -18471,7 +18506,7 @@ export class TypeChecker {
 
       if (classStatement.extendsType) {
         const resolvedExtendsType = this.ambientImportedClassType(classStatement.extendsType.name, classStatement.extendsType)
-          ?? this.typeFromTypeNameLooseWithSubstitutions(classStatement.extendsType.name, substitutions);
+          ?? this.baseType(classStatement.extendsType, substitutions);
         if (resolvedExtendsType instanceof NamedType) {
           const inheritedMembers = this.resolveNamedTypeMembersInternal(resolvedExtendsType, visited);
           if (inheritedMembers) {
@@ -18577,7 +18612,7 @@ export class TypeChecker {
     };
 
     const resolvedExtendsType = classStatement.extendsType
-      ? this.typeFromTypeNameLoose(classStatement.extendsType.name)
+      ? this.baseType(classStatement.extendsType)
       : null;
     if (!resolvedExtendsType || !(resolvedExtendsType instanceof NamedType) || !this.classStatementsByName.has(resolvedExtendsType.name)) {
       addIfInterface(classStatement.extendsType as Identifier);
@@ -18706,7 +18741,7 @@ export class TypeChecker {
     if (classStatement.abstract === true || classStatement.declared === true || !classStatement.extendsType) {
       return;
     }
-    const baseType = this.typeFromTypeNameLoose(classStatement.extendsType.name);
+    const baseType = this.baseType(classStatement.extendsType);
     if (!(baseType instanceof NamedType) || !this.classStatementsByName.has(baseType.name)) {
       // Extending an interface (or an unknown/ambient type) is not an abstract
       // class obligation and is handled elsewhere.
@@ -18738,7 +18773,7 @@ export class TypeChecker {
           }
         }
       }
-      const parentType = current.extendsType ? this.typeFromTypeNameLoose(current.extendsType.name) : null;
+      const parentType = current.extendsType ? this.baseType(current.extendsType) : null;
       current = parentType instanceof NamedType ? this.classStatementsByName.get(parentType.name) : undefined;
     }
 
@@ -18883,7 +18918,7 @@ export class TypeChecker {
     const classSubstitutions = this.typeParameterSubstitutions(classStatement.typeParameters, classType);
 
     const resolvedExtends = classStatement.extendsType
-      ? this.substituteTypeParameters(this.typeFromTypeNameLoose(classStatement.extendsType.name), classSubstitutions)
+      ? this.substituteTypeParameters(this.baseType(classStatement.extendsType), classSubstitutions)
       : null;
     const baseClassType = resolvedExtends instanceof NamedType && this.classStatementsByName.has(resolvedExtends.name)
       ? resolvedExtends
@@ -19006,7 +19041,7 @@ export class TypeChecker {
     if (!classStatement.extendsType) {
       return undefined;
     }
-    const baseType = this.typeFromTypeNameLoose(classStatement.extendsType.name);
+    const baseType = this.baseType(classStatement.extendsType);
     return baseType instanceof NamedType ? this.classStatementsByName.get(baseType.name) : undefined;
   }
 

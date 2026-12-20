@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"cursorFixture":"member-completions/base-factory.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":2,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":7,"character":8}},"id":3}
+{"jsonrpc":"2.0","method":"shutdown","id":4}
+{"jsonrpc":"2.0","method":"exit"}

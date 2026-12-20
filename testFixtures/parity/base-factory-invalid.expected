@@ -1,0 +1,16 @@
+@WORK@/invalid.vx:3:26 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 's' of type 'string'
+3 class Child extends base(3) {}
+                           ~
+@WORK@/invalid.vx:3:26 - error MYL2000: Nested type mismatch: expression '3' is 'number' but expected 'string'
+3 class Child extends base(3) {}
+                           ~
+@WORK@/invalid.vx:4:11 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'name' of type 'string'
+4 new Child(2)
+            ~
+@WORK@/invalid.vx:4:11 - error MYL2000: Nested type mismatch: expression '2' is 'number' but expected 'string'
+4 new Child(2)
+            ~
+@WORK@/invalid.vx:6:23 - error MYL2000: Type 'number' is not constructable
+6 class Invalid extends bad() {}
+                        ~~~
+Compilation failed for @WORK@/invalid.vx

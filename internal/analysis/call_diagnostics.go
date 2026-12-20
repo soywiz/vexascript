@@ -296,16 +296,16 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 		return
 	}
 	if !known {
-		parameters, origin, known = inheritedClassConstructor(class, origin)
+		parameters, origin, known = r.inheritedClassConstructor(class, origin)
 	}
 	if known {
 		r.validateCallArguments(arguments, arityLocation, parameters, origin, caller)
 	}
 }
 
-func inheritedClassConstructor(class *syntax.Class, origin *scope) ([]*syntax.Parameter, *scope, bool) {
+func (r *Result) inheritedClassConstructor(class *syntax.Class, origin *scope) ([]*syntax.Parameter, *scope, bool) {
 	seen := make(map[*syntax.Class]bool)
-	for class != nil && !seen[class] && class.ExtendsType != nil && class.ExtendsArguments == nil {
+	for class != nil && !seen[class] && class.ExtendsType != nil {
 		seen[class] = true
 		if slices.ContainsFunc(class.Members, func(member syntax.Node) bool {
 			method, ok := member.(*syntax.Method)
@@ -313,7 +313,13 @@ func inheritedClassConstructor(class *syntax.Class, origin *scope) ([]*syntax.Pa
 		}) {
 			break
 		}
-		base, arguments := typeReference(class.ExtendsType.Name)
+		name := class.ExtendsType.Name
+		if factory := r.BaseFactories[class.ExtendsType]; factory != nil {
+			name = strings.TrimPrefix(r.Types[factory], "typeof ")
+		} else if class.ExtendsArguments != nil {
+			break
+		}
+		base, arguments := typeReference(name)
 		parent, parentScope := origin.classType(base)
 		if parent == nil {
 			break

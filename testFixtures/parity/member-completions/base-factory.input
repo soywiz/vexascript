@@ -1,0 +1,8 @@
+class Parent {
+  constructor(public name: string) {}
+  hello(): string { return this.name }
+}
+function select() { return Parent }
+class Child extends select() {}
+const child = new Child("Ada")
+child.^^^hello()

@@ -42,7 +42,7 @@ func (r *Result) checkExplicitOverrides(class *syntax.Class, origin *scope) {
 	if len(names) == 0 {
 		return
 	}
-	base, baseScope := origin.classType(class.BaseName())
+	base, baseScope := origin.classType(origin.parentName(class))
 	var instance *scope
 	if base != nil {
 		_, arguments := typeReference(class.ExtendsType.Name)
@@ -116,7 +116,7 @@ func (r *Result) checkMissingOverrides(class *syntax.Class, origin *scope) {
 func supertypeMemberNames(class *syntax.Class, origin *scope) map[string]bool {
 	names := make(map[string]bool)
 	classes := map[*syntax.Class]bool{class: true}
-	parent, parentScope := origin.classType(class.BaseName())
+	parent, parentScope := origin.classType(origin.parentName(class))
 	for current := parent; current != nil && !classes[current]; {
 		classes[current] = true
 		for _, member := range current.Members {

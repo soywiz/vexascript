@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"detail":"Class property: Function","kind":5,"label":"constructor","sortText":"2-constructor"},{"detail":"Class property: string","kind":5,"label":"name","sortText":"2-name"},{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: () => string","insertText":"hello($1)","insertTextFormat":2,"kind":2,"label":"hello","sortText":"2-hello"}]}
+{"id":3,"result":{"range":{"end":{"character":7,"line":2},"start":{"character":2,"line":2}},"uri":"file://@WORK@/main.vx"}}
+{"id":4,"result":null}

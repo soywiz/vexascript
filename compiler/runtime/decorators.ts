@@ -41,7 +41,8 @@ export function classDecorators(
   emit: (expr: Expr) => string,
   operatorName: (operator: OverloadableOperator, parameters: FunctionParameter[]) => string,
   binding: string,
-  inferredName?: string
+  inferredName: string | undefined,
+  base: string | null
 ): ClassDecorators | undefined {
   if (!types || (!node.annotations?.length &&
       !node.members.some(member => member.annotations?.length))) return undefined;
@@ -94,7 +95,7 @@ export function classDecorators(
     : inferredName ? `static { ${state}.apply(this${privateAccess || ", undefined"}, ${JSON.stringify(inferredName)}); }`
     : `static { ${state}.apply(this${privateAccess}); }`];
   if (startInstance) prelude.push(`#${state}Start = ${state}.start(this);`);
-  return { state, indices, keys, prelude, arguments: `[${classes.join(", ")}], [${entries.join(", ")}]` };
+  return { state, indices, keys, prelude, arguments: `[${classes.join(", ")}], ${base ?? "void 0"}, [${entries.join(", ")}]` };
 }
 
 // Legacy metadata can refer to runtime constructors. Erased types carry
