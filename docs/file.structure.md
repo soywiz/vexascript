@@ -37,7 +37,7 @@ This section is the fast onboarding map for agents and contributors.
   - Type checking and semantic diagnostics: `compiler/analysis/TypeChecker.ts`
   - Flow-sensitive `var` initialization analysis, including local use-before-initialization, class end-of-construction checks, initialization phases, and the `var!` opt-out contract: `compiler/analysis/DefiniteAssignmentChecker.ts`
   - Shared cached one-pass top-level declaration indexing for runtime/ambient/program statement arrays reused by binder/type-checker: `compiler/analysis/declarationIndex.ts`
-  - Shared imported AST node index for each bundle, with visibility and source locations scoped to each checker: `compiler/analysis/declarationIndex.ts`, `compiler/runtime/moduleGraph.ts`
+  - Shared imported AST node index for each bundle, with ordered source locations scoped to each checker so shared nodes only search their owners: `compiler/analysis/declarationIndex.ts`, `compiler/runtime/moduleGraph.ts`
   - Pure type display helpers (typeToDiagnosticLabel, isNumberLikeType, boxedInterfaceNameForBuiltin, expressionSnippet) extracted from TypeChecker: `compiler/analysis/typeDisplay.ts`, tests: `compiler/analysis/typeDisplay.test.ts`
   - Shared primitive matcher-name classification used by semantic analysis and JavaScript emission so `string`, numeric, boolean, and bigint-family patterns stay consistent: `compiler/analysis/matcherPatterns.ts`
   - Pure property-name normalization, matching, and property type lookup helpers (normalizePropertyName, isDynamicPropertyName, propertyNamesMatch, propertyTypeFrom, propertyTypeAllowsUndefined, propertyTypeWithoutUndefined) extracted from TypeChecker: `compiler/analysis/propertyNames.ts`, tests: `compiler/analysis/propertyNames.test.ts`
@@ -245,7 +245,8 @@ This section is the fast onboarding map for agents and contributors.
   - Monaco virtual file-system adapter that exposes workspace files through the compiler's async VFS interface: `website/src/assets/monaco/workspaceVfs.ts`
   - Dedicated browser language worker that owns parsing, analysis, diagnostics, navigation, semantic tokens, code actions, inlay hints, and formatting so editor-triggered compiler work stays off the UI thread: `website/src/assets/monaco/vexaLanguageWorker.ts`
   - Worker request client that preserves valid empty/null language results separately from transport failures, preventing accidental main-thread retries: `website/src/assets/monaco/languageWorkerClient.ts`
-  - `website/src/assets/monaco/workspaceSessions.ts` resolves imported analysis sessions within a request and reuses syntax-only symbol lists for unchanged files across snapshots.
+  - `website/src/assets/monaco/workspaceSessions.ts` defines the worker snapshot, resolves imported sessions per request and reuses syntax-only symbol lists across snapshots. It uses `compiler/lsp/analysisSession.ts` for the active document, resetting the cache when the workspace inputs change.
+  - The workbench and language worker use `website/src/assets/monaco/embeddedRuntime.ts` to load the bundled runtime files and parse DOM declarations once in each environment. Failed loads can be retried.
   - Virtual-workspace path helpers (leading-slash normalization, no dot-segment resolution): `website/src/assets/monaco/workspacePaths.ts`
   - Monaco provider conversion helpers for preserving LSP diagnostic metadata such as `source`/`code` when adapting Monaco markers to compiler quick-fix inputs: `website/src/assets/monaco/providerConversions.ts`
   - Workspace-wide diagnostics collection over the compiler's single-file and cross-file diagnostic passes: `website/src/assets/monaco/workspaceDiagnostics.ts`

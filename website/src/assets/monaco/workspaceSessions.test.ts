@@ -12,7 +12,12 @@ import {
   pathToUri,
   type WorkspaceEntry,
 } from "./workspace";
-import { createCachedWorkspaceSessionResolver, createWorkspaceSymbolIndex } from "./workspaceSessions";
+import {
+  createCachedWorkspaceSessionResolver,
+  createWorkspaceAnalysisResolver,
+  createWorkspaceSymbolIndex,
+  type VexaLanguageWorkerSnapshot,
+} from "./workspaceSessions";
 import { WorkspaceVfs } from "./workspaceVfs";
 import { collectWorkspaceDiagnostics } from "./workspaceDiagnostics";
 
@@ -264,6 +269,119 @@ async function buildLegacyPlaygroundSession(
   const collected = await collectAllImportedDeclarations(ast, resolverContext);
   return createAnalysisSession(mainSource, { externalDeclarations: collected.externalDeclarations, importedSymbols: collected.importedSymbols, ambientDeclarations: ambientDeclarations });
 }
+
+describe("workspace document analysis", () => {
+  const active = createFileEntry("/main.vx", 'import { item } from "lib"\nconst value = item');
+  const dependency = createFileEntry("/lib.vx", "export const item = 1");
+  const snapshot: VexaLanguageWorkerSnapshot = {
+    uri: active.uri, path: active.path, version: 1, source: active.content,
+    entries: [active, dependency], importMappings: { lib: dependency.path },
+  };
+
+  it("shares pending and completed requests and reuses imports across local edits", async () => {
+    const analyze = createWorkspaceAnalysisResolver();
+    let calls = 0;
+    const resolve = async () => {
+      calls++;
+      return { externalDeclarations: [] };
+    };
+    const [first, concurrent] = await Promise.all([
+      analyze(snapshot, resolve), analyze(structuredClone(snapshot), resolve),
+    ]);
+    expect(first === concurrent).toBe(true);
+    const repeated = await analyze({ ...snapshot, version: 2 }, resolve);
+    expect(repeated === first).toBe(true);
+
+    // Reopened models can reuse the same version with different text.
+    const source = active.content + '\nconst age: number = "wrong"';
+    const edited = await analyze({
+      ...snapshot, version: 2, source, entries: [{ ...active, content: source }, dependency],
+    }, resolve);
+    expect(edited.semanticIssues.some(issue => issue.message.includes("number"))).toBe(true);
+    expect(calls).toBe(1);
+    await analyze({ ...snapshot, source: active.content.replace('"lib"', '"alt"') }, resolve);
+    expect(calls).toBe(2);
+  });
+
+  it("retries a failed snapshot instead of silently publishing incomplete analysis", async () => {
+    const analyze = createWorkspaceAnalysisResolver();
+    let calls = 0;
+    const resolve = async () => {
+      if (++calls === 1) throw new Error("unavailable dependency");
+      return { externalDeclarations: [] };
+    };
+    await expect(analyze(snapshot, resolve)).rejects.toThrow("unavailable dependency");
+    const result = await analyze(snapshot, resolve);
+    expect(result.ast?.body.length).toBe(2);
+    expect(calls).toBe(2);
+  });
+
+  it("updates diagnostics when only a re-exported package declaration changes", async () => {
+    const analyze = createWorkspaceAnalysisResolver();
+    const source = 'import { limit } from "limits"\nconst count: number = limit';
+    const main = createFileEntry("/src/main.vx", source);
+    const check = (type: string) => {
+      const entries = [
+        main,
+        createFileEntry("/node_modules/limits/package.json", '{"types":"./index.d.ts"}'),
+        createFileEntry("/node_modules/limits/index.d.ts", 'export { limit } from "./value";'),
+        createFileEntry("/node_modules/limits/value.d.ts", `export declare const limit: ${type};`),
+      ];
+      const vfs = new WorkspaceVfs({
+        getEntries: () => entries,
+        readWorkspaceFile: uri => entries.find(entry => entry.uri === uri)?.content ?? null,
+      });
+      return analyze({ uri: main.uri, path: main.path, source, version: 1, entries }, async (_, session) =>
+        collectAllImportedDeclarations(session.ast!, { uri: main.uri, sourceRoots: [], vfs }));
+    };
+    const mismatch = async (type: string) => (await check(type)).semanticIssues
+      .some(issue => issue.message.includes("string") && issue.message.includes("number"));
+    expect(await mismatch("number")).toBe(false);
+    expect(await mismatch("string")).toBe(true);
+    expect(await mismatch("number")).toBe(false);
+  });
+
+  it("isolates pending requests across a dependency change", async () => {
+    const analyze = createWorkspaceAnalysisResolver();
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const first = analyze(snapshot, async () => {
+      await gate;
+      return { externalDeclarations: [] };
+    });
+    const changed = { ...snapshot, entries: [active] };
+    const resolve = async () => ({ externalDeclarations: [] });
+    const latest = await analyze(changed, resolve);
+    release();
+    expect((await first) === latest).toBe(false);
+    expect((await analyze(changed, resolve)) === latest).toBe(true);
+  });
+
+  it("refreshes the same editor when workspace inputs change", async () => {
+    const analyze = createWorkspaceAnalysisResolver();
+    const moved = createFileEntry("/moved.vx", dependency.content);
+    const globals = { ...snapshot, globalSymbols: { paths: ["/main.vx"] } };
+    let calls = 0;
+    const resolve = async () => {
+      calls++;
+      return { externalDeclarations: [] };
+    };
+    const inputs = [
+      snapshot,
+      { ...snapshot, entries: [active, { ...dependency, content: "export const item = 2" }] },
+      { ...snapshot, entries: [active, moved] },
+      { ...snapshot, entries: [active] },
+      snapshot,
+      { ...snapshot, importMappings: { lib: "/other.vx" } },
+      snapshot,
+      globals,
+      { ...globals, source: active.content + "\nconst other = 1" },
+      { ...snapshot, uri: moved.uri, path: moved.path },
+    ];
+    for (const input of inputs) await analyze(input, resolve);
+    expect(calls).toBe(inputs.length);
+  });
+});
 
 describe("workspace symbol index", () => {
   it("reuses unchanged symbols across snapshots and drops stale files, names and aliases", () => {

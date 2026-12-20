@@ -2,10 +2,6 @@ import type { IPosition, IRange } from "monaco-editor";
 import type { Diagnostic, Range } from "vscode-languageserver/node.js";
 import type { Statement } from "compiler/ast/ast";
 import { parseSource } from "compiler/pipeline/parse";
-import {
-  ensureEcmaScriptRuntimeProgram,
-  ensureVexaScriptRuntimeProgram,
-} from "compiler/runtime/ecmascriptDeclarations";
 import { createAnalysisSession } from "compiler/lsp/analysisSession";
 import { createAutoAwaitDecorations } from "compiler/lsp/autoAwaitDecorations";
 import { collectCodeActions } from "compiler/lsp/codeActionsAggregate";
@@ -37,27 +33,28 @@ import { createDocumentSymbols } from "compiler/lsp/symbols";
 import { createSemanticTokens } from "compiler/lsp/semanticTokens";
 import { setVfs } from "compiler/vfs";
 import type { AmbientModuleLocation } from "compiler/lsp/ambientTypesLoader";
-import {
-  bundledDomRuntimeUrl,
-  bundledRuntimeUrl,
-  bundledVexaRuntimeUrl,
-} from "../../generated/embed-asset-manifest";
+import * as runtimeUrls from "../../generated/embed-asset-manifest";
+import { createEmbeddedRuntime, isRuntimeDeclarationPath } from "./embeddedRuntime";
 import { WorkspaceVfs } from "./workspaceVfs";
-import { createCachedWorkspaceSessionResolver, createWorkspaceSymbolIndex } from "./workspaceSessions";
+import {
+  createCachedWorkspaceSessionResolver,
+  createWorkspaceAnalysisResolver,
+  createWorkspaceSymbolIndex,
+  isWorkspaceGlobal,
+  type VexaLanguageWorkerSnapshot,
+} from "./workspaceSessions";
 import { collectWorkspaceDiagnostics } from "./workspaceDiagnostics";
 import {
-  createFileEntry,
   createFolderEntry,
   pathToUri,
   type WorkspaceEntry,
-  type WorkspaceFile,
 } from "./workspace";
 import {
   normalizeWorkspacePath as normalizePath,
   workspacePathDirname as dirname,
 } from "./workspacePaths";
 
-type WorkerRequest = { id: number; snapshot: WorkerSnapshot } & (
+type WorkerRequest = { id: number; snapshot: VexaLanguageWorkerSnapshot } & (
   | { feature: "formatDocument" | "diagnostics" | "autoAwaitDecorations" | "documentSymbols" | "foldingRanges"; params?: Record<string, never> }
   | { feature: "formatRange" | "inlayHints"; params: { range: IRange } }
   | { feature: "formatOnType"; params: { position: IPosition; character: string } }
@@ -70,117 +67,7 @@ type WorkerRequest = { id: number; snapshot: WorkerSnapshot } & (
   | { feature: "semanticTokens"; params?: { range?: IRange } }
 );
 
-type WorkerSnapshot = {
-  uri: string;
-  path: string;
-  version: number;
-  source: string;
-  entries: WorkspaceEntry[];
-  importMappings?: Record<string, string>;
-  globalSymbols?: { paths: string[]; emit?: "globalThis" | "assume" };
-};
-
-const RUNTIME_LOADING_PLACEHOLDER = "// Loading runtime declarations...\n";
-
-let cachedDomAmbientDeclarations: Statement[] | null = null;
-let bundledRuntimeContent: string | null = null;
-let bundledVexaRuntimeContent: string | null = null;
-let bundledDomRuntimeContent: string | null = null;
-let bundledRuntimeLoadPromise: Promise<{ runtime: string; vexa: string; dom: string }> | null = null;
-let embeddedRuntimeReadyPromise: Promise<void> | null = null;
-
-function normalizeDomSourceForParser(source: string): string {
-  return source.replace(/`[^`]*`/g, "string");
-}
-
-async function loadTextAsset(url: string): Promise<string> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to load asset: ${url}`);
-  }
-  return response.text();
-}
-
-function ensureBundledRuntimeContents(): Promise<{ runtime: string; vexa: string; dom: string }> {
-  if (bundledRuntimeContent !== null && bundledVexaRuntimeContent !== null && bundledDomRuntimeContent !== null) {
-    return Promise.resolve({
-      runtime: bundledRuntimeContent,
-      vexa: bundledVexaRuntimeContent,
-      dom: bundledDomRuntimeContent,
-    });
-  }
-  if (!bundledRuntimeLoadPromise) {
-    bundledRuntimeLoadPromise = Promise.all([
-      loadTextAsset(bundledRuntimeUrl),
-      loadTextAsset(bundledVexaRuntimeUrl),
-      loadTextAsset(bundledDomRuntimeUrl),
-    ]).then(([runtime, vexa, dom]) => {
-      bundledRuntimeContent = runtime;
-      bundledVexaRuntimeContent = vexa;
-      bundledDomRuntimeContent = dom;
-      return { runtime, vexa, dom };
-    });
-  }
-  return bundledRuntimeLoadPromise;
-}
-
-function ensureEmbeddedRuntimeReady(): Promise<void> {
-  if (!embeddedRuntimeReadyPromise) {
-    embeddedRuntimeReadyPromise = Promise.all([
-      ensureBundledRuntimeContents(),
-      ensureEcmaScriptRuntimeProgram(),
-      ensureVexaScriptRuntimeProgram(),
-      getDomAmbientDeclarations(),
-    ]).then(() => undefined);
-  }
-  return embeddedRuntimeReadyPromise;
-}
-
-function createBundledRuntimeEntries(): WorkspaceEntry[] {
-  return [
-    createFolderEntry("/runtime", true),
-    createFileEntry("/runtime/es2025.d.ts", bundledRuntimeContent ?? RUNTIME_LOADING_PLACEHOLDER, {
-      language: "vexa",
-      readOnly: true,
-      uri: pathToUri("/runtime/es2025.d.ts"),
-    }),
-    createFileEntry("/runtime/vexascript.d.vx", bundledVexaRuntimeContent ?? RUNTIME_LOADING_PLACEHOLDER, {
-      language: "vexa",
-      readOnly: true,
-      uri: pathToUri("/runtime/vexascript.d.vx"),
-    }),
-    createFileEntry("/runtime/dom.d.ts", bundledDomRuntimeContent ?? RUNTIME_LOADING_PLACEHOLDER, {
-      language: "vexa",
-      readOnly: true,
-      uri: pathToUri("/runtime/dom.d.ts"),
-    }),
-  ];
-}
-
-function isRuntimeDeclarationPath(path: string): boolean {
-  const normalized = normalizePath(path);
-  return normalized === "/runtime/dom.d.ts"
-    || normalized === "/runtime/es2025.d.ts"
-    || normalized === "/runtime/vexascript.d.vx";
-}
-
-async function getDomAmbientDeclarations(): Promise<Statement[]> {
-  if (cachedDomAmbientDeclarations) {
-    return cachedDomAmbientDeclarations;
-  }
-  const { dom } = await ensureBundledRuntimeContents();
-  const parsed = parseSource(normalizeDomSourceForParser(dom), { language: "typescript" });
-  const errors = [
-    ...parsed.parserIssues.map((issue) => issue.message),
-    ...(parsed.tokenizeError ? [parsed.tokenizeError.message] : []),
-    ...(parsed.fatalError ? [parsed.fatalError] : []),
-  ];
-  if (!parsed.ast || errors.length > 0) {
-    throw new Error(`Embedded DOM declarations must parse without errors: ${errors.join("; ")}`);
-  }
-  cachedDomAmbientDeclarations = parsed.ast.body;
-  return cachedDomAmbientDeclarations;
-}
+const runtime = createEmbeddedRuntime(runtimeUrls);
 
 function offsetToPosition(source: string, offset: number): { lineNumber: number; column: number } {
   const safeOffset = Math.max(0, Math.min(offset, source.length));
@@ -217,21 +104,16 @@ function ensureFoldersForEntries(entries: WorkspaceEntry[]): WorkspaceEntry[] {
 }
 
 const collectWorkspaceSymbols = createWorkspaceSymbolIndex();
+const analyzeDocument = createWorkspaceAnalysisResolver();
 
-function createWorkerContext(snapshot: WorkerSnapshot) {
+function createWorkerContext(snapshot: VexaLanguageWorkerSnapshot) {
   const entries = ensureFoldersForEntries([
     ...snapshot.entries.filter((entry) => !isRuntimeDeclarationPath(entry.path) && entry.path !== "/runtime"),
-    ...createBundledRuntimeEntries(),
+    ...runtime.entries(),
   ]);
   const importMappings = Object.fromEntries(
     Object.entries(snapshot.importMappings ?? {}).map(([specifier, targetPath]) => [specifier, normalizePath(targetPath)])
   );
-  const globalSymbols = snapshot.globalSymbols
-    ? {
-        paths: snapshot.globalSymbols.paths.map((path) => normalizePath(path)),
-        emit: snapshot.globalSymbols.emit ?? "globalThis" as const,
-      }
-    : undefined;
 
   const getWorkspaceFileSource = (uri: string): string | null => {
     if (uri === snapshot.uri) {
@@ -247,23 +129,11 @@ function createWorkerContext(snapshot: WorkerSnapshot) {
   });
   setVfs(workspaceVfs);
 
-  const globalSymbolFileEntries = (): WorkspaceFile[] => {
-    const paths = globalSymbols?.paths ?? [];
-    if (paths.length === 0) {
-      return [];
-    }
-    return entries.filter((entry): entry is WorkspaceFile => {
-      if (entry.kind !== "file" || entry.language !== "vexa") {
-        return false;
-      }
-      return paths.some((path) => entry.path === path || entry.path.startsWith(`${path}/`));
-    });
-  };
-
   const getWorkspaceGlobalDeclarations = async () => {
     const declarations: Statement[] = [];
     const locations = new Map<Statement, AmbientModuleLocation>();
-    for (const entry of globalSymbolFileEntries()) {
+    for (const entry of entries) {
+      if (entry.kind !== "file" || !isWorkspaceGlobal(entry.path, snapshot)) continue;
       const source = getWorkspaceFileSource(entry.uri) ?? entry.content;
       for (const statement of parseSource(source).ast?.body ?? []) {
         declarations.push(statement);
@@ -278,7 +148,7 @@ function createWorkerContext(snapshot: WorkerSnapshot) {
   };
 
   const getWorkspaceSessionForFilePath = createCachedWorkspaceSessionResolver({
-    getAmbientDeclarations: getDomAmbientDeclarations,
+    getAmbientDeclarations: async () => (await runtime.ready()).ambientDeclarations,
     getGlobalDeclarations: getWorkspaceGlobalDeclarations,
     getWorkspaceFileSource,
     getWorkspaceRevision: () => 0,
@@ -300,27 +170,22 @@ function createWorkerContext(snapshot: WorkerSnapshot) {
   return { getWorkspaceGlobalDeclarations, resolverContext };
 }
 
-async function createSession(snapshot: WorkerSnapshot, context: ReturnType<typeof createWorkerContext>) {
-  const ambientDeclarations = await getDomAmbientDeclarations();
+async function createSession(snapshot: VexaLanguageWorkerSnapshot, context: ReturnType<typeof createWorkerContext>) {
   if (isRuntimeDeclarationPath(snapshot.path)) {
     return createAnalysisSession(snapshot.source);
   }
-  const { ast } = parseSource(snapshot.source);
-  const recoveredSource = ast ? null : recoverSourceForJsxTagCompletion(snapshot.source);
-  const importAst = ast ?? (recoveredSource ? parseSource(recoveredSource).ast : null);
-  if (!importAst) {
-    return createAnalysisSession(snapshot.source, { ambientDeclarations });
-  }
-  const { externalDeclarations, externalDeclarationLocations, importedSymbols, invalidImportedBindings } =
-    await collectAllImportedDeclarations(importAst, context.resolverContext);
-  const globalDeclarations = await context.getWorkspaceGlobalDeclarations();
-  return createAnalysisSession(snapshot.source, {
-    externalDeclarations,
-    externalDeclarationLocations,
-    ambientDeclarations: [...globalDeclarations.declarations, ...ambientDeclarations],
-    ambientDeclarationLocations: globalDeclarations.locations,
-    invalidImportedBindings,
-    importedSymbols
+  return analyzeDocument(snapshot, async (_document, session) => {
+    const { ambientDeclarations } = await runtime.ready();
+    const recoveredSource = session.ast ? null : recoverSourceForJsxTagCompletion(snapshot.source);
+    const importAst = session.ast ?? (recoveredSource ? parseSource(recoveredSource).ast : null);
+    if (!importAst) return { externalDeclarations: [], ambientDeclarations };
+    const imports = await collectAllImportedDeclarations(importAst, context.resolverContext);
+    const globals = await context.getWorkspaceGlobalDeclarations();
+    return {
+      ...imports,
+      ambientDeclarations: [...globals.declarations, ...ambientDeclarations],
+      ambientDeclarationLocations: globals.locations,
+    };
   });
 }
 
@@ -348,7 +213,7 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
     }
   }
 
-  await ensureEmbeddedRuntimeReady();
+  await runtime.ready();
   const context = createWorkerContext(request.snapshot);
   const session = await createSession(request.snapshot, context);
 

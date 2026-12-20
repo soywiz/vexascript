@@ -113,6 +113,11 @@ export function declarationIndexForStatements(statements: readonly Statement[]):
   return index;
 }
 
+export interface ExternalDeclarationPath {
+  filePath: string;
+  order: number;
+}
+
 /** Index the immutable declaration trees shared by the checkers in a compilation. */
 export class ExternalDeclarationIndex {
   private readonly indexedStatements = new WeakSet<Statement>();
@@ -136,17 +141,18 @@ export class ExternalDeclarationIndex {
     return declarations.has(statements);
   }
 
-  filePath(node: Node, locations: ReadonlyMap<Statement, string>): string | undefined {
+  filePath(node: Node, locations: ReadonlyMap<Statement, ExternalDeclarationPath>): string | undefined {
     const statements = this.statementsByNode.get(node);
     if (!statements) return undefined;
-    if (!Array.isArray(statements)) return locations.get(statements);
+    if (!Array.isArray(statements)) return locations.get(statements)?.filePath;
 
-    // A synthesized declaration can share nodes with a declaration from another
-    // file. The last matching location in this checker retains precedence.
-    let filePath: string | undefined;
-    for (const [statement, path] of locations) {
-      if (statements.includes(statement)) filePath = path;
+    // A synthesized declaration may share nodes with another file. Only
+    // examine owners of this node, preserving this checker's last match.
+    let latest: ExternalDeclarationPath | undefined;
+    for (const statement of statements) {
+      const location = locations.get(statement);
+      if (location && (!latest || location.order > latest.order)) latest = location;
     }
-    return filePath;
+    return latest?.filePath;
   }
 }

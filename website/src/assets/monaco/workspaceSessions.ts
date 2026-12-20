@@ -1,10 +1,73 @@
-import { createAnalysisSession, type AnalysisSession } from "compiler/lsp/analysisSession";
+import {
+  AnalysisSessionCache,
+  createAnalysisSession,
+  type AnalysisSession,
+  type ExternalDeclarationsResolver,
+} from "compiler/lsp/analysisSession";
+import { clearNodeModuleTypingsCache } from "compiler/lsp/nodeModulesTypings";
+import { normalizeWorkspacePath } from "./workspacePaths";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Statement } from "compiler/ast/ast";
 import type { AmbientModuleLocation } from "compiler/lsp/ambientTypesLoader";
 import { collectTopLevelDeclarationsFromAst } from "compiler/analysis/projectIndex";
 import type { SymbolExport } from "compiler/lsp/importFixes";
 import { parseSource } from "compiler/pipeline/parse";
 import type { WorkspaceEntry } from "./workspace";
+
+export type VexaLanguageWorkerSnapshot = {
+  uri: string;
+  path: string;
+  version: number;
+  source: string;
+  entries: WorkspaceEntry[];
+  importMappings?: Record<string, string>;
+  globalSymbols?: { paths: string[]; emit?: "globalThis" | "assume" };
+};
+
+export function isWorkspaceGlobal(path: string, snapshot: VexaLanguageWorkerSnapshot): boolean {
+  return snapshot.globalSymbols?.paths.some(candidate => {
+    const root = normalizeWorkspacePath(candidate);
+    return path === root || path.startsWith(root + "/");
+  }) ?? false;
+}
+
+function sameWorkspaceInputs(previous: VexaLanguageWorkerSnapshot, next: VexaLanguageWorkerSnapshot): boolean {
+  if (
+    previous.uri !== next.uri || previous.path !== next.path ||
+    previous.entries.length !== next.entries.length ||
+    JSON.stringify(previous.importMappings) !== JSON.stringify(next.importMappings) ||
+    JSON.stringify(previous.globalSymbols) !== JSON.stringify(next.globalSymbols)
+  ) return false;
+
+  // The active buffer normally supplies only the document text. If it also
+  // declares workspace globals, edits can change the external declarations.
+  if (previous.source !== next.source && isWorkspaceGlobal(next.path, next)) return false;
+
+  return next.entries.every((entry, index) => {
+    const old = previous.entries[index];
+    if (!old || entry.kind !== old.kind || entry.path !== old.path || entry.uri !== old.uri) return false;
+    return entry.kind === "folder" || entry.uri === next.uri ||
+      (old.kind === "file" && old.content === entry.content);
+  });
+}
+
+// Keep one active document. Each request supplies its own resolver over its
+// immutable workspace snapshot, including while an older request is pending.
+export function createWorkspaceAnalysisResolver() {
+  let previous: VexaLanguageWorkerSnapshot | undefined;
+  let cache = new AnalysisSessionCache();
+  let revision = 0;
+  return (snapshot: VexaLanguageWorkerSnapshot, resolve: ExternalDeclarationsResolver) => {
+    if (previous && !sameWorkspaceInputs(previous, snapshot)) {
+      cache = new AnalysisSessionCache();
+      clearNodeModuleTypingsCache();
+    }
+    previous = snapshot;
+    // Monaco restarts model versions when an editor closes and reopens.
+    const document = TextDocument.create(snapshot.uri, "vexa", ++revision, snapshot.source);
+    return cache.getForDocumentAsync(document, resolve);
+  };
+}
 
 // Export discovery only needs syntax. Keep plain symbols from the last snapshot,
 // never the analysis sessions or their workspace-specific ambient declarations.

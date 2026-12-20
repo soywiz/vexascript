@@ -479,6 +479,18 @@ describe("lsp analysis session", () => {
     expect(events.every((event) => event.version === 1 && event.elapsedMs >= 0)).toBe(true);
   });
 
+  it("refreshes external declarations when inline type imports change", async () => {
+    const cache = new AnalysisSessionCache(async () => ({ externalDeclarations: [] }));
+    const resolve = (version: number, type: string) => cache.getForDocumentAsync(
+      TextDocument.create("file:///main.vx", "vexa", version, `interface Config { value: ${type} }`)
+    );
+    await resolve(1, 'import("one").Value');
+    await resolve(2, 'import("two").Value');
+    await resolve(3, 'import("two").Other');
+    await resolve(4, 'string');
+    expect(cache.getMetrics().externalResolverRuns).toBe(4);
+  });
+
   it("resolves externals again when imports change between document versions", async () => {
     const uri = "file:///test.vx";
     const docV1 = TextDocument.create(uri, "vexa", 1, 'import { one } from "one"\none\n');
