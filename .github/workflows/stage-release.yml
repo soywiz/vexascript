@@ -1,0 +1,85 @@
+name: Stage release archives
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Numeric release tag with an existing draft
+        required: true
+        type: string
+  repository_dispatch:
+    types: [stage-release]
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || github.event.client_payload.version }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require a numeric tag
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.VERSION }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.25.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Build from the tagged manifests and lockfiles
+        run: |
+          jq -e --arg v "$VERSION" '.version == $v' package.json
+          jq -e --arg v "$VERSION" '.version == $v' plugins/vscode/package.json
+          pnpm install --frozen-lockfile
+          # The extension's install script targets a developer's local VS Code.
+          pnpm --dir plugins/vscode install --frozen-lockfile --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund @vscode/vsce@4.1.1
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          mkdir packages
+          pnpm pack --pack-destination packages
+          pnpm --dir plugins/vscode bundle-extension
+          (cd plugins/vscode && "$RUNNER_TEMP/tools/node_modules/.bin/vsce" package --no-dependencies \
+            --out "../../packages/vexascript-vscodeext-$VERSION.vsix")
+          node dist/vexa.js vexa testFixtures/sample.vx
+          cd packages
+          sha256sum "vexascript-$VERSION.tgz" "vexascript-vscodeext-$VERSION.vsix" > publish.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archives
+          path: packages/
+          if-no-files-found: error
+          retention-days: 7
+
+  attach:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: release-archives
+
+      - name: Attach to the draft without replacing any assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName |
+            jq -e --arg v "$VERSION" '.isDraft and .tagName == $v'
+          tgz="vexascript-$VERSION.tgz"
+          vsix="vexascript-vscodeext-$VERSION.vsix"
+          sha256sum "$tgz" "$vsix" | diff -u publish.sha256 -
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" "$tgz" "$vsix" publish.sha256
