@@ -125,7 +125,7 @@ func (s *server) documentDiagnostics(doc *editor.Document) []diagnostic {
 func (s *server) workspaceDiagnostics() workspaceDiagnosticReport {
 	report := workspaceDiagnosticReport{Items: make([]workspaceDocumentDiagnosticReport, 0, len(s.documentURIs))}
 	for _, uri := range s.documentURIs {
-		open := s.docs[uri]
+		open := s.currentDocument(uri)
 		s.documentArtifacts(uri).analysisResolved = true
 		items := issueDiagnostics([]diagnostic{}, s.importDiagnostics(open.Document).MissingExports)
 		report.Items = append(report.Items, workspaceDocumentDiagnosticReport{

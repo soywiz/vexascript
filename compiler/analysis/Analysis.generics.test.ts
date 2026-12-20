@@ -5,7 +5,7 @@ import { parseFile } from "compiler/parser/parser";
 import { tokenizeReader } from "compiler/parser/tokenizer";
 import { Analysis } from "./Analysis";
 import type { AnalysisSymbol } from "./Analysis";
-import { getTypeRenderMetrics, namedType, resetTypeRenderMetrics, typeToString } from "./types";
+import { getTypeRenderMetrics, namedType, objectTypeWithProperties, resetTypeRenderMetrics, typeToString } from "./types";
 import dedent from "compiler/utils/dedent";
 import { parseSource } from "compiler/pipeline/parse";
 
@@ -37,6 +37,45 @@ describe("Analysis", () => {
     }
 
     expect(lookup(100)).toBe(lookup(0));
+  });
+
+  it("stops a single-property lookup at the closest explicit declaration", () => {
+    function lookup(depth: number) {
+      const parents = Array.from({ length: depth }, (_, i) =>
+        "interface Base" + i + "<T> extends Base" + (i + 1) + "<T> { value: T }"
+      ).join("\n");
+      const externalDeclarations = parseSource([
+        parents,
+        "interface Base" + depth + "<T> { value: T }",
+        "export interface Derived<T> extends Base0<T> { value: string }"
+      ].join("\n"), { language: "typescript" }).ast!.body;
+      const ast = parseFile(tokenizeReader('import { Derived } from "lib"\nconst value: Derived<number>["value"] = 42'));
+      resetTypeRenderMetrics();
+      const analysis = new Analysis(ast, { externalDeclarations });
+      expect(analysis.getIssues().some(issue => issue.message.includes("not assignable to type 'string'"))).toBe(true);
+      return getTypeRenderMetrics().work;
+    }
+    expect(lookup(20)).toBe(lookup(0));
+  });
+
+  it("shares the receiver type across callable overloads", () => {
+    const context = objectTypeWithProperties(new Map(
+      Array.from({ length: 60 }, (_, i) => ["p" + i, namedType("Item")])
+    ));
+    const overloads = Array.from({ length: 20 }, (_, i) => "(value: " + i + "): string;").join("\n");
+    const externalDeclarations = parseSource(
+      "export interface Router<Context, Result> {" + overloads + "}",
+      { language: "typescript" }
+    ).ast!.body;
+    const source = 'import { route } from "router"\nconst n: number = route(0)';
+    resetTypeRenderMetrics();
+    const analysis = new Analysis(parseFile(tokenizeReader(source)), {
+      externalDeclarations,
+      importedSymbols: new Map([["route", { type: namedType("Router", [context, namedType("Result")]) }]])
+    });
+    const work = getTypeRenderMetrics().work;
+    expect(analysis.getIssues().some(issue => issue.message.includes("not assignable to type 'number'"))).toBe(true);
+    expect(work).toBeLessThan(2_000);
   });
 
   it("bounds type rendering for an invalid call through overloaded generic declarations", () => {

@@ -96,7 +96,7 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
 		return true
 	}
-	if member.shape == nil && member.hasPackageInterface() {
+	if member.shape == nil && member.hasCheckableInterface() {
 		if record, known := member.record(make(map[aliasReference]bool)); known {
 			if _, exists := record.field(property.Name); !exists {
 				r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, member.name)
@@ -116,11 +116,14 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 	return false
 }
 
-func (member typeMember) hasPackageInterface() bool {
+func (member typeMember) hasCheckableInterface() bool {
 	base, _ := typeReference(member.name)
 	for origin := member.scope; origin != nil; origin = origin.parent {
 		if alias, known := origin.aliasAt(base); known {
-			return alias.object != nil && alias.scope.isPackageDependency()
+			// Ambient and runtime declarations may contribute just one
+			// fragment of a merged interface. Its absent fields are inconclusive.
+			return alias.object != nil && (alias.scope.isPackageDependency() ||
+				alias.scope.sourceProgram != nil && !alias.object.Declared)
 		}
 	}
 	return false

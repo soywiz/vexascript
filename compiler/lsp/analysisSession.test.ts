@@ -5,6 +5,7 @@ import { tokenizeReader } from "compiler/parser/tokenizer";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 import {
+  type AnalysisSession,
   AnalysisSessionCache,
   buildAnalysisForSource,
   createAnalysisSession
@@ -377,6 +378,33 @@ describe("lsp analysis session", () => {
     }
   });
 
+  it("retries a synchronous resolver failure instead of keeping a failed pending session", async () => {
+    const doc = TextDocument.create("file:///retry.vx", "vexa", 1, "const n = 1");
+    let attempts = 0;
+    const cache = new AnalysisSessionCache(() => {
+      if (++attempts === 1) throw new Error("temporary failure");
+      return { externalDeclarations: [] };
+    });
+    await cache.getForDocumentAsync(doc);
+    expect(cache.peekPendingForDocument(doc)).toBe(undefined);
+    const resolved = await cache.getForDocumentAsync(doc);
+    expect(attempts).toBe(2);
+    expect(cache.peekForDocument(doc)).toBe(resolved);
+  });
+
+  it("shares the pending base analysis across synchronous readers and no-op edits", async () => {
+    const cache = new AnalysisSessionCache(async () => ({ externalDeclarations: [] }));
+    const doc = TextDocument.create("file:///burst.vx", "vexa", 1, "const n = 1");
+    const base = cache.getForDocument(doc);
+    expect(cache.getForDocument(doc)).toBe(base);
+    TextDocument.update(doc, [{ text: doc.getText() }], 2);
+    expect(cache.getForDocument(doc)).toBe(base);
+    expect(await cache.getForDocumentAsync(doc)).toBe(base);
+    expect(cache.getMetrics()).toMatchObject({
+      baseSessionBuilds: 1, resolvedSessionBuilds: 1, pendingSessionReuses: 3, externalResolverRuns: 1
+    });
+  });
+
   it("getForDocumentAsync reuses its own in-flight resolution instead of duplicating work", async () => {
     const source = "let a = 1\n";
     const doc = TextDocument.create("file:///test.vx", "vexa", 1, source);
@@ -458,6 +486,24 @@ describe("lsp analysis session", () => {
 
     expect(s1).toBe(s2);
     expect(resolveCount).toBe(1);
+  });
+
+  it("analyzes one syntax tree for a cold request and parses once per subsequent edit", async () => {
+    const doc = TextDocument.create("file:///api.ts", "typescript", 1, 'import { x } from "./dep"\nconst value = x');
+    const seen: AnalysisSession[] = [];
+    const cache = new AnalysisSessionCache((_, base) => {
+      seen.push(base);
+      return { externalDeclarations: createAnalysisSession("interface Dep { id: string }").ast!.body };
+    });
+    const first = await cache.getForDocumentAsync(doc);
+    expect(first.ast).toBe(seen[0]?.ast);
+    expect(first.analysis).not.toBe(seen[0]?.analysis);
+    const edited = await cache.getForDocumentAsync(TextDocument.update(doc, [{ text: doc.getText() + "\n" }], 2));
+    expect(edited.ast).not.toBe(first.ast);
+    expect(await cache.getForDocumentAsync(doc)).toBe(edited);
+    expect(cache.getMetrics()).toMatchObject({
+      sourceParses: 2, baseSessionBuilds: 1, resolvedSessionBuilds: 2, externalResolverRuns: 1
+    });
   });
 
   it("reuses resolved externals across document versions when imports are unchanged", async () => {

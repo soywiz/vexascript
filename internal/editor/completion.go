@@ -112,8 +112,9 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	}
 	prefix := strings.ToLower(d.Source[start:offset])
 	propertyStart := Position{position.Line, position.Character - len(prefix)}
-	if start == offset {
-		// Complete the unfinished member without altering the open document.
+	if start == offset && (d.Program == nil || d.Analysis == nil || offset == len(d.Source) || !identifierPart(d.Source[offset])) {
+		// Only a missing member needs recovery. At the start of an existing
+		// identifier the document already contains the receiver and its type.
 		const placeholder = "__vexa_completion__"
 		edited := Apply(d.Source, Edit{Range: Range{position, position}, NewText: placeholder})
 		d = OpenWithImports(d.URI, edited, w.openProgram)
@@ -188,12 +189,15 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	for _, member := range d.Analysis.RuntimeMembers(receiver) {
 		add(runtimeCompletionItem(member))
 	}
+	valueType := d.Analysis.TextualType(receiver)
+	isInterface := d.Analysis.Interface(valueType) != nil
 	for _, member := range d.Analysis.RecordCompletionMembers(receiver) {
 		item := runtimeCompletionItem(member)
-		item.Detail = strings.Replace(item.Detail, "Interface", "Type alias", 1)
+		if !isInterface {
+			item.Detail = strings.Replace(item.Detail, "Interface", "Type alias", 1)
+		}
 		add(item)
 	}
-	valueType := d.Analysis.TextualType(receiver)
 	if len(results) == 0 && (valueType == "" || valueType == "any" || valueType == "unknown") {
 		return nil, false
 	}

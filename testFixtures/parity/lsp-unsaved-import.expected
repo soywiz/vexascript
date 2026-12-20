@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"label":"name","kind":5,"detail":"Interface property: string","sortText":"2-name"}]}
+{"id":3,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":4,"result":[{"label":"email","kind":5,"detail":"Interface property: string","sortText":"2-email"}]}
+{"id":5,"result":{"kind":"full","items":[{"code":"MYL2004","severity":1,"range":{"start":{"line":1,"character":43},"end":{"line":1,"character":47}},"message":"Property 'name' does not exist on type 'Account'","source":"vexa-sema"}],"resultId":"1"}}
+{"id":6,"result":[{"label":"name","kind":5,"detail":"Interface property: string","sortText":"2-name"}]}
+{"id":7,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":8,"result":null}

@@ -103,6 +103,7 @@ interface OpenFileOverride {
 
 interface PendingOpenFileOverride {
   source: string;
+  session: ProjectSessionLike;
   result: Promise<void>;
 }
 
@@ -452,6 +453,7 @@ export class ProjectIndex {
     const session = this.createSession(source);
     const pending: PendingOpenFileOverride = {
       source,
+      session,
       result: Promise.resolve()
     };
     pending.result = indexFileData(session.ast, normalized, this.vfs, this.importMappings)
@@ -545,7 +547,8 @@ export class ProjectIndex {
   async getSessionForFilePath(filePath: string): Promise<ProjectSessionLike | null> {
     this.metrics.sessionRequests += 1;
     const normalized = resolve(filePath);
-    const open = this.openOverrides.get(normalized);
+    // Syntax is available synchronously, before import indexing finishes.
+    const open = this.pendingOpenOverrides.get(normalized) ?? this.openOverrides.get(normalized);
     if (open) {
       this.metrics.openOverrideHits += 1;
       return open.session;
@@ -558,6 +561,12 @@ export class ProjectIndex {
   async getIndexedFileData(filePath: string): Promise<IndexedFileData | null> {
     this.metrics.indexedDataRequests += 1;
     const normalized = resolve(filePath);
+    // A newer change or undo may supersede the index while we wait.
+    for (;;) {
+      const pending = this.pendingOpenOverrides.get(normalized);
+      if (!pending) break;
+      await pending.result;
+    }
     const open = this.openOverrides.get(normalized);
     if (open) {
       this.metrics.openOverrideHits += 1;

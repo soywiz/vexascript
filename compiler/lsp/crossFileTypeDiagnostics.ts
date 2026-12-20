@@ -298,7 +298,8 @@ export async function collectCrossFileTypeDiagnostics(
 
   const hasResolvedImportedBinding = (localName: string): boolean => {
     const resolution = session.importedSymbols?.get(localName);
-    return !!resolution && !!(resolution.type || resolution.displayType);
+    return !!resolution && !resolution.invalid &&
+      !!(resolution.type || resolution.displayType || resolution.typeAlias || resolution.declarationOrigin);
   };
 
   for (const importStatement of collectImportStatements(session.ast)) {

@@ -1,0 +1,2 @@
+import { Profile as Account } from "./barrel.vx"
+function show(user: Account) { return user.^^^name }
