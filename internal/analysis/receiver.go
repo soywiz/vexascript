@@ -158,6 +158,12 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 	}
 	signature, origin := r.callSignature(node.Callee, s)
+	explicitInterface := false
+	if len(node.TypeArguments) > len(signature.typeParameters) {
+		if selected, owner := r.explicitInterfaceSignature(node, s); owner != nil {
+			signature, origin, explicitInterface = selected, owner, true
+		}
+	}
 	if r.objectValueTypes != nil && r.ImplicitConstructors[node] {
 		if name, ok := node.Callee.(*syntax.Identifier); ok {
 			if class, owner := s.classType(name.Name); class != nil {
@@ -249,7 +255,11 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			r.expression(argument, s)
 		}
 	}
-	r.validateLocalCall(node, s)
+	if explicitInterface {
+		r.validateCallSignature(node, signature, origin, s)
+	} else {
+		r.validateLocalCall(node, s)
+	}
 	if inferred != nil && !r.skipTypeChecks {
 		if standardArrayCall {
 			r.arrayFromArguments(node, signature, s, inferred)
@@ -283,14 +293,17 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, expected, valueType)
 	}
 	if callee, ok := node.Callee.(*syntax.Identifier); ok {
-		if selected, matched := r.resolveOverload(r.Bindings[callee], node.Args); selected.Function != nil {
-			if !matched && !r.skipTypeChecks && len(selected.Function.TypeParameters) == 0 {
+		if selected, matched := r.resolveOverload(r.Bindings[callee], node, s); selected.Function != nil {
+			signature := genericSignatureOf(selected.Function)
+			if len(node.TypeArguments) > 0 {
+				r.validateCallSignature(node, signature, s, s)
+			} else if !matched && !r.skipTypeChecks && len(signature.typeParameters) == 0 {
 				if imported, owner := r.importedCalleeType(callee, s); owner != nil && !imported.PackageDependency {
-					r.validateCallArguments(node.Args, node, selected.Function.Parameters, owner.importScope(imported), s)
+					r.validateCallArguments(node.Args, node, signature.parameters, owner.importScope(imported), s)
 				}
 			}
 			r.OverloadedCalls[node] = selected
-			if signature := genericSignatureOf(selected.Function); len(signature.typeParameters) > 0 {
+			if len(signature.typeParameters) > 0 {
 				if result, specialized := r.typedCallResult(node, signature, s, s, expected); specialized {
 					return result
 				}

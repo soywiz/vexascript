@@ -1,0 +1,15 @@
+interface Selector {
+  (value: string): number;
+  <T>(value: T): T;
+}
+interface Options {
+  choose(value: string): number;
+  choose<T>(value: T): T;
+}
+
+function read(select: Selector, options: Options) {
+  const a: string = select<string>("hello")
+  const b: string = options.choose<string>("hello")
+  const c: number = options.choose("hello")
+}
+console.log("checked")

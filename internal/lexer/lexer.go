@@ -337,7 +337,7 @@ func (l *lexer) readCodeToken() {
 		previous = &token
 	}
 	switch {
-	case l.options.JSX && code == '<' && allowsRegExp(previous) && (l.next() == '>' || identifierStart(l.next()) && !l.startsGenericArrow()):
+	case l.options.JSX && code == '<' && allowsRegExp(previous) && (l.next() == '>' || identifierStart(l.next()) && !l.startsGenericSignature(previous)):
 		l.jsxElement()
 	case code == '\x60':
 		for _, token := range l.template(previous) {

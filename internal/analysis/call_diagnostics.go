@@ -98,6 +98,17 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 		}
 		return
 	}
+	r.validateCallSignature(call, signature, origin, caller)
+}
+
+func (r *Result) validateCallSignature(call *syntax.Call, signature genericSignature, origin, caller *scope) {
+	if r.skipTypeChecks || call.TemplateParts != nil {
+		return
+	}
+	name, location := call.Callee, syntax.Node(call)
+	if member, ok := name.(*syntax.Member); ok {
+		name, location = member.Property, member.Property
+	}
 	if len(call.TypeArguments) > len(signature.typeParameters) {
 		r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
 	}
@@ -107,10 +118,6 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			return
 		}
 		origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, origin, caller)
-	}
-	location := syntax.Node(name)
-	if _, local := call.Callee.(*syntax.Identifier); local {
-		location = call
 	}
 	r.validateCallArguments(call.Args, location, signature.parameters, origin, caller)
 }

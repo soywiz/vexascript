@@ -1,0 +1,10 @@
+function pick(value: string): number { return 1 }
+function pick<T>(value: T): T { return value }
+
+const regular: number = pick("hello")
+const generic: string = pick<string>("hello")
+console.log(regular, generic)
+
+function describe<T>(value: number, tag: T): string { return "number" }
+function describe<T>(value: string, tag: T): string { return "string" }
+console.log(describe<string>("hello", "tag"))

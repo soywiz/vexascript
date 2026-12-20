@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:3:14 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'
+3 pick<number>("hello")
+               ~~~~~~~
+@WORK@/invalid.vx:3:14 - error MYL2000: Nested type mismatch: expression 'hello' is 'string' but expected 'number'
+3 pick<number>("hello")
+               ~~~~~~~
+@WORK@/invalid.vx:9:20 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'
+9 obj.choose<number>("hello")
+                     ~~~~~~~
+@WORK@/invalid.vx:9:20 - error MYL2000: Nested type mismatch: expression 'hello' is 'string' but expected 'number'
+9 obj.choose<number>("hello")
+                     ~~~~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -445,6 +445,22 @@ describe(1)      // emits as describe$$int(1)
 describe("one")  // emits as describe$$string("one")
 ```
 
+Explicit type arguments restrict overload selection. Given a non-generic
+overload and a generic one, an explicit type argument selects the generic
+implementation even when the value also matches the first overload.
+
+```vexa
+function pick(value: string): number { return 1 }
+function pick<T>(value: T): T { return value }
+
+const regular: number = pick("hello")
+const generic: string = pick<string>("hello")
+```
+
+The checker validates explicit arguments against their constraints even if
+the type parameter appears only in its declaration. Interfaces also accept
+generic call signatures such as `interface Identity { <T>(value: T): T }`.
+
 Signature-only overload declarations may be written without a body and are omitted from JavaScript output.
 
 ### Inline JavaScript implementations

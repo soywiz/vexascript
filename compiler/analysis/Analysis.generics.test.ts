@@ -1,3 +1,4 @@
+import { sourceWithCursor } from "../test/sourceWithCursor";
 import { readSemanticFixtureSource } from "../test/semanticFixtures";
 import { NodeKind, type VarStatement } from "compiler/ast/ast";
 import { describe, expect, it } from "../test/expect";
@@ -75,7 +76,7 @@ describe("Analysis", () => {
     });
     const work = getTypeRenderMetrics().work;
     expect(analysis.getIssues().some(issue => issue.message.includes("not assignable to type 'number'"))).toBe(true);
-    expect(work).toBeLessThan(2_000);
+    expect(work).toBeLessThan(800);
   });
 
   it("bounds type rendering for an invalid call through overloaded generic declarations", () => {
@@ -387,6 +388,18 @@ describe("Analysis", () => {
     const messages = analysis.getIssues().map((issue) => issue.message);
 
     expect(messages).toContain("Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'");
+  });
+
+  it("checks explicit type arguments against the selected overload and retains its declaration index", () => {
+    const { source, line, character } = sourceWithCursor(dedent`
+      declare function pick(value: string): number
+      declare function pick<T>(value: T): T
+      const regular: number = pick("x")
+      const generic: string = pi^^^ck<string>("x")
+    `);
+    const analysis = new Analysis(parseFile(tokenizeReader(source)));
+    expect(analysis.getIssues().map(issue => issue.message)).toEqual([]);
+    expect(analysis.getSelectedCallResolutionAt(line, character)?.overloadIndex).toBe(1);
   });
 
   it("rejects explicit type arguments on non-generic calls and when too many are supplied", async () => {

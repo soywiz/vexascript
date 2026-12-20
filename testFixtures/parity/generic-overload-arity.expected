@@ -1,0 +1,4 @@
+@WORK@/input.vx:3:1 - error MYL2000: Expected at most 1 type argument(s), but got 2
+3 pick<string, number>("hello")
+  ~~~~
+Compilation failed for @WORK@/input.vx

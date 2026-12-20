@@ -1,0 +1,4 @@
+@WORK@/constraint.vx:2:1 - error MYL2000: Type argument 'number' does not satisfy constraint 'string' for type parameter 'T'
+2 marker<number>()
+  ~~~~~~
+Compilation failed for @WORK@/constraint.vx

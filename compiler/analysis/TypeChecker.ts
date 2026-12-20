@@ -298,6 +298,7 @@ export class TypeChecker {
   private readonly expandedTypesBySource = new WeakMap<object, AnalysisType>();
   private readonly typeExpansionsInProgress = new WeakSet<object>();
   private readonly substitutedTypesBySource = new WeakMap<object, Map<string, AnalysisType>>();
+  private readonly callTypeArguments = new WeakMap<FunctionType, Map<string, AnalysisType>>();
   private readonly typeSubstitutionsInProgress = new WeakMap<object, Set<string>>();
   private readonly typeInferencePairsInProgress = new WeakMap<object, WeakSet<object>>();
   private readonly interfaceMemberOwnerTypeParameters = new WeakMap<object, readonly TypeParameter[]>();
@@ -4813,26 +4814,29 @@ export class TypeChecker {
           );
           break;
         }
-        let selectedCallableType = this.callableTypeFrom(calleeType, argumentTypes);
-        if (!(calleeType instanceof FunctionType)) {
-          const overloadArgumentTypes = this.preserveCallLiteralArgumentTypes(call.args, argumentTypes);
-          if (overloadArgumentTypes !== argumentTypes) {
-            const literalCallableType = this.callableTypeFrom(calleeType, overloadArgumentTypes);
-            if (literalCallableType && literalCallableType !== selectedCallableType &&
-                (!selectedCallableType || this.isCallableOverloadMatch(literalCallableType, overloadArgumentTypes))) {
-              selectedCallableType = literalCallableType;
+        // Checked calls rank the whole candidate list. Resolving a provisional
+        // overload first would build the same declarations again and could
+        // validate type arguments against a different signature.
+        const typeArgumentCount = call.typeArguments?.length ?? 0;
+        const callableCandidates = this.validateTypes || typeArgumentCount > 0
+          ? this.callableCandidatesFrom(calleeType)
+          : [];
+        const candidatePool = this.candidatesForTypeArguments(callableCandidates, typeArgumentCount);
+        let selectedCallableType: FunctionType | null = candidatePool[0] ?? null;
+        if (!this.validateTypes && !typeArgumentCount) {
+          selectedCallableType = this.callableTypeFrom(calleeType, argumentTypes);
+          if (!(calleeType instanceof FunctionType)) {
+            const literalTypes = this.preserveCallLiteralArgumentTypes(call.args, argumentTypes);
+            if (literalTypes !== argumentTypes) {
+              const literalCallable = this.callableTypeFrom(calleeType, literalTypes);
+              if (literalCallable && (!selectedCallableType || this.isCallableOverloadMatch(literalCallable, literalTypes))) {
+                selectedCallableType = literalCallable;
+              }
             }
           }
         }
         if (selectedCallableType) {
           const explicitTypeArguments = this.resolveTypeArguments(call.typeArguments ?? [], scope);
-          if (this.validateTypes) {
-            this.validateExplicitTypeArgumentArity(
-              selectedCallableType.typeParameters?.length ?? 0,
-              explicitTypeArguments.length,
-              call.callee
-            );
-          }
           const hasNamedArguments = call.args.some((argument) => argument instanceof NamedArgument);
           // Named arguments are written in any order; reorder their types into
           // the callee's positional parameter order so generic inference and
@@ -4842,9 +4846,6 @@ export class TypeChecker {
             argumentTypes,
             scope
           );
-          const callableCandidates = this.validateTypes ? this.callableCandidatesFrom(calleeType) : [];
-          let candidatePool: FunctionType[] = callableCandidates;
-          if (candidatePool.length === 0) candidatePool = [selectedCallableType];
           const bestCallableType = this.validateTypes
             ? this.selectBestCallableCandidate(
                 candidatePool,
@@ -4856,6 +4857,13 @@ export class TypeChecker {
                 expectedType
               ) ?? selectedCallableType
             : selectedCallableType;
+          if (this.validateTypes) {
+            this.validateExplicitTypeArgumentArity(
+              bestCallableType.typeParameters?.length ?? 0,
+              explicitTypeArguments.length,
+              call.callee
+            );
+          }
           const overloadIndex = Math.max(0, callableCandidates.findIndex((candidate) => candidate === bestCallableType));
           const inferenceArgumentTypes = hasNamedArguments
             ? this.reorderNamedArgumentTypes(call.args, preferredInferenceArguments, bestCallableType)
@@ -8721,7 +8729,7 @@ export class TypeChecker {
         parameter.rest || undefined
       ));
     }
-    return functionType(
+    const instantiated = functionType(
       parameters,
       substituteReturnType
         ? this.substituteTypeParameters(calleeType.returnType, substitutions)
@@ -8739,6 +8747,12 @@ export class TypeChecker {
         : undefined,
       calleeType.constTypeParameters
     );
+    // A type argument can be absent from every parameter and the return
+    // type. Keep the actual substitution for checking and overload ranking.
+    if (substituteReturnType && calleeType.typeParameterConstraints?.size) {
+      this.callTypeArguments.set(instantiated, substitutions);
+    }
+    return instantiated;
   }
 
   private resolveSubstitutionDependencies(substitutions: Map<string, AnalysisType>): void {
@@ -9737,6 +9751,8 @@ export class TypeChecker {
     genericType: FunctionType,
     instantiatedType: FunctionType
   ): Map<string, AnalysisType> | null {
+    const argumentsForCall = this.callTypeArguments.get(instantiatedType);
+    if (argumentsForCall) return argumentsForCall;
     const typeParameters = genericType.typeParameters ?? [];
     if (typeParameters.length === 0) {
       return null;
@@ -9906,6 +9922,16 @@ export class TypeChecker {
       && this.satisfiesFunctionTypeArgumentConstraints(calleeType, instantiated);
   }
 
+  private candidatesForTypeArguments(candidates: FunctionType[], count: number): FunctionType[] {
+    if (!count || candidates.length < 2) return candidates;
+    // Keep the widest signatures for an accurate diagnostic when every
+    // overload rejects the supplied type argument count.
+    const maximum = candidates.reduce((size, candidate) =>
+      Math.max(size, candidate.typeParameters?.length ?? 0), 0);
+    const required = Math.min(count, maximum);
+    return candidates.filter(candidate => (candidate.typeParameters?.length ?? 0) >= required);
+  }
+
   private selectBestCallableCandidate(
     candidates: FunctionType[],
     call: CallExpression,
@@ -9922,6 +9948,7 @@ export class TypeChecker {
     const arityCompatibleCandidates = candidates.filter((candidate) =>
       this.callArgumentCountIsCompatible(call, candidate)
     );
+    if (arityCompatibleCandidates.length === 1) return arityCompatibleCandidates[0]!;
     if (arityCompatibleCandidates.length > 0) {
       candidates = arityCompatibleCandidates;
     }

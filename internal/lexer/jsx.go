@@ -2,9 +2,8 @@ package lexer
 
 import "slices"
 
-// A type parameter list can look like an opening tag. Check the
-// parameter list and arrow signature before entering JSX mode.
-func (l *lexer) startsGenericArrow() bool {
+// Generic arrows and interface call signatures can resemble opening tags.
+func (l *lexer) startsGenericSignature(previous *Token) bool {
 	probe := l.reader
 	skipTrivia := func() {
 		for {
@@ -51,8 +50,18 @@ func (l *lexer) startsGenericArrow() bool {
 		return false
 	}
 	hasReturnType := probe.peek() == ':'
+	member := false
+	if hasReturnType && previous != nil {
+		switch previous.Value.String() {
+		case "{", ";", ",":
+			member = true
+		}
+	}
 	for probe.peek() != eof {
 		ch := probe.read()
+		if member && (ch == ';' || ch == '}') {
+			return true
+		}
 		if (ch == '=' || ch == '-') && probe.peek() == '>' {
 			return true
 		}
