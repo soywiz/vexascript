@@ -11,12 +11,31 @@ import (
 func (e emitter) match(node *syntax.Match) string {
 	parameter, argument := "", ""
 	if node.Subject != nil {
-		parameter, argument = "__vexa_match_subject", e.expression(node.Subject, 0)
+		parameter, argument = unusedIdentifierName(node, "__vexa_match_subject"), e.expression(node.Subject, syntax.Precedence("="))
 	}
 	body := e.matchChain(node, parameter, func(branch syntax.Node) string {
 		return controlBody(e.matchValueBranch(branch, returning))
 	})
 	return "((" + parameter + ") => " + controlBlock([]string{body}) + ")(" + argument + ")"
+}
+
+func (e emitter) matchNeedsOuterScope(match *syntax.Match) bool {
+	for _, arm := range match.Arms {
+		if someInFunction(arm.Body, func(part syntax.Node) bool {
+			switch n := part.(type) {
+			case *syntax.BranchStatement:
+				return true
+			case *syntax.Expression:
+				return n.Kind == syntax.ReturnStatement
+			case *syntax.Unary:
+				return n.Operator == "yield" || n.Operator == "yield*" || e.isAwait(n)
+			}
+			return e.isAwait(part)
+		}) {
+			return true
+		}
+	}
+	return false
 }
 
 func matchSubjectInline(match *syntax.Match) bool {

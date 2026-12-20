@@ -1,0 +1,5 @@
+let reads = 0
+val points = [21i, 42i]
+func key():number { reads++; return 0 }
+val value = points[key()] /= 1i + 2i
+console.log(value, points[0], reads)

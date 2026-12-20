@@ -1,4 +1,4 @@
-import { ExportStatement, NodeKind } from "compiler/ast/ast";
+import { ExportStatement, Identifier, NodeKind } from "compiler/ast/ast";
 import type { ArrayComprehension } from "./ast";
 import type {
   AnnotationApplication,
@@ -698,6 +698,30 @@ export function walkAst(root: Node, visit: (node: Node) => unknown): void {
   walkAstNodes(root, (node) => {
     return visit(node) !== false;
   });
+}
+
+/** Inspect expressions in the current function without entering nested functions. */
+export function someInFunction(root: Node, predicate: (node: Node) => boolean): boolean {
+  const pending = [root];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (predicate(node)) return true;
+    if (node.kind === NodeKind.ArrowFunctionExpression || node.kind === NodeKind.FunctionExpression ||
+        node.kind === NodeKind.FunctionStatement || node.kind === NodeKind.ClassMethodMember) continue;
+    pending.push(...childNodes(node));
+  }
+  return false;
+}
+
+export function containsIdentifier(root: Node, name: string): boolean {
+  return findNode(root, (node): node is Identifier => node instanceof Identifier && node.name === name) !== null;
+}
+
+export function unusedIdentifierName(root: Node, base: string): string {
+  let name = base;
+  let index = 0;
+  while (containsIdentifier(root, name)) name = base + "_" + index++;
+  return name;
 }
 
 /** Walks an AST until the visitor returns false. */

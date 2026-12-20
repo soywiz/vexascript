@@ -14,7 +14,7 @@ const __vexaModules = {
   constructor(x, y) { this.x = x; this.y = y; }
   }
   function sum(pair) {
-  return pair.x + pair.y;
+  return pair.x + pair.y | 0;
   }
   function useIndex(values) {
   return values[0];

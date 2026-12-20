@@ -59,7 +59,7 @@ const __vexaModules = {
   return class Native { static Abs(value) { return __vexa_library().symbols.Abs(value); } static textLength(text) { const __vexa_argument_0 = new TextEncoder().encode(text + "\0"); return __vexa_library().symbols.textLength(__vexa_argument_0); } static boolValue(active) { return __vexa_library().symbols.boolValue((active ? 1 : 0)) !== 0; } static wait(milliseconds) { return __vexa_library().symbols.wait(milliseconds); } };
   })();
   exports.Native = Native;
-  console.log(Native.Abs(-3), Native.textLength("go"), Native.boolValue(true));
+  console.log(Native.Abs((-3 | 0)), Native.textLength("go"), Native.boolValue(true));
   await Native.wait(5);
 }
 };

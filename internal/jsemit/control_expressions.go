@@ -56,7 +56,7 @@ func (e *emitter) prepareControlFlow(program *syntax.Program) {
 	})
 	for index := len(program.Body) - 1; index >= 0; index-- {
 		syntax.Walk(program.Body[index], func(node syntax.Node) {
-			if arrow, ok := node.(*syntax.Arrow); ok && containsControlValue(arrow.Body) {
+			if arrow, ok := node.(*syntax.Arrow); ok && e.containsControlValue(arrow.Body) {
 				bodyEmitter := e.withOptionalAssignmentScope()
 				body := bodyEmitter.controlValue(arrow.Body, returning)
 				if declaration := bodyEmitter.optionalAssignmentDeclaration(); declaration != "" {
@@ -68,7 +68,7 @@ func (e *emitter) prepareControlFlow(program *syntax.Program) {
 	}
 }
 
-func containsControlValue(root syntax.Node) bool {
+func (e emitter) containsControlValue(root syntax.Node) bool {
 	found := false
 	syntax.WalkNodes(root, func(node syntax.Node) bool {
 		if found {
@@ -78,7 +78,7 @@ func containsControlValue(root syntax.Node) bool {
 		case *syntax.Function, *syntax.FunctionValue, *syntax.Arrow, *syntax.Class, *syntax.Block:
 			return false
 		case *syntax.Match:
-			found = matchSubjectInline(node)
+			found = matchSubjectInline(node) || e.matchNeedsOuterScope(node)
 			return false
 		case *syntax.If, *syntax.BranchStatement:
 			found = true
@@ -127,7 +127,7 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 	}
 	switch node := node.(type) {
 	case *syntax.Variable:
-		if name, simple := node.Name.(*syntax.Identifier); simple && node.Initializer != nil && containsControlValue(node.Initializer) {
+		if name, simple := node.Name.(*syntax.Identifier); simple && node.Initializer != nil && e.containsControlValue(node.Initializer) {
 			binding := e.bindingName(name)
 			lines := e.controlValue(node.Initializer, func(value controlValue) []string {
 				return []string{binding + " = " + value.code + ";"}
@@ -138,7 +138,7 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 		if match, ok := node.Expression.(*syntax.Match); ok && node.Kind == syntax.ExpressionStatement && matchSubjectInline(match) {
 			return e.matchChain(match, e.inlineMatchSubject(match), e.matchStatement), true
 		}
-		if node.Expression != nil && containsControlValue(node.Expression) {
+		if node.Expression != nil && e.containsControlValue(node.Expression) {
 			var continuation continueExpression
 			switch node.Kind {
 			case syntax.ReturnStatement:
@@ -153,7 +153,7 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 			}
 		}
 	case *syntax.If:
-		if containsControlValue(node.Condition) {
+		if e.containsControlValue(node.Condition) {
 			lines := e.controlValue(node.Condition, func(condition controlValue) []string {
 				code := "if (" + condition.code + ") " + e.statement(node.ThenBranch)
 				if node.ElseBranch != nil {
@@ -164,7 +164,7 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 			return strings.Join(lines, "\n"), true
 		}
 	case *syntax.While:
-		if containsControlValue(node.Condition) {
+		if e.containsControlValue(node.Condition) {
 			body := e.statement(node.Body)
 			iteration := e.controlValue(node.Condition, func(condition controlValue) []string {
 				return []string{"if (!" + wrap(condition.code, condition.precedence, 14) + ") break;", body}
@@ -172,7 +172,7 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 			return "while (true) " + controlBlock(iteration), true
 		}
 	case *syntax.ForEach:
-		if _, prepared := e.controlValues[node.Iterable]; !prepared && containsControlValue(node.Iterable) {
+		if _, prepared := e.controlValues[node.Iterable]; !prepared && e.containsControlValue(node.Iterable) {
 			lines := e.controlValue(node.Iterable, func(iterable controlValue) []string {
 				return []string{e.withControlValue(node.Iterable, iterable).statement(node)}
 			})
@@ -180,6 +180,16 @@ func (e emitter) controlStatement(node syntax.Node) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func conditionalArrayElement(condition, value syntax.Node) syntax.Node {
+	branch := func(elements ...syntax.Node) syntax.Node {
+		array := &syntax.Array{Base: syntax.Base{Kind: syntax.ArrayLiteral}, Elements: elements}
+		return &syntax.Expression{Base: syntax.Base{Kind: syntax.ExpressionStatement}, Expression: array}
+	}
+	test := &syntax.If{Base: syntax.Base{Kind: syntax.IfStatement}, Condition: condition,
+		ThenBranch: branch(value), ElseBranch: branch()}
+	return &syntax.Spread{Base: syntax.Base{Kind: syntax.SpreadExpression}, Argument: test}
 }
 
 func (e emitter) controlValue(expression syntax.Node, continuation continueExpression) []string {
@@ -198,8 +208,8 @@ func (e emitter) controlValue(expression syntax.Node, continuation continueExpre
 			return []string{"if (" + condition.code + ") " + whenTrue + " else " + whenFalse}
 		})
 	case *syntax.Match:
-		if matchSubjectInline(node) {
-			chain := e.matchChain(node, e.inlineMatchSubject(node), func(body syntax.Node) string {
+		emit := func(subject string) string {
+			chain := e.matchChain(node, subject, func(body syntax.Node) string {
 				return controlBody(e.matchValueBranch(body, continuation))
 			})
 			if len(node.Arms) != 0 {
@@ -208,10 +218,19 @@ func (e emitter) controlValue(expression syntax.Node, continuation continueExpre
 					chain += " else " + controlBody(continuation(controlAtomic("undefined")))
 				}
 			}
-			return []string{chain}
+			return chain
+		}
+		if matchSubjectInline(node) {
+			return []string{emit(e.inlineMatchSubject(node))}
+		}
+		if e.matchNeedsOuterScope(node) {
+			return e.controlValue(node.Subject, func(value controlValue) []string {
+				name := unusedIdentifierName(node, "__vexa_match_subject")
+				return []string{controlBlock([]string{"const " + name + " = " + value.code + ";", emit(name)})}
+			})
 		}
 	}
-	if !containsControlValue(expression) {
+	if !e.containsControlValue(expression) {
 		return continuation(e.emittedControlValue(expression))
 	}
 	switch node := expression.(type) {
@@ -255,13 +274,23 @@ func (e emitter) controlValue(expression syntax.Node, continuation continueExpre
 		}
 		return e.orderedControlValue(node, []syntax.Node{node.Object}, continuation)
 	case *syntax.Array:
+		// Lower a filter to a spread of zero or one elements before capturing
+		// temporaries. Re-emitting the original if would run its effects twice.
+		array := *node
+		array.Elements = append([]syntax.Node(nil), node.Elements...)
 		var elements []syntax.Node
-		for _, element := range node.Elements {
+		for index, element := range array.Elements {
+			if test, ok := element.(*syntax.If); ok && test.ElseBranch == nil {
+				if branch, simple := test.ThenBranch.(*syntax.Expression); simple && branch.Kind == syntax.ExpressionStatement {
+					array.Elements[index] = conditionalArrayElement(test.Condition, branch.Expression)
+					element = array.Elements[index]
+				}
+			}
 			if base, bare := element.(syntax.Base); !bare || base.Kind != syntax.ArrayHole {
 				elements = append(elements, element)
 			}
 		}
-		return e.orderedControlValue(node, elements, continuation)
+		return e.orderedControlValue(&array, elements, continuation)
 	case *syntax.Object:
 		var operands []syntax.Node
 		for _, property := range node.Properties {
@@ -409,7 +438,7 @@ func (e emitter) orderedControlValue(expression syntax.Node, operands []syntax.N
 	operand, rest := operands[0], operands[1:]
 	return e.controlValue(operand, func(value controlValue) []string {
 		for _, next := range rest {
-			if containsControlValue(next) {
+			if e.containsControlValue(next) {
 				temporary := e.controlTemporary()
 				replacement := temporary
 				if _, spread := operand.(*syntax.Spread); spread {

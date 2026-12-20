@@ -18,15 +18,15 @@ const __vexaModules = {
   }
   static origin = new Vector(0, 0);
   shift(dx, dy) {
-  return new Vector(this.x + dx, this.y + dy);
+  return new Vector(this.x + dx | 0, this.y + dy | 0);
   }
   operator$plus$$Vector(other) {
-  return new Vector(this.x + other.x, this.y + other.y);
+  return new Vector(this.x + other.x | 0, this.y + other.y | 0);
   }
   }
   exports.Vector = Vector;
   function Vector$$size$$void($this) {
-  return $this.x + $this.y;
+  return $this.x + $this.y | 0;
   }
   exports.Vector$$size$$void = Vector$$size$$void;
   function describe$$int(value) {

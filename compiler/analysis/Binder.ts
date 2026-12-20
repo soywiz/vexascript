@@ -1217,7 +1217,7 @@ export class Binder {
           existing.kind === "variable" && !existing.isReadonly && existing.declaredOffset >= 0);
         const rangeShorthand = statement.iterationKind === "in" && statement.iterable instanceof RangeExpression;
         if (!this.typeScriptSource && (!writable || rangeShorthand)) {
-          this.declare(loopScope, new AnalysisSymbol(iteratorIdentifier.name, "variable", iteratorIdentifier, -1, undefined, undefined, undefined, undefined, UNKNOWN_TYPE, typeToString(UNKNOWN_TYPE)));
+          this.declare(loopScope, new AnalysisSymbol(iteratorIdentifier.name, "variable", iteratorIdentifier, -1, true, undefined, undefined, undefined, UNKNOWN_TYPE, typeToString(UNKNOWN_TYPE)));
         }
       }
       this.bindStatement(statement.body, loopScope);

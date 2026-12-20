@@ -11,7 +11,7 @@ const __vexaModules = {
   const __filename = "valid.vx";
   const __dirname = ".";
   const service = {sum(a, b) {
-  return a + b;
+  return a + b | 0;
   }};
   const text = "support".slice(0, 3);
   const value = service.sum(3, 6);

@@ -1,0 +1,7 @@
+let x = 7i
+let y = 2147483647i
+let z = 9223372036854775807L
+x /= 2i
+y *= 2147483647i
+z += 1L
+console.log(x, y, z.toString())

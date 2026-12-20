@@ -1936,6 +1936,11 @@ Range expressions are supported with `start ... end` (inclusive) and `start ..< 
 
 `...` is end-inclusive, so `0 ... 10` iterates/generates values from `0` to `10`. `..<` is end-exclusive, so `0 ..< 10` iterates/generates values from `0` to `9`.
 
+Range construction evaluates the start and end once, in that order. Changing
+a bound inside the loop cannot change the range. A fresh shorthand iterator is
+read-only. An explicit `let` binding may change inside an iteration without
+affecting the next value produced by the range.
+
 Useful in for loops:
 
 ```vexa
@@ -2019,8 +2024,8 @@ factory<string, number>(arg1, arg2)
 
 Call and `new` arguments may be passed by parameter name using `name: value`.
 Named arguments can be written in any order and freely mixed with leading
-positional arguments; the compiler reorders them into the callee's positional
-parameter order when emitting JavaScript. Editor completion suggests the
+positional arguments. Expressions run once in written order. The compiler
+then passes their values in parameter order, leaving skipped defaults intact. Editor completion suggests the
 available parameter names (for example `url:`) inside an argument list.
 
 ```vexa
@@ -2278,8 +2283,10 @@ keyword, or it may use a normal declaration and binding pattern:
 val labels = [for (val [name, score] of entries) "$name:$score"]
 ```
 
-The iterable is evaluated once, the result expression is evaluated once per
-iteration, and the resulting values are appended in order to a fresh array.
+The iterable is evaluated once before the iterator enters scope. Each item
+passes through the filter once. Matching results are appended in order to a
+fresh array. In an async function, `await` in the source, filter or result
+preserves this order.
 The array element type is inferred from the result expression. Because `if` is
 an expression, it may be used directly as the comprehension body. At the top
 level of a comprehension body, an `if` without `else` acts as a filter: its
@@ -2361,6 +2368,9 @@ of the whole expression. There are two deliberate arm spellings:
 
 Writing `when condition -> body` or `condition: body` is an error. `else` and
 `default` are equivalent fallback arms and may use either delimiter.
+Arms may also be separated by semicolons on the same line. A computed subject
+is evaluated once. An arm may use `await` in an async function or `return` from
+the enclosing function, just as in an `if` branch.
 
 ```vexa
 val label = match {
@@ -2645,6 +2655,7 @@ try {
 - `undefined` has type `undefined`.
 - Regular expression literals have the named type `RegExp`.
 - `+`, `-`, `*`, `%`, shifts and bitwise operators on `int` operands infer `int`.
+- Integer addition, subtraction, multiplication and negation wrap to the signed width of `int` (32 bits) or `long` (64 bits). Compound arithmetic and prefix/postfix updates use the same width. An update evaluates its target once and returns the previous value for postfix or the stored value for prefix.
 - `/` preserves a shared numeric operand type. `number / number` performs JavaScript/TypeScript fractional division and returns `number`, so `1 / 60` is non-zero. `int / int`, `long / long`, and `bigint / bigint` perform integer division and return their operand type; for example, `10i / 3i` is `3i`, `10L / 3L` is `3L`, and `10n / 3n` is `3n`.
 - `left \\ right` is integer division at multiplicative precedence. It accepts `number` operands, emits `(left / right) | 0`, and returns `int`; `7 \\ 2` is `3i`.
 - `+` with at least one `string` operand infers `string`.

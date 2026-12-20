@@ -6,7 +6,7 @@ const pending = echo(3);
 const first = await echo(1);
 const values = [await echo(2), await pending];
 const last = await echo(4);
-return first + values[0] + values[1] + last;
+return ((first + values[0] | 0) + values[1] | 0) + last | 0;
 }
 console.log(await collect());
 //# sourceMappingURL=sync.js.map

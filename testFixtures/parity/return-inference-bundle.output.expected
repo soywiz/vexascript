@@ -23,7 +23,7 @@ const __vexaModules = {
   const first = mixed(false);
   const second = mixed(true);
   const [result, update] = useState(2);
-  update(result + 1);
+  update(result + 1 | 0);
   console.log(first, second, result);
   exports.mixed = mixed;
   exports.useState = useState;

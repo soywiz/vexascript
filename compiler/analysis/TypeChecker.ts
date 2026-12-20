@@ -4727,8 +4727,10 @@ export class TypeChecker {
             [new FunctionTypeParameter(parameterName, subjectType)],
             expectedType ?? UNKNOWN_TYPE
           );
-          const arrowType = this.visitExpression(arrow, scope, expectedArrowType);
-          result = arrowType instanceof FunctionType ? arrowType.returnType : UNKNOWN_TYPE;
+          // The synthetic parameter binds the subject once, but the arms
+          // share the enclosing function's await, return and loop context.
+          const matchScope = this.createFunctionLikeExpressionScope(scope, arrow, arrow.parameters, expectedArrowType);
+          result = this.visitExpression(arrow.body as Expr, matchScope, expectedType);
           break;
         }
         if (

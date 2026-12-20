@@ -14,10 +14,10 @@ const __vexaModules = {
   constructor(value) { this.value = value; }
   }
   function Counter$$doubled$$void($this) {
-  return $this.value + $this.value;
+  return $this.value + $this.value | 0;
   }
   function Counter$$tripled$$void($this) {
-  return Counter$$doubled$$void($this) + $this.value;
+  return Counter$$doubled$$void($this) + $this.value | 0;
   }
   exports.Counter = Counter;
   exports.Counter$$doubled$$void = Counter$$doubled$$void;

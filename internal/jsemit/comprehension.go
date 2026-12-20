@@ -7,6 +7,25 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
+func containsIdentifier(root syntax.Node, name string) bool {
+	found := false
+	syntax.WalkNodes(root, func(node syntax.Node) bool {
+		if id, ok := node.(*syntax.Identifier); ok && id.Name == name {
+			found = true
+		}
+		return !found
+	}, nil)
+	return found
+}
+
+func unusedIdentifierName(root syntax.Node, base string) string {
+	name := base
+	for index := 0; containsIdentifier(root, name); index++ {
+		name = fmt.Sprintf("%s_%d", base, index)
+	}
+	return name
+}
+
 func (e emitter) array(node *syntax.Array) string {
 	elements := make([]string, len(node.Elements))
 	for i, child := range node.Elements {
@@ -26,9 +45,32 @@ func (e emitter) array(node *syntax.Array) string {
 	return "[" + strings.Join(elements, ", ") + trailingComma + "]"
 }
 
+func someInFunction(root syntax.Node, predicate func(syntax.Node) bool) bool {
+	found := false
+	syntax.WalkNodes(root, func(node syntax.Node) bool {
+		if found || predicate(node) {
+			found = true
+			return false
+		}
+		switch node.(type) {
+		case *syntax.Function, *syntax.FunctionValue, *syntax.Arrow, *syntax.Method:
+			return false
+		}
+		return true
+	}, nil)
+	return found
+}
+
+func (e emitter) isAwait(node syntax.Node) bool {
+	unary, ok := node.(*syntax.Unary)
+	return ok && unary.Operator == "await" || e.autoAwaited[node]
+}
+
 func (e emitter) comprehension(node *syntax.Comprehension) string {
-	name := fmt.Sprintf("$$comprehension_%d", *e.generated)
+	name := unusedIdentifierName(node, fmt.Sprintf("$$comprehension_%d", *e.generated))
 	*e.generated++
+	items := unusedIdentifierName(node, "$$items")
+	source := e.expression(node.Iterable, 0)
 	expression := node.Body
 	prefix := ""
 	if conditional, ok := node.Body.(*syntax.If); ok && conditional.ElseBranch == nil {
@@ -36,8 +78,12 @@ func (e emitter) comprehension(node *syntax.Comprehension) string {
 		expression = conditional.ThenBranch.(*syntax.Expression).Expression
 	}
 	push := prefix + name + ".push(" + e.expression(expression, 0) + ");"
-	loop := "for (" + e.iterator(node.Iterator) + " of " + e.expression(node.Iterable, 0) + ") " + push
-	return "(() => { const " + name + " = []; " + loop + " return " + name + "; })()"
+	loop := "for (" + e.iterator(node.Iterator) + " of " + items + ") " + push
+	body := "(" + items + ") => { const " + name + " = []; " + loop + " return " + name + "; })(" + source + ")"
+	if someInFunction(node.Body, e.isAwait) {
+		return "(await (async " + body + ")"
+	}
+	return "(" + body
 }
 
 func (e emitter) iterator(node syntax.Node) string {

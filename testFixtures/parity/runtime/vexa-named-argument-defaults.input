@@ -1,0 +1,4 @@
+let n = 1
+func join(a: number, b: number = 8, c: number = 9) { return [a, b, c] }
+val result = join(c: n++, a: n)
+console.log(result, n)

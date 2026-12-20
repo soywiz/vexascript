@@ -19,7 +19,7 @@ const __vexaModules = {
   class Cat {}
   let it = 4;
   let a = transform((it) => it);
-  let b = transform((value) => value + 1);
+  let b = transform((value) => value + 1 | 0);
   let c = consume({it});
   let cat = new Cat();
   if (cat instanceof Cat) {

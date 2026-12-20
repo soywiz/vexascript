@@ -600,7 +600,7 @@ describe("transpile", () => {
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("function Counter$$doubled$$void($this) {");
-    expect(result.code).toContain("return $this.value + $this.value;");
+    expect(result.code).toContain("return $this.value + $this.value | 0;");
     expect(result.code).toContain("function Counter$$tripled$$void($this) {");
     expect(result.code).toContain("Counter$$doubled$$void($this)");
   });
@@ -620,12 +620,12 @@ describe("transpile", () => {
     const result = transpile(source);
 
     expect(result.errors).toEqual([]);
-    expect(result.code).toContain("return this.value + amount;");
+    expect(result.code).toContain("return this.value + amount | 0;");
     expect(result.code).toContain("identity(value) {\nreturn value;");
     // Named extension methods are emitted as standalone receiver-mangled
     // functions with a `$this` receiver parameter.
     expect(result.code).toContain("function Counter$$doubled$$void($this) {");
-    expect(result.code).toContain("return $this.value + $this.value;");
+    expect(result.code).toContain("return $this.value + $this.value | 0;");
     expect(result.code).toContain("const Counter$$next = ($this) => $this.increment(1);");
   });
 
@@ -635,7 +635,7 @@ describe("transpile", () => {
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("function Counter$$plus$$int($this, amount) {");
-    expect(result.code).toContain("return $this.value + amount;");
+    expect(result.code).toContain("return $this.value + amount | 0;");
     expect(result.code).toContain("let total = Counter$$plus$$int(counter, 2);");
   });
 
@@ -732,7 +732,7 @@ describe("transpile", () => {
     const result = transpile(source);
     expect(result.errors).toEqual([]);
     expect(result.code).toContain("transform((it) => it)");
-    expect(result.code).toContain("transform((value) => value + 1)");
+    expect(result.code).toContain("transform((value) => value + 1 | 0)");
     expect(result.code).toContain("consume({it})");
     expect(result.code).toContain("cat instanceof Cat");
     expect(result.code.match(/cat instanceof Cat/g)?.length).toBe(2);
@@ -1001,7 +1001,7 @@ describe("transpile", () => {
 
     expect(result.errors).toEqual([]);
     expect(result.code).toContain('Abs: { name: "native_abs", parameters: ["i32"], result: "i32" }');
-    expect(result.code).toContain("NativeMath.Abs(-3)");
+    expect(result.code).toContain("NativeMath.Abs((-3 | 0))");
   });
 
   it("preserves FFI metadata on exported declarations", async () => {

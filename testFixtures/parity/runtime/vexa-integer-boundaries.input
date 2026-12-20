@@ -1,0 +1,8 @@
+val top = 2147483647i
+val bottom = -2147483648i
+val low = -9223372036854775808L
+let count = top
+count += 1i
+console.log(top + 1i, bottom, -bottom, bottom - 1i, count, (-low).toString())
+count -= 1i
+console.log(count, 2147483647 + 1, (top + 1i) < 0i)

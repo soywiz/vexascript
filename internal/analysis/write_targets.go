@@ -116,7 +116,10 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 			return true
 		}
 		if binding := r.Bindings[target]; binding != nil {
-			if declaration, ok := binding.Declaration.(*syntax.Variable); ok && (declaration.DeclarationKind == "const" || declaration.DeclarationKind == "val") {
+			_, variable := binding.Declaration.(*syntax.Variable)
+			_, iterator := binding.Declaration.(*syntax.Identifier)
+			_, loopVariable := binding.Declaration.(*syntax.LoopVariable)
+			if (variable || iterator || loopVariable) && (binding.Kind == "const" || binding.Kind == "val") {
 				r.addIssue(target, "MYL2009", "Cannot assign to '%s' because it is a constant", target.Name)
 				return true
 			}

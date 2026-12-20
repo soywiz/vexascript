@@ -1,5 +1,5 @@
 {"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
-{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nlet item: number\n```"},"range":{"end":{"character":8,"line":8},"start":{"character":4,"line":8}}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst item: number\n```"},"range":{"end":{"character":8,"line":8},"start":{"character":4,"line":8}}}}
 {"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst it: T\n```"},"range":{"end":{"character":6,"line":3},"start":{"character":4,"line":3}}}}
 {"id":4,"result":{"range":{"end":{"character":9,"line":0},"start":{"character":4,"line":0}},"uri":"file://@WORK@/case-4.vx"}}
 {"id":5,"result":{"range":{"end":{"character":17,"line":1},"start":{"character":12,"line":1}},"uri":"file://@WORK@/case-5.vx"}}

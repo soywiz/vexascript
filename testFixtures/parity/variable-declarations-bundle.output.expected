@@ -22,16 +22,17 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  let $$temp_0;
   const { base, doubled, ready } = require("./values");
-  let [first, second] = [1, 2], total = base + doubled + first + second;
-  for (let i = 0, j = 3; i < j; i++) {
-  total += i;
+  let [first, second] = [1, 2], total = ((base + doubled | 0) + first | 0) + second | 0;
+  for (let i = 0, j = 3; i < j; ($$temp_0 = i, i = $$temp_0 + 1 | 0, $$temp_0)) {
+  total = total + (i) | 0;
   }
   function currentValue() {
-  return total + 2;
+  return total + 2 | 0;
   }
   const __$delegate_delegated = currentValue;
-  const upper = __$delegate_delegated() + 1;
+  const upper = __$delegate_delegated() + 1 | 0;
   console.log(total, ready, __$delegate_delegated(), upper);
   exports.total = total;
   exports.currentValue = currentValue;

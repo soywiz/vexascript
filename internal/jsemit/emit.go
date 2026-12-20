@@ -308,6 +308,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if update := e.extensionPropertyWrite(n, n.Argument); update != "" {
 			return update
 		}
+		if write := e.integerWrite(n.Argument, nil, n.Operator[:1], n.Prefix); write != "" {
+			return write
+		}
 		argument := e.expression(n.Argument, 15)
 		if n.Prefix {
 			return wrap(n.Operator+argument, 14, parent)
@@ -327,6 +330,12 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		value := e.expression(n.Argument, 14)
 		if n.Operator == "+" && strings.HasPrefix(value, "+") || n.Operator == "-" && strings.HasPrefix(value, "-") {
 			value = "(" + value + ")"
+		}
+		if n.Operator == "-" && e.types[n] == "int" {
+			return "(" + operator + value + " | 0)"
+		}
+		if e.types[n] == "long" {
+			return "BigInt.asIntN(64, " + operator + value + ")"
 		}
 		return wrap(operator+value, 14, parent)
 	case *syntax.Arrow:
@@ -599,6 +608,13 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	if member, ok := node.Left.(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression && syntax.IsOptionalChain(member) {
 		return e.optionalAssignment(member, node.Right, operator)
 	}
+	if node.Kind == syntax.AssignmentExpression && operator != "=" {
+		if _, delegated := e.variableDelegate(node.Left); !delegated {
+			if write := e.integerWrite(node.Left, node.Right, strings.TrimSuffix(operator, "="), false); write != "" {
+				return wrap(write, precedence, parent)
+			}
+		}
+	}
 	left := e.expression(node.Left, leftPrecedence)
 	right := e.expression(node.Right, rightPrecedence)
 	if node.Kind == syntax.AssignmentExpression {
@@ -612,9 +628,11 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 	intOperands := e.types[node.Left] == "int" && e.types[node.Right] == "int"
 	switch {
 	case operator == "*" && intOperands:
-		return "Math.imul(" + left + ", " + right + ")"
-	case operator == "\\" || operator == "/" && intOperands:
-		return wrap("("+left+" / "+right+") | 0", syntax.Precedence("|"), parent)
+		return intOperation(left, operator, right)
+	case operator == "\\":
+		return wrap(intOperation(left, "/", right), syntax.Precedence("|"), parent)
+	case intOperands && (operator == "/" || operator == "+" || operator == "-"):
+		return wrap(intOperation(left, operator, right), syntax.Precedence("|"), parent)
 	case operator == "<=>":
 		return "(($l, $r) => $l < $r ? -1 : $l > $r ? 1 : 0)(" + left + ", " + right + ")"
 	case operator == "is":
@@ -628,6 +646,75 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		}
 	}
 	return wrap(code, precedence, parent)
+}
+
+func intOperation(left, op, right string) string {
+	if op == "*" {
+		return "Math.imul(" + left + ", " + right + ")"
+	}
+	if op == "/" {
+		return "(" + left + " / " + right + ") | 0"
+	}
+	return left + " " + op + " " + right + " | 0"
+}
+
+// Cache member receivers and computed keys so a compound write uses one reference.
+func (e emitter) integerWrite(target, operand syntax.Node, op string, prefix bool) string {
+	left := runtimeOperand(target)
+	update := operand == nil
+	intOperands := (op == "+" || op == "-" || op == "/" || op == "*") && e.types[left] == "int" && (update || e.types[operand] == "int")
+	if !intOperands && e.types[left] != "long" {
+		return ""
+	}
+	switch op {
+	case "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>":
+	default:
+		return ""
+	}
+	write := func(scope emitter, target string) string {
+		right := "1"
+		if !update {
+			right = scope.expression(operand, syntax.Precedence("="))
+			if op != "*" || !intOperands {
+				right = "(" + right + ")"
+			}
+		} else if !intOperands {
+			right = "1n"
+		}
+		operation := func(value string) string {
+			if intOperands {
+				return intOperation(value, op, right)
+			}
+			return "BigInt.asIntN(64, " + value + " " + op + " " + right + ")"
+		}
+		if !update {
+			return target + " = " + operation(target)
+		}
+		if prefix {
+			return "(" + target + " = " + operation(target) + ")"
+		}
+		previous := scope.nextOptionalAssignmentTemp()
+		return "(" + previous + " = " + target + ", " + target + " = " + operation(previous) + ", " + previous + ")"
+	}
+	switch target := left.(type) {
+	case *syntax.Identifier:
+		name := e.expression(target, 0)
+		if update && !prefix {
+			return e.withAssignmentTemps(func(scope emitter) string { return write(scope, name) })
+		}
+		return write(e, name)
+	case *syntax.Member:
+		return e.withAssignmentTemps(func(scope emitter) string {
+			receiver := scope.nextOptionalAssignmentTemp()
+			init := receiver + " = " + scope.expression(target.Object, syntax.Precedence("="))
+			if property, ok := target.Property.(*syntax.Identifier); !target.Computed && ok {
+				return "(" + init + ", " + write(scope, receiver+"."+property.Name) + ")"
+			}
+			key := scope.nextOptionalAssignmentTemp()
+			return "(" + init + ", " + key + " = " + scope.expression(target.Property, syntax.Precedence("=")) + ", " + write(scope, receiver+"["+key+"]") + ")"
+		})
+	}
+	return ""
 }
 
 func (e emitter) indexCall(receiver syntax.Node, arguments []syntax.Node, operator analysis.Extension) string {
@@ -797,15 +884,20 @@ func (e emitter) statement(node syntax.Node) string {
 			binding := e.analysis.Bindings[identifier]
 			assignment = n.TypeScript || binding != nil && binding.Name != identifier
 		}
-		if interval, ok := n.Iterable.(*syntax.Range); ok && single && !assignment && n.IterationKind == "of" && !e.options.Conservative && e.controlValues[n.Iterable].code == "" {
+		if interval, ok := n.Iterable.(*syntax.Range); ok && single && !assignment && !n.IsAwait && n.IterationKind == "of" && !e.options.Conservative && e.controlValues[n.Iterable].code == "" {
 			iterator := identifier.Name
 			comparison := "<="
 			if interval.Exclusive {
 				comparison = "<"
 			}
-			return "for (let " + iterator + " = " + e.expression(interval.Start, 0) + "; " +
-				iterator + " " + comparison + " " + e.expression(interval.End, syntax.Precedence(comparison)+1) +
-				"; " + iterator + "++) " + body
+			initializer := iterator + " = " + e.expression(interval.Start, 0)
+			end := e.expression(interval.End, 0)
+			if _, literal := interval.End.(*syntax.Literal); !literal {
+				bound := unusedIdentifierName(n, "$$rangeEnd")
+				initializer += ", " + bound + " = " + end
+				end = bound
+			}
+			return "for (let " + initializer + "; " + iterator + " " + comparison + " " + end + "; " + iterator + "++) " + body
 		}
 		prefix := "for "
 		if n.IsAwait || e.analysis.AsyncForStatements[n] {
@@ -817,7 +909,16 @@ func (e emitter) statement(node syntax.Node) string {
 		} else if kind == "in" && single {
 			kind = "of"
 		}
-		return prefix + "(" + iterator + " " + kind + " " + e.expression(n.Iterable, 0) + ") " + body
+		source := e.expression(n.Iterable, 0)
+		if _, interval := n.Iterable.(*syntax.Range); interval {
+			if variable, ok := n.Iterator.(*syntax.Variable); ok {
+				if id, ok := variable.Name.(*syntax.Identifier); ok && containsIdentifier(n.Iterable, id.Name) {
+					item := unusedIdentifierName(n, "$$rangeItem")
+					return prefix + "(const " + item + " of " + source + ") { " + iterator + " = " + item + "; " + body + " }"
+				}
+			}
+		}
+		return prefix + "(" + iterator + " " + kind + " " + source + ") " + body
 	case *syntax.Base:
 		return e.statement(*n)
 	case syntax.Base:

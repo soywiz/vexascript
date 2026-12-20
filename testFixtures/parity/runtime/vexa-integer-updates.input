@@ -1,0 +1,7 @@
+let score = 2147483647i
+val old = score++
+console.log(old, score, --score)
+val counters = [9223372036854775807L]
+let reads = 0
+val before = counters[reads++]++
+console.log(before.toString(), counters[0].toString(), reads, (--counters[0]).toString())

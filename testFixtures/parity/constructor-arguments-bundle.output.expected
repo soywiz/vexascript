@@ -20,7 +20,7 @@ const __vexaModules = {
   this.count = count;
   }
   }
-  const line = new Line(first.x + second.x);
+  const line = new Line(first.x + second.x | 0);
   console.log(first.name, second.name, line.count);
   exports.Point = Point;
   exports.first = first;

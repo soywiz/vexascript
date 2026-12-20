@@ -14,7 +14,7 @@ const __vexaModules = {
   return 1;
   }
   function accepts(value, increment) {
-  return value + (increment ?? 0);
+  return value + (increment ?? 0) | 0;
   }
   let callback = target;
   callback = accepts;

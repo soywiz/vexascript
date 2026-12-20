@@ -103,9 +103,6 @@ func (d *Document) Hover(p Position) *Hover {
 		}
 	}
 	kind := binding.Kind
-	if kind == "const" && binding.Declaration == binding.Name {
-		kind = "let"
-	}
 	switch kind {
 	case "val":
 		kind = "const"

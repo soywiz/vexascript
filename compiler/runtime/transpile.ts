@@ -502,8 +502,10 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     const type = expressionTypes.get(expression);
     return type ? typeToString(type) : undefined;
   };
+  const autoAwaitExpressions = artifacts.analysis.getAutoAwaitExpressions();
   const programForEmission = lowerProgram(artifacts.ast, {
     lowerRangeForLoops: target !== "conservative",
+    autoAwaitExpressions,
     expressionTypeName
   });
   // Emission collects classes, constructor-only runtime globals, operator
@@ -519,7 +521,6 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
   const implicitReceiverIdentifiers = artifacts.analysis.getImplicitReceiverIdentifiers();
   const staticImplicitReceiverIdentifiers = artifacts.analysis.getStaticImplicitReceiverIdentifiers();
   const implicitReceiverExtensionIdentifiers = artifacts.analysis.getImplicitReceiverExtensionIdentifiers();
-  const autoAwaitExpressions = artifacts.analysis.getAutoAwaitExpressions();
   const asyncForStatements = artifacts.analysis.getAsyncForStatements();
   const emittedSegments = emitProgramStatementSegments(
     programForEmission,

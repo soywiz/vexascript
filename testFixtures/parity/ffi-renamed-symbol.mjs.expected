@@ -32,7 +32,7 @@ const __vexaModules = {
   };
   return class NativeMath { static Abs(value) { return __vexa_library().symbols.Abs(value); } };
   })();
-  console.log(NativeMath.Abs(-3));
+  console.log(NativeMath.Abs((-3 | 0)));
 }
 };
 const __vexaCache = Object.create(null);

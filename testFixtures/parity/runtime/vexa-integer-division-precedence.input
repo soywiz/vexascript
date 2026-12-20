@@ -1,0 +1,4 @@
+val x = 7i
+val y = 7
+console.log(x / 2i + 2i, 2i + x / 2i, - (x / 2i), (x / 2i) == 3i)
+console.log(y \ 2 + 2i, 2i + y \ 2, - (y \ 2), (y \ 2) == 3i)

@@ -1,0 +1,9 @@
+async func describe() {
+  let calls = 0
+  val label = match ((calls++, 3)) {
+    3 -> await Promise.resolve("ok")
+    else -> "no"
+  }
+  console.log(label, calls)
+}
+describe()

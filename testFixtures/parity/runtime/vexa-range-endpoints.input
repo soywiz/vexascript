@@ -1,0 +1,6 @@
+let trace = ""
+func start() { trace += "s"; return 1 }
+func end() { trace += "e"; return 4 }
+for (n of start() ..< end()) { trace += String(n) }
+for (val n of start() ... end()) { if (n == 3) break; trace += String(n) }
+console.log(trace)

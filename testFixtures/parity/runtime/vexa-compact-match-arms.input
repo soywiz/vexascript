@@ -1,0 +1,6 @@
+let calls = 0
+func score() { calls++; return 5 }
+val label = match (score()) { 0 -> "zero"; >= 3 and < 7 -> "ok"; else -> "no"; }
+val value = match ([1, 2, 7]) { [1, ..., val last] -> last; default -> 0 }
+val flag = match { when false: "bad"; when true: "yes"; default: "missing" }
+console.log(label, calls, value, flag)

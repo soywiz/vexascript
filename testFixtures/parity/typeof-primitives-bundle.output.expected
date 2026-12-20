@@ -18,7 +18,7 @@ const __vexaModules = {
   }
   function show(value) {
   if ("number" === typeof value) {
-  const next = value + 1;
+  const next = value + 1 | 0;
   return "number " + next;
   }
   return value;
