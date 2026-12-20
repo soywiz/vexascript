@@ -1,0 +1,9 @@
+function replaceClass(value: any): any {
+  return class extends value {}
+}
+@replaceClass
+class Counter {
+  self() { return Counter }
+  static self() { return Counter }
+}
+console.log(new Counter().self() === Counter, Counter.self() === Counter)

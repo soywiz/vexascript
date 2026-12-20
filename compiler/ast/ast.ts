@@ -652,7 +652,7 @@ export abstract class CallableParameterNode extends Node {
 export class FunctionParameter extends CallableParameterNode {
     declare kind: NodeKind.FunctionParameter
 
-    constructor(public name: BindingName, public accessModifier?: ClassMemberAccessModifier, public isReadonly?: boolean, public thisParameter?: boolean, public rest?: boolean, public optional?: boolean, typeAnnotation?: Identifier, defaultValue?: Expr) {
+    constructor(public name: BindingName, public accessModifier?: ClassMemberAccessModifier, public isReadonly?: boolean, public thisParameter?: boolean, public rest?: boolean, public optional?: boolean, typeAnnotation?: Identifier, defaultValue?: Expr, public annotations?: AnnotationApplication[]) {
         super(NodeKind.FunctionParameter, typeAnnotation, defaultValue)
     }
 }
@@ -717,8 +717,27 @@ export class AnnotationStatement extends Statement {
 export class AnnotationApplication extends Node {
     declare kind: NodeKind.AnnotationApplication
 
-    constructor(public name: Identifier, public args: Expr[]) {
+    constructor(public name: Identifier, public args: Expr[], public path?: Identifier[]) {
         super(NodeKind.AnnotationApplication)
+    }
+
+    // @factory() and @factory have different meanings at runtime.
+    isFactory(): boolean {
+        return this.args.length > 0 || this.lastToken?.value === ")"
+    }
+
+    decoratorExpression(): Expr {
+        let target: Expr = this.name
+        for (const part of this.path ?? []) {
+            target = new MemberExpression(target, part, false)
+            if (this.name.firstToken) target.firstToken = this.name.firstToken
+            if (part.lastToken) target.lastToken = part.lastToken
+        }
+        if (!this.isFactory()) return target
+        const call = new CallExpression(target, this.args)
+        if (this.name.firstToken) call.firstToken = this.name.firstToken
+        if (this.lastToken) call.lastToken = this.lastToken
+        return call
     }
 }
 
@@ -746,6 +765,7 @@ export abstract class CallableMember extends NamedNode {
     }
 }
 export class ClassFieldMember extends NamedNode {
+    autoAccessor?: boolean
     declare kind: NodeKind.ClassFieldMember
 
     constructor(name: Identifier, public declarationKind?: VariableDeclarationKind, public readonlyToken?: Token, public computed?: boolean, public computedKey?: Expr, public override?: boolean, public optional?: boolean, public definiteAssignment?: boolean, public typeAnnotation?: Identifier, public initializer?: Expr, public accessModifier?: ClassMemberAccessModifier, public isReadonly?: boolean, public isStatic?: boolean, public abstract?: boolean, /** TypeScript `declare` member: participates in typing but emits no runtime storage. */ public declared?: boolean, public annotations?: AnnotationApplication[], public uncheckedInitialization?: boolean) {

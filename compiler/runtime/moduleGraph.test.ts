@@ -566,6 +566,28 @@ describe("bundleModuleGraph", () => {
     );
   });
 
+  it("invalidates decorated modules when the compiler options change", async () => {
+    await ensureEcmaScriptRuntimeProgram();
+    await withTempProject({
+      "value.vx": "function tag(value: any) {}\n@tag class Value {}\n",
+      "main.vx": 'import { Value } from "./value"\nconsole.log(new Value())\n'
+    }, async dir => {
+      const entry = join(dir, "main.vx");
+      const cache = createModuleGraphIncrementalCache();
+      const build = async (experimentalDecorators: boolean, emitDecoratorMetadata: boolean) => {
+        const result = await bundleModuleGraphAsModules(entry, "conservative", {
+          moduleFormat: "commonjs", incrementalCache: cache, experimentalDecorators, emitDecoratorMetadata
+        });
+        expect(result.errors).toEqual([]);
+        return [...result.moduleSources.values()].join("\n");
+      };
+      expect(await build(false, false)).toContain("$$vexaDecorate");
+      expect(await build(true, false)).toContain("Value = __decorate([tag], Value)");
+      expect(await build(true, true)).toContain('"design:paramtypes"');
+      expect(await build(false, false)).not.toContain("function __decorate");
+    });
+  });
+
   it("reuses module typing contexts for entry-only incremental rebuilds", async () => {
     await ensureEcmaScriptRuntimeProgram();
     await withTempProject(

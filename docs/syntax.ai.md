@@ -254,6 +254,19 @@ right, even when it would implicitly await. Do not use `++` or `--` on an
 optional chain. Parentheses end the chain. In `(item?.data).score`, the
 second access can throw. Use `item?.data?.score` to guard both accesses.
 
+## Runtime decorators
+
+- `annotation Tag` declares a compile-time annotation. `@Tag` is erased.
+  A function used as `@trace` decorates a class or member at runtime.
+  `@trace()` calls a factory. Apply stacked decorators from bottom to top.
+- Standard mode receives `(value, context)`. Use `context.addInitializer`
+  for per-instance work. A field may return an initializer. An `accessor`
+  may return `{ get, set, init }`. Class decorators can replace constructors.
+- `compilerOptions.experimentalDecorators: true` selects classic TypeScript
+  signatures including `(target, key, descriptor)` for methods and
+  `(target, key, index)` for parameters. `emitDecoratorMetadata` uses
+  `Reflect.metadata` when provided. Keep runtime decorators in transpile-only builds.
+
 ## Classes
 
 ```vexa

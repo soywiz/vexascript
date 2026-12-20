@@ -1,0 +1,106 @@
+(classDecorators, members, define) {
+  const instance = [], statics = [], finish = [];
+  let result, metadata;
+  const run = (callbacks, receiver) => {
+    for (const callback of callbacks) callback.call(receiver);
+  };
+  function callable(value) {
+    if (typeof value !== "function") throw new TypeError("Expected a function");
+    return value;
+  }
+  function apply(decorators, context, value, extra, initializers) {
+    for (let i = decorators.length - 1; i >= 0; i--) {
+      let active = true;
+      const current = {
+        ...context, metadata,
+        addInitializer(callback) {
+          if (!active) throw new TypeError("Decorator has already finished");
+          extra.push(callable(callback));
+        }
+      };
+      if (context.access) current.access = { ...context.access };
+      const decorator = decorators[i];
+      let next;
+      try {
+        next = decorator(context.kind === "accessor" ? { ...value } : value, current);
+      } finally {
+        active = false;
+      }
+      if (next === undefined) continue;
+      if (context.kind === "field") {
+        initializers.unshift(callable(next));
+      } else if (context.kind === "accessor") {
+        if (!next || typeof next !== "object") throw new TypeError("Expected an accessor descriptor");
+        if (next.get !== undefined) value.get = callable(next.get);
+        if (next.set !== undefined) value.set = callable(next.set);
+        if (next.init !== undefined) initializers.unshift(callable(next.init));
+      } else {
+        value = callable(next);
+      }
+    }
+    return value;
+  }
+  function decorate(type, member) {
+    const [decorators, kind, name, isStatic] = member;
+    const target = isStatic ? type : type.prototype;
+    const field = kind === "field";
+    const access = member.access || { has: obj => name in obj };
+    if (!member.access) {
+      if (kind !== "setter") access.get = obj => obj[name];
+      if (field || kind === "accessor" || kind === "setter") access.set = (obj, value) => { obj[name] = value; };
+    }
+    const context = { kind, name, static: isStatic, private: !!member.access, access };
+    const key = member.hidden || name;
+    const descriptor = field ? null : Object.getOwnPropertyDescriptor(target, key);
+    const slot = kind === "getter" ? "get" : kind === "setter" ? "set" : "value";
+    const value = field ? undefined : kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[slot];
+    const extra = field || kind === "accessor" ? member.extra = [] : isStatic ? statics : instance;
+    if (member.hidden) {
+      for (const key of ["value", "get", "set"]) {
+        if (typeof descriptor[key] !== "function") continue;
+        const prefix = key === "value" ? "" : key + " ";
+        Object.defineProperty(descriptor[key], "name", { value: prefix + name, configurable: true });
+      }
+    }
+    const replacement = apply(decorators, context, value, extra, member.initializers = []);
+    if (field) return;
+    if (kind === "accessor") Object.assign(descriptor, replacement);
+    else descriptor[slot] = replacement;
+    if (member.hidden) {
+      member.descriptor = descriptor;
+      delete target[key];
+    } else {
+      Object.defineProperty(target, name, descriptor);
+    }
+  }
+  define({
+    key: i => members[i][2],
+    hidden: i => members[i].hidden ??= Symbol(),
+    descriptor: i => members[i].descriptor,
+    start: obj => run(instance, obj),
+    init(i, obj, value) {
+      for (const initializer of members[i].initializers) value = initializer.call(obj, value);
+      return value;
+    },
+    after: (i, obj) => run(members[i].extra, obj),
+    apply(type, access, name) {
+      if (name !== undefined) Object.defineProperty(type, "name", { value: name, configurable: true });
+      const parent = Object.getPrototypeOf(type);
+      if (typeof Symbol.metadata === "symbol") metadata = Object.create(parent && parent[Symbol.metadata] || null);
+      for (let i = 0; i < members.length; i++) members[i].access = access && access[i];
+      for (const field of [false, true]) {
+        for (const isStatic of [true, false]) {
+          for (const member of members) {
+            if ((member[1] === "field") === field && member[3] === isStatic) decorate(type, member);
+          }
+        }
+      }
+      result = apply(classDecorators, { kind: "class", name: type.name }, type, finish);
+      if (metadata) Object.defineProperty(result, Symbol.metadata, { value: metadata, configurable: true, enumerable: true, writable: true });
+      run(statics, result);
+      return result;
+    }
+  });
+  run(finish, result);
+  return result;
+}

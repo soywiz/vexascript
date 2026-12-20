@@ -1,0 +1,19 @@
+annotation Tag(const label: string)
+function logged(method: any, ctx: ClassMethodDecoratorContext) {
+  console.log(ctx.kind, ctx.name, ctx.static, ctx.private)
+  return function(this: any) { return method.call(this) + 10 }
+}
+function twice() {
+  return function(value: any, ctx: ClassFieldDecoratorContext) {
+    return function(initial: number) { return initial * 2 }
+  }
+}
+@Tag("demo")
+@JsName("RuntimeCounter")
+class Counter(val base: number) {
+  @twice() count: number = base + 1
+  @Tag("read")
+  @logged
+  read(): number { return this.count }
+}
+console.log(Counter(3).read())

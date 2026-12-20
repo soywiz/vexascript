@@ -90,7 +90,8 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	return analysis.Options{
 		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
 		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
-		JSXIntrinsicTypes: sources.importedJSXIntrinsicTypes(path, program),
+		ExperimentalDecorators: project.ResolveEmitOptions(filepath.Dir(path)).ExperimentalDecorators,
+		JSXIntrinsicTypes:      sources.importedJSXIntrinsicTypes(path, program),
 	}
 }
 

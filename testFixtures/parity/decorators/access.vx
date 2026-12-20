@@ -1,0 +1,35 @@
+let getter: any
+let setter: any
+let late: any
+const tools = {
+  inspect(value: any, context: any) {
+    getter = context.access.get
+    setter = context.access.set
+    late = context.addInitializer
+    console.log(context.kind, context.name, context.static, context.private)
+    return {
+      get(this: any) { return value.get.call(this) + 1 },
+      set(this: any, next: number) { value.set.call(this, next * 2) },
+      init(initial: number) { return initial + 5 }
+    }
+  }
+}
+
+function bound(value: any, context: ClassMethodDecoratorContext) {
+  context.addInitializer(function(this: any) {
+    this[context.name] = value.bind(this)
+  })
+}
+
+class Base {
+  @tools.inspect accessor amount = 2
+  @bound read(): number { return this.amount }
+  accessor plain = 5
+}
+class Child extends Base {}
+const item = new Child()
+const detached = item.read
+console.log(detached(), getter(item), item.plain, Object.keys(item).join(","))
+setter(item, 7)
+console.log(detached(), new Base().amount)
+try { late(function() {}) } catch (error) { console.log(error instanceof TypeError) }

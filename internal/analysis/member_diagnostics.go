@@ -137,16 +137,19 @@ func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.
 	if class == nil {
 		return
 	}
-	declaration, owner := declaredClassMember(class, origin, name.Name)
+	staticAccess := false
+	if id, ok := expression.Object.(*syntax.Identifier); ok {
+		binding := r.Bindings[id]
+		staticAccess = binding != nil && binding.Kind == "class"
+	}
+	declaration, owner := classMemberForAccess(class, origin, name.Name, staticAccess)
 	if declaration == nil {
 		return
 	}
 	access, static := classMemberAccess(declaration)
-	if id, ok := expression.Object.(*syntax.Identifier); ok {
-		if binding := r.Bindings[id]; binding != nil && binding.Kind == "class" && !static {
-			r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
-			return
-		}
+	if staticAccess && !static {
+		r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
+		return
 	}
 	if access != "private" && access != "protected" {
 		return
@@ -181,9 +184,27 @@ func classMemberAccess(declaration syntax.Node) (access string, static bool) {
 }
 
 func declaredClassMember(class *syntax.Class, origin *scope, name string) (syntax.Node, *syntax.Class) {
+	return classMemberForAccess(class, origin, name, false)
+}
+
+func classMemberForAccess(class *syntax.Class, origin *scope, name string, preferStatic bool) (syntax.Node, *syntax.Class) {
 	seen := make(map[*syntax.Class]bool)
 	for class != nil && !seen[class] {
 		seen[class] = true
+		if preferStatic {
+			for _, member := range class.Members {
+				switch m := member.(type) {
+				case *syntax.Field:
+					if m.Static && m.Name.Name == name {
+						return m, class
+					}
+				case *syntax.Method:
+					if m.Static && m.Name.Name == name {
+						return m, class
+					}
+				}
+			}
+		}
 		for _, parameter := range class.PrimaryParameters {
 			if parameter.Name.Name == name {
 				return parameter, class

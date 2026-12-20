@@ -8,12 +8,17 @@ import (
 )
 
 func functionDeclarationType(binding *Binding) typeMember {
-	function, local := binding.Declaration.(*syntax.Function)
-	if !local || binding.overloaded || len(function.TypeParameters) > 0 {
+	switch binding.Declaration.(type) {
+	case *syntax.Function, *syntax.Method:
+	default:
+		return typeMember{}
+	}
+	function := genericSignatureOf(binding.Declaration)
+	if binding.overloaded || len(function.typeParameters) > 0 {
 		return typeMember{}
 	}
 	typeRef := typeMember{name: binding.Type, scope: binding.declaredIn}
-	contract := contractMember{method: true, parameters: function.Parameters, typeRef: typeRef}
+	contract := contractMember{method: true, parameters: function.parameters, typeRef: typeRef}
 	return typeMember{name: contract.label(), scope: binding.declaredIn}
 }
 

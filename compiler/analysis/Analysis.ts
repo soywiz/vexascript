@@ -61,6 +61,7 @@ function sameSymbolDeclaration(left: AnalysisSymbol, right: AnalysisSymbol): boo
  * `this` receiver and its members across files.
  */
 export interface AnalysisOptions {
+  experimentalDecorators?: boolean;
   /**
    * Top-level declaration statements imported from other files (classes,
    * interfaces, enums, type aliases). They are registered for name/member
@@ -192,7 +193,8 @@ export class Analysis {
       validateTypes,
       importedSymbols,
       options.externalDeclarationIndex,
-      options.diagnosticsOnly
+      options.diagnosticsOnly,
+      options.experimentalDecorators
     );
     return { bound, importedSymbols, checker, phaseStartedAt, validateTypes };
   }

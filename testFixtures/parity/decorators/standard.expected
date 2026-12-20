@@ -1,0 +1,3 @@
+outer(inner(10)) 10 static(count4)
+13 7
+evaluate n|evaluate outer|evaluate inner|evaluate total|evaluate static|method nameOf static|method read inner|method read outer|field total total|field n n|class Counter|init static true|init total true|ready|init inner false|init outer false|init n false|init inner false|init outer false|init n false

@@ -1,0 +1,18 @@
+const events: string[] = []
+const reflection: any = Reflect
+reflection.metadata = function(key: string, value: any) {
+  return function(target: any, name?: string) {
+    const types = Array.isArray(value) ? value.map((v: any) => v.name).join(",") : value?.name
+    events.push(String(name) + " " + key + " " + types)
+  }
+}
+function inject(...args: any[]) {}
+class Store {}
+@inject
+class Service {
+  @inject tag: string = "demo"
+  constructor(@inject store: Store) {}
+  @inject
+  run(code: number, labels: string[], active: boolean): string { return this.tag }
+}
+console.log(events.join("|"))

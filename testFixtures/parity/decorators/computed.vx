@@ -1,0 +1,12 @@
+let calls = 0
+function key(): string { calls++; return "read" }
+function replace(method: any, context: any) {
+  console.log(context.kind, context.name)
+  return function(this: any) { return method.call(this) + 1 }
+}
+class Entry {
+  @replace
+  [key()]() { return 12 }
+}
+const entry: any = new Entry()
+console.log(calls, entry.read())

@@ -101,7 +101,8 @@ function cloneFunctionParameter(parameter: FunctionParameter): FunctionParameter
     parameter.rest,
     parameter.optional,
     parameter.typeAnnotation,
-    parameter.defaultValue
+    parameter.defaultValue,
+    parameter.annotations
   ), parameter);
 }
 

@@ -1,0 +1,13 @@
+@WORK@/invalid.vx:4:2 - error MYL2000: A decorator must be a function
+4 @notCallable
+   ~~~~~~~~~~~
+@WORK@/invalid.vx:6:4 - error MYL2000: Decorators cannot be applied to constructors
+6   @dec constructor() {}
+     ~~~
+@WORK@/invalid.vx:7:8 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'name' of type 'string'
+7   @tag(123) read() {}
+         ~~~
+@WORK@/invalid.vx:7:8 - error MYL2000: Nested type mismatch: expression '123' is 'number' but expected 'string'
+7   @tag(123) read() {}
+         ~~~
+Compilation failed for @WORK@/invalid.vx

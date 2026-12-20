@@ -226,7 +226,7 @@ func (p *parser) statement() Node {
 	switch {
 	case p.is("import"):
 		return p.importStatement()
-	case !p.typeScript && p.is("@"):
+	case p.is("@"):
 		return p.annotatedStatement()
 	case !p.typeScript && p.is("annotation") && next.Kind == lexer.Identifier:
 		p.advance()
@@ -588,6 +588,7 @@ func (p *parser) parameters() []*Parameter {
 	parameters := make([]*Parameter, 0)
 	for !p.take(")") {
 		parameterStart := p.position()
+		decorators := p.annotationApplications()
 		modifiers := p.modifiers()
 		rest := p.take("...")
 		parameterName := p.binding()
@@ -607,8 +608,12 @@ func (p *parser) parameters() []*Parameter {
 				p.fail("A this parameter must be the first non-rest parameter without optional/default syntax")
 			}
 		}
+		base := p.location(FunctionParameter, parameterStart)
+		if len(decorators) != 0 {
+			base.AnnotationMetadata = &AnnotationMetadata{Annotations: decorators}
+		}
 		parameters = append(parameters, &Parameter{
-			Base: p.location(FunctionParameter, parameterStart), TypeAnnotation: declaredType, DefaultValue: defaultValue,
+			Base: base, TypeAnnotation: declaredType, DefaultValue: defaultValue,
 			Name: parameterName, AccessModifier: modifiers.access, Readonly: modifiers.readonly, Rest: rest, Optional: optional, ThisParameter: receiver,
 		})
 		if !p.take(",") {

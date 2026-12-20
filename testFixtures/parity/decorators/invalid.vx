@@ -1,0 +1,8 @@
+const notCallable: number = 1
+function dec(value: any, context: any) {}
+function tag(name: string) { return dec }
+@notCallable
+class Broken {
+  @dec constructor() {}
+  @tag(123) read() {}
+}

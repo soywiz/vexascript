@@ -1,0 +1,1 @@
+Compiled: @WORK@/main.vx -> @WORK@/bug.mjs (source-load @TIME@ms, project-load @TIME@ms, declarations @TIME@ms, type-check @TIME@ms, parse @TIME@ms, analysis @TIME@ms, emit @TIME@ms, write @TIME@ms, total @TIME@ms)

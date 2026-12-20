@@ -348,6 +348,7 @@ export function appendChildNodes(node: Node, children: Node[], keys?: string[]):
     }
     case NodeKind.FunctionParameter: {
       const current = node as FunctionParameter;
+      appendNodes(children, current.annotations, "annotations", keys);
       appendNode(children, current.name, "name", keys);
       appendNode(children, current.typeAnnotation, "typeAnnotation", keys);
       appendNode(children, current.defaultValue, "defaultValue", keys);
@@ -410,6 +411,7 @@ export function appendChildNodes(node: Node, children: Node[], keys?: string[]):
     }
     case NodeKind.AnnotationApplication: {
       const current = node as AnnotationApplication;
+      appendNodes(children, current.path, "path", keys);
       appendNode(children, current.name, "name", keys);
       appendNodes(children, current.args, "args", keys);
       break;

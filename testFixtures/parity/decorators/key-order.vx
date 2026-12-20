@@ -1,0 +1,15 @@
+const log: string[] = []
+function mark<T extends string>(x: T): T { log.push(x); return x }
+function dec(x: string) {
+  mark(x)
+  return function(value: any, context: any) {}
+}
+@dec("C")
+class RecordBox {
+  [mark("a")]() {}
+  @dec("b") [mark("c")]() {}
+  [mark("d")]() {}
+  @dec("e") f = 1
+}
+new RecordBox()
+console.log(log.join(","))

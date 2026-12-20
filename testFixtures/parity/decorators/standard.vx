@@ -1,0 +1,45 @@
+const events: string[] = []
+function mark(label: string) {
+  events.push("evaluate " + label)
+  return function(value: any, context: any): any {
+    events.push(context.kind + " " + String(context.name) + " " + label)
+    context.addInitializer(function(this: any) {
+      events.push("init " + label + " " + context.static)
+    })
+    if (context.kind === "method") {
+      return function(this: any, amount: number) {
+        return label + "(" + value.call(this, amount) + ")"
+      }
+    }
+    if (context.kind === "field") {
+      return function(value: number) { return value * 2 }
+    }
+    return undefined
+  }
+}
+
+function register(value: any, context: ClassDecoratorContext) {
+  events.push(context.kind + " " + context.name)
+  context.addInitializer(function() { events.push("ready") })
+}
+function addOne(getter: any, context: ClassGetterDecoratorContext) {
+  return function(this: any) { return getter.call(this) + 1 }
+}
+function halve(setter: any, context: ClassSetterDecoratorContext) {
+  return function(this: any, value: number) { setter.call(this, value / 2) }
+}
+@register
+class Counter {
+  @mark("n") n = 3
+  @mark("outer") @mark("inner")
+  read(amount: number): string { return String(this.n + amount) }
+  @mark("total") static total = 5
+  @mark("static") static nameOf(amount: number): string { return "count" + amount }
+  @addOne get score(): number { return this.n }
+  @halve set score(value: number) { this.n = value }
+}
+const first = new Counter()
+console.log(first.read(4), Counter.total, Counter.nameOf(4))
+first.score = 24
+console.log(first.score, new Counter().score)
+console.log(events.join("|"))

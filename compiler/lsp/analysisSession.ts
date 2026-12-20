@@ -39,6 +39,7 @@ export interface AnalysisSession {
 }
 
 export interface AnalysisSessionOptions {
+  experimentalDecorators?: boolean;
   parserOptions?: ParserOptions;
   externalDeclarations?: Statement[];
   externalDeclarationLocations?: ReadonlyMap<Statement, DeclarationLocation>;
@@ -80,6 +81,7 @@ function analyzeParsedSource(parsed: ParseArtifacts, options: AnalysisSessionOpt
     invalidImportedBindings: options.invalidImportedBindings
   });
   const artifacts = compileParsedSource(parsed, {
+    experimentalDecorators: options.experimentalDecorators === true,
     editorMemberQueries: true,
     externalDeclarations,
     externalDeclarationLocations,
@@ -117,6 +119,7 @@ export function buildAnalysisForSource(source: string): Analysis | null {
  * the document's import statements.
  */
 export interface ResolvedExternals {
+  experimentalDecorators?: boolean;
   externalDeclarations: Statement[];
   externalDeclarationLocations?: ReadonlyMap<Statement, DeclarationLocation>;
   importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
@@ -212,7 +215,7 @@ function externalResolutionKeyFromProgram(source: string, program: Program | nul
 }
 
 function hasExternals(resolved: ResolvedExternals): boolean {
-  return !!(resolved.externalDeclarations?.length ||
+  return !!(resolved.experimentalDecorators || resolved.externalDeclarations?.length ||
     resolved.externalDeclarationLocations?.size || resolved.importedSymbols?.size ||
     resolved.invalidImportedBindings?.size || resolved.ambientDeclarations?.length ||
     resolved.ambientDeclarationLocations?.size || resolved.ambientModuleDeclarations?.size ||

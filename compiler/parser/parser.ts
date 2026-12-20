@@ -385,9 +385,11 @@ export class Parser {
             annotations.push(this.parseAnnotationApplication());
         }
         const statement = this.parseStatementOrThrow();
-        statement.annotations = [...(statement.annotations ?? []), ...annotations];
+        const target = statement instanceof ExportStatement && statement.declaration instanceof ClassStatement && !statement.declaration.declared
+            ? statement.declaration : statement;
+        target.annotations = [...annotations, ...(target.annotations ?? [])];
         for (const annotation of annotations) {
-            this.applyBuiltinAnnotation(statement, annotation);
+            if (!annotation.path) this.applyBuiltinAnnotation(target, annotation);
         }
         return this.attachNodeBounds(statement, annotations[0]?.firstToken, statement.lastToken);
     }
@@ -401,12 +403,21 @@ export class Parser {
         if (annotationName?.type !== TokenType.IDENTIFIER) {
             this.fail("Expected annotation name after '@'", this.tokenAt(annotationName));
         }
+        const path: Identifier[] = [];
+        while (this.tokens.peek()?.value === ".") {
+            this.tokens.read();
+            const part = this.tokens.read();
+            if (part?.type !== TokenType.IDENTIFIER) {
+                this.fail("Expected decorator name after '.'", this.tokenAt(part));
+            }
+            path.push(this.buildIdentifierFromToken(part));
+        }
         const openParen = this.tokens.peek();
         if (openParen?.type !== TokenType.SYMBOL || openParen.value !== "(") {
             return this.attachNodeBounds(
-                new AnnotationApplication(this.buildIdentifierFromToken(annotationName), []),
+                new AnnotationApplication(this.buildIdentifierFromToken(annotationName), [], path.length ? path : undefined),
                 atToken,
-                annotationName
+                path.at(-1)?.lastToken ?? annotationName
             );
         }
         this.tokens.read();
@@ -416,7 +427,7 @@ export class Parser {
             this.fail(`Expected ')' after '@${annotationName.value}' arguments`, this.tokenAt(closeParen));
         }
         return this.attachNodeBounds(
-            new AnnotationApplication(this.buildIdentifierFromToken(annotationName), args),
+            new AnnotationApplication(this.buildIdentifierFromToken(annotationName), args, path.length ? path : undefined),
             atToken,
             closeParen
         );
@@ -5426,7 +5437,9 @@ export class Parser {
             this.tokens.skip();
             const next = this.tokens.peek();
             let declaration: Statement;
-            if (
+            if (next?.value === "@") {
+                declaration = this.parseAnnotatedStatement();
+            } else if (
                 next?.type === TokenType.IDENTIFIER &&
                 (this.isFunctionDeclarationKeyword(next.value) || this.isAsyncFunctionDeclarationStart() || this.isSyncFunctionDeclarationStart()) &&
                 this.hasNamedDefaultFunctionDeclaration()
@@ -5498,7 +5511,9 @@ export class Parser {
         }
 
         let declaration: Statement;
-        if (!typeOnly && next?.type === TokenType.IDENTIFIER && next.value === "declare") {
+        if (!typeOnly && next?.value === "@") {
+            declaration = this.parseAnnotatedStatement();
+        } else if (!typeOnly && next?.type === TokenType.IDENTIFIER && next.value === "declare") {
             declaration = this.parseStatementOrThrow();
             if (!("declared" in declaration) || declaration.declared !== true) {
                 this.fail("Expected ambient declaration after 'export declare'", this.tokenAt(next));
@@ -6321,6 +6336,8 @@ export class Parser {
             if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ")") {
                 break;
             }
+            const annotations: AnnotationApplication[] = [];
+            while (this.tokens.peek()?.value === "@") annotations.push(this.parseAnnotationApplication());
             let parameterAccessModifier: FunctionParameter["accessModifier"] | undefined;
             let parameterReadonly = false;
             let propertyModifierToken: Token | undefined;
@@ -6409,7 +6426,8 @@ export class Parser {
             if (parameterDefaultValue) {
                 parameter.defaultValue = parameterDefaultValue;
             }
-            parameters.push(this.attachNodeBounds(parameter, parameterNameToken, this.getLastReadToken() ?? parameterNameToken));
+            if (annotations.length) parameter.annotations = annotations;
+            parameters.push(this.attachNodeBounds(parameter, annotations[0]?.firstToken ?? parameterNameToken, this.getLastReadToken() ?? parameterNameToken));
 
             const separator = this.tokens.peek();
             if (separator?.type === TokenType.SYMBOL && separator.value === ",") {
@@ -6559,20 +6577,22 @@ export class Parser {
 
         let accessorKind: ClassMethodMember["accessorKind"] | undefined;
         let accessorKeywordToken: Token | undefined;
+        let autoAccessor = false;
         const possibleAccessor = this.tokens.peek();
         if (
             possibleAccessor?.type === TokenType.IDENTIFIER &&
-            (possibleAccessor.value === "get" || possibleAccessor.value === "set") &&
+            (possibleAccessor.value === "get" || possibleAccessor.value === "set" || possibleAccessor.value === "accessor") &&
             (
                 this.tokens.items[this.tokens.offset + 1]?.type === TokenType.IDENTIFIER ||
                 (
                     this.tokens.items[this.tokens.offset + 1]?.type === TokenType.SYMBOL &&
-                    this.tokens.items[this.tokens.offset + 1]?.value === "["
+                    ["[", "#"].includes(this.tokens.items[this.tokens.offset + 1]!.value)
                 )
             )
         ) {
             accessorKeywordToken = this.tokens.read()!;
-            accessorKind = possibleAccessor.value;
+            if (possibleAccessor.value === "accessor") autoAccessor = true;
+            else accessorKind = possibleAccessor.value;
         }
 
         let isGeneratorMember = false;
@@ -6915,6 +6935,7 @@ export class Parser {
         }
 
         const fieldMember: ClassFieldMember = new ClassFieldMember(resolvedMemberName);
+        if (autoAccessor) fieldMember.autoAccessor = true;
         this.applyClassMemberModifiers(fieldMember, {
             override: isOverrideMember,
             accessModifier,

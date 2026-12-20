@@ -1,0 +1,13 @@
+function report(value: any, context: any) {
+  console.log(value.name, context.name, context.static)
+}
+const $$vexaDecorate = 2
+class Counter {
+  #$$decStart = 1
+  @report #x() { return 3 }
+  @report static #read() { return 4 }
+  @report get #y() { return 5 }
+  read() { return this.#x() + this.#y + this.#$$decStart + $$vexaDecorate }
+  static total() { return this.#read() }
+}
+console.log(new Counter().read(), Counter.total())

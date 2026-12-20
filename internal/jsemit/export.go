@@ -39,6 +39,9 @@ func (e emitter) exportCode(decl *syntax.Export) string {
 			return ""
 		}
 		if decl.Default {
+			if class, ok := decl.Declaration.(*syntax.Class); ok && strings.HasPrefix(code, "let ") {
+				return code + "\nexport default " + annotatedName(class, class.Name.Name) + ";"
+			}
 			return "export default " + code
 		}
 		return "export " + code

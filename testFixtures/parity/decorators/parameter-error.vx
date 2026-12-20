@@ -1,0 +1,4 @@
+function inject(...args: any[]) {}
+class Store {
+  constructor(@inject value: number) {}
+}

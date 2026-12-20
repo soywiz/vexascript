@@ -1,0 +1,9 @@
+class Parent {
+  read(delta: number): number { return delta + 7 }
+  get total(): number { return 12 }
+}
+class Child extends Parent {}
+const child = new Child()
+const cb = child.read
+const value: number = cb(3)
+console.log(value, child.read(6), child.total)

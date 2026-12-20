@@ -172,6 +172,7 @@ async function buildFile(
     importedSymbols: imported.importedSymbols,
     rewriteImportExtensions: true,
     profile: (event) => phaseTimings.set(event.phase, event.elapsedMs),
+    ...(project?.decorators ?? {}),
     ...(project?.jsxFactory ? { jsxFactory: project.jsxFactory } : {}),
     ...(project?.jsxFragmentFactory ? { jsxFragmentFactory: project.jsxFragmentFactory } : {}),
     ...(jsxOptions.jsxFactory ? { jsxFactory: jsxOptions.jsxFactory } : {}),
@@ -419,6 +420,7 @@ async function transpileSource(
     ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
     externalDeclarations: imported.externalDeclarations,
     importedSymbols: imported.importedSymbols,
+    ...(project?.decorators ?? {}),
     ...(project?.jsxFactory ? { jsxFactory: project.jsxFactory } : {}),
     ...(project?.jsxFragmentFactory ? { jsxFragmentFactory: project.jsxFragmentFactory } : {})
   });

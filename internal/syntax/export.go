@@ -59,7 +59,7 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 		p.endStatement()
 	case p.take("default"):
 		node.Default = true
-		if (p.is("function") || p.is("class")) && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier ||
+		if p.is("@") || (p.is("function") || p.is("class")) && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier ||
 			p.is("async") && p.tokenAfterIs("function") && p.tokens.At(min(p.index+2, p.tokens.Len()-1)).Kind == lexer.Identifier {
 			node.Declaration = p.statement()
 		} else {

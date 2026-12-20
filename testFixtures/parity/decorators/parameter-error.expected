@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:3:16 - error MYL2000: Parameter decorators require experimentalDecorators
+3   constructor(@inject value: number) {}
+                 ~~~~~~
+Compilation failed for @WORK@/invalid.vx

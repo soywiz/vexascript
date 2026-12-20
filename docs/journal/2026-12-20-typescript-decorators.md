@@ -1,0 +1,62 @@
+# TypeScript decorator compatibility
+
+## Reproduction and contract
+
+A two-line method decorator changed the return value from 2 to 12 in
+TypeScript. Both VexaScript checkers initially rejected the value name as an
+unknown annotation. Transpile-only builds silently removed the decorator.
+A declared annotation has compile-time semantics. A runtime decorator must
+survive lowering, including the difference between `@make` and `@make()`.
+
+TypeScript 6.0.3 supplied the runtime oracles. Compile the shared source as a
+`.ts` file with `--strict --target es2022 --module esnext --skipLibCheck`,
+adding `--experimentalDecorators` for classic fixtures and
+`--emitDecoratorMetadata` for the metadata case. Run the generated JavaScript
+and compare stdout with the corresponding shared expected file. The sealed
+class case additionally compares the entire generated JavaScript from both
+backends. A single-argument class decorator can succeed under both APIs, so
+the sealed class alone is insufficient to identify the calling convention.
+
+## Failure modes
+
+- A class decorator that returns a subclass exposed missing class expressions
+  in Go. Both emitters need the class expression for the replacement path.
+- A bound method detached from an instance exposed a Go inference issue.
+  The class binding stored a result type for calls. Reading that same method
+  as a value needs its full signature. A separate minimal test leaves
+  decorators out of the picture.
+- Updating the input object of a standard auto-accessor in place made the
+  replacement getter call itself. Each decorator now gets a snapshot of the
+  previous pair. The regression checks both the setter and the getter.
+- Scoped TypeScript emitter state is copied on entry to a block. Recording
+  a helper on the temporary state emitted calls without the helper. The
+  module now owns the shared helper state across nested emission scopes.
+- Cloning parameter nodes during lowering lost their decorators. The classic
+  order fixture checks parameter factory evaluation and application at both
+  a method and a constructor, including transpile-only builds.
+- A rebuild with unchanged source reused a module compiled with the previous
+  decorator options. The cache key now covers the decorator flags and other
+  code generation options. The regression alternates standard, classic and
+  metadata emission without editing any files.
+- A named class expression has an immutable self reference. After a class
+  decorator returned a subclass, instance and static methods still read the
+  original constructor. The replacement fixtures now verify identity in both
+  modes and cover two members sharing a name on opposite sides of the class.
+- Evaluating only decorated computed keys up front reordered the side effects
+  of other keys. All computed keys now share the same ordered list with the
+  decorator expressions. A private method test also checks the observable
+  function name and a collision with generated names.
+- Moving every exported class annotation to the declaration changed the FFI
+  AST contract. Exported ambient classes retain the original wrapper metadata.
+
+## Remaining scope
+
+The compiler emits both calling conventions. TypeScript has more extensive
+checks for generic decorator return types, and reflection metadata for
+complex aliases and erased declarations can differ. The shared fixtures
+exercise specific behavior and cannot establish complete language parity.
+
+## Execution metadata
+
+- Provider — OpenAI.
+- Model — Unavailable (not exposed by runtime).

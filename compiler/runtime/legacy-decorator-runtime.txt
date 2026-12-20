@@ -1,0 +1,19 @@
+function __decorate(decorators, target, key, descriptor) {
+  const isClass = arguments.length === 2;
+  let result = isClass ? target : descriptor === null ? Object.getOwnPropertyDescriptor(target, key) : descriptor;
+  if (typeof Reflect === "object" && typeof Reflect.decorate === "function") {
+    result = Reflect.decorate(decorators, target, key, descriptor);
+  } else {
+    for (let i = decorators.length - 1; i >= 0; i--) {
+      const decorator = decorators[i];
+      if (!decorator) continue;
+      const next = isClass ? decorator(result) : decorator(target, key, result);
+      if (next) result = next;
+    }
+  }
+  if (!isClass && result) Object.defineProperty(target, key, result);
+  return result;
+}
+__decorate.param = (index, decorator) => (target, key) => { decorator(target, key, index); };
+__decorate.metadata = (key, type) => typeof Reflect === "object" && typeof Reflect.metadata === "function"
+  ? Reflect.metadata(key, type) : undefined;

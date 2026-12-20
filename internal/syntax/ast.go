@@ -43,6 +43,7 @@ const (
 	CallExpression                   Kind = 27
 	ArrowFunctionExpression          Kind = 28
 	FunctionExpression               Kind = 29
+	ClassExpression                  Kind = 30
 	NewExpression                    Kind = 31
 	SpreadExpression                 Kind = 32
 	NamedArgumentKind                Kind = 33

@@ -2164,6 +2164,7 @@ class AstFormatter {
       if (m.isReadonly && m.declarationKind !== "val" && m.declarationKind !== "const") {
         this.tok("readonly"); this.sp();
       }
+      if (m.autoAccessor) { this.tok("accessor"); this.sp(); }
       if (m.declarationKind) {
         this.tok(m.declarationKind);
         if (m.uncheckedInitialization) this.write("!");
@@ -2464,8 +2465,9 @@ class AstFormatter {
   }
 
   private emitAnnotationApp(ann: AnnotationApplication): void {
-    this.tok(`@${ann.name.name}`);
-    if (ann.args.length > 0) {
+    this.tok("@" + ann.name.name);
+    for (const part of ann.path ?? []) this.write("." + part.name);
+    if (ann.isFactory()) {
       this.write("(");
       this.emitArgList(ann.args);
       this.write(")");
@@ -2535,6 +2537,7 @@ class AstFormatter {
   }
 
   private emitFunctionParam(p: FunctionParameter): void {
+    for (const decorator of p.annotations ?? []) { this.emitAnnotationApp(decorator); this.sp(); }
     if (p.accessModifier) { this.write(p.accessModifier); this.sp(); }
     if (p.isReadonly) { this.write("readonly"); this.sp(); }
     if (p.rest) this.write("...");

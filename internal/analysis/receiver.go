@@ -112,7 +112,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 		return "Promise<any>"
 	}
-	calleeType := r.expressionWithAwait(node.Callee, s, true)
+	calleeType := r.visitExpression(node.Callee, s, true, typeMember{}, true)
 	valueType := "any"
 	receiver, label := "", ""
 	callback, visible := false, false

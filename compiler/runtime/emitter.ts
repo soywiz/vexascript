@@ -31,6 +31,9 @@ import {
   type CommonJsRuntimeExportBinding
 } from "./commonJsEmitter";
 import { operatorBaseRuntimeName, operatorMethodRuntimeName, sanitizeManglePart } from "./operatorNames";
+import legacyDecoratorRuntime from "./legacy-decorator-runtime.txt?text";
+import decoratorRuntime from "./decorator-runtime.txt?text";
+import { classDecorators, legacyDecorators, type ClassDecorators, type DecoratorOptions, decoratorOptions } from "./decorators";
 import foreignLibraryRuntime from "./foreign-library-runtime.txt?text";
 import hostIntrinsicExpressions from "./host-intrinsics.json";
 import { foreignDenoType, foreignLibraryForClass, foreignReturnDefinition, foreignSymbolName } from "./foreignLibrary";
@@ -148,6 +151,7 @@ interface ActiveEmitState {
   jsxFactory: string;
   jsxFragmentFactory: string;
   generatedSymbolCounter: number;
+  decorators: DecoratorOptions & { root?: Program; helper?: string; emitted?: boolean };
   optionalAssignmentTempScopes: string[][];
 }
 
@@ -185,6 +189,7 @@ function createEmptyEmitState(): ActiveEmitState {
     jsxFactory: DEFAULT_JSX_FACTORY,
     jsxFragmentFactory: DEFAULT_JSX_FRAGMENT_FACTORY,
     generatedSymbolCounter: 0,
+    decorators: {},
     optionalAssignmentTempScopes: []
   };
 }
@@ -210,7 +215,7 @@ const PREC_UPDATE = 16;
 const PREC_MEMBER = 17;
 const PREC_PRIMARY = 18;
 
-export interface EmitOptions {
+export interface EmitOptions extends DecoratorOptions {
   /** Source language semantics for constructs that differ between Vexa and TS/JS. */
   sourceLanguage?: "vexa" | "typescript";
   /** Callee used for elements, e.g. `React.createElement` (default) or `h`. */
@@ -2296,7 +2301,8 @@ function emitClassPrimaryConstructor(
   members: Array<ClassFieldMember | ClassMethodMember>,
   initBlocks: readonly ClassInitBlock[] = [],
   baseArguments: readonly Expr[] | undefined = undefined,
-  hasBaseClass = false
+  hasBaseClass = false,
+  decorations?: ClassDecorators
 ): string | null {
   if ((!parameters || parameters.length === 0) && baseArguments === undefined) {
     return null;
@@ -2330,11 +2336,18 @@ function emitClassPrimaryConstructor(
       !(member instanceof ClassFieldMember) ||
       member.isStatic === true ||
       member.computed === true ||
-      !member.initializer
+      (!member.initializer && !decorations?.indices.has(member))
     ) {
       continue;
     }
-    assignments.push(`this.${member.name.name} = ${emitListElement(member.initializer)};`);
+    const index = decorations?.indices.get(member);
+    const value = member.initializer ? emitListElement(member.initializer) : "void 0";
+    if (index !== undefined && decorations) {
+      assignments.push(`this.${member.name.name} = ${decorations.state}.init(${index}, this, ${value});`);
+      assignments.push(`${decorations.state}.after(${index}, this);`);
+    } else {
+      assignments.push(`this.${member.name.name} = ${value};`);
+    }
   }
   for (const initBlock of initBlocks) {
     assignments.push(...initBlock.body.body.map((statement) => emitStatement(statement)));
@@ -2386,18 +2399,45 @@ ${emittedStatements.join("\n")}
 function emitClassMember(
   member: ClassFieldMember | ClassMethodMember,
   initBlocks: readonly ClassInitBlock[] = [],
-  initializeInstanceFieldInConstructor = false
+  initializeInstanceFieldInConstructor = false,
+  memberIndex = 0,
+  decorations?: ClassDecorators,
+  legacyKey?: string
 ): string {
+  const index = decorations?.indices.get(member);
+  const state = decorations?.state;
+  const computedKey = (key: Expr): string => {
+    const slot = decorations?.keys.get(member);
+    if (slot !== undefined) return `[${state}.key(${slot})]`;
+    const name = emitExpression(key);
+    return legacyKey ? `[${legacyKey} = ${name}]` : `[${name}]`;
+  };
   const staticPrefix = member.isStatic === true ? "static " : "";
   if (member instanceof ClassFieldMember) {
     const field = member as ClassFieldMember;
     const fieldName = field.computed === true
-      ? `[${emitExpression(field.computedKey!)}]`
+      ? computedKey(field.computedKey!)
       : field.name.name;
-    if (field.initializer && !initializeInstanceFieldInConstructor) {
-      return `${staticPrefix}${fieldName} = ${emitListElement(field.initializer)};`;
+    let declaration = fieldName;
+    let suffix = "";
+    if (field.autoAccessor) {
+      declaration = `#$$accessor${memberIndex}`;
+      const hidden = index !== undefined && fieldName.startsWith("#");
+      const key = hidden ? `[${state}.hidden(${index})]` : fieldName;
+      suffix = `\n${staticPrefix}get ${key}() { return this.${declaration}; }\n${staticPrefix}set ${key}(value) { this.${declaration} = value; }`;
+      if (hidden) {
+        suffix += `\n${staticPrefix}get ${fieldName}() { return ${state}.descriptor(${index}).get.call(this); }`;
+        suffix += `\n${staticPrefix}set ${fieldName}(value) { ${state}.descriptor(${index}).set.call(this, value); }`;
+      }
     }
-    return `${staticPrefix}${fieldName};`;
+    const value = field.initializer && !initializeInstanceFieldInConstructor ? emitListElement(field.initializer) : "";
+    if (index !== undefined && !initializeInstanceFieldInConstructor) {
+      const after = field.isStatic
+        ? `static { ${state}.after(${index}, this); }`
+        : `#${state}After${index} = ${state}.after(${index}, this);`;
+      return `${staticPrefix}${declaration} = ${state}.init(${index}, this, ${value || "void 0"});\n${after}${suffix}`;
+    }
+    return `${staticPrefix}${declaration}${value ? " = " + value : ""};${suffix}`;
   }
 
   const method = member as ClassMethodMember;
@@ -2405,13 +2445,21 @@ function emitClassMember(
   const asyncPrefix = asyncEmitPrefix(method.async, method.sync);
   const generatorPrefix = method.generator === true ? "*" : "";
   const methodName = method.computed
-    ? `[${emitExpression(method.computedKey!)}]`
+    ? computedKey(method.computedKey!)
     : method.operator
       ? operatorMethodName(method.operator, method.parameters)
       : method.name.name;
   return withVariableDelegateShadows<string>(functionParameterBindingNames(method.parameters), () => {
     const body = methodName === "constructor" ? emitConstructorBlock(method, initBlocks) : emitScopedBlock(method.body);
-    return `${staticPrefix}${asyncPrefix}${accessorPrefix}${generatorPrefix}${methodName}(${emitFunctionParameters(method.parameters)}) ${body}`;
+    const hidden = index !== undefined && methodName.startsWith("#");
+    const key = hidden ? `[${state}.hidden(${index})]` : methodName;
+    const code = `${staticPrefix}${asyncPrefix}${accessorPrefix}${generatorPrefix}${key}(${emitFunctionParameters(method.parameters)}) ${body}`;
+    if (!hidden) return code;
+    const descriptor = `${state}.descriptor(${index})`;
+    const forward = method.accessorKind === "set"
+      ? `set ${methodName}(value) { ${descriptor}.set.call(this, value); }`
+      : `get ${methodName}() { return ${descriptor}.${method.accessorKind ? "get.call(this)" : "value"}; }`;
+    return `${code}\n${staticPrefix}${forward}`;
   });
 }
 
@@ -2529,12 +2577,28 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
   const explicitConstructor = members.some(
     (member) => member instanceof ClassMethodMember && member.name.name === "constructor"
   );
+  const name = resolvedName ?? classLike.name?.name ?? "";
+  const mode = activeState.decorators;
+  // A named class expression has an immutable self binding. Methods of a
+  // replaced class must instead close over the final decorated constructor.
+  const binding = classLike instanceof ClassStatement && classLike.annotations?.some(item => activeState.expressionTypes?.has(item)) &&
+    members.some(member => containsIdentifier(member, classLike.name.name)) ? name : "";
+  const legacy = mode.experimentalDecorators
+    ? legacyDecorators(classLike, name, activeState.expressionTypes, emitListElement, !!mode.emitDecoratorMetadata,
+        () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp)
+    : undefined;
+  const decorations = mode.experimentalDecorators ? undefined
+    : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding);
+  if (decorations && !activeState.decorators.helper) {
+    activeState.decorators.helper = unusedIdentifierName(activeState.decorators.root ?? classLike, "$$vexaDecorate");
+  }
   const syntheticConstructor = emitClassPrimaryConstructor(
     classLike.primaryConstructorParameters,
     members,
     initBlocks,
     classLike.extendsArguments,
-    runtimeBaseName !== null
+    runtimeBaseName !== null,
+    decorations
   );
   const initStatements = (): string => initBlocks.flatMap((block) =>
     block.body.body.map((statement) => emitStatement(statement))
@@ -2547,23 +2611,37 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
   const memberLines: string[] = [];
   const initializeInstanceFieldsInPrimaryConstructor = syntheticConstructor !== null &&
     (classLike.primaryConstructorParameters?.length ?? 0) > 0;
+  if (decorations) memberLines.push(...decorations.prelude);
   if (syntheticConstructor) memberLines.push(syntheticConstructor);
   if (defaultInitConstructor) memberLines.push(defaultInitConstructor);
   memberLines.push(
-    ...members.map((member) => emitClassMember(
+    ...members.map((member, memberIndex) => emitClassMember(
       member,
       member instanceof ClassMethodMember && member.name.name === "constructor" ? initBlocks : [],
       initializeInstanceFieldsInPrimaryConstructor &&
         member instanceof ClassFieldMember &&
         member.isStatic !== true &&
         member.computed !== true &&
-        member.initializer !== undefined
+        (member.initializer !== undefined || decorations?.indices.has(member) === true),
+      memberIndex,
+      decorations,
+      legacy?.keys.get(member)
     )),
     ...emitClassDelegateMembers(classLike as ClassStatement, members)
   );
   const extendsClause = runtimeBaseName ? ` extends ${runtimeBaseName}` : "";
-  const name = resolvedName ?? classLike.name?.name ?? "";
-  return `class${name.length > 0 ? ` ${name}` : ""}${extendsClause} {${memberLines.length > 0 ? `\n${memberLines.join("\n")}\n` : ""}}`;
+  const internalName = binding ? "" : name;
+  if (binding && legacy?.replaceClass) memberLines.unshift(`static { ${name} = this; }`);
+  const code = `class${internalName.length > 0 ? ` ${internalName}` : ""}${extendsClause} {${memberLines.length > 0 ? `\n${memberLines.join("\n")}\n` : ""}}`;
+  if (legacy) {
+    const declaration = !legacy.replaceClass ? code
+      : binding ? `let ${name};\n${name} = ${code};` : `let ${name} = ${code};`;
+    return [declaration, ...legacy.calls].join("\n");
+  }
+  if (!decorations) return code;
+  const definition = binding ? `{ let ${binding}; return ${code}; }` : code;
+  const decorated = `${activeState.decorators.helper}(${decorations.arguments}, ${decorations.state} => ${definition})`;
+  return classLike instanceof ClassStatement ? `let ${name} = ${decorated};` : decorated;
 }
 
 function isAsyncFor(statement: ForStatement): boolean {
@@ -2940,6 +3018,9 @@ export function emitStatement(statement: Statement): string {
       if (!emitted) {
         return "";
       }
+      if (exportStatement.isDefault && exportStatement.declaration instanceof ClassStatement && emitted.startsWith("let ")) {
+        return `${emitted}\nexport default ${resolveJsName(exportStatement.declaration.name.name)};`;
+      }
       return exportStatement.isDefault ? `export default ${emitted}` : `export ${emitted}`;
     }
     case NodeKind.ImportStatement: {
@@ -3203,7 +3284,7 @@ export function emitProgram(
   ).join("\n");
 }
 
-interface EmitProgramRuntimeContext {
+interface EmitProgramRuntimeContext extends DecoratorOptions {
   overloads: Map<string, RuntimeOverloadInfo[]>;
   operators: Map<string, RuntimeOperatorInfo[]>;
   extensionMethods: Map<string, RuntimeExtensionMethodInfo[]>;
@@ -3775,6 +3856,7 @@ function collectEmitProgramRuntimeContext(
     jsNames,
     variableDelegateDeclarations,
     enumInfos,
+    ...decoratorOptions(options),
     sourceLanguage: options.sourceLanguage ?? "vexa",
     moduleFormat: options.moduleFormat ?? "esm",
     rewriteImportExtensions: options.rewriteImportExtensions ?? false,
@@ -3825,6 +3907,17 @@ export function emitProgramStatements(
   return statements;
 }
 
+function emitWithDecoratorRuntime(statement: Statement): string {
+  const code = emitStatement(statement);
+  const state = activeState.decorators;
+  if (!state.helper || state.emitted) return code;
+  state.emitted = true;
+  const helper = state.experimentalDecorators
+    ? legacyDecoratorRuntime.trimEnd().split("__decorate").join(state.helper)
+    : `function ${state.helper}${decoratorRuntime.trimEnd()}`;
+  return `${helper}\n${code}`;
+}
+
 export function emitProgramStatementPairs(
   program: Program,
   expressionTypes?: ReadonlyMap<Node, AnalysisType>,
@@ -3868,6 +3961,7 @@ export function emitProgramStatementPairs(
     sourceLanguage: runtimeContext.sourceLanguage,
     moduleFormat: runtimeContext.moduleFormat,
     rewriteImportExtensions: runtimeContext.rewriteImportExtensions,
+    decorators: { root: program, ...decoratorOptions(runtimeContext) },
     jsxFactory: runtimeContext.jsxFactory,
     jsxFragmentFactory: runtimeContext.jsxFragmentFactory,
     generatedSymbolCounter: 0,
@@ -3877,7 +3971,7 @@ export function emitProgramStatementPairs(
     const scope = withVariableDelegateScope(program.body, () =>
       withOptionalAssignmentTempScope<EmittedProgramStatement[]>(() => program.body.map((statement): EmittedProgramStatement => ({
         statement,
-        emitted: emitStatement(statement)
+        emitted: emitWithDecoratorRuntime(statement)
       })))
     );
     const emittedStatements = scope.result;

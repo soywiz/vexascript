@@ -202,6 +202,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 		result = &analysis.Result{}
 	}
 	e := newEmitter(result, options).withOptionalAssignmentScope()
+	e.decorators.root = module.Program
 	e.prepareForeignStructs(module.Program)
 	e.bundled = true
 	e.reemitStaticDependency = module.Static && !entry
@@ -227,13 +228,14 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 		}
 		if export, ok := statement.(*syntax.Export); ok {
 			code, names := e.commonJSExport(export)
+			code = e.withDecoratorRuntime(code)
 			if code != "" {
 				body = append(body, code)
 			}
 			exported = append(exported, names...)
 			continue
 		}
-		if code := e.statement(statement); code != "" {
+		if code := e.withDecoratorRuntime(e.statement(statement)); code != "" {
 			body = append(body, code)
 		}
 		if implicitExports {

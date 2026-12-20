@@ -74,7 +74,9 @@ export function unwrapPromiseType(type: AnalysisType): AnalysisType | null {
 
 /** Returns true when the type is a union that contains at least one null or undefined member. */
 export function hasNullishUnionMember(type: AnalysisType): boolean {
-  return type instanceof UnionType && type.types.some((member) => isNullishType(member));
+  // An optional property of type any still reads as any.
+  return type instanceof UnionType && type.types.some((member) => isNullishType(member)) &&
+    !type.types.some((member) => member instanceof BuiltinType && member.name === "any");
 }
 
 /** Strips null and undefined members from a union type, collapsing the result. */
