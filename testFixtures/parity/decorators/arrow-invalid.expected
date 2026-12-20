@@ -1,0 +1,4 @@
+@WORK@/arrow-invalid.vx:1:20 - error MYL2001: Undefined variable 'arguments'
+1 const read = () => arguments.length
+                     ~~~~~~~~~
+Compilation failed for @WORK@/arrow-invalid.vx

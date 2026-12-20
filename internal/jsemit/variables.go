@@ -20,7 +20,11 @@ func (e emitter) variableStatement(statement *syntax.Variable) string {
 			parts[i] = "__$delegate_" + name + " = " + e.expression(declaration.Delegate, 0)
 			separate = true
 		} else if declaration.Initializer != nil {
-			parts[i] = name + " = " + e.expression(declaration.Initializer, 0)
+			if id, ok := declaration.Name.(*syntax.Identifier); ok {
+				parts[i] = name + " = " + e.namedInitializer(declaration.Initializer, id.Name)
+			} else {
+				parts[i] = name + " = " + e.expression(declaration.Initializer, 0)
+			}
 		} else {
 			parts[i] = name
 		}

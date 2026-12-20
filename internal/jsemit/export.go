@@ -34,6 +34,11 @@ func (e emitter) exportCode(decl *syntax.Export) string {
 		}
 		return "export { " + strings.Join(names, ", ") + " }" + from + ";"
 	case decl.Declaration != nil:
+		if expr, ok := decl.Declaration.(*syntax.Expression); ok && decl.Default {
+			if class, ok := expr.Expression.(*syntax.Class); ok && class.Name == nil {
+				return "export default " + e.classWithName(class, "default") + ";"
+			}
+		}
 		code := e.statement(decl.Declaration)
 		if code == "" {
 			return ""
@@ -86,7 +91,7 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 	case decl.Default:
 		expression, ok := decl.Declaration.(*syntax.Expression)
 		if ok {
-			lines = []string{"exports.default = " + e.expression(expression.Expression, 0) + ";"}
+			lines = []string{"exports.default = " + e.namedInitializer(expression.Expression, "default") + ";"}
 		} else {
 			lines = []string{e.statement(decl.Declaration)}
 			bindings := e.runtimeExportNames(decl.Declaration, true)

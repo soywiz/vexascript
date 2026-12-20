@@ -1,0 +1,9 @@
+const active = true
+function ignored(value: Function) { console.log("unused") }
+@(active ? (value: any, context: ClassDecoratorContext) => { console.log(context.name) } : ignored)
+class First {}
+class Second {
+  @((value: any, context: ClassMethodDecoratorContext) => { console.log(context.name) })
+  getValue() { return 7 }
+}
+console.log(new Second().getValue())

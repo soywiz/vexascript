@@ -2007,6 +2007,10 @@ class AstFormatter {
   }
 
   private emitClassExpr(expr: ClassExpression): void {
+    for (const decorator of expr.annotations ?? []) {
+      this.emitAnnotationApp(decorator);
+      this.sp();
+    }
     if (expr.abstract) { this.tok("abstract"); this.sp(); }
     this.tok("class");
     if (expr.name) {
@@ -2465,8 +2469,15 @@ class AstFormatter {
   }
 
   private emitAnnotationApp(ann: AnnotationApplication): void {
+    if (ann.expression) {
+      this.tok("@(");
+      this.emitExpr(ann.expression);
+      this.write(")");
+      return;
+    }
     this.tok("@" + ann.name.name);
     for (const part of ann.path ?? []) this.write("." + part.name);
+    if (ann.typeArguments?.length) this.emitCallTypeArgs(ann.typeArguments);
     if (ann.isFactory()) {
       this.write("(");
       this.emitArgList(ann.args);

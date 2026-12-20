@@ -39,12 +39,13 @@ export function classDecorators(
   types: ReadonlyMap<Node, AnalysisType> | undefined,
   emit: (expr: Expr) => string,
   operatorName: (operator: OverloadableOperator, parameters: FunctionParameter[]) => string,
-  binding: string
+  binding: string,
+  inferredName?: string
 ): ClassDecorators | undefined {
-  if (!types || (!(node instanceof ClassStatement && node.annotations?.length) &&
+  if (!types || (!node.annotations?.length &&
       !node.members.some(member => member.annotations?.length))) return undefined;
 
-  const classes = node instanceof ClassStatement ? decoratorValues(node.annotations, types, emit) : [];
+  const classes = decoratorValues(node.annotations, types, emit);
   const indices = new Map<ClassMember, number>();
   const keys = new Map<ClassMember, number>();
   const entries: string[] = [];
@@ -84,6 +85,7 @@ export function classDecorators(
   const privateAccess = access.length ? `, { ${access.join(", ")} }` : "";
   const prelude = [binding
     ? `static { ${binding} = this; ${binding} = ${state}.apply(this${privateAccess || ", undefined"}, ${JSON.stringify(binding)}); }`
+    : inferredName ? `static { ${state}.apply(this${privateAccess || ", undefined"}, ${JSON.stringify(inferredName)}); }`
     : `static { ${state}.apply(this${privateAccess}); }`];
   if (startInstance) prelude.push(`#${state}Start = ${state}.start(this);`);
   return { state, indices, keys, prelude, arguments: `[${classes.join(", ")}], [${entries.join(", ")}]` };

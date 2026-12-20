@@ -412,8 +412,11 @@ TypeScript's standard decorators use `(value, context)` by default. Set
 decorators. The classic mode also supports `emitDecoratorMetadata` with a
 metadata provider. VexaScript preserves `@factory()` as a call and erases
 declared annotations such as `@JsName` even in a mixed stack. Decorators
-are emitted by both backends. The VexaScript checkers currently validate a
-subset of TypeScript's decorator signature and metadata rules.
+are emitted by both backends. As in TypeScript, generic decorator factories
+can take explicit type arguments, and inline expressions require parentheses.
+Standard decorators can appear on class expressions and anonymous default
+exports. The VexaScript checkers currently validate a subset of TypeScript's
+decorator signature and metadata rules.
 
 ### JavaScript FFI annotations
 

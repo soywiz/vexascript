@@ -1,0 +1,5 @@
+register Questions
+Q: Kingdom
+/question Kingdom
+/answer A: 42
+/missing 404

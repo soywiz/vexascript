@@ -259,6 +259,11 @@ second access can throw. Use `item?.data?.score` to guard both accesses.
 - `annotation Tag` declares a compile-time annotation. `@Tag` is erased.
   A function used as `@trace` decorates a class or member at runtime.
   `@trace()` calls a factory. Apply stacked decorators from bottom to top.
+- `@tag<string>("title")` calls a generic factory. Use `@(a ? f : g)` for
+  computed decorators. Standard `const C = @trace class {}` exposes `"C"`
+  as `context.name`. An anonymous default export exposes `"default"`.
+- `method.call(this, ...args)` preserves a typed method's return. Arrows
+  capture `arguments` from their nearest ordinary function or method.
 - Standard mode receives `(value, context)`. Use `context.addInitializer`
   for per-instance work. A field may return an initializer. An `accessor`
   may return `{ get, set, init }`. Class decorators can replace constructors.

@@ -1187,7 +1187,7 @@ export class TypeChecker {
 
   private visitStatementAnnotations(statement: Statement, scope: Scope): void {
     for (const annotation of statement.annotations ?? []) {
-      this.visitAnnotationApplication(annotation, scope, statement instanceof ClassStatement ? "class" : undefined);
+      this.visitAnnotationApplication(annotation, scope, statement instanceof ClassStatement || statement instanceof ClassExpression ? "class" : undefined);
     }
   }
 
@@ -1214,8 +1214,8 @@ export class TypeChecker {
     if (symbol?.kind === "annotation") {
       this.recordIdentifierResolution(annotation.name, symbol);
     }
-    const declaration = annotation.path ? null : this.resolveAnnotationStatement(annotation.name.name);
-    if (!declaration && target && (symbol || !this.validateTypes)) {
+    const declaration = annotation.path || annotation.expression ? null : this.resolveAnnotationStatement(annotation.name.name);
+    if (!declaration && target && (annotation.expression || symbol || !this.validateTypes)) {
       // Preserve the distinction across lowering. Compile-time annotations
       // visit only their arguments, runtime decorators are value expressions.
       const value = this.visitExpression(annotation.decoratorExpression(), scope);
@@ -2187,6 +2187,24 @@ export class TypeChecker {
     }
   }
 
+  private visitMemberDecorators(member: ClassFieldMember | ClassMethodMember, scope: Scope): void {
+    if (member instanceof ClassMethodMember) {
+      for (const parameter of member.parameters) {
+        for (const decorator of parameter.annotations ?? []) {
+          if (this.validateTypes && !this.experimentalDecorators) {
+            this.issues.push({ message: "Parameter decorators require experimentalDecorators", node: decorator.name });
+          } else {
+            this.visitAnnotationApplication(decorator, scope, "parameter");
+          }
+        }
+      }
+    }
+    for (const annotation of member.annotations ?? []) {
+      const target = member instanceof ClassMethodMember && member.name.name === "constructor" ? "constructor" : "member";
+      this.visitAnnotationApplication(annotation, scope, target);
+    }
+  }
+
   private visitClassStatement(statement: ClassStatement, scope: Scope): void {
     const classType = namedType(statement.name.name);
     this.updateSymbolType(scope, statement.name.name, classType);
@@ -2260,21 +2278,7 @@ export class TypeChecker {
       }
 
       for (const member of statement.members) {
-        if (member instanceof ClassMethodMember) {
-          for (const parameter of member.parameters) {
-            for (const decorator of parameter.annotations ?? []) {
-              if (this.validateTypes && !this.experimentalDecorators) {
-                this.issues.push({ message: "Parameter decorators require experimentalDecorators", node: decorator.name });
-              } else {
-                this.visitAnnotationApplication(decorator, scope, "parameter");
-              }
-            }
-          }
-        }
-        for (const annotation of member.annotations ?? []) {
-          const target = member instanceof ClassMethodMember && member.name.name === "constructor" ? "constructor" : "member";
-          this.visitAnnotationApplication(annotation, scope, target);
-        }
+        this.visitMemberDecorators(member, scope);
         if (member instanceof ClassFieldMember) {
           const field = member as ClassFieldMember;
           if (
@@ -5158,6 +5162,12 @@ export class TypeChecker {
           });
         }
         result = UNKNOWN_TYPE;
+        break;
+      }
+      case NodeKind.ClassExpression: {
+        const cls = expression as ClassExpression;
+        this.visitStatementAnnotations(cls, scope);
+        for (const member of cls.members) this.visitMemberDecorators(member, scope);
         break;
       }
       case NodeKind.NewExpression: {
@@ -14961,6 +14971,14 @@ export class TypeChecker {
       }
       return type;
     }
+    if (identifier.name === "arguments") {
+      for (let current: Scope | undefined = scope; current; current = current.parent) {
+        const owner = current.node;
+        if (owner instanceof FunctionStatement || owner instanceof FunctionExpression || owner instanceof ClassMethodMember) {
+          return namedType("IArguments");
+        }
+      }
+    }
     this.issues.push({
       message: `Undefined variable '${identifier.name}'`,
       node: identifier
@@ -17001,6 +17019,15 @@ export class TypeChecker {
       const concreteMemberTypes = memberTypes.filter((type) => !isUnknownType(type));
       const resolvedMemberTypes = concreteMemberTypes.length > 0 ? concreteMemberTypes : memberTypes;
       return resolvedMemberTypes.length === 1 ? resolvedMemberTypes[0]! : unionType(resolvedMemberTypes);
+    }
+    if (resolvedObjectType instanceof FunctionType && memberName === "call") {
+      // The leading TypeScript this parameter is erased from the function
+      // signature. Function.prototype.call supplies it as a separate argument.
+      return new FunctionType(
+        [new FunctionTypeParameter("thisArg", UNKNOWN_TYPE), ...resolvedObjectType.parameters],
+        resolvedObjectType.returnType, resolvedObjectType.typeParameters,
+        resolvedObjectType.typeParameterConstraints, resolvedObjectType.typeParameterDefaults
+      );
     }
     if (resolvedObjectType instanceof ObjectType) {
       return this.memberTypeFromProperties(

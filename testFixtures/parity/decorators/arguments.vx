@@ -1,0 +1,11 @@
+function report(value: Function) {
+  const count = () => arguments.length
+  console.log(value.name, arguments.length, count())
+}
+@report
+class Counter {}
+const another = function(value: Function) {
+  console.log(value.name, arguments.length)
+}
+@another
+class More {}

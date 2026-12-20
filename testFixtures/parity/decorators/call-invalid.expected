@@ -1,0 +1,13 @@
+@WORK@/call-invalid.vx:2:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+2 const wrong: number = say.call(null, 42)
+        ~~~~~
+@WORK@/call-invalid.vx:2:23 - error MYL2000: Nested type mismatch: expression 'say ... )' is 'string' but expected 'number'
+2 const wrong: number = say.call(null, 42)
+                        ~~~
+@WORK@/call-invalid.vx:3:28 - error MYL2008: Argument 2 of type 'string' is not assignable to parameter 'n' of type 'number'
+3 const bad = say.call(null, "wrong")
+                             ~~~~~~~
+@WORK@/call-invalid.vx:3:28 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'number'
+3 const bad = say.call(null, "wrong")
+                             ~~~~~~~
+Compilation failed for @WORK@/call-invalid.vx

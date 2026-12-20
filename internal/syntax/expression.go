@@ -364,6 +364,9 @@ func (p *parser) assignmentPattern() Node {
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
+	case p.is("@"):
+		annotations := p.annotationApplications()
+		return p.applyAnnotations(p.classLike(false, ClassExpression), annotations, start)
 	case p.is("function") || (p.is("async") || p.is("sync")) && p.tokenAfterIs("function"):
 		return p.functionExpression()
 	case !p.typeScript && (p.is("async") || p.is("sync")) && p.tokenAfterIs("{"):

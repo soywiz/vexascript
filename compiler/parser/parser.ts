@@ -379,27 +379,46 @@ export class Parser {
         );
     }
 
-    private parseAnnotatedStatement(): Statement {
+    private parseAnnotations(): AnnotationApplication[] {
         const annotations: AnnotationApplication[] = [];
-        while (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "@") {
-            annotations.push(this.parseAnnotationApplication());
+        while (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "@") annotations.push(this.parseAnnotationApplication());
+        return annotations;
+    }
+
+    private parseAnnotatedStatement(defaultExport = false): Statement {
+        const annotations = this.parseAnnotations();
+        let statement: Statement;
+        if (defaultExport && this.tokens.peek()?.value === "class" && !this.hasNamedDefaultClassDeclaration()) {
+            const expression = this.parseExpressionOrThrow();
+            statement = this.attachNodeBounds(new ExprStatement(expression), expression.firstToken, expression.lastToken);
+        } else {
+            statement = this.parseStatementOrThrow();
         }
-        const statement = this.parseStatementOrThrow();
-        const target = statement instanceof ExportStatement && statement.declaration instanceof ClassStatement && !statement.declaration.declared
-            ? statement.declaration : statement;
+        const declaration = statement instanceof ExportStatement ? statement.declaration : statement;
+        const target = declaration instanceof ClassStatement && !declaration.declared
+            ? declaration : declaration instanceof ExprStatement && declaration.expression instanceof ClassExpression
+                ? declaration.expression : statement;
         target.annotations = [...annotations, ...(target.annotations ?? [])];
         for (const annotation of annotations) {
-            if (!annotation.path) this.applyBuiltinAnnotation(target, annotation);
+            if (!annotation.path && !annotation.expression) this.applyBuiltinAnnotation(target, annotation);
         }
         return this.attachNodeBounds(statement, annotations[0]?.firstToken, statement.lastToken);
     }
 
     private parseAnnotationApplication(): AnnotationApplication {
         const atToken = this.tokens.read();
-        const annotationName = this.tokens.read();
         if (atToken?.type !== TokenType.SYMBOL || atToken.value !== "@") {
             this.fail("Expected '@'", this.tokenAt(atToken));
         }
+        if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "(") {
+            const expression = this.parsePrimary();
+            const location = this.attachNodeBounds(new Identifier(""), atToken, atToken);
+            return this.attachNodeBounds(
+                new AnnotationApplication(location, [], undefined, undefined, expression),
+                atToken, this.getLastReadToken()
+            );
+        }
+        const annotationName = this.tokens.read();
         if (annotationName?.type !== TokenType.IDENTIFIER) {
             this.fail("Expected annotation name after '@'", this.tokenAt(annotationName));
         }
@@ -412,6 +431,7 @@ export class Parser {
             }
             path.push(this.buildIdentifierFromToken(part));
         }
+        const typeArguments = this.tokens.peek()?.value === "<" ? this.tryParseInvocationTypeArguments() ?? undefined : undefined;
         const openParen = this.tokens.peek();
         if (openParen?.type !== TokenType.SYMBOL || openParen.value !== "(") {
             return this.attachNodeBounds(
@@ -427,7 +447,7 @@ export class Parser {
             this.fail(`Expected ')' after '@${annotationName.value}' arguments`, this.tokenAt(closeParen));
         }
         return this.attachNodeBounds(
-            new AnnotationApplication(this.buildIdentifierFromToken(annotationName), args, path.length ? path : undefined),
+            new AnnotationApplication(this.buildIdentifierFromToken(annotationName), args, path.length ? path : undefined, typeArguments),
             atToken,
             closeParen
         );
@@ -3208,6 +3228,14 @@ export class Parser {
     }
 
     private parsePrimary(): Expr {
+        if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "@") {
+            const annotations = this.parseAnnotations();
+            const keyword = this.tokens.read();
+            if (keyword?.value !== "class") this.fail("Expected 'class' after decorator", this.tokenAt(keyword));
+            const expression = this.parseClassExpression(keyword);
+            expression.annotations = annotations;
+            return this.attachNodeBounds(expression, annotations[0]?.firstToken, expression.lastToken);
+        }
         const token = this.tokens.read();
 
         if (token?.type === TokenType.SYMBOL && token.value === "...") {
@@ -5438,7 +5466,7 @@ export class Parser {
             const next = this.tokens.peek();
             let declaration: Statement;
             if (next?.value === "@") {
-                declaration = this.parseAnnotatedStatement();
+                declaration = this.parseAnnotatedStatement(true);
             } else if (
                 next?.type === TokenType.IDENTIFIER &&
                 (this.isFunctionDeclarationKeyword(next.value) || this.isAsyncFunctionDeclarationStart() || this.isSyncFunctionDeclarationStart()) &&
@@ -6336,8 +6364,7 @@ export class Parser {
             if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ")") {
                 break;
             }
-            const annotations: AnnotationApplication[] = [];
-            while (this.tokens.peek()?.value === "@") annotations.push(this.parseAnnotationApplication());
+            const annotations = this.parseAnnotations();
             let parameterAccessModifier: FunctionParameter["accessModifier"] | undefined;
             let parameterReadonly = false;
             let propertyModifierToken: Token | undefined;
@@ -6480,10 +6507,7 @@ export class Parser {
     }
 
     private parseClassMember(allowSignatureOnly: boolean = false): ClassMember[] {
-        const annotations: AnnotationApplication[] = [];
-        while (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "@") {
-            annotations.push(this.parseAnnotationApplication());
-        }
+        const annotations = this.parseAnnotations();
         const members = this.parseClassMemberDeclaration(allowSignatureOnly);
         if (annotations.length > 0) {
             for (const annotation of annotations) {
@@ -7027,10 +7051,7 @@ export class Parser {
                 break;
             }
 
-            const annotations: AnnotationApplication[] = [];
-            while (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "@") {
-                annotations.push(this.parseAnnotationApplication());
-            }
+            const annotations = this.parseAnnotations();
             for (const annotation of annotations) {
                 if (annotation.name.name !== "FFISize" && annotation.name.name !== "FFIOffset" && annotation.name.name !== "FFIAlign") {
                     continue;

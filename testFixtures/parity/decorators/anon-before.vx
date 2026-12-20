@@ -1,0 +1,5 @@
+function log(value: any, context: ClassDecoratorContext) {
+  console.log(context.name)
+}
+@log
+export default class {}

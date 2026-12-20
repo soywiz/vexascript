@@ -186,6 +186,18 @@ func (r *Result) expressionMember(source syntax.Node, property string, s *scope,
 	if optional {
 		member.name = assertedNonNullType(member.name)
 	}
+	if property == "call" {
+		if signature, ok := callableValueSignature(member); ok {
+			// A callable's type-only this parameter is erased. Its call
+			// method accepts an explicit receiver before the value parameters.
+			thisArg := &syntax.Parameter{Name: &syntax.Identifier{Name: "thisArg"}, TypeAnnotation: &syntax.Identifier{Name: "unknown"}}
+			method := &syntax.FunctionValue{
+				Parameters: append([]*syntax.Parameter{thisArg}, signature.parameters...),
+				ReturnType: signature.returnType,
+			}
+			return typeMember{name: signature.returnType.Name, method: method, scope: member.scope}, true
+		}
+	}
 	return member.at(strconv.Quote(property), make(map[aliasReference]bool))
 }
 

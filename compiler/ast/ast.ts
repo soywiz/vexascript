@@ -717,16 +717,18 @@ export class AnnotationStatement extends Statement {
 export class AnnotationApplication extends Node {
     declare kind: NodeKind.AnnotationApplication
 
-    constructor(public name: Identifier, public args: Expr[], public path?: Identifier[]) {
+    constructor(public name: Identifier, public args: Expr[], public path?: Identifier[],
+        public typeArguments?: Identifier[], public expression?: Expr) {
         super(NodeKind.AnnotationApplication)
     }
 
     // @factory() and @factory have different meanings at runtime.
     isFactory(): boolean {
-        return this.args.length > 0 || this.lastToken?.value === ")"
+        return !this.expression && (this.args.length > 0 || this.lastToken?.value === ")")
     }
 
     decoratorExpression(): Expr {
+        if (this.expression) return this.expression
         let target: Expr = this.name
         for (const part of this.path ?? []) {
             target = new MemberExpression(target, part, false)
@@ -734,7 +736,7 @@ export class AnnotationApplication extends Node {
             if (part.lastToken) target.lastToken = part.lastToken
         }
         if (!this.isFactory()) return target
-        const call = new CallExpression(target, this.args)
+        const call = new CallExpression(target, this.args, this.typeArguments)
         if (this.name.firstToken) call.firstToken = this.name.firstToken
         if (this.lastToken) call.lastToken = this.lastToken
         return call

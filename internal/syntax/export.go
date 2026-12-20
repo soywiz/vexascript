@@ -59,14 +59,10 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 		p.endStatement()
 	case p.take("default"):
 		node.Default = true
-		if p.is("@") || (p.is("function") || p.is("class")) && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier ||
-			p.is("async") && p.tokenAfterIs("function") && p.tokens.At(min(p.index+2, p.tokens.Len()-1)).Kind == lexer.Identifier {
-			node.Declaration = p.statement()
+		if p.is("@") {
+			node.Declaration = p.annotated(p.defaultExportDeclaration)
 		} else {
-			expressionStart := p.position()
-			value := p.expression(1)
-			node.Declaration = &Expression{p.location(ExpressionStatement, expressionStart), value}
-			p.endStatement()
+			node.Declaration = p.defaultExportDeclaration()
 		}
 	default:
 		node.Declaration = p.statement()
@@ -81,6 +77,18 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 	}
 	node.Base = p.location(ExportStatement, start)
 	return node
+}
+
+func (p *parser) defaultExportDeclaration() Node {
+	if (p.is("function") || p.is("class")) && !p.tokenAfterIs("extends") && !p.tokenAfterIs("implements") && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier ||
+		p.is("async") && p.tokenAfterIs("function") && p.tokens.At(min(p.index+2, p.tokens.Len()-1)).Kind == lexer.Identifier {
+		return p.statement()
+	}
+	start := p.position()
+	value := p.expression(1)
+	expr := &Expression{p.location(ExpressionStatement, start), value}
+	p.endStatement()
+	return expr
 }
 
 func (p *parser) exportBindings() []*ExportBinding {

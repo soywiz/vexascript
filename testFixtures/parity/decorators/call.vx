@@ -1,0 +1,7 @@
+function say(this: unknown, n: number): string {return String(n)}
+function render(callback: (this: unknown, arg: number) => string) {
+  const values = new Map<string, () => string>()
+  values.set("key", () => callback.call(null, 42))
+  console.log(values.get("key")!())
+}
+render(say)

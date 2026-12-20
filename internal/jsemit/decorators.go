@@ -95,14 +95,16 @@ func hasMemberAnnotations(node *syntax.Class) bool {
 	return false
 }
 
-func (e emitter) classDecorators(node *syntax.Class) classDecorators {
+func (e emitter) classDecorators(node *syntax.Class, inferredName string) classDecorators {
 	var plan classDecorators
 	if e.options.ExperimentalDecorators {
 		return e.legacyDecorators(node)
 	}
 	classes := e.decoratorValues(&node.Base)
 	if len(classes) != 0 {
-		plan.binding = replacedClassBinding(node)
+		if node.Kind == syntax.ClassStatement {
+			plan.binding = replacedClassBinding(node)
+		}
 	} else if !hasMemberAnnotations(node) {
 		return plan
 	}
@@ -189,10 +191,13 @@ func (e emitter) classDecorators(node *syntax.Class) classDecorators {
 	prefix := ""
 	if plan.binding != "" {
 		prefix = plan.binding + " = this; " + plan.binding + " = "
+		inferredName = plan.binding
+	}
+	if inferredName != "" {
 		if privateAccess == "" {
 			privateAccess = ", undefined"
 		}
-		privateAccess += ", " + quoted(plan.binding)
+		privateAccess += ", " + quoted(inferredName)
 	}
 	plan.prelude = []string{"static { " + prefix + state + ".apply(this" + privateAccess + "); }"}
 	if startInstance {
