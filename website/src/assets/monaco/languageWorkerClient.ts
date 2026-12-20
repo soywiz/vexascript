@@ -39,6 +39,19 @@ export class LanguageWorkerClient {
     private readonly onUnavailable: () => void = () => {}
   ) {}
 
+  async requestForModel<T>(
+    model: { getVersionId(): number; isDisposed(): boolean },
+    feature: string,
+    snapshot: { version: number },
+    params: Record<string, unknown> = {}
+  ): Promise<LanguageWorkerResult<T>> {
+    const response = await this.request<T>(feature, snapshot, params);
+    // A worker can finish after a whole-document replacement. Even valid
+    // ranges from that snapshot can now exceed the current line count.
+    if (model.isDisposed() || model.getVersionId() !== snapshot.version) return { ok: false };
+    return response;
+  }
+
   request<T>(
     feature: string,
     snapshot: unknown,

@@ -1,3 +1,5 @@
+import { mock } from "node:test";
+import { ExternalDeclarationIndex } from "compiler/analysis/declarationIndex";
 import { describe, expect, it, join, mkdtemp, tmpdir, writeFile } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { parseFile } from "compiler/parser/parser";
@@ -532,6 +534,38 @@ describe("lsp analysis session", () => {
       baseSessionBuilds: 0,
       resolvedSessionBuilds: 1
     });
+  });
+
+  it("shares the declaration index across local edits and discards it with the dependency graph", async () => {
+    const uri = "file:///main.vx";
+    let type = "string";
+    const cache = new AnalysisSessionCache(async (_document, _session, progress) => {
+      progress.dependencies?.add("/types.vx");
+      const source = `interface Item { value: ${type} }`;
+      return { externalDeclarations: parseFile(tokenizeReader(source)).body };
+    });
+    const read = (version: number) => cache.getForDocumentAsync(TextDocument.create(
+      uri, "vexa", version, dedent`
+        import { Item } from "./types"
+        function read(item: Item): string { return item.value }
+        const edit = ${version}
+      `
+    ));
+    const add = mock.method(ExternalDeclarationIndex.prototype, "add");
+    try {
+      expect((await read(1)).semanticIssues).toEqual([]);
+      expect((await read(2)).semanticIssues).toEqual([]);
+      const indices = () => new Set(add.mock.calls.map(call => call.this));
+      expect(indices().size).toBe(1);
+
+      type = "number";
+      expect(cache.invalidateImporters("/types.vx", "file:///types.vx")).toEqual([uri]);
+      const updated = await read(3);
+      expect(indices().size).toBe(2);
+      expect(updated.semanticIssues.some(issue => issue.message.includes("number"))).toBe(true);
+    } finally {
+      add.mock.restore();
+    }
   });
 
   it("reports self timings for the owned analysis-session build phases", async () => {

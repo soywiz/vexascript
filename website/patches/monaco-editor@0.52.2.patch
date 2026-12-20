@@ -1,0 +1,17 @@
+diff --git a/esm/vs/editor/contrib/stickyScroll/browser/stickyScrollController.js b/esm/vs/editor/contrib/stickyScroll/browser/stickyScrollController.js
+--- a/esm/vs/editor/contrib/stickyScroll/browser/stickyScrollController.js
++++ b/esm/vs/editor/contrib/stickyScroll/browser/stickyScrollController.js
+@@ -466,5 +466,12 @@
+     async _updateState(rebuildFromLine) {
+         this._minRebuildFromLine = undefined;
+-        this._foldingModel = await FoldingController.get(this._editor)?.getFoldingModel() ?? undefined;
++        const model = this._editor.getModel();
++        const version = model?.getVersionId();
++        const foldingModel = await FoldingController.get(this._editor)?.getFoldingModel();
++        // The text may shrink while folding is pending. Its old line ranges are now invalid.
++        if (!model || model !== this._editor.getModel() || version !== model.getVersionId()) {
++            return;
++        }
++        this._foldingModel = foldingModel ?? undefined;
+         this._widgetState = this.findScrollWidgetState();
+         const stickyWidgetHasLines = this._widgetState.startLineNumbers.length > 0;

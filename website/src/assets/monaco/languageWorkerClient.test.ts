@@ -40,6 +40,26 @@ describe("LanguageWorkerClient", () => {
     expect(await resultPromise).toEqual({ ok: true, value: null });
   });
 
+  it("discards late symbol and folding ranges after a document shrinks or closes", async () => {
+    const worker = new FakeWorker();
+    const client = new LanguageWorkerClient(() => worker);
+    let version = 1;
+    let disposed = false;
+    const model = { getVersionId: () => version, isDisposed: () => disposed };
+    const symbols = client.requestForModel(model, "documentSymbols", { version });
+    version++;
+    const current = client.requestForModel(model, "documentSymbols", { version });
+    worker.respond({ id: 2, result: [{ endLine: 1 }] });
+    worker.respond({ id: 1, result: [{ endLine: 90 }] });
+    expect(await current).toEqual({ ok: true, value: [{ endLine: 1 }] });
+    expect(await symbols).toEqual({ ok: false });
+
+    const folding = client.requestForModel(model, "foldingRanges", { version });
+    disposed = true;
+    worker.respond({ id: 3, result: [] });
+    expect(await folding).toEqual({ ok: false });
+  });
+
   it("fails pending and future requests without invoking main-thread work when the worker stops", async () => {
     const worker = new FakeWorker();
     let creations = 0;

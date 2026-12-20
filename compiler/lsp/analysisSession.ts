@@ -1,4 +1,5 @@
 import type { Analysis, AnalysisIssue, AnalysisProfileEvent } from "compiler/analysis/Analysis";
+import { ExternalDeclarationIndex } from "compiler/analysis/declarationIndex";
 import { ExportStatement, ImportStatement, type Program, type Statement } from "compiler/ast/ast";
 import type { ParseIssue, ParserOptions } from "compiler/parser/parser";
 import type { TokenizeError } from "compiler/parser/tokenizer";
@@ -38,17 +39,8 @@ export interface AnalysisSession {
   ambientModuleLocations: ReadonlyMap<string, AmbientModuleLocation>;
 }
 
-export interface AnalysisSessionOptions {
-  experimentalDecorators?: boolean;
+export interface AnalysisSessionOptions extends Partial<ResolvedExternals> {
   parserOptions?: ParserOptions;
-  externalDeclarations?: Statement[];
-  externalDeclarationLocations?: ReadonlyMap<Statement, DeclarationLocation>;
-  ambientDeclarations?: Statement[];
-  ambientModuleDeclarations?: ReadonlyMap<string, Statement[]>;
-  ambientModuleLocations?: ReadonlyMap<string, AmbientModuleLocation>;
-  invalidImportedBindings?: ReadonlySet<string>;
-  ambientDeclarationLocations?: ReadonlyMap<Statement, AmbientModuleLocation>;
-  importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
   profile?: (event: AnalysisProfileEvent) => void;
 }
 
@@ -82,6 +74,7 @@ function analyzeParsedSource(parsed: ParseArtifacts, options: AnalysisSessionOpt
   });
   const artifacts = compileParsedSource(parsed, {
     experimentalDecorators: options.experimentalDecorators === true,
+    ...(options.externalDeclarationIndex ? { externalDeclarationIndex: options.externalDeclarationIndex } : {}),
     editorMemberQueries: true,
     externalDeclarations,
     externalDeclarationLocations,
@@ -119,6 +112,7 @@ export function buildAnalysisForSource(source: string): Analysis | null {
  * the document's import statements.
  */
 export interface ResolvedExternals {
+  externalDeclarationIndex?: ExternalDeclarationIndex;
   experimentalDecorators?: boolean;
   externalDeclarations: Statement[];
   externalDeclarationLocations?: ReadonlyMap<Statement, DeclarationLocation>;
@@ -354,7 +348,10 @@ export class AnalysisSessionCache {
     const dependencies = new Set<string>();
     progress.dependencies = dependencies;
     let promise: Promise<ResolvedExternals>;
-    promise = Promise.resolve(resolver(document, baseSession, progress)).then((resolved) => {
+    promise = Promise.resolve(resolver(document, baseSession, progress)).then((declarations) => {
+      // The immutable declaration trees and their ownership index have the
+      // same lifetime. A new import graph always starts with a fresh index.
+      const resolved = { ...declarations, externalDeclarationIndex: new ExternalDeclarationIndex() };
       if (this.pendingExternals.get(document.uri)?.promise === promise) {
         this.resolvedExternals.set(document.uri, { key, dependencies, resolved });
       }

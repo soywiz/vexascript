@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  monaco-editor@0.52.2:
+    hash: d218be88c0ee436c6f35a0d092a1ebad675911bcd1a468ceb0bde37880c6e80b
+    path: patches/monaco-editor@0.52.2.patch
+
 importers:
 
   .:
@@ -19,7 +24,7 @@ importers:
         version: 14.2.0
       monaco-editor:
         specifier: ^0.52.0
-        version: 0.52.2
+        version: 0.52.2(patch_hash=d218be88c0ee436c6f35a0d092a1ebad675911bcd1a468ceb0bde37880c6e80b)
     devDependencies:
       '@types/node':
         specifier: ^22.15.30
@@ -1216,7 +1221,7 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  monaco-editor@0.52.2: {}
+  monaco-editor@0.52.2(patch_hash=d218be88c0ee436c6f35a0d092a1ebad675911bcd1a468ceb0bde37880c6e80b): {}
 
   moo@0.5.2: {}
 

@@ -251,7 +251,7 @@ async function requestVexaLanguageWorker<T>(
   params: Record<string, unknown> = {}
 ): Promise<LanguageWorkerResult<T>> {
   const snapshot = createLanguageWorkerSnapshot(model);
-  return vexaLanguageWorkerClient.request<T>(feature, snapshot, params);
+  return vexaLanguageWorkerClient.requestForModel<T>(model, feature, snapshot, params);
 }
 
 function ensureAutoAwaitGlyphStyle(): void {
@@ -1061,9 +1061,8 @@ async function updateDiagnostics(model: monaco.editor.ITextModel): Promise<void>
     monaco.editor.setModelMarkers(model, "vexa", []);
     return;
   }
-  const requestedVersion = model.getVersionId();
   const workerDiagnostics = await requestVexaLanguageWorker<any[]>(model, "diagnostics");
-  if (!workerDiagnostics.ok || model.isDisposed() || model.getVersionId() !== requestedVersion) {
+  if (!workerDiagnostics.ok) {
     return;
   }
   monaco.editor.setModelMarkers(
