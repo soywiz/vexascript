@@ -1,0 +1,5 @@
+type Row<Fields> = { [K in keyof Fields]: { name: K, value: Fields[K] } }
+type Table<Fields> = { meta: string } & Row<Fields>
+declare function table<T>(fields: T): Table<T>
+const users = table({ id: 1, title: "" })
+console.log(users.^^^title.name)

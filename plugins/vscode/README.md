@@ -68,3 +68,34 @@ Alternative debug flow:
 
 - Open `plugins/vscode` in VS Code.
 - Run `F5` with the `Run VexaScript Extension` launch config (`plugins/vscode/.vscode/launch.json`).
+
+## Test completions and diagnostics in VS Code
+
+From the repository root, install the project and sample dependencies as for
+the normal test suite. Use a fresh VS Code profile with auto-save disabled.
+The following commands run the development extension in the desktop
+extension host on Linux or macOS.
+
+```sh
+pnpm --dir plugins/vscode install --frozen-lockfile --ignore-scripts
+PATH="$PWD/node_modules/.bin:$PATH" pnpm --dir plugins/vscode bundle-extension
+profile=$(mktemp -d)
+VEXA_EDITOR_REPORT="$profile/measurements.json" code --new-window --wait \
+  --user-data-dir="$profile/user" --extensions-dir="$profile/extensions" \
+  --disable-extensions --skip-welcome --skip-release-notes \
+  --extensionDevelopmentPath="$PWD/plugins/vscode" \
+  --extensionTestsPath="$PWD/plugins/vscode/scripts/samplePerformance.cjs" "$PWD"
+```
+
+The test opens eight files across Hono, Drizzle, Kysely, Effect, Zod, PixiJS
+and Three.js. It checks the expected suggestion, repeats the request six times,
+and makes three temporary partial edits. It also introduces a type mismatch
+and an invalid member access separately, checks each diagnostic, undoes the
+edit and waits for diagnostics to clear. It never saves the edits.
+
+The JSON report records milliseconds as observed by the extension host.
+`ready` includes opening the file and waiting for the first correct suggestion.
+The first file also includes extension activation. `repeated` measures warm
+requests and `typed` includes applying an edit. `local` and `typo` record time
+to show and clear diagnostics. Compare runs with the same sample order,
+workspace root, extension settings and machine load.

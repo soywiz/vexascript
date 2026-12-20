@@ -115,6 +115,7 @@ function activate(context) {
       configurationSection: "vexa"
     },
     initializationOptions: {
+      workspaceFileWatcher: true,
       enableReferenceCodeLens: vexaConfig.get("referenceCodeLens.enabled", false),
       enableInlayHintsParameters: vexaConfig.get("inlayHints.parameters", true),
       enableInlayHintsTypes: vexaConfig.get("inlayHints.types", true),

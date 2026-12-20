@@ -7,7 +7,8 @@
  */
 import { createClassResolverCache, resolveClassStatementAcrossFiles } from "./classResolver";
 import type { ClassMemberAccessKind, ClassResolverCache, ClassResolverOptions } from "./classResolver";
-import { classResolverOptionsFromCompletionOptions } from "./completionModel";
+import { FunctionType, typeToString, UnionType } from "compiler/analysis/types";
+import { classResolverOptionsFromCompletionOptions, CompletionItemKind, matchesCompletionPrefix } from "./completionModel";
 import type { CompletionRequestOptions } from "./completionModel";
 import { Analysis } from "compiler/analysis/Analysis";
 import { baseTypeName } from "compiler/analysis/typeNames";
@@ -40,7 +41,8 @@ import { buildRecoveredMemberAccessCompletions } from "./memberCompletionRecover
 import { buildNonClassMemberCompletionItems } from "./memberCompletionTypeMembers";
 import {
   arrayTypeNameToArrayAlias,
-  boxedCompletionTypeName
+  boxedCompletionTypeName,
+  receiverFromContainingMemberAccess
 } from "./memberCompletionTypeNames";
 import { buildExtensionMemberCompletionItems, resolveExtensionMemberTypeName } from "./memberCompletionExtensionMembers";
 import { buildTargetPathMemberAccessCompletions } from "./memberCompletionTargetPaths";
@@ -99,6 +101,22 @@ export async function buildMemberCompletionItemsForType(
         resolverOptions,
         resolverCache
       );
+  if (!classStatement && accessKind === "instance" && analysis.completionMembers) {
+    const receiver = receiverFromContainingMemberAccess(analysis, line, prefixEndCharacter);
+    const members = receiver && analysis.completionMembers(receiver.type);
+    if (receiver && members) {
+      const existing = new Set(classItems.map((item) => item.label));
+      for (const [name, type] of members) {
+        if (existing.has(name) || name === "constructor" || name.startsWith("[") || !matchesCompletionPrefix(name, prefix)) continue;
+        classItems.push({
+          label: name,
+          kind: type instanceof FunctionType ? CompletionItemKind.Method : CompletionItemKind.Field,
+          detail: `${receiver.type instanceof UnionType ? "Class" : "Type alias"} ${type instanceof FunctionType ? "method" : "property"}: ${typeToString(type)}`,
+          sortText: `2-${name}`
+        });
+      }
+    }
+  }
   // An in-scope extension member shadows the class member of the same name (the
   // type checker resolves the extension), so drop the shadowed class item. This
   // keeps completion consistent with hover/definition/diagnostics, which all

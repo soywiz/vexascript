@@ -212,6 +212,15 @@ export function receiverTypeNameFromContainingMemberAccess(
   line: number,
   character: number
 ): string | null {
+  const best = receiverFromContainingMemberAccess(analysis, line, character);
+  return best ? normalizeRecoveredReceiverType(best.type, best.node, analysis.getExpressionTypes()) : null;
+}
+
+export function receiverFromContainingMemberAccess(
+  analysis: Analysis,
+  line: number,
+  character: number
+): { node: Expr; type: AnalysisType } | null {
   let best: { node: Expr; type: AnalysisType; size: number } | null = null;
   for (const [node] of analysis.getExpressionTypes()) {
     const range = nodeRange(node);
@@ -231,7 +240,7 @@ export function receiverTypeNameFromContainingMemberAccess(
       best = { node: receiverNode, type: receiverType, size };
     }
   }
-  return best ? normalizeRecoveredReceiverType(best.type, best.node, analysis.getExpressionTypes()) : null;
+  return best;
 }
 
 export function recoveredReceiverTypeName(

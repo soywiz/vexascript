@@ -74,6 +74,7 @@ export function createAnalysisSession(
     invalidImportedBindings: options.invalidImportedBindings
   });
   const artifacts = compileSource(source, options.parserOptions, {
+    editorMemberQueries: true,
     externalDeclarations,
     externalDeclarationLocations,
     importedSymbols: normalizedImportedSymbols,

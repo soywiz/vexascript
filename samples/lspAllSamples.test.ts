@@ -33,6 +33,8 @@ describe("all sample LSP sessions", async () => {
   const workspaceRoot = process.cwd();
   const rootDir = resolve(workspaceRoot, "samples");
   const entrypoints = await resolveSampleEntrypoints(rootDir);
+  // Hono's server exercises a second declaration graph through @hono/node-server.
+  entrypoints.push({ sampleName: "hono/server", entrypoint: resolve(rootDir, "hono/server.vx") });
 
   for (const { sampleName, entrypoint } of entrypoints) {
     const testFn = skippedSamples.has(sampleName) ? it.skip : it;

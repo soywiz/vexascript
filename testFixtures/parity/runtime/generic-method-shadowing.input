@@ -1,0 +1,6 @@
+class Box<T> {
+  choose<T>(value: T): T { return value }
+}
+val box = new Box<string>()
+val n: number = box.choose<number>(7)
+console.log(n)

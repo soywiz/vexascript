@@ -1,0 +1,3 @@
+const lines = ["hi", " hello"]
+const indent = lines.reduce((min, line) => Math.min(min, line.length), Infinity)
+console.log(lines[0].slice(indent), indent)

@@ -126,6 +126,8 @@ function tsStyle(): void {}                              // supported alias
 - Memoize local imported-declaration collection per graph traversal. A shared or
   cyclic module is collected once and reused rather than recursively expanded
   from every incoming path.
+- Resolve method type parameters before same-named enclosing parameters.
+  Use the initial accumulator type when reducing a collection into another type.
 - Preserve matching literal arguments during constrained generic inference. Infer unseen constructor type arguments from the actual array elements. An expected instance type supplies the constructor argument types when it refers to the same class.
 - When a class identifier is passed to an `abstract new (...) => T` or
   `new (...) => T` parameter, infer `T` as that class's instance type.
