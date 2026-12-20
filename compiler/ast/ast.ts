@@ -398,7 +398,7 @@ export class ChainExpression extends Expr {
 export class AssignmentExpression extends Expr {
     declare kind: NodeKind.AssignmentExpression
 
-    constructor(public operator: "=" | "+=" | "-=" | "%=" | "*=" | "/=" | "&=" | "|=" | "^=" | "&&=" | "||=" | "??=" | "<<=" | ">>=" | ">>>=", public left: Expr, public right: Expr) {
+    constructor(public operator: "=" | "+=" | "-=" | "%=" | "*=" | "**=" | "/=" | "&=" | "|=" | "^=" | "&&=" | "||=" | "??=" | "<<=" | ">>=" | ">>>=", public left: Expr, public right: Expr) {
         super(NodeKind.AssignmentExpression)
     }
 }
@@ -409,6 +409,7 @@ export function compoundAssignmentBinaryOperator(
     switch (operator) {
         case "+=": return "+"
         case "-=": return "-"
+        case "**=": return "**"
         case "*=": return "*"
         case "/=": return "/"
         case "%=": return "%"

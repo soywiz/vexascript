@@ -1,0 +1,36 @@
+class N(val num: number) {
+  operator**(other: N): N { return new N(this.num ** other.num) }
+  operator+(other: N): N { return new N(this.num + other.num) }
+  operator*(other: N): N { return new N(this.num * other.num) }
+}
+
+let bases = 0, keys = 0
+const items = [new N(2), new N(10)]
+const state = { p: new N(2), a: items }
+function base() { bases++; return state }
+function index() { return keys++ }
+
+const power = (base().a[index()] **= new N(3))
+const sum = (base().p += new N(3))
+keys = 0
+const product = (items[index()] *= new N(3))
+console.log(power.num, sum.num, product.num)
+console.log(state.p.num, items[0].num, items[1].num, bases, keys)
+
+async function exec() {
+  let index = 0
+  const items = [new N(2), new N(10)]
+  const pow = (items[index++] **= await Promise.resolve(new N(3)))
+  console.log(pow.num, items[0].num, index)
+}
+exec()
+
+class A {
+  value: int = 2i
+  get x(): int { return this.value }
+  set x(num: int) { this.value = num }
+}
+class B extends A {
+  add() { super.x += 3i; return this.value }
+}
+console.log(new B().add())

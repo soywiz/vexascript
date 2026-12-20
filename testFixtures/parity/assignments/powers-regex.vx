@@ -1,0 +1,4 @@
+let count = 2
+count **= /ok/.test("ok") ? 3 : 1
+count ^= /no/.test("ok") ? 2 : 1
+console.log(count)

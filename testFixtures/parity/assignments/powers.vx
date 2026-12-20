@@ -1,0 +1,16 @@
+let calls = 0
+const values = [2, 7]
+function next() { return calls++ }
+function get() { calls++; return values }
+const power = (values[next()] **= 3)
+console.log(power, values[0], calls)
+get()[0] **= 2
+console.log(values[0], calls)
+let a = 2, b = 3
+a **= b **= 2
+console.log(a, b)
+a ^= 3
+console.log(a)
+let big = 3n
+big **= 4n
+console.log(String(big))

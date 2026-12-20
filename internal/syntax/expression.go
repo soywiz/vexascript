@@ -11,7 +11,7 @@ import (
 // supported binary precedence and power the highest.
 func Precedence(operator string) int {
 	switch operator {
-	case "=", "+=", "-=", "%=", "*=", "/=", "&=", "|=", "^=", "&&=", "||=", "??=", "<<=", ">>=", ">>>=":
+	case "=", "+=", "-=", "%=", "*=", "**=", "/=", "&=", "|=", "^=", "&&=", "||=", "??=", "<<=", ">>=", ">>>=":
 		return 1
 	case "||", "??":
 		return 2

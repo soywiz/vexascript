@@ -1,0 +1,10 @@
+const log: string[] = []
+let value = 2
+const object = {
+  get x() { log.push("read"); return value },
+  set x(n: number) { log.push("write"); value = n }
+}
+function left() { log.push("left"); return object }
+function right() { log.push("right"); return 4 }
+const result = (left().x **= right())
+console.log(log.join(","), value, result)

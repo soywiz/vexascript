@@ -293,6 +293,7 @@ function tokenAllowsRegExpLiteral(previousToken: ScannedToken | undefined): bool
       case "=":
       case "+=":
       case "-=":
+      case "**=":
       case "*=":
       case "/=":
       case "%=":
@@ -300,6 +301,7 @@ function tokenAllowsRegExpLiteral(previousToken: ScannedToken | undefined): bool
       case ">>=":
       case ">>>=":
       case "&=":
+      case "^=":
       case "|=":
       case "&&=":
       case "||=":
@@ -1099,6 +1101,10 @@ function readSymbol(reader: StrReader): string {
   }
   if (ch === CODE_STAR && next === CODE_STAR) {
     advanceCode(reader);
+    if (reader.peekCode() === CODE_EQUALS) {
+      advanceCode(reader);
+      return "**=";
+    }
     return "**";
   }
   if (ch === CODE_STAR && next === CODE_EQUALS) {

@@ -1217,7 +1217,7 @@ describe("parseExpression", () => {
     });
 
     it("parses all requested compound assignment operators", () => {
-        const operators = ["+=", "-=", "%=", "*=", "/=", "&=", "|=", "^=", "&&=", "||=", "??=", "<<=", ">>=", ">>>="] as const;
+        const operators = ["+=", "-=", "%=", "*=", "**=", "/=", "&=", "|=", "^=", "&&=", "||=", "??=", "<<=", ">>=", ">>>="] as const;
 
         for (const operator of operators) {
             expect(parseExpression(tokenizeReader(`a ${operator} 1

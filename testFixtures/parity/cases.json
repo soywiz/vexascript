@@ -573,6 +573,7 @@
     {"source": "semantic-tokens/deprecated-package/index.d.ts", "destination": "node_modules/pixi.js/index.d.ts"},
     {"source": "semantic-tokens/deprecated-package/package.json", "destination": "node_modules/pixi.js/package.json"}
   ]},
+  {"name": "lsp-powers", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-powers.input", "setup": [], "capabilities": ["semanticTokensProvider"]},
   {"name": "lsp-semantic-tokens", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-semantic-tokens.input", "setup": [], "capabilities": ["semanticTokensProvider"]},
   {"name": "lsp-call-hierarchy", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-call-hierarchy.input", "setup": [], "capabilities": ["callHierarchyProvider", "codeLensProvider"]},
   {"name": "lsp-inlay-corpus", "args": ["lsp", "--stdio"], "input": "lsp-inlay-corpus.input", "protocol": "lsp", "setup": [
@@ -698,6 +699,12 @@
     {"source": "auto-import-completion/types.vx", "destination": "types.vx"}
   ]},
   {"name": "lsp-instance-guards", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-instance-guards.input", "setup": []},
+  {"name": "powers", "args": ["run", "assignments/powers.vx"], "expected": "assignments/powers.expected"},
+  {"name": "powers-order", "args": ["run", "assignments/powers-order.vx"], "expected": "assignments/powers-order.expected"},
+  {"name": "powers-regex", "args": ["run", "assignments/powers-regex.vx"], "expected": "assignments/powers-regex.expected"},
+  {"name": "powers-overloaded", "args": ["run", "assignments/powers-overloaded.vx"], "expected": "assignments/powers-overloaded.expected"},
+  {"name": "powers-ts", "args": ["run", "powers.ts"], "setup": [{"source": "assignments/powers.vx", "destination": "powers.ts"}, {"source": "checked-typescript/package.json", "destination": "package.json"}, {"source":"checked-typescript/tsconfig.json","destination":"tsconfig.json"}], "expected": "assignments/powers.expected"},
+  {"name": "powers-format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": [{"source": "assignments/format.vx", "destination": "format.input.vx"}], "expected": "format.expected", "files": {"format.input.vx": "assignments/format.expected", "copy.vx": "assignments/format.expected"}},
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},

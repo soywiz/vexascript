@@ -1897,11 +1897,18 @@ body sees `shape` as `PolygonShape` and `tag` as non-null.
 Supported assignment operators:
 
 - `=`
-- `+=`, `-=`, `*=`, `/=`, `%=`
+- `+=`, `-=`, `*=`, `**=`, `/=`, `%=`
 - `<<=`, `>>=`, `>>>=`
-- `&=`, `|=`
+- `&=`, `|=`, `^=`
 - `&&=`, `||=`
 - `??=`
+
+Exponentiation assignment (`**=`) and bitwise XOR assignment (`^=`) follow
+TypeScript. Assignments associate to the right, so `a **= b **= 2` updates `b`
+before using its new value as the exponent. When a binary operator is
+overloaded, `items[next()] += delta` reads the element, calls `operator+` and
+stores the result in that same slot. The receiver and index are each evaluated
+once, before the right operand.
 
 ### Cascade operator
 

@@ -354,10 +354,9 @@ func syntheticSymbol(value string, at Position) Token {
 
 const symbolMaxLength = 4
 
-// Longest-match operators. These are lexer operators, with parser-level
-// combinations such as **= deliberately left as separate tokens.
+// Keep longer operators before any prefix they share.
 var operators = []string{
-	">>>=", "||=", "&&=", "??=", "...", "..<", "===", "!==", "<<=", "<=>", ">>>", ">>=",
+	">>>=", "**=", "||=", "&&=", "??=", "...", "..<", "===", "!==", "<<=", "<=>", ">>>", ">>=",
 	"||", "|=", "&&", "&=", "^=", "+=", "++", "::", "??", "?.", "!.", "..", "==",
 	"=>", "!=", "-=", "->", "--", "**", "*=", "/=", "%=", "<<", "<=", ">>", ">=",
 }

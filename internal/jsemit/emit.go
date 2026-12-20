@@ -586,6 +586,13 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		return e.indexCall(member.Object, append([]syntax.Node{node.Right}, member.Indices()...), setter)
 	}
 	if resolved, ok := e.operators[node]; ok {
+		if member, ok := runtimeOperand(node.Left).(*syntax.Member); ok && node.Kind == syntax.AssignmentExpression {
+			if _, simple := member.Object.(*syntax.Identifier); member.Computed || !simple {
+				return e.memberWrite(member, func(scope emitter, ref string) string {
+					return ref + " = " + operatorCallText(resolved, ref, scope.expression(node.Right, syntax.Precedence("=")))
+				})
+			}
+		}
 		call := e.operatorCall(node, resolved)
 		if node.Kind == syntax.AssignmentExpression {
 			precedence := syntax.Precedence("=")
@@ -710,17 +717,24 @@ func (e emitter) integerWrite(target, operand syntax.Node, op string, prefix boo
 		}
 		return write(e, name)
 	case *syntax.Member:
-		return e.withAssignmentTemps(func(scope emitter) string {
-			receiver := scope.nextOptionalAssignmentTemp()
-			init := receiver + " = " + scope.expression(target.Object, syntax.Precedence("="))
-			if property, ok := target.Property.(*syntax.Identifier); !target.Computed && ok {
-				return "(" + init + ", " + write(scope, receiver+"."+property.Name) + ")"
-			}
-			key := scope.nextOptionalAssignmentTemp()
-			return "(" + init + ", " + key + " = " + scope.expression(target.Property, syntax.Precedence("=")) + ", " + write(scope, receiver+"["+key+"]") + ")"
-		})
+		return e.memberWrite(target, write)
 	}
 	return ""
+}
+
+func (e emitter) memberWrite(target *syntax.Member, write func(emitter, string) string) string {
+	return e.withAssignmentTemps(func(scope emitter) string {
+		receiver, init := "super", ""
+		if id, ok := target.Object.(*syntax.Identifier); !ok || id.Name != "super" {
+			receiver = scope.nextOptionalAssignmentTemp()
+			init = receiver + " = " + scope.expression(target.Object, syntax.Precedence("=")) + ", "
+		}
+		if property, ok := target.Property.(*syntax.Identifier); !target.Computed && ok {
+			return "(" + init + write(scope, receiver+"."+property.Name) + ")"
+		}
+		key := scope.nextOptionalAssignmentTemp()
+		return "(" + init + key + " = " + scope.expression(target.Property, syntax.Precedence("=")) + ", " + write(scope, receiver+"["+key+"]") + ")"
+	})
 }
 
 func (e emitter) indexCall(receiver syntax.Node, arguments []syntax.Node, operator analysis.Extension) string {

@@ -1066,15 +1066,19 @@ function emitIntegerWrite(target: Expr, operator: string | null, operand?: Expr,
     const name = emitExpression(left);
     return !operand && !prefix ? withAssignmentTemps(() => write(name)) : write(name);
   }
-  if (!(left instanceof MemberExpression)) return null;
+  return left instanceof MemberExpression ? emitMemberWrite(left, write) : null;
+}
+
+function emitMemberWrite(left: MemberExpression, write: (reference: string) => string): string {
   return withAssignmentTemps(() => {
-    const receiver = reserveOptionalAssignmentTemp();
-    const init = `${receiver} = ${emitListElement(left.object)}`;
+    const isSuper = left.object instanceof Identifier && left.object.name === "super";
+    const receiver = isSuper ? "super" : reserveOptionalAssignmentTemp();
+    const init = isSuper ? "" : `${receiver} = ${emitListElement(left.object)}, `;
     if (!left.computed && left.property instanceof Identifier) {
-      return `(${init}, ${write(receiver + "." + left.property.name)})`;
+      return `(${init}${write(receiver + "." + left.property.name)})`;
     }
     const key = reserveOptionalAssignmentTemp();
-    return `(${init}, ${key} = ${emitListElement(left.property)}, ${write(receiver + "[" + key + "]")})`;
+    return `(${init}${key} = ${emitListElement(left.property)}, ${write(receiver + "[" + key + "]")})`;
   });
 }
 
@@ -1178,9 +1182,13 @@ function emitOverloadedCompoundAssignment(assignment: AssignmentExpression): str
     return null;
   }
 
-  const leftText = emitExpression(assignment.left, PREC_ASSIGNMENT, "left");
-  const rightText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
-  return `${leftText} = ${emitOperatorMethodCall(operatorMethod, leftText, rightText)}`;
+  const write = (target: string): string =>
+    `${target} = ${emitOperatorMethodCall(operatorMethod, target, emitListElement(assignment.right))}`;
+  const left = runtimeOperand(assignment.left);
+  if (left instanceof MemberExpression && (left.computed || !(left.object instanceof Identifier))) {
+    return emitMemberWrite(left, write);
+  }
+  return write(emitExpression(assignment.left, PREC_ASSIGNMENT, "left"));
 }
 
 function isConstructableCallee(expression: Expr): boolean {

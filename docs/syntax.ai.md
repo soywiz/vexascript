@@ -375,6 +375,8 @@ For paired TypeScript-style accessors, reads use the getter return type and
 assignments use the setter parameter type, including asymmetric accessors
 loaded from `.d.ts` files.
 
+Use `**=` for exponentiation and `^=` for bitwise XOR. Preserve single evaluation of the receiver and key in compound writes such as `items[next()] **= exponent`, including overloaded operators.
+
 Operator overloads use `operator` methods. Binary operators receive the right-hand operand. Index getter operators receive all bracket dimensions. Index setter operators receive the assigned value first, then the bracket dimensions; rest parameters support variable-dimensional indexers.
 
 ```vexa
