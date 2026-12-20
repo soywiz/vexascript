@@ -37,6 +37,27 @@ describe("declarationIndex", () => {
 });
 
 describe("ExternalDeclarationIndex", () => {
+  function paths(entries: [NamespaceStatement, string][]) {
+    return new Map(entries.map(([statement, filePath], order) => [statement, { filePath, order }]));
+  }
+
+  it("finds the last owner of a shared node without scanning unrelated declarations", () => {
+    const member = new InterfaceStatement(new Identifier("Inner"), []);
+    const first = new NamespaceStatement("namespace", new BlockStatement([member]));
+    const last = new NamespaceStatement("namespace", new BlockStatement([member]));
+    const index = new ExternalDeclarationIndex();
+    index.add(last);
+    index.add(first);
+    const locations = paths([[first, "first.d.ts"], [last, "last.d.ts"]]);
+    let scans = 0;
+    locations[Symbol.iterator] = () => {
+      scans++;
+      return locations.entries();
+    };
+    expect(index.filePath(member.name, locations)).toBe("last.d.ts");
+    expect(scans).toBe(0);
+  });
+
   it("keeps each checker's visibility and file precedence for shared nodes", () => {
     const member = new InterfaceStatement(new Identifier("Inner"), []);
     const original = new NamespaceStatement("namespace", new BlockStatement([member]));
@@ -48,8 +69,8 @@ describe("ExternalDeclarationIndex", () => {
     expect(index.contains(member.name, new Set([original]))).toBe(true);
     expect(index.contains(member.name, new Set([alias]))).toBe(true);
     expect(index.contains(original, new Set([alias]))).toBe(false);
-    expect(index.filePath(member.name, new Map([[original, "original.d.ts"]]))).toBe("original.d.ts");
-    expect(index.filePath(member.name, new Map([[alias, "alias.d.ts"], [original, "original.d.ts"]]))).toBe("original.d.ts");
-    expect(index.filePath(member.name, new Map([[original, "original.d.ts"], [alias, "alias.d.ts"]]))).toBe("alias.d.ts");
+    expect(index.filePath(member.name, paths([[original, "original.d.ts"]]))).toBe("original.d.ts");
+    expect(index.filePath(member.name, paths([[alias, "alias.d.ts"], [original, "original.d.ts"]]))).toBe("original.d.ts");
+    expect(index.filePath(member.name, paths([[original, "original.d.ts"], [alias, "alias.d.ts"]]))).toBe("alias.d.ts");
   });
 });

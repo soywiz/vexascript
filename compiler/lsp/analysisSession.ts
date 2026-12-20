@@ -7,6 +7,7 @@ import { parseSource } from "compiler/pipeline/parse";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { AmbientModuleLocation } from "./ambientTypesLoader";
 import {
+  inlineTypeImports,
   normalizeImportedSymbolSources,
   type ImportedSymbolResolution
 } from "compiler/importedSymbols";
@@ -178,7 +179,7 @@ function externalResolutionKeyFromProgram(source: string, program: Program | nul
   if (!program) {
     return null;
   }
-  return program.body
+  const statements = program.body
     .filter((statement) =>
       statement instanceof ImportStatement ||
       (statement instanceof ExportStatement && statement.from !== undefined)
@@ -189,8 +190,17 @@ function externalResolutionKeyFromProgram(source: string, program: Program | nul
       return start !== undefined && end !== undefined
         ? source.slice(start, end)
         : "";
-    })
-    .join("\0");
+    });
+  // Inline type references have no top-level import statement or token range.
+  if (source.includes("import")) {
+    for (const reference of inlineTypeImports(program)) {
+      statements.push(JSON.stringify([
+        reference.from.value,
+        reference.specifiers.map(specifier => specifier.imported.name)
+      ]));
+    }
+  }
+  return statements.join("\0");
 }
 
 function externalResolutionKey(source: string, session: AnalysisSession): string | null {
@@ -329,9 +339,10 @@ export class AnalysisSessionCache {
   }
 
   private cachedExternalsForSource(document: TextDocument, source: string): ResolvedExternals | undefined {
-    const key = externalResolutionKeyFromSource(source, editorParserOptions(document.uri));
     const cached = this.resolvedExternals.get(document.uri);
-    if (key === null || cached?.key !== key) {
+    if (!cached) return undefined;
+    const key = externalResolutionKeyFromSource(source, editorParserOptions(document.uri));
+    if (key === null || cached.key !== key) {
       return undefined;
     }
     this.metrics.externalCacheHits += 1;
@@ -400,12 +411,13 @@ export class AnalysisSessionCache {
 
   private startAsyncResolution(
     document: TextDocument,
-    baseSession: AnalysisSession
+    baseSession: AnalysisSession,
+    snapshotResolver?: ExternalDeclarationsResolver
   ): Promise<AnalysisSession> {
+    const resolveExternalDeclarations = snapshotResolver ?? this.resolveExternalDeclarations;
     const docText = document.getText();
     const docVersion = document.version;
     const docUri = document.uri;
-    const resolveExternalDeclarations = this.resolveExternalDeclarations;
     if (!resolveExternalDeclarations) {
       this.cacheResolvedSession(document, docText, baseSession);
       return Promise.resolve(baseSession);
@@ -437,7 +449,10 @@ export class AnalysisSessionCache {
         this.metrics.resolvedSessionBuilds += 1;
         this.cacheResolvedSession(document, docText, session);
         return session;
-      } catch {
+      } catch (error) {
+        // A worker request must report failure so the client can retry.
+        // Background desktop resolution still falls back to local analysis.
+        if (snapshotResolver) throw error;
         return baseSession;
       } finally {
         const pending = this.pending.get(docUri);
@@ -491,7 +506,12 @@ export class AnalysisSessionCache {
     return cached?.session ?? baseSession;
   }
 
-  async getForDocumentAsync(document: TextDocument): Promise<AnalysisSession> {
+  // A snapshot resolver belongs to the calling request. Its owner must
+  // replace the cache when dependencies outside the document change.
+  async getForDocumentAsync(
+    document: TextDocument,
+    snapshotResolver?: ExternalDeclarationsResolver
+  ): Promise<AnalysisSession> {
     this.metrics.asynchronousRequests += 1;
     const cachedSession = this.cachedSessionForDocument(document);
     if (cachedSession) {
@@ -513,7 +533,7 @@ export class AnalysisSessionCache {
     this.metrics.sessionCacheMisses += 1;
 
     const docText = document.getText();
-    const cachedExternals = this.resolveExternalDeclarations
+    const cachedExternals = snapshotResolver || this.resolveExternalDeclarations
       ? this.cachedExternalsForSource(document, docText)
       : undefined;
     if (cachedExternals) {
@@ -524,7 +544,7 @@ export class AnalysisSessionCache {
     }
     const baseSession = this.createTrackedSession(document, docText, "base");
     this.metrics.baseSessionBuilds += 1;
-    return this.startAsyncResolution(document, baseSession);
+    return this.startAsyncResolution(document, baseSession, snapshotResolver);
   }
 
   delete(uri: string): void {

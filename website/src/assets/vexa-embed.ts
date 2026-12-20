@@ -3,10 +3,6 @@ import "monaco-editor/min/vs/editor/editor.main.css";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import * as monaco from "monaco-editor";
 import { normalizeWorkspacePath as normalizePath, workspacePathBasename as basename, workspacePathDirname as dirname } from "./monaco/workspacePaths";
-import {
-  ensureEcmaScriptRuntimeProgram,
-  ensureVexaScriptRuntimeProgram,
-} from "compiler/runtime/ecmascriptDeclarations";
 import { VEXA_SEMANTIC_TOKENS_LEGEND } from "compiler/lsp/semanticTokens";
 import { setVfs } from "compiler/vfs";
 import {
@@ -15,15 +11,8 @@ import {
   type PortableLanguageConfiguration,
   type PortableMonarchLanguage,
 } from "compiler/syntax";
-import {
-  bundledDomRuntimeUrl,
-  bundledRuntimeUrl,
-  bundledVexaRuntimeUrl,
-  editorWorkerUrl,
-  vexaLanguageWorkerUrl,
-} from "../generated/embed-asset-manifest";
-import { parseSource } from "compiler/pipeline/parse";
-import type { Statement } from "compiler/ast/ast";
+import * as assetUrls from "../generated/embed-asset-manifest";
+import { createEmbeddedRuntime, isRuntimeDeclarationPath } from "./monaco/embeddedRuntime";
 import { bundleModuleGraph } from "compiler/runtime/moduleGraph";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
 import { buildPreviewDocument } from "./previewDocument";
@@ -31,6 +20,7 @@ import { completionInsertText, markerToDiagnostic } from "./monaco/providerConve
 import { LanguageWorkerClient, type LanguageWorkerResult } from "./monaco/languageWorkerClient";
 import { shouldKeepValueSuggestions, shouldTriggerValueSuggestions } from "./monaco/suggestTrigger";
 import { WorkspaceVfs } from "./monaco/workspaceVfs";
+import type { VexaLanguageWorkerSnapshot } from "./monaco/workspaceSessions";
 import {
   createFileInWorkspace,
   createFileEntry,
@@ -131,13 +121,7 @@ function inlayHintsStorageKey(storageKey: string): string {
 let bootstrapped = false;
 let modelCounter = 0;
 let autoAwaitGlyphStyleInjected = false;
-let cachedDomAmbientDeclarations: Statement[] | null = null;
-let bundledRuntimeContent: string | null = null;
-let bundledVexaRuntimeContent: string | null = null;
-let bundledDomRuntimeContent: string | null = null;
-let bundledRuntimeLoadPromise: Promise<{ runtime: string; vexa: string; dom: string }> | null = null;
-let embeddedRuntimeReady = false;
-let embeddedRuntimeReadyPromise: Promise<void> | null = null;
+const runtime = createEmbeddedRuntime(assetUrls);
 const embedWorkspaceContextsByUri = new Map<string, EmbedWorkspaceContext>();
 const DEFAULT_WORKBENCH_STORAGE_KEY = "vexa.embed.workbench.v1";
 const DEFAULT_WORKBENCH_SESSION_STORAGE_KEY = "vexa.embed.workbench.session.v1";
@@ -170,8 +154,6 @@ const lspCompletionItemKinds: Record<number, monaco.languages.CompletionItemKind
   25: completionItemKind.TypeParameter,
 };
 
-const RUNTIME_LOADING_PLACEHOLDER = "// Loading runtime declarations...\n";
-
 const documentSymbolKind = monaco.languages.SymbolKind;
 const lspDocumentSymbolKinds: Record<number, monaco.languages.SymbolKind> = {
   5: documentSymbolKind.Class,
@@ -199,23 +181,13 @@ declare global {
 
 self.MonacoEnvironment = {
   getWorker(_id: string, _label: string): Worker {
-    return new Worker(editorWorkerUrl, { type: "module" });
+    return new Worker(assetUrls.editorWorkerUrl, { type: "module" });
   },
-};
-
-type VexaLanguageWorkerSnapshot = {
-  uri: string;
-  path: string;
-  version: number;
-  source: string;
-  entries: WorkspaceEntry[];
-  importMappings?: Record<string, string>;
-  globalSymbols?: { paths: string[]; emit?: "globalThis" | "assume" };
 };
 
 let vexaLanguageWorkerWarned = false;
 const vexaLanguageWorkerClient = new LanguageWorkerClient(
-  () => new Worker(vexaLanguageWorkerUrl, { type: "module" }),
+  () => new Worker(assetUrls.vexaLanguageWorkerUrl, { type: "module" }),
   () => {
     if (vexaLanguageWorkerWarned) {
       return;
@@ -280,82 +252,6 @@ async function requestVexaLanguageWorker<T>(
 ): Promise<LanguageWorkerResult<T>> {
   const snapshot = createLanguageWorkerSnapshot(model);
   return vexaLanguageWorkerClient.request<T>(feature, snapshot, params);
-}
-
-function isRuntimeDeclarationPath(path: string): boolean {
-  const normalized = normalizePath(path);
-  return normalized === "/runtime/dom.d.ts"
-    || normalized === "/runtime/es2025.d.ts"
-    || normalized === "/runtime/vexascript.d.vx";
-}
-
-async function loadTextAsset(url: string): Promise<string> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to load asset: ${url}`);
-  }
-  return response.text();
-}
-
-function ensureBundledRuntimeContents(): Promise<{ runtime: string; vexa: string; dom: string }> {
-  if (bundledRuntimeContent !== null && bundledVexaRuntimeContent !== null && bundledDomRuntimeContent !== null) {
-    return Promise.resolve({
-      runtime: bundledRuntimeContent,
-      vexa: bundledVexaRuntimeContent,
-      dom: bundledDomRuntimeContent,
-    });
-  }
-  if (!bundledRuntimeLoadPromise) {
-    bundledRuntimeLoadPromise = Promise.all([
-      loadTextAsset(bundledRuntimeUrl),
-      loadTextAsset(bundledVexaRuntimeUrl),
-      loadTextAsset(bundledDomRuntimeUrl),
-    ]).then(([runtime, vexa, dom]) => {
-      bundledRuntimeContent = runtime;
-      bundledVexaRuntimeContent = vexa;
-      bundledDomRuntimeContent = dom;
-      return { runtime, vexa, dom };
-    });
-  }
-  return bundledRuntimeLoadPromise;
-}
-
-function createBundledRuntimeEntries(): WorkspaceEntry[] {
-  return [
-    createFolderEntry("/runtime", true),
-    createFileEntry("/runtime/es2025.d.ts", bundledRuntimeContent ?? RUNTIME_LOADING_PLACEHOLDER, {
-      language: "vexa",
-      readOnly: true,
-      uri: pathToUri("/runtime/es2025.d.ts"),
-    }),
-    createFileEntry("/runtime/vexascript.d.vx", bundledVexaRuntimeContent ?? RUNTIME_LOADING_PLACEHOLDER, {
-      language: "vexa",
-      readOnly: true,
-      uri: pathToUri("/runtime/vexascript.d.vx"),
-    }),
-    createFileEntry("/runtime/dom.d.ts", bundledDomRuntimeContent ?? RUNTIME_LOADING_PLACEHOLDER, {
-      language: "vexa",
-      readOnly: true,
-      uri: pathToUri("/runtime/dom.d.ts"),
-    }),
-  ];
-}
-
-function ensureEmbeddedRuntimeReady(): Promise<void> {
-  if (embeddedRuntimeReady) {
-    return Promise.resolve();
-  }
-  if (!embeddedRuntimeReadyPromise) {
-    embeddedRuntimeReadyPromise = Promise.all([
-      ensureBundledRuntimeContents(),
-      ensureEcmaScriptRuntimeProgram(),
-      ensureVexaScriptRuntimeProgram(),
-      getDomAmbientDeclarations(),
-    ]).then(() => {
-      embeddedRuntimeReady = true;
-    });
-  }
-  return embeddedRuntimeReadyPromise;
 }
 
 function ensureAutoAwaitGlyphStyle(): void {
@@ -1001,7 +897,6 @@ function bootstrapMonaco(): void {
   if (bootstrapped) {
     return;
   }
-  void ensureBundledRuntimeContents();
   registerVexaScript();
   registerCompletionProvider();
   registerHoverProvider();
@@ -1106,30 +1001,8 @@ function createEntries(files: VexaScriptEmbedFile[]): WorkspaceEntry[] {
   return [
     ...createFoldersForFiles(normalizedFiles),
     ...fileEntries,
-    ...createBundledRuntimeEntries(),
+    ...runtime.entries(),
   ];
-}
-
-function normalizeDomSourceForParser(source: string): string {
-  return source.replace(/`[^`]*`/g, "string");
-}
-
-async function getDomAmbientDeclarations(): Promise<Statement[]> {
-  if (cachedDomAmbientDeclarations) {
-    return cachedDomAmbientDeclarations;
-  }
-  const { dom } = await ensureBundledRuntimeContents();
-  const parsed = parseSource(normalizeDomSourceForParser(dom), { language: "typescript" });
-  const errors = [
-    ...parsed.parserIssues.map((issue) => issue.message),
-    ...(parsed.tokenizeError ? [parsed.tokenizeError.message] : []),
-    ...(parsed.fatalError ? [parsed.fatalError] : []),
-  ];
-  if (!parsed.ast || errors.length > 0) {
-    throw new Error(`Embedded DOM declarations must parse without errors: ${errors.join("; ")}`);
-  }
-  cachedDomAmbientDeclarations = parsed.ast.body;
-  return cachedDomAmbientDeclarations;
 }
 
 function serializeEditableWorkbenchEntries(entries: WorkspaceEntry[]): StoredWorkbenchWorkspaceSnapshot {
@@ -1615,11 +1488,7 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
 
   const createInitialWorkbenchEntries = (): WorkspaceEntry[] => createEntries(options.files);
   const initialEditableEntries = createInitialWorkbenchEntries().filter(
-    (entry) =>
-      entry.path !== "/runtime"
-      && entry.path !== "/runtime/es2025.d.ts"
-      && entry.path !== "/runtime/vexascript.d.vx"
-      && entry.path !== "/runtime/dom.d.ts"
+    entry => entry.path !== "/runtime" && !isRuntimeDeclarationPath(entry.path)
   );
   const initialWorkbenchSnapshot = JSON.stringify(
     serializeEditableWorkbenchEntries(initialEditableEntries)
@@ -1628,7 +1497,7 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
     ...((allowWorkspaceWrites
       ? deserializeWorkbenchEntries(storage?.getItem(entriesStorageKey) ?? null)
       : null) ?? initialEditableEntries),
-    ...createBundledRuntimeEntries(),
+    ...runtime.entries(),
   ];
 
   const editableFiles = (): WorkspaceFile[] =>
@@ -1881,37 +1750,29 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
     entries = updateFileContent(entries, uri, content);
   };
 
-  const refreshBundledRuntimeEntries = async (): Promise<void> => {
-    const { runtime, vexa, dom } = await ensureBundledRuntimeContents();
-    for (const [path, content] of [
-      ["/runtime/es2025.d.ts", runtime],
-      ["/runtime/vexascript.d.vx", vexa],
-      ["/runtime/dom.d.ts", dom],
-    ] as const) {
-      const uri = pathToUri(path);
+  const refreshBundledRuntimeEntries = (files: WorkspaceFile[]): void => {
+    let changed = false;
+    for (const { path, uri, content } of files) {
       const existingEntry = entries.find((entry): entry is WorkspaceFile => entry.kind === "file" && entry.path === path);
       if (!existingEntry || existingEntry.content === content) {
         continue;
       }
       entries = updateFileContent(entries, uri, content);
+      changed = true;
       const model = models.get(uri);
       if (model && model.getValue() !== content) {
         model.setValue(content);
       }
     }
-    renderTree();
-  };
-
-  const postPreviewConsoleCommand = (command: "clear"): void => {
-    previewFrame.contentWindow?.postMessage({
-      type: "vexa-preview-console-command",
-      channelId: previewChannelId,
-      command,
-    }, "*");
+    if (changed) renderTree();
   };
 
   const clearOutput = (): void => {
-    postPreviewConsoleCommand("clear");
+    previewFrame.contentWindow?.postMessage({
+      type: "vexa-preview-console-command",
+      channelId: previewChannelId,
+      command: "clear",
+    }, "*");
   };
 
   const hideTreeContextMenu = (): void => {
@@ -1932,19 +1793,20 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
   };
 
   const runCurrentWorkspace = async (): Promise<void> => {
-    clearOutput();
+    // Replacing srcdoc resets the console. A queued clear message can
+    // otherwise arrive after the new program has started logging.
     const activeEntry = entries.find((entry): entry is WorkspaceFile => entry.kind === "file" && entry.uri === activeUri);
     if (!activeEntry) {
       previewFrame.srcdoc = buildPreviewDocument("", previewChannelId);
-      postPreviewConsoleCommand("clear");
       return;
     }
     runButton.disabled = true;
     try {
-      await ensureEmbeddedRuntimeReady();
+      const { files, ambientDeclarations } = await runtime.ready();
+      refreshBundledRuntimeEntries(files);
       const result = await bundleModuleGraph(activeEntry.path, "optimized", {
         vfs: workspaceVfs,
-        ambientDeclarations: await getDomAmbientDeclarations(),
+        ambientDeclarations,
         importMappings,
         ...(globalSymbols ? { globalSymbols } : {}),
       });
@@ -2252,7 +2114,7 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
     const nextEntriesWithoutRuntime = deserializeWorkbenchEntries(initialWorkbenchSnapshot) ?? initialEditableEntries;
     entries = [
       ...nextEntriesWithoutRuntime,
-      ...createBundledRuntimeEntries(),
+      ...runtime.entries(),
     ];
     collapsedFolders.clear();
     contextMenuEntry = null;
@@ -2511,15 +2373,8 @@ function createWorkbenchEditor(container: HTMLElement | string, options: Workben
     ...(initialHistoryPosition ? { position: initialHistoryPosition } : {}),
   });
   writeBrowserHistorySnapshot(browserHistorySnapshot, "replace");
-  void ensureEmbeddedRuntimeReady()
-    .then(async () => {
-      await refreshBundledRuntimeEntries();
-      openFile(initialEntry.path, options.selection ?? restoredPosition, false);
-      await runCurrentWorkspace();
-    })
-    .catch((error) => {
-      appendOutput("error", error instanceof Error ? error.stack || error.message : String(error));
-    });
+  openFile(initialEntry.path, options.selection ?? restoredPosition, false);
+  void runCurrentWorkspace();
 
   return {
     editor,

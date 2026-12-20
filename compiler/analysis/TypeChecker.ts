@@ -87,7 +87,7 @@ import {
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
-import { declarationIndexForStatements, ExternalDeclarationIndex } from "./declarationIndex";
+import { declarationIndexForStatements, ExternalDeclarationIndex, type ExternalDeclarationPath } from "./declarationIndex";
 import { childNodes, walkAst } from "compiler/ast/traversal";
 import { boxedInterfaceNameForBuiltin, expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
 import { primitiveMatcherKind } from "./matcherPatterns";
@@ -250,7 +250,7 @@ export class TypeChecker {
   private readonly importedBindingNames = new Map<string, string>();
   private readonly externalNamedTypeNames: Set<string> = new Set();
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
-  private readonly externalDeclarationPaths = new Map<Statement, string>();
+  private readonly externalDeclarationPaths = new Map<Statement, ExternalDeclarationPath>();
   private readonly activeTypeAliasResolutionNodes: Node[] = [];
   private readonly externalDeclarationStatements: ReadonlySet<Statement>;
   private readonly enumStatementsByName: Map<string, EnumStatement> = new Map();
@@ -322,7 +322,10 @@ export class TypeChecker {
     for (const statement of this.externalDeclarationStatements) this.externalDeclarationIndex.add(statement);
     for (const [statement, location] of externalDeclarationLocations) {
       this.externalDeclarationIndex.add(statement);
-      this.externalDeclarationPaths.set(statement, location.filePath);
+      this.externalDeclarationPaths.set(statement, {
+        filePath: location.filePath,
+        order: this.externalDeclarationPaths.size
+      });
       const namespaceName = statement instanceof NamespaceStatement ? statement.names?.[0]?.name : undefined;
       if (namespaceName && statement instanceof NamespaceStatement) {
         let namespaces = this.externalModuleNamespaces.get(location.filePath);
