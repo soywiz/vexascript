@@ -987,6 +987,10 @@ The receiver's base type name drives runtime mangling (the type arguments are er
 A type parameter declared by a method shadows a parameter with the same name
 on the enclosing class or interface. For example, a method
 `choose<T>(value: T): T` on a `Box<string>` can accept `choose<number>(7)`.
+When checking a callback parameter whose type argument has yet to be inferred,
+the checker can use the declared default or constraint. For example, in
+`visit<T = number>(handler: (item: T) => void)`, `visit(item => {})` gives
+`item` the type `number`. An explicit type argument takes precedence.
 A callback's type arguments can also come from later arguments. With
 `strings.reduce((total, s) => total + s.length, 0)`, the accumulator and the
 result are numbers.

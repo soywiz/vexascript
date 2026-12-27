@@ -14,7 +14,7 @@ import {
 } from "compiler/analysis/typeNames";
 import { typeToString } from "compiler/analysis/types";
 
-import { getNodeModuleTypings } from "./nodeModulesTypings";
+import { getNodeModuleTypings, resolveImportedNamespaceInterface } from "./nodeModulesTypings";
 import { uriToFilePath } from "./importFixes";
 import { readDocumentationForSymbol } from "./documentation";
 import {
@@ -873,6 +873,27 @@ async function selectBestInterfaceConstructorSignature(
   };
 }
 
+async function resolveParentInterface(
+  statement: InterfaceStatement,
+  typeName: string,
+  context: ResolutionContext
+): Promise<ResolvedInterfaceStatement | null> {
+  const name = baseTypeName(typeName);
+  const path = context.options.externalDeclarationLocations?.get(statement)?.filePath;
+  if (name.includes(".") && path) {
+    // Namespace aliases are local to the file that declares the extends clause.
+    const key = `${path}\0${name}`;
+    const cached = context.cache.interfaceStatementByName.get(key);
+    if (cached !== undefined) return cached;
+    const imported = await resolveImportedNamespaceInterface(path, name, { vfs: context.options.vfs });
+    if (imported) {
+      context.cache.interfaceStatementByName.set(key, imported);
+      return imported;
+    }
+  }
+  return resolveInterfaceStatementAcrossFiles(context.ast, name, context.options, context.cache);
+}
+
 async function resolveInterfaceMemberRecursive(
   interfaceStatement: InterfaceStatement,
   memberName: string,
@@ -906,12 +927,7 @@ async function resolveInterfaceMemberRecursive(
 
   for (const parentType of interfaceStatement.extendsTypes ?? []) {
     const specializedParentType = substituteTypeNameText(parentType.name, substitutions);
-    const parentResolution = await resolveInterfaceStatementAcrossFiles(
-      context.ast,
-      baseTypeName(specializedParentType),
-      context.options,
-      context.cache
-    );
+    const parentResolution = await resolveParentInterface(interfaceStatement, specializedParentType, context);
     if (!parentResolution) {
       continue;
     }
@@ -1317,12 +1333,7 @@ async function collectInterfaceMemberNamesRecursive(
   );
   for (const parentType of interfaceStatement.extendsTypes ?? []) {
     const specializedParentType = substituteTypeNameText(parentType.name, substitutions);
-    const parentResolution = await resolveInterfaceStatementAcrossFiles(
-      context.ast,
-      baseTypeName(specializedParentType),
-      context.options,
-      context.cache
-    );
+    const parentResolution = await resolveParentInterface(interfaceStatement, specializedParentType, context);
     if (!parentResolution) {
       continue;
     }
@@ -1508,12 +1519,7 @@ async function resolveInterfaceMemberDeclarationRecursive(
   const substitutions = typeParameterSubstitutions(interfaceStatement.typeParameters ?? [], objectTypeName);
   for (const parentType of interfaceStatement.extendsTypes ?? []) {
     const specializedParentType = substituteTypeNameText(parentType.name, substitutions);
-    const parentResolution = await resolveInterfaceStatementAcrossFiles(
-      context.ast,
-      baseTypeName(specializedParentType),
-      context.options,
-      context.cache
-    );
+    const parentResolution = await resolveParentInterface(interfaceStatement, specializedParentType, context);
     if (!parentResolution) {
       continue;
     }
@@ -1568,12 +1574,7 @@ export async function resolveInheritedInterfaceMemberDeclarations(
 
   for (const parentType of interfaceStatement.extendsTypes ?? []) {
     const parentTypeName = substituteTypeNameText(parentType.name, substitutions);
-    const parentResolution = await resolveInterfaceStatementAcrossFiles(
-      context.ast,
-      baseTypeName(parentTypeName),
-      context.options,
-      resolutionContext.cache
-    );
+    const parentResolution = await resolveParentInterface(interfaceStatement, parentTypeName, resolutionContext);
     if (!parentResolution) {
       continue;
     }

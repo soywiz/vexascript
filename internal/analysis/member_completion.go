@@ -164,14 +164,20 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 	if binding.methodOwner != nil && origin != nil {
 		origin = classInstanceScope(receiver, binding.methodOwner, origin)
 	}
+	method, _ := binding.Declaration.(*syntax.Method)
 	specialize := func(value string) string {
-		if origin != nil {
-			value = origin.substituteArguments(value, make(map[aliasReference]bool))
+		if origin == nil {
+			return value
 		}
-		return value
+		if method != nil && len(method.TypeParameters) > 0 {
+			return methodCompletionType(origin, method.TypeParameters, value, func(argument typeMember) string {
+				return argument.resolvedName(make(map[aliasReference]bool))
+			})
+		}
+		return origin.substituteArguments(value, make(map[aliasReference]bool))
 	}
 	value := binding.Type
-	if method, ok := binding.Declaration.(*syntax.Method); ok {
+	if method != nil {
 		if inferred := r.methodResults[method]; inferred != "" {
 			value = inferred
 		}
@@ -340,13 +346,46 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if !known {
 		return nil, false
 	}
+	isInterface := value.isInterface()
+	names := make(map[typeMember]string)
+	// Interface shapes list parents first. Prefer the receiver's own
+	// declarations, retaining the first overload in each scope.
+	fields := shape.fields
+	if isInterface {
+		byName := make(map[string]int, len(fields))
+		fields = make([]typeField, 0, len(fields))
+		for _, field := range shape.fields {
+			name := propertyKey(field.name)
+			if index, exists := byName[name]; exists {
+				if field.member.method == nil || fields[index].member.scope != field.member.scope {
+					fields[index] = field
+				}
+			} else {
+				byName[name] = len(fields)
+				fields = append(fields, field)
+			}
+		}
+	}
 	var members []RuntimeMember
-	for _, field := range shape.fields {
-		if method, ok := field.member.method.(*syntax.InterfaceMethod); ok {
-			members = append(members, interfaceMethodCompletion(method, false))
+	for _, field := range fields {
+		typ := field.member
+		if method, ok := typ.method.(*syntax.InterfaceMethod); ok {
+			specialize := func(annotation string) string {
+				return methodCompletionType(typ.scope, method.TypeParameters, annotation, func(argument typeMember) string {
+					return argument.renderBoundName(names, 0)
+				})
+			}
+			members = append(members, interfaceMethodCompletion(method, false, specialize))
 			continue
 		}
-		typ := field.readType()
+		name := propertyKey(field.name)
+		if isInterface {
+			// A function-valued property is still a field. Show its declared
+			// type, without adding the optional read suffix or a call snippet.
+			members = append(members, RuntimeMember{Name: name, Type: typ.renderBoundName(names, 0), Computed: !typeIdentifier(name)})
+			continue
+		}
+		typ = field.readType()
 		// Resolve indexed property types in their mapped key's scope before
 		// rendering an inline object. Text substitution alone loses that scope.
 		seen := make(map[aliasReference]bool)
@@ -357,9 +396,25 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 		}
 		valueType := optionalTypeLabel(typ.resolvedName(seen))
 		_, _, callable := functionTypeParts(valueType)
-		members = append(members, RuntimeMember{Name: propertyKey(field.name), Type: valueType, Method: callable, Computed: !typeIdentifier(propertyKey(field.name))})
+		members = append(members, RuntimeMember{Name: name, Type: valueType, Method: callable, Computed: !typeIdentifier(name)})
 	}
-	return members, value.isInterface()
+	return members, isInterface
+}
+
+// Keep method-local parameters independent of same-named receiver arguments.
+func methodCompletionType(origin *scope, parameters []*syntax.TypeParameter, annotation string, render func(typeMember) string) string {
+	return rewriteTypeNames(annotation, func(name string) (string, bool) {
+		for _, parameter := range parameters {
+			if parameter.Name.Name == name {
+				return "", false
+			}
+		}
+		argument, ok := origin.typeParameter(name)
+		if !ok {
+			return "", false
+		}
+		return render(argument), true
+	})
 }
 
 func (value typeMember) isInterface() bool {

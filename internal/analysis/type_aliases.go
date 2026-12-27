@@ -207,25 +207,34 @@ func (alias typeAlias) reference(instance *scope) aliasReference {
 }
 
 func (member typeMember) boundName(names map[typeMember]string) string {
+	// An invalid recursive alias can grow its type argument on each visit.
+	// Bound the key length as well as the number of active specializations.
+	const maxAliasKeyLength = 4096
+	return member.renderBoundName(names, maxAliasKeyLength)
+}
+
+// Substitute type parameters while preserving aliases. Editor labels use the
+// complete name, while keys for recursive alias detection have a size bound.
+func (member typeMember) renderBoundName(names map[typeMember]string, limit int) string {
 	if name, found := names[member]; found {
 		return name
 	}
+	names[member] = member.name
 	var name string
 	if member.shape != nil {
-		name = member.shape.render(func(field typeMember) string { return field.boundName(names) })
+		name = member.shape.render(func(field typeMember) string { return field.renderBoundName(names, limit) })
 	} else {
 		name = rewriteTypeNames(member.name, func(name string) (string, bool) {
 			argument, found := member.scope.typeParameter(name)
 			if !found {
 				return "", false
 			}
-			return argument.boundName(names), true
+			return argument.renderBoundName(names, limit), true
 		})
 	}
-	// An invalid recursive alias can grow its type argument on each visit.
-	// Bound the key length as well as the number of active specializations.
-	const maxAliasKeyLength = 4096
-	name = name[:min(len(name), maxAliasKeyLength)]
+	if limit > 0 && len(name) > limit {
+		name = name[:limit]
+	}
 	names[member] = name
 	return name
 }

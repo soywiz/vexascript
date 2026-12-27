@@ -1,5 +1,5 @@
 import { ClassFieldMember, InterfacePropertyMember, ReturnStatement } from "compiler/ast/ast";
-import type { ClassPrimaryConstructorParameter, ClassStatement, FunctionParameter, InterfaceStatement } from "compiler/ast/ast";
+import type { ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, FunctionParameter, InterfaceMethodMember, InterfaceStatement } from "compiler/ast/ast";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 
 import type { Analysis } from "compiler/analysis/Analysis";
@@ -23,6 +23,42 @@ function documentationFields(documentation: { text: string; deprecated: boolean 
   return {
     documentation: documentation.text,
     ...(documentation.deprecated ? { deprecated: true as const } : {})
+  };
+}
+
+function resolvedMethod(
+  className: string,
+  member: ClassMethodMember | InterfaceMethodMember,
+  substitutions: Map<string, string>
+): { member: ResolvedClassMember; signature: ResolvedFunctionSignature } {
+  // A method's own type parameters shadow those of its receiver.
+  if (member.typeParameters?.length) {
+    substitutions = new Map(substitutions);
+    for (const parameter of member.typeParameters) substitutions.delete(parameter.name.name);
+  }
+  const parameters: ResolvedParameter[] = member.parameters.map((parameter) => ({
+    name: bindingNameText(parameter.name),
+    typeName: substituteTypeNameText(parameter.typeAnnotation?.name ?? "unknown", substitutions),
+    optional: parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
+    rest: parameter.rest === true
+  }));
+  const docs = documentationFields(readDocumentationInfoFromNamedNode(member));
+  const signature = {
+    name: member.name.name,
+    parameters,
+    returnTypeName: substituteTypeNameText(member.returnType?.name ?? "void", substitutions),
+    ...docs
+  };
+  return {
+    member: {
+      className,
+      memberName: signature.name,
+      kind: "method",
+      typeName: formatFunctionTypeLabel(parameters, signature.returnTypeName),
+      signature,
+      ...docs
+    },
+    signature
   };
 }
 
@@ -119,28 +155,7 @@ export function resolveClassOwnMember(
       return result;
     }
 
-    const parameters: ResolvedParameter[] = member.parameters.map((parameter) => ({
-      name: bindingNameText(parameter.name),
-      typeName: substituteTypeNameText(parameter.typeAnnotation?.name ?? "unknown", substitutions),
-      optional: parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-      rest: parameter.rest === true
-    }));
-    const returnTypeName = substituteTypeNameText(member.returnType?.name ?? "void", substitutions);
-    const documentation = readDocumentationInfoFromNamedNode(member);
-    const signature: ResolvedFunctionSignature = {
-      name: member.name.name,
-      parameters,
-      returnTypeName,
-      ...documentationFields(documentation)
-    };
-    return {
-      className: classStatement.name.name,
-      memberName,
-      kind: "method",
-      typeName: formatFunctionTypeLabel(parameters, returnTypeName),
-      signature,
-      ...documentationFields(documentation)
-    };
+    return resolvedMethod(classStatement.name.name, member, substitutions).member;
   }
 
   return null;
@@ -202,29 +217,7 @@ export function resolveInterfaceOwnSignatures(
       return results;
     }
 
-    const parameters: ResolvedParameter[] = member.parameters.map((parameter) => ({
-      name: bindingNameText(parameter.name),
-      typeName: substituteTypeNameText(parameter.typeAnnotation?.name ?? "unknown", substitutions),
-      optional: parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-      rest: parameter.rest === true
-    }));
-    const returnTypeName = substituteTypeNameText(member.returnType?.name ?? "void", substitutions);
-    const documentation = readDocumentationInfoFromNamedNode(member);
-    const signature: ResolvedFunctionSignature = {
-      name: member.name.name,
-      parameters,
-      returnTypeName,
-      ...documentationFields(documentation)
-    };
-    const resolved: ResolvedClassMember = {
-      className: interfaceStatement.name.name,
-      memberName,
-      kind: "method",
-      typeName: formatFunctionTypeLabel(parameters, returnTypeName),
-      signature,
-      ...documentationFields(documentation)
-    };
-    results.push({ member: resolved, signature });
+    results.push(resolvedMethod(interfaceStatement.name.name, member, substitutions));
   }
 
   return results;

@@ -111,6 +111,7 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		return nil, false
 	}
 	prefix := strings.ToLower(d.Source[start:offset])
+	source := d.Source
 	propertyStart := Position{position.Line, position.Character - len(prefix)}
 	if start == offset && (d.Program == nil || d.Analysis == nil || offset == len(d.Source) || !identifierPart(d.Source[offset])) {
 		// Only a missing member needs recovery. At the start of an existing
@@ -193,6 +194,18 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	members, isInterface := d.Analysis.RecordCompletionMembers(receiver)
 	for _, member := range members {
 		item := runtimeCompletionItem(member)
+		if member.Computed && delimiterWidth == 1 && !strings.HasPrefix(item.Label, "[") {
+			key, _ := json.Marshal(item.Label)
+			end := position
+			for i := offset; i < len(source) && identifierPart(source[i]); i++ {
+				end.Character++
+			}
+			item.TextEdit = &Edit{Range: Range{propertyStart, end}, NewText: "[" + string(key) + "]"}
+			if start < 2 || source[start-2] != '?' {
+				dot := Position{propertyStart.Line, propertyStart.Character - 1}
+				item.AdditionalTextEdits = []Edit{{Range: Range{dot, propertyStart}, NewText: ""}}
+			}
+		}
 		if !isInterface {
 			item.Detail = strings.Replace(item.Detail, "Interface", "Type alias", 1)
 		}

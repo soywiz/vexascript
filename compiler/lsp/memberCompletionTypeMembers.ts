@@ -9,6 +9,7 @@ import { baseTypeName } from "compiler/analysis/typeNames";
 import { fileURLToPath } from "compiler/utils/path";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 import {
+  type MemberAccessEdit,
   buildEnumMemberCompletionItems,
   buildInterfaceMemberCompletionItems
 } from "./memberCompletionItemBuilders";
@@ -78,7 +79,8 @@ export async function buildNonClassMemberCompletionItems(
   prefix: string,
   options: CompletionRequestOptions,
   resolverOptions: ClassResolverOptions,
-  resolverCache: ClassResolverCache
+  resolverCache: ClassResolverCache,
+  memberAccessEdit?: MemberAccessEdit
 ): Promise<CompletionItem[]> {
   const enumStatement = (await resolveTopLevelDeclarationAcrossFiles({
     ast,
@@ -104,14 +106,14 @@ export async function buildNonClassMemberCompletionItems(
     resolverCache
   );
   if (hasInterfaceStatement) {
-    return buildInterfaceMemberCompletionItems(prefix, interfaceMembers);
+    return buildInterfaceMemberCompletionItems(prefix, interfaceMembers, memberAccessEdit, options.text);
   }
 
   const ambientInterfaceMembers = options.ambientDeclarations
     ? collectAmbientInterfaceCompletionMembers(options.ambientDeclarations, baseTypeName(resolvedClassName))
     : [];
   if (ambientInterfaceMembers.length > 0) {
-    return buildInterfaceMemberCompletionItems(prefix, ambientInterfaceMembers);
+    return buildInterfaceMemberCompletionItems(prefix, ambientInterfaceMembers, memberAccessEdit, options.text);
   }
 
   const typeAliasStatement = (await resolveTopLevelDeclarationAcrossFiles({
@@ -130,12 +132,12 @@ export async function buildNonClassMemberCompletionItems(
     ? parseTypeAliasObjectMembers(typeAliasStatement, resolvedClassName)
     : [];
   if (typeAliasMembers.length > 0) {
-    return buildInterfaceMemberCompletionItems(prefix, typeAliasMembers);
+    return buildInterfaceMemberCompletionItems(prefix, typeAliasMembers, memberAccessEdit, options.text);
   }
 
   const objectTypeMembers = parseObjectTypeTextMembers(resolvedClassName);
   if (objectTypeMembers.length > 0) {
-    return buildInterfaceMemberCompletionItems(prefix, objectTypeMembers);
+    return buildInterfaceMemberCompletionItems(prefix, objectTypeMembers, memberAccessEdit, options.text);
   }
 
   return [];

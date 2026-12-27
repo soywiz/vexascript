@@ -132,6 +132,11 @@ As in TypeScript, generic methods can shadow type parameters of a class or
 interface. In `reduce` and `reduceRight` the initial value can supply an
 accumulator type different from the array element type.
 
+Both languages can use a generic default or constraint to type a callback
+parameter before the call supplies a more specific type. For example,
+`visit<T = number>(handler: (value: T) => void)` gives `value` type `number`
+when no other argument determines `T`.
+
 Type arguments keep their meaning at the call site in both languages.
 Given `get<A, B>(a: A, b: B): A` and a class `B`, the expression
 `get<B, number>(new B(), 1)` has type `B`.

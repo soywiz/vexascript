@@ -1,0 +1,3 @@
+import { schema } from "forms"
+const form = schema()
+form?.da^^^

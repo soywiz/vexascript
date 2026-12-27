@@ -191,12 +191,21 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 	return typeReference(assertedNonNullType(textualType))
 }
 
-func interfaceMethodCompletion(declaration *syntax.InterfaceMethod, class bool) RuntimeMember {
+func interfaceMethodCompletion(declaration *syntax.InterfaceMethod, class bool, specialize func(string) string) RuntimeMember {
 	signature := invocationSignature(declaration.Name.Name, declaredSignatureOf(declaration), nil, nil)
-	if class {
+	if class || specialize != nil {
 		for index, label := range signature.Parameters {
 			parameter, annotation, _ := strings.Cut(label, ": ")
-			signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
+			if class {
+				parameter = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?")
+			}
+			if specialize != nil {
+				annotation = specialize(annotation)
+			}
+			signature.Parameters[index] = parameter + ": " + annotation
+		}
+		if specialize != nil {
+			signature.ReturnType = specialize(signature.ReturnType)
 		}
 	}
 	return RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
@@ -214,7 +223,7 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 			if declaration.ReturnType == nil {
 				return true
 			}
-			member = interfaceMethodCompletion(declaration, class)
+			member = interfaceMethodCompletion(declaration, class, nil)
 		default:
 			return true
 		}

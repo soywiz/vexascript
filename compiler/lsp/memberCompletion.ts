@@ -99,7 +99,8 @@ export async function buildMemberCompletionItemsForType(
         prefix,
         options,
         resolverOptions,
-        resolverCache
+        resolverCache,
+        { line, dotCharacter, prefixEndCharacter }
       );
   if (!classStatement && accessKind === "instance" && analysis.completionMembers) {
     const receiver = receiverFromContainingMemberAccess(analysis, line, prefixEndCharacter);

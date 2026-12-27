@@ -240,6 +240,32 @@ export async function collectDeclarationNamespaceInterfaces(
   return interfaces;
 }
 
+/** Resolve an interface relative to its declaring module, including re-exported types. */
+export async function resolveImportedNamespaceInterface(
+  filePath: string,
+  qualifiedName: string,
+  options: ModuleResolutionOptions
+): Promise<{ interfaceStatement: InterfaceStatement; filePath: string } | null> {
+  const [namespace, name, nested] = qualifiedName.split(".");
+  if (!namespace || !name || nested) return null;
+  const owner = await getTypingsFileIndex(filePath, options);
+  if (!owner) return null;
+  for (const statement of owner.ast.body) {
+    if (!(statement instanceof ImportStatement) || statement.namespaceImport?.name !== namespace) continue;
+    const target = owner.targetPathBySpecifier.get(statement.from.value);
+    if (!target) return null;
+    const entries = await collectSelectiveTypingsDeclarations(target, new Set([name]), options, new Set());
+    for (const entry of entries) {
+      if (!canBeReexportedFrom(entry, target) || !nodeModuleExportedNames(entry).includes(name)) continue;
+      const declaration = reexportedDeclaration(entry);
+      if (declaration instanceof InterfaceStatement && entry.statement instanceof ExportStatement) {
+        return { interfaceStatement: declaration, filePath: entry.typingsPath };
+      }
+    }
+  }
+  return null;
+}
+
 function extractImportedTypingsSpecifiers(ast: Program): string[] {
   const specifiers = new Set<string>();
 

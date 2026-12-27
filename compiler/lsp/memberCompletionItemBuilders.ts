@@ -1,3 +1,4 @@
+import { normalizePropertyName } from "compiler/analysis/propertyNames";
 import { ClassFieldMember, Identifier } from "compiler/ast/ast";
 import type { ClassMember, ClassStatement, EnumStatement, Program } from "compiler/ast/ast";
 import { classPropertyParameters, resolveClassMember, resolveClassMemberNames } from "./classResolver";
@@ -23,18 +24,32 @@ export function memberSortGroup(memberName: string, classStatement: ClassStateme
   return "2";
 }
 
+export interface MemberAccessEdit {
+  line: number;
+  dotCharacter: number;
+  prefixEndCharacter: number;
+}
+
+function replaceMemberAccess(
+  { line, dotCharacter, prefixEndCharacter }: MemberAccessEdit,
+  newText: string,
+  keepDot = false
+): Pick<CompletionItem, "textEdit" | "additionalTextEdits"> {
+  const start = { line, character: dotCharacter + 1 };
+  return {
+    textEdit: { range: { start, end: { line, character: prefixEndCharacter } }, newText },
+    ...(keepDot ? {} : {
+      additionalTextEdits: [{ range: { start: { line, character: dotCharacter }, end: start }, newText: "" }]
+    })
+  };
+}
+
 export async function buildClassMemberCompletionItems(
   classStatement: ClassStatement,
   objectTypeName: string | undefined,
   prefix: string,
   analysis: Analysis,
-  memberAccessEdit:
-    | {
-        line: number;
-        dotCharacter: number;
-        prefixEndCharacter: number;
-      }
-    | undefined,
+  memberAccessEdit: MemberAccessEdit | undefined,
   resolverContext: {
     ast: Program;
     options: ClassResolverOptions;
@@ -87,32 +102,20 @@ export async function buildClassMemberCompletionItems(
     }
 
     const operatorSymbol = operatorSymbolFromMemberName(memberName);
+    const signature = resolved.signature;
+    const parameters = signature?.parameters.map((parameter) => {
+      const type = parameter.typeName === "{  }" ? "{}" : parameter.typeName;
+      return `${parameter.name}: ${type}`;
+    });
     pushItem({
       label: memberName,
       kind: CompletionItemKind.Method,
       ...(operatorSymbol ? { filterText: memberName } : {}),
-      detail: resolved.signature
-        ? `Class method: (${resolved.signature.parameters.map((parameter) => `${parameter.name}: ${parameter.typeName}`).join(", ")}) => ${resolved.signature.returnTypeName}`
+      detail: signature && parameters
+        ? `Class method: (${parameters.join(", ")}) => ${signature.returnTypeName}`
         : "Class method",
       ...(operatorSymbol && memberAccessEdit
-        ? {
-            textEdit: {
-              range: {
-                start: { line: memberAccessEdit.line, character: memberAccessEdit.dotCharacter + 1 },
-                end: { line: memberAccessEdit.line, character: memberAccessEdit.prefixEndCharacter }
-              },
-              newText: ` ${operatorSymbol} `
-            },
-            additionalTextEdits: [
-              {
-                range: {
-                  start: { line: memberAccessEdit.line, character: memberAccessEdit.dotCharacter },
-                  end: { line: memberAccessEdit.line, character: memberAccessEdit.dotCharacter + 1 }
-                },
-                newText: ""
-              }
-            ]
-          }
+        ? replaceMemberAccess(memberAccessEdit, ` ${operatorSymbol} `)
         : {}),
       sortText: `${memberSortGroup(memberName, classStatement, membersByName)}-${memberName}`
     });
@@ -123,25 +126,37 @@ export async function buildClassMemberCompletionItems(
 
 export function buildInterfaceMemberCompletionItems(
   prefix: string,
-  resolvedMembers: Array<InterfaceCompletionMember | TypeAliasCompletionMember>
+  resolvedMembers: Array<InterfaceCompletionMember | TypeAliasCompletionMember>,
+  memberAccessEdit?: MemberAccessEdit,
+  text?: string
 ): CompletionItem[] {
   const items: CompletionItem[] = [];
   const seen = new Set<string>();
   const normalizedPrefix = prefix.trim();
   for (const member of resolvedMembers) {
-    if (!matchesCompletionPrefix(member.name, normalizedPrefix)) {
+    const quoted = member.name.startsWith('"') || member.name.startsWith("'");
+    const label = quoted ? normalizePropertyName(member.name) : member.name;
+    if (!matchesCompletionPrefix(label, normalizedPrefix) || seen.has(label)) {
       continue;
     }
-    if (seen.has(member.name)) {
-      continue;
-    }
-    seen.add(member.name);
-    items.push({
-      label: member.name,
+    seen.add(label);
+    const item: CompletionItem = {
+      label,
       kind: member.kind,
       detail: member.detail,
-      sortText: `2-${member.name}`
-    });
+      sortText: `2-${label}`
+    };
+    if (quoted && memberAccessEdit && !/^[a-zA-Z_$][\w$]*$/.test(label)) {
+      const { line, dotCharacter, prefixEndCharacter } = memberAccessEdit;
+      const sourceLine = text?.split("\n")[line] ?? "";
+      const suffix = /^[\w$]*/.exec(sourceLine.slice(prefixEndCharacter))?.[0] ?? "";
+      Object.assign(item, replaceMemberAccess(
+        { line, dotCharacter, prefixEndCharacter: prefixEndCharacter + suffix.length },
+        `[${JSON.stringify(label)}]`,
+        sourceLine[dotCharacter - 1] === "?"
+      ));
+    }
+    items.push(item);
   }
   return items;
 }

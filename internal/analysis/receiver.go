@@ -95,6 +95,28 @@ func receiverParameters(parameter *syntax.Parameter) (receiver, visible bool) {
 	return receiver, !strings.HasPrefix(inner, ")")
 }
 
+// Only callbacks need the fallback for an uninferred type parameter. Applying
+// constraints to object arguments can expand a recursive mapped type before
+// that very object has supplied the information needed to specialize it.
+func callbackArgumentScope(contextual *scope, parameters []*syntax.TypeParameter, inferred map[string]typeMember) *scope {
+	for _, parameter := range parameters {
+		name := parameter.Name.Name
+		if inferred[name].scope != nil {
+			continue
+		}
+		fallback := typeName(parameter.DefaultType, typeName(parameter.Constraint, ""))
+		if fallback == "" {
+			continue
+		}
+		// A default can refer to an earlier fallback. Keep each binding
+		// outside its own declaration so recursive constraints terminate.
+		previous := contextual
+		contextual = previous.child()
+		contextual.arguments = map[string]typeMember{name: {name: fallback, scope: previous}}
+	}
+	return contextual
+}
+
 func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	r.Calls = append(r.Calls, node)
 	if node.DynamicImport() {
@@ -243,7 +265,14 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		if lambda, ok := argument.(*syntax.Arrow); ok && index == 0 && callback {
 			r.receiverLambda(lambda, receiver, label, visible, s, callableContext{unknownParameters: unresolved})
 		} else if parameter := callParameter(signature.parameters, argument, index); parameter != nil && parameter.TypeAnnotation != nil {
-			r.expressionInContext(argument, s, false, typeMember{name: parameter.TypeAnnotation.Name, scope: contextual})
+			argumentScope := contextual
+			switch argument.(type) {
+			case *syntax.Arrow, *syntax.FunctionValue:
+				if inferred != nil {
+					argumentScope = callbackArgumentScope(contextual, signature.typeParameters, inferred)
+				}
+			}
+			r.expressionInContext(argument, s, false, typeMember{name: parameter.TypeAnnotation.Name, scope: argumentScope})
 			if inferred != nil {
 				if standardArrayCall && index == 0 {
 					r.arrayFromArguments(node, signature, s, inferred)
