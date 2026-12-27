@@ -2,3 +2,5 @@
 {"id":2,"result":null}
 {"id":3,"result":[{"kind":2,"label":"a: ","position":{"character":17,"line":1}},{"kind":2,"label":"b: ","position":{"character":20,"line":1}}]}
 {"id":4,"result":null}
+{"id":5,"result":[{"kind":2,"label":"payload: ","position":{"character":15,"line":2}},{"kind":2,"label":"value: ","position":{"character":34,"line":4}},{"kind":2,"label":"separator: ","position":{"character":43,"line":4}}]}
+{"id":6,"result":null}

@@ -166,6 +166,29 @@ describe("ProjectIndex", () => {
     expect(index.getMetrics().pendingOpenSessionReuses).toBeGreaterThanOrEqual(1);
   });
 
+  it("shares cold file reads across name probes and invalidates unparsed files on edit", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-index-candidates-"));
+    const path = join(root, "value.vx");
+    await writeFile(path, "class Unrelated {}");
+    const index = getProjectIndex([root]);
+    const [session, declarations] = await Promise.all([
+      index.getSessionForFilePath(path, "Target"),
+      index.getIndexedFileData(path, "Target")
+    ]);
+    expect(session).toBeNull();
+    expect(declarations).toBeNull();
+    expect(index.getMetrics()).toMatchObject({ diskReadCalls: 1, diskSessionBuilds: 0 });
+    await index.upsertOpenDocument(path, "class Target {}");
+    expect((await index.getIndexedFileData(path, "Target"))?.declarations[0]?.name).toBe("Target");
+    index.clearOpenDocument(path);
+    expect(await index.getSessionForFilePath(path, "Target")).toBeNull();
+    await writeFile(path, "class Target {}");
+    index.invalidateFile(path);
+    expect((await index.getSessionForFilePath(path, "Target"))?.ast).toBeTruthy();
+    expect((await index.getIndexedFileData(path, "Target"))?.declarations[0]?.name).toBe("Target");
+    expect(index.getMetrics()).toMatchObject({ diskReadCalls: 2, diskSessionBuilds: 1 });
+  });
+
   it("exposes reusable disk-session work without repeated filesystem probes", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-project-index-metrics-"));
     const file = join(root, "cached.vx");

@@ -18,7 +18,7 @@ export interface ProjectContext {
   sourceRoots?: string[];
   vfs?: Vfs;
   importMappings?: Readonly<Record<string, string>>;
-  getSessionForFilePath?: (filePath: string) => ProjectSessionLike | null | Promise<ProjectSessionLike | null>;
+  getSessionForFilePath?: (filePath: string, requiredName?: string) => ProjectSessionLike | null | Promise<ProjectSessionLike | null>;
 }
 
 export interface ProjectIndexMetrics {
@@ -91,8 +91,17 @@ interface IndexedFileData {
 }
 
 interface CachedDiskSession {
-  session: ProjectSessionLike;
-  indexed: IndexedFileData;
+  source: string;
+  session?: ProjectSessionLike;
+  indexed?: Promise<IndexedFileData>;
+}
+
+// Reject only impossible matches. Array receivers can be written as T[],
+// and an int receiver also sees extensions declared on number.
+function mayContainName(source: string, name: string | undefined): boolean {
+  return !name || !/^[a-zA-Z_$][a-zA-Z_$0-9]*$/.test(name) ||
+    source.includes(name) || source.includes("\\u") ||
+    (name === "Array" && source.includes("[")) || (name === "int" && source.includes("number"));
 }
 
 interface OpenFileOverride {
@@ -359,7 +368,7 @@ export class ProjectIndex {
   sharedPackageImports(): SharedPackageImport[] {
     const groups = new Map<string, SharedPackageImport>();
     for (const [filePath, entry] of this.diskSessions) {
-      const ast = (this.openOverrides.get(filePath) ?? entry)?.session.ast;
+      const ast = (this.openOverrides.get(filePath) ?? entry)?.session?.ast;
       if (!ast) continue;
       const seen = new Set<string>();
       for (const statement of ast.body) {
@@ -505,14 +514,15 @@ export class ProjectIndex {
     if (source === null) {
       return null;
     }
-    this.metrics.diskSessionBuilds += 1;
-    const session = this.createSession(source);
-    const indexed = await indexFileData(session.ast, normalized, this.vfs, this.importMappings);
-    const next: CachedDiskSession = {
-      session,
-      indexed
-    };
-    return next;
+    return { source };
+  }
+
+  private diskSession(entry: CachedDiskSession): ProjectSessionLike {
+    if (!entry.session) {
+      this.metrics.diskSessionBuilds += 1;
+      entry.session = this.createSession(entry.source);
+    }
+    return entry.session;
   }
 
   private async getDiskSession(filePath: string): Promise<CachedDiskSession | null> {
@@ -544,7 +554,7 @@ export class ProjectIndex {
     return promise;
   }
 
-  async getSessionForFilePath(filePath: string): Promise<ProjectSessionLike | null> {
+  async getSessionForFilePath(filePath: string, requiredName?: string): Promise<ProjectSessionLike | null> {
     this.metrics.sessionRequests += 1;
     const normalized = resolve(filePath);
     // Syntax is available synchronously, before import indexing finishes.
@@ -555,10 +565,10 @@ export class ProjectIndex {
     }
 
     const disk = await this.getDiskSession(normalized);
-    return disk?.session ?? null;
+    return disk && mayContainName(disk.source, requiredName) ? this.diskSession(disk) : null;
   }
 
-  async getIndexedFileData(filePath: string): Promise<IndexedFileData | null> {
+  async getIndexedFileData(filePath: string, requiredName?: string): Promise<IndexedFileData | null> {
     this.metrics.indexedDataRequests += 1;
     const normalized = resolve(filePath);
     // A newer change or undo may supersede the index while we wait.
@@ -573,7 +583,9 @@ export class ProjectIndex {
       return open.indexed;
     }
     const disk = await this.getDiskSession(normalized);
-    return disk?.indexed ?? null;
+    if (!disk || !mayContainName(disk.source, requiredName)) return null;
+    disk.indexed ??= indexFileData(this.diskSession(disk).ast, normalized, this.vfs, this.importMappings);
+    return disk.indexed;
   }
 
   async findTopLevelDeclaration(filePath: string, name: string): Promise<ProjectTopLevelDeclaration | null> {
@@ -616,7 +628,7 @@ export class ProjectIndex {
     return matches;
   }
 
-  async collectWorkspaceTopLevelDeclarations(query: string): Promise<Array<{
+  async collectWorkspaceTopLevelDeclarations(query: string, receiverType?: string): Promise<Array<{
     filePath: string;
     declaration: ProjectTopLevelDeclaration;
   }>> {
@@ -626,22 +638,16 @@ export class ProjectIndex {
       declaration: ProjectTopLevelDeclaration;
     }> = [];
 
-    for (const filePath of await this.scanMyFiles()) {
-      const indexed = await this.getIndexedFileData(filePath);
-      if (!indexed) {
-        continue;
-      }
-      for (const declaration of indexed.declarations) {
-        if (
-          normalizedQuery.length > 0 &&
-          !declaration.name.toLowerCase().includes(normalizedQuery)
-        ) {
-          continue;
+    const paths = await this.scanMyFiles();
+    const batchSize = 16;
+    for (let start = 0; start < paths.length; start += batchSize) {
+      const batch = paths.slice(start, start + batchSize);
+      const indexed = await Promise.all(batch.map(path => this.getIndexedFileData(path, receiverType)));
+      for (let i = 0; i < batch.length; i++) {
+        for (const declaration of indexed[i]?.declarations ?? []) {
+          if (normalizedQuery && !declaration.name.toLowerCase().includes(normalizedQuery)) continue;
+          matches.push({ filePath: batch[i]!, declaration });
         }
-        matches.push({
-          filePath,
-          declaration
-        });
       }
     }
 
@@ -677,10 +683,11 @@ export async function scanProjectMyFiles(
 
 export async function getProjectSessionForFilePath(
   filePath: string,
-  context: ProjectContext
+  context: ProjectContext,
+  requiredName?: string
 ): Promise<ProjectSessionLike | null> {
   if (context.getSessionForFilePath) {
-    const provided = await context.getSessionForFilePath(filePath);
+    const provided = await context.getSessionForFilePath(filePath, requiredName);
     if (provided) {
       return provided;
     }
@@ -688,5 +695,5 @@ export async function getProjectSessionForFilePath(
 
   const sourceRoots = context.sourceRoots ?? [];
   const index = getProjectIndex(sourceRoots, context.vfs, context.importMappings);
-  return index.getSessionForFilePath(filePath);
+  return index.getSessionForFilePath(filePath, requiredName);
 }

@@ -246,6 +246,15 @@ func (r *Result) CallHintParameters(call *syntax.Call) []string {
 			}
 		}
 	}
+	if member, ok := call.Callee.(*syntax.Member); ok && !member.Computed && len(signature.parameters) == 0 {
+		if name, ok := member.Property.(*syntax.Identifier); ok {
+			for _, method := range r.runtimeGlobalOverloads(member.Object, name.Name) {
+				if r.matchesAmbientOverload(method.Parameters, call.Args, caller, standardGlobals()) {
+					return hintParameterNames(method.Parameters)
+				}
+			}
+		}
+	}
 	return hintParameterNames(signature.parameters)
 }
 

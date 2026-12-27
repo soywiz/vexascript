@@ -39,6 +39,7 @@ export interface ResolveTopLevelDeclarationOptions<T extends Statement> extends 
   name: string;
   currentFilePath: string | null;
   predicate: TopLevelDeclarationPredicate<T>;
+  externalDeclarations?: readonly Statement[] | undefined;
   includeRuntime?: boolean;
   sourceRoots?: string[];
 }
@@ -311,22 +312,19 @@ export async function resolveTopLevelDeclarationAcrossFiles<T extends Statement>
     }
   }
 
+  // Once an interface is in scope, an unrelated workspace declaration
+  // with the same spelling cannot supply its class or enum members.
+  if (options.name.startsWith("{") ||
+      findTopLevelDeclarationInProgram(options.ast, options.name, isInterfaceStatement) ||
+      options.externalDeclarations?.some(item => item instanceof InterfaceStatement && item.name.name === options.name)) {
+    return null;
+  }
+
   for (const filePath of await scanProjectMyFiles(options.sourceRoots ?? [], options.vfs)) {
-    const targetSession = await getProjectSessionForFilePath(filePath, options);
-    if (!targetSession?.ast) {
-      continue;
-    }
-    const targetDeclaration = findTopLevelDeclarationInProgram(
-      targetSession.ast,
-      options.name,
-      options.predicate
-    );
-    if (targetDeclaration) {
-      return {
-        declaration: targetDeclaration,
-        filePath
-      };
-    }
+    const targetSession = await getProjectSessionForFilePath(filePath, options, options.name);
+    if (!targetSession?.ast) continue;
+    const declaration = findTopLevelDeclarationInProgram(targetSession.ast, options.name, options.predicate);
+    if (declaration) return { declaration, filePath };
   }
 
   return null;

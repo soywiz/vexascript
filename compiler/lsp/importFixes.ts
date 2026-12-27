@@ -25,7 +25,7 @@ export interface SymbolExport {
   memberKind?: "property" | "method";
 }
 
-export type SymbolExportProvider = () => Promise<SymbolExport[]> | SymbolExport[];
+export type SymbolExportProvider = (receiverType?: string) => Promise<SymbolExport[]> | SymbolExport[];
 
 const CODE_ACTION_KIND_QUICK_FIX = "quickfix";
 
@@ -39,14 +39,15 @@ function importAliasByTargetPath(importMappings: Readonly<Record<string, string>
 
 export async function buildSymbolExports(
   sourceRoots: string[],
-  importMappings: Readonly<Record<string, string>> = {}
+  importMappings: Readonly<Record<string, string>> = {},
+  receiverType?: string
 ): Promise<SymbolExport[]> {
   const exports: SymbolExport[] = [];
   const projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
   const aliasByPath = importAliasByTargetPath(importMappings);
 
   try {
-    for (const entry of await projectIndex.collectWorkspaceTopLevelDeclarations("")) {
+    for (const entry of await projectIndex.collectWorkspaceTopLevelDeclarations("", receiverType)) {
       const importPath = aliasByPath.get(entry.filePath);
       exports.push({
         name: entry.declaration.name,
@@ -58,7 +59,7 @@ export async function buildSymbolExports(
       });
     }
     for (const [importPath, filePath] of Object.entries(importMappings)) {
-      const indexed = await projectIndex.getIndexedFileData(filePath);
+      const indexed = await projectIndex.getIndexedFileData(filePath, receiverType);
       if (!indexed) {
         continue;
       }
@@ -230,14 +231,15 @@ async function resolveAvailableSymbolExports(params: {
   sourceRoots: string[];
   importMappings?: Readonly<Record<string, string>>;
   getExportedSymbols?: SymbolExportProvider;
+  receiverType?: string;
 }): Promise<SymbolExport[]> {
   if (params.getExportedSymbols) {
-    return await params.getExportedSymbols();
+    return await params.getExportedSymbols(params.receiverType);
   }
   if (params.sourceRoots.length === 0) {
     return [];
   }
-  return buildSymbolExports(params.sourceRoots, params.importMappings);
+  return buildSymbolExports(params.sourceRoots, params.importMappings, params.receiverType);
 }
 
 /**
@@ -678,6 +680,7 @@ export async function buildAutoImportSuggestions(params: {
     sourceRoots,
     ...(params.importMappings ? { importMappings: params.importMappings } : {}),
     ...(params.getExportedSymbols ? { getExportedSymbols: params.getExportedSymbols } : {}),
+    ...(receiverType ? { receiverType } : {})
   });
   // Node module exports carry no VexaScript receiver. Filter before path
   // resolution and deduplication so a namesake on another type cannot win.

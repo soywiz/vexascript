@@ -4,5 +4,9 @@
 {"jsonrpc":"2.0","method":"textDocument/hover","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/parameter-setting/main.vx"},"position":{"line":100,"character":0}}}
 {"jsonrpc":"2.0","method":"textDocument/inlayHint","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/parameter-setting/main.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":20,"character":0}}}}
 {"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/parameter-setting/main.vx"}},"jsonrpc":"2.0"}
-{"jsonrpc":"2.0","method":"shutdown","id":4,"params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/checked-members/main.vx","languageId":"vexa","version":1}},"sourceFixture":"inlay-hints/checked-members.input"}
+{"jsonrpc":"2.0","method":"textDocument/hover","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/checked-members/main.vx"},"position":{"line":100,"character":0}}}
+{"jsonrpc":"2.0","method":"textDocument/inlayHint","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/checked-members/main.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":20,"character":0}}}}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/checked-members/main.vx"}},"jsonrpc":"2.0"}
+{"jsonrpc":"2.0","method":"shutdown","id":6,"params":{}}
 {"jsonrpc":"2.0","method":"exit","params":{}}

@@ -42,6 +42,22 @@ describe("inlay hints", () => {
     );
   });
 
+  it("uses the checked member signature without scanning unrelated files for parameter hints", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-hints-member-"));
+    await writeFile(join(root, "unrelated.vx"), "class Unrelated {}");
+    const session = createAnalysisSession(await inlayFixture("checked-members.input"));
+    let reads = 0;
+    const hints = await createInlayHints(session.ast!, session.analysis!, {
+      start: { line: 0, character: 0 }, end: { line: 5, character: 0 }
+    }, {
+      uri: pathToFileURL(join(root, "consumer.vx")).toString(),
+      sourceRoots: [root],
+      getSessionForFilePath() { reads++; return null; }
+    }, { parameters: true, types: false });
+    expect(hints.map(hint => hint.label)).toEqual(["payload: ", "value: ", "separator: "]);
+    expect(reads).toBe(0);
+  });
+
   it("uses unions for inferred function return hints", async () => {
     const source = await inlayFixture("return-union.input");
     const session = createAnalysisSession(source);

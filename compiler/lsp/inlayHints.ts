@@ -1,4 +1,4 @@
-import { NamedType } from "../analysis/types";
+import { ArrayType, FunctionType, NamedType, UnionType } from "../analysis/types";
 import { CallExpression, ClassFieldMember, ClassMethodMember, Identifier, MemberExpression, NamedArgument, NodeKind, ObjectSpreadProperty, VarStatement } from "compiler/ast/ast";
 import type { ArrayLiteral, AsExpression, AssignmentExpression, BinaryExpression, BlockStatement, ChainExpression, ClassStatement, CommaExpression, ConditionalExpression, DoWhileStatement, Expr, ExprStatement, ForStatement, FunctionParameter, FunctionStatement, IfStatement, LabeledStatement, NewExpression, NonNullExpression, ObjectLiteral, Program, RangeExpression, ReturnStatement, SatisfiesExpression, Statement, SwitchStatement, ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, WhileStatement, WithStatement } from "compiler/ast/ast";
 import type { Analysis } from "compiler/analysis/Analysis";
@@ -452,6 +452,13 @@ async function pushTypeHintForVarStatement(
   });
 }
 
+function hasVisibleArgument(args: readonly Expr[], range: Range): boolean {
+  return args.some(arg => {
+    const start = arg.firstToken?.range.start;
+    return !(arg instanceof NamedArgument) && !!start && inRange(start.line, start.column, range);
+  });
+}
+
 async function pushParameterHintsForCall(
   call: CallExpression,
   analysis: Analysis,
@@ -460,12 +467,28 @@ async function pushParameterHintsForCall(
   range: Range,
   hints: InlayHint[]
 ): Promise<void> {
-  const signature = await resolveCallableSignature(call.callee, analysis, ast, options);
-  if (!signature) {
-    return;
+  if (!hasVisibleArgument(call.args, range)) return;
+  // The checker already resolved the member against its actual receiver.
+  // Looking for a namesake elsewhere can give unrelated parameter names.
+  if (call.callee instanceof MemberExpression) {
+    const receiver = analysis.getExpressionType(call.callee.object);
+    if (receiver instanceof NamedType || receiver instanceof ArrayType) {
+      const callable = analysis.getExpressionType(call.callee);
+      const overloads = callable instanceof UnionType ? callable.types : [callable];
+      const type = overloads[0];
+      // Ambiguous names or hidden receivers require the full signature resolver.
+      if (type instanceof FunctionType && overloads.every(candidate =>
+        candidate instanceof FunctionType && !candidate.parameters[0]?.receiver &&
+        candidate.parameters.length === type.parameters.length &&
+        candidate.parameters.every((parameter, i) => parameter.name === type.parameters[i]?.name)
+      )) {
+        pushArgumentParameterHints(call.args, type.parameters, range, hints);
+        return;
+      }
+    }
   }
-
-  pushArgumentParameterHints(call.args, signature.parameters, range, hints);
+  const signature = await resolveCallableSignature(call.callee, analysis, ast, options);
+  if (signature) pushArgumentParameterHints(call.args, signature.parameters, range, hints);
 }
 
 async function pushParameterHintsForNewExpression(
@@ -476,6 +499,7 @@ async function pushParameterHintsForNewExpression(
   range: Range,
   hints: InlayHint[]
 ): Promise<void> {
+  if (!hasVisibleArgument(expression.args ?? [], range)) return;
   const signature = await resolveConstructorSignature(expression.callee, analysis, ast, options);
   if (!signature) {
     return;

@@ -1,0 +1,6 @@
+interface Parser { parse(payload: string): void; flush(): void }
+function save(parser: Parser) {
+  parser.parse("input")
+  parser.flush()
+  const text = [1, JSON.stringify(2)].join("|")
+}

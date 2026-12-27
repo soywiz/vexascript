@@ -608,6 +608,7 @@ export async function resolveClassStatementAcrossFiles(
     predicate: isClassStatement,
     includeRuntime: true,
     sourceRoots: options.sourceRoots ?? [],
+    externalDeclarations: options.externalDeclarations,
     ...(options.getSessionForFilePath
       ? { getSessionForFilePath: options.getSessionForFilePath }
       : {})

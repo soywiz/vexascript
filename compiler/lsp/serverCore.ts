@@ -99,7 +99,8 @@ const TextDocumentSyncKind = { Incremental: 2 } as const;
 const DocumentDiagnosticReportKind = { Full: "full" } as const;
 
 export type GetSessionForFilePath = (
-  filePath: string
+  filePath: string,
+  requiredName?: string
 ) => ProjectSessionLike | null | Promise<ProjectSessionLike | null>;
 
 /** Workspace-wide capabilities only available when a file-system workspace exists. */
@@ -330,18 +331,16 @@ export function startLspServer(options: LspServerOptions): void {
 
   let prepareSharedImports = environment.workspace?.prepareSharedImports;
   analysisSessions.setSessionUpdatedObserver((document) => {
-    // Defer speculative work until the first real analysis and workspace
-    // index have finished. Stop if the user has resumed editing.
+    // Warm packages from known imports only. Building every workspace
+    // export here would block the first edit on unrelated syntax.
     if (prepareSharedImports) {
       const prepare = prepareSharedImports;
       prepareSharedImports = undefined;
       const version = document.version;
       const isIdle = () => document.version === version && documents.get(document.uri) === document;
-      void getWorkspaceSymbolExports().then(() => {
-        globalThis.setTimeout(() => {
-          if (isIdle()) void prepare(isIdle).catch(() => undefined);
-        }, 400);
-      });
+      globalThis.setTimeout(() => {
+        if (isIdle()) void prepare(isIdle).catch(() => undefined);
+      }, 400);
     }
     refreshDiagnostics();
     const notification = connection.sendNotification?.(LANGUAGE_AUTO_AWAIT_REFRESH_NOTIFICATION, {
@@ -407,19 +406,21 @@ export function startLspServer(options: LspServerOptions): void {
     };
   }
 
-  function getWorkspaceSymbolExports(): Promise<SymbolExport[]> {
+  function getWorkspaceSymbolExports(receiverType?: string): Promise<SymbolExport[]> {
     if (workspaceSymbolExportsPromise) return workspaceSymbolExportsPromise;
     const pendingExports = buildSymbolExports(
       environment.getSourceRoots(),
-      environment.getImportMappings?.() ?? {}
+      environment.getImportMappings?.() ?? {},
+      receiverType
     );
-    workspaceSymbolExportsPromise = pendingExports;
+    // A receiver-specific search cannot populate the complete export list.
+    if (!receiverType) workspaceSymbolExportsPromise = pendingExports;
     return pendingExports;
   }
 
-  async function getExportedSymbolsForSession(session: AnalysisSession) {
+  async function getExportedSymbolsForSession(session: AnalysisSession, receiverType?: string) {
     return [
-      ...await getWorkspaceSymbolExports(),
+      ...await getWorkspaceSymbolExports(receiverType),
       ...buildAmbientModuleSymbolExports({
         moduleDeclarations: session.ambientModuleDeclarations,
         moduleLocations: session.ambientModuleLocations
@@ -678,7 +679,6 @@ export function startLspServer(options: LspServerOptions): void {
 
   connection.onInitialized(() => {
     connection.console.info(`VexaScript compiler version: ${COMPILER_VERSION}`);
-    void getWorkspaceSymbolExports();
   });
 
   documents.onDidOpen((event) => {
@@ -764,7 +764,7 @@ export function startLspServer(options: LspServerOptions): void {
       ...(analysisSessions.peekForDocument(currentDoc) === session ? { onMemberItems } : {}),
       ...triggerOptions,
       ...featureContext(currentDoc.uri),
-      getExportedSymbols: () => getExportedSymbolsForSession(session),
+      getExportedSymbols: (receiver?: string) => getExportedSymbolsForSession(session, receiver),
       ...completionSessionOptions(session, currentDoc.uri)
     };
     if (!session.ast) {
@@ -832,7 +832,7 @@ export function startLspServer(options: LspServerOptions): void {
           analysis: session.analysis,
           range: params.range,
           diagnostics: params.context.diagnostics,
-          getExportedSymbols: () => getExportedSymbolsForSession(session),
+          getExportedSymbols: (receiver?: string) => getExportedSymbolsForSession(session, receiver),
           ...(workspace ? { refreshDiagnosticsCommand: workspace.refreshDiagnosticsCommand } : {}),
           ...(workspace?.installDependenciesCommand
             ? { installDependenciesCommand: workspace.installDependenciesCommand }

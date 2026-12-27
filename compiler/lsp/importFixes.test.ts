@@ -490,6 +490,20 @@ describe("import quick fixes", () => {
     expect(suggestions.map(item => item.symbol.receiverType)).toEqual(["number"]);
   });
 
+  it("finds array shorthand extensions after a cold search for another receiver", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-receiver-"));
+    await writeFile(join(root, "arrays.vx"), "export fun <T> T[].second(): T { return this[1] }");
+    await writeFile(join(root, "strings.vx"), "export fun string.shout(): string { return this }");
+    const suggest = async (receiverType: string) => (await buildExtensionAutoImportSuggestions({
+      uri: pathToFileURL(join(root, "main.vx")).toString(),
+      ast: parseSource("const values = [1, 2]").ast,
+      sourceRoots: [root],
+      receiverType
+    })).map(item => item.symbol.name);
+    expect(await suggest("string")).toEqual(["shout"]);
+    expect(await suggest("Array")).toEqual(["second"]);
+  });
+
   it("filters extension auto-import suggestions by receiver type", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-fix-"));
     const durationFile = join(root, "duration.vx");

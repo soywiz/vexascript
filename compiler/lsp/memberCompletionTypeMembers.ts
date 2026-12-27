@@ -84,6 +84,7 @@ export async function buildNonClassMemberCompletionItems(
     ast,
     name: baseTypeName(resolvedClassName),
     currentFilePath: options.uri ? fileURLToPath(options.uri) : null,
+    externalDeclarations: resolverOptions.externalDeclarations,
     predicate: (statement): statement is EnumStatement => statement instanceof EnumStatement,
     includeRuntime: true,
     sourceRoots: resolverOptions.sourceRoots ?? [],

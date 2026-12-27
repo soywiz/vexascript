@@ -217,8 +217,8 @@ async function installDependencies(target: DependencyInstallTarget): Promise<voi
   }
 }
 
-async function getSessionForFilePathFromOpenDocuments(filePath: string) {
-  return projectIndex.getSessionForFilePath(resolvePath(filePath));
+async function getSessionForFilePathFromOpenDocuments(filePath: string, requiredName?: string) {
+  return projectIndex.getSessionForFilePath(resolvePath(filePath), requiredName);
 }
 
 const analysisSessions = new AnalysisSessionCache(async (document, baseSession, progress): Promise<ResolvedExternals> => {

@@ -299,8 +299,8 @@ async function createWorkspaceAnalysisSessionCache(workspaceRoot: string): Promi
 }> {
   const projectIndex = getProjectIndex([workspaceRoot]);
 
-  async function getSessionForFilePath(filePath: string) {
-    return projectIndex.getSessionForFilePath(resolvePath(filePath));
+  async function getSessionForFilePath(filePath: string, requiredName?: string) {
+    return projectIndex.getSessionForFilePath(resolvePath(filePath), requiredName);
   }
 
   const analysisSessions = new AnalysisSessionCache(async (document, baseSession, progress) => {
@@ -526,6 +526,38 @@ describe("LSP server core", () => {
       position: { line, character }
     }) as { contents: { value: string } } | null;
     assert.equal(hover?.contents.value.includes("add"), true);
+  });
+
+  it("keeps unrelated workspace syntax out of the first imported member completion", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-first-member-"));
+    await writeFile(join(root, "store.vx"), [
+      "export interface ReadableStore { read(): string }",
+      'export const store: ReadableStore = { read: () => "ok" }'
+    ].join("\n"));
+    await writeFile(join(root, "enum.vx"), "enum ReadableStore { Wrong }");
+    await writeFile(join(root, "unrelated.vx"), "class ReadableStore { wrong(): int { return 1 } }");
+    await writeFile(join(root, "extra.vx"), "export fun ReadableStore.inspect(): string { return this.read() }");
+    for (let i = 0; i < 6; i++) {
+      await writeFile(join(root, `other${i}.vx`), `export class Other${i} {}`);
+    }
+    const server = await startWorkspaceBackedServer(root);
+    const index = getProjectIndex([root]);
+    server.fakeConnection.handlers.get("initialized")!({});
+    const { source, line, character } = sourceWithCursor('import { store } from "./store"\nstore.^^^read()');
+    const doc = openedDocument(server, source, pathToFileURL(join(root, "main.vx")).toString());
+    const items = await server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    }) as Array<{ label: string; additionalTextEdits?: unknown[] }>;
+    assert.ok(items.some(item => item.label === "read"));
+    assert.ok(!items.some(item => item.label === "Wrong"));
+    assert.ok(!items.some(item => item.label === "wrong"));
+    assert.ok(items.some(item => item.label === "inspect" && item.additionalTextEdits?.length));
+    const first = index.getMetrics();
+    assert.equal(first.diskSessionBuilds, 4);
+    const all = await index.collectWorkspaceTopLevelDeclarations("Other");
+    assert.equal(all.length, 6);
+    assert.equal(index.getMetrics().diskReadCalls, first.diskReadCalls);
+    assert.equal(index.getMetrics().diskSessionBuilds, 10);
   });
 
   it("answers direct imported member requests while diagnostics are still resolving", async () => {
