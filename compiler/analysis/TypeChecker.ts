@@ -96,6 +96,7 @@ import {
   isReadonlyPropertyName,
   normalizeIndexSignaturePropertyName,
   normalizePropertyName,
+  classMemberAccess,
   propertyEntries,
   propertyTypeAllowsUndefined,
   propertyTypeFrom,
@@ -7411,10 +7412,11 @@ export class TypeChecker {
     }
     const properties = new Map<string, AnalysisType>();
     for (const [name, memberType] of members) {
-      const declaration = this.findClassMember(type.name, normalizePropertyName(name))?.member;
+      const propertyName = normalizePropertyName(name);
+      const declaration = this.findClassMember(type.name, propertyName)?.member;
       if (!declaration || (
         (!("isStatic" in declaration) || declaration.isStatic !== true)
-        && (!declaration.accessModifier || declaration.accessModifier === "public")
+        && classMemberAccess(propertyName, declaration.accessModifier) === "public"
       )) {
         properties.set(name, memberType);
       }
@@ -16943,13 +16945,8 @@ export class TypeChecker {
     if (!classMember) {
       return;
     }
-    const accessModifier = "accessModifier" in classMember.member
-      ? classMember.member.accessModifier
-      : undefined;
-    if (!accessModifier || accessModifier === "public") {
-      return;
-    }
-
+    const accessModifier = classMemberAccess(propertyName, classMember.member.accessModifier);
+    if (accessModifier === "public") return;
     if (this.canAccessClassMember(scope, classMember.declaringClassName, accessModifier)) return;
     if (accessModifier === "private") {
       this.issues.push({

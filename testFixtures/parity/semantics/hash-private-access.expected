@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Member '#pin' is private and can only be accessed within class 'Secret'",
+    "line": 7,
+    "column": 22
+  },
+  {
+    "message": "Member '#pin' is private and can only be accessed within class 'Secret'",
+    "line": 10,
+    "column": 4
+  },
+  {
+    "message": "Member '#read' is private and can only be accessed within class 'Secret'",
+    "line": 11,
+    "column": 4
+  },
+  {
+    "message": "Member '#key' is private and can only be accessed within class 'Secret'",
+    "line": 12,
+    "column": 7
+  }
+]

@@ -1,4 +1,5 @@
 class Parent {
+  static #internal: number = 0
   private static key: string = ""
   static shown: string = ""
 }

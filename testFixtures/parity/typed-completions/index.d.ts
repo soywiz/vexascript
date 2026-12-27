@@ -87,6 +87,7 @@ export declare class Query<DB> {
   row: DB
 }
 export declare class Directory<Schema> extends Query<Schema> {
+  #private;
   inspect(): Schema
   pair<T>(tag: T): Pair<Schema, T>
   $extendTables<T>(tag: T): Pair<Schema, T>

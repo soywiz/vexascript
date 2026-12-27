@@ -1,4 +1,6 @@
 class Parent {
+  #internal: number = 0
+  #fetch() { return this.#internal }
   private secret: string = ""
   protected shared: number = 1
   public visible: boolean = true

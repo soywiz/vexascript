@@ -187,15 +187,19 @@ func (s *scope) canAccessClassMember(owner *syntax.Class, access string) bool {
 }
 
 func classMemberAccess(declaration syntax.Node) (access string, static bool) {
+	var name string
 	switch declaration := declaration.(type) {
 	case *syntax.PrimaryParameter:
 		access = declaration.AccessModifier
 	case *syntax.Parameter:
 		access = declaration.AccessModifier
 	case *syntax.Field:
-		access, static = declaration.AccessModifier, declaration.Static
+		name, access, static = declaration.Name.Name, declaration.AccessModifier, declaration.Static
 	case *syntax.Method:
-		access, static = declaration.AccessModifier, declaration.Static
+		name, access, static = declaration.Name.Name, declaration.AccessModifier, declaration.Static
+	}
+	if strings.HasPrefix(name, "#") {
+		access = "private"
 	}
 	return access, static
 }

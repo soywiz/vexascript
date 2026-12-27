@@ -1631,6 +1631,24 @@ class Demo {
 }
 ```
 
+### ECMAScript private names
+
+A field, method or accessor named with a leading `#` belongs to the class
+that declares it. This applies to static members too. A subclass cannot use
+a base class's private name directly. The editor offers private members
+within the declaring class, including when completing a partial `this.#`.
+
+```vexa
+class Counter {
+  #value = 0
+  #next() { return ++this.#value }
+  increment() { return this.#next() }
+}
+```
+
+`counter.increment()` is public. Accessing `counter.#value` outside the class
+is an error. The generated JavaScript preserves private names.
+
 ### Class methods and constructor
 
 Class members can be methods, including `constructor`. Methods support the explicit `func`, `fn`, `fun`, and `function` keywords inside class bodies, with `func` canonical by default, while the older keyword-less form remains valid. Methods also support access modifiers (`public`, `private`, `protected`), `static`, and `abstract` signatures inside abstract classes. Derived class methods can use `super` calls and `super.member` access to reference inherited base-class behavior:

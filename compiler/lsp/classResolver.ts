@@ -1,6 +1,7 @@
 import { FunctionType, UnionType } from "../analysis/types";
 import { AsExpression, AssignmentExpression, BinaryExpression, CallExpression, ClassFieldMember, ClassMethodMember, ClassStatement, ConditionalExpression, ExportStatement, Expr, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, MemberExpression, NamespaceStatement, NewExpression, NonNullExpression, Program, RangeExpression, SatisfiesExpression, Statement, UnaryExpression, UpdateExpression } from "compiler/ast/ast";
 import type { ClassPrimaryConstructorParameter } from "compiler/ast/ast";
+import { classMemberAccess } from "compiler/analysis/propertyNames";
 import { bindingNameText } from "compiler/ast/bindingPatterns";
 import type { Analysis } from "compiler/analysis/Analysis";
 import {
@@ -1384,7 +1385,8 @@ async function collectClassMemberNamesRecursive(
         continue;
       }
     }
-    if (member.accessModifier && visible && !visible(classStatement.name.name, member.accessModifier)) continue;
+    const access = classMemberAccess(member.name.name, member.accessModifier);
+    if (access !== "public" && visible && !visible(classStatement.name.name, access)) continue;
     addUniqueMemberName(names, seenNames, member.name.name);
   }
 

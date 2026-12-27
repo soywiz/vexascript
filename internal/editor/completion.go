@@ -193,11 +193,12 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	propertyStart := Position{position.Line, position.Character - identifierColumns(source[start:offset])}
 	propertyEnd := position
 	propertyEnd.Character += identifierColumns(source[offset:completionPrefixEnd(source, offset)])
-	if start == offset && (d.Program == nil || d.Analysis == nil || propertyEnd == position) {
-		// Only a missing member needs recovery. At the start of an existing
-		// identifier the document already contains the receiver and its type.
+	missingName := start == offset && (d.Program == nil || d.Analysis == nil || propertyEnd == position)
+	if missingName || (prefix == "#" && propertyEnd == position) {
+		// A lone # is an incomplete private name. Replace it for parsing,
+		// then filter the original candidates using the typed prefix.
 		const placeholder = "__vexa_completion__"
-		edited := Apply(d.Source, Edit{Range: Range{position, position}, NewText: placeholder})
+		edited := Apply(d.Source, Edit{Range: Range{propertyStart, position}, NewText: placeholder})
 		d = OpenWithImports(d.URI, edited, w.openProgram)
 	}
 	results := make([]CompletionItem, 0)
@@ -227,7 +228,7 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 				strings.HasPrefix(item.Label, "[Symbol.") && symbolMemberLabel.MatchString(item.Label) {
 				bracketAccess(&item, item.Label)
 			} else if item.TextEdit == nil && needsIdentifierEdit(item.Label) {
-				// Client word boundaries may split $ or Unicode identifiers.
+				// Client word boundaries may split #private, $ or Unicode identifiers.
 				text := item.InsertText
 				if text == "" {
 					text = item.Label
@@ -404,10 +405,16 @@ func completionPrefixStart(source string, offset int) int {
 		}
 		offset -= size
 	}
+	if offset > 1 && source[offset-1] == '#' && source[offset-2] == '.' {
+		offset--
+	}
 	return offset
 }
 
 func completionPrefixEnd(source string, offset int) int {
+	if offset > 0 && offset < len(source) && source[offset-1] == '.' && source[offset] == '#' {
+		offset++
+	}
 	for offset < len(source) {
 		r, size := utf8.DecodeRuneInString(source[offset:])
 		if !lexer.IsIdentifierPart(int(r)) {
@@ -427,7 +434,7 @@ func identifierColumns(text string) int {
 }
 
 func needsIdentifierEdit(label string) bool {
-	special := false
+	label, special := strings.CutPrefix(label, "#")
 	for _, r := range label {
 		if !lexer.IsIdentifierPart(int(r)) {
 			return false

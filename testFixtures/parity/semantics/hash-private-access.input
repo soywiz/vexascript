@@ -1,0 +1,13 @@
+class Secret {
+  #pin: number = 2
+  #read(): number { return this.#pin }
+  static #key: number = 42
+  reveal(): number { return this.#read() + Secret.#key }
+}
+class Derived extends Secret {
+  bad() { return this.#pin }
+}
+const box = new Secret()
+box.#pin
+box.#read()
+Secret.#key

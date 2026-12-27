@@ -321,6 +321,11 @@ without the optional `readonly` spelling.
 class Session(private val token: string, public readonly const id: string)
 ```
 
+Preserve ECMAScript private names on fields, methods and accessors. Use
+`this.#value` inside its declaring class. Hide `#` members, including static
+ones, from external and subclass completions. A `#private` placeholder in
+a dependency declaration is private too.
+
 Forward base-constructor arguments in the class heritage clause. Arguments are
 resolved in the primary-constructor parameter scope, checked against the base
 constructor, and evaluated before derived property and `init` initialization:

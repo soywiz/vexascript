@@ -1,0 +1,4 @@
+class Vault {
+  #read(): number { return 1 }
+  reveal() { return this.#re^^^ad }
+}

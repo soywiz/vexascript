@@ -507,6 +507,11 @@ before the declaration kind, plus an optional `readonly` modifier. `val` and
 class Session(private val token: string, public readonly const id: string)
 ```
 
+As in TypeScript, `private token` uses an access modifier checked at compile
+time. A member such as `#token` in the class body also uses JavaScript's
+runtime privacy. Methods inside that class refer to it as `this.#token`.
+Direct access from a subclass or an external caller is an error.
+
 Primary-constructor parameters can be forwarded directly to a base constructor.
 The colon form and the canonical `extends` form are equivalent:
 

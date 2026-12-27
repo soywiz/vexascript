@@ -56,18 +56,18 @@ function bracketAccess(edit: MemberAccessEdit, sourceLine: string, key: string) 
 // Compute replacement ranges from the original document. Recovery may have
 // inserted a temporary identifier after an otherwise empty dot.
 export function applyMemberEdits(items: CompletionItem[], text: string | undefined, line: number, character: number): void {
-  if (!text || !items.some(item => /[$\u0080-\uffff]|^\[Symbol\./.test(item.label))) return;
+  if (!text || !items.some(item => /[#$\u0080-\uffff]|^\[Symbol\./.test(item.label))) return;
   const sourceLine = text.split("\n")[line] ?? "";
-  const prefix = /[$\u200c\u200d\p{ID_Continue}]*$/u.exec(sourceLine.slice(0, character))?.[0] ?? "";
+  const prefix = /#?[$\u200c\u200d\p{ID_Continue}]*$/u.exec(sourceLine.slice(0, character))?.[0] ?? "";
   const start = character - prefix.length;
-  const suffix = /^[$\u200c\u200d\p{ID_Continue}]*/u.exec(sourceLine.slice(character))?.[0] ?? "";
+  const suffix = /^#?[$\u200c\u200d\p{ID_Continue}]*/u.exec(sourceLine.slice(character))?.[0] ?? "";
   const edit = { line, dotCharacter: start - 1, prefixEndCharacter: character };
   for (const item of items) {
     if (item.textEdit) continue;
     if (sourceLine[start - 1] === "." && sourceLine[start - 2] !== "." && /^\[Symbol\.[A-Za-z_$][\w$]*\]$/.test(item.label)) {
       Object.assign(item, bracketAccess(edit, sourceLine, item.label));
-    } else if (/[$\u0080-\uffff]/.test(item.label) && isCallableCompletionLabel(item.label)) {
-      // Editors can treat $ or a non-ASCII letter as a word boundary.
+    } else if (/[#$\u0080-\uffff]/.test(item.label) && isCallableCompletionLabel(item.label)) {
+      // Editors can treat #, $ or a non-ASCII letter as a word boundary.
       // Supply the whole identifier range so accepting never doubles a prefix.
       item.textEdit = {
         range: { start: { line, character: start }, end: { line, character: character + suffix.length } },

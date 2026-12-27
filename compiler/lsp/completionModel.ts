@@ -134,7 +134,7 @@ export const CompletionCommand = {
 } as const;
 
 export function isCallableCompletionLabel(label: string): boolean {
-  return /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(label);
+  return /^#?[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(label);
 }
 
 export function withCallSnippet(item: CompletionItem): CompletionItem {

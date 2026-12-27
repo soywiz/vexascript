@@ -7,6 +7,12 @@
 import { type AnalysisType, BuiltinType, NamedType, UnionType } from "./types";
 import { unionType } from "./types";
 
+// ECMAScript private names carry their visibility in the identifier. Keep
+// the declared modifier intact for formatting and emission.
+export function classMemberAccess(name: string, modifier?: string): string {
+  return name.startsWith("#") ? "private" : modifier ?? "public";
+}
+
 export function isReadonlyPropertyName(name: string): boolean {
   return name.trim().startsWith("readonly ");
 }
