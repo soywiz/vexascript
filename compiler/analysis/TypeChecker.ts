@@ -7413,7 +7413,8 @@ export class TypeChecker {
     const properties = new Map<string, AnalysisType>();
     for (const [name, memberType] of members) {
       const propertyName = normalizePropertyName(name);
-      const declaration = this.findClassMember(type.name, propertyName)?.member;
+      const declaration = this.findClassMember(type.name, propertyName, new Set(), false, true)?.member
+        ?? this.findClassMember(type.name, propertyName)?.member;
       if (!declaration || (
         (!("isStatic" in declaration) || declaration.isStatic !== true)
         && classMemberAccess(propertyName, declaration.accessModifier) === "public"
@@ -17021,7 +17022,8 @@ export class TypeChecker {
     className: string,
     memberName: string,
     visited = new Set<string>(),
-    preferStatic = false
+    preferStatic = false,
+    instanceOnly = false
   ): { member: ClassFieldMember | ClassMethodMember | ClassPrimaryConstructorParameter | FunctionParameter; declaringClassName: string } | null {
     const classStatement = this.classStatementsByName.get(className);
     if (!classStatement || visited.has(className)) {
@@ -17038,7 +17040,7 @@ export class TypeChecker {
       }
     }
     for (const member of classStatement.members) {
-      if (member.name.name === memberName) {
+      if (member.name.name === memberName && (!instanceOnly || !member.isStatic)) {
         return { member, declaringClassName: className };
       }
       if (member instanceof ClassMethodMember && member.name.name === "constructor") {
@@ -17062,7 +17064,7 @@ export class TypeChecker {
     if (!(extendsType instanceof NamedType)) {
       return null;
     }
-    return this.findClassMember(extendsType.name, memberName, visited, preferStatic);
+    return this.findClassMember(extendsType.name, memberName, visited, preferStatic, instanceOnly);
   }
 
   canAccessClassMember(scope: Scope, owner: string, access: string): boolean {

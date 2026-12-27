@@ -3,5 +3,5 @@
 {"id":3,"result":[{"command":{"arguments":[{"packageName":"fixture-library","packageRoot":"@WORK@"}],"command":"vexa.installDependencies","title":"Run 'npm install' for 'fixture-library'"},"diagnostics":[{"code":"MYL2022","message":"Cannot find module 'fixture-library'","range":{"end":{"character":39,"line":0},"start":{"character":22,"line":0}},"severity":1,"source":"vexa-sema"}],"kind":"quickfix","title":"Run 'npm install' for 'fixture-library'"}]}
 {"id":4,"result":null}
 {"id":5,"result":{"items":[],"kind":"full","resultId":"1"}}
-{"error":{"code":-32603,"message":"Request workspace/executeCommand failed with message: Refusing to install dependencies outside the workspace: /tmp"},"id":6}
+{"error":{"code":-32603,"message":"Request workspace/executeCommand failed with message: Refusing to install dependencies outside the workspace: @TMPDIR@"},"id":6}
 {"id":7,"result":null}

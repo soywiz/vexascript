@@ -361,6 +361,7 @@ async function executeFixture(
 async function expectedText(path: string, runtimeDeclarations = resolve(root, "compiler", "runtime")): Promise<string> {
   return (await readFile(resolve(fixtures, path), "utf8"))
     .replace(/@VERSION@/g, COMPILER_VERSION)
+    .replace(/@TMPDIR@/g, () => tmpdir())
     .replace(/@RUNTIME_URI@/g, pathToFileURL(runtimeDeclarations).href);
 }
 
