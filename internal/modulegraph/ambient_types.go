@@ -282,6 +282,16 @@ func (declarations *ambientDeclarations) addScopedGlobals(file string, program *
 func (declarations *ambientDeclarations) recordGlobalScope(file string, program *syntax.Program, statement syntax.Node) {
 	declarations.scopes[statement] = program
 	switch statement := statement.(type) {
+	case *syntax.Interface:
+		// Reopened interfaces can have imports relative to different files.
+		for _, member := range statement.Members {
+			declarations.scopes[member] = program
+			declarations.origins[member] = file
+		}
+		for _, parent := range statement.ExtendsTypes {
+			declarations.scopes[parent] = program
+			declarations.origins[parent] = file
+		}
 	case *syntax.Variable:
 		for _, declarator := range statement.Declarators() {
 			declarations.scopes[declarator] = program
@@ -298,14 +308,14 @@ func (declarations *ambientDeclarations) recordGlobalScope(file string, program 
 	}
 }
 
-func (sources *declarationSources) ambientTypeImports(declarations ambientDeclarations) func(syntax.Node) map[string]analysis.TypeImport {
+func (sources *declarationSources) ambientTypeImports(declarations ambientDeclarations) func(syntax.Node) analysis.TypeImport {
 	requestRank := sources.requestRank
-	byScope := make(map[*syntax.Program]map[string]analysis.TypeImport)
-	return func(node syntax.Node) map[string]analysis.TypeImport {
+	byScope := make(map[*syntax.Program]analysis.TypeImport)
+	return func(node syntax.Node) analysis.TypeImport {
 		defer sources.lockDuringParallelChecking()()
 		program := declarations.scopes[node]
 		if program == nil {
-			return nil
+			return analysis.TypeImport{}
 		}
 		if types, loaded := byScope[program]; loaded {
 			return types
@@ -316,8 +326,19 @@ func (sources *declarationSources) ambientTypeImports(declarations ambientDeclar
 				sources.addAmbientImportsAt(declarations.origins[node], declarations, imported, nil, types, false, requestRank)
 			}
 		}
-		byScope[program] = types
-		return types
+		path := declarations.origins[node]
+		lookup := sources.typeLookup(exportedDeclaration{path: path, program: program}, requestRank)
+		result := analysis.TypeImport{
+			LookupTypeModule: sources.typeModulesAt(path, requestRank),
+			Lookup: func(name string) analysis.TypeImport {
+				if imported, ok := types[name]; ok {
+					return imported
+				}
+				return lookup(name)
+			},
+		}
+		byScope[program] = result
+		return result
 	}
 }
 

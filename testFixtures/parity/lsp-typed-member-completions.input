@@ -162,5 +162,17 @@
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-55.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/nested-method.input"}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-55.vx"}},"id":55,"useFixtureCursor":true}
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-55.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-56.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/package-location.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-56.vx"}},"id":56,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-56.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-57.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/optional-mixer.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-57.vx"}},"id":57,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-57.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-58.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/augmented-import.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-58.vx"}},"id":58,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-58.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-59.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/augmented-inline.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-59.vx"}},"id":59,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-59.vx"}}}
 {"jsonrpc":"2.0","method":"shutdown","id":1000}
 {"jsonrpc":"2.0","method":"exit"}

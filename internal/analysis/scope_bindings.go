@@ -262,12 +262,14 @@ func (s *scope) ambientOrigin(declaration syntax.Node) string {
 }
 
 func (s *scope) ambientDeclarationScope(declaration syntax.Node) *scope {
-	if path := s.ambientOrigin(declaration); path != "" {
+	if path := s.ambientOrigin(declaration); path != "" && path != s.filePath() {
 		origin := s.child()
 		origin.sourcePath = path
 		for current := s; current != nil; current = current.parent {
 			if current.ambientTypeImports != nil {
-				origin.imports = current.ambientTypeImports(declaration)
+				imports := current.ambientTypeImports(declaration)
+				origin.lookupImport = imports.Lookup
+				origin.lookupTypeModule = imports.LookupTypeModule
 				break
 			}
 		}

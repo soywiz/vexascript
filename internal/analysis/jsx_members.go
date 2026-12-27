@@ -249,9 +249,16 @@ func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
 			r.addIssue(attribute, "MYL2000", "Parameter '%s' specified more than once", attribute.Name)
 		}
 		provided[attribute.Name] = true
-		if actual == "unknown" || actual == "any" || r.annotatedAssignable(value, actual, origin, expected) {
+		if actual == "unknown" || actual == "any" {
 			continue
 		}
+		// JSX props may contain an array of aliases imported by the component.
+		// Compare in its declaring scope, including the optional read suffix.
+		compared := expected.comparisonType()
+		if r.annotatedAssignable(value, actual, origin, compared) {
+			continue
+		}
+		expected.name = optionalTypeLabel(compared.name)
 		location := value
 		if location == nil {
 			location = attribute

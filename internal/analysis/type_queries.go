@@ -512,7 +512,7 @@ func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[ali
 		}
 	}
 	for _, parent := range alias.object.ExtendsTypes {
-		if result, exists := (typeMember{name: parent.Name, scope: origin}).at(index, seen); exists {
+		if result, exists := (typeMember{name: parent.Name, scope: origin.ambientDeclarationScope(parent)}).at(index, seen); exists {
 			return result, true
 		}
 	}
@@ -520,6 +520,7 @@ func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[ali
 }
 
 func interfaceField(child syntax.Node, origin *scope) (typeField, bool) {
+	origin = origin.ambientDeclarationScope(child)
 	switch property := child.(type) {
 	case *syntax.InterfaceProperty:
 		return typeField{

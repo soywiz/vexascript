@@ -1,0 +1,7 @@
+@WORK@/jsx-component-arguments/array.vx:5:34 - error MYL2000: Argument of type 'number[]' is not assignable to parameter 'entries' of type '(string | { pathname: string })[]?'
+5 const invalid = <Routes entries={[42]} />
+                                   ~
+@WORK@/jsx-component-arguments/array.vx:5:34 - error MYL2000: Nested type mismatch: expression '[ ... ]' is 'number[]' but expected '(string | { pathname: string })[]?'
+5 const invalid = <Routes entries={[42]} />
+                                   ~
+Compilation failed for @WORK@/jsx-component-arguments/array.vx

@@ -43,6 +43,9 @@ func (sources *declarationSources) lockDuringParallelChecking() func() {
 }
 
 type lookupTypeCacheKey struct {
+	// A namespace exposes only exports. The declaration's own annotations
+	// can also see file-local names in the same program.
+	namespace   string
 	program     *syntax.Program
 	requestRank int
 }
@@ -338,15 +341,36 @@ func (sources *declarationSources) typeImport(found exportedDeclaration) analysi
 	return sources.typeImportAt(found, sources.requestRank)
 }
 
+func (sources *declarationSources) typeLookup(source exportedDeclaration, requestRank int) func(string) analysis.TypeImport {
+	key := lookupTypeCacheKey{namespace: source.namespace, program: source.program, requestRank: requestRank}
+	return func(name string) analysis.TypeImport {
+		defer sources.lockDuringParallelChecking()()
+		cache := sources.lookupTypes[key]
+		if cache == nil {
+			cache = make(map[string]analysis.TypeImport)
+			sources.lookupTypes[key] = cache
+		}
+		if imported, known := cache[name]; known {
+			return imported
+		}
+		var found exportedDeclaration
+		if source.namespace != "" {
+			found = sources.exportedDeclaration(source.namespace, name, make(map[declarationKey]bool))
+		} else {
+			found = sources.localDeclaration(source.path, source.program, name, make(map[declarationKey]bool))
+		}
+		imported := sources.typeImportAt(found, requestRank)
+		cache[name] = imported
+		return imported
+	}
+}
+
 func (sources *declarationSources) typeImportAt(found exportedDeclaration, requestRank int) analysis.TypeImport {
 	if found.namespace != "" {
 		return analysis.TypeImport{
 			SourcePath: found.namespace, NamespaceProgram: sources.program(found.namespace),
 			PackageDependency: strings.Contains(filepath.ToSlash(found.namespace), "/node_modules/"),
-			Namespace: func(name string) analysis.TypeImport {
-				defer sources.lockDuringParallelChecking()()
-				return sources.typeImportAt(sources.exportedDeclaration(found.namespace, name, make(map[declarationKey]bool)), requestRank)
-			},
+			Namespace:         sources.typeLookup(found, requestRank),
 		}
 	}
 	if found.node == nil && found.namespaceBody != nil {
@@ -374,21 +398,7 @@ func (sources *declarationSources) typeImportAt(found exportedDeclaration, reque
 			AmbientSignatures: ambientFunctionSignatures(found),
 			Siblings:          siblings,
 			PackageDependency: strings.Contains(filepath.ToSlash(found.path), "/node_modules/"),
-			Lookup: func(name string) analysis.TypeImport {
-				defer sources.lockDuringParallelChecking()()
-				key := lookupTypeCacheKey{found.program, requestRank}
-				cache := sources.lookupTypes[key]
-				if cache == nil {
-					cache = make(map[string]analysis.TypeImport)
-					sources.lookupTypes[key] = cache
-				}
-				if imported, known := cache[name]; known {
-					return imported
-				}
-				imported := sources.typeImportAt(sources.localDeclaration(found.path, found.program, name, make(map[declarationKey]bool)), requestRank)
-				cache[name] = imported
-				return imported
-			},
+			Lookup:            sources.typeLookup(found, requestRank),
 			LookupValueType: func(name string) analysis.ImportedType {
 				return sources.valueTypesAt(found.path, found.program, requestRank).lookup(name)
 			},

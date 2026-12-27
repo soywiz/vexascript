@@ -1,0 +1,5 @@
+type Entry = string | { pathname: string }
+interface Props { entries?: Entry[] }
+fun Routes(props: Props): any { return props.entries }
+const valid = <Routes entries={["/docs"]} />
+const invalid = <Routes entries={[42]} />

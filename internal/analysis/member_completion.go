@@ -40,12 +40,14 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 	if !static {
 		alternatives := value.unionAlternatives(make(map[aliasReference]bool))
 		if len(alternatives) > 1 {
+			var concreteBranches int
 			var common []ClassMember
 			labels := make(map[string][]string)
 			for _, branch := range alternatives {
 				if branch.name == "null" || branch.name == "undefined" {
 					continue
 				}
+				concreteBranches++
 				visible := r.classMembersForType(branch, false, caller)
 				if len(visible) == 0 && value.projection != nil {
 					if shape, ok := branch.recordShape(make(map[aliasReference]bool), recordForCompletion); ok {
@@ -68,6 +70,11 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 				if len(common) == 0 {
 					return nil
 				}
+			}
+			// Optional access on a single class keeps its constructor and
+			// declaration order, just like direct access.
+			if concreteBranches == 1 {
+				return common
 			}
 			// A field shared by a union has no single declaring class.
 			for i := range common {

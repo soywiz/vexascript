@@ -124,7 +124,7 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, mode recordMo
 func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool, mode recordMode) (*typeShape, bool) {
 	shape := &typeShape{}
 	for _, parent := range declaration.ExtendsTypes {
-		fields, known := (typeMember{name: parent.Name, scope: origin}).recordShape(seen, mode)
+		fields, known := (typeMember{name: parent.Name, scope: origin.ambientDeclarationScope(parent)}).recordShape(seen, mode)
 		if !known && mode == recordForCompletion {
 			continue
 		}

@@ -28,7 +28,7 @@ type Options struct {
 	TypeModules            func(string) TypeImport
 	AmbientDeclarations    []syntax.Node
 	AmbientOrigins         map[syntax.Node]string
-	AmbientTypeImports     func(syntax.Node) map[string]TypeImport
+	AmbientTypeImports     func(syntax.Node) TypeImport
 	DOMLibrary             bool
 	JSXIntrinsicTypes      []TypeImport
 	TrackScopes            bool
@@ -165,7 +165,7 @@ type scope struct {
 	declaredTypeParameters []*syntax.TypeParameter
 	annotations            map[string]*syntax.AnnotationStatement
 	ambientOrigins         map[syntax.Node]string
-	ambientTypeImports     func(syntax.Node) map[string]TypeImport
+	ambientTypeImports     func(syntax.Node) TypeImport
 	sourceProgram          *syntax.Program
 }
 

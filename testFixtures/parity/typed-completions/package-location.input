@@ -1,0 +1,3 @@
+import { current } from "studio"
+const location = current()
+location.^^^pathname

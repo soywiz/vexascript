@@ -1,3 +1,5 @@
+/// <reference path="./modes/augment.d.ts" />
+/// <reference path="./modes/more.d.ts" />
 type Clock = { tick: number }
 interface LiveOptions { live: boolean }
 interface FileOptions { path: string }
@@ -27,3 +29,9 @@ export declare function grid(): GridView<{ cells: Cells<{ codes: [string, ...str
 import { Disk } from "./modes/disk"
 import { Stream } from "./modes/stream"
 export declare function select(): Disk | Stream
+
+interface Location { pathname: string; state: number }
+export declare function current(): Location
+export declare function maybe(): Live | undefined
+
+export declare function deck(): Studio.Extras

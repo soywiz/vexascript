@@ -1,0 +1,2 @@
+import { deck } from "studio"
+deck().alternate.^^^play
