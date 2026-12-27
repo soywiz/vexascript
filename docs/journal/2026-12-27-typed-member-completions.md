@@ -49,6 +49,21 @@ but overlooked imports wrapped in an export statement. Unwrap those before
 scanning the workspace for a class or enum. The shared fixture now includes
 that unrelated file, which reproduced the failure on TypeScript alone.
 
+## Repeated requests with text edits
+
+The new bracket edit on Zod's `~standard` exposed a performance regression.
+A single item with a source range prevented reuse of the whole list even
+when the cursor and source were identical. Reuse the full list for this
+exact request, retaining the range guard for prefix and suffix changes.
+The server test counts analysis requests and checks the updated replacement
+range after shortening the identifier.
+
+With four fresh TypeScript server processes per version, each making nine
+repeat requests at `PublicUserSchema.parse` after the initial completion and
+diagnostics, the local median fell from 26.5 ms to 2 ms. The full response
+was identical across the two versions. The first repeat could still wait on
+import analysis, so this measurement describes typical repeated access.
+
 ## Execution metadata
 
 - Provider — OpenAI.

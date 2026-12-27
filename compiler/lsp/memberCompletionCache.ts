@@ -5,7 +5,7 @@ import { matchesCompletionPrefix } from "./completionModel";
 // last list, never an analysis session. The rest of the source must match
 // exactly, including anything after the identifier being edited.
 export class MemberCompletionCache {
-  private last: { uri: string; before: string; after: string; items: CompletionItem[] } | undefined;
+  private last: { uri: string; text: string; offset: number; after: string; items: CompletionItem[] } | undefined;
   private revision = 0;
 
   invalidate(changedUri?: string): void {
@@ -18,22 +18,26 @@ export class MemberCompletionCache {
     return items => {
       if (revision !== this.revision || text[offset - 1] !== ".") return;
       const after = text.slice(offset).replace(/^[A-Za-z_][A-Za-z0-9_]*/, "");
-      this.last = { uri, before: text.slice(0, offset), after, items };
+      this.last = { uri, text, offset, after, items };
     };
   }
 
   lookup(uri: string, text: string, offset: number): CompletionItem[] | undefined {
     const last = this.last;
-    if (!last || uri !== last.uri || !text.startsWith(last.before) || !text.endsWith(last.after)) return;
-    const start = last.before.length;
+    if (!last || uri !== last.uri || !last.items.length) return;
+    // Ranges for bracket access, operators and imports remain valid when
+    // both the entire source and the cursor match the original request.
+    if (offset === last.offset && text === last.text) return last.items;
+    const start = last.offset;
+    if (!text.startsWith(last.text.slice(0, start)) || !text.endsWith(last.after)) return;
     const end = text.length - last.after.length;
     if (offset < start || offset > end || !/^(?:[A-Za-z_][A-Za-z0-9_]*)?$/.test(text.slice(start, end))) {
       return;
     }
     const prefix = text.slice(start, offset);
     const matches = prefix ? last.items.filter(item => matchesCompletionPrefix(item.label, prefix)) : last.items;
-    // Recovery can find other candidates on a miss. Operators and auto-imports
-    // have edits tied to source ranges and must be built for the new request.
+    // Recovery can find other candidates on a miss. Recompute any edits
+    // whose ranges might have changed with the identifier or cursor.
     if (!matches.length || matches.some(item => item.textEdit || item.additionalTextEdits)) return;
     return matches;
   }

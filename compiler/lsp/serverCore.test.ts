@@ -658,6 +658,33 @@ describe("LSP server core", () => {
     assert.ok(result.some(item => item.label === "width"));
   });
 
+  it("reuses ranged completions at the same cursor and refreshes the edit after a change", async () => {
+    const server = startServer(true);
+    const uri = "file:///workspace/quoted-member.vx";
+    const textDocument = { uri };
+    const complete = async (version: number, expression: string) => {
+      const { source, line, character } = sourceWithCursor(
+        `interface Form { "data-id": number; name: string }\ndeclare const form: Form\n${expression}`
+      );
+      const doc = TextDocument.create(uri, "vexa", version, source);
+      if (version === 1) server.fakeDocuments.open(doc);
+      else server.fakeDocuments.change(doc);
+      return await server.fakeConnection.handlers.get("completion")!({
+        textDocument, position: { line, character }
+      }) as Array<{ label: string; textEdit?: { range: { end: { character: number } } } }>;
+    };
+    const builds = () => server.analysisSessions.getMetrics().asynchronousRequests;
+    const all = await complete(1, "form.^^^name");
+    const editEnd = (items: typeof all) => items.find(item => item.label === "data-id")?.textEdit?.range.end.character;
+    assert.equal(editEnd(all), "form.name".length);
+    assert.deepEqual(await complete(2, "form.^^^name"), all);
+    assert.equal(builds(), 1);
+    assert.equal(editEnd(await complete(3, "form.^^^da")), "form.da".length);
+    assert.equal(builds(), 2);
+    assert.equal(editEnd(await complete(4, "form.d^^^a")), "form.da".length);
+    assert.equal(builds(), 3);
+  });
+
   it("filters a member list across prefix edits without rechecking the file", async () => {
     const server = startServer(true);
     const uri = "file:///workspace/member.vx";
