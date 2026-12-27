@@ -16,7 +16,8 @@ import {
   resolveRelativeDtsPath
 } from "./dtsModuleGraph";
 import type { Range } from "vscode-languageserver";
-import { splitTopLevelTypeText } from "compiler/analysis/typeNames";
+import { inlineTypeReferences, splitTopLevelTypeText } from "compiler/analysis/typeNames";
+import { setAmbientClassImports, type AmbientClassImport } from "compiler/importedSymbols";
 
 export interface NodeModuleTypings {
   /** Root declaration file selected for the imported package or subpath. */
@@ -215,6 +216,38 @@ async function getTypingsFileIndex(
     typingsFileIndexCache.delete(typingsPath);
     throw error;
   }
+}
+
+export async function bindDeclarationConstructors(
+  statement: VarStatement,
+  filePath: string,
+  options: ModuleResolutionOptions
+): Promise<void> {
+  const annotation = statement.typeAnnotation?.name;
+  if (!annotation?.includes("typeof import(")) return;
+  const byModule = new Map<string, Map<string, string>>();
+  for (const reference of inlineTypeReferences(annotation)) {
+    const names = byModule.get(reference.moduleName) ?? new Map<string, string>();
+    names.set(reference.exportedName, reference.bindingName);
+    byModule.set(reference.moduleName, names);
+  }
+
+  const imports = new Map<string, AmbientClassImport>();
+  for (const [moduleName, names] of byModule) {
+    const target = await resolveReexportedTypingsPath(filePath, moduleName, options);
+    if (!target) continue;
+    const entries = await collectSelectiveTypingsDeclarations(target, new Set(names.keys()), options, new Set());
+    for (const entry of entries) {
+      if (!canBeReexportedFrom(entry, target)) continue;
+      const declaration = reexportedDeclaration(entry);
+      if (!(declaration instanceof ClassStatement)) continue;
+      for (const name of nodeModuleExportedNames(entry)) {
+        const binding = names.get(name);
+        if (binding) imports.set(binding, { moduleName, declaration });
+      }
+    }
+  }
+  if (imports.size > 0) setAmbientClassImports(statement, imports);
 }
 
 export async function collectDeclarationNamespaceInterfaces(
@@ -507,15 +540,8 @@ async function collectSelectiveTypingsDeclarations(
   });
   const followAllNamedReexports = includeAllTopLevel || fileDirectlyDefinesWantedName;
 
-  if (includeAllTopLevel || fileDirectlyDefinesWantedName) {
+  if (followAllNamedReexports) {
     declarations.push(...directNamedEntries);
-  } else {
-    for (const entry of directNamedEntries) {
-      const exportedNames = nodeModuleExportedNames(entry);
-      if (exportedNames.some((name) => exportedNamesWanted.has(name))) {
-        declarations.push(entry);
-      }
-    }
   }
 
   const forwardedExportNameByLocalName = new Map<string, string>();
@@ -565,6 +591,16 @@ async function collectSelectiveTypingsDeclarations(
         ? asAliasedExportedTypingsEntry(entry, forwardedName, declarationName, typingsPath)
         : entry;
     }));
+  }
+
+  // An entry point can augment a global even if it only re-exports
+  // the requested symbol. Keep its private declarations out of scope.
+  if (!followAllNamedReexports) {
+    for (const entry of directNamedEntries) {
+      if (entry.statement instanceof NamespaceStatement && entry.statement.globalAugmentation) {
+        declarations.push(entry);
+      }
+    }
   }
 
   for (const statement of index.ast.body) {

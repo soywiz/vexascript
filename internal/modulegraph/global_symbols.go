@@ -24,6 +24,12 @@ func (declarations ambientDeclarations) withGlobals(globals ambientDeclarations)
 	if len(globals.globals) == 0 {
 		return declarations
 	}
+	if declarations.scopes == nil {
+		declarations.scopes = globals.scopes
+	} else if len(globals.scopes) != 0 {
+		declarations.scopes = maps.Clone(declarations.scopes)
+		maps.Copy(declarations.scopes, globals.scopes)
+	}
 	declarations.globals = slices.Concat(declarations.globals, globals.globals)
 	if declarations.origins == nil {
 		declarations.origins = globals.origins

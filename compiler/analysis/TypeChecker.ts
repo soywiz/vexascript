@@ -7753,10 +7753,6 @@ export class TypeChecker {
     if (objectType) {
       return objectType;
     }
-    const typeQueryType = this.typeFromTypeQueryNameLoose(typeName);
-    if (typeQueryType) {
-      return typeQueryType;
-    }
     const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
     if (unionParts.length > 1) {
       return unionType(unionParts.map((part): AnalysisType =>
@@ -7770,6 +7766,10 @@ export class TypeChecker {
           this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
         )
       );
+    }
+    const typeQueryType = this.typeFromTypeQueryNameLoose(typeName);
+    if (typeQueryType) {
+      return typeQueryType;
     }
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
@@ -12515,6 +12515,15 @@ export class TypeChecker {
 
     const objectType = this.resolveTypeNameText(indexedAccess.objectTypeName, node, scope, false);
     const indexType = this.resolveTypeNameText(indexedAccess.indexTypeName, node, scope, false);
+    if (objectType instanceof NamedType && objectType.name.endsWith("]")) {
+      const bound = this.indexedTypeBound(objectType.name);
+      if (bound) {
+        if (!isUnknownType(bound) && !(bound instanceof BuiltinType && bound.name === "any")) {
+          this.indexedAccessType(bound, indexType, node);
+        }
+        return namedType(`${objectType.name}[${this.indexedAccessTypeText(indexType)}]`);
+      }
+    }
     return this.indexedAccessType(objectType, indexType, node);
   }
 
@@ -12643,20 +12652,29 @@ export class TypeChecker {
       this.indexedTypeBoundIsAssignable(target, source);
   }
 
+  // Keep the symbolic path for substitution, but check nested indices
+  // against the constraint of the root parameter while it is in scope.
+  private indexedTypeBound(name: string): AnalysisType | null {
+    const indices: string[] = [];
+    let projection = splitIndexedAccessTypeName(name);
+    while (projection) {
+      indices.push(projection.indexTypeName);
+      name = projection.objectTypeName;
+      projection = splitIndexedAccessTypeName(name);
+    }
+    if (!indices.length || !this.isActiveTypeParameter(name)) return null;
+    let bound = this.activeTypeParameterConstraint(name) ?? UNKNOWN_TYPE;
+    for (const index of indices.reverse()) {
+      if (isUnknownType(bound) || (bound instanceof BuiltinType && bound.name === "any")) return UNKNOWN_TYPE;
+      bound = this.indexedAccessType(bound, this.typeFromTypeNameLoose(index));
+    }
+    return bound;
+  }
+
   private indexedTypeBoundIsAssignable(projectedType: AnalysisType, targetType: AnalysisType): boolean {
-    if (!(projectedType instanceof NamedType)) {
-      return false;
-    }
-    const projection = splitIndexedAccessTypeName(projectedType.name);
-    if (!projection) {
-      return false;
-    }
-    const constraint = this.activeTypeParameterConstraint(projection.objectTypeName);
-    if (!constraint) {
-      return false;
-    }
-    const bound = this.indexedAccessType(constraint, this.typeFromTypeNameLoose(projection.indexTypeName));
-    return !isUnknownType(bound) && this.isTypeAssignable(bound, targetType);
+    if (!(projectedType instanceof NamedType)) return false;
+    const bound = this.indexedTypeBound(projectedType.name);
+    return bound !== null && !isUnknownType(bound) && this.isTypeAssignable(bound, targetType);
   }
 
   private indexedAccessType(objectType: AnalysisType, indexType: AnalysisType, node?: Node): AnalysisType {
@@ -13746,6 +13764,48 @@ export class TypeChecker {
     return null;
   }
 
+  // The discriminator is a static property. Index it once before projecting
+  // the instances, which no longer carry those static fields.
+  private mappedConstructorInstances(
+    text: string,
+    key: string,
+    substitutions: Map<string, AnalysisType>
+  ): Map<string, AnalysisType> | undefined {
+    if (!text.trimStart().startsWith("InstanceType<")) return undefined;
+    const utility = parseTypeNameShape(text.trim());
+    if (utility.baseName !== "InstanceType" || utility.arrayDepth || utility.typeArguments.length !== 1) return undefined;
+    const filter = parseTypeNameShape(utility.typeArguments[0]!);
+    if (filter.baseName !== "Extract" || filter.arrayDepth || filter.typeArguments.length !== 2) return undefined;
+    const path: string[] = [];
+    let pattern = filter.typeArguments[1]!.trim();
+    while (pattern !== key) {
+      const fields = parseObjectTypeAnnotation(pattern);
+      if (fields?.length !== 1 || fields[0]!.optional || fields[0]!.callSignature) return undefined;
+      path.push(normalizePropertyName(fields[0]!.name));
+      pattern = fields[0]!.typeName.trim();
+    }
+    if (path.length === 0) return undefined;
+
+    const constructors = this.typeFromTypeNameLooseWithSubstitutions(filter.typeArguments[0]!, substitutions);
+    const instances = new Map<string, AnalysisType>();
+    for (const constructor of constructors instanceof UnionType ? constructors.types : [constructors]) {
+      if (!(constructor instanceof NamedType)) return undefined;
+      const member = this.findClassMember(constructor.name, path[0]!)?.member;
+      if (!member || !("isStatic" in member) || !member.isStatic) return undefined;
+      let value: AnalysisType = constructor;
+      for (const name of path) {
+        const property = this.memberTypeFromObjectType(value, name);
+        if (!property) return undefined;
+        value = property;
+      }
+      if (!(value instanceof LiteralType) || (value.base !== "string" && value.base !== "number")) return undefined;
+      const tag = String(value.value);
+      const previous = instances.get(tag);
+      instances.set(tag, previous ? unionType([previous, constructor]) : constructor);
+    }
+    return instances;
+  }
+
   private resolveMappedUtilityTypeText(
     trimmedTarget: string,
     substitutions: Map<string, AnalysisType>
@@ -13770,9 +13830,12 @@ export class TypeChecker {
     }
 
     const directKeySourceParameterName = /^([A-Za-z_$][\w$]*)$/.exec(keySourceText.trim())?.[1];
-    if (directKeySourceParameterName) {
-      const substitutedKeySource = substitutions.get(directKeySourceParameterName);
-      const expandedKeySource = this.expandTypeAliases(substitutedKeySource ?? namedType(directKeySourceParameterName));
+    const keyAlias = /^([\w$.]+)<.+>$/.exec(keySourceText)?.[1];
+    if (directKeySourceParameterName || (keyAlias && !keySourceText.includes("keyof ") && this.typeAliasForResolution(keyAlias))) {
+      const keySource = directKeySourceParameterName
+        ? substitutions.get(directKeySourceParameterName) ?? namedType(directKeySourceParameterName)
+        : this.typeFromTypeNameLooseWithSubstitutions(keySourceText, substitutions);
+      const expandedKeySource = this.expandTypeAliases(keySource);
       const keyTypes: AnalysisType[] = [];
       const enumeration = expandedKeySource instanceof NamedType
         ? this.enumStatementsByName.get(expandedKeySource.name)
@@ -13788,6 +13851,7 @@ export class TypeChecker {
       } else {
         keyTypes.push(expandedKeySource);
       }
+      const instances = this.mappedConstructorInstances(valueTypeText, keyParameterName, substitutions);
       const properties = new Map<string, AnalysisType>();
       for (const keyType of keyTypes) {
         let propertyName: string;
@@ -13807,10 +13871,8 @@ export class TypeChecker {
 
         const propertySubstitutions = new Map(substitutions);
         propertySubstitutions.set(keyParameterName, keyType);
-        const mappedPropertyType = this.typeFromTypeNameLooseWithSubstitutions(
-          valueTypeText.trim(),
-          propertySubstitutions
-        );
+        const mappedPropertyType = instances?.get(propertyName)
+          ?? this.typeFromTypeNameLooseWithSubstitutions(valueTypeText.trim(), propertySubstitutions);
         const remappedKeys = this.resolveMappedUtilityRemappedKeys(
           keyRemapText,
           keyParameterName,
@@ -15721,12 +15783,14 @@ export class TypeChecker {
 
   // Use instantiated property types where a string-based declaration lookup
   // loses mapped keys or the common members of a union.
-  completionMembers(type: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
-    if (type instanceof NamedType && (!type.typeArguments?.length || !this.typeAliasForResolution(type.name))) {
+  completionMembers(type: AnalysisType): { properties: ReadonlyMap<string, AnalysisType>; isUnion: boolean } | undefined {
+    if (type instanceof NamedType && !this.typeAliasForResolution(type.name)) {
       return undefined;
     }
     if (!(type instanceof NamedType || type instanceof UnionType || type instanceof IntersectionType)) return undefined;
-    return this.completionProperties(this.expandTypeAliases(type));
+    const expanded = this.expandTypeAliases(type);
+    const properties = this.completionProperties(expanded);
+    return properties ? { properties, isUnion: expanded instanceof UnionType } : undefined;
   }
 
   private completionProperties(type: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
@@ -18354,6 +18418,7 @@ export class TypeChecker {
     if (visited.has(visitKey)) {
       return null;
     }
+    const includeNamespace = visited.size === 0;
     visited.add(visitKey);
 
     const namespaceStatement = this.namespaceStatementsByName.get(type.name);
@@ -18558,7 +18623,9 @@ export class TypeChecker {
       }
       this.setterOnlyMembersCache.set(classStatement.name.name, setterOnlyNames);
 
-      if (namespaceStatement) {
+      // Namespace exports belong to the class value. A derived instance
+      // inherits only the members declared by the base class and interface.
+      if (includeNamespace && namespaceStatement) {
         for (const child of namespaceStatement.body.body) {
           const declaration = child instanceof ExportStatement
             ? (child as ExportStatement).declaration ?? child
@@ -19185,10 +19252,6 @@ export class TypeChecker {
     if (objectType) {
       return objectType;
     }
-    const typeQueryType = this.typeFromTypeQueryNameLoose(typeAnnotation.name);
-    if (typeQueryType) {
-      return typeQueryType;
-    }
     const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
     if (unionParts.length > 1) {
       return unionType(unionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
@@ -19198,6 +19261,10 @@ export class TypeChecker {
       return this.intersectionWithNonNullishObjectIdentity(
         intersectionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part))
       );
+    }
+    const typeQueryType = this.typeFromTypeQueryNameLoose(typeAnnotation.name);
+    if (typeQueryType) {
+      return typeQueryType;
     }
     const computedType = this.typeFromComputedTypeNameLoose(typeAnnotation.name);
     if (computedType) {
@@ -19340,10 +19407,6 @@ export class TypeChecker {
     if (objectType) {
       return objectType;
     }
-    const typeQueryType = this.typeFromTypeQueryNameLoose(typeName);
-    if (typeQueryType) {
-      return typeQueryType;
-    }
     const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
     if (unionParts.length > 1) {
       return unionType(unionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
@@ -19351,6 +19414,10 @@ export class TypeChecker {
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
       return this.intersectionWithNonNullishObjectIdentity(intersectionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
+    }
+    const typeQueryType = this.typeFromTypeQueryNameLoose(typeName);
+    if (typeQueryType) {
+      return typeQueryType;
     }
     const computedType = this.typeFromComputedTypeNameLoose(typeName);
     if (computedType) {
@@ -19423,7 +19490,15 @@ export class TypeChecker {
 
     const reference = normalizedTypeName.slice("typeof ".length).trim();
     if (reference.startsWith("import(")) {
-      return this.resolveInlineModuleType(reference, [], true) ?? UNKNOWN_TYPE;
+      const resolved = this.resolveInlineModuleType(reference, [], true);
+      if (resolved) return resolved;
+      const node = this.activeTypeAliasResolutionNodes.at(-1);
+      const imported = node && getAmbientClassImport(node, reference);
+      if (!node || !imported) return UNKNOWN_TYPE;
+      const name = imported.declaration.name.name;
+      return this.classStatementsByName.get(name) === imported.declaration
+        ? namedType(name)
+        : this.ambientImportedClassType(reference, node);
     }
 
     const path = reference.split(".").filter((part) => part.length > 0);

@@ -543,7 +543,6 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 				}
 			}
 		}
-		ambient := sources.projectAmbientTypes(module.Path).withGlobals(visibleGlobals)
 		sources.values[module.Program] = declarationValues{}
 		fromPath := make(map[string]*Module, len(module.Dependencies))
 		for _, dependency := range module.Dependencies {
@@ -578,6 +577,7 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 				}
 			}
 		}
+		ambient := sources.moduleAmbientTypes(module.Path, module.Program).withGlobals(visibleGlobals)
 		domLibrary := false
 		// VexaScript lowering needs DOM constructors and promise signatures even without diagnostics.
 		if options.CheckTypes || !module.EmitsRawTypeScript() {

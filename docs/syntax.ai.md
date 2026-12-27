@@ -42,6 +42,12 @@ Contextual names are valid on class and interface members. Both modes accept
 `<T,>(x: T) => x`, `type Id = <T>(x: T) => T`, and `const`, `in` or `out`
 modifiers in type parameter lists.
 
+Package declarations can reopen global interfaces through
+`/// <reference path="..." />`. For a constructor array `T`, use
+`T[number]["info"]["tag"]` to select static tag literals and
+`InstanceType<Extract<T[number], { info: { tag: K } }>>` to obtain the
+instance for tag `K`. A union exposes the members common to its branches.
+
 ## Variables
 
 | VexaScript | TypeScript | Notes |

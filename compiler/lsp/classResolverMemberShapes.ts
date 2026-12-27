@@ -96,6 +96,7 @@ export function resolveClassOwnMember(
   }
 
   const analysis: Analysis | undefined = context?.analysis;
+  let method: ResolvedClassMember | undefined;
   const expressionTypes = analysis ? analysis.getExpressionTypes() : undefined;
   for (const member of classStatement.members) {
     if (member.name.name !== memberName) {
@@ -155,10 +156,16 @@ export function resolveClassOwnMember(
       return result;
     }
 
-    return resolvedMethod(classStatement.name.name, member, substitutions).member;
+    const resolved = resolvedMethod(classStatement.name.name, member, substitutions);
+    if (!classStatement.declared) return resolved.member;
+    if (!method) {
+      method = resolved.member;
+    } else {
+      (method.overloads ??= [method.signature!]).push(resolved.signature);
+    }
   }
 
-  return null;
+  return method ?? null;
 }
 
 export function classOwnMemberKind(

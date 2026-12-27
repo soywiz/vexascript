@@ -60,6 +60,7 @@ import {
 } from "compiler/analysis/typeNames";
 import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
 import {
+  bindDeclarationConstructors,
   collectDeclarationNamespaceInterfaces,
   getNodeModuleTypings,
   getNodeModuleTypingsForImportNames,
@@ -3851,6 +3852,10 @@ async function collectAllImportedDeclarationsUncached(
         for (const declaration of importedNodeModuleDeclarations) {
           const declarationPath = importedNodeModuleDeclarationPaths.get(declaration);
           if (declarationPath) {
+            const raw = unwrapExportedDeclaration(declaration) ?? declaration;
+            if (raw instanceof VarStatement) {
+              await bindDeclarationConstructors(raw, declarationPath, { vfs: context.vfs });
+            }
             let interfaces = namespaceInterfacesByPath.get(declarationPath);
             if (!interfaces) {
               interfaces = await collectDeclarationNamespaceInterfaces(declarationPath, { vfs: context.vfs });

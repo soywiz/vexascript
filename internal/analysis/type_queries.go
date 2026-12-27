@@ -84,6 +84,13 @@ func (s *scope) queryValueType(name string) typeMember {
 		}
 		if binding == nil || imported {
 			item := current.importedType(name)
+			// Project explicit declaration types in their own module. A
+			// precomputed value may already have lost the import bindings.
+			if variable := item.ValueDeclaration; variable != nil && variable.TypeAnnotation != nil && declarationModule(item.SourcePath) {
+				if _, simple := variable.Name.(*syntax.Identifier); simple {
+					return typeMember{name: variable.TypeAnnotation.Name, scope: current.importScope(item)}
+				}
+			}
 			if function, callable := item.Declaration.(*syntax.Function); callable {
 				origin := current.importScope(item)
 				result := "any"
@@ -215,6 +222,20 @@ func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
 	return typeMember{name: valueType, scope: s}
 }
 
+// An inline import is relative to the file which declared it. Distinct
+// branches can re-export the same constructor through separate modules.
+func sameImportedClass(left, right *scope, name string) bool {
+	if !strings.HasPrefix(name, "import(") && !typeIdentifier(name) {
+		return false
+	}
+	first, _ := left.classType(name)
+	if first == nil {
+		return false
+	}
+	second, _ := right.classType(name)
+	return first == second
+}
+
 func sharesDeclarationFile(left, right *scope) bool {
 	if left == right {
 		return true
@@ -324,6 +345,11 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 				return value, true
 			}
 		}
+		// Project static members in the declaring module. Keep typeof
+		// intact elsewhere so constructor calls retain their signatures.
+		if class, _ := member.scope.classType(reference); class != nil {
+			return (typeMember{name: reference, scope: member.scope}).classProjection(reference, index, seen)
+		}
 		if resolved, exists := member.scope.queriedType(reference, seen); exists {
 			return resolved.at(index, seen)
 		}
@@ -345,12 +371,12 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			if location == nil {
 				locationPath, location = result.source()
 			}
+			name := result.resolvedName(seen)
 			if len(names) == 0 {
 				origin = result.scope
-			} else if !sharesDeclarationFile(origin, result.scope) {
-				sameOrigin = false
+			} else if sameOrigin && !sharesDeclarationFile(origin, result.scope) {
+				sameOrigin = len(names) == 1 && names[0] == name && sameImportedClass(origin, result.scope, name)
 			}
-			name := result.resolvedName(seen)
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}

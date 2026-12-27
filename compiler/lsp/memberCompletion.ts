@@ -7,7 +7,8 @@
  */
 import { createClassResolverCache, resolveClassStatementAcrossFiles } from "./classResolver";
 import type { ClassMemberAccessKind, ClassResolverCache, ClassResolverOptions } from "./classResolver";
-import { FunctionType, typeToString, UnionType } from "compiler/analysis/types";
+import { isNullishType } from "compiler/analysis/typeClassifiers";
+import { FunctionType, UnionType, typeToString } from "compiler/analysis/types";
 import { classResolverOptionsFromCompletionOptions, CompletionItemKind, matchesCompletionPrefix } from "./completionModel";
 import type { CompletionRequestOptions } from "./completionModel";
 import { Analysis } from "compiler/analysis/Analysis";
@@ -62,9 +63,21 @@ export async function buildMemberCompletionItemsForType(
   accessKind: ClassMemberAccessKind = "instance"
 ): Promise<CompletionItem[]> {
   // Array types (`T[]`) resolve their members from the declared `class Array<T>`.
+  const receiver = accessKind === "instance" && analysis.completionMembers
+    ? receiverFromContainingMemberAccess(analysis, line, prefixEndCharacter)
+    : undefined;
+  // Projecting a property shared by the branches can yield the same
+  // class several times. Resolve that class once with its usual ordering.
+  const branches = receiver?.type instanceof UnionType
+    ? new Set(receiver.type.types.filter((branch) => !isNullishType(branch)).map((branch) => typeToString(branch)))
+    : undefined;
+  if (branches?.size === 1) className = [...branches][0]!;
   const narrowedClassName = boxedCompletionTypeName(className);
   const resolvedClassName = arrayTypeNameToArrayAlias(narrowedClassName) ?? narrowedClassName;
-  const classStatement = narrowedClassName === className
+  const unionMembers = branches && branches.size > 1 && receiver
+    ? analysis.completionMembers?.(receiver.type)
+    : undefined;
+  const classStatement = !unionMembers && narrowedClassName === className
     ? (await resolveClassStatementAcrossFiles(
         ast,
         baseTypeName(resolvedClassName),
@@ -75,7 +88,7 @@ export async function buildMemberCompletionItemsForType(
   const extensionItems = accessKind === "static"
     ? []
     : await buildExtensionMemberCompletionItems(ast, className, prefix, options, analysis);
-  const classItems = classStatement
+  const classItems: CompletionItem[] = unionMembers ? [] : classStatement
     ? await buildClassMemberCompletionItems(
         classStatement,
         resolvedClassName,
@@ -102,17 +115,18 @@ export async function buildMemberCompletionItemsForType(
         resolverCache,
         { line, dotCharacter, prefixEndCharacter }
       );
-  if (!classStatement && accessKind === "instance" && analysis.completionMembers) {
-    const receiver = receiverFromContainingMemberAccess(analysis, line, prefixEndCharacter);
-    const members = receiver && analysis.completionMembers(receiver.type);
-    if (receiver && members) {
+  if (!classStatement && receiver && analysis.completionMembers) {
+    const members = unionMembers ?? analysis.completionMembers(receiver.type);
+    if (members) {
       const existing = new Set(classItems.map((item) => item.label));
-      for (const [name, type] of members) {
+      for (const [name, type] of members.properties) {
         if (existing.has(name) || name === "constructor" || name.startsWith("[") || !matchesCompletionPrefix(name, prefix)) continue;
+        const method = type instanceof FunctionType
+          || (type instanceof UnionType && type.types.every((branch) => branch instanceof FunctionType));
         classItems.push({
           label: name,
-          kind: type instanceof FunctionType ? CompletionItemKind.Method : CompletionItemKind.Field,
-          detail: `${receiver.type instanceof UnionType ? "Class" : "Type alias"} ${type instanceof FunctionType ? "method" : "property"}: ${typeToString(type)}`,
+          kind: method ? CompletionItemKind.Method : CompletionItemKind.Field,
+          detail: `${members.isUnion ? "Class" : "Type alias"} ${method ? "method" : "property"}: ${typeToString(type)}`,
           sortText: `2-${name}`
         });
       }

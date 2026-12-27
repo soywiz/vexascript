@@ -155,7 +155,7 @@ export class Analysis {
   private readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
   readonly canAccessClassMemberAt?: (line: number, character: number, owner: string, access: string) => boolean;
-  readonly completionMembers?: (type: AnalysisType) => ReadonlyMap<string, AnalysisType> | undefined;
+  readonly completionMembers?: TypeChecker["completionMembers"];
   private readonly contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, string>>;
   private readonly selectedCallResolutions: SelectedCallResolution[];

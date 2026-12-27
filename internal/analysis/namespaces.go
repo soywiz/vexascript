@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -99,7 +100,16 @@ func (s *scope) registerNamespace(node *syntax.Namespace, ambient bool) *namespa
 		case *syntax.TypeAlias:
 			local.defineAlias(item.Name.Name, item)
 		case *syntax.Interface:
-			local.setAlias(item.Name.Name, interfaceAlias(item, local))
+			alias := interfaceAlias(item, local)
+			if previous := local.aliases[item.Name.Name].object; local.namedInterfaces && previous != nil && previous != item {
+				// Reopened namespaces contribute to one interface. Leave the
+				// parsed declarations unchanged for other files and requests.
+				merged := *item
+				merged.Members = slices.Concat(previous.Members, item.Members)
+				merged.ExtendsTypes = slices.Concat(previous.ExtendsTypes, item.ExtendsTypes)
+				alias.object = &merged
+			}
+			local.setAlias(item.Name.Name, alias)
 		case *syntax.Class:
 			local.declareClassType(item)
 		case *syntax.Namespace:

@@ -68,6 +68,11 @@ accessors, generic arrows such as `<T,>(x: T) => x`, generic function types,
 and `const`, `in` and `out` type parameter modifiers. VexaScript accepts the
 variance syntax without separately checking declared variance.
 
+Both language servers follow global interface augmentations in a package
+entry and its triple-slash path references. When a mapped type uses
+`InstanceType<Extract<...>>` with a static literal discriminator, the
+resulting property exposes the selected instance's members.
+
 Object getters, setters and generic methods use TypeScript syntax. A leading
 `this: Type` declares a receiver and disappears from JavaScript. Both readers
 accept `function<T>(x: T) { return x }` and generic callbacks. They resolve

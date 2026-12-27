@@ -106,6 +106,7 @@ export interface ResolvedClassMember {
   kind: "field" | "method";
   typeName: string;
   signature?: ResolvedFunctionSignature;
+  overloads?: ResolvedFunctionSignature[];
   documentation?: string;
   deprecated?: boolean;
 }
@@ -985,12 +986,7 @@ async function resolveClassMemberRecursive(
   visitedClasses.add(visitKey);
 
   const substitutions = typeParameterSubstitutions(classStatement.typeParameters ?? [], objectTypeName);
-  const local = resolveClassOwnMember(classStatement, memberName, substitutions, classPropertyParameters, {
-    ast: context.ast,
-    options: context.options,
-    cache: context.cache,
-    ...(context.analysis ? { analysis: context.analysis } : {})
-  });
+  const local = resolveClassOwnMember(classStatement, memberName, substitutions, classPropertyParameters, context);
   if (local) {
     context.cache.classMemberByRequest.set(cacheKey, local);
     return local;
@@ -1036,7 +1032,9 @@ async function resolveClassMemberRecursive(
     }
   }
 
-  for (const implementedType of context.accessKind === "static" ? [] : classStatement.implementsTypes ?? []) {
+  // Declaration queries (including the missing-member quick fix) also
+  // need the contract. Access on an instance requires an actual member.
+  for (const implementedType of context.accessKind ? [] : classStatement.implementsTypes ?? []) {
     const specializedInterfaceType = substituteTypeNameText(implementedType.name, substitutions);
     const interfaceResolution = await resolveInterfaceStatementAcrossFiles(
       context.ast,
@@ -1427,27 +1425,6 @@ async function collectClassMemberNamesRecursive(
         visible
       );
     }
-  }
-
-  for (const implementedType of context.accessKind === "static" ? [] : classStatement.implementsTypes ?? []) {
-    const specializedInterfaceType = substituteTypeNameText(implementedType.name, substitutions);
-    const interfaceResolution = await resolveInterfaceStatementAcrossFiles(
-      context.ast,
-      baseTypeName(specializedInterfaceType),
-      context.options,
-      context.cache
-    );
-    if (!interfaceResolution) {
-      continue;
-    }
-    await collectInterfaceMemberNamesRecursive(
-      interfaceResolution.interfaceStatement,
-      specializedInterfaceType,
-      context,
-      visitedInterfaces,
-      names,
-      seenNames
-    );
   }
 }
 

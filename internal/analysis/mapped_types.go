@@ -60,6 +60,9 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, mode recordMo
 		shape := &typeShape{}
 		for _, part := range parts {
 			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, mode)
+			if !known && mode == recordForCompletion {
+				continue
+			}
 			if !known {
 				return nil, false
 			}
@@ -119,6 +122,9 @@ func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[alias
 	shape := &typeShape{}
 	for _, parent := range declaration.ExtendsTypes {
 		fields, known := (typeMember{name: parent.Name, scope: origin}).recordShape(seen, mode)
+		if !known && mode == recordForCompletion {
+			continue
+		}
 		if !known {
 			return nil, false
 		}
@@ -173,6 +179,71 @@ func (s *scope) mappedLiteralKeys(domain string) []string {
 		}
 	}
 	return splitTypeList(domain, '|')
+}
+
+// Index a discriminated constructor union once. Evaluating Extract separately
+// for every key would revisit all constructors for each mapped property.
+func (s *scope) mappedConstructorInstances(value, parameter string, seen map[aliasReference]bool) map[string]typeMember {
+	if !strings.HasPrefix(value, "InstanceType<") {
+		return nil
+	}
+	utility, args := typeReference(value)
+	if utility != "InstanceType" || len(args) != 1 {
+		return nil
+	}
+	filter, args := typeReference(args[0])
+	if filter != "Extract" || len(args) != 2 {
+		return nil
+	}
+	var path []string
+	for pattern := args[1]; pattern != parameter; {
+		shape, ok := objectShape(pattern, s)
+		if !ok || len(shape.fields) != 1 || shape.fields[0].optional {
+			return nil
+		}
+		field := shape.fields[0]
+		path = append(path, strconv.Quote(propertyKey(field.name)))
+		pattern = field.member.name
+	}
+	if len(path) == 0 {
+		return nil
+	}
+	instances := make(map[string]typeMember)
+	for _, branch := range s.scopedArgument(args[0], seen).unionAlternatives(seen) {
+		name, query := strings.CutPrefix(branch.name, "typeof ")
+		if !query {
+			return nil
+		}
+		class, origin := branch.scope.classType(name)
+		if class == nil {
+			return nil
+		}
+		field, _ := declaredClassMember(class, origin, propertyKey(path[0]))
+		if property, ok := field.(*syntax.Field); !ok || !property.Static {
+			return nil
+		}
+		instance := typeMember{name: name, scope: branch.scope}
+		tag := instance
+		for _, part := range path {
+			var ok bool
+			tag, ok = tag.at(part, seen)
+			if !ok {
+				return nil
+			}
+		}
+		key := tag.resolvedName(seen)
+		if !literalMappedKey(key) {
+			return nil
+		}
+		if previous, found := instances[key]; found {
+			if previous.scope != instance.scope {
+				return nil
+			}
+			instance.name = previous.name + " | " + instance.name
+		}
+		instances[key] = instance
+	}
+	return instances
 }
 
 func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeShape, bool) {
@@ -238,6 +309,7 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		})
 		return shape, true
 	}
+	instances := s.mappedConstructorInstances(value, parameter, seen)
 	indexedSource, indices := indexedType(value)
 	directIndex := len(indices) == 1 && indices[0] == parameter
 	for _, key := range keys {
@@ -257,6 +329,9 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 			}
 		}
 		member := typeMember{name: value, scope: origin}
+		if instance, found := instances[key]; found {
+			member = instance
+		}
 		var field typeField
 		var found bool
 		if sourceShape != nil {

@@ -1091,6 +1091,24 @@ A leading `this: Type` parameter describes the receiver inside a function. It co
 
 VexaScript keywords such as `val`, `fn`, `match`, `annotation` and `defer` are contextual. For example, `fn(42)` and `defer(1)` are ordinary calls. A `match` expression needs a brace body. A deferred expression such as `defer file.close()` still runs at scope exit. Class members and interface members may also use these names, including `val: number`, `fn(x: number): number` and `sync()`.
 
+When a package entry re-exports a class, its `declare global` blocks and those in files reached through `/// <reference path="..." />` can add members to the same interface. Each declaration contributes its own fields. A subclass inherits instance members. A namespace merged with its base class contributes names to the class value.
+
+A mapped type can use a static literal to select an instance from an array of constructors.
+
+```ts
+declare class Mail { static info: { tag: "message" }; send(): void }
+declare class Video { static info: { tag: "film" }; duration: number }
+declare const entries: (typeof Mail | typeof Video)[]
+type Tags<T extends readonly any[]> = T[number]["info"]["tag"]
+type Registry<T extends readonly any[]> = {
+  [K in Tags<T>]: InstanceType<Extract<T[number], { info: { tag: K } }>>
+}
+declare const registry: Registry<typeof entries>
+registry.film.duration
+```
+
+Here `registry.film` has type `Video`. On a union of classes that expose a registry, completion offers members shared by all branches.
+
 Ambient `declare namespace`, `declare module` and `declare global` blocks describe types and disappear from the JavaScript output. Interfaces allow `get` and `set` signatures for properties. Object literal methods and accessors can use `this` to access the receiver, including fields declared later. A getter takes zero value parameters and a setter takes one. Accessors support identifier, quoted and computed keys. A property read uses the getter's result type in either declaration order. Methods named `get()` or `set()` remain ordinary methods.
 
 ```ts

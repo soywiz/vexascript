@@ -136,15 +136,16 @@ export async function buildClassMemberCompletionItems(
     }
 
     const operatorSymbol = operatorSymbolFromMemberName(memberName);
-    const signature = resolved.signature;
-    const parameters = signature?.parameters.map((parameter) => `${parameter.name}: ${parameter.typeName}`);
+    const signatures = resolved.overloads ?? (resolved.signature ? [resolved.signature] : []);
+    const labels = signatures.map((signature) => {
+      const parameters = signature.parameters.map((parameter) => `${parameter.name}: ${parameter.typeName}`);
+      return `(${parameters.join(", ")}) => ${signature.returnTypeName}`;
+    });
     pushItem({
       label: memberName,
       kind: CompletionItemKind.Method,
       ...(operatorSymbol ? { filterText: memberName } : {}),
-      detail: signature && parameters
-        ? `Class method: (${parameters.join(", ")}) => ${signature.returnTypeName}`
-        : "Class method",
+      detail: labels.length > 0 ? `Class method: ${labels.join(" | ")}` : "Class method",
       ...(operatorSymbol && memberAccessEdit
         ? replaceMemberAccess(memberAccessEdit, ` ${operatorSymbol} `)
         : {}),

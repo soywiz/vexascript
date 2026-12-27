@@ -1,6 +1,7 @@
 package modulegraph
 
 import (
+	"bytes"
 	"maps"
 	"os"
 	"path/filepath"
@@ -183,6 +184,62 @@ func ambientEntry(importer, entry string) string {
 	return packageDeclarationEntry(importer, entry)
 }
 
+func referencedPaths(path string, source []byte) []string {
+	var paths []string
+	if !bytes.Contains(source, []byte("<reference")) {
+		return nil
+	}
+	for _, match := range declarationReferences.FindAllSubmatch(source, -1) {
+		target := filepath.FromSlash(string(match[1]))
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(path), target)
+		}
+		paths = append(paths, target)
+	}
+	return paths
+}
+
+// A package entry can reference files containing global augmentations.
+// Follow only the roots imported by this file. Exported module declarations
+// remain in their lexical scope and must not become project globals.
+func (sources *declarationSources) moduleAmbientTypes(path string, program *syntax.Program) ambientDeclarations {
+	ambient := sources.projectAmbientTypes(path)
+	seen := make(map[*syntax.Program]bool)
+	var extra ambientDeclarations
+	var visit func(string)
+	visit = func(file string) {
+		entry := sources.program(file)
+		if entry == nil || seen[entry] {
+			return
+		}
+		seen[entry] = true
+		for _, reference := range sources.references[entry] {
+			visit(reference)
+		}
+		for _, statement := range entry.Body {
+			if globals := globalStatements(statement); len(globals) > 0 {
+				if extra.origins == nil {
+					extra.origins = make(map[syntax.Node]string)
+					extra.scopes = make(map[syntax.Node]*syntax.Program)
+				}
+				extra.addScopedGlobals(file, entry, globals)
+			}
+		}
+	}
+	for _, statement := range program.Body {
+		if decl, ok := statement.(*syntax.Import); ok {
+			entry := sources.importEntries[declarationKey{filepath.Dir(path), decl.Path()}]
+			if decl.SideEffectOnly && !IsNodeBuiltin(decl.Path()) {
+				entry.path, entry.packageImport = sources.declarationImportEntry(path, decl.Path(), sources.importPaths(path))
+			}
+			if entry.packageImport && entry.path != "" {
+				visit(entry.path)
+			}
+		}
+	}
+	return ambient.withGlobals(extra)
+}
+
 func (declarations *ambientDeclarations) collect(file string, seen map[string]bool) {
 	key := moduleIdentity(file)
 	if seen[key] {
@@ -193,11 +250,7 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 	if err != nil {
 		return
 	}
-	for _, match := range declarationReferences.FindAllSubmatch(content, -1) {
-		reference := filepath.FromSlash(string(match[1]))
-		if !filepath.IsAbs(reference) {
-			reference = filepath.Join(filepath.Dir(file), reference)
-		}
+	for _, reference := range referencedPaths(file, content) {
 		declarations.collect(reference, seen)
 	}
 	if program := syntax.ParseDeclarations(string(content)); program != nil {

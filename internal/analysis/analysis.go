@@ -351,7 +351,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	for _, statement := range body {
 		switch node := declaration(statement).(type) {
 		case *syntax.Namespace:
-			s.registerNamespace(node, false)
+			s.registerNamespace(node, declarationModule(s.ambientOrigin(node)))
 		case *syntax.TypeAlias:
 			s.defineAlias(node.Name.Name, node)
 		case *syntax.AnnotationStatement:
@@ -363,7 +363,9 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 			}
 		case *syntax.Interface:
 			r.Interfaces[node.Name.Name] = node
-			s.setAlias(node.Name.Name, interfaceAlias(node, s))
+			if !s.namedInterfaces || s.aliases[node.Name.Name].object == nil {
+				s.setAlias(node.Name.Name, interfaceAlias(node, s))
+			}
 		case *syntax.Enum:
 			r.Enums[node.Name.Name] = node
 		}

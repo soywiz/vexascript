@@ -6,3 +6,5 @@ const output: typeof schema.io.output = 7
 type Pair = [first: string, second: number]
 const second: Pair[1] = 9
 console.log(schema.io.input, input, fallback, output, second)
+type Tags<T extends readonly any[]> = T[number]["info"]["tag"]
+type KnownTags<T extends readonly { info: { tag: string } }[]> = T[number]["info"]["tag"]

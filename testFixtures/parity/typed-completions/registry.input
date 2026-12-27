@@ -1,0 +1,3 @@
+import { player } from "channels"
+const current = player()
+current.^^^signal

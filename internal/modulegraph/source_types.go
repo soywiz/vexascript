@@ -30,6 +30,7 @@ type declarationSources struct {
 	siblings          map[*syntax.Program][]syntax.Node
 	paths             map[string]project.ImportPaths
 	ambient           map[string]ambientDeclarations
+	references        map[*syntax.Program][]string
 	projectTypes      map[string]ambientDeclarations
 }
 
@@ -75,6 +76,7 @@ func newDeclarationSources() *declarationSources {
 		siblings:      make(map[*syntax.Program][]syntax.Node),
 		paths:         make(map[string]project.ImportPaths),
 		ambient:       make(map[string]ambientDeclarations),
+		references:    make(map[*syntax.Program][]string),
 		projectTypes:  make(map[string]ambientDeclarations),
 	}
 }
@@ -85,8 +87,7 @@ func DeclarationOptions(path string, program *syntax.Program, openProgram func(s
 	sources.openProgram = openProgram
 	sources.programs[sources.identity(path)] = program
 	imports, types := sources.imports(path, program)
-	ambient := sources.projectAmbientTypes(path)
-	ambient = ambient.withGlobals(sources.projectGlobals(path))
+	ambient := sources.moduleAmbientTypes(path, program).withGlobals(sources.projectGlobals(path))
 	return analysis.Options{
 		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
 		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
@@ -478,6 +479,11 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 		suffix := ".d" + ext
 		if strings.HasSuffix(strings.ToLower(path), suffix) && ext != ".vx" {
 			program = syntax.ParseDeclarations(string(source))
+			if program != nil {
+				if references := referencedPaths(path, source); len(references) != 0 {
+					sources.references[program] = references
+				}
+			}
 		} else {
 			program, _ = syntax.Parse(string(source), lexer.Options{TypeScript: ext != ".vx", JSX: ext == ".vx" || ext == ".tsx"})
 		}
@@ -512,6 +518,7 @@ func (sources *declarationSources) valueTypesAt(path string, program *syntax.Pro
 		temporary.paths = maps.Clone(sources.paths)
 		temporary.siblings = maps.Clone(sources.siblings)
 		temporary.ambient = maps.Clone(sources.ambient)
+		temporary.references = maps.Clone(sources.references)
 		temporary.projectTypes = maps.Clone(sources.projectTypes)
 		temporary.lookupTypes = make(map[lookupTypeCacheKey]map[string]analysis.TypeImport)
 		sources.diagnosticsMu.Unlock()
@@ -524,7 +531,7 @@ func (sources *declarationSources) valueTypesAt(path string, program *syntax.Pro
 	// and mark the in-progress entry before following any type queries they make.
 	sources.values[program] = declarationValues{}
 	values, types := sources.imports(path, program)
-	ambient := sources.projectAmbientTypes(path)
+	ambient := sources.moduleAmbientTypes(path, program)
 	result := analysis.Analyze(program, analysis.Options{
 		SourcePath: path, Imports: values, Types: types, TypeModules: sources.typeModules(path), SkipTypeChecks: true,
 		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),

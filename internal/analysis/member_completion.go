@@ -51,6 +51,10 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 					return nil
 				}
 			}
+			// A field shared by a union has no single declaring class.
+			for i := range common {
+				common[i].Group = "2"
+			}
 			return slices.DeleteFunc(common, func(member ClassMember) bool { return member.Name == "constructor" })
 		}
 	}
@@ -69,6 +73,7 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 		}
 	}
 	names := make(map[typeMember]string)
+	var mergedInterfaces []typeAlias
 	current := value.scope
 	for name := receiverClass; name != ""; {
 		info := r.classes[name]
@@ -81,6 +86,9 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 		}
 		seenClasses[class] = true
 		// All declarations of this class share the same type arguments.
+		// Only signatures from the same class form an overload set. An
+		// override must continue to shadow its base class.
+		var overloads map[string]int
 		var instance *scope
 		addDeclaration := func(name string, declaration syntax.Node, group string) {
 			access, _ := classMemberAccess(declaration)
@@ -89,13 +97,26 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 				return
 			}
 			binding := info.Members[name]
-			if info.Declaration != class || binding == nil {
+			if info.Declaration != class || binding == nil || class.Declared && binding.Declaration != declaration {
 				binding = completionMemberBinding(declaration, class, origin)
 			}
 			if instance == nil {
 				instance = classInstanceScope(value, class, binding.declaredIn)
 			}
-			add(r.classCompletionMember(name, binding, group, instance, names))
+			item := r.classCompletionMember(name, binding, group, instance, names)
+			if class.Declared && item.Method {
+				if index, exists := overloads[name]; exists {
+					members[index].Type += " | " + item.Type
+					return
+				}
+				if !seenNames[name] {
+					if overloads == nil {
+						overloads = make(map[string]int)
+					}
+					overloads[name] = len(members)
+				}
+			}
+			add(item)
 		}
 		propertyGroup, fieldGroup := "2", "2"
 		if name == receiverClass {
@@ -136,15 +157,26 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 		}
 		if !static && origin != nil {
 			if alias, ok := origin.aliasAt(name); ok && alias.object != nil {
-				if shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool), plainRecord); known {
-					for _, field := range shape.fields {
-						contract := fieldContractMember(field)
-						add(ClassMember{Name: propertyKey(field.name), Type: contract.label(), Method: contract.method, Group: "2"})
-					}
-				}
+				mergedInterfaces = append(mergedInterfaces, alias)
 			}
 		}
 		name, current = origin.parentName(class), origin
+	}
+	// A merged interface supplements the class hierarchy. A base class
+	// method takes precedence over an interface with the same property.
+	for _, alias := range mergedInterfaces {
+		shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool), recordForCompletion)
+		if !known {
+			continue
+		}
+		for _, field := range shape.fields {
+			contract := fieldContractMember(field)
+			label := contract.label()
+			if _, path, ok := inlineImportType(label); ok && len(path) > 0 {
+				label = strings.Join(path, ".")
+			}
+			add(ClassMember{Name: propertyKey(field.name), Type: label, Method: contract.method, Group: "2"})
+		}
 	}
 	return members
 }

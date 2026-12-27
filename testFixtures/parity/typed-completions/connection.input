@@ -1,0 +1,3 @@
+import { Connection } from "channels"
+const connection = new Connection()
+connection.current.^^^active
