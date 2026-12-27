@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/project"
@@ -101,28 +103,33 @@ func (w Workspace) importSources(path string) iter.Seq2[string, *Document] {
 			}
 		}
 		seen := map[string]bool{path: true}
-		for _, target := range files {
+		files = slices.DeleteFunc(files, func(target string) bool {
 			if seen[target] {
-				continue
+				return true
 			}
 			seen[target] = true
-			module := w.importDocument(target)
-			if module == nil || module.Program == nil {
-				continue
-			}
-			importPath := aliases[target]
-			if importPath == "" {
-				relative, err := filepath.Rel(root, target)
-				if err != nil {
+			return false
+		})
+		for paths := range slices.Chunk(files, 64) {
+			for i, module := range w.importDocuments(paths) {
+				target := paths[i]
+				if module == nil || module.Program == nil {
 					continue
 				}
-				importPath = filepath.ToSlash(relative)
-				if !strings.HasPrefix(importPath, ".") {
-					importPath = "./" + importPath
+				importPath := aliases[target]
+				if importPath == "" {
+					relative, err := filepath.Rel(root, target)
+					if err != nil {
+						continue
+					}
+					importPath = filepath.ToSlash(relative)
+					if !strings.HasPrefix(importPath, ".") {
+						importPath = "./" + importPath
+					}
 				}
-			}
-			if !yield(importPath, module) {
-				return
+				if !yield(importPath, module) {
+					return
+				}
 			}
 		}
 	}
@@ -176,13 +183,39 @@ func (w Workspace) importCandidates(path string, imported map[string]bool, match
 	return candidates
 }
 
-func (w Workspace) importDocument(path string) *Document {
-	uri := URI(path)
+// Keep access to the editor's open documents on the request goroutine.
+// Only disk reads and parsing run independently. Return in source order so
+// duplicate names still select the same extension and import edit.
+func (w Workspace) importDocuments(paths []string) []*Document {
+	docs := make([]*Document, len(paths))
 	if w.OpenDocument != nil {
-		if document := w.OpenDocument(uri); document != nil {
-			return document
+		for i, path := range paths {
+			docs[i] = w.OpenDocument(URI(path))
 		}
 	}
+	workers := min(4, runtime.GOMAXPROCS(0), len(paths))
+	load := func(start int) {
+		for i := start; i < len(paths); i += workers {
+			if docs[i] == nil {
+				docs[i] = parseImportFile(paths[i])
+			}
+		}
+	}
+	var wg sync.WaitGroup
+	for i := 1; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			load(i)
+		}()
+	}
+	load(0)
+	wg.Wait()
+	return docs
+}
+
+func parseImportFile(path string) *Document {
+	uri := URI(path)
 	source, err := os.ReadFile(path)
 	if err != nil {
 		return nil
