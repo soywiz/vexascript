@@ -138,13 +138,16 @@ func (r *Result) callInferenceType(argument syntax.Node, expected string, parame
 			continue
 		}
 		constraint := typeName(parameter.Constraint, "")
-		switch argument.(type) {
+		switch value := argument.(type) {
 		case *syntax.Array:
 			if _, readonly, homogeneous := arrayType(constraint); parameter.Const && (!homogeneous || readonly) && !strings.HasPrefix(constraint, "Array<") {
 				return r.inferConstType(argument, caller)
 			}
 		case *syntax.Literal:
-			if parameter.Const || constraint == "string" || constraint == "number" || constraint == "boolean" {
+			// Keep a constrained string key until dependent return types have
+			// selected their branch, including constraints expressed via an alias.
+			stringKey := value.Kind == syntax.StringLiteral && constraint != ""
+			if parameter.Const || stringKey || constraint == "string" || constraint == "number" || constraint == "boolean" {
 				return r.inferConstType(argument, caller)
 			}
 		}

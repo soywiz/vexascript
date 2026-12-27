@@ -23,11 +23,6 @@ func runtimeInterfaceDeclarations(name string) []*syntax.Interface {
 	if cached, found := runtimeInterfaces.Load(name); found {
 		return cached.([]*syntax.Interface)
 	}
-	// Do not rescan the embedded libraries for every package type. Only
-	// cache declarations, never arbitrary names from an open document.
-	if !standardTypeNames()[name] && !domTypeNames()[name] {
-		return nil
-	}
 	sources := []struct{ fileName, text string }{
 		{"es2025.d.ts", vexascript.ECMAScriptDeclarations},
 		{"dom.d.ts", vexascript.DOMDeclarations},
@@ -194,10 +189,13 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 		}
 	}
 	name, arguments := typeReference(assertedNonNullType(textualType))
-	// A package interface can shadow a library interface with the same
-	// name. Resolve it in the producer's scope before offering globals.
-	if (standardTypeNames()[name] || domTypeNames()[name]) && r.typeMembers[receiver].isInterface() {
-		return "", nil
+	// A module-local interface shadows its library namesake. An ambient
+	// interface augments the library, so keep its existing members as well.
+	if member := r.typeMembers[receiver]; member.scope != nil && typeIdentifier(name) {
+		alias := member.interfaceAlias()
+		if alias.object != nil && alias.scope.ambientOrigin(alias.definition) == "" && alias.scope.filePath() != "" {
+			return "", nil
+		}
 	}
 	return name, arguments
 }

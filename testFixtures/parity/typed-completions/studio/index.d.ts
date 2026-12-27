@@ -35,3 +35,9 @@ export declare function current(): Location
 export declare function maybe(): Live | undefined
 
 export declare function deck(): Studio.Extras
+
+type Library = { albums: string }
+type Source<T, K> = [K] extends [keyof T] ? Builder<T> : never
+interface Builder<T> { compile(): Compiled }
+interface Compiled { sql: string; parameters: ReadonlyArray<unknown> }
+export declare function from<K extends keyof Library>(key: K): Source<Library, K>

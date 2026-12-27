@@ -509,7 +509,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if value.scope == nil || value.projection != nil && value.projection.name == value.name {
 		return nil, false
 	}
-	isInterface := value.isInterface()
+	isInterface := value.interfaceAlias().object != nil
 	if !isInterface && value.shape == nil {
 		if parts := value.constituents('&', make(map[aliasReference]bool)); len(parts) > 1 {
 			var members []RuntimeMember
@@ -519,7 +519,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 						members = append(members, RuntimeMember{Name: item.Name, Type: item.Type, Method: item.Method})
 					}
 				}
-				members = append(members, recordCompletionFields(part, part.isInterface())...)
+				members = append(members, recordCompletionFields(part, part.interfaceAlias().object != nil)...)
 			}
 			return members, false
 		}
@@ -657,7 +657,7 @@ func methodCompletionType(origin *scope, parameters []*syntax.TypeParameter, ann
 	})
 }
 
-func (value typeMember) isInterface() bool {
+func (value typeMember) interfaceAlias() typeAlias {
 	// A fluent call retains the bound receiver as its return type.
 	for {
 		argument, ok := value.scope.typeParameter(value.name)
@@ -669,8 +669,8 @@ func (value typeMember) isInterface() bool {
 	base, _ := typeReference(value.name)
 	for owner := value.scope; owner != nil; owner = owner.parent {
 		if alias, found := owner.aliasAt(base); found {
-			return alias.object != nil
+			return alias
 		}
 	}
-	return false
+	return typeAlias{}
 }

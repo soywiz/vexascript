@@ -1,0 +1,3 @@
+import { from } from "studio"
+const query = from("albums").compile()
+query.^^^parameters
