@@ -1,0 +1,3 @@
+class A { constructor(private secret: string, protected shared: number, public value: number) {} }
+declare const a: A
+a.^^^value

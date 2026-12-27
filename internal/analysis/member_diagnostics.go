@@ -164,22 +164,26 @@ func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.
 		r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
 		return
 	}
-	if access != "private" && access != "protected" {
+	if scope.canAccessClassMember(owner, access) {
 		return
-	}
-	for current := scope; current != nil; current = current.parent {
-		if active := current.enclosingClass; active != nil {
-			if active == owner || access == "protected" && classExtends(active, current, owner) {
-				return
-			}
-			break
-		}
 	}
 	if access == "private" {
 		r.addIssue(name, "MYL2000", "Member '%s' is private and can only be accessed within class '%s'", name.Name, owner.Name.Name)
 	} else {
 		r.addIssue(name, "MYL2000", "Member '%s' is protected and can only be accessed within class '%s' or its subclasses", name.Name, owner.Name.Name)
 	}
+}
+
+func (s *scope) canAccessClassMember(owner *syntax.Class, access string) bool {
+	if access != "private" && access != "protected" {
+		return true
+	}
+	for current := s; current != nil; current = current.parent {
+		if active := current.enclosingClass; active != nil {
+			return active == owner || access == "protected" && classExtends(active, current, owner)
+		}
+	}
+	return false
 }
 
 func classMemberAccess(declaration syntax.Node) (access string, static bool) {

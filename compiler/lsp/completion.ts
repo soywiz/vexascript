@@ -30,6 +30,7 @@ import {
 import type { CompletionRequestOptions } from "./completionModel";
 import { createAnalysisSession, editorParserOptions, type AnalysisSession } from "./analysisSession";
 import { buildExtensionMemberCompletionItems, buildMemberAccessCompletions } from "./memberCompletion";
+import { applySymbolMemberEdits } from "./memberCompletionItemBuilders";
 import { parseMemberAccessTarget } from "./memberCompletionParsing";
 import { inferLiteralTypeName } from "./memberCompletionTypeNames";
 import {
@@ -516,6 +517,7 @@ export async function createCompletionItemsForPosition(
   );
   if (memberCompletions !== null && memberCompletions.length > 0) {
     const items = memberCompletions.map(withCallSnippet);
+    applySymbolMemberEdits(items, options.text, line, character);
     options.onMemberItems?.(items);
     return items;
   }

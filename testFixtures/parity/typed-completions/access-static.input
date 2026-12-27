@@ -1,0 +1,5 @@
+class Parent {
+  private static key: string = ""
+  static shown: string = ""
+}
+Parent.^^^shown

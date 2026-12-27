@@ -1,0 +1,7 @@
+class Parent {
+  private secret: string = ""
+  protected shared: number = 1
+  public visible: boolean = true
+  private hidden() {}
+  inspect() { this.^^^ }
+}

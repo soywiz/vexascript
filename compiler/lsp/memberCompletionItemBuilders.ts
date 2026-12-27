@@ -44,6 +44,29 @@ function replaceMemberAccess(
   };
 }
 
+function bracketAccess(edit: MemberAccessEdit, sourceLine: string, key: string) {
+  const suffix = /^[\w$]*/.exec(sourceLine.slice(edit.prefixEndCharacter))?.[0] ?? "";
+  return replaceMemberAccess(
+    { ...edit, prefixEndCharacter: edit.prefixEndCharacter + suffix.length },
+    key,
+    sourceLine[edit.dotCharacter - 1] === "?"
+  );
+}
+
+// Compute replacement ranges from the original document. Recovery may have
+// inserted a temporary identifier after an otherwise empty dot.
+export function applySymbolMemberEdits(items: CompletionItem[], text: string | undefined, line: number, character: number): void {
+  if (!text || !items.some(item => item.label.startsWith("[Symbol."))) return;
+  const sourceLine = text.split("\n")[line] ?? "";
+  if (sourceLine[character - 1] !== "." || sourceLine[character - 2] === ".") return;
+  const edit = { line, dotCharacter: character - 1, prefixEndCharacter: character };
+  for (const item of items) {
+    if (!item.textEdit && /^\[Symbol\.[A-Za-z_$][\w$]*\]$/.test(item.label)) {
+      Object.assign(item, bracketAccess(edit, sourceLine, item.label));
+    }
+  }
+}
+
 export async function buildClassMemberCompletionItems(
   classStatement: ClassStatement,
   objectTypeName: string | undefined,
@@ -79,7 +102,8 @@ export async function buildClassMemberCompletionItems(
     options: resolverContext.options,
     cache: resolverContext.cache,
     accessKind
-  });
+  }, (owner, access) => access === "public" || !!(memberAccessEdit &&
+    analysis.canAccessClassMemberAt?.(memberAccessEdit.line, memberAccessEdit.dotCharacter, owner, access)));
   for (const memberName of memberNames) {
     const resolved = await resolveClassMember(classStatement, memberName, objectTypeName, {
       ast: resolverContext.ast,
@@ -144,14 +168,8 @@ export function buildInterfaceMemberCompletionItems(
       sortText: `2-${label}`
     };
     if (quoted && memberAccessEdit && !/^[a-zA-Z_$][\w$]*$/.test(label)) {
-      const { line, dotCharacter, prefixEndCharacter } = memberAccessEdit;
-      const sourceLine = text?.split("\n")[line] ?? "";
-      const suffix = /^[\w$]*/.exec(sourceLine.slice(prefixEndCharacter))?.[0] ?? "";
-      Object.assign(item, replaceMemberAccess(
-        { line, dotCharacter, prefixEndCharacter: prefixEndCharacter + suffix.length },
-        `[${JSON.stringify(label)}]`,
-        sourceLine[dotCharacter - 1] === "?"
-      ));
+      const sourceLine = text?.split("\n")[memberAccessEdit.line] ?? "";
+      Object.assign(item, bracketAccess(memberAccessEdit, sourceLine, `[${JSON.stringify(label)}]`));
     }
     items.push(item);
   }

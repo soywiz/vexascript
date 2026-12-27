@@ -16946,22 +16946,12 @@ export class TypeChecker {
       return;
     }
 
-    const currentClassName = this.enclosingClassName(scope);
+    if (this.canAccessClassMember(scope, classMember.declaringClassName, accessModifier)) return;
     if (accessModifier === "private") {
-      if (currentClassName === classMember.declaringClassName) {
-        return;
-      }
       this.issues.push({
         message: `Member '${propertyName}' is private and can only be accessed within class '${classMember.declaringClassName}'`,
         node: member.property
       });
-      return;
-    }
-
-    if (
-      currentClassName === classMember.declaringClassName ||
-      (currentClassName !== null && this.isClassDerivedFrom(currentClassName, classMember.declaringClassName))
-    ) {
       return;
     }
 
@@ -17017,6 +17007,12 @@ export class TypeChecker {
       return null;
     }
     return this.findClassMember(extendsType.name, memberName, visited, preferStatic);
+  }
+
+  canAccessClassMember(scope: Scope, owner: string, access: string): boolean {
+    if (access !== "private" && access !== "protected") return true;
+    const current = this.enclosingClassName(scope);
+    return current === owner || (access === "protected" && current !== null && this.isClassDerivedFrom(current, owner));
   }
 
   private enclosingClassName(scope: Scope): string | null {

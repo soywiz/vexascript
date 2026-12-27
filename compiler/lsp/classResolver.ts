@@ -1348,6 +1348,8 @@ async function collectInterfaceMemberNamesRecursive(
   }
 }
 
+type MemberVisibility = (owner: string, access: string) => boolean;
+
 async function collectClassMemberNamesRecursive(
   classStatement: ClassStatement,
   objectTypeName: string | undefined,
@@ -1355,7 +1357,8 @@ async function collectClassMemberNamesRecursive(
   visitedClasses: Set<string>,
   visitedInterfaces: Set<string>,
   names: string[],
-  seenNames: Set<string>
+  seenNames: Set<string>,
+  visible?: MemberVisibility
 ): Promise<void> {
   const visitKey = `${classStatement.name.name}|${objectTypeName ?? "<none>"}`;
   if (visitedClasses.has(visitKey)) {
@@ -1365,6 +1368,7 @@ async function collectClassMemberNamesRecursive(
 
   if (context.accessKind !== "static") {
     for (const parameter of classPropertyParameters(classStatement)) {
+      if (parameter.accessModifier && visible && !visible(classStatement.name.name, parameter.accessModifier)) continue;
       addUniqueMemberName(names, seenNames, bindingNameText(parameter.name));
     }
   }
@@ -1380,6 +1384,7 @@ async function collectClassMemberNamesRecursive(
         continue;
       }
     }
+    if (member.accessModifier && visible && !visible(classStatement.name.name, member.accessModifier)) continue;
     addUniqueMemberName(names, seenNames, member.name.name);
   }
 
@@ -1416,7 +1421,8 @@ async function collectClassMemberNamesRecursive(
         visitedClasses,
         visitedInterfaces,
         names,
-        seenNames
+        seenNames,
+        visible
       );
     }
   }
@@ -1446,7 +1452,8 @@ async function collectClassMemberNamesRecursive(
 export async function resolveClassMemberNames(
   classStatement: ClassStatement,
   objectTypeName?: string,
-  context?: ResolveClassMemberContext
+  context?: ResolveClassMemberContext,
+  visible?: MemberVisibility
 ): Promise<string[]> {
   const names: string[] = [];
   const seenNames = new Set<string>();
@@ -1468,7 +1475,8 @@ export async function resolveClassMemberNames(
     new Set<string>(),
     new Set<string>(),
     names,
-    seenNames
+    seenNames,
+    visible
   );
   return names;
 }

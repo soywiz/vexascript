@@ -37,7 +37,7 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 				if branch.name == "null" || branch.name == "undefined" {
 					continue
 				}
-				visible := r.classMembersForType(branch, false)
+				visible := r.classMembersForType(branch, false, caller)
 				if common == nil {
 					common = visible
 				} else {
@@ -54,10 +54,10 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 			return slices.DeleteFunc(common, func(member ClassMember) bool { return member.Name == "constructor" })
 		}
 	}
-	return r.classMembersForType(value, static)
+	return r.classMembersForType(value, static, caller)
 }
 
-func (r *Result) classMembersForType(value typeMember, static bool) []ClassMember {
+func (r *Result) classMembersForType(value typeMember, static bool, caller *scope) []ClassMember {
 	receiverClass, _ := typeReference(value.name)
 	var members []ClassMember
 	seenClasses := make(map[*syntax.Class]bool)
@@ -80,6 +80,11 @@ func (r *Result) classMembersForType(value typeMember, static bool) []ClassMembe
 		}
 		seenClasses[class] = true
 		addDeclaration := func(name string, declaration syntax.Node, group string) {
+			access, _ := classMemberAccess(declaration)
+			if !caller.canAccessClassMember(class, access) {
+				seenNames[name] = true
+				return
+			}
 			binding := info.Members[name]
 			if info.Declaration != class || binding == nil {
 				binding = completionMemberBinding(declaration, class, origin)
@@ -361,7 +366,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 		if parts := value.constituents('&', make(map[aliasReference]bool)); len(parts) > 1 {
 			var members []RuntimeMember
 			for _, part := range parts {
-				for _, item := range r.classMembersForType(part, false) {
+				for _, item := range r.classMembersForType(part, false, caller) {
 					if item.Name != "constructor" {
 						members = append(members, RuntimeMember{Name: item.Name, Type: item.Type, Method: item.Method})
 					}

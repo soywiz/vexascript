@@ -1,0 +1,6 @@
+class Store {
+  [Symbol.iterator](): number { return 1 }
+  first(): number { return 0 }
+}
+const store = new Store()
+store.^^^first()

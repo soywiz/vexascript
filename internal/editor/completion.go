@@ -42,6 +42,7 @@ var keywordCompletions = sync.OnceValue(func() []CompletionItem {
 	return items
 })
 
+var symbolMemberLabel = regexp.MustCompile(`^\[Symbol\.[A-Za-z_$][\w$]*\]$`)
 var incompleteFunctionName = regexp.MustCompile(`(?:^|[ \t])(?:fn|func|fun|function)[ \t]+[A-Za-z_$][A-Za-z0-9_$]*$`)
 
 func (w Workspace) Completions(d *Document, position Position, trigger string) []CompletionItem {
@@ -209,9 +210,24 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 			receiver = reference.Object
 		}
 	})
+	bracketAccess := func(item *CompletionItem, key string) {
+		end := position
+		for i := offset; i < len(source) && identifierPart(source[i]); i++ {
+			end.Character++
+		}
+		item.TextEdit = &Edit{Range: Range{propertyStart, end}, NewText: key}
+		if start < 2 || source[start-2] != '?' {
+			dot := Position{propertyStart.Line, propertyStart.Character - 1}
+			item.AdditionalTextEdits = []Edit{{Range: Range{dot, propertyStart}, NewText: ""}}
+		}
+	}
 	seen := make(map[string]bool)
 	add := func(item CompletionItem) {
 		if !seen[item.Label] && strings.HasPrefix(strings.ToLower(item.Label), prefix) {
+			if delimiterWidth == 1 && (start < 2 || source[start-2] != '.') &&
+				strings.HasPrefix(item.Label, "[Symbol.") && symbolMemberLabel.MatchString(item.Label) {
+				bracketAccess(&item, item.Label)
+			}
 			results = append(results, item)
 			seen[item.Label] = true
 		}
@@ -272,15 +288,7 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		item := runtimeCompletionItem(member)
 		if member.Computed && delimiterWidth == 1 && !strings.HasPrefix(item.Label, "[") {
 			key, _ := json.Marshal(item.Label)
-			end := position
-			for i := offset; i < len(source) && identifierPart(source[i]); i++ {
-				end.Character++
-			}
-			item.TextEdit = &Edit{Range: Range{propertyStart, end}, NewText: "[" + string(key) + "]"}
-			if start < 2 || source[start-2] != '?' {
-				dot := Position{propertyStart.Line, propertyStart.Character - 1}
-				item.AdditionalTextEdits = []Edit{{Range: Range{dot, propertyStart}, NewText: ""}}
-			}
+			bracketAccess(&item, "["+string(key)+"]")
 		}
 		if !isInterface {
 			item.Detail = strings.Replace(item.Detail, "Interface", "Type alias", 1)
@@ -356,6 +364,9 @@ func (w Workspace) extensionAutoImportCompletions(d *Document, receiver syntax.N
 }
 
 func addCompletionCall(item *CompletionItem) {
+	if strings.HasPrefix(item.Label, "[") {
+		return
+	}
 	item.InsertText = item.Label + "($1)"
 	item.InsertTextFormat = 2
 	item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
