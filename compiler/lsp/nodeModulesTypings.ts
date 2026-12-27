@@ -119,6 +119,7 @@ interface PublicExportsCacheEntry {
 }
 
 export interface NodeModuleTypingsWorkCounters {
+  constructorModuleVisits?: number;
   selectiveTypingsBuilds?: number;
   selectiveTypingsExactCacheHits?: number;
   selectiveTypingsSupersetCacheHits?: number;
@@ -218,36 +219,56 @@ async function getTypingsFileIndex(
   }
 }
 
+interface ConstructorUse {
+  moduleName: string;
+  bindingName: string;
+  imports: Map<string, AmbientClassImport>;
+}
+
+// Resolve relative paths in the source file first. Once resolved, several
+// registries can share a traversal without sharing their local bindings.
 export async function bindDeclarationConstructors(
-  statement: VarStatement,
-  filePath: string,
-  options: ModuleResolutionOptions
+  sources: ReadonlyMap<VarStatement, string>,
+  options: ModuleResolutionOptions,
+  workCounters?: NodeModuleTypingsWorkCounters
 ): Promise<void> {
-  const annotation = statement.typeAnnotation?.name;
-  if (!annotation?.includes("typeof import(")) return;
-  const byModule = new Map<string, Map<string, string>>();
-  for (const reference of inlineTypeReferences(annotation)) {
-    const names = byModule.get(reference.moduleName) ?? new Map<string, string>();
-    names.set(reference.exportedName, reference.bindingName);
-    byModule.set(reference.moduleName, names);
+  const requests = new Map<string, Map<string, ConstructorUse[]>>();
+  const bindings = new Map<VarStatement, Map<string, AmbientClassImport>>();
+  for (const [statement, filePath] of sources) {
+    const imports = new Map<string, AmbientClassImport>();
+    const targets = new Map<string, string | null>();
+    for (const ref of inlineTypeReferences(statement.typeAnnotation?.name ?? "")) {
+      if (!targets.has(ref.moduleName)) {
+        targets.set(ref.moduleName, await resolveReexportedTypingsPath(filePath, ref.moduleName, options));
+      }
+      const target = targets.get(ref.moduleName);
+      if (!target) continue;
+      const names = requests.get(target) ?? new Map<string, ConstructorUse[]>();
+      const users = names.get(ref.exportedName) ?? [];
+      users.push({ moduleName: ref.moduleName, bindingName: ref.bindingName, imports });
+      names.set(ref.exportedName, users);
+      requests.set(target, names);
+    }
+    bindings.set(statement, imports);
   }
 
-  const imports = new Map<string, AmbientClassImport>();
-  for (const [moduleName, names] of byModule) {
-    const target = await resolveReexportedTypingsPath(filePath, moduleName, options);
-    if (!target) continue;
+  for (const [target, names] of requests) {
+    if (workCounters) workCounters.constructorModuleVisits = (workCounters.constructorModuleVisits ?? 0) + 1;
     const entries = await collectSelectiveTypingsDeclarations(target, new Set(names.keys()), options, new Set());
     for (const entry of entries) {
       if (!canBeReexportedFrom(entry, target)) continue;
       const declaration = reexportedDeclaration(entry);
       if (!(declaration instanceof ClassStatement)) continue;
       for (const name of nodeModuleExportedNames(entry)) {
-        const binding = names.get(name);
-        if (binding) imports.set(binding, { moduleName, declaration });
+        for (const user of names.get(name) ?? []) {
+          user.imports.set(user.bindingName, { moduleName: user.moduleName, declaration });
+        }
       }
     }
   }
-  if (imports.size > 0) setAmbientClassImports(statement, imports);
+  for (const [statement, imports] of bindings) {
+    if (imports.size > 0) setAmbientClassImports(statement, imports);
+  }
 }
 
 export async function collectDeclarationNamespaceInterfaces(

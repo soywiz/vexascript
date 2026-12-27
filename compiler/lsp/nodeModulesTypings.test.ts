@@ -1,4 +1,5 @@
-import { NodeKind } from "compiler/ast/ast";
+import { getAmbientClassImport } from "compiler/importedSymbols";
+import { Identifier, NodeKind, VarStatement } from "compiler/ast/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, tmpdir, writeFile } from "../test/expect";
 import {
   clearNodeModuleTypingsCache,
@@ -12,7 +13,7 @@ import { collectImportedTypeDeclarations, collectAllImportedDeclarations } from 
 import { createAnalysisSession } from "./analysisSession";
 import dedent from "compiler/utils/dedent";
 import { AnalysisTypeKind, typeToString } from "compiler/analysis/types";
-import type { Identifier, Statement, VarStatement } from "compiler/ast/ast";
+import type { Statement } from "compiler/ast/ast";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 import { collectCrossFileTypeDiagnostics } from "./crossFileTypeDiagnostics";
@@ -272,6 +273,34 @@ describe("node_modules typings resolution", () => {
     expect(workCounters.typingsFileIndexBuilds).toBeLessThanOrEqual(4);
     expect(workCounters.typingsFileIndexEdgeResolutions).toBeLessThanOrEqual(4);
     expect(workCounters.typingsFileIndexCacheHits).toBeGreaterThan(0);
+  });
+
+  it("collects constructor imports once per resolved module and keeps each binding local", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-constructor-queries-"));
+    await makePackageWithTypings(root, "players", dedent`
+      declare const first: (typeof import("./media").Video)[];
+      declare const second: (typeof import("./media").Photo)[];
+      export type Playlist = typeof first | typeof second;
+    `);
+    await writeFile(join(root, "node_modules", "players", "media.d.ts"), dedent`
+      export class Video { duration: number }
+      export class Photo { width: number }
+    `, "utf8");
+    const source = 'import type { Playlist } from "players"';
+    const workCounters = { constructorModuleVisits: 0 };
+    const collected = await collectAllImportedDeclarations(createAnalysisSession(source).ast!, {
+      uri: `file://${join(root, "main.vx")}`, sourceRoots: [root], getSessionForFilePath: () => null, workCounters
+    });
+    const statements = collected.externalDeclarations.filter((entry): entry is VarStatement => entry instanceof VarStatement);
+    expect(statements).toHaveLength(2);
+    for (const statement of statements) {
+      const first = statement.name instanceof Identifier && statement.name.name === "first";
+      const included = first ? "Video" : "Photo";
+      const excluded = first ? "Photo" : "Video";
+      expect(getAmbientClassImport(statement, `import("./media").${included}`)?.declaration.name.name).toBe(included);
+      expect(getAmbientClassImport(statement, `import("./media").${excluded}`)).toBe(undefined);
+    }
+    expect(workCounters.constructorModuleVisits).toBe(1);
   });
 
   it("prefers the re-exported declaration over same-name support declarations", async () => {

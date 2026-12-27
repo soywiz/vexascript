@@ -48,6 +48,16 @@ diagnostic for `new URL(42)` when the global comes from a conditional
 `typeof` declaration. Project the static property at the index access and
 retain the constructor signature in the original query.
 
+The first full Pixi completion exposed a cost in the TypeScript server.
+Tracing inline constructor imports showed 20 walks of the same two modules
+across two analyses. Resolve each relative path at its declaration, group
+requests by the resolved module and give each statement only the bindings
+it requested. The same trace now records four walks. Median time inside
+constructor binding fell from 271 ms to 84 ms in three instrumented runs.
+The regression test counts one visit for two registries and checks that
+neither can see the other registry's class. It failed with two visits
+before batching.
+
 ## Execution metadata
 
 - Provider — OpenAI.

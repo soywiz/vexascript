@@ -65,6 +65,7 @@ import {
   getNodeModuleTypings,
   getNodeModuleTypingsForImportNames,
   type NodeModuleDeclarationEntry,
+  type NodeModuleTypingsWorkCounters,
   type NodeModuleTypings,
   nodeModuleExportedNamesForStatement
 } from "./nodeModulesTypings";
@@ -3209,15 +3210,9 @@ export interface CollectImportedDeclarationsContext extends ProjectContext {
   workCounters?: ImportedDeclarationsWorkCounters;
 }
 
-export interface ImportedDeclarationsWorkCounters {
+export interface ImportedDeclarationsWorkCounters extends NodeModuleTypingsWorkCounters {
   importedAnalysisBuilds?: number;
   importedAnalysisCacheHits?: number;
-  selectiveTypingsBuilds?: number;
-  selectiveTypingsExactCacheHits?: number;
-  selectiveTypingsSupersetCacheHits?: number;
-  typingsFileIndexBuilds?: number;
-  typingsFileIndexCacheHits?: number;
-  typingsFileIndexEdgeResolutions?: number;
 }
 
 async function resolveImportTargetInContext(
@@ -3690,6 +3685,7 @@ async function collectAllImportedDeclarationsUncached(
   const externalDeclarations: Statement[] = [];
   const externalDeclarationLocations = new Map<Statement, DeclarationLocation>();
   const externalDeclarationOriginKeys = new Set<string>();
+  const constructorSources = new Map<VarStatement, string>();
   const namespaceInterfacesByPath = new Map<string, ReadonlyMap<string, InterfaceStatement>>();
   const addExternalDeclaration = (declaration: Statement, filePath?: string): void => {
     const origin = declaration.firstToken?.range.start;
@@ -3853,8 +3849,8 @@ async function collectAllImportedDeclarationsUncached(
           const declarationPath = importedNodeModuleDeclarationPaths.get(declaration);
           if (declarationPath) {
             const raw = unwrapExportedDeclaration(declaration) ?? declaration;
-            if (raw instanceof VarStatement) {
-              await bindDeclarationConstructors(raw, declarationPath, { vfs: context.vfs });
+            if (raw instanceof VarStatement && raw.typeAnnotation?.name.includes("typeof import(")) {
+              constructorSources.set(raw, declarationPath);
             }
             let interfaces = namespaceInterfacesByPath.get(declarationPath);
             if (!interfaces) {
@@ -4260,6 +4256,9 @@ async function collectAllImportedDeclarationsUncached(
     }
   }
 
+  if (constructorSources.size) {
+    await bindDeclarationConstructors(constructorSources, { vfs: context.vfs }, context.workCounters);
+  }
   return {
     externalDeclarations,
     externalDeclarationLocations,
