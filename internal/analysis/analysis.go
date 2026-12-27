@@ -88,7 +88,6 @@ type Result struct {
 	Issues                  []Issue
 	CrossFileIssues         []Issue
 	imports                 map[string]ImportedType
-	importedExtensions      []Extension
 	importTypeUses          map[*Binding]bool
 	Calls                   []*syntax.Call
 	BaseFactories           map[*syntax.Identifier]*syntax.Call
@@ -115,9 +114,9 @@ type Result struct {
 	GetterCalls             map[*syntax.Member]string
 	ExtensionCalls          map[*syntax.Call]ExtensionCall
 	extensionMembers        map[*syntax.Member]Extension
+	ImportedExtensions      map[string][]Extension
 	ExportedExtensions      map[string][]Extension
 	extensions              map[string][]Extension
-	hasImportedExtensions   bool
 	ReceiverLambdas         map[*syntax.Arrow]ReceiverLambda
 	ReceiverLabels          map[*syntax.ReceiverLabel]*syntax.Arrow
 	implicitExtensions      map[*Binding]implicitExtension
@@ -133,6 +132,7 @@ func (r *Result) BundleDiagnostics() *Result {
 		Issues:                  r.Issues,
 		CrossFileIssues:         r.CrossFileIssues,
 		integerDivisionWarnings: r.integerDivisionWarnings,
+		ImportedExtensions:      r.ImportedExtensions,
 		ExportedExtensions:      r.ExportedExtensions,
 	}
 }
@@ -232,9 +232,12 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		implicitExtensions:   make(map[*Binding]implicitExtension),
 		initializing:         make(map[*Binding]int),
 	}
-	result.hasImportedExtensions = len(options.Extensions) > 0
+	if len(options.Extensions) != 0 {
+		result.ImportedExtensions = make(map[string][]Extension)
+	}
 	for _, extension := range options.Extensions {
 		extension.imported = true
+		result.ImportedExtensions[extension.Name] = append(result.ImportedExtensions[extension.Name], extension)
 		result.installExtension(extension, false)
 	}
 	runtime := standardGlobals()
@@ -262,7 +265,6 @@ func Analyze(program *syntax.Program, options Options) *Result {
 	file.sourcePath = options.SourcePath
 	file.sourceProgram = program
 	if options.TrackScopes {
-		result.importedExtensions = options.Extensions
 		result.importTypeUses = make(map[*Binding]bool)
 		result.scopedBindings = []scopedBindings{{scope: file, span: program.Location()}}
 		result.objectValueTypes = make(map[*syntax.ObjectEntry]typeMember)
@@ -1320,7 +1322,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			var extension Extension
 			var imported bool
 			extensionType := extensionTargetType(node, of)
-			if r.hasImportedExtensions {
+			if len(r.ImportedExtensions) != 0 {
 				extension, imported = r.findExtension(extensionType, name.Name, "any", true)
 			}
 			if !imported {

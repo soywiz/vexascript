@@ -17,7 +17,7 @@ export class MemberCompletionCache {
     const revision = ++this.revision;
     return items => {
       if (revision !== this.revision || text[offset - 1] !== ".") return;
-      const after = text.slice(offset).replace(/^[A-Za-z_][A-Za-z0-9_]*/, "");
+      const after = text.slice(offset).replace(/^[$\u200c\u200d\p{ID_Continue}]*/u, "");
       this.last = { uri, text, offset, after, items };
     };
   }
@@ -31,7 +31,7 @@ export class MemberCompletionCache {
     const start = last.offset;
     if (!text.startsWith(last.text.slice(0, start)) || !text.endsWith(last.after)) return;
     const end = text.length - last.after.length;
-    if (offset < start || offset > end || !/^(?:[A-Za-z_][A-Za-z0-9_]*)?$/.test(text.slice(start, end))) {
+    if (offset < start || offset > end || !/^[$\u200c\u200d\p{ID_Continue}]*$/u.test(text.slice(start, end))) {
       return;
     }
     const prefix = text.slice(start, offset);

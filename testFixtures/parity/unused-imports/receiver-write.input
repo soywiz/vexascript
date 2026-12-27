@@ -1,0 +1,5 @@
+import { View, Vec2, point } from "./utils.vx"
+const view = View(0, 0). {
+  point = Vec2(3, 5)
+}
+console.log(view.x)

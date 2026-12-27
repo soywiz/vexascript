@@ -1,6 +1,8 @@
 package analysis
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -30,5 +32,29 @@ func TestImportedScopesKeepSeparateLexicalPrograms(t *testing.T) {
 	}
 	if leftScope == rightScope || leftScope.resolveType("Payload") != "number" || rightScope.resolveType("Payload") != "string" {
 		t.Fatal("imports from separate lexical programs must preserve their own aliases")
+	}
+}
+
+func TestClassArgumentLabelPreservesRecursiveAndSharedAliases(t *testing.T) {
+	file := standardGlobals().child()
+	file.aliases = map[string]typeAlias{
+		"Link": {scope: file, target: "{ readonly next?: Link }"},
+	}
+	names := make(map[typeMember]string)
+	label := func(name string) string {
+		return (typeMember{name: name, scope: file}).classArgumentLabel(names, 0)
+	}
+	if got := label("Link"); got != "{ readonly next?: Link }" {
+		t.Errorf("recursive label = %q", got)
+	}
+	// The expanded tree would double in size at every level.
+	child := "Link"
+	for i := 0; i < 12; i++ {
+		name := fmt.Sprintf("Node%d", i)
+		file.aliases[name] = typeAlias{scope: file, target: fmt.Sprintf("{ left: %s, right: %s }", child, child)}
+		child = name
+	}
+	if got := label(child); !strings.Contains(got, "Node") || len(got) > 16384 {
+		t.Errorf("expected a bounded label with named subtrees, got %d bytes", len(got))
 	}
 }

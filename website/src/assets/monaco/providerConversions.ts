@@ -1,14 +1,6 @@
 import type { CompletionItem, Diagnostic } from "vscode-languageserver/node.js";
 import { DiagnosticSeverity } from "compiler/lsp/diagnosticSeverity";
-
-const CompletionItemKind = {
-  Method: 2,
-  Function: 3,
-} as const;
-
-const CompletionItemInsertTextFormat = {
-  Snippet: 2,
-} as const;
+import { withCallSnippet } from "compiler/lsp/completionModel";
 
 export interface MonacoMarkerSeverityValues {
   Error: number;
@@ -32,45 +24,27 @@ export interface MonacoLikeCompletionInsert {
   insertTextFormat?: number;
   command?: {
     title: string;
-    command: string;
+    id: string;
+    arguments?: unknown[];
   };
-}
-
-function isCallableCompletionItem(item: Pick<CompletionItem, "kind" | "label">): boolean {
-  if (item.kind !== CompletionItemKind.Method && item.kind !== CompletionItemKind.Function) {
-    return false;
-  }
-  return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(item.label);
 }
 
 export function completionInsertText(
   item: Pick<CompletionItem, "kind" | "label" | "insertText" | "insertTextFormat" | "command" | "textEdit">
 ): MonacoLikeCompletionInsert {
-  if (item.textEdit?.newText) {
-    return {
-      insertText: item.textEdit.newText,
-      ...(item.insertTextFormat !== undefined ? { insertTextFormat: item.insertTextFormat } : {}),
-      ...(item.command ? { command: item.command } : {}),
-    };
-  }
-  if (item.insertText) {
-    return {
-      insertText: item.insertText,
-      ...(item.insertTextFormat !== undefined ? { insertTextFormat: item.insertTextFormat } : {}),
-      ...(item.command ? { command: item.command } : {}),
-    };
-  }
-  if (isCallableCompletionItem(item)) {
-    return {
-      insertText: `${item.label}($1)`,
-      insertTextFormat: CompletionItemInsertTextFormat.Snippet,
+  const resolved = item.textEdit ? item : withCallSnippet(item);
+  const command = item.command ?? resolved.command;
+  return {
+    insertText: resolved.textEdit?.newText ?? resolved.insertText ?? resolved.label,
+    ...(resolved.insertTextFormat !== undefined ? { insertTextFormat: resolved.insertTextFormat } : {}),
+    ...(command ? {
       command: {
-        title: "Trigger parameter hints",
-        command: "editor.action.triggerParameterHints",
+        id: command.command,
+        title: command.title,
+        ...(command.arguments ? { arguments: command.arguments } : {}),
       },
-    };
-  }
-  return { insertText: item.label };
+    } : {}),
+  };
 }
 
 export function markerToDiagnostic(

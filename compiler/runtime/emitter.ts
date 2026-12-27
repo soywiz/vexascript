@@ -3008,6 +3008,39 @@ function emitNamespaceStatement(statement: NamespaceStatement): string {
   return lines.join("\n");
 }
 
+function emitExtensionProperty(property: VarStatement, receiverType: string, prefix: string): string {
+  const previousExtensionThis = activeExtensionThis;
+  const previousReceiverTypeName = activeExtensionReceiverTypeName;
+  activeExtensionThis = true;
+  activeExtensionReceiverTypeName = receiverType;
+  try {
+    if (property.accessors && property.accessors.length > 0) {
+      const propertyName = (property.name as Identifier).name;
+      const getter = property.accessors.find((accessor) => accessor.accessorKind === "get");
+      const setter = property.accessors.find((accessor) => accessor.accessorKind === "set");
+      const emittedStatements: string[] = [];
+      if (getter) {
+        emittedStatements.push(
+          `${prefix}const ${extensionPropertyRuntimeName(receiverType, propertyName)} = ($this) => ${emitScopedBlock(getter.body)};`
+        );
+      }
+      if (setter) {
+        const setterParameter = setter.parameters[0]
+          ? emitFunctionParameters(setter.parameters)
+          : "newValue";
+        emittedStatements.push(
+          `${prefix}const ${extensionPropertySetterRuntimeName(receiverType, propertyName)} = ($this, ${setterParameter}) => ${emitScopedBlock(setter.body)};`
+        );
+      }
+      return emittedStatements.join("\n");
+    }
+    return `${prefix}const ${extensionPropertyRuntimeName(receiverType, (property.name as Identifier).name)} = ($this) => ${property.initializer ? emitExpression(property.initializer) : "undefined"};`;
+  } finally {
+    activeExtensionThis = previousExtensionThis;
+    activeExtensionReceiverTypeName = previousReceiverTypeName;
+  }
+}
+
 export function emitStatement(statement: Statement): string {
   switch (statement.kind) {
     case NodeKind.ExportStatement: {
@@ -3045,6 +3078,10 @@ export function emitStatement(statement: Statement): string {
       }
       if (exportStatement.isDefault && exportStatement.declaration instanceof ExprStatement) {
         return `export default ${emitDefaultExpression(exportStatement.declaration.expression)};`;
+      }
+      const declaration = exportStatement.declaration;
+      if (!exportStatement.isDefault && declaration instanceof VarStatement && declaration.receiverType) {
+        return emitExtensionProperty(declaration, declaration.receiverType.name, "export ");
       }
       const emitted = emitStatement(exportStatement.declaration);
       if (!emitted) {
@@ -3120,36 +3157,7 @@ export function emitStatement(statement: Statement): string {
     case NodeKind.VarStatement: {
       const property = statement as VarStatement;
       if (property.receiverType) {
-        const previousExtensionThis = activeExtensionThis;
-        const previousReceiverTypeName = activeExtensionReceiverTypeName;
-        activeExtensionThis = true;
-        activeExtensionReceiverTypeName = property.receiverType.name;
-        try {
-          if (property.accessors && property.accessors.length > 0) {
-            const propertyName = (property.name as Identifier).name;
-            const getter = property.accessors.find((accessor) => accessor.accessorKind === "get");
-            const setter = property.accessors.find((accessor) => accessor.accessorKind === "set");
-            const emittedStatements: string[] = [];
-            if (getter) {
-              emittedStatements.push(
-                `const ${extensionPropertyRuntimeName(property.receiverType.name, propertyName)} = ($this) => ${emitScopedBlock(getter.body)};`
-              );
-            }
-            if (setter) {
-              const setterParameter = setter.parameters[0]
-                ? emitFunctionParameters(setter.parameters)
-                : "newValue";
-              emittedStatements.push(
-                `const ${extensionPropertySetterRuntimeName(property.receiverType.name, propertyName)} = ($this, ${setterParameter}) => ${emitScopedBlock(setter.body)};`
-              );
-            }
-            return emittedStatements.join("\n");
-          }
-          return `const ${extensionPropertyRuntimeName(property.receiverType.name, (property.name as Identifier).name)} = ($this) => ${property.initializer ? emitExpression(property.initializer) : "undefined"};`;
-        } finally {
-          activeExtensionThis = previousExtensionThis;
-          activeExtensionReceiverTypeName = previousReceiverTypeName;
-        }
+        return emitExtensionProperty(property, property.receiverType.name, "");
       }
       return emitVarStatement(property);
     }

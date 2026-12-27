@@ -1,0 +1,5 @@
+import { Directory } from "forms"
+type Profile = { id: number, name: string }
+type Database = { profile: Profile }
+const db = new Directory<Database>()
+db.^^^inspect()

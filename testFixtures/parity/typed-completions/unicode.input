@@ -1,0 +1,3 @@
+class 表 { 𐐀日本語(n: number) {} }
+const 変数 = new 表()
+変数.𐐀日^^^本

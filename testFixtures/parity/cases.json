@@ -79,6 +79,19 @@
     {"source": "declaration-keywords/configured-function.json","destination": "case-5/vexascript.json"},
     {"source": "declaration-keywords/configured-val.json","destination": "case-14/vexascript.json"}
   ]},
+  {"name": "build-extension-exports", "args": ["build", "helper.vx", "-o", "helper.js"], "timing": true, "expected": "local-extension-build/helper.expected", "files": {"helper.js": "local-extension-build/helper.js.expected"}, "setup": [
+    {"source": "local-extension-build/helper.input.vx", "destination": "helper.vx"}
+  ]},
+  {"name": "build-extension-imports", "args": ["build", "main.vx", "-o", "main.js"], "timing": true, "expected": "local-extension-build/main.expected", "files": {"main.js": "local-extension-build/main.js.expected"}, "execute": {"file": "main.js", "expected": "local-extension-build/main.run.expected"}, "setup": [
+    {"source": "local-extension-build/main.input.vx", "destination": "main.vx"},
+    {"source": "local-extension-build/helper.input.vx", "destination": "helper.vx"},
+    {"source": "local-extension-build/helper.js.expected", "destination": "helper.js"},
+    {"source": "local-extension-build/package.json", "destination": "package.json"}
+  ]},
+  {"name": "receiver-property-shadow", "args": ["bundle", "src/main.vx", "--platform", "node", "-o", "out.js"], "expected": "global-symbols/bundle.expected", "execute": {"file": "out.js", "expected": "unused-imports/receiver-shadow.run.expected"}, "setup": [
+    {"source": "diagnostic-projects/extension-property/utils.vx", "destination": "src/utils.vx"},
+    {"source": "unused-imports/receiver-shadow.input", "destination": "src/main.vx"}
+  ]},
   {"name": "lsp-unused-imports", "args": ["lsp", "--stdio"], "input": "lsp-unused-imports.input", "protocol": "lsp", "setup": [
     {"source": "unused-imports/fs.vx","destination": "imports-0/fs.vx"},
     {"source": "unused-imports/util.vx","destination": "imports-0/util.vx"},
@@ -93,7 +106,10 @@
     {"source": "unused-imports/source.vx","destination": "imports-4/source.vx"},
     {"source": "unused-imports/source.vx","destination": "imports-5/source.vx"},
     {"source": "unused-imports/source.vx","destination": "imports-6/source.vx"},
-    {"source": "unused-imports/source.vx","destination": "imports-7/source.vx"}
+    {"source": "unused-imports/source.vx","destination": "imports-7/source.vx"},
+    {"source": "diagnostic-projects/extension-property/utils.vx","destination": "imports-9/utils.vx"},
+    {"source": "diagnostic-projects/extension-property/utils.vx","destination": "imports-10/utils.vx"},
+    {"source": "diagnostic-projects/extension-property/utils.vx","destination": "imports-11/utils.vx"}
   ]},
   {"name": "lsp-extension-member-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-extension-member-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "extension-member-navigation/operators.vx", "destination": "operators/other.vx"}, {"source": "extension-member-navigation/extension-base.vx", "destination": "extension/lib.vx"}]},
   {"name": "lsp-runtime-declaration-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-runtime-declaration-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "runtime-declaration-navigation/dom.tsconfig.json", "destination": "dom/tsconfig.json"}]},

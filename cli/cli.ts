@@ -28,7 +28,7 @@ import {
   isDirectModuleExecution,
   openUrlInDefaultBrowser,
   renderSyntaxForCli,
-  resolveNodeModuleImportsForCli,
+  resolveSourceImportsForCli,
   runCommand as runProcessCommand,
   runAsyncMain,
   runTestFiles,
@@ -155,7 +155,7 @@ async function buildFile(
   const declarationsStartedAt = monotonicNow();
   const ambientDeclarations = await ambientDeclarationsForProject(sourcePath, project);
   const globalDeclarations = await globalDeclarationsForProject(project);
-  const imported = await resolveNodeModuleImportsForCli(
+  const imported = await resolveSourceImportsForCli(
     source,
     sourcePath,
     [...ambientDeclarations, ...globalDeclarations]
@@ -407,7 +407,7 @@ async function transpileSource(
   const project = await loadProject(sourcePath);
   const ambientDeclarations = await ambientDeclarationsForProject(sourcePath, project);
   const globalDeclarations = await globalDeclarationsForProject(project);
-  const imported = await resolveNodeModuleImportsForCli(
+  const imported = await resolveSourceImportsForCli(
     source,
     sourcePath,
     [...ambientDeclarations, ...globalDeclarations]

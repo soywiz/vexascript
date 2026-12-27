@@ -226,7 +226,8 @@ func identifierStart(c int) bool {
 		!unicode.Is(unicode.Pattern_Syntax, ch)
 }
 
-func identifierPart(c int) bool {
+// IsIdentifierPart reports whether a code point may continue a VexaScript identifier.
+func IsIdentifierPart(c int) bool {
 	return identifierStart(c) || digit(c) || c >= utf8.RuneSelf &&
 		(c == 0x200c || c == 0x200d || unicode.In(rune(c), unicode.Mn, unicode.Mc, unicode.Nd, unicode.Pc, unicode.Other_ID_Continue))
 }
@@ -243,7 +244,7 @@ func (r *reader) identifierCode() int {
 func (r *reader) readIdentifier() {
 	for {
 		c := r.identifierCode()
-		if !identifierPart(c) {
+		if !IsIdentifierPart(c) {
 			return
 		}
 		r.read()

@@ -110,7 +110,7 @@ export async function runTestFiles(
   }
 }
 
-export async function resolveNodeModuleImportsForCli(
+export async function resolveSourceImportsForCli(
   source: string,
   sourcePath: string,
   ambientGlobalDeclarations: readonly Statement[] = []
@@ -123,8 +123,8 @@ export async function resolveNodeModuleImportsForCli(
   if (!parsed.ast) {
     return { externalDeclarations: [], importedSymbols: new Map() };
   }
-  const { resolveNodeModuleImportsForRuntime } = await import("../compiler/nodeModuleImportResolution");
-  return await resolveNodeModuleImportsForRuntime(
+  const { resolveStandaloneImports } = await import("../compiler/nodeModuleImportResolution");
+  return await resolveStandaloneImports(
     parsed.ast,
     sourcePath,
     vfs(),

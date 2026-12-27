@@ -17,4 +17,7 @@
 {"id":17,"result":[{"diagnostics":[{"code":"MYL3002","message":"Imported symbol 'value' is never used.","range":{"end":{"character":32,"line":0},"start":{"character":27,"line":0}},"severity":4,"source":"vexa-ls","tags":[1]}],"edit":{"changes":{"file://@WORK@/imports-7/main.vx":[{"newText":"import { type Public } from \"./source.vx\"","range":{"end":{"character":53,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Remove unused import 'value'"}]}
 {"id":18,"result":{"items":[{"code":"MYL3001","message":"VexaScript: avoid 'any' when possible.","range":{"end":{"character":8,"line":0},"start":{"character":5,"line":0}},"severity":2,"source":"vexa-ls"}],"kind":"full","resultId":"1"}}
 {"id":19,"result":[{"edit":{"changes":{"file://@WORK@/imports-8/main.vx":[{"newText":"const","range":{"end":{"character":3,"line":0},"start":{"character":0,"line":0}}}]}},"kind":"quickfix","title":"Replace 'val' with 'const'"}]}
+{"id":21,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":22,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":23,"result":{"items":[{"code":"MYL3002","message":"Imported symbol 'point' is never used.","range":{"end":{"character":20,"line":0},"start":{"character":15,"line":0}},"severity":4,"source":"vexa-ls","tags":[1]}],"kind":"full","resultId":"1"}}
 {"id":20,"result":null}

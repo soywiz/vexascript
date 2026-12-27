@@ -15,7 +15,7 @@ func unparenthesizedType(name string) string {
 	return name
 }
 
-func (shape *typeShape) keys() string {
+func (shape *typeShape) propertyKeys() []string {
 	keys := make([]string, len(shape.fields))
 	for i, field := range shape.fields {
 		if field.name == "[string]" {
@@ -24,6 +24,11 @@ func (shape *typeShape) keys() string {
 			keys[i] = strconv.Quote(propertyKey(field.name))
 		}
 	}
+	return keys
+}
+
+func (shape *typeShape) keys() string {
+	keys := shape.propertyKeys()
 	if len(keys) == 0 {
 		return "never"
 	}
@@ -207,16 +212,25 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	if homomorphic {
 		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
 	}
-	var keys string
+	var keys []string
 	if sourceShape != nil {
-		keys = sourceShape.keys()
+		// Mapping an object preserves declaration order. Only the textual
+		// union produced by keyof needs canonical sorting.
+		used := make(map[string]bool)
+		for _, key := range sourceShape.propertyKeys() {
+			if !used[key] {
+				keys = append(keys, key)
+				used[key] = true
+			}
+		}
 	} else {
-		keys = s.resolveAlias(domain, seen)
+		domain := s.resolveAlias(domain, seen)
+		if domain == "never" {
+			return shape, true
+		}
+		keys = s.mappedLiteralKeys(domain)
 	}
-	if keys == "never" {
-		return shape, true
-	}
-	if keys == "string" && remapping == "" && modifier == "" {
+	if len(keys) == 1 && keys[0] == "string" && remapping == "" && modifier == "" {
 		origin := s.child()
 		origin.arguments = map[string]typeMember{parameter: {name: "string", scope: s}}
 		shape.fields = append(shape.fields, typeField{
@@ -226,7 +240,7 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	}
 	indexedSource, indices := indexedType(value)
 	directIndex := len(indices) == 1 && indices[0] == parameter
-	for _, key := range s.mappedLiteralKeys(keys) {
+	for _, key := range keys {
 		if !literalMappedKey(key) {
 			return nil, false
 		}

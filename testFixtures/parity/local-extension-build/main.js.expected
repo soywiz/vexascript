@@ -1,0 +1,8 @@
+import { Scale, Scale$$twice, Scale$$twice$set, Scale$$increase$$void } from "./helper.js";
+const meter = (($$receiver_block) => { ((__vexa_receiver_apply_0) => {
+const it = __vexa_receiver_apply_0;
+Scale$$twice$set(__vexa_receiver_apply_0, 10);
+return Scale$$increase$$void(__vexa_receiver_apply_0);
+})($$receiver_block); return $$receiver_block; })(new Scale(3));
+console.log(Scale$$twice(meter), meter.value);
+//# sourceMappingURL=main.js.map

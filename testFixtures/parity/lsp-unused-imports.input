@@ -27,5 +27,11 @@
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imports-8/main.vx","languageId":"vexa","version":1}},"sourceFixture":"unused-imports/style-any.input"}
 {"jsonrpc":"2.0","method":"textDocument/diagnostic","id":18,"params":{"textDocument":{"uri":"@ROOT_URI@/imports-8/main.vx"}}}
 {"jsonrpc":"2.0","method":"textDocument/codeAction","id":19,"params":{"textDocument":{"uri":"@ROOT_URI@/imports-8/main.vx"},"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"context":{"diagnostics":[{"code":"MYL3001","message":"VexaScript: avoid 'any' when possible.","range":{"end":{"character":8,"line":0},"start":{"character":5,"line":0}},"severity":2,"source":"vexa-ls"}]}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imports-9/main.vx","languageId":"vexa","version":1}},"sourceFixture":"unused-imports/receiver-write.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":21,"params":{"textDocument":{"uri":"@ROOT_URI@/imports-9/main.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imports-10/main.vx","languageId":"vexa","version":1}},"sourceFixture":"unused-imports/receiver-read.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":22,"params":{"textDocument":{"uri":"@ROOT_URI@/imports-10/main.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imports-11/main.vx","languageId":"vexa","version":1}},"sourceFixture":"unused-imports/receiver-shadow.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":23,"params":{"textDocument":{"uri":"@ROOT_URI@/imports-11/main.vx"}}}
 {"jsonrpc":"2.0","method":"shutdown","id":20}
 {"jsonrpc":"2.0","method":"exit"}

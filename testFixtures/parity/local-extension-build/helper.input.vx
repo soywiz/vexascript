@@ -1,0 +1,6 @@
+export class Scale(var value: number)
+export var Scale.twice: number {
+  get => value * 2
+  set { value = newValue / 2 }
+}
+export fun Scale.increase() { value = value + 1 }

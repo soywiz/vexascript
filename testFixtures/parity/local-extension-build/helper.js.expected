@@ -1,0 +1,13 @@
+export class Scale {
+constructor(value) { this.value = value; }
+}
+export const Scale$$twice = ($this) => {
+return $this.value * 2;
+};
+export const Scale$$twice$set = ($this, newValue) => {
+$this.value = newValue / 2;
+};
+export function Scale$$increase$$void($this) {
+$this.value = $this.value + 1;
+}
+//# sourceMappingURL=helper.js.map

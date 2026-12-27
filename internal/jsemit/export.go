@@ -39,6 +39,9 @@ func (e emitter) exportCode(decl *syntax.Export) string {
 				return "export default " + e.classWithName(class, "default") + ";"
 			}
 		}
+		if property, ok := decl.Declaration.(*syntax.Variable); ok && property.ReceiverType != nil && !property.Declared && !decl.Default {
+			return e.extensionProperty(property, "export ")
+		}
 		code := e.statement(decl.Declaration)
 		if code == "" {
 			return ""

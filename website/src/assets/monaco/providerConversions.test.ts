@@ -11,8 +11,25 @@ describe("completionInsertText", () => {
       insertTextFormat: 2,
       command: {
         title: "Trigger parameter hints",
-        command: "editor.action.triggerParameterHints",
+        id: "editor.action.triggerParameterHints",
       },
+    });
+  });
+
+  it("runs the Monaco command after replacing a dollar-prefixed method", () => {
+    expect(completionInsertText({
+      label: "$extendTables",
+      kind: 2,
+      textEdit: {
+        range: { start: { line: 2, character: 6 }, end: { line: 2, character: 9 } },
+        newText: "\\$extendTables($1)",
+      },
+      insertTextFormat: 2,
+      command: { title: "Trigger parameter hints", command: "editor.action.triggerParameterHints" },
+    })).toEqual({
+      insertText: "\\$extendTables($1)",
+      insertTextFormat: 2,
+      command: { title: "Trigger parameter hints", id: "editor.action.triggerParameterHints" },
     });
   });
 
@@ -52,12 +69,14 @@ describe("completionInsertText", () => {
       command: {
         title: "Trigger suggest",
         command: "editor.action.triggerSuggest",
+        arguments: ["context"],
       },
     })).toEqual({
       insertText: "preference: ",
       command: {
         title: "Trigger suggest",
-        command: "editor.action.triggerSuggest",
+        id: "editor.action.triggerSuggest",
+        arguments: ["context"],
       },
     });
   });

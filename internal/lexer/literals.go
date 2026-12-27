@@ -63,7 +63,7 @@ func (r *reader) number(start Position) Text {
 		r.read()
 		message := "Invalid " + baseName + " number literal"
 		r.digits(start, valid, message, false, true)
-		if identifierPart(r.peek()) && !numberSuffix(r.peek()) {
+		if IsIdentifierPart(r.peek()) && !numberSuffix(r.peek()) {
 			r.fail(start, message)
 		}
 	} else {
@@ -238,7 +238,7 @@ func (r *reader) regexpMatchArm() bool {
 			inClass = false
 		case c == '/' && !inClass:
 			index++
-			for identifierPart(r.at(index)) {
+			for IsIdentifierPart(r.at(index)) {
 				index++
 			}
 			for whitespace(r.at(index)) {
@@ -271,7 +271,7 @@ func (r *reader) regexp(start Position) Text {
 			if r.pos.Offset == start.Offset+2 {
 				r.fail(start, "Empty regular expression literal")
 			}
-			r.readWhile(identifierPart)
+			r.readWhile(IsIdentifierPart)
 			return r.span(start)
 		}
 	}

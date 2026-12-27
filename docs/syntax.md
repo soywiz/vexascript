@@ -971,7 +971,17 @@ evaluation, including implicit awaits, when its receiver is nullish.
 Different receiver types can define extensions with the same name. A subclass
 can use a base class extension, but a member declared on the subclass takes
 precedence over the inherited extension. Inside a nested receiver block,
-`this` refers to the innermost receiver.
+`this` refers to the innermost receiver. A local declaration shadows a receiver
+member of the same name. For example, after `const hearts = 3` inside
+`hero. { ... }`, `hearts` reads the local and `this.hearts` reads the receiver
+property. A bare read or write that resolves to an imported extension counts
+as a use of that import.
+
+When compiling separate ES modules with `vexa build`, explicitly export the
+extension in its defining file. For a writable `export var Hero.hearts`, the
+compiler exports both accessors. Consumers import only `hearts` in their
+VexaScript source. The module graph in `vexa bundle` also supports implicit
+exports from `.vx` files.
 
 ### Generic extension methods and properties
 

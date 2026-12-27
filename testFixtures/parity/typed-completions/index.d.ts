@@ -79,3 +79,15 @@ export interface StoreFactory {
 }
 export declare const store: StoreFactory
 export * as tools from "./tools"
+
+export interface Pair<A, B> { first: A; second: B }
+export interface Select<DB, T> { source: DB; name: T }
+export declare class Query<DB> {
+  table<T extends keyof DB>(name: T): Select<DB, T>
+  row: DB
+}
+export declare class Directory<Schema> extends Query<Schema> {
+  inspect(): Schema
+  pair<T>(tag: T): Pair<Schema, T>
+  $extendTables<T>(tag: T): Pair<Schema, T>
+}

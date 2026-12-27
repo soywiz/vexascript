@@ -754,6 +754,10 @@ val number.seconds: Duration => Duration(this * 1000)
 10.seconds        // Duration(10000)
 ```
 
+For separately built ES modules, use `export` on the extension declaration.
+One named import of a writable property brings both generated accessors into
+scope. A receiver block can use the import through a bare assignment.
+
 Extension members must be imported before use; they are not automatically in scope across files:
 
 ```vexa
@@ -1158,7 +1162,9 @@ canvas.getContext("2d")?. {
 
 Inside the block, `x` and `y` resolve against the `Point` receiver. The complete
 expression still evaluates to that same `Point` instance. JavaScript emits the
-receiver block directly at the use site.
+receiver block directly at the use site. Local bindings take precedence over
+implicit members. If a local `x` exists, `this.x` still selects the receiver
+property. This also applies to imported extension properties.
 
 ### Cascade operator
 

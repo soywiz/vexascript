@@ -72,7 +72,7 @@ func (l *lexer) startsGenericSignature(previous *Token) bool {
 	return false
 }
 
-func jsxNamePart(c int) bool { return identifierPart(c) || c == '-' }
+func jsxNamePart(c int) bool { return IsIdentifierPart(c) || c == '-' }
 
 func (l *lexer) punctuation() {
 	start := l.pos

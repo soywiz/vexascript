@@ -23,17 +23,16 @@ import (
 )
 
 type Module struct {
-	Path               string
-	ID                 string
-	Static             bool
-	JSXImportSource    string
-	Program            *syntax.Program
-	JavaScript         *jsmodule.Module
-	Analysis           *analysis.Result
-	Dependencies       []Dependency
-	Assets             map[*syntax.Import]Asset
-	ImportedExtensions map[string][]analysis.Extension
-	GlobalSpecifier    string
+	Path            string
+	ID              string
+	Static          bool
+	JSXImportSource string
+	Program         *syntax.Program
+	JavaScript      *jsmodule.Module
+	Analysis        *analysis.Result
+	Dependencies    []Dependency
+	Assets          map[*syntax.Import]Asset
+	GlobalSpecifier string
 }
 
 type Asset struct {
@@ -492,7 +491,6 @@ func (sources *declarationSources) diagnosticOrder(entry *Module, modules []*Mod
 func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSources {
 	for _, module := range g.CompiledModules() {
 		module.Analysis = nil
-		module.ImportedExtensions = nil
 	}
 	var sources *declarationSources
 	if g.analysisSources == nil {
@@ -554,7 +552,6 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 		imports := make(map[string]analysis.ImportedType)
 		types := make(map[string]analysis.TypeImport)
 		paths := sources.importPaths(module.Path)
-		extensions := make(map[string][]analysis.Extension)
 		var allExtensions []analysis.Extension
 		for _, statement := range module.Program.Body {
 			decl, ok := statement.(*syntax.Import)
@@ -576,13 +573,11 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 				if target != nil && target.Analysis != nil {
 					for _, info := range target.Analysis.ExportedExtensions[specifier.Imported.Name] {
 						info.Name = specifier.BoundName().Name
-						extensions[info.Name] = append(extensions[info.Name], info)
 						allExtensions = append(allExtensions, info)
 					}
 				}
 			}
 		}
-		module.ImportedExtensions = extensions
 		domLibrary := false
 		// VexaScript lowering needs DOM constructors and promise signatures even without diagnostics.
 		if options.CheckTypes || !module.EmitsRawTypeScript() {

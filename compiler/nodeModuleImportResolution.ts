@@ -34,17 +34,15 @@ export function createNodeModuleImportResolutionCache(): NodeModuleImportResolut
   return { entries: new Map() };
 }
 
-async function resolveNodeModuleImportsForRuntimeUncached(
+async function collectSourceImports(
   imports: ImportStatement[],
   importerFilePath: string,
   vfs: Vfs,
   ambientGlobalDeclarations: readonly Statement[] = [],
   workCounters?: NodeModuleImportResolutionWorkCounters
 ): Promise<ResolvedNodeModuleImports> {
-  // Local dependencies are typed by the module graph. Only package imports
-  // run through the declaration collector here.
-  const nodeModuleAst = new Program(imports);
-  let needsNodeAmbientTypes = nodeModuleAst.body.some((statement) =>
+  const importAst = new Program(imports);
+  let needsNodeAmbientTypes = importAst.body.some((statement) =>
     isNodeBuiltin((statement as ImportStatement).from.value)
   );
   const { collectAllImportedDeclarations } = await import("compiler/lsp/importedDeclarations");
@@ -57,7 +55,7 @@ async function resolveNodeModuleImportsForRuntimeUncached(
           globalDeclarations: [] as Statement[],
           moduleDeclarations: new Map<string, Statement[]>()
         };
-    return collectAllImportedDeclarations(nodeModuleAst, {
+    return collectAllImportedDeclarations(importAst, {
       uri: pathToFileURL(importerFilePath).toString(),
       sourceRoots: [],
       vfs,
@@ -102,6 +100,23 @@ async function nodeModuleImportResolutionKey(
   ]));
 }
 
+// A single-file build has no module graph to supply local declarations.
+// Collect them alongside package imports so lowering sees the same receivers.
+export function resolveStandaloneImports(
+  ast: Program,
+  importerFilePath: string,
+  vfs: Vfs,
+  ambientGlobalDeclarations: readonly Statement[] = []
+): Promise<ResolvedNodeModuleImports> {
+  const imports = [...ast.body, ...inlineTypeImports(ast)].filter((statement): statement is ImportStatement =>
+    statement instanceof ImportStatement
+  );
+  if (imports.length === 0) {
+    return Promise.resolve({ externalDeclarations: [], externalDeclarationLocations: new Map(), importedSymbols: new Map() });
+  }
+  return collectSourceImports(imports, importerFilePath, vfs, ambientGlobalDeclarations);
+}
+
 export async function resolveNodeModuleImportsForRuntime(
   ast: Program,
   importerFilePath: string,
@@ -123,7 +138,7 @@ export async function resolveNodeModuleImportsForRuntime(
   }
   if (!cache) {
     if (workCounters) workCounters.nodeModuleImportResolutionCount += 1;
-    return resolveNodeModuleImportsForRuntimeUncached(
+    return collectSourceImports(
       imports,
       importerFilePath,
       vfs,
@@ -138,7 +153,7 @@ export async function resolveNodeModuleImportsForRuntime(
     return cached;
   }
   if (workCounters) workCounters.nodeModuleImportResolutionCount += 1;
-  const pending = resolveNodeModuleImportsForRuntimeUncached(
+  const pending = collectSourceImports(
     imports,
     importerFilePath,
     vfs,

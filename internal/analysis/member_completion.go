@@ -68,6 +68,7 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 			seenNames[member.Name] = true
 		}
 	}
+	names := make(map[typeMember]string)
 	current := value.scope
 	for name := receiverClass; name != ""; {
 		info := r.classes[name]
@@ -79,6 +80,8 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 			break
 		}
 		seenClasses[class] = true
+		// All declarations of this class share the same type arguments.
+		var instance *scope
 		addDeclaration := func(name string, declaration syntax.Node, group string) {
 			access, _ := classMemberAccess(declaration)
 			if !caller.canAccessClassMember(class, access) {
@@ -89,7 +92,10 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 			if info.Declaration != class || binding == nil {
 				binding = completionMemberBinding(declaration, class, origin)
 			}
-			add(r.classCompletionMember(name, binding, group, value))
+			if instance == nil {
+				instance = classInstanceScope(value, class, binding.declaredIn)
+			}
+			add(r.classCompletionMember(name, binding, group, instance, names))
 		}
 		propertyGroup, fieldGroup := "2", "2"
 		if name == receiverClass {
@@ -160,26 +166,66 @@ func completionMemberBinding(declaration syntax.Node, owner *syntax.Class, origi
 	return binding
 }
 
-func (r *Result) classCompletionMember(name string, binding *Binding, group string, receiver typeMember) ClassMember {
+// Render a caller's object aliases once for all fields and methods on an
+// instance, including inherited ones. Keep package constructors opaque.
+func (argument typeMember) classArgumentLabel(names map[typeMember]string, depth int) string {
+	if name, ok := names[argument]; ok {
+		return name
+	}
+	// A repeated alias can double the rendered text at each level. A
+	// recursive generic may also create a fresh specialization on each call.
+	const maxLabelBytes = 16 << 10
+	if depth >= maxAliasDepth || len(argument.name) > maxLabelBytes {
+		return argument.name
+	}
+	label := argument.resolvedName(make(map[aliasReference]bool))
+	names[argument] = label
+	if argument.scope.isPackageDependency() || len(label) > maxLabelBytes {
+		return label
+	}
+	shape, ok := objectShape(label, argument.scope)
+	if !ok {
+		return label
+	}
+	names[argument] = argument.name
+	remaining := maxLabelBytes - len(label)
+	for i, field := range shape.fields {
+		name := field.member.classArgumentLabel(names, depth+1)
+		remaining -= len(name) - len(field.member.name)
+		if remaining < 0 {
+			names[argument] = label
+			return label
+		}
+		shape.fields[i].member.name = name
+		if field.readonly {
+			shape.fields[i].name = "readonly " + field.name
+		}
+	}
+	expanded := shape.render(func(field typeMember) string { return field.name })
+	if len(expanded) <= maxLabelBytes {
+		label = expanded
+	}
+	names[argument] = label
+	return label
+}
+
+func (r *Result) classCompletionMember(name string, binding *Binding, group string, origin *scope, names map[typeMember]string) ClassMember {
 	member := ClassMember{Name: name, Group: group, Type: "Function"}
 	if binding == nil {
 		return member
-	}
-	origin := binding.declaredIn
-	if binding.methodOwner != nil && origin != nil {
-		origin = classInstanceScope(receiver, binding.methodOwner, origin)
 	}
 	method, _ := binding.Declaration.(*syntax.Method)
 	specialize := func(value string) string {
 		if origin == nil {
 			return value
 		}
-		if method != nil && len(method.TypeParameters) > 0 {
-			return methodCompletionType(origin, method.TypeParameters, value, func(argument typeMember) string {
-				return argument.resolvedName(make(map[aliasReference]bool))
-			})
+		var parameters []*syntax.TypeParameter
+		if method != nil {
+			parameters = method.TypeParameters
 		}
-		return origin.substituteArguments(value, make(map[aliasReference]bool))
+		return methodCompletionType(origin, parameters, value, func(argument typeMember) string {
+			return argument.classArgumentLabel(names, 0)
+		})
 	}
 	value := binding.Type
 	if method != nil {

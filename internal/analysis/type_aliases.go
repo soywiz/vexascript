@@ -245,8 +245,9 @@ func (member typeMember) renderBoundName(names map[typeMember]string, limit int)
 	return name
 }
 
+const maxAliasDepth = 64
+
 func (reference aliasReference) active(seen map[aliasReference]bool) bool {
-	const maxAliasDepth = 64
 	return seen[reference] || len(seen) >= maxAliasDepth
 }
 

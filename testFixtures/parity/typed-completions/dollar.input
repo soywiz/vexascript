@@ -1,0 +1,3 @@
+class Table { $extendTables(n: number) {} }
+const $table = new Table()
+$table.$ex^^^

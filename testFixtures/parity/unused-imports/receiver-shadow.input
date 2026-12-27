@@ -1,0 +1,5 @@
+import { View, point } from "./utils.vx"
+const view = View(0, 0). {
+  const point = 3; console.log(point)
+}
+console.log(view.x)

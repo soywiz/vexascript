@@ -6,9 +6,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/soywiz/vexascript"
 	"github.com/soywiz/vexascript/internal/analysis"
+	"github.com/soywiz/vexascript/internal/lexer"
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
@@ -125,13 +128,10 @@ func (session *MemberSession) Clear() {
 func (session *MemberSession) remember(d *Document, position Position, items []CompletionItem) {
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
-	end := offset
-	for end < len(d.Source) && identifierPart(d.Source[end]) {
-		end++
-	}
+	end := completionPrefixEnd(d.Source, offset)
 	session.uri, session.before, session.after = d.URI, d.Source[:start], d.Source[end:]
 	session.prefix = strings.ToLower(d.Source[start:offset])
-	session.start = Position{position.Line, position.Character - (offset - start)}
+	session.start = Position{position.Line, position.Character - identifierColumns(d.Source[start:offset])}
 	session.items = items
 }
 
@@ -151,12 +151,13 @@ func (session *MemberSession) Filter(d *Document, cursor Position) ([]Completion
 	if d == nil || !session.Matches(d.URI, d.Source) || cursor.Line != session.start.Line {
 		return nil, false
 	}
-	size := len(d.Source) - len(session.before) - len(session.after)
+	identifier := d.Source[len(session.before) : len(d.Source)-len(session.after)]
 	count := cursor.Character - session.start.Character
+	size := identifierColumns(identifier)
 	if count < 0 || count > size {
 		return nil, false
 	}
-	prefix := strings.ToLower(d.Source[len(session.before) : len(session.before)+count])
+	prefix := strings.ToLower(identifier[:byteOffset(identifier, Position{0, count})])
 	if !strings.HasPrefix(prefix, session.prefix) {
 		return nil, false
 	}
@@ -189,8 +190,10 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	}
 	prefix := strings.ToLower(d.Source[start:offset])
 	source := d.Source
-	propertyStart := Position{position.Line, position.Character - len(prefix)}
-	if start == offset && (d.Program == nil || d.Analysis == nil || offset == len(d.Source) || !identifierPart(d.Source[offset])) {
+	propertyStart := Position{position.Line, position.Character - identifierColumns(source[start:offset])}
+	propertyEnd := position
+	propertyEnd.Character += identifierColumns(source[offset:completionPrefixEnd(source, offset)])
+	if start == offset && (d.Program == nil || d.Analysis == nil || propertyEnd == position) {
 		// Only a missing member needs recovery. At the start of an existing
 		// identifier the document already contains the receiver and its type.
 		const placeholder = "__vexa_completion__"
@@ -211,11 +214,7 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		}
 	})
 	bracketAccess := func(item *CompletionItem, key string) {
-		end := position
-		for i := offset; i < len(source) && identifierPart(source[i]); i++ {
-			end.Character++
-		}
-		item.TextEdit = &Edit{Range: Range{propertyStart, end}, NewText: key}
+		item.TextEdit = &Edit{Range: Range{propertyStart, propertyEnd}, NewText: key}
 		if start < 2 || source[start-2] != '?' {
 			dot := Position{propertyStart.Line, propertyStart.Character - 1}
 			item.AdditionalTextEdits = []Edit{{Range: Range{dot, propertyStart}, NewText: ""}}
@@ -227,6 +226,13 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 			if delimiterWidth == 1 && (start < 2 || source[start-2] != '.') &&
 				strings.HasPrefix(item.Label, "[Symbol.") && symbolMemberLabel.MatchString(item.Label) {
 				bracketAccess(&item, item.Label)
+			} else if item.TextEdit == nil && needsIdentifierEdit(item.Label) {
+				// Client word boundaries may split $ or Unicode identifiers.
+				text := item.InsertText
+				if text == "" {
+					text = item.Label
+				}
+				item.TextEdit = &Edit{Range: Range{propertyStart, propertyEnd}, NewText: text}
 			}
 			results = append(results, item)
 			seen[item.Label] = true
@@ -302,9 +308,9 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 }
 
 func completionNamespacePath(text string) string {
-	start := len(text)
-	for start > 0 && (identifierPart(text[start-1]) || text[start-1] == '.') {
-		start--
+	start := completionPrefixStart(text, len(text))
+	for start > 0 && text[start-1] == '.' {
+		start = completionPrefixStart(text, start-1)
 	}
 	return text[start:]
 }
@@ -367,7 +373,7 @@ func addCompletionCall(item *CompletionItem) {
 	if strings.HasPrefix(item.Label, "[") {
 		return
 	}
-	item.InsertText = item.Label + "($1)"
+	item.InsertText = strings.ReplaceAll(item.Label, "$", `\$`) + "($1)"
 	item.InsertTextFormat = 2
 	item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
 }
@@ -391,16 +397,44 @@ func runtimeCompletionItem(member analysis.RuntimeMember) CompletionItem {
 }
 
 func completionPrefixStart(source string, offset int) int {
-	start := offset
-	for start > 0 && identifierPart(source[start-1]) {
-		start--
+	for offset > 0 {
+		r, size := utf8.DecodeLastRuneInString(source[:offset])
+		if !lexer.IsIdentifierPart(int(r)) {
+			break
+		}
+		offset -= size
 	}
-	return start
+	return offset
 }
 
-func identifierPart(character byte) bool {
-	return character == '_' || character == '$' || character >= 'A' && character <= 'Z' ||
-		character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+func completionPrefixEnd(source string, offset int) int {
+	for offset < len(source) {
+		r, size := utf8.DecodeRuneInString(source[offset:])
+		if !lexer.IsIdentifierPart(int(r)) {
+			break
+		}
+		offset += size
+	}
+	return offset
+}
+
+func identifierColumns(text string) int {
+	n := 0
+	for _, r := range text {
+		n += utf16.RuneLen(r)
+	}
+	return n
+}
+
+func needsIdentifierEdit(label string) bool {
+	special := false
+	for _, r := range label {
+		if !lexer.IsIdentifierPart(int(r)) {
+			return false
+		}
+		special = special || r == '$' || r >= utf8.RuneSelf
+	}
+	return special
 }
 
 func classCompletionItem(member analysis.ClassMember) CompletionItem {

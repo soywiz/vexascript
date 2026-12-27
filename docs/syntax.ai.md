@@ -263,7 +263,10 @@ var Hero.hearts: number {
 ```
 
 Resolve extensions by receiver type. Respect subclass members and the nearest
-receiver block.
+receiver block. Block locals shadow implicit receiver members. Use `this.hearts`
+to select the receiver when a local `hearts` exists. Import a writable property
+by its source name for reads and writes. Explicitly export it for separate
+`vexa build` ES modules so both accessors are available.
 Evaluate the receiver once. Preserve prefix and postfix results. Short-circuit
 the right operand and setter for logical assignments. A nullish receiver in
 `hero?.hearts += bonus()` or `door?.open(fetchKey())` skips the call on the

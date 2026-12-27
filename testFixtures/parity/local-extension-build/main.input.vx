@@ -1,0 +1,6 @@
+import { Scale, twice, increase } from "./helper.vx"
+const meter = Scale(3). {
+  twice = 10
+  increase()
+}
+console.log(meter.twice, meter.value)

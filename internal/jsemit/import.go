@@ -55,7 +55,7 @@ func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string 
 			}
 			continue
 		}
-		if extensions := e.importedExtensions[binding.BoundName().Name]; len(extensions) > 0 {
+		if extensions := e.analysis.ImportedExtensions[binding.BoundName().Name]; len(extensions) > 0 {
 			for _, extension := range extensions {
 				names = append(names, extension.RuntimeName)
 				if extension.Setter != "" {

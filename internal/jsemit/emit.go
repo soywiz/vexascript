@@ -38,7 +38,6 @@ type emitter struct {
 	operators               map[syntax.Node]analysis.OperatorCall
 	getters                 map[*syntax.Member]string
 	extensionCalls          map[*syntax.Call]analysis.ExtensionCall
-	importedExtensions      map[string][]analysis.Extension
 	control                 *controlEmission
 	controlValues           map[syntax.Node]controlValue
 }
@@ -812,7 +811,7 @@ func (e emitter) statement(node syntax.Node) string {
 			return ""
 		}
 		if n.ReceiverType != nil {
-			return e.extensionProperty(n)
+			return e.extensionProperty(n, "")
 		}
 		return e.variableStatement(n)
 	case *syntax.Function:
@@ -952,9 +951,9 @@ func (e emitter) statement(node syntax.Node) string {
 	panic(fmt.Sprintf("cannot emit statement %T", node))
 }
 
-func (e emitter) extensionProperty(property *syntax.Variable) string {
+func (e emitter) extensionProperty(property *syntax.Variable, prefix string) string {
 	if len(property.Accessors) == 0 {
-		return "const " + property.GetterRuntimeName() + " = ($this) => " + e.expression(property.Initializer, 0) + ";"
+		return prefix + "const " + property.GetterRuntimeName() + " = ($this) => " + e.expression(property.Initializer, 0) + ";"
 	}
 	var getter, setter *syntax.Method
 	for _, accessor := range property.Accessors {
@@ -966,10 +965,10 @@ func (e emitter) extensionProperty(property *syntax.Variable) string {
 	}
 	var statements []string
 	if getter != nil {
-		statements = append(statements, "const "+property.GetterRuntimeName()+" = ($this) => "+e.scopedBlock(getter.Body)+";")
+		statements = append(statements, prefix+"const "+property.GetterRuntimeName()+" = ($this) => "+e.scopedBlock(getter.Body)+";")
 	}
 	if setter != nil {
-		statements = append(statements, "const "+property.SetterRuntimeName()+" = ($this, "+e.parameters(setter.Parameters)+") => "+
+		statements = append(statements, prefix+"const "+property.SetterRuntimeName()+" = ($this, "+e.parameters(setter.Parameters)+") => "+
 			e.scopedBlock(setter.Body)+";")
 	}
 	return strings.Join(statements, "\n")

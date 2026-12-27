@@ -15261,7 +15261,7 @@ export class TypeChecker {
       ? expectedParameters.find((parameter) => parameter.receiver === true)
       : undefined;
     if (receiverInfo && receiverParameter) {
-      this.declareReceiverLambdaSymbols(functionScope, node, parameters, receiverInfo);
+      this.declareReceiverLambdaSymbols(functionScope, node, parameters, receiverInfo, declarations);
     }
     const receiver = parameters[0];
     if (receiver?.thisParameter) {
@@ -15308,7 +15308,8 @@ export class TypeChecker {
     scope: Scope,
     node: Node,
     parameters: FunctionParameter[],
-    info: ReceiverLambdaInfo
+    info: ReceiverLambdaInfo,
+    declarations: ReadonlyMap<string, AnalysisSymbol>
   ): void {
     const receiverType = this.expandTypeAliases(this.normalizeLooseNamedType(info.receiverType));
     const receiverName = receiverType instanceof NamedType
@@ -15322,6 +15323,9 @@ export class TypeChecker {
       : null;
     if (members) {
       for (const [name, type] of members) {
+        // The binder has already recorded block locals. An implicit receiver
+        // supplies fallback names only when the block has no such declaration.
+        if (declarations.has(name)) continue;
         const extensionReceiver = this.extensionMethodsByReceiver.get(receiverName)?.has(name) === true
           ? receiverName
           : undefined;
@@ -15344,7 +15348,7 @@ export class TypeChecker {
       const extensionMethods = this.extensionMethodsByReceiver.get(extensionReceiverName);
       if (extensionMethods) {
         for (const [name, type] of extensionMethods) {
-          if (declaredExtensionNames.has(name)) continue;
+          if (declarations.has(name) || declaredExtensionNames.has(name)) continue;
           declaredExtensionNames.add(name);
           scope.symbols.set(name, new AnalysisSymbol(name, "method", node, -1, undefined, true, undefined, extensionReceiverName, type, typeToString(type)));
         }
@@ -15352,7 +15356,7 @@ export class TypeChecker {
       const extensionProperties = this.extensionPropertiesByReceiver.get(extensionReceiverName);
       if (extensionProperties) {
         for (const [name, property] of extensionProperties) {
-          if (declaredExtensionNames.has(name)) continue;
+          if (declarations.has(name) || declaredExtensionNames.has(name)) continue;
           declaredExtensionNames.add(name);
           const type = this.specializeExtensionPropertyType(receiverType, extensionReceiverName, property);
           scope.symbols.set(name, new AnalysisSymbol(name, "variable", property.declaration.name, -1, this.isReadonlyExtension(property.declaration), true, undefined, extensionReceiverName, type, typeToString(type)));

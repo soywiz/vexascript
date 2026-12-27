@@ -198,7 +198,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	result := module.Analysis
 	extension := strings.ToLower(filepath.Ext(module.Path))
 	typeScript := extension == ".ts" || extension == ".tsx"
-	if module.EmitsRawTypeScript() {
+	if module.EmitsRawTypeScript() && result == nil {
 		result = &analysis.Result{}
 	}
 	e := newEmitter(result, options).withOptionalAssignmentScope()
@@ -206,7 +206,6 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	e.prepareForeignStructs(module.Program)
 	e.bundled = true
 	e.reemitStaticDependency = module.Static && !entry
-	e.importedExtensions = module.ImportedExtensions
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
 	e.compactEnumWrapper = !entry && (implicitExports || module.Static && typeScript)
 	if implicitExports {

@@ -54,9 +54,12 @@ func (r *Result) usedExtensionImports(used map[string]bool) {
 	for _, getter := range r.GetterCalls {
 		runtime[getter] = true
 	}
-	for _, extension := range r.importedExtensions {
-		if declarations[extension.Declaration] || runtime[extension.RuntimeName] || runtime[extension.Setter] {
-			used[extension.Name] = true
+	for name, extensions := range r.ImportedExtensions {
+		for _, extension := range extensions {
+			if declarations[extension.Declaration] || runtime[extension.RuntimeName] || runtime[extension.Setter] {
+				used[name] = true
+				break
+			}
 		}
 	}
 }
@@ -73,12 +76,17 @@ func (r *Result) UnusedImports() []*syntax.Identifier {
 		return nil
 	}
 	used := make(map[*syntax.Identifier]bool)
+	names := make(map[string]bool)
 	for identifier, binding := range r.Bindings {
 		if identifier != binding.Name {
 			used[binding.Name] = true
 		}
+		// A bare property inside a receiver lambda has no Member node.
+		// Count the resolved accessor, never a local with the same name.
+		if implicit, ok := r.implicitExtensions[binding]; ok && implicit.Extension.imported && implicit.Extension.Getter {
+			names[implicit.Extension.Name] = true
+		}
 	}
-	names := make(map[string]bool)
 	syntax.WalkNodes(r.program, func(node syntax.Node) bool {
 		switch node := node.(type) {
 		case *syntax.Import:

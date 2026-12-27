@@ -134,7 +134,7 @@ export const CompletionCommand = {
 } as const;
 
 export function isCallableCompletionLabel(label: string): boolean {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(label);
+  return /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(label);
 }
 
 export function withCallSnippet(item: CompletionItem): CompletionItem {
@@ -149,7 +149,7 @@ export function withCallSnippet(item: CompletionItem): CompletionItem {
   }
   return {
     ...item,
-    insertText: `${item.label}($1)`,
+    insertText: `${item.label.replace(/\$/g, "\\$")}($1)`,
     insertTextFormat: CompletionItemInsertTextFormat.Snippet,
     command: {
       title: "Trigger parameter hints",

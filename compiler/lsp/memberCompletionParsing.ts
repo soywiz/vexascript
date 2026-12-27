@@ -15,7 +15,7 @@ export function parseMemberAccessTarget(
   }
   const clampedCharacter = Math.max(0, Math.min(character, lineText.length));
   const uptoCursor = lineText.slice(0, clampedCharacter);
-  const match = /((?:[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?)(?:(?:\s*\?\.\s*|\s*!\.\s*|\s*\.\s*)[A-Za-z_][A-Za-z0-9_]*)*)(\?\.|!\.|::|\.)(?:\s*([A-Za-z_][A-Za-z0-9_]*))?$/.exec(uptoCursor);
+  const match = /((?:[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*|\d+(?:\.\d+)?)(?:(?:\s*\?\.\s*|\s*!\.\s*|\s*\.\s*)[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*)*)(\?\.|!\.|::|\.)(?:\s*([$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*))?$/u.exec(uptoCursor);
   if (!match || !match[1]) {
     return null;
   }
@@ -55,7 +55,7 @@ export function findMemberAccessDot(
   }
   const clampedCharacter = Math.max(0, Math.min(character, lineText.length));
   const uptoCursor = lineText.slice(0, clampedCharacter);
-  const match = /(\?\.|!\.|::|\.\.|\.)(?:\s*([A-Za-z_][A-Za-z0-9_]*))?$/.exec(uptoCursor);
+  const match = /(\?\.|!\.|::|\.\.|\.)(?:\s*([$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*))?$/u.exec(uptoCursor);
   if (!match) {
     return null;
   }
@@ -72,8 +72,7 @@ export function findMemberAccessDot(
     }
     return { dotCharacter, receiverEndCharacter: null, prefix: match[2] ?? "" };
   }
-  const lastChar = beforeDot[beforeDot.length - 1];
-  if (!lastChar || !/[A-Za-z0-9_)\]"'`}!/]/.test(lastChar)) {
+  if (!/[$\u200c\u200d\p{ID_Continue})\]"'`}!/]$/u.test(beforeDot)) {
     return null;
   }
   return { dotCharacter, receiverEndCharacter: beforeDot.length, prefix: match[2] ?? "" };

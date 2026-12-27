@@ -118,7 +118,23 @@ func classInstanceScope(receiver typeMember, owner *syntax.Class, origin *scope)
 		if class.ExtendsType == nil {
 			break
 		}
-		receiver = typeMember{name: specialized.resolveType(class.ExtendsType.Name), scope: specialized}
+		// Keep named arguments in the caller's scope. A package base such
+		// as Query<T> cannot look up a local alias once T is printed in it.
+		// Materialize structural arguments here to avoid carrying a chain
+		// of unresolved mapped types into every inherited member lookup.
+		parent := class.ExtendsType.Name
+		_, args := typeReference(parent)
+		preserve := false
+		for _, arg := range args {
+			if bound, ok := specialized.typeParameter(arg); ok && typeIdentifier(bound.name) && !bound.scope.isPackageDependency() {
+				preserve = true
+				break
+			}
+		}
+		if !preserve {
+			parent = specialized.resolveType(parent)
+		}
+		receiver = typeMember{name: parent, scope: specialized}
 	}
 	return specializeClass(owner, origin, nil, origin)
 }
