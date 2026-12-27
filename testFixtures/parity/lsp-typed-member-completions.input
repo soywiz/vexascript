@@ -90,5 +90,8 @@
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-31.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/store.input"}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-31.vx"}},"id":31,"useFixtureCursor":true}
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-31.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-32.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/tools.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-32.vx"}},"id":32,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-32.vx"}}}
 {"jsonrpc":"2.0","method":"shutdown","id":1000}
 {"jsonrpc":"2.0","method":"exit"}

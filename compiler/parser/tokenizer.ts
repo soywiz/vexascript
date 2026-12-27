@@ -153,12 +153,15 @@ function isIdentifierStartCode(code: number): boolean {
     code === CODE_DOLLAR ||
     code === CODE_UNDERSCORE ||
     (code >= CODE_A_UPPER && code <= CODE_Z_UPPER) ||
-    (code >= CODE_A_LOWER && code <= CODE_Z_LOWER)
+    (code >= CODE_A_LOWER && code <= CODE_Z_LOWER) ||
+    (code >= 128 && /\p{ID_Start}/u.test(String.fromCodePoint(code)))
   );
 }
 
 function isIdentifierPartCode(code: number): boolean {
-  return isIdentifierStartCode(code) || isDigitCode(code);
+  if (code < 128) return isIdentifierStartCode(code) || isDigitCode(code);
+  return code === 0x200c || code === 0x200d ||
+    (code >= 128 && /\p{ID_Continue}/u.test(String.fromCodePoint(code)));
 }
 
 function isTrailingDecimalPointFollower(code: number): boolean {
@@ -421,11 +424,19 @@ function readRegExpLiteral(reader: StrReader, start: SourcePosition): string {
   throw new TokenizeError("Unterminated regular expression literal", sourceRange(start, snapshot(reader)));
 }
 
+// Classify a complete code point while retaining UTF-16 source positions.
+function identifierCode(reader: StrReader): number {
+  const code = reader.peekCode();
+  return code >= 0xd800 && code <= 0xdbff ? reader.str.codePointAt(reader.offset) ?? code : code;
+}
+
 function readIdentifier(reader: StrReader): string {
   const start = reader.offset;
-  advanceCode(reader);
-  while (reader.hasMore && isIdentifierPartCode(reader.peekCode())) {
+  while (reader.hasMore) {
+    const code = identifierCode(reader);
+    if (!isIdentifierPartCode(code)) break;
     advanceCode(reader);
+    if (code > 0xffff) advanceCode(reader);
   }
   return reader.str.slice(start, reader.offset);
 }
@@ -806,7 +817,7 @@ function readTemplateAsConcatenation(
       allowShorthand &&
       code === CODE_DOLLAR &&
       reader.hasMore &&
-      isIdentifierStartCode(reader.peekCode());
+      isIdentifierStartCode(identifierCode(reader));
     if (isBracedInterpolation || isShorthandInterpolation) {
       literalValue += reader.str.slice(segmentStart, reader.offset - 1);
       hadInterpolation = true;
@@ -941,7 +952,7 @@ function readTemplateAsConcatenation(
             );
           }
           continue;
-        } else if (isIdentifierStartCode(interpolationCode)) {
+        } else if (isIdentifierStartCode(identifierCode(reader))) {
           type = TokenType.IDENTIFIER;
           value = readIdentifier(reader);
         } else if (
@@ -1257,7 +1268,7 @@ function readNonTemplateCodeFragment(
     );
     value = quotedLiteral.value;
     stringQuote = quotedLiteral.stringQuote;
-  } else if (isIdentifierStartCode(code)) {
+  } else if (isIdentifierStartCode(identifierCode(reader))) {
     type = TokenType.IDENTIFIER;
     value = readIdentifier(reader);
   } else if (isDigitCode(code) || (code === CODE_DOT && isDigitCode(peekNextCode(reader)))) {

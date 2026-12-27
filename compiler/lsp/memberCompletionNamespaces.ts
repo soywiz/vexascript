@@ -2,9 +2,33 @@ import { ClassStatement, ExportStatement, FunctionStatement, ImportStatement, Na
 import type { Program, Statement } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
-import { getNodeModuleTypings } from "./nodeModulesTypings";
+import { parseFunctionTypeAnnotation, substituteTypeNameText } from "compiler/analysis/typeNames";
+import { getNodeModuleTypings, getNodeModuleTypingsForImportNames } from "./nodeModulesTypings";
 import { CompletionItemKind, matchesCompletionPrefix, type CompletionRequestOptions } from "./completionModel";
 import type { CompletionItem } from "vscode-languageserver/node.js";
+
+// Only use a namespace re-export from the package that supplied this binding.
+// The same name can be in scope as a type or in a different dependency.
+export async function findPackageNamespaceReexport(
+  importerFilePath: string,
+  packageName: string,
+  importedName: string,
+  options: CompletionRequestOptions
+): Promise<NamespaceStatement | null> {
+  const typings = await getNodeModuleTypingsForImportNames(
+    importerFilePath, packageName, new Set([importedName]), { vfs: options.vfs }
+  );
+  if (!typings) return null;
+  for (const entry of typings.declarationEntries) {
+    if (!entry.namespaceEntries || !entry.reexportedFrom?.includes(typings.typingsPath)) continue;
+    if (!(entry.statement instanceof ExportStatement)) continue;
+    const declaration = (entry.statement as ExportStatement).declaration;
+    if (declaration instanceof NamespaceStatement && (declaration as NamespaceStatement).names?.[0]?.name === importedName) {
+      return declaration as NamespaceStatement;
+    }
+  }
+  return null;
+}
 
 export async function findNodeModuleNamespaceForTypeName(
   ast: Program,
@@ -63,11 +87,20 @@ export function buildNamespaceMemberCompletionItems(namespaceStatement: Namespac
   for (const statement of namespaceStatement.body.body) {
     if (!(statement instanceof ExportStatement)) continue;
     const exported = statement as ExportStatement;
+    if (exported.typeOnly) continue;
     const declaration = exported.declaration;
     if (declaration instanceof VarStatement) {
       const variable = declaration as VarStatement;
-      const bindings = variable.declarations?.flatMap((item) => bindingIdentifiers(item.name)) ?? bindingIdentifiers(variable.name);
-      for (const binding of bindings) push(binding.name, CompletionItemKind.Variable, "Namespace variable");
+      for (const item of variable.declarations ?? [variable]) {
+        const type = variable.declared ? item.typeAnnotation?.name : undefined;
+        // Canonicalize empty object types without touching quoted literal types.
+        const annotation = type?.includes("{  }") ? substituteTypeNameText(type, new Map()) : type;
+        const callable = annotation && (/^\{\s*[<(]/.test(annotation) || parseFunctionTypeAnnotation(annotation));
+        const detail = annotation ? `Namespace variable: ${annotation}` : "Namespace variable";
+        for (const binding of bindingIdentifiers(item.name)) {
+          push(binding.name, callable ? CompletionItemKind.Function : CompletionItemKind.Variable, detail);
+        }
+      }
     } else if (declaration instanceof FunctionStatement) {
       push((declaration as FunctionStatement).name.name, CompletionItemKind.Function, "Namespace function");
     } else if (declaration instanceof ClassStatement) {
@@ -76,7 +109,9 @@ export function buildNamespaceMemberCompletionItems(namespaceStatement: Namespac
       const name = (declaration as NamespaceStatement).names?.[0]?.name;
       if (name) push(name, CompletionItemKind.Module, "Namespace");
     }
-    for (const specifier of exported.specifiers ?? []) push(specifier.exported.name, CompletionItemKind.Variable, "Namespace export");
+    for (const specifier of exported.specifiers ?? []) {
+      if (!specifier.typeOnly) push(specifier.exported.name, CompletionItemKind.Variable, "Namespace export");
+    }
   }
   return items;
 }

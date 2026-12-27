@@ -77,7 +77,7 @@ export function normalizeJsxText(raw: string): string {
 function appendCompactTypeToken(text: string, token: Token): string {
     const tokenText = typeTokenText(token);
     const previous = text.at(-1) ?? "";
-    const needsSpace = /[A-Za-z0-9_$>\])]/.test(previous) && /^[A-Za-z_$]/.test(tokenText);
+    const needsSpace = token.type === TokenType.IDENTIFIER && /[A-Za-z0-9_$>\])\u0080-\uffff]/.test(previous);
     return `${text}${needsSpace ? " " : ""}${tokenText}`;
 }
 
@@ -1169,8 +1169,10 @@ export class Parser {
                     readonlyText = `${this.tokens.read()!.value} `;
                 }
 
-                if (this.isTypeLiteralMethodSignatureStart()) {
-                    properties.push(`${readonlyText}${this.parseTypeLiteralMethodSignatureText()}`);
+                const member = this.tokens.peek();
+                const anonymous = member?.type === TokenType.SYMBOL && (member.value === "(" || member.value === "<");
+                if (anonymous || this.isTypeLiteralMethodSignatureStart()) {
+                    properties.push(`${readonlyText}${this.parseTypeLiteralMethodSignatureText(anonymous)}`);
                     const separator = this.tokens.peek();
                     if (separator?.type === TokenType.SYMBOL && (separator.value === "," || separator.value === ";")) {
                         this.tokens.skip();
@@ -1180,6 +1182,7 @@ export class Parser {
                         this.tokens.skip();
                         break;
                     }
+                    if (hasLineBreakBetween(this.getLastReadToken(), separator)) continue;
                     this.fail("Expected ',', ';', or '}' in type literal", this.tokenAt(separator));
                 }
 
@@ -1209,6 +1212,7 @@ export class Parser {
                     this.tokens.skip();
                     break;
                 }
+                if (hasLineBreakBetween(this.getLastReadToken(), separator)) continue;
                 this.fail("Expected ',', ';', or '}' in type literal", this.tokenAt(separator));
             }
             return `{ ${properties.join(", ")} }${this.parseTypeAnnotationSuffixText()}`;
@@ -1694,10 +1698,7 @@ export class Parser {
         if (!token) {
             return false;
         }
-        if (
-            token.type === TokenType.SYMBOL &&
-            (token.value === "[" || token.value === "<" || token.value === "(")
-        ) {
+        if (token.type === TokenType.SYMBOL && token.value === "[") {
             return true;
         }
         if (token.type === TokenType.IDENTIFIER && token.value === "readonly" && next?.type === TokenType.SYMBOL && next.value === "[") {
@@ -1722,16 +1723,18 @@ export class Parser {
         return this.peekToken(offset)?.type === TokenType.SYMBOL && this.peekToken(offset)?.value === "(";
     }
 
-    private parseTypeLiteralMethodSignatureText(): string {
-        const nameToken = this.tokens.read();
-        if (!nameToken || ![TokenType.IDENTIFIER, TokenType.STRING, TokenType.NUMBER].includes(nameToken.type)) {
-            this.fail("Expected method name in type literal", this.tokenAt(nameToken));
-        }
-
-        let text = typeTokenText(nameToken);
-        if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "?") {
-            this.tokens.skip();
-            text += "?";
+    private parseTypeLiteralMethodSignatureText(anonymous: boolean): string {
+        let text = "";
+        if (!anonymous) {
+            const nameToken = this.tokens.read();
+            if (!nameToken || ![TokenType.IDENTIFIER, TokenType.STRING, TokenType.NUMBER].includes(nameToken.type)) {
+                this.fail("Expected method name in type literal", this.tokenAt(nameToken));
+            }
+            text = typeTokenText(nameToken);
+            if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "?") {
+                this.tokens.skip();
+                text += "?";
+            }
         }
         if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "<") {
             text += `<${this.readAngleBracketTypeText()}>`;

@@ -46,6 +46,16 @@ separate substitutions. To migrate a VexaScript function that expects one
 string, replace `` dedent`hello $name` `` with ``dedent(`hello $name`)``.
 An unbraced `$name` in a tagged template is literal text.
 
+## Shared identifier and call signature syntax
+
+Both modes accept literal Unicode names such as `π`, `𝒜` and `ಠ_ಠ`.
+VexaScript also accepts those names in shorthand string interpolation.
+TypeScript requires braces for interpolation.
+
+A callable object type can use TypeScript signatures such as
+`{ (s: string): number; <T>(x: T): T }` in either mode.
+The colon introduces the result type of each overload.
+
 ## Contextual names and declarations
 
 `fn(42)`, `match(x)` and `defer(1)` are calls in either language. The

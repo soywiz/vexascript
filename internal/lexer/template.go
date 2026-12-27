@@ -39,7 +39,7 @@ func (l *lexer) template(previous *Token) []Token {
 			value = l.appendEscape(value, start, true)
 		case '$':
 			braced := l.peek() == '{'
-			if !braced && (!allowShorthand || !identifierStart(l.peek())) {
+			if !braced && (!allowShorthand || !identifierStart(l.identifierCode())) {
 				value = append(value, '$')
 				continue
 			}
@@ -59,7 +59,7 @@ func (l *lexer) template(previous *Token) []Token {
 				rawStart = l.pos.Offset
 			} else {
 				identifierStart := l.pos
-				l.readWhile(identifierPart)
+				l.readIdentifier()
 				pushPlus(charStart)
 				fragments = append(fragments,
 					syntheticSymbol("(", charStart),

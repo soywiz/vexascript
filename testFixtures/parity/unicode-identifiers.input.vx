@@ -1,0 +1,5 @@
+type Options = { readonly ಠ_ಠ: string }
+const 𝒜 = 7
+const π = 𝒜 + 1
+const café = { 日本語: π }
+console.log(café.日本語, `$𝒜/$π`)

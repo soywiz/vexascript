@@ -253,8 +253,10 @@ func (r *Result) CompletionEnum(receiver syntax.Node) *syntax.Enum {
 }
 
 type NamespaceMember struct {
-	Name string
-	Kind string
+	Name     string
+	Kind     string
+	Type     string
+	Callable bool
 }
 
 func (r *Result) CompletionNamespaceMembers(receiver syntax.Node) []NamespaceMember {
@@ -301,13 +303,23 @@ func completionNamespaceExports(body []syntax.Node) []NamespaceMember {
 	result := make([]NamespaceMember, 0)
 	for _, statement := range body {
 		entry, explicit := statement.(*syntax.Export)
-		if !explicit {
+		if !explicit || entry.TypeOnly {
 			continue
 		}
 		var kind string
-		switch entry.Declaration.(type) {
+		switch decl := entry.Declaration.(type) {
 		case *syntax.Variable:
-			kind = "variable"
+			for _, variable := range decl.Declarators() {
+				var annotation string
+				if decl.Declared {
+					annotation = typeName(variable.TypeAnnotation, "")
+				}
+				callable := strings.HasPrefix(annotation, "{ (") || strings.HasPrefix(annotation, "{ <") ||
+					((strings.HasPrefix(annotation, "(") || strings.HasPrefix(annotation, "<")) && topLevelTypeIndex(annotation, " => ") > 0)
+				for _, name := range syntax.BindingIdentifiers(variable.Name) {
+					result = append(result, NamespaceMember{Name: name.Name, Kind: "variable", Type: annotation, Callable: callable})
+				}
+			}
 		case *syntax.Function:
 			kind = "function"
 		case *syntax.Class:
@@ -319,12 +331,14 @@ func completionNamespaceExports(body []syntax.Node) []NamespaceMember {
 		}
 		if kind != "" {
 			for _, name := range declarationNames(entry.Declaration) {
-				result = append(result, NamespaceMember{name.Name, kind})
+				result = append(result, NamespaceMember{Name: name.Name, Kind: kind})
 			}
 		}
 		if entry.Specifiers != nil {
 			for _, specifier := range *entry.Specifiers {
-				result = append(result, NamespaceMember{specifier.Exported.Name, "export"})
+				if !specifier.TypeOnly {
+					result = append(result, NamespaceMember{Name: specifier.Exported.Name, Kind: "export"})
+				}
 			}
 		}
 	}

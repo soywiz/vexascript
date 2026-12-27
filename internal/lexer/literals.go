@@ -292,8 +292,8 @@ func (l *lexer) codeToken(previous *Token, interpolation bool) Token {
 	case !l.options.TypeScript && c == '#' && (next == '"' || next == '\''):
 		l.read()
 		return l.quoted(start, Character)
-	case identifierStart(c):
-		l.readWhile(identifierPart)
+	case identifierStart(l.identifierCode()):
+		l.readIdentifier()
 		return l.fragment(start, Identifier, l.span(start))
 	case digit(c) || c == '.' && digit(next):
 		return l.fragment(start, Number, l.number(start))

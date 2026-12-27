@@ -2,6 +2,15 @@
 
 This document tracks the language syntax currently supported by VexaScript.
 
+## Identifiers
+
+Ordinary identifiers can start with `$`, `_` or a Unicode `ID_Start`
+character. Subsequent characters can also include `ID_Continue`
+characters and the joiners U+200C and U+200D. Write the characters
+directly, as in `const π = 3.14` or `const 𝒜 = { 日本語: π }`.
+Spelling is preserved, including combining marks. Source positions use
+UTF-16 code units, so `𝒜` occupies two units.
+
 ## String templates
 
 Backtick-delimited strings support standard braced interpolation for arbitrary expressions and VexaScript shorthand interpolation for a single identifier:
@@ -1832,6 +1841,7 @@ Supported type annotation forms in declarations/members:
 - intersection types (`Named & Serializable`)
 - function types (`(value: int) => string`, constructor signatures like `new (value: int) => Box`, and optional/rest parameters)
 - object type literals (`{ x: int; label?: string }`)
+- anonymous call signatures inside object types, including overloaded and generic signatures. Separate members with a comma, a semicolon or a line break. A callable object may also have named properties, as in `{ (x: string): number; <T>(x: T): T; label: string }`.
 - literal types (`"ready"`, `404`, `true`)
 - tuple types (`[string, int]`, `[value: T, setter: (newValue: T) => void]`, `[EventTarget?]`)
 - `keyof` type operators (`keyof User`)

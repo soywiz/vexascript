@@ -3,6 +3,7 @@ package syntax
 import (
 	"iter"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/soywiz/vexascript/internal/lexer"
 )
@@ -248,8 +249,7 @@ func (p *parser) typeQueryOperand() string {
 }
 
 func compactTypeText(tokens iter.Seq[lexer.Token]) string {
-	const identifier = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$"
-	const preceding = identifier + "0123456789>])"
+	const preceding = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$0123456789>])"
 	var text strings.Builder
 	var last byte
 	for token := range tokens {
@@ -261,7 +261,7 @@ func compactTypeText(tokens iter.Seq[lexer.Token]) string {
 		if value == "" {
 			continue
 		}
-		if strings.ContainsRune(preceding, rune(last)) && strings.ContainsRune(identifier, rune(value[0])) {
+		if token.Kind == lexer.Identifier && (last >= utf8.RuneSelf || strings.ContainsRune(preceding, rune(last))) {
 			text.WriteByte(' ')
 		}
 		text.WriteString(value)
@@ -330,6 +330,7 @@ func (p *parser) objectTypeMember() string {
 	var name string
 	computed := false
 	nameStart := p.index
+	anonymous := p.is("(") || p.is("<")
 	if p.take("[") {
 		parameter := p.typeText()
 		if p.take("in") {
@@ -349,7 +350,7 @@ func (p *parser) objectTypeMember() string {
 		name = string(quoted)
 	} else if p.tokens.KindAt(p.index) == lexer.Number {
 		name = p.advance().Value.String()
-	} else {
+	} else if !anonymous {
 		name = p.identifier().Name
 	}
 	if p.is("+") || p.is("-") {
@@ -365,6 +366,9 @@ func (p *parser) objectTypeMember() string {
 		p.typeParameters()
 		name += p.compactTypeTextFrom(start)
 	}
+	if anonymous && !p.is("(") {
+		p.fail("Expected '(' after call signature type parameters")
+	}
 	if p.is("(") {
 		after := p.afterParentheses(p.index)
 		if after < 0 {
@@ -372,6 +376,12 @@ func (p *parser) objectTypeMember() string {
 		}
 		name += compactTypeText(p.tokens.All(p.index, after))
 		p.index = after
+		if anonymous {
+			if p.take(":") {
+				name += ": " + p.returnTypeText()
+			}
+			return name
+		}
 	}
 	p.expect(":")
 	annotation := p.typeText()

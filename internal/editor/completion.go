@@ -303,13 +303,16 @@ func completionNamespacePath(text string) string {
 
 func namespaceCompletionItem(member analysis.NamespaceMember) CompletionItem {
 	item := CompletionItem{Label: member.Name, Kind: 6, Detail: "Namespace " + member.Kind}
-	switch member.Kind {
-	case "function":
+	if member.Type != "" {
+		item.Detail += ": " + member.Type
+	}
+	switch {
+	case member.Kind == "function" || member.Callable:
 		item.Kind = 3
 		addCompletionCall(&item)
-	case "class":
+	case member.Kind == "class":
 		item.Kind = 7
-	case "namespace":
+	case member.Kind == "namespace":
 		item.Kind, item.Detail = 9, "Namespace"
 	}
 	return item

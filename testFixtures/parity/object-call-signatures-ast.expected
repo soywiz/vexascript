@@ -1,0 +1,48 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 64,
+      "name": {
+        "kind": 8,
+        "name": "Convert"
+      },
+      "targetType": {
+        "kind": 8,
+        "name": "{ (value:string): number, <𝒯 extends string>(value:𝒯,count?:number): () => 𝒯[], label: string }"
+      }
+    },
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 50,
+        "declarationKind": "const",
+        "name": {
+          "kind": 8,
+          "name": "convert"
+        },
+        "declared": true,
+        "typeAnnotation": {
+          "kind": 8,
+          "name": "Convert"
+        }
+      }
+    },
+    {
+      "kind": 43,
+      "declaration": {
+        "kind": 50,
+        "declarationKind": "const",
+        "name": {
+          "kind": 8,
+          "name": "after"
+        },
+        "declared": true,
+        "typeAnnotation": {
+          "kind": 8,
+          "name": "string"
+        }
+      }
+    }
+  ]
+}

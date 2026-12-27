@@ -609,6 +609,7 @@
     {"source": "typed-completions/index.d.ts", "destination": "node_modules/forms/index.d.ts"},
     {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
     {"source": "typed-completions/core.d.ts", "destination": "node_modules/forms/core.d.ts"},
+    {"source": "typed-completions/tools.d.ts", "destination": "node_modules/forms/tools.d.ts"},
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
   {"name": "package-interface-member-error", "args": ["build", "unknown.vx", "--out", "unknown.js"], "exitCode": 1, "setup": [
@@ -616,6 +617,7 @@
     {"source": "typed-completions/index.d.ts", "destination": "node_modules/forms/index.d.ts"},
     {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
     {"source": "typed-completions/core.d.ts", "destination": "node_modules/forms/core.d.ts"},
+    {"source": "typed-completions/tools.d.ts", "destination": "node_modules/forms/tools.d.ts"},
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
   {"name": "lsp-typed-member-completions", "args": ["lsp", "--stdio"], "input": "lsp-typed-member-completions.input", "protocol": "lsp", "setup": [
@@ -623,6 +625,7 @@
     {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
     {"source": "typed-completions/core.d.ts", "destination": "node_modules/forms/core.d.ts"},
     {"source": "typed-completions/unrelated.vx", "destination": "unrelated.vx"},
+    {"source": "typed-completions/tools.d.ts", "destination": "node_modules/forms/tools.d.ts"},
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
   {"name": "lsp-callable-interface-completions", "args": ["lsp", "--stdio"], "input": "lsp-callable-interface-completions.input", "protocol": "lsp", "setup": [{"source": "member-completions/generic-mask-schema.input", "destination": "schema.vx"}]},
@@ -1758,6 +1761,8 @@
   {"name": "mapped-classes-ast", "args": ["ast", "mapped-classes.input.ts"]},
   {"name": "mapped-classes-bundle", "args": ["bundle", "mapped-classes.input.ts", "--transpile-only", "--platform", "node", "--out", "mapped-classes.mjs"], "setup": ["mapped-classes.input.ts"], "files": {"mapped-classes.mjs": "mapped-classes-bundle.output.expected"}, "execute": {"file": "mapped-classes.mjs", "expected": "mapped-classes-bundle.run.expected"}},
   {"name": "satisfies-error", "args": ["build", "satisfies-error.input.vx", "--out", "error.js"], "setup": ["satisfies-error.input.vx"], "exitCode": 1},
+  {"name": "unicode-identifiers", "timing": true, "args": ["build", "unicode-identifiers.input.vx", "--out", "identifiers.js"], "files": {"identifiers.js": "unicode-identifiers.output.expected"}, "execute": {"file": "identifiers.js", "expected": "unicode-identifiers.run.expected"}},
+  {"name": "object-call-signatures-ast", "args": ["ast", "object-call-signatures.input.ts"]},
   {"name": "generic-callables-ast", "args": ["ast", "generic-callables.input.ts"]},
   {"name": "generic-callables-bundle", "args": ["bundle", "generic-callables.input.ts", "--transpile-only", "--platform", "node", "--out", "generic-callables.mjs"], "setup": ["generic-callables.input.ts"], "files": {"generic-callables.mjs": "generic-callables-bundle.output.expected"}, "execute": {"file": "generic-callables.mjs", "expected": "generic-callables-bundle.run.expected"}},
   {"name": "contextual-bundle", "args": ["bundle", "contextual.input.ts", "--transpile-only", "--platform", "node", "--out", "contextual.mjs"], "setup": ["contextual.input.ts"], "files": {"contextual.mjs": "contextual-bundle.output.expected"}, "execute": {"file": "contextual.mjs", "expected": "contextual-bundle.run.expected"}},

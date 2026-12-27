@@ -78,3 +78,4 @@ export interface StoreFactory {
   <T extends object>(label: string, items: T, reset?: boolean): WithItems<{ items: T }>
 }
 export declare const store: StoreFactory
+export * as tools from "./tools"

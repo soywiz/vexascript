@@ -5,9 +5,11 @@ import type { Analysis } from "compiler/analysis/Analysis";
 import { fileURLToPath } from "compiler/utils/path";
 import type { ClassMemberAccessKind, ClassResolverCache, ClassResolverOptions } from "./classResolver";
 import type { CompletionRequestOptions, MemberAccessTarget } from "./completionModel";
+import { findImportBindingByLocalName } from "./crossFileContext";
 import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
 import {
   buildNamespaceMemberCompletionItems,
+  findPackageNamespaceReexport,
   findNamespaceByPath,
   findNodeModuleNamespaceForTypeName
 } from "./memberCompletionNamespaces";
@@ -73,6 +75,21 @@ export async function buildTargetPathMemberAccessCompletions(
   }
 
   const importerFilePath = options.uri ? fileURLToPath(options.uri) : null;
+  if (importerFilePath && pathSegments.length === 1 && pathSegments[0]) {
+    const binding = findImportBindingByLocalName(ast.body, pathSegments[0]);
+    if (binding?.kind === "named" && !binding.from.startsWith(".")) {
+      const symbol = analysis.getSymbolAt(line, target.objectStartCharacter)?.symbol;
+      if (symbol?.node === binding.localNode) {
+        const namespace = await findPackageNamespaceReexport(importerFilePath, binding.from, binding.importedName, options);
+        if (namespace) {
+          return {
+            items: buildNamespaceMemberCompletionItems(namespace, target.prefix),
+            shouldRecoverOnEmpty: false
+          };
+        }
+      }
+    }
+  }
   const namespaceStatement =
     findNamespaceByPath(ast, pathSegments) ??
     (importerFilePath && pathSegments.length === 1 && pathSegments[0]

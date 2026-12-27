@@ -5,6 +5,11 @@ VexaScript (`.vx` files) is derived from TypeScript and keeps its ecosystem, wit
 `vexa serve` performs whole-project semantic type checking by default. Use
 `vexa serve --no-type-check` only to request transpile-only serving explicitly.
 
+## Identifiers and callable objects
+
+- Use literal Unicode names directly, as in `const π = 3.14`. Preserve spelling and combining marks.
+- Use `{ (s: string): number; <T>(x: T): T; label: string }` for an object with call signatures and a named member. A line break can separate overloads.
+
 ## Character and string literals
 
 - `"text"` and `'text'` are both `string` values.
