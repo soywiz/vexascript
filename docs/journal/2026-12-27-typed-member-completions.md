@@ -39,6 +39,16 @@ strings still differ for 23 Zod items and two Hono items. For example, the
 two analyzers preserve different layers of Zod's nested aliases. Compare
 the detail fields separately from the insertion behavior on future runs.
 
+## Workspace collisions
+
+The five acceptance checks passed in VS Code when the small fixture was the
+workspace. Opening the same file with the repository as the workspace lost
+both quoted edits. A separate sample declared an unrelated class named
+`Schema`. The workspace scan guard inspected local declarations correctly
+but overlooked imports wrapped in an export statement. Unwrap those before
+scanning the workspace for a class or enum. The shared fixture now includes
+that unrelated file, which reproduced the failure on TypeScript alone.
+
 ## Execution metadata
 
 - Provider — OpenAI.

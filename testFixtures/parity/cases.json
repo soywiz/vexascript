@@ -608,6 +608,7 @@
     {"source": "typed-completions/index.d.ts", "destination": "node_modules/forms/index.d.ts"},
     {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
     {"source": "typed-completions/core.d.ts", "destination": "node_modules/forms/core.d.ts"},
+    {"source": "typed-completions/unrelated.vx", "destination": "unrelated.vx"},
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
   {"name": "lsp-callable-interface-completions", "args": ["lsp", "--stdio"], "input": "lsp-callable-interface-completions.input", "protocol": "lsp", "setup": [{"source": "member-completions/generic-mask-schema.input", "destination": "schema.vx"}]},

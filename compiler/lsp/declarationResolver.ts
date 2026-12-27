@@ -316,7 +316,10 @@ export async function resolveTopLevelDeclarationAcrossFiles<T extends Statement>
   // with the same spelling cannot supply its class or enum members.
   if (options.name.startsWith("{") ||
       findTopLevelDeclarationInProgram(options.ast, options.name, isInterfaceStatement) ||
-      options.externalDeclarations?.some(item => item instanceof InterfaceStatement && item.name.name === options.name)) {
+      options.externalDeclarations?.some(item => {
+        const declaration = unwrapExportedDeclaration(item);
+        return declaration instanceof InterfaceStatement && declaration.name.name === options.name;
+      })) {
     return null;
   }
 
