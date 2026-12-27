@@ -137,7 +137,10 @@ Given `get<A, B>(a: A, b: B): A` and a class `B`, the expression
 `get<B, number>(new B(), 1)` has type `B`.
 
 Both languages accept generic call signatures such as `<T>(value: T): T`
-inside an interface. Explicit type arguments rule out non-generic overloads.
+inside an interface. Both allow a line break before a generic call signature
+or an index signature in place of a semicolon. Keep the opening `<` of a type
+argument list or `[` of an indexed access on the line of its base type.
+Explicit type arguments rule out non-generic overloads.
 TypeScript uses a single implementation for an overloaded function.
 VexaScript can provide separate bodies and uses the selected implementation
 when emitting a direct call, including in transpile-only builds.

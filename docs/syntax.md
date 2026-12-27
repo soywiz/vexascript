@@ -460,6 +460,20 @@ const generic: string = pick<string>("hello")
 The checker validates explicit arguments against their constraints even if
 the type parameter appears only in its declaration. Interfaces also accept
 generic call signatures such as `interface Identity { <T>(value: T): T }`.
+Type arguments and indexed access types begin on the same line as the type
+they qualify. A new line can therefore start another signature without a
+semicolon, even when it begins with `<` or `[`.
+
+```vexa
+interface Lookup {
+  (): void
+  <T extends string>(key: T): T
+}
+interface Labels {
+  title: string
+  [key: string]: string
+}
+```
 
 Signature-only overload declarations may be written without a body and are omitted from JavaScript output.
 

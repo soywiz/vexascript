@@ -116,6 +116,140 @@
           "name": "Writable"
         }
       ]
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Overloads"
+      },
+      "members": [
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "call"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "void"
+          }
+        },
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "call"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "T"
+              },
+              "name": {
+                "kind": 8,
+                "name": "value"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "T"
+          },
+          "typeParameters": [
+            {
+              "kind": 11,
+              "name": {
+                "kind": 8,
+                "name": "T"
+              },
+              "constraint": {
+                "kind": 8,
+                "name": "string"
+              }
+            }
+          ]
+        },
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "lookup"
+          },
+          "parameters": [],
+          "returnType": {
+            "kind": 8,
+            "name": "import(\"./item\").Item"
+          }
+        },
+        {
+          "kind": 62,
+          "name": {
+            "kind": 8,
+            "name": "call"
+          },
+          "parameters": [
+            {
+              "kind": 45,
+              "typeAnnotation": {
+                "kind": 8,
+                "name": "K"
+              },
+              "name": {
+                "kind": 8,
+                "name": "key"
+              }
+            }
+          ],
+          "returnType": {
+            "kind": 8,
+            "name": "K"
+          },
+          "typeParameters": [
+            {
+              "kind": 11,
+              "name": {
+                "kind": 8,
+                "name": "K"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": 63,
+      "name": {
+        "kind": 8,
+        "name": "Labels"
+      },
+      "members": [
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "title"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        },
+        {
+          "kind": 61,
+          "name": {
+            "kind": 8,
+            "name": "[string]"
+          },
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          }
+        }
+      ]
     }
   ]
 }

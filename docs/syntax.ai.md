@@ -130,6 +130,9 @@ function tsStyle(): void {}                              // supported alias
   Preserve the selected implementation during emission. Check every explicit
   constraint, including parameters absent from the arguments and return type.
   In interfaces, `<T>(value: T): T` declares a generic call signature.
+  At a line break, `<T>(...)` and `[key: string]` may start new members.
+  Keep type arguments and index suffixes attached to the preceding type
+  on the same line, including after `import("./module").Type`.
 - Resolve supplied arguments in the caller's scope and defaults against preceding parameters. For `Pair<A, B, C = A>` instantiated as `Pair<B, number>`, `A` and `C` refer to the caller's `B`.
 - Resolve method type parameters before same-named enclosing parameters.
   Use the initial accumulator type when reducing a collection into another type.

@@ -79,7 +79,7 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 		text = "typeof " + p.typeQueryOperand()
 	case p.is("import") && p.tokenAfterIs("("):
 		text = p.typeQueryOperand()
-		if p.take("<") {
+		if p.position().Line == p.previousEnd().Line && p.take("<") {
 			text += "<" + strings.Join(p.typeArguments(), ", ") + ">"
 		}
 	case p.take("["):
@@ -143,7 +143,7 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 			}
 			text += "." + p.identifier().Name
 		}
-		if p.take("<") {
+		if p.position().Line == p.previousEnd().Line && p.take("<") {
 			text += "<" + strings.Join(p.typeArguments(), ", ") + ">"
 		}
 	}

@@ -1251,7 +1251,7 @@ export class Parser {
                 this.tokens.skip();
                 typeName += `.${this.tokens.read()!.value}`;
             }
-            if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "<") {
+            if (this.hasTypeSuffix("<")) {
                 const argumentsText = this.parseTypeArgumentListText();
                 typeName += `<${argumentsText.join(", ")}>`;
             }
@@ -1331,7 +1331,7 @@ export class Parser {
             this.tokens.skip();
             typeName += `.${this.tokens.read()!.value}`;
         }
-        if (token.type === TokenType.IDENTIFIER && this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "<") {
+        if (token.type === TokenType.IDENTIFIER && this.hasTypeSuffix("<")) {
             const argumentsText = this.parseTypeArgumentListText();
             typeName += `<${argumentsText.join(", ")}>`;
         }
@@ -1486,9 +1486,15 @@ export class Parser {
         return `${readonlyModifier}[${parameter.value} in ${keyType}${remappedKey}]${optionalModifier}: ${valueType}`;
     }
 
+    // On the next line, <T>(...) and [key: string] can start new interface members.
+    private hasTypeSuffix(symbol: "<" | "["): boolean {
+        const token = this.tokens.peek();
+        return token?.type === TokenType.SYMBOL && token.value === symbol && !hasLineBreakBetween(this.getLastReadToken(), token);
+    }
+
     private parseTypeAnnotationSuffixText(): string {
         let suffix = "";
-        while (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "[") {
+        while (this.hasTypeSuffix("[")) {
             this.tokens.skip();
             if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "]") {
                 this.tokens.skip();
