@@ -56,13 +56,17 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, mode recordMo
 	if argument := member.scope.scopedArgument(member.name, seen); argument != member {
 		return argument.recordShape(seen, mode)
 	}
+	if branch, ok := member.literalBranch(seen); ok {
+		return branch.recordShape(seen, mode)
+	}
 	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
 		shape := &typeShape{}
 		for _, part := range parts {
-			if part == "object" {
+			partType := member.scope.scopedArgument(part, seen)
+			if partType.name == "object" && partType.shape == nil {
 				continue
 			}
-			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, mode)
+			fields, known := partType.recordShape(seen, mode)
 			if !known && mode == recordForCompletion {
 				continue
 			}
@@ -250,6 +254,12 @@ func (s *scope) mappedConstructorInstances(value, parameter string, seen map[ali
 }
 
 func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeShape, bool) {
+	return s.mappedShapeAt(name, "", seen)
+}
+
+// An indexed access needs only the matching field. A remapping may send
+// several keys to the same field, so keep evaluating that entire domain.
+func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) (*typeShape, bool) {
 	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") {
 		return nil, false
 	}
@@ -283,7 +293,9 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	shape := &typeShape{}
 	var sourceShape *typeShape
 	source, homomorphic := strings.CutPrefix(domain, "keyof ")
+	var stringKeys bool
 	if homomorphic {
+		source, stringKeys = strings.CutSuffix(source, " & string")
 		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
 		if remapping == "" && modifier == "" && value == source+"["+parameter+"]" {
 			shape.projectionSource = source
@@ -295,6 +307,9 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		// union produced by keyof needs canonical sorting.
 		used := make(map[string]bool)
 		for _, key := range sourceShape.propertyKeys() {
+			if stringKeys && !strings.HasPrefix(key, "\"") {
+				continue
+			}
 			if !used[key] {
 				keys = append(keys, key)
 				used[key] = true
@@ -322,6 +337,9 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		if !literalMappedKey(key) {
 			return nil, false
 		}
+		if index != "" && remapping == "" && propertyKey(key) != propertyKey(index) {
+			continue
+		}
 		origin := s.child()
 		origin.arguments = map[string]typeMember{parameter: {name: key, scope: s}}
 		name := key
@@ -343,7 +361,12 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		if sourceShape != nil {
 			field, found = sourceShape.field(key)
 		}
-		if directIndex && (!found || indexedSource != source) {
+		if directIndex && found && indexedSource == source {
+			// Identity mappings already have the source member in its
+			// declaration scope. Re-indexing would rebuild the source for
+			// every property, including all remapped keys.
+			member = field.readType()
+		} else if directIndex {
 			if original, known := (typeMember{name: indexedSource, scope: s}).at(key, seen); known {
 				member.declarationPath, member.declaration = original.source()
 			}

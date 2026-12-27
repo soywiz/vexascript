@@ -282,6 +282,10 @@ func (member typeMember) comparisonType() typeMember {
 			continue
 		}
 		if origin, valid := alias.specialize(member.scope, arguments, seen); valid {
+			target := typeMember{name: alias.target, scope: origin}
+			if branch, ok := target.literalBranch(seen); ok {
+				return branch
+			}
 			return typeMember{name: origin.resolveAlias(alias.target, seen), scope: origin}
 		}
 	}

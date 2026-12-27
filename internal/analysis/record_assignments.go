@@ -26,7 +26,7 @@ func recordTypeOf(member typeMember) (recordType, bool) {
 				if named {
 					index = strings.TrimSpace(key)
 				}
-				if index == "string" || member.scope != nil && member.scope.resolveType(index) == "string" {
+				if index == "string" || member.scope != nil && !strings.Contains(index, " in ") && member.scope.resolveType(index) == "string" {
 					return recordType{value: field.readType(), open: true}, true
 				}
 			}

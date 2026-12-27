@@ -7750,7 +7750,7 @@ export class TypeChecker {
     }
     const objectType = referencesLocalTypeParameter && !normalizedTypeName.startsWith("{")
       ? null
-      : this.objectTypeFromAnnotationText(typeName);
+      : this.objectTypeFromAnnotationText(typeName, localTypeParameterNames, preserveDirectIndexedObjectParameter);
     if (objectType) {
       return objectType;
     }
@@ -12707,7 +12707,12 @@ export class TypeChecker {
         return objectType.elementType;
       }
       if (objectType instanceof TupleType) {
-        return objectType.elements.length === 0 ? UNKNOWN_TYPE : unionType(objectType.elements);
+        if (objectType.elements.length === 0) return UNKNOWN_TYPE;
+        if (objectType.restIndex === undefined) return unionType(objectType.elements);
+        const elements = objectType.elements.map((element, index) =>
+          objectType.restIndex === index && element instanceof ArrayType ? element.elementType : element
+        );
+        return combineTypes(elements);
       }
       const numericMemberType = this.memberTypeFromObjectType(objectType, "0");
       if (numericMemberType) {
@@ -13480,7 +13485,12 @@ export class TypeChecker {
     const substitutedComputedTarget = this.substitutedComputedTypeAliasTargetText(typeAlias, substitutions);
     if (substitutedComputedTarget) {
       this.activeTypeAliasNames.add(typeAlias.name.name);
-      const targetType = this.resolveTypeNameText(substitutedComputedTarget, typeAlias.targetType, scope, false);
+      // Concrete arguments synthesized inside an installed declaration
+      // retain their types. Checking their printed form as user syntax can
+      // bind a private constraint to a different package entry point.
+      const targetType = this.isDependencyDeclaration(typeAlias)
+        ? this.typeFromTypeNameLoose(substitutedComputedTarget)
+        : this.resolveTypeNameText(substitutedComputedTarget, typeAlias.targetType, scope, false);
       this.activeTypeAliasNames.delete(typeAlias.name.name);
       return targetType;
     }
@@ -13689,7 +13699,11 @@ export class TypeChecker {
 
     const wrappedTarget = parseTypeNameShape(trimmedTarget);
     if (wrappedTarget.arrayDepth === 0 && wrappedTarget.typeArguments.length === 1) {
-      const mappedArgument = this.resolveMappedUtilityTypeText(wrappedTarget.typeArguments[0]!, substitutions);
+      const argument = wrappedTarget.typeArguments[0]!;
+      const mappedArgument = this.resolveMappedUtilityTypeText(argument, substitutions)
+        ?? (argument.includes(" in ")
+          ? this.resolveConditionalTypeText(argument, substitutions, this.typeAliasResolutionScope(typeAlias))
+          : null);
       if (mappedArgument) {
         const wrapperName = this.normalizeLooseNamedTypeReference(wrappedTarget.baseName);
         const wrapperAlias = this.typeAliasForResolution(wrapperName);
@@ -13925,7 +13939,7 @@ export class TypeChecker {
     const valueSourceParameterName = /^keyof\s+.+\[/.test(keySourceText.trim())
       ? undefined
       : /^([A-Za-z_$][\w$]*)\s*\[/.exec(valueTypeText.trim())?.[1];
-    const sourceTypeParameterName = /^keyof\s+([A-Za-z_$][\w$]*)$/.exec(keySourceText.trim())?.[1]
+    const sourceTypeParameterName = /^keyof\s+([A-Za-z_$][\w$]*)(?:\s*&\s*string)?$/.exec(keySourceText.trim())?.[1]
       ?? nestedFilteredKeyofParameterName
       ?? valueSourceParameterName;
     if (sourceTypeParameterName) {
@@ -14115,10 +14129,11 @@ export class TypeChecker {
     ) ?? this.typeFromTypeNameLoose(
       this.substituteTypeParametersInComputedName(keyRemapText, remapSubstitutions)
     );
-    if (remappedKeyType instanceof BuiltinType && remappedKeyType.name === "never") {
+    const expandedKey = this.expandTypeAliases(remappedKeyType);
+    if (expandedKey instanceof BuiltinType && expandedKey.name === "never") {
       return [];
     }
-    return this.literalPropertyNamesFromType(remappedKeyType);
+    return this.literalPropertyNamesFromType(expandedKey);
   }
 
   private applyMappedUtilityOptionalModifier(
@@ -15769,7 +15784,7 @@ export class TypeChecker {
     branches: ReadonlyArray<ReadonlyMap<string, AnalysisType>>;
     alias: TypeAliasStatement | undefined;
   } | undefined {
-    const alias = type instanceof NamedType ? this.typeAliasForResolution(type.name) : undefined;
+    const alias = type instanceof NamedType ? this.typeAliasForResolution(this.normalizeLooseNamedTypeReference(type.name)) : undefined;
     if (type instanceof NamedType && !alias) {
       return undefined;
     }
@@ -15805,7 +15820,14 @@ export class TypeChecker {
       for (const branch of type.types) {
         const properties = this.completionProperties(branch);
         branches?.push(properties ?? new Map());
-        if (properties) for (const [name, value] of properties) members.set(name, value);
+        if (!properties) continue;
+        for (const [name, value] of properties) {
+          const previous = members.get(name);
+          // A wider union in a later intersection cannot remove an
+          // earlier literal constraint on the same property.
+          if (previous && value instanceof UnionType && value.types.some((part) => isSameType(part, previous))) continue;
+          members.set(name, value);
+        }
       }
       return members;
     }
@@ -20909,7 +20931,11 @@ export class TypeChecker {
       : null;
   }
 
-  private objectTypeFromAnnotationText(typeName: string): AnalysisType | null {
+  private objectTypeFromAnnotationText(
+    typeName: string,
+    localParameters?: ReadonlySet<string>,
+    preserveIndexes = false
+  ): AnalysisType | null {
     const text = stripEnclosingTypeParens(typeName.trim());
     const enumMappedType = this.enumMappedTypeFromText(text);
     if (enumMappedType) return enumMappedType;
@@ -20920,7 +20946,7 @@ export class TypeChecker {
     const properties = new Map<string, AnalysisType>();
     const callSignatures: FunctionType[] = [];
     const activeTypeParameterNames = new Set(
-      this.activeTypeParameterScopes.flatMap((scope) => [...scope])
+      [...this.activeTypeParameterScopes.flatMap((scope) => [...scope]), ...(localParameters ?? [])]
     );
     for (const member of members) {
       if (member.callSignature) {
@@ -20931,8 +20957,10 @@ export class TypeChecker {
         continue;
       }
       const propertyType = activeTypeParameterNames.size > 0
-        ? this.typeFromTypeNameLooseWithTypeParameters(member.typeName, activeTypeParameterNames) ?? UNKNOWN_TYPE
-        : this.typeFromTypeNameLoose(member.typeName);
+        ? this.typeFromTypeNameLooseWithTypeParameters(member.typeName, activeTypeParameterNames, undefined, preserveIndexes) ?? UNKNOWN_TYPE
+        : (member.typeName.includes(" extends ")
+          ? this.resolveConditionalTypeText(member.typeName, new Map(), this.bound.rootScope)
+          : null) ?? this.typeFromTypeNameLoose(member.typeName);
       const indexPropertyName = this.canonicalIndexPropertyName(member.name);
       const propertyName = member.readonly ? toReadonlyPropertyName(indexPropertyName) : indexPropertyName;
       const resolvedPropertyType = member.optional

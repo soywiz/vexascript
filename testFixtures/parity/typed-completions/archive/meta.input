@@ -1,0 +1,3 @@
+import { library, count, title } from "archive"
+const songs = library({ id: count(), title: title() })
+songs.id.info.^^^value

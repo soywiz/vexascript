@@ -149,6 +149,9 @@ func (r *Result) RuntimeMembers(receiver syntax.Node) []RuntimeMember {
 
 func (r *Result) receiverTypeWithArguments(receiver syntax.Node) string {
 	if member := r.typeMembers[receiver]; member.scope != nil && member.name != "" {
+		if member.scope.isPackageDependency() {
+			return member.renderBoundName(make(map[typeMember]string), 0)
+		}
 		return member.scope.substituteArguments(member.name, make(map[aliasReference]bool))
 	}
 	return r.Types[receiver]
@@ -192,7 +195,7 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 	// A module-local interface shadows its library namesake. An ambient
 	// interface augments the library, so keep its existing members as well.
 	if member := r.typeMembers[receiver]; member.scope != nil && typeIdentifier(name) {
-		alias := member.interfaceAlias()
+		alias := member.declarationAlias()
 		if alias.object != nil && alias.scope.ambientOrigin(alias.definition) == "" && alias.scope.filePath() != "" {
 			return "", nil
 		}

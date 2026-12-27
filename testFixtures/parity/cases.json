@@ -637,6 +637,10 @@
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
   {"name": "lsp-typed-member-completions", "args": ["lsp", "--stdio"], "input": "lsp-typed-member-completions.input", "protocol": "lsp", "setup": [
+    {"source": "typed-completions/archive/core.d.ts", "destination": "node_modules/archive/core.d.ts"},
+    {"source": "typed-completions/archive/index.d.ts", "destination": "node_modules/archive/index.d.ts"},
+    {"source": "typed-completions/archive/package.json", "destination": "node_modules/archive/package.json"},
+    {"source": "typed-completions/archive/tools.d.ts", "destination": "node_modules/archive/tools.d.ts"},
     {"source": "typed-completions/studio/package.json", "destination": "node_modules/studio/package.json"},
     {"source": "typed-completions/studio/index.d.ts", "destination": "node_modules/studio/index.d.ts"},
     {"source": "typed-completions/studio/modes/augment.d.ts", "destination": "node_modules/studio/modes/augment.d.ts"},

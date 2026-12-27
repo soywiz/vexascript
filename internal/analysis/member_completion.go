@@ -131,7 +131,7 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 		}
 		if name != receiverClass && instance != nil && origin.isPackageDependency() {
 			for _, arg := range instance.arguments {
-				arg.renderBoundName(names, 0)
+				arg.inheritedArgumentLabel(names, 0)
 			}
 		}
 		addDeclaration := func(name string, declaration syntax.Node, group string) {
@@ -243,6 +243,35 @@ func completionMemberBinding(declaration syntax.Node, owner *syntax.Class, origi
 	}
 	binding.Type = typeName(annotation, "unknown")
 	return binding
+}
+
+func (argument typeMember) inheritedArgumentLabel(names map[typeMember]string, depth int) string {
+	if name, ok := names[argument]; ok {
+		return name
+	}
+	if depth >= maxAliasDepth {
+		return argument.name
+	}
+
+	// Compute a structural alias while its indexes still refer to the
+	// defining module. Leave nominal constructors and their inputs intact.
+	if parts := splitTypeList(argument.name, '&'); len(parts) > 1 {
+		names[argument] = argument.name
+		for i, part := range parts {
+			arg := argument.scope.scopedArgument(part, make(map[aliasReference]bool))
+			parts[i] = arg.inheritedArgumentLabel(names, depth+1)
+		}
+		names[argument] = strings.Join(parts, " & ")
+		return names[argument]
+	}
+	alias := argument.declarationAlias()
+	if len(alias.parameters) > 0 && strings.HasPrefix(alias.target, "{") && strings.Contains(alias.target, "[") {
+		if shape, ok := argument.record(make(map[aliasReference]bool)); ok {
+			names[argument] = shape.render(func(field typeMember) string { return field.resolvedName(make(map[aliasReference]bool)) })
+			return names[argument]
+		}
+	}
+	return argument.renderBoundName(names, 0)
 }
 
 // Render a caller's object aliases once for all fields and methods on an
@@ -509,7 +538,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if value.scope == nil || value.projection != nil && value.projection.name == value.name {
 		return nil, false
 	}
-	isInterface := value.interfaceAlias().object != nil
+	isInterface := value.declarationAlias().object != nil
 	if !isInterface && value.shape == nil {
 		if parts := value.constituents('&', make(map[aliasReference]bool)); len(parts) > 1 {
 			var members []RuntimeMember
@@ -519,7 +548,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 						members = append(members, RuntimeMember{Name: item.Name, Type: item.Type, Method: item.Method})
 					}
 				}
-				members = append(members, recordCompletionFields(part, part.interfaceAlias().object != nil)...)
+				members = append(members, recordCompletionFields(part, part.declarationAlias().object != nil)...)
 			}
 			return members, false
 		}
@@ -598,7 +627,15 @@ func recordCompletionFields(value typeMember, isInterface bool) []RuntimeMember 
 				typ.shape = properties
 			}
 		}
-		valueType := optionalTypeLabel(typ.resolvedName(seen))
+		valueType := optionalTypeLabel(joinedTypeUnion([]string{typ.resolvedName(seen)}))
+		if valueType == "object" {
+			// Preserve a projected interface's declaration name for the
+			// editor without changing its structural assignability.
+			projected := typ.scope.scopedArgument(typ.name, seen)
+			if alias := projected.declarationAlias(); alias.object != nil && alias.scope.isPackageDependency() {
+				valueType = projected.renderBoundName(names, 0)
+			}
+		}
 		_, _, callable := functionTypeParts(valueType)
 		members = append(members, RuntimeMember{Name: name, Type: valueType, Method: callable, Computed: !typeIdentifier(name)})
 	}
@@ -657,7 +694,7 @@ func methodCompletionType(origin *scope, parameters []*syntax.TypeParameter, ann
 	})
 }
 
-func (value typeMember) interfaceAlias() typeAlias {
+func (value typeMember) declarationAlias() typeAlias {
 	// A fluent call retains the bound receiver as its return type.
 	for {
 		argument, ok := value.scope.typeParameter(value.name)

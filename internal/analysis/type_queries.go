@@ -373,7 +373,13 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	if projection, exists := member.scope.indexedTypeMember(member.name, seen); exists {
 		return projection.at(index, seen)
 	}
-	if branches := member.unionAlternatives(seen); len(branches) > 1 {
+	// An alias is specialized below, where its target is also checked for
+	// unions. Walking the alias chain here would specialize it twice.
+	var branches []typeMember
+	if member.projection != nil || topLevelTypeIndex(member.name, "|") >= 0 {
+		branches = member.unionAlternatives(seen)
+	}
+	if len(branches) > 1 {
 		var names []string
 		var projected []typeMember
 		var locationPath string
@@ -413,6 +419,9 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			declarationPath: locationPath, declaration: location,
 		}, true
 	}
+	if branch, ok := member.literalBranch(seen); ok {
+		return branch.at(index, seen)
+	}
 	if parts := splitTypeList(unparenthesizedType(member.name), '&'); len(parts) > 1 {
 		for _, part := range parts {
 			if result, exists := (typeMember{name: part, scope: member.scope}).at(index, seen); exists {
@@ -421,7 +430,7 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		}
 		return typeMember{}, false
 	}
-	if shape, mapped := member.scope.mappedShape(member.name, seen); mapped {
+	if shape, mapped := member.scope.mappedShapeAt(member.name, index, seen); mapped {
 		return shape.at(index)
 	}
 	if record, known := recordTypeOf(member); known {
@@ -468,6 +477,17 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		return projected, true
 	}
 	if normalized := member.scope.resolveAlias(member.name, seen); normalized != member.name {
+		// Allow one pass of argument normalization for utilities such as
+		// Record<Key, Value>. An unresolved parameter must not repeatedly
+		// expand its own arguments in the same scope.
+		if target, _ := typeReference(normalized); target == base {
+			ref := aliasReference{arguments: base}
+			if ref.active(seen) {
+				return typeMember{}, false
+			}
+			seen[ref] = true
+			defer delete(seen, ref)
+		}
 		return (typeMember{name: normalized, scope: member.scope}).at(index, seen)
 	}
 	return typeMember{}, false
@@ -739,15 +759,15 @@ func topLevelTypeIndex(text, delimiter string) int {
 	return result
 }
 
-func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (string, bool) {
+func conditionalParts(name string) (left, constraint, positive, negative string, ok bool) {
 	start := topLevelTypeIndex(name, " extends ")
 	if start < 0 {
-		return name, false
+		return "", "", "", "", false
 	}
 	left, remaining := name[:start], name[start+len(" extends "):]
 	question := topLevelTypeIndex(remaining, " ? ")
 	if question < 0 {
-		return name, false
+		return "", "", "", "", false
 	}
 	constraint, branches := remaining[:question], remaining[question+len(" ? "):]
 	depth, separator := 0, -1
@@ -765,9 +785,45 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return true
 	})
 	if separator < 0 {
+		return "", "", "", "", false
+	}
+	positive, negative = branches[:separator], branches[separator+len(" : "):]
+	return left, constraint, positive, negative, true
+}
+
+// Select a concrete discriminant without rendering the chosen branch into
+// a different scope. Nested indexes must still see the original arguments.
+func (member typeMember) literalBranch(seen map[aliasReference]bool) (typeMember, bool) {
+	if !strings.Contains(member.name, " extends ") {
+		return member, false
+	}
+	left, target, yes, no, ok := conditionalParts(member.name)
+	if !ok {
+		return member, false
+	}
+	if _, literal := literalPrimitive(target); !literal {
+		return member, false
+	}
+	argument, bound := member.scope.typeParameter(left)
+	if !bound {
+		return member, false
+	}
+	actual := argument.resolvedName(seen)
+	if _, literal := literalPrimitive(actual); !literal {
+		return member, false
+	}
+	member.name = no
+	if actual == target {
+		member.name = yes
+	}
+	return member, true
+}
+
+func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (string, bool) {
+	left, constraint, positive, negative, ok := conditionalParts(name)
+	if !ok {
 		return name, false
 	}
-	positive, negative := branches[:separator], branches[separator+len(" : "):]
 	if left == "typeof globalThis" && s.hasMissingGlobalField(constraint) {
 		return s.resolveAlias(negative, seen), true
 	}
@@ -958,6 +1014,37 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 		}
 		return allKnown, allKnown
 	}
+	// A conditional can constrain a generic base class through a
+	// structurally narrower configuration. Project an inherited argument
+	// in the scope that supplied it before comparing its fields.
+	if base, args := typeReference(target); slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "{") }) {
+		if class, origin := s.classType(base); class != nil && len(args) <= len(class.TypeParameters) {
+			instance := source.comparisonType()
+			name, _ := typeReference(instance.name)
+			if concrete, declared := instance.scope.classType(name); concrete != nil && classExtends(concrete, declared, class) {
+				comparison := typeComparison{source, target}
+				if active[comparison] {
+					return true, true
+				}
+				active[comparison] = true
+				defer delete(active, comparison)
+				specialized := classInstanceScope(instance, class, origin)
+				known := true
+				for i, expected := range args {
+					actual, bound := specialized.typeParameter(class.TypeParameters[i].Name.Name)
+					if !bound {
+						return false, false
+					}
+					matches, valid := s.extendsType(actual, expected, seen, active)
+					if valid && !matches {
+						return false, true
+					}
+					known = known && valid
+				}
+				return known, known
+			}
+		}
+	}
 	normalized := source.resolvedName(seen)
 	if normalized == target && (source.scope == s || primitiveType(target) != "") {
 		return true, true
@@ -1007,6 +1094,9 @@ func (member typeMember) knownStructure(seen map[aliasReference]bool) bool {
 			}
 			break
 		}
+	}
+	if _, known := member.record(seen); known {
+		return true
 	}
 	_, shape := objectTypeFields(member.scope.resolveAlias(member.name, seen))
 	return shape
