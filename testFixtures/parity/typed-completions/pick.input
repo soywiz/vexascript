@@ -1,0 +1,3 @@
+import { pick, textField } from "forms"
+const box = pick({id: textField(), count: 2}, {id: true})
+box.va^^^lue

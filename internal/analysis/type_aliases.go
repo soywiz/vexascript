@@ -220,6 +220,12 @@ func (member typeMember) renderBoundName(names map[typeMember]string, limit int)
 		return name
 	}
 	names[member] = member.name
+	if limit == 0 && member.shape == nil && member.declaration == nil {
+		if label, ok := member.completionQueryName(names); ok {
+			names[member] = label
+			return label
+		}
+	}
 	var name string
 	if member.shape != nil {
 		name = member.shape.render(func(field typeMember) string { return field.renderBoundName(names, limit) })
@@ -325,19 +331,24 @@ func (member typeMember) namespaceAliasLabel() (string, bool) {
 }
 
 func (member typeMember) unionAlternatives(seen map[aliasReference]bool) []typeMember {
+	return member.constituents('|', seen)
+}
+
+// Keep each constituent in the scope that specialized its enclosing alias.
+func (member typeMember) constituents(operator rune, seen map[aliasReference]bool) []typeMember {
 	if member.shape != nil || member.name == "" || member.name == "any" {
 		return []typeMember{member}
 	}
 	member.name = unparenthesizedType(member.name)
-	if strings.HasPrefix(member.name, "keyof ") {
+	if operator == '|' && strings.HasPrefix(member.name, "keyof ") {
 		member.name = member.resolvedName(seen)
 	}
 
-	if parts := splitTypeList(member.name, '|'); len(parts) > 1 {
+	if parts := splitTypeList(member.name, operator); len(parts) > 1 {
 		var alternatives []typeMember
 		for _, part := range parts {
 			branch := typeMember{name: part, scope: member.scope}
-			alternatives = append(alternatives, branch.unionAlternatives(seen)...)
+			alternatives = append(alternatives, branch.constituents(operator, seen)...)
 		}
 		return alternatives
 	}
@@ -356,7 +367,7 @@ func (member typeMember) unionAlternatives(seen map[aliasReference]bool) []typeM
 			break
 		}
 		seen[reference] = true
-		alternatives := (typeMember{name: alias.target, scope: origin}).unionAlternatives(seen)
+		alternatives := (typeMember{name: alias.target, scope: origin}).constituents(operator, seen)
 		delete(seen, reference)
 		if len(alternatives) > 1 {
 			return alternatives
@@ -407,7 +418,7 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		}
 	}
 	if target, keys := strings.CutPrefix(name, "keyof "); keys {
-		if shape, found := (typeMember{name: target, scope: s}).recordShape(seen, true); found {
+		if shape, found := (typeMember{name: target, scope: s}).recordShape(seen, recordWithStringIndex); found {
 			return shape.keys()
 		}
 		return name
@@ -467,6 +478,12 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 		if resolved, known := s.utilityType(base, args[0], seen); known {
 			return resolved
 		}
+	}
+	// Keep package type arguments in their declaration form for opaque
+	// constructors. Expanding recursive column or schema configurations here
+	// materializes every nested field before any member has been requested.
+	if !localAlias && len(args) > 0 && s.isPackageDependency() {
+		return (typeMember{name: name, scope: s}).renderBoundName(make(map[typeMember]string), 0)
 	}
 	if len(args) > 0 {
 		for i, argument := range args {

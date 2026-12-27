@@ -137,6 +137,12 @@ parameter before the call supplies a more specific type. For example,
 `visit<T = number>(handler: (value: T) => void)` gives `value` type `number`
 when no other argument determines `T`.
 
+Both languages retain the concrete receiver in inherited `this` and
+`Box<this>` results. Callback constraints can refer to a literal inferred
+from an earlier argument. With `const T extends readonly string[]`,
+`T[number]` keeps the union of the elements in an array literal even inside
+a generic result type.
+
 Type arguments keep their meaning at the call site in both languages.
 Given `get<A, B>(a: A, b: B): A` and a class `B`, the expression
 `get<B, number>(new B(), 1)` has type `B`.

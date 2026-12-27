@@ -1,0 +1,3 @@
+import { choices } from "forms"
+const box = choices(["yes","no"])
+box.va^^^lue

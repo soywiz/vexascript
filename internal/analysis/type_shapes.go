@@ -411,7 +411,7 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 				return r.assignableObjectFields(member.shape, classShape, records)
 			}
 			if _, _, inline := inlineImportType(to); inline && target != nil {
-				if shape, known := (typeMember{name: to, scope: target}).recordShape(make(map[aliasReference]bool), true); known {
+				if shape, known := (typeMember{name: to, scope: target}).recordShape(make(map[aliasReference]bool), recordWithStringIndex); known {
 					return r.assignableObjectFields(member.shape, shape, records)
 				}
 			}

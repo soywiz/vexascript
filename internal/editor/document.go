@@ -70,7 +70,9 @@ func Open(uri, source string) *Document {
 	return OpenWithImports(uri, source, nil)
 }
 
-func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Program, bool)) *Document {
+// ParseDocument keeps the current syntax available to importers while the
+// language server defers type checking during a member completion session.
+func ParseDocument(uri, source string) *Document {
 	doc := &Document{URI: uri, Source: source}
 	options := doc.lexerOptions()
 	doc.Program, doc.ParseError = syntax.Parse(source, options)
@@ -79,6 +81,11 @@ func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Progr
 			doc.Program, doc.ParseError = recovered, nil
 		}
 	}
+	return doc
+}
+
+func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Program, bool)) *Document {
+	doc := ParseDocument(uri, source)
 	if doc.Program != nil {
 		var options analysis.Options
 		if path, ok := FilePath(uri); ok {

@@ -1,0 +1,4 @@
+@WORK@/unknown.vx:2:18 - error MYL2004: Property 'typo' does not exist on type 'Model'
+2 model({ id: 1 }).typo()
+                   ~~~~
+Compilation failed for @WORK@/unknown.vx

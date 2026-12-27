@@ -1,0 +1,3 @@
+import { labels } from "forms"
+const box = labels(["yes","no"])
+box.va^^^lue

@@ -1,0 +1,3 @@
+import { model, textField } from "forms"
+const wrapped = model({id: textField(), count: 2}).wrap()
+wrapped.in^^^ner

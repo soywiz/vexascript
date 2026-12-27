@@ -1,0 +1,3 @@
+import { combined } from "forms"
+const form = combined()
+form.ra^^^w

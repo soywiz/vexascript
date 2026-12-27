@@ -7679,7 +7679,7 @@ export class TypeChecker {
   private typeFromAnnotationLooseWithTypeParameters(
     typeAnnotation: Identifier | undefined,
     localTypeParameterNames: readonly string[],
-    contextualThisTypeName?: string,
+    contextualThisType?: string | NamedType,
     preserveDirectIndexedObjectParameter: boolean = false
   ): AnalysisType | undefined {
     if (!typeAnnotation) {
@@ -7690,7 +7690,7 @@ export class TypeChecker {
       return this.typeFromTypeNameLooseWithTypeParameters(
         typeAnnotation.name,
         new Set(localTypeParameterNames),
-        contextualThisTypeName,
+        contextualThisType,
         preserveDirectIndexedObjectParameter
       );
     } finally {
@@ -7701,7 +7701,7 @@ export class TypeChecker {
   private typeFromTypeNameLooseWithTypeParameters(
     typeName: string,
     localTypeParameterNames: ReadonlySet<string>,
-    contextualThisTypeName?: string,
+    contextualThisType?: string | NamedType,
     preserveDirectIndexedObjectParameter: boolean = false
   ): AnalysisType | undefined {
     if (!typeName) {
@@ -7717,14 +7717,14 @@ export class TypeChecker {
         typeName,
         localTypeParameterNames,
         referencesLocalTypeParameter,
-        contextualThisTypeName,
+        contextualThisType,
         preserveDirectIndexedObjectParameter
       );
     }
     const functionType = this.functionTypeFromAnnotationText(
       typeName,
       localTypeParameterNames,
-      contextualThisTypeName
+      contextualThisType
     );
     if (functionType) {
       return functionType;
@@ -7732,8 +7732,8 @@ export class TypeChecker {
     if (referencesLocalTypeParameter && parseConditionalTypeText(normalizedTypeName)) {
       return namedType(normalizedTypeName);
     }
-    if (normalizedTypeName === "this" && contextualThisTypeName) {
-      return this.typeFromTypeNameLoose(contextualThisTypeName);
+    if (normalizedTypeName === "this" && contextualThisType) {
+      return typeof contextualThisType === "string" ? this.typeFromTypeNameLoose(contextualThisType) : contextualThisType;
     }
     const mappedBody = normalizedTypeName.startsWith("{") && normalizedTypeName.endsWith("}")
       ? normalizedTypeName.slice(1, -1).trim().replace(/;$/, "").trim()
@@ -7758,14 +7758,14 @@ export class TypeChecker {
     const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
     if (unionParts.length > 1) {
       return unionType(unionParts.map((part): AnalysisType =>
-        this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisTypeName, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
+        this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
       ));
     }
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
       return this.intersectionWithNonNullishObjectIdentity(
         intersectionParts.map((part): AnalysisType =>
-          this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisTypeName, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
+          this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
         )
       );
     }
@@ -7773,7 +7773,7 @@ export class TypeChecker {
     if (readonlyContainer?.kind === "tuple") {
       return tupleType(
         (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType =>
-          this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisTypeName, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
+          this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
         ),
         true
       );
@@ -7783,7 +7783,7 @@ export class TypeChecker {
         this.typeFromTypeNameLooseWithTypeParameters(
           readonlyContainer.elementTypeText,
           localTypeParameterNames,
-          contextualThisTypeName,
+          contextualThisType,
           preserveDirectIndexedObjectParameter
         ) ?? UNKNOWN_TYPE,
         true
@@ -7795,7 +7795,7 @@ export class TypeChecker {
         this.typeFromTypeNameLooseWithTypeParameters(
           optionalSuffix.typeName,
           localTypeParameterNames,
-          contextualThisTypeName,
+          contextualThisType,
           preserveDirectIndexedObjectParameter
         ) ?? UNKNOWN_TYPE,
         builtinType("undefined")
@@ -7806,7 +7806,7 @@ export class TypeChecker {
       let elementType = this.typeFromTypeNameLooseWithTypeParameters(
         arraySuffix.elementTypeName,
         localTypeParameterNames,
-        contextualThisTypeName,
+        contextualThisType,
         preserveDirectIndexedObjectParameter
       ) ?? UNKNOWN_TYPE;
       for (let i = 0; i < arraySuffix.arrayDepth; i += 1) {
@@ -7826,7 +7826,7 @@ export class TypeChecker {
       const targetType = this.typeFromTypeNameLooseWithTypeParameters(
         keyofTargetText,
         localTypeParameterNames,
-        contextualThisTypeName,
+        contextualThisType,
         preserveDirectIndexedObjectParameter
       ) ?? UNKNOWN_TYPE;
       return this.keyofType(targetType);
@@ -7842,13 +7842,13 @@ export class TypeChecker {
       const objectType = this.typeFromTypeNameLooseWithTypeParameters(
         indexedAccess.objectTypeName,
         localTypeParameterNames,
-        contextualThisTypeName,
+        contextualThisType,
         preserveDirectIndexedObjectParameter
       ) ?? UNKNOWN_TYPE;
       const indexType = this.typeFromTypeNameLooseWithTypeParameters(
         indexedAccess.indexTypeName,
         localTypeParameterNames,
-        contextualThisTypeName,
+        contextualThisType,
         preserveDirectIndexedObjectParameter
       ) ?? UNKNOWN_TYPE;
       return this.indexedAccessType(objectType, indexType);
@@ -7875,7 +7875,7 @@ export class TypeChecker {
             this.typeFromTypeNameLooseWithTypeParameters(
               tupleElementTypeText(part),
               localTypeParameterNames,
-              contextualThisTypeName,
+              contextualThisType,
               preserveDirectIndexedObjectParameter
             ) ?? UNKNOWN_TYPE
           )
@@ -7885,7 +7885,7 @@ export class TypeChecker {
       typeName,
       localTypeParameterNames,
       referencesLocalTypeParameter,
-      contextualThisTypeName,
+      contextualThisType,
       preserveDirectIndexedObjectParameter
     );
   }
@@ -7894,12 +7894,12 @@ export class TypeChecker {
     typeName: string,
     localTypeParameterNames: ReadonlySet<string>,
     referencesLocalTypeParameter: boolean,
-    contextualThisTypeName?: string,
+    contextualThisType?: string | NamedType,
     preserveDirectIndexedObjectParameter: boolean = false
   ): AnalysisType {
     const parsed = parseTypeNameShape(typeName.trim());
     const resolvedTypeArguments = parsed.typeArguments.map((typeArgument): AnalysisType =>
-      this.typeFromTypeNameLooseWithTypeParameters(typeArgument, localTypeParameterNames, contextualThisTypeName, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
+      this.typeFromTypeNameLooseWithTypeParameters(typeArgument, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
     );
     if (BUILTIN_TYPE_NAMES.has(parsed.baseName)) {
       let resolved: AnalysisType = builtinType(parsed.baseName as BuiltinTypeName);
@@ -7915,16 +7915,19 @@ export class TypeChecker {
       }
       return resolved;
     }
-    if (referencesLocalTypeParameter) {
+    // A polymorphic receiver is also a type parameter. Expanding its
+    // arguments here erases the aliases carried through wrappers like Box<this>.
+    if (referencesLocalTypeParameter || (contextualThisType instanceof NamedType && /\bthis\b/.test(typeName))) {
       let resolved: AnalysisType = namedType(parsed.baseName, resolvedTypeArguments);
       for (let i = 0; i < parsed.arrayDepth; i += 1) {
         resolved = arrayType(resolved);
       }
       return resolved;
     }
-    const contextualNamespaceSeparator = contextualThisTypeName?.lastIndexOf(".") ?? -1;
+    const receiverName = contextualThisType instanceof NamedType ? contextualThisType.name : contextualThisType;
+    const contextualNamespaceSeparator = receiverName?.lastIndexOf(".") ?? -1;
     const contextualNamespace = contextualNamespaceSeparator > 0
-      ? contextualThisTypeName!.slice(0, contextualNamespaceSeparator)
+      ? receiverName!.slice(0, contextualNamespaceSeparator)
       : "";
     const qualifiedBaseName = contextualNamespace === "Intl" && !parsed.baseName.includes(".")
       ? `${contextualNamespace}.${parsed.baseName}`
@@ -7956,7 +7959,7 @@ export class TypeChecker {
   private typeParameterConstraintMapLoose(
     typeParameters: readonly TypeParameter[],
     localTypeParameterNames: readonly string[],
-    contextualThisTypeName?: string
+    contextualThisType?: string | NamedType
   ): ReadonlyMap<string, AnalysisType> | undefined {
     const constraints = new Map<string, AnalysisType>();
     for (const typeParameter of typeParameters) {
@@ -7966,7 +7969,7 @@ export class TypeChecker {
       constraints.set(typeParameter.name.name, this.typeFromAnnotationLooseWithTypeParameters(
         typeParameter.constraint,
         localTypeParameterNames,
-        contextualThisTypeName
+        contextualThisType
       ) ?? UNKNOWN_TYPE);
     }
     return constraints.size > 0 ? constraints : undefined;
@@ -7975,7 +7978,7 @@ export class TypeChecker {
   private typeParameterDefaultMapLoose(
     typeParameters: readonly TypeParameter[],
     localTypeParameterNames: readonly string[],
-    contextualThisTypeName?: string
+    contextualThisType?: string | NamedType
   ): ReadonlyMap<string, AnalysisType> | undefined {
     const defaults = new Map<string, AnalysisType>();
     for (const typeParameter of typeParameters) {
@@ -7985,7 +7988,7 @@ export class TypeChecker {
       defaults.set(typeParameter.name.name, this.typeFromAnnotationLooseWithTypeParameters(
         typeParameter.defaultType,
         localTypeParameterNames,
-        contextualThisTypeName
+        contextualThisType
       ) ?? UNKNOWN_TYPE);
     }
     return defaults.size > 0 ? defaults : undefined;
@@ -8843,9 +8846,14 @@ export class TypeChecker {
           !deferredDefaults.has(typeParameter)
         ) resolvedType = defaultType;
         else if (constraintType !== undefined) resolvedType = constraintType;
-        substitutions.set(typeParameter, resolveDependentSubstitutions && (defaultType || constraintType)
-          ? this.substituteTypeParameters(resolvedType, substitutions)
-          : resolvedType);
+        // Callback inputs can depend on an earlier argument even in the
+        // first pass. Keep the return type deferred while binding those names.
+        if (substitutions.size > 0 && (defaultType || constraintType)) {
+          resolvedType = resolveDependentSubstitutions
+            ? this.substituteTypeParameters(resolvedType, substitutions)
+            : this.substituteTypeParametersDeferred(resolvedType, substitutions);
+        }
+        substitutions.set(typeParameter, resolvedType);
       }
     }
 
@@ -17060,9 +17068,15 @@ export class TypeChecker {
       const field = this.memberTypeFromProperties(objectType.properties, member.property.name);
       if (field) return this.expandTypeAliases(field);
     }
-    const resolvedObjectType = this.normalizeLooseNamedType(this.expandTypeAliases(
-      this.resolveConstrainedNamedExpressionType(member.object, objectType) ?? objectType
-    ));
+    const receiver = this.resolveConstrainedNamedExpressionType(member.object, objectType) ?? objectType;
+    // Looking up a method on a known interface only requires its declaration.
+    // Keep the receiver's named arguments intact until an operation needs
+    // their structure (for example, keyof or indexed access).
+    const resolvedObjectType = receiver instanceof NamedType &&
+        (receiver.interfaceDeclaration || this.interfaceStatementsByName.has(receiver.name)) &&
+        !this.typeAliasForResolution(receiver.name)
+      ? receiver
+      : this.normalizeLooseNamedType(this.expandTypeAliases(receiver));
     if (resolvedObjectType instanceof BuiltinType && resolvedObjectType.name === "any") {
       return resolvedObjectType;
     }
@@ -18151,13 +18165,16 @@ export class TypeChecker {
     substitutions: Map<string, AnalysisType>,
     visited: Set<string>,
     preferExistingMembers: boolean,
-    contextualThisTypeName: string,
+    declaringTypeName: string,
+    contextualThisType: NamedType,
     memberNameFilter?: string,
     lookup?: InterfaceLookup
   ): void {
-    const namespaceSeparator = contextualThisTypeName.lastIndexOf(".");
+    // Unqualified names belong to the declaring interface even when
+    // polymorphic this comes from a child in another namespace.
+    const namespaceSeparator = declaringTypeName.lastIndexOf(".");
     const namespaceName = namespaceSeparator > 0
-      ? contextualThisTypeName.slice(0, namespaceSeparator)
+      ? declaringTypeName.slice(0, namespaceSeparator)
       : "";
     const qualifyMemberType = (memberType: AnalysisType): AnalysisType =>
       namespaceName ? this.qualifyNamespaceType(memberType, namespaceName) : memberType;
@@ -18174,7 +18191,7 @@ export class TypeChecker {
         const rawMemberType = qualifyMemberType(this.typeFromAnnotationLooseWithTypeParameters(
           interfaceMember.typeAnnotation,
           interfaceTypeParameters,
-          contextualThisTypeName
+          contextualThisType
         ) ?? UNKNOWN_TYPE);
         const memberType = interfaceMember.optional === true
           ? unionType([rawMemberType, builtinType("undefined")])
@@ -18188,7 +18205,7 @@ export class TypeChecker {
       const methodMember = interfaceMember as InterfaceMethodMember;
       if (methodMember.accessorKind === "get") {
         const memberType = qualifyMemberType(
-          this.typeFromAnnotationLoose(methodMember.returnType, contextualThisTypeName) ?? UNKNOWN_TYPE
+          this.typeFromAnnotationLoose(methodMember.returnType, contextualThisType) ?? UNKNOWN_TYPE
         );
         if (!preferExistingMembers || !members.has(methodMember.name.name)) {
           this.addResolvedMemberType(
@@ -18225,7 +18242,7 @@ export class TypeChecker {
             qualifyMemberType(this.typeFromAnnotationLooseWithTypeParameters(
               parameter.typeAnnotation,
               availableTypeParameterNames,
-              contextualThisTypeName
+              contextualThisType
             ) ?? UNKNOWN_TYPE),
             undefined,
             parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
@@ -18238,14 +18255,14 @@ export class TypeChecker {
           : qualifyMemberType(this.typeFromAnnotationLooseWithTypeParameters(
               methodMember.returnType,
               availableTypeParameterNames,
-              contextualThisTypeName
+              contextualThisType
             ) ?? builtinType("void"));
         return functionType(
           parameters,
           returnType,
           methodTypeParameterNames,
-          this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, contextualThisTypeName),
-          this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, contextualThisTypeName),
+          this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, contextualThisType),
+          this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, contextualThisType),
           undefined,
           constTypeParameterNameSet(methodMember.typeParameters ?? [])
         );
@@ -18272,7 +18289,9 @@ export class TypeChecker {
         lookup?.parents.set(parentType, resolvedParentType);
       }
       const parentMembers = resolvedParentType instanceof NamedType
-        ? this.resolveNamedTypeMembersInternal(resolvedParentType, visited, memberNameFilter)
+        // Inherited signatures use the parent's generic bindings but keep
+        // the original receiver for polymorphic `this`, including Box<this>.
+        ? this.resolveNamedTypeMembersInternal(resolvedParentType, visited, memberNameFilter, undefined, contextualThisType)
         : this.membersForType(resolvedParentType, memberNameFilter);
       if (!parentMembers) {
         continue;
@@ -18332,7 +18351,8 @@ export class TypeChecker {
     type: NamedType,
     visited: Set<string>,
     memberNameFilter?: string,
-    visitKey = this.namedTypeResolutionKey(type)
+    visitKey = this.namedTypeResolutionKey(type),
+    receiverType: NamedType = type
   ): Map<string, AnalysisType> | null {
     if (visited.has(visitKey)) {
       return null;
@@ -18528,7 +18548,8 @@ export class TypeChecker {
           substitutions,
           visited,
           true,
-          typeToString(type)
+          type.name,
+          receiverType
         );
       }
 
@@ -18588,8 +18609,9 @@ export class TypeChecker {
     const lookup = memberNameFilter === undefined ? undefined : this.interfaceLookup(visitKey);
     const substitutions = lookup?.substitutions ?? this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
     if (lookup) lookup.substitutions = substitutions;
-    const label = type.interfaceDeclaration ? typeToString(type) : visitKey;
-    this.collectInterfaceMembersInto(members, interfaceStatement, substitutions, visited, false, label, memberNameFilter, lookup);
+    this.collectInterfaceMembersInto(
+      members, interfaceStatement, substitutions, visited, false, type.name, receiverType, memberNameFilter, lookup
+    );
     return members;
   }
 
@@ -19134,14 +19156,14 @@ export class TypeChecker {
 
   private typeFromAnnotationLoose(
     typeAnnotation: (Identifier) | undefined,
-    contextualThisTypeName?: string
+    contextualThisType?: string | NamedType
   ): AnalysisType | undefined {
     if (!typeAnnotation) {
       return undefined;
     }
     this.activeTypeAliasResolutionNodes.push(typeAnnotation);
     try {
-      return this.computeTypeFromAnnotationLoose(typeAnnotation, contextualThisTypeName);
+      return this.computeTypeFromAnnotationLoose(typeAnnotation, contextualThisType);
     } finally {
       this.activeTypeAliasResolutionNodes.pop();
     }
@@ -19149,11 +19171,11 @@ export class TypeChecker {
 
   private computeTypeFromAnnotationLoose(
     typeAnnotation: Identifier,
-    contextualThisTypeName?: string
+    contextualThisType?: string | NamedType
   ): AnalysisType | undefined {
     const normalizedTypeName = typeAnnotation.name.trim();
-    if (normalizedTypeName === "this" && contextualThisTypeName) {
-      return this.typeFromTypeNameLoose(contextualThisTypeName);
+    if (normalizedTypeName === "this" && contextualThisType) {
+      return typeof contextualThisType === "string" ? this.typeFromTypeNameLoose(contextualThisType) : contextualThisType;
     }
     if (isSimpleTypeName(normalizedTypeName)) {
       return this.computeTypeFromTypeNameLoose(normalizedTypeName);
@@ -20744,7 +20766,7 @@ export class TypeChecker {
   private functionTypeFromAnnotationText(
     typeName: string,
     localTypeParameterNames?: ReadonlySet<string>,
-    contextualThisTypeName?: string
+    contextualThisType?: string | NamedType
   ): AnalysisType | null {
     const parsed = parseFunctionTypeAnnotation(stripEnclosingTypeParens(typeName.trim()));
     if (!parsed) {
@@ -20764,7 +20786,7 @@ export class TypeChecker {
         ? this.typeFromTypeNameLooseWithTypeParameters(
             nestedTypeName,
             nestedTypeParameterNames,
-            contextualThisTypeName
+            contextualThisType
           ) ?? UNKNOWN_TYPE
         : this.typeFromTypeNameLoose(nestedTypeName);
     const parsedAssertion = parseAssertionTypePredicateText(parsed.returnTypeName) as AssertionTypePredicateText | null;

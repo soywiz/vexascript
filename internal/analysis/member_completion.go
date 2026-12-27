@@ -125,7 +125,7 @@ func (r *Result) classMembersForType(value typeMember, static bool) []ClassMembe
 		}
 		if !static && origin != nil {
 			if alias, ok := origin.aliasAt(name); ok && alias.object != nil {
-				if shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool), false); known {
+				if shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool), plainRecord); known {
 					for _, field := range shape.fields {
 						contract := fieldContractMember(field)
 						add(ClassMember{Name: propertyKey(field.name), Type: contract.label(), Method: contract.method, Group: "2"})
@@ -342,32 +342,44 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if value.scope == nil {
 		return nil, false
 	}
-	shape, known := value.record(make(map[aliasReference]bool))
-	if !known {
-		return nil, false
-	}
 	isInterface := value.isInterface()
-	names := make(map[typeMember]string)
-	// Interface shapes list parents first. Prefer the receiver's own
-	// declarations, retaining the first overload in each scope.
-	fields := shape.fields
-	if isInterface {
-		byName := make(map[string]int, len(fields))
-		fields = make([]typeField, 0, len(fields))
-		for _, field := range shape.fields {
-			name := propertyKey(field.name)
-			if index, exists := byName[name]; exists {
-				if field.member.method == nil || fields[index].member.scope != field.member.scope {
-					fields[index] = field
+	if !isInterface && value.shape == nil {
+		if parts := value.constituents('&', make(map[aliasReference]bool)); len(parts) > 1 {
+			var members []RuntimeMember
+			for _, part := range parts {
+				for _, item := range r.classMembersForType(part, false) {
+					if item.Name != "constructor" {
+						members = append(members, RuntimeMember{Name: item.Name, Type: item.Type, Method: item.Method})
+					}
 				}
-			} else {
-				byName[name] = len(fields)
-				fields = append(fields, field)
+				members = append(members, recordCompletionFields(part, part.isInterface())...)
 			}
+			return members, false
 		}
 	}
+	return recordCompletionFields(value, isInterface), isInterface
+}
+
+func recordCompletionFields(value typeMember, isInterface bool) []RuntimeMember {
+	mode := plainRecord
+	if isInterface {
+		mode = recordForCompletion
+	}
+	shape, known := value.recordShape(make(map[aliasReference]bool), mode)
+	if !known {
+		return nil
+	}
+	names := make(map[typeMember]string)
+	declared := make(map[string]bool)
 	var members []RuntimeMember
-	for _, field := range fields {
+	for _, field := range shape.fields {
+		name := propertyKey(field.name)
+		if isInterface {
+			if declared[name] {
+				continue
+			}
+			declared[name] = true
+		}
 		typ := field.member
 		if method, ok := typ.method.(*syntax.InterfaceMethod); ok {
 			specialize := func(annotation string) string {
@@ -378,7 +390,6 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 			members = append(members, interfaceMethodCompletion(method, false, specialize))
 			continue
 		}
-		name := propertyKey(field.name)
 		if isInterface {
 			// A function-valued property is still a field. Show its declared
 			// type, without adding the optional read suffix or a call snippet.
@@ -398,7 +409,43 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 		_, _, callable := functionTypeParts(valueType)
 		members = append(members, RuntimeMember{Name: name, Type: valueType, Method: callable, Computed: !typeIdentifier(name)})
 	}
-	return members, isInterface
+	return members
+}
+
+// Evaluate bound queries inside generic arguments without expanding the
+// surrounding aliases. Leave symbolic annotations in their declaration scope.
+func (member typeMember) completionQueryName(names map[typeMember]string) (string, bool) {
+	if !strings.Contains(member.name, "keyof ") && !strings.Contains(member.name, "[") {
+		return "", false
+	}
+	if target, ok := strings.CutPrefix(member.name, "keyof "); ok {
+		if argument, bound := member.scope.typeParameter(target); bound {
+			if shape, found := argument.recordShape(make(map[aliasReference]bool), recordWithStringIndex); found {
+				return shape.keys(), true
+			}
+		}
+		return "", false
+	}
+	base, args := typeReference(member.name)
+	if len(args) > 0 {
+		for _, part := range strings.Split(base, ".") {
+			if !typeIdentifier(part) {
+				return "", false
+			}
+		}
+		for i, arg := range args {
+			args[i] = typeMember{name: arg, scope: member.scope}.renderBoundName(names, 0)
+		}
+		return base + "<" + strings.Join(args, ", ") + ">", true
+	}
+	if target, indexes := indexedType(member.name); len(indexes) != 0 {
+		if _, bound := member.scope.typeParameter(target); bound {
+			if value, ok := member.scope.indexedTypeMember(member.name, make(map[aliasReference]bool)); ok {
+				return value.renderBoundName(names, 0), true
+			}
+		}
+	}
+	return "", false
 }
 
 // Keep method-local parameters independent of same-named receiver arguments.
@@ -418,6 +465,14 @@ func methodCompletionType(origin *scope, parameters []*syntax.TypeParameter, ann
 }
 
 func (value typeMember) isInterface() bool {
+	// A fluent call retains the bound receiver as its return type.
+	for {
+		argument, ok := value.scope.typeParameter(value.name)
+		if !ok || argument == value {
+			break
+		}
+		value = argument
+	}
 	base, _ := typeReference(value.name)
 	for owner := value.scope; owner != nil; owner = owner.parent {
 		if alias, found := owner.aliasAt(base); found {

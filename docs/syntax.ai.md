@@ -142,6 +142,10 @@ function tsStyle(): void {}                              // supported alias
 - A numeric index on `string` uses JavaScript string indexing and has static type `string`.
 - Contextually type callback parameters using the generic default or constraint
   when inference has no argument yet. Method type parameters shadow receiver parameters.
+- Bind inherited `this` to the concrete receiver, including in `Box<this>`.
+  Resolve callback constraints against earlier inferred arguments. For
+  `const T extends readonly string[]` and an inline `["a", "b"]` argument,
+  preserve `"a" | "b"` for `T[number]` within generic results.
 - Apply generic alias defaults before indexed access and preserve chained type
   queries such as `typeof DIRECTIONS[number][2]`. Imported getters such as
   `Application<R = Renderer>.canvas: R["canvas"]` keep their concrete type.

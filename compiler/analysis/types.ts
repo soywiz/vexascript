@@ -372,7 +372,7 @@ function typeRenderFallback(type: AnalysisType): string {
     : ANALYSIS_TYPE_KIND_NAMES[type.kind] ?? "unknown";
 }
 
-function typeToStringInternal(type: AnalysisType, state: TypeRenderState): string {
+function typeToStringInternal(type: AnalysisType, state: TypeRenderState, asTypeArgument = false): string {
   typeRenderWork += 1;
   if (state.work >= MAX_TYPE_RENDER_WORK) {
     return typeRenderFallback(type);
@@ -397,7 +397,7 @@ function typeToStringInternal(type: AnalysisType, state: TypeRenderState): strin
   } else if (type instanceof NamedType) {
     result = !type.typeArguments || type.typeArguments.length === 0
       ? type.name
-      : `${type.name}<${type.typeArguments.map((argument) => typeToStringInternal(argument, state)).join(", ")}>`;
+      : `${type.name}<${type.typeArguments.map((argument) => typeToStringInternal(argument, state, true)).join(", ")}>`;
   } else if (type instanceof FunctionType) {
     const renderedTypeParameters: string[] = [];
     for (const parameter of type.typeParameters ?? []) {
@@ -426,7 +426,9 @@ function typeToStringInternal(type: AnalysisType, state: TypeRenderState): strin
     result = `${type.isReadonly === true ? "readonly " : ""}${needsParensForArrayElement(type.elementType) ? `(${elementType})` : elementType}[]`;
   } else if (type instanceof ObjectType) {
     if (type.properties.size === 0) {
-      result = "object";
+      // A printed type argument may be substituted into a member signature.
+      // Keep the empty structural type distinct from the builtin object type.
+      result = asTypeArgument ? "{}" : "object";
     } else {
       const renderedProperties: string[] = [];
       for (const name of type.properties.keys()) {

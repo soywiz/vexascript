@@ -1,0 +1,2 @@
+import { model } from "forms"
+model({ id: 1 }).typo()

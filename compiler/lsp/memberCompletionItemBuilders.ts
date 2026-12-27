@@ -103,10 +103,7 @@ export async function buildClassMemberCompletionItems(
 
     const operatorSymbol = operatorSymbolFromMemberName(memberName);
     const signature = resolved.signature;
-    const parameters = signature?.parameters.map((parameter) => {
-      const type = parameter.typeName === "{  }" ? "{}" : parameter.typeName;
-      return `${parameter.name}: ${type}`;
-    });
+    const parameters = signature?.parameters.map((parameter) => `${parameter.name}: ${parameter.typeName}`);
     pushItem({
       label: memberName,
       kind: CompletionItemKind.Method,

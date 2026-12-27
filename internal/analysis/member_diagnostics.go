@@ -76,8 +76,20 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 	if class == nil {
 		class = r.classes[base].Declaration
 	}
-	if receiver == "unknown" || property.Name != "constructor" && class != nil && !origin.isPackageDependency() &&
-		class.ExtendsType == nil && len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 && !class.Declared {
+	missing := receiver == "unknown"
+	if property.Name != "constructor" && class != nil && class.ExtendsType == nil &&
+		len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 {
+		missing = !class.Declared
+		if origin.isPackageDependency() {
+			// A package class can be merged with an interface. Only report
+			// absence when the declaration supplies a complete member list.
+			merged := origin.aliases[class.Name.Name]
+			existing, _ := declaredClassMember(class, origin, property.Name)
+			missing = merged.object == nil && existing == nil
+			receiver = base
+		}
+	}
+	if missing {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
@@ -99,7 +111,8 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 	if member.shape == nil && member.hasCheckableInterface() {
 		if record, known := member.record(make(map[aliasReference]bool)); known {
 			if _, exists := record.field(property.Name); !exists {
-				r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, member.name)
+				interfaceName, _ := typeReference(member.name)
+				r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, interfaceName)
 				return true
 			}
 		}

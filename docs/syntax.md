@@ -1001,6 +1001,19 @@ Type arguments resolve in the caller's scope. Given a class `B` and
 `number`. Defaults can refer to earlier parameters. The same rules apply
 when forwarding type arguments to a parent interface.
 
+An inherited method that returns `this` keeps the concrete receiver type,
+including inside generic wrappers. Given `TextField extends Fluent<string>`
+and the methods `trim(): this` and `wrap(): Envelope<this>` on `Fluent<T>`,
+`field.trim().wrap().inner` has type `TextField` when `field` is a `TextField`
+and `Envelope<T>` declares `inner: T`.
+
+For a callback whose parameter depends on an earlier argument, the constraint
+uses the inferred type of that argument. A path passed as `"/items/:id"` to
+`route<S extends string, P extends S>(path: S, handle: (path: P) => void)`
+gives the callback that exact string literal. For a parameter
+`const T extends readonly string[]`, passing `["yes", "no"]` directly
+preserves the tuple, so `Envelope<T[number]>` exposes `"yes" | "no"`.
+
 Function declarations support generic type parameters, and explicit generic type arguments on calls specialize parameter and return types:
 
 ```vexa

@@ -35,6 +35,8 @@ Projects that load the DOM library share typed completions for `document`, optio
 
 The project completion fixtures also verify package auto-imports, local extension imports and suggestions, and JSX event parameter types derived from installed declarations. Constructor arguments can suggest string literal values from contextual object fields reached through package re-exports.
 
+Shared package fixtures check inherited `this`, generic call signatures with optional trailing parameters, mapped properties, and completion order across multiple bases. A watched Go language server reuses the latest member list while editing only its identifier. It resolves diagnostics on the current document and invalidates the list on dependency edits and workspace refreshes. The Drizzle sample still differs in mapped column type details and ordering.
+
 Contextual object fixtures compare property suggestions, string and numeric literals, enum members and mixed unions. They cover local and ambient parameter declarations, mapped object types, narrowed comparisons and member assignments. Ambient import fixtures compare optional parameters and documentation in callable suggestions.
 
 Auto-import fixtures cover configured ambient modules, merging named imports and inserting separate imports alongside a namespace import. The shared requests also verify member and property-reference completions on classes imported from workspace source files.

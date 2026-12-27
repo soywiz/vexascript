@@ -1,0 +1,15 @@
+interface Fluent<T> {
+  trim(): this
+  wrap(): Envelope<this>
+}
+interface Envelope<T> { inner: T }
+interface TextField extends Fluent<string> { maxLength: number }
+declare function textField(): TextField
+declare function options<const T extends readonly string[]>(items: T): Envelope<T[number]>
+declare function route<S extends string, P extends S>(path: S, handler: (path: P) => void): void
+const ok: number = textField().trim().wrap().inner.maxLength
+const bad: string = textField().trim().wrap().inner.maxLength
+const value: "invalid" = options(["yes", "no"]).inner
+route("/items/:id", path => {
+  const wrong: number = path
+})

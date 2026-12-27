@@ -77,12 +77,12 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 			if parameter.Rest {
 				expected = strings.TrimSuffix(expected, "[]")
 			}
-			actual := r.inferenceType(arg, caller)
+			actual := r.callInferenceType(arg, expected, signature.typeParameters, caller)
 			if callback := genericSignatureOf(arg); len(callback.typeParameters) > 0 {
 				callbacks = append(callbacks, pendingCallback{expected, callback, actual})
 				continue
 			}
-			if len(projected) > 0 && indexedReceiver == expected {
+			if len(projected) > 0 && indexedReceiver == expected && !strings.HasPrefix(actual.name, "readonly [") {
 				for _, typeParameter := range signature.typeParameters {
 					if typeParameter.Name.Name == expected && typeParameter.Constraint != nil {
 						actual = r.constrainedArrayArgument(arg, typeParameter.Constraint.Name, actual, origin, caller)
@@ -124,6 +124,33 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 	}
 	r.typeMembers[call] = typeMember{name: target, scope: origin}
 	return result, true
+}
+
+// Match generic inference in callback inputs and returned values. A direct
+// primitive constraint preserves literal arguments. Const parameters also
+// retain tuples for nested queries such as Box<T[number]>.
+func (r *Result) callInferenceType(argument syntax.Node, expected string, parameters []*syntax.TypeParameter, caller *scope) typeMember {
+	if named, ok := argument.(*syntax.NamedArgument); ok {
+		argument = named.Value
+	}
+	for _, parameter := range parameters {
+		if parameter.Name.Name != expected {
+			continue
+		}
+		constraint := typeName(parameter.Constraint, "")
+		switch argument.(type) {
+		case *syntax.Array:
+			if _, readonly, homogeneous := arrayType(constraint); parameter.Const && (!homogeneous || readonly) && !strings.HasPrefix(constraint, "Array<") {
+				return r.inferConstType(argument, caller)
+			}
+		case *syntax.Literal:
+			if parameter.Const || constraint == "string" || constraint == "number" || constraint == "boolean" {
+				return r.inferConstType(argument, caller)
+			}
+		}
+		break
+	}
+	return r.inferenceType(argument, caller)
 }
 
 func (r *Result) constrainedArrayArgument(argument syntax.Node, constraint string, fallback typeMember, origin, caller *scope) typeMember {

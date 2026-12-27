@@ -34,6 +34,7 @@ type InterfaceProperty struct {
 
 type InterfaceMethod struct {
 	Base
+	CallSignature   bool             `json:"-"`
 	Comments        []lexer.Comment  `json:"-"`
 	Name            *Identifier      `json:"name"`
 	Parameters      []*Parameter     `json:"parameters"`
@@ -102,7 +103,7 @@ func (p *parser) interfaceMember() Node {
 		returnType := p.returnAnnotation()
 		name := &Identifier{Base{Kind: IdentifierKind, Range: open.Range}, "call"}
 		return &InterfaceMethod{
-			Base: p.location(InterfaceMethodMember, open.Range.Start), Name: name, Comments: comments,
+			Base: p.location(InterfaceMethodMember, open.Range.Start), Name: name, Comments: comments, CallSignature: true,
 			Parameters: parameters, ReturnType: returnType, TypeParameters: typeParameters,
 		}
 	}

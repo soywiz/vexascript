@@ -31,22 +31,30 @@ func (shape *typeShape) keys() string {
 	return strings.Join(slices.Compact(keys), " | ")
 }
 
+type recordMode uint8
+
+const (
+	plainRecord recordMode = iota
+	recordWithStringIndex
+	recordForCompletion
+)
+
 func (member typeMember) record(seen map[aliasReference]bool) (*typeShape, bool) {
-	return member.recordShape(seen, false)
+	return member.recordShape(seen, plainRecord)
 }
 
-func (member typeMember) recordShape(seen map[aliasReference]bool, includeStringIndex bool) (*typeShape, bool) {
+func (member typeMember) recordShape(seen map[aliasReference]bool, mode recordMode) (*typeShape, bool) {
 	if member.shape != nil {
 		return member.shape, true
 	}
 	member.name = unparenthesizedType(member.name)
 	if argument := member.scope.scopedArgument(member.name, seen); argument != member {
-		return argument.recordShape(seen, includeStringIndex)
+		return argument.recordShape(seen, mode)
 	}
 	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
 		shape := &typeShape{}
 		for _, part := range parts {
-			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, includeStringIndex)
+			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, mode)
 			if !known {
 				return nil, false
 			}
@@ -56,7 +64,7 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, includeString
 	}
 	if record, known := recordTypeOf(member); known {
 		shape := &typeShape{}
-		if record.open && includeStringIndex {
+		if record.open && mode == recordWithStringIndex {
 			shape.fields = append(shape.fields, typeField{name: "[string]", member: record.value})
 			return shape, true
 		}
@@ -95,26 +103,33 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, includeString
 		seen[reference] = true
 		defer delete(seen, reference)
 		if alias.object != nil {
-			return interfaceShape(alias.object, origin, seen, includeStringIndex)
+			return interfaceShape(alias.object, origin, seen, mode)
 		}
-		return (typeMember{name: alias.target, scope: origin}).recordShape(seen, includeStringIndex)
+		return (typeMember{name: alias.target, scope: origin}).recordShape(seen, mode)
 	}
 	return nil, false
 }
 
-func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool, includeStringIndex bool) (*typeShape, bool) {
+func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[aliasReference]bool, mode recordMode) (*typeShape, bool) {
 	shape := &typeShape{}
 	for _, parent := range declaration.ExtendsTypes {
-		fields, known := (typeMember{name: parent.Name, scope: origin}).recordShape(seen, includeStringIndex)
+		fields, known := (typeMember{name: parent.Name, scope: origin}).recordShape(seen, mode)
 		if !known {
 			return nil, false
 		}
 		shape.fields = append(shape.fields, fields.fields...)
 	}
+	// The checker searches records from the end. Completion lists instead
+	// visit local members first, then bases in declaration order.
+	var inherited []typeField
+	if mode == recordForCompletion && len(shape.fields) > 0 {
+		inherited = shape.fields
+		shape.fields = make([]typeField, 0, len(inherited)+len(declaration.Members))
+	}
 	for _, child := range declaration.Members {
 		if field, declared := interfaceField(child, origin); declared {
 			if strings.HasPrefix(field.name, "[") {
-				if !includeStringIndex {
+				if mode != recordWithStringIndex {
 					return nil, false
 				}
 				if field.name != "[string]" {
@@ -124,6 +139,7 @@ func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[alias
 			shape.fields = append(shape.fields, field)
 		}
 	}
+	shape.fields = append(shape.fields, inherited...)
 	return shape, true
 }
 

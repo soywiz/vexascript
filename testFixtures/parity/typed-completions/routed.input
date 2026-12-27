@@ -1,0 +1,5 @@
+import { routed } from "forms"
+routed("/items/:id", (context) => {
+  context.req.^^^param("id")
+  return "ok"
+})

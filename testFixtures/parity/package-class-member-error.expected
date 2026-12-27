@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:15 - error MYL2004: Property 'typo' does not exist on type 'FormRequest'
+4   context.req.typo("id")
+                ~~~~
+@WORK@/invalid.vx:8:9 - error MYL2004: Property 'typo' does not exist on type 'FormRequest'
+8 request.typo("id")
+          ~~~~
+Compilation failed for @WORK@/invalid.vx

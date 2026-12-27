@@ -91,7 +91,7 @@ func (r *Result) ObjectCompletionFields(object *syntax.Object) ([]ObjectCompleti
 	shape, known := expected.record(make(map[aliasReference]bool))
 	var indexed bool
 	if !known {
-		shape, indexed = expected.recordShape(make(map[aliasReference]bool), true)
+		shape, indexed = expected.recordShape(make(map[aliasReference]bool), recordWithStringIndex)
 		if !indexed {
 			return nil, true
 		}
@@ -130,7 +130,7 @@ func (r *Result) ContextualProperty(object *syntax.Object, name string) (string,
 	if expected.scope == nil {
 		return "", "", nil
 	}
-	if shape, known := expected.recordShape(make(map[aliasReference]bool), true); known {
+	if shape, known := expected.recordShape(make(map[aliasReference]bool), recordWithStringIndex); known {
 		if field, exists := shape.field(name); exists {
 			path, declaration := field.member.source()
 			return contextualPropertyType(field.member.resolvedName(make(map[aliasReference]bool))), path, declaration

@@ -1,0 +1,3 @@
+import { store } from "forms"
+const record = store("people", { id: 1, name: "Ada" })
+record.^^^name

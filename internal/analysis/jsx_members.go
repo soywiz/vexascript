@@ -26,7 +26,7 @@ func (r *Result) collectJSXIntrinsicElements(namespace *syntax.Namespace, origin
 }
 
 func (r *Result) addJSXIntrinsicElements(declaration *syntax.Interface, origin *scope) {
-	if shape, known := interfaceShape(declaration, origin, make(map[aliasReference]bool), false); known {
+	if shape, known := interfaceShape(declaration, origin, make(map[aliasReference]bool), plainRecord); known {
 		r.jsxIntrinsicElements = append(r.jsxIntrinsicElements, shape.fields...)
 	}
 }

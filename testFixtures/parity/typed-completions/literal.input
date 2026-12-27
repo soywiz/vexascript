@@ -1,0 +1,3 @@
+import { literal } from "forms"
+const box = literal(["yes","no"])
+box.va^^^lue

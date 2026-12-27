@@ -604,6 +604,20 @@
     {"source": "method-navigation/Sibling.vx", "destination": "Sibling.vx"},
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
+  {"name": "package-class-member-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "exitCode": 1, "setup": [
+    {"source": "typed-completions/invalid.vx", "destination": "invalid.vx"},
+    {"source": "typed-completions/index.d.ts", "destination": "node_modules/forms/index.d.ts"},
+    {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
+    {"source": "typed-completions/core.d.ts", "destination": "node_modules/forms/core.d.ts"},
+    {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
+  ]},
+  {"name": "package-interface-member-error", "args": ["build", "unknown.vx", "--out", "unknown.js"], "exitCode": 1, "setup": [
+    {"source": "typed-completions/unknown.vx", "destination": "unknown.vx"},
+    {"source": "typed-completions/index.d.ts", "destination": "node_modules/forms/index.d.ts"},
+    {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
+    {"source": "typed-completions/core.d.ts", "destination": "node_modules/forms/core.d.ts"},
+    {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
+  ]},
   {"name": "lsp-typed-member-completions", "args": ["lsp", "--stdio"], "input": "lsp-typed-member-completions.input", "protocol": "lsp", "setup": [
     {"source": "typed-completions/index.d.ts", "destination": "node_modules/forms/index.d.ts"},
     {"source": "typed-completions/package.json", "destination": "node_modules/forms/package.json"},
@@ -2479,6 +2493,9 @@
   ], "files": {"checked.mjs": "contextual-generics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-generics-bundle.run.expected"}},
   {"name": "contextual-generics-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "contextual-generics/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
+  {"name": "generic-receivers-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
+    {"source": "contextual-generics/receivers.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "generic-inference-bundle", "args": ["bundle", "generic-inference/main.vx", "--platform", "node", "--out", "generics.mjs"], "setup": [
     {"source": "generic-inference/main.vx", "destination": "generic-inference/main.vx"},

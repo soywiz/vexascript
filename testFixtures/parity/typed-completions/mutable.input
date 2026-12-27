@@ -1,0 +1,3 @@
+import { mutable, textField } from "forms"
+const box = mutable({id: textField(), count: 2})
+box.va^^^lue

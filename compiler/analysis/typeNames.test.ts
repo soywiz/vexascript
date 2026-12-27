@@ -342,6 +342,15 @@ describe("substituteTypeNameText", () => {
     );
   });
 
+  it("substitutes caller type names once and preserves callback punctuation", () => {
+    const substitutions = new Map<string, string>([["A", "B"], ["B", "number"]]);
+    expect(substituteTypeNameText("Pair<A, B>[]", substitutions)).toBe("Pair<B, number>[]");
+    expect(substituteTypeNameText("(arg: Box<A>,arg2: Box<B>) => Promise<B>", substitutions))
+      .toBe("(arg: Box<B>,arg2: Box<number>) => Promise<number>");
+    expect(substituteTypeNameText('{ result: { }, label: "{  }" }', substitutions))
+      .toBe('{ result: {}, label: "{  }" }');
+  });
+
   it("does not rewrite parameter labels while substituting their type annotations", () => {
     const substitutions = new Map<string, string>([["T", "string"]]);
 

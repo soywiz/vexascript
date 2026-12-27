@@ -1,0 +1,3 @@
+import { qualified, textField } from "forms"
+const box = qualified({id: textField(), count: 2})
+box.va^^^lue

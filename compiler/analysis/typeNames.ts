@@ -363,7 +363,7 @@ function isTypeTextIdentifierPart(character: string): boolean {
 }
 
 export function substituteTypeNameText(typeName: string, substitutions: ReadonlyMap<string, string>): string {
-  const substituteIdentifierTokens = (text: string): string => {
+  const substituteIdentifierTokens = (text: string, replaceNames = true): string => {
     let result = "";
     let index = 0;
     let quote: string | null = null;
@@ -405,7 +405,17 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
         continue;
       }
 
-      if (isTypeTextIdentifierStart(character)) {
+      if (character === "{") {
+        let end = index + 1;
+        while (end < text.length && isTypeTextWhitespace(text.charAt(end))) end += 1;
+        if (text.charAt(end) === "}") {
+          result += "{}";
+          index = end + 1;
+          continue;
+        }
+      }
+
+      if (replaceNames && isTypeTextIdentifierStart(character)) {
         let end = index + 1;
         while (end < text.length && isTypeTextIdentifierPart(text.charAt(end))) {
           end += 1;
@@ -414,9 +424,11 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
         const replacement = substitutions.get(identifier);
         const previousSignificant = previousNonWhitespaceCharacter(index);
         const nextSignificant = nextNonWhitespaceCharacter(end);
-        result += replacement && previousSignificant !== "." && nextSignificant !== ":"
-          ? replacement
-          : identifier;
+        if (replacement && previousSignificant !== "." && nextSignificant !== ":") {
+          result += replacement.includes("{") ? substituteIdentifierTokens(replacement, false) : replacement;
+        } else {
+          result += identifier;
+        }
         index = end;
         continue;
       }
@@ -434,19 +446,18 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
   }
 
   const parsed = parseTypeNameShape(trimmed);
+  // A callback can start with one generic parameter type and end with
+  // a different generic return type. Its commas belong to the callback.
+  if (parsed.typeArguments.length === 0 || !/^[A-Za-z_$][\w$.]*$/.test(parsed.baseName)) {
+    return substituteIdentifierTokens(trimmed);
+  }
   const substitutedBase = substitutions.get(parsed.baseName) ?? parsed.baseName;
   const substitutedArgs = parsed.typeArguments.map((argument) =>
     substituteTypeNameText(argument, substitutions)
   );
 
-  let substituted =
-    substitutedArgs.length > 0
-      ? `${substitutedBase}<${substitutedArgs.join(", ")}>`
-      : substitutedBase;
-  for (let i = 0; i < parsed.arrayDepth; i += 1) {
-    substituted += "[]";
-  }
-  return substituteIdentifierTokens(substituted);
+  // The arguments have already been substituted in the caller's scope.
+  return `${substitutedBase}<${substitutedArgs.join(", ")}>${"[]".repeat(parsed.arrayDepth)}`;
 }
 
 export function splitTopLevelTypeText(typeName: string, separator: "|" | "&" | "," | "."): string[] {

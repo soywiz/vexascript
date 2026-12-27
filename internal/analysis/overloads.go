@@ -136,7 +136,7 @@ func (r *Result) explicitInterfaceSignature(call *syntax.Call, caller *scope) (g
 	return interfaceSignature(r.expressionType(receiver, caller), name, call, false)
 }
 
-func interfaceSignature(value typeMember, name string, call *syntax.Call, exact bool) (genericSignature, *scope) {
+func interfaceSignature(value typeMember, name string, call *syntax.Call, callable bool) (genericSignature, *scope) {
 	base, args := typeReference(value.name)
 	for owner := value.scope; owner != nil; owner = owner.parent {
 		alias, found := owner.aliasAt(base)
@@ -155,16 +155,30 @@ func interfaceSignature(value typeMember, name string, call *syntax.Call, exact 
 			if !ok || method.Computed || method.Name.Name != name || len(method.TypeParameters) < len(call.TypeArguments) {
 				continue
 			}
-			signature := genericSignatureOf(method)
-			if exact && (len(signature.parameters) != len(call.Args) || len(call.Args) > 0 && signature.parameters[len(call.Args)-1].Rest) {
+			if callable && (!method.CallSignature || !matchesCallableArity(method.Parameters, len(call.Args))) {
 				continue
 			}
+			signature := genericSignatureOf(method)
 			signature.receiver = value
 			return signature, origin
 		}
 		break
 	}
 	return genericSignature{}, nil
+}
+
+// Prefer fixed call signatures, allowing omission of trailing optional
+// parameters. A rest overload may be followed by a more specific signature.
+func matchesCallableArity(parameters []*syntax.Parameter, count int) bool {
+	if count > len(parameters) || count > 0 && parameters[count-1].Rest {
+		return false
+	}
+	for _, parameter := range parameters[count:] {
+		if !parameter.Optional && parameter.DefaultValue == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syntax.Function, *scope) {

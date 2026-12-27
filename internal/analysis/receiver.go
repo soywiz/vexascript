@@ -180,13 +180,11 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 	}
 	signature, origin := r.callSignature(node.Callee, s)
-	if signature.returnType == nil && len(node.Args) > 0 {
-		// A callable property gets its callback context from its interface's
-		// call signatures, before any argument has been analyzed.
-		if _, arrow := node.Args[len(node.Args)-1].(*syntax.Arrow); arrow {
-			if selected, owner := interfaceSignature(r.typeMembers[node.Callee], "call", node, true); owner != nil {
-				signature, origin = selected, owner
-			}
+	if signature.returnType == nil {
+		// Callable objects can infer their result from ordinary arguments
+		// even without a trailing callback or explicit type arguments.
+		if selected, owner := interfaceSignature(r.expressionType(node.Callee, s), "call", node, true); owner != nil {
+			signature, origin = selected, owner
 		}
 	}
 	explicitInterface := false
@@ -280,7 +278,8 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 				if len(genericSignatureOf(argument).typeParameters) > 0 {
 					continue // typedCallResult specializes generic callbacks after the other arguments.
 				}
-				inferCallParameter(parameter.TypeAnnotation.Name, r.inferenceType(argument, s), inferred, origin)
+				actual := r.callInferenceType(argument, parameter.TypeAnnotation.Name, signature.typeParameters, s)
+				inferCallParameter(parameter.TypeAnnotation.Name, actual, inferred, origin)
 				for name, inferredType := range inferred {
 					if inferredType.scope != nil {
 						contextual.arguments[name] = inferredType

@@ -1,0 +1,3 @@
+import { model, textField } from "forms"
+const form = model({id: textField(), count: 2}).copy()
+form.con^^^fig

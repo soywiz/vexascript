@@ -28,6 +28,7 @@ type server struct {
 	configurationID   uint64
 	timings           bool
 	timingCacheEvents bool
+	memberSession     *editor.MemberSession
 	artifacts         map[string]*documentArtifacts
 }
 
@@ -128,6 +129,7 @@ func (s *server) notify(request jsonrpc.Request) error {
 	uri := params.TextDocument.URI
 	switch request.Method {
 	case "textDocument/didOpen":
+		s.memberSession.Clear()
 		doc := s.analyzeDocument(uri, params.TextDocument.Text, params.TextDocument.Version)
 		if _, alreadyOpen := s.docs[uri]; !alreadyOpen {
 			s.documentURIs = append(s.documentURIs, uri)
@@ -144,12 +146,19 @@ func (s *server) notify(request jsonrpc.Request) error {
 				}
 			}
 			if source != doc.Source {
-				doc = s.analyzeDocument(uri, source, params.TextDocument.Version)
+				if s.memberSession.Matches(uri, source) {
+					doc.Document = editor.ParseDocument(uri, source)
+					doc.dirty = true
+				} else {
+					s.memberSession.Clear()
+					doc = s.analyzeDocument(uri, source, params.TextDocument.Version)
+				}
 			}
 			doc.version = params.TextDocument.Version
 			return s.updateOpenDocument(uri, doc)
 		}
 	case "textDocument/didClose":
+		s.memberSession.Clear()
 		delete(s.docs, uri)
 		s.invalidateImporters(uri)
 		s.documentURIs = slices.DeleteFunc(s.documentURIs, func(openURI string) bool { return openURI == uri })
@@ -218,6 +227,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		RootPath              string
 		WorkspaceFolders      []textDocument
 		InitializationOptions struct {
+			WorkspaceFileWatcher       bool
 			EnableLspTimings           bool
 			EnableLspTimingCacheEvents bool
 			EnableReferenceCodeLens    bool
@@ -241,6 +251,9 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		}
 	}
 
+	if params.InitializationOptions.WorkspaceFileWatcher {
+		s.memberSession = new(editor.MemberSession)
+	}
 	s.timings = params.InitializationOptions.EnableLspTimings
 	s.timingCacheEvents = s.timings && params.InitializationOptions.EnableLspTimingCacheEvents
 	defer s.logOperationTiming("initialize", started)
@@ -363,6 +376,11 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	if !strings.HasPrefix(request.Method, "textDocument/") {
 		return request.Fail(-32601, "Method not found")
 	}
+	if request.Method == "textDocument/completion" && params.Context.TriggerCharacter != " " {
+		if items, ok := s.memberSession.Filter(s.docs[params.TextDocument.URI].Document, params.Position); ok {
+			return request.Reply(items)
+		}
+	}
 	open := s.currentDocument(params.TextDocument.URI)
 	if open.Document != nil {
 		switch request.Method {
@@ -422,7 +440,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/documentHighlight":
 		return request.Reply(documentHighlights(open.Document, params.Position))
 	case "textDocument/completion":
-		return request.Reply(s.workspace().Completions(open.Document, params.Position, params.Context.TriggerCharacter))
+		return request.Reply(s.workspace().CompletionsWithSession(open.Document, params.Position, params.Context.TriggerCharacter, s.memberSession))
 	case "textDocument/foldingRange":
 		return request.Reply(open.FoldingRanges())
 	case "textDocument/selectionRange":

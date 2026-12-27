@@ -1,0 +1,3 @@
+import { textField } from "forms"
+const field = textField().trim()
+field.max^^^Length
