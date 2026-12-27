@@ -2613,7 +2613,7 @@ function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName
     ? unusedIdentifierName(classLike, "default_1") : "";
   const legacy = mode.experimentalDecorators && (classLike instanceof ClassStatement || classicDefault)
     ? legacyDecorators(classLike, classicDefault || name, activeState.expressionTypes, emitListElement, !!mode.emitDecoratorMetadata,
-        () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp)
+        () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp, mode.root)
     : undefined;
   const decorations = mode.experimentalDecorators ? undefined
     : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding, inferredName, runtimeBaseName);
@@ -2762,7 +2762,7 @@ function emitEnumStatement(statement: EnumStatement): string {
 
   const name = resolveJsName(statement.name.name);
   const lines: string[] = [`var ${name};`, `(function (${name}) {`];
-  let nextNumericValue = 0;
+  let nextNumericValue: number | string = 0;
   const emittedMemberNames = new Set<string>();
   for (const member of statement.members) {
     const memberName = member.name.name;
@@ -2776,13 +2776,13 @@ function emitEnumStatement(statement: EnumStatement): string {
       if (member.initializer instanceof IntLiteral || member.initializer instanceof CharacterLiteral) {
         nextNumericValue = member.initializer.value + 1;
       } else {
-        nextNumericValue = 0;
+        nextNumericValue = `${name}[${JSON.stringify(memberName)}] + 1`;
       }
       emittedMemberNames.add(memberName);
       continue;
     }
     lines.push(`  ${name}[${name}[${JSON.stringify(memberName)}] = ${nextNumericValue}] = ${JSON.stringify(memberName)};`);
-    nextNumericValue += 1;
+    nextNumericValue = typeof nextNumericValue === "number" ? nextNumericValue + 1 : `${name}[${JSON.stringify(memberName)}] + 1`;
     emittedMemberNames.add(memberName);
   }
   lines.push(`})(${name} || (${name} = {}));`);

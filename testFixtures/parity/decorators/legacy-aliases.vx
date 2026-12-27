@@ -1,0 +1,41 @@
+const reflection: any = Reflect
+reflection.metadata = (key: string, value: any) => {
+  const name = Array.isArray(value) ? value.map((t: any) => t?.name).join(",") : value?.name
+  console.log(key, name === "" ? "empty" : name)
+}
+function tag(...args: any[]) {}
+class Store {}
+class U {}
+class T {}
+enum Phase { Open, Closed }
+enum Color { Red = "red", Blue = "blue" }
+enum Mixed { One, None = "none" }
+type Tone = Color
+type UserId = string
+type Score = number
+type Flag = boolean
+type Names = readonly string[]
+type Pair = [string, number]
+type Factory = (n: number) => string
+type Data = Store
+type Mode = "a" | "b"
+type Nullable = string | undefined
+type Wrap<U> = U[]
+type Box<U> = U
+type AliasDate = Date
+type Key = UserId
+interface Entry { name: string }
+@tag class MetadataReport<T> {
+  constructor(store: Store, pair: Pair, n: Names, a: Score, b: Flag, f: Factory) {}
+  @tag palette(phase: Phase, color: Color, mixed: Mixed, alias: Tone): Color { return color }
+  @tag wrap(s: Key, m: Mode, key: Nullable, data: Data, arg: T, f: typeof Store): UserId { return s }
+  @tag run<U>(t: T, u: U, payload: Wrap<U>, entry: Entry, regex: RegExp): void {}
+  @tag id!: UserId
+  @tag erased(x: Box<number>, d: AliasDate): Box<string> { return "" }
+  @tag first!: T
+  @tag list(...args: UserId[]) {}
+}
+@tag class Plain {}
+@tag class Explicit { constructor() {} }
+@tag class Child extends Explicit {}
+console.log(new Plain() instanceof Plain, new Child() instanceof Explicit)

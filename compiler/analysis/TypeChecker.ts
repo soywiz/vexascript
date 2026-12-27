@@ -2152,13 +2152,14 @@ export class TypeChecker {
         const numericEnumType = this.sourceLanguage === "typescript"
           ? builtinType("number")
           : builtinType("int");
-        if (!this.isTypeAssignable(initializerType, numericEnumType) && !this.isTypeAssignable(initializerType, builtinType("string"))) {
+        const value = this.resolveEnumMemberValue(statement, member);
+        if (!(value instanceof ConstantIntEnumResolvedValue && Number.isInteger(value.value)) &&
+            !this.isTypeAssignable(initializerType, numericEnumType) && !this.isTypeAssignable(initializerType, builtinType("string"))) {
           this.issues.push({
             message: `Enum member '${member.name.name}' initializer must be assignable to ${numericEnumType.name} or string`,
             node: member.initializer
           });
         }
-        this.resolveEnumMemberValue(statement, member);
         continue;
       }
 

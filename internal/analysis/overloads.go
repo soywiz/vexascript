@@ -133,7 +133,10 @@ func (r *Result) explicitInterfaceSignature(call *syntax.Call, caller *scope) (g
 		}
 		receiver, name = member.Object, property.Name
 	}
-	value := r.expressionType(receiver, caller)
+	return interfaceSignature(r.expressionType(receiver, caller), name, call, false)
+}
+
+func interfaceSignature(value typeMember, name string, call *syntax.Call, exact bool) (genericSignature, *scope) {
 	base, args := typeReference(value.name)
 	for owner := value.scope; owner != nil; owner = owner.parent {
 		alias, found := owner.aliasAt(base)
@@ -153,6 +156,9 @@ func (r *Result) explicitInterfaceSignature(call *syntax.Call, caller *scope) (g
 				continue
 			}
 			signature := genericSignatureOf(method)
+			if exact && (len(signature.parameters) != len(call.Args) || len(call.Args) > 0 && signature.parameters[len(call.Args)-1].Rest) {
+				continue
+			}
 			signature.receiver = value
 			return signature, origin
 		}

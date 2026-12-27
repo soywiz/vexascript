@@ -228,11 +228,16 @@ func (e emitter) legacyHelper() string {
 	return e.decorators.helper
 }
 
-func (e emitter) designType(annotation *syntax.Identifier, rest bool) string {
+type legacyMetadata struct {
+	*emitter
+	resolve func(string) string
+}
+
+func (e legacyMetadata) designType(annotation *syntax.Identifier, rest bool) string {
 	if annotation == nil {
 		return "Object"
 	}
-	typ := analysis.DecoratorMetadataType(annotation.Name, rest)
+	typ := analysis.DecoratorMetadataType(annotation.Name, rest, e.resolve)
 	switch typ {
 	case "undefined":
 		return "void 0"
@@ -243,7 +248,7 @@ func (e emitter) designType(annotation *syntax.Identifier, rest bool) string {
 	return "(typeof " + typ + " === \"function\" ? " + typ + " : Object)"
 }
 
-func (e emitter) parameterMetadata(parameters []*syntax.Parameter) string {
+func (e legacyMetadata) parameterMetadata(parameters []*syntax.Parameter) string {
 	types := make([]string, len(parameters))
 	for i, p := range parameters {
 		types[i] = e.designType(p.TypeAnnotation, p.Rest)
@@ -266,7 +271,11 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 	classes := e.decoratorValues(&node.Base)
 	classDecorated := len(classes) > 0
 	var statics []string
-	var constructorParameters []*syntax.Parameter
+	var constructor *syntax.Method
+	metadata := legacyMetadata{emitter: &e}
+	if e.options.EmitDecoratorMetadata {
+		metadata.resolve = e.analysis.DecoratorMetadataResolver(node)
+	}
 	for _, member := range node.Members {
 		var values []string
 		var key, desc string
@@ -294,7 +303,7 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 				}
 			}
 			if key == "constructor" {
-				constructorParameters = params
+				constructor = m
 				classes = append(classes, values...)
 				continue
 			}
@@ -322,17 +331,17 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 			}
 			typ := "Function"
 			if method == nil || method.Accessor != "" {
-				typ = e.designType(property, false)
+				typ = metadata.designType(property, false)
 			}
 			values = append(values, helper+".metadata(\"design:type\", "+typ+")")
 			if method != nil {
-				values = append(values, e.parameterMetadata(params))
+				values = append(values, metadata.parameterMetadata(params))
 				if method.Accessor == "" {
 					result := "void 0"
 					if method.Async {
 						result = "Promise"
 					} else if method.ReturnType != nil {
-						result = e.designType(method.ReturnType, false)
+						result = metadata.designType(method.ReturnType, false)
 					}
 					values = append(values, helper+".metadata(\"design:returntype\", "+result+")")
 				}
@@ -361,8 +370,16 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 	plan.calls = append(plan.calls, statics...)
 	if len(classes) > 0 {
 		helper := e.legacyHelper()
-		if e.options.EmitDecoratorMetadata {
-			classes = append(classes, e.parameterMetadata(constructorParameters))
+		if e.options.EmitDecoratorMetadata && (constructor != nil || node.PrimaryParameters != nil) {
+			var params []*syntax.Parameter
+			if constructor != nil {
+				params = syntax.ValueParameters(constructor.Parameters)
+			} else {
+				for _, p := range node.PrimaryParameters {
+					params = append(params, &syntax.Parameter{TypeAnnotation: p.TypeAnnotation})
+				}
+			}
+			classes = append(classes, metadata.parameterMetadata(params))
 		}
 		if classDecorated {
 			plan.binding = replacedClassBinding(node)

@@ -1,0 +1,5 @@
+export interface Schema {
+  pick<M extends object>(mask: M & Record<Exclude<keyof M, "id">, never>): Schema
+  parse(value: string): string
+}
+export declare const schema: Schema

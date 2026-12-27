@@ -100,16 +100,72 @@ func decoratorContextTarget(context string) string {
 	return ""
 }
 
+// DecoratorMetadataResolver classifies direct constructor references and
+// erased aliases in the scope of a class, including in transpile-only builds.
+func (r *Result) DecoratorMetadataResolver(class *syntax.Class) func(string) string {
+	var aliases map[string]*syntax.TypeAlias
+	resolved := make(map[string]string)
+	var lookup func(string, []*syntax.TypeParameter, bool) string
+	lookup = func(name string, parameters []*syntax.TypeParameter, erased bool) string {
+		for _, p := range parameters {
+			if p.Name.Name == name {
+				return "Object"
+			}
+		}
+		if result, found := resolved[name]; found {
+			return result
+		}
+		if enum := r.Enums[name]; enum != nil {
+			count := 0
+			for _, member := range enum.Members {
+				if value, ok := member.Initializer.(*syntax.Literal); ok && value.Kind == syntax.StringLiteral {
+					count++
+				}
+			}
+			switch count {
+			case 0:
+				resolved[name] = "Number"
+			case len(enum.Members):
+				resolved[name] = "String"
+			default:
+				resolved[name] = "Object"
+			}
+			return resolved[name]
+		}
+		if aliases == nil {
+			aliases = make(map[string]*syntax.TypeAlias)
+			for _, statement := range r.program.Body {
+				if alias, ok := declaration(statement).(*syntax.TypeAlias); ok {
+					aliases[alias.Name.Name] = alias
+				}
+			}
+		}
+		if alias := aliases[name]; alias != nil {
+			// A recursive alias may refer back to itself through a union.
+			resolved[name] = "Object"
+			resolved[name] = DecoratorMetadataType(alias.TargetType.Name, false, func(target string) string {
+				return lookup(target, alias.TypeParameters, true)
+			})
+			return resolved[name]
+		}
+		if erased {
+			return "Object"
+		}
+		return name
+	}
+	return func(name string) string { return lookup(name, class.TypeParameters, false) }
+}
+
 // DecoratorMetadataType returns the runtime constructor name used for
 // classic decorator metadata. Rest parameters describe a single argument.
-func DecoratorMetadataType(text string, rest bool) string {
+func DecoratorMetadataType(text string, rest bool, resolve func(string) string) string {
 	name := unparenthesizedType(strings.TrimSpace(text))
 	if rest {
 		if element, array := strings.CutSuffix(name, "[]"); array {
-			return DecoratorMetadataType(element, false)
+			return DecoratorMetadataType(element, false, resolve)
 		}
 		if _, args := typeReference(name); len(args) == 1 {
-			return DecoratorMetadataType(args[0], false)
+			return DecoratorMetadataType(args[0], false, resolve)
 		}
 		return "Object"
 	}
@@ -129,7 +185,7 @@ func DecoratorMetadataType(text string, rest bool) string {
 			if separator == '&' && part == "never" {
 				return "undefined"
 			}
-			typ := DecoratorMetadataType(part, false)
+			typ := DecoratorMetadataType(part, false, resolve)
 			if common != "" && common != typ {
 				return "Object"
 			}
@@ -173,10 +229,13 @@ func DecoratorMetadataType(text string, rest bool) string {
 			return "Object"
 		}
 	}
-	if typ == "" {
+	switch typ {
+	case "":
 		return "Object"
+	case "Array", "String", "Number", "Boolean", "Function", "Object", "BigInt", "Symbol":
+		return typ
 	}
-	return typ
+	return resolve(typ)
 }
 
 func decoratorPrimitive(name string) bool {

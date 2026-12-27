@@ -191,6 +191,17 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 	return typeReference(assertedNonNullType(textualType))
 }
 
+func interfaceMethodCompletion(declaration *syntax.InterfaceMethod, class bool) RuntimeMember {
+	signature := invocationSignature(declaration.Name.Name, declaredSignatureOf(declaration), nil, nil)
+	if class {
+		for index, label := range signature.Parameters {
+			parameter, annotation, _ := strings.Cut(label, ": ")
+			signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
+		}
+	}
+	return RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
+}
+
 func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember {
 	var result []RuntimeMember
 	seen := make(map[string]bool)
@@ -203,14 +214,7 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 			if declaration.ReturnType == nil {
 				return true
 			}
-			signature := invocationSignature(declaration.Name.Name, declaredSignatureOf(declaration), nil, nil)
-			if class {
-				for index, label := range signature.Parameters {
-					parameter, annotation, _ := strings.Cut(label, ": ")
-					signature.Parameters[index] = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?") + ": " + annotation
-				}
-			}
-			member = RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
+			member = interfaceMethodCompletion(declaration, class)
 		default:
 			return true
 		}

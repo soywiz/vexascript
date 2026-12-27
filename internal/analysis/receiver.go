@@ -158,6 +158,15 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 	}
 	signature, origin := r.callSignature(node.Callee, s)
+	if signature.returnType == nil && len(node.Args) > 0 {
+		// A callable property gets its callback context from its interface's
+		// call signatures, before any argument has been analyzed.
+		if _, arrow := node.Args[len(node.Args)-1].(*syntax.Arrow); arrow {
+			if selected, owner := interfaceSignature(r.typeMembers[node.Callee], "call", node, true); owner != nil {
+				signature, origin = selected, owner
+			}
+		}
+	}
 	explicitInterface := false
 	if len(node.TypeArguments) > len(signature.typeParameters) {
 		if selected, owner := r.explicitInterfaceSignature(node, s); owner != nil {

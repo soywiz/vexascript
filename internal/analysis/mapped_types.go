@@ -187,10 +187,16 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	value = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), ","))
 	shape := &typeShape{}
 	var sourceShape *typeShape
-	if source, homomorphic := strings.CutPrefix(domain, "keyof "); homomorphic {
+	source, homomorphic := strings.CutPrefix(domain, "keyof ")
+	if homomorphic {
 		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
 	}
-	keys := s.resolveAlias(domain, seen)
+	var keys string
+	if sourceShape != nil {
+		keys = sourceShape.keys()
+	} else {
+		keys = s.resolveAlias(domain, seen)
+	}
 	if keys == "never" {
 		return shape, true
 	}
@@ -202,6 +208,8 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 		})
 		return shape, true
 	}
+	indexedSource, indices := indexedType(value)
+	directIndex := len(indices) == 1 && indices[0] == parameter
 	for _, key := range s.mappedLiteralKeys(keys) {
 		if !literalMappedKey(key) {
 			return nil, false
@@ -219,24 +227,21 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 			}
 		}
 		member := typeMember{name: value, scope: origin}
-		if source, indices := indexedType(value); len(indices) == 1 && indices[0] == parameter {
-			if original, known := (typeMember{name: source, scope: s}).at(key, seen); known {
+		var field typeField
+		var found bool
+		if sourceShape != nil {
+			field, found = sourceShape.field(key)
+		}
+		if directIndex && (!found || indexedSource != source) {
+			if original, known := (typeMember{name: indexedSource, scope: s}).at(key, seen); known {
 				member.declarationPath, member.declaration = original.source()
 			}
 		}
-		if member.declaration == nil && sourceShape != nil {
-			if original, known := sourceShape.field(key); known {
-				member.declarationPath, member.declaration = original.member.source()
-			}
+		if member.declaration == nil && found {
+			member.declarationPath, member.declaration = field.member.source()
 		}
-		optional := modifier == "?" || modifier == "+?"
-		readOnlyMember := readonly
-		if sourceShape != nil {
-			if field, found := sourceShape.field(key); found {
-				optional = optional || modifier == "" && field.optional
-				readOnlyMember = readOnlyMember || !removeReadonly && field.readonly
-			}
-		}
+		optional := modifier == "?" || modifier == "+?" || modifier == "" && field.optional
+		readOnlyMember := readonly || !removeReadonly && field.readonly
 		if modifier == "-?" {
 			resolved := strings.TrimSuffix(member.resolvedName(seen), "?")
 			var present []string

@@ -1,0 +1,3 @@
+import { schema } from "./schema"
+const selected = schema.pick({ id: true })
+selected.pa^^^rse("1")

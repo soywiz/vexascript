@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Interface method: (key: string) => string","insertText":"param($1)","insertTextFormat":2,"kind":2,"label":"param","sortText":"2-param"}]}
+{"id":3,"result":[{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Interface method: (value: string) => string","insertText":"parse($1)","insertTextFormat":2,"kind":2,"label":"parse","sortText":"2-parse"}]}
+{"id":1000,"result":null}

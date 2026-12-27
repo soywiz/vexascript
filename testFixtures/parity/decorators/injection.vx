@@ -20,3 +20,6 @@ class Quiz {
   color() { return this.store.find() }
 }
 console.log(resolve(Quiz).color())
+@Injectable
+class Presenter(val quiz: Quiz) {}
+console.log(resolve(Presenter).quiz.color())

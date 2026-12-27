@@ -1,8 +1,10 @@
 import {
-  accessorPartner, type AnnotationApplication, type ClassExpression, ClassFieldMember, type ClassMember,
-  ClassMethodMember, ClassStatement, type Expr, type FunctionParameter, type Node, type OverloadableOperator
+  accessorPartner, type AnnotationApplication, type CallableParameterNode, type ClassExpression, ClassFieldMember, type ClassMember,
+  ClassMethodMember, ClassStatement, type Expr, FunctionParameter, type Node, type OverloadableOperator,
+  type Program, StringLiteral, type TypeAliasStatement
 } from "compiler/ast/ast";
 import { unusedIdentifierName } from "compiler/ast/traversal";
+import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { looksLikeFunctionTypeAnnotation, parseTypeNameShape, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
 
@@ -134,8 +136,41 @@ function designType(annotation: string | undefined, resolve: (name: string) => s
   const type = name.split("<", 1)[0]!;
   if (!/^[$a-zA-Z_][$a-zA-Z_0-9]*$/.test(type)) return "Object";
   if (/^(Array|String|Number|Boolean|Function|Object|BigInt|Symbol)$/.test(type)) return type;
-  const constructor = resolve(type);
-  return `(typeof ${constructor} === "function" ? ${constructor} : Object)`;
+  return resolve(type);
+}
+
+function metadataResolver(
+  node: ClassStatement | ClassExpression, program: Program | undefined, runtimeName: (name: string) => string
+): (name: string) => string {
+  let aliases: Map<string, TypeAliasStatement> | undefined;
+  const resolved = new Map<string, string>();
+  function lookup(name: string, owner?: TypeAliasStatement): string {
+    if ((owner ?? node).typeParameters?.some(p => p.name.name === name)) return "Object";
+    if (!aliases && program) {
+      aliases = new Map();
+      const index = declarationIndexForStatements(program.body);
+      for (const alias of index.typeAliases) aliases.set(alias.name.name, alias);
+      for (const enumeration of index.enums) {
+        const strings = enumeration.members.filter(m => m.initializer instanceof StringLiteral).length;
+        resolved.set(enumeration.name.name, !strings ? "Number" : strings === enumeration.members.length ? "String" : "Object");
+      }
+    }
+    const cached = resolved.get(name);
+    if (cached) return cached;
+    const alias = aliases?.get(name);
+    if (alias) {
+      // Break recursive references before inspecting a union or another alias.
+      resolved.set(name, "Object");
+      const type = designType(alias.targetType.name, target => lookup(target, alias));
+      resolved.set(name, type);
+      return type;
+    }
+    // A type alias cannot supply a value reference to a class constructor.
+    if (owner) return "Object";
+    const constructor = runtimeName(name);
+    return `(typeof ${constructor} === "function" ? ${constructor} : Object)`;
+  }
+  return lookup;
 }
 
 export interface LegacyDecorators {
@@ -147,15 +182,16 @@ export interface LegacyDecorators {
 export function legacyDecorators(
   node: ClassStatement | ClassExpression, name: string, types: ReadonlyMap<Node, AnalysisType> | undefined,
   emit: (expr: Expr) => string, metadata: boolean, getHelper: () => string,
-  resolve: (name: string) => string, reserve: () => string
+  runtimeName: (name: string) => string, reserve: () => string, program?: Program
 ): LegacyDecorators | undefined {
   if (!types || !name) return undefined;
   const classes = decoratorValues(node.annotations, types, emit);
   const instance: string[] = [], statics: string[] = [];
   const keys = new Map<ClassMember, string>();
-  let constructorParameters: FunctionParameter[] = [];
-  const parameterTypes = (params: FunctionParameter[]) =>
-    `[${params.map(p => designType(p.typeAnnotation?.name, resolve, p.rest)).join(", ")}]`;
+  const resolve = metadata ? metadataResolver(node, program, runtimeName) : runtimeName;
+  let constructorParameters: CallableParameterNode[] | undefined = node.primaryConstructorParameters;
+  const parameterTypes = (params: CallableParameterNode[]) =>
+    `[${params.map(p => designType(p.typeAnnotation?.name, resolve, p instanceof FunctionParameter && p.rest)).join(", ")}]`;
   for (const member of node.members) {
     const method = member instanceof ClassMethodMember ? member : undefined;
     const ctor = method && member.name.name === "constructor";
@@ -197,7 +233,9 @@ export function legacyDecorators(
   const calls = [...instance, ...statics];
   if (classes.length) {
     const helper = getHelper();
-    if (metadata) classes.push(`${helper}.metadata("design:paramtypes", ${parameterTypes(constructorParameters)})`);
+    if (metadata && constructorParameters) {
+      classes.push(`${helper}.metadata("design:paramtypes", ${parameterTypes(constructorParameters)})`);
+    }
     calls.push(`${name} = ${helper}([${classes.join(", ")}], ${name});`);
   }
   return calls.length ? { calls, replaceClass: classes.length > 0, keys } : undefined;

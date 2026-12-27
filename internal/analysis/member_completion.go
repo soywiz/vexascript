@@ -325,21 +325,27 @@ func completionNamespaceExports(body []syntax.Node) []NamespaceMember {
 	return result
 }
 
-func (r *Result) RecordCompletionMembers(receiver syntax.Node) []RuntimeMember {
+// RecordCompletionMembers also identifies interfaces in the receiver's
+// declaration scope, including those returned by imported functions.
+func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember, bool) {
 	caller := r.lexicalScope(receiver.Location().Start.Offset)
 	if caller == nil {
-		return nil
+		return nil, false
 	}
 	value := r.expressionType(receiver, caller)
 	if value.scope == nil {
-		return nil
+		return nil, false
 	}
 	shape, known := value.record(make(map[aliasReference]bool))
 	if !known {
-		return nil
+		return nil, false
 	}
 	var members []RuntimeMember
 	for _, field := range shape.fields {
+		if method, ok := field.member.method.(*syntax.InterfaceMethod); ok {
+			members = append(members, interfaceMethodCompletion(method, false))
+			continue
+		}
 		typ := field.readType()
 		// Resolve indexed property types in their mapped key's scope before
 		// rendering an inline object. Text substitution alone loses that scope.
@@ -353,5 +359,15 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) []RuntimeMember {
 		_, _, callable := functionTypeParts(valueType)
 		members = append(members, RuntimeMember{Name: propertyKey(field.name), Type: valueType, Method: callable, Computed: !typeIdentifier(propertyKey(field.name))})
 	}
-	return members
+	return members, value.isInterface()
+}
+
+func (value typeMember) isInterface() bool {
+	base, _ := typeReference(value.name)
+	for owner := value.scope; owner != nil; owner = owner.parent {
+		if alias, found := owner.aliasAt(base); found {
+			return alias.object != nil
+		}
+	}
+	return false
 }

@@ -712,7 +712,14 @@ A rest parameter such as `...items: number[]` contributes `Number` to
 `design:paramtypes`. A regular array contributes `Array`. A union with a
 common runtime constructor such as `"yes" | "no"` contributes `String`.
 Mixed constructors such as `"left" | 1` produce `Object`.
-Erased types generally use `Object`. Both CLI backends preserve decorators with
+Module-local aliases of primitives, arrays, tuples and functions reflect their
+corresponding constructors. Numeric and string-literal enums reflect `Number`
+and `String` respectively. Mixed enums and class type parameters reflect `Object`.
+A directly named class reflects its constructor. An alias of the same class
+reflects `Object` because the alias provides no runtime binding.
+A decorated class without a declared constructor omits `design:paramtypes`,
+so an inherited entry remains visible. An explicit `constructor() {}` emits
+an empty array. Both CLI backends preserve decorators with
 `--transpile-only`. VexaScript checks value names, factory arguments and basic
 target restrictions. Full TypeScript signature compatibility diagnostics are
 still incomplete.
@@ -1718,6 +1725,11 @@ interface PairStore<K, V> extends Iterable<K> {
 ### Enums
 
 VexaScript supports TypeScript-style `enum` and `const enum` declarations, including exported `export const enum` forms, with numeric auto-increment members, numeric initializers, and string initializers. Enum declarations create a named semantic type, enum member access is checked as a known member, and non-ambient enums emit JavaScript runtime enum objects. Ambient `declare enum` declarations participate in analysis but are omitted from emitted JavaScript.
+
+An integer constant used as an enum initializer does not need the `i` suffix.
+An implicit member after a negative or computed integer constant continues
+from that value. For example, `enum Step { Start = -3, Next, End = 2 + 5, After }`
+gives `Next` the value `-2` and `After` the value `8`.
 
 A qualified enum member annotation such as `Direction.Up` resolves to the declaring enum type `Direction`.
 

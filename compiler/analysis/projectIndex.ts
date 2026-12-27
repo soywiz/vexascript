@@ -518,11 +518,12 @@ export class ProjectIndex {
   }
 
   private diskSession(entry: CachedDiskSession): ProjectSessionLike {
-    if (!entry.session) {
-      this.metrics.diskSessionBuilds += 1;
-      entry.session = this.createSession(entry.source);
-    }
-    return entry.session;
+    const cached = entry.session;
+    if (cached) return cached;
+    this.metrics.diskSessionBuilds += 1;
+    const session = this.createSession(entry.source);
+    entry.session = session;
+    return session;
   }
 
   private async getDiskSession(filePath: string): Promise<CachedDiskSession | null> {
@@ -584,8 +585,9 @@ export class ProjectIndex {
     }
     const disk = await this.getDiskSession(normalized);
     if (!disk || !mayContainName(disk.source, requiredName)) return null;
-    disk.indexed ??= indexFileData(this.diskSession(disk).ast, normalized, this.vfs, this.importMappings);
-    return disk.indexed;
+    const indexed = disk.indexed ?? indexFileData(this.diskSession(disk).ast, normalized, this.vfs, this.importMappings);
+    disk.indexed = indexed;
+    return indexed;
   }
 
   async findTopLevelDeclaration(filePath: string, name: string): Promise<ProjectTopLevelDeclaration | null> {

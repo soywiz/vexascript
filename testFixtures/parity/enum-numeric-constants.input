@@ -1,0 +1,4 @@
+enum Direction { Up, Down = 4, Left, Right = "right" }
+enum Offset { Base = -3, Next, Last, Sum = 2 + 5, After, Double = Sum * 2, End }
+console.log(Direction.Up, Direction.Down, Direction.Left, Direction.Right)
+console.log(Offset.Base, Offset.Next, Offset.Last, Offset.Sum, Offset.After, Offset.Double, Offset.End)

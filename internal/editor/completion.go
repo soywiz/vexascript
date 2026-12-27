@@ -190,8 +190,8 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		add(runtimeCompletionItem(member))
 	}
 	valueType := d.Analysis.TextualType(receiver)
-	isInterface := d.Analysis.Interface(valueType) != nil
-	for _, member := range d.Analysis.RecordCompletionMembers(receiver) {
+	members, isInterface := d.Analysis.RecordCompletionMembers(receiver)
+	for _, member := range members {
 		item := runtimeCompletionItem(member)
 		if !isInterface {
 			item.Detail = strings.Replace(item.Detail, "Interface", "Type alias", 1)

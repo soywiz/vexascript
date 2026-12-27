@@ -569,7 +569,7 @@ describe("bundleModuleGraph", () => {
   it("invalidates decorated modules when the compiler options change", async () => {
     await ensureEcmaScriptRuntimeProgram();
     await withTempProject({
-      "value.vx": "function tag(value: any) {}\n@tag class Value {}\n",
+      "value.vx": "function tag(value: any) {}\n@tag class Value { constructor() {} }\n",
       "main.vx": 'import { Value } from "./value"\nconsole.log(new Value())\n'
     }, async dir => {
       const entry = join(dir, "main.vx");

@@ -33,7 +33,9 @@ func (r *Result) analyzeEnum(declaration *syntax.Enum, scope *scope) {
 			if r.expressionAssignable(value, actual, "string") {
 				memberType = "string"
 			} else if !r.expressionAssignable(value, actual, numericType) {
-				r.addIssue(value, "MYL2000", "Enum member '%s' initializer must be assignable to %s or string", member.Name.Name, numericType)
+				if n := r.enumConstant(declaration, index); !n.constant || math.Trunc(n.value) != n.value {
+					r.addIssue(value, "MYL2000", "Enum member '%s' initializer must be assignable to %s or string", member.Name.Name, numericType)
+				}
 			}
 		} else if index > 0 && !r.enumConstant(declaration, index-1).constant {
 			r.addIssue(member.Name, "MYL2000", "Enum member '%s' must have an initializer because the previous member is not a numeric constant", member.Name.Name)

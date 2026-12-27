@@ -414,7 +414,11 @@ defines lowering behavior.
 TypeScript's standard decorators use `(value, context)` by default. Set
 `compilerOptions.experimentalDecorators` for the classic API and parameter
 decorators. The classic mode also supports `emitDecoratorMetadata` with a
-metadata provider. VexaScript preserves `@factory()` as a call and erases
+metadata provider. As in TypeScript, a derived class without its own constructor
+inherits the base class metadata. Local primitive aliases keep their primitive
+constructors. A class alias reflects `Object`, so name the class directly for
+dependency injection. Numeric and string-literal enums reflect their underlying
+constructors. VexaScript preserves `@factory()` as a call and erases
 declared annotations such as `@JsName` even in a mixed stack. Decorators
 are emitted by both backends. As in TypeScript, generic decorator factories
 can take explicit type arguments, and inline expressions require parentheses.
@@ -1002,6 +1006,9 @@ As in TypeScript, a guard such as `"flag" in value` permits reading the undeclar
 A class consisting of public data fields accepts an object satisfying its shape, including fields inherited from other data-only classes.
 An intersection may be used where its constituent type is required. As in TypeScript, a promise satisfies a compatible `PromiseLike<T>` contract even when a derived interface supplies the name.
 Both languages use the `Symbol.asyncIterator` result to check `AsyncIterable<T>` compatibility.
+
+As in TypeScript, `enum Flags { Read = 4, Next }` accepts an unsuffixed integer
+constant. Implicit numbering continues after negative and computed constants too.
 
 VexaScript uses the declaring enum type for a qualified member annotation. For example, an imported declaration with the type annotation `Direction.Up` is checked as `Direction`.
 

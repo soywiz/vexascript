@@ -165,6 +165,8 @@ Canonical spelling configuration (editor normalization and generated fixes):
 
 For a generator declared as `Iterable<T>`, validate the yielded values against `T`. Accept arrays with compatible elements wherever `Iterable<T>` is required.
 
+Enum integer constants may omit `i`. Implicit members increment the last value,
+including after a negative or computed constant.
 A constant numeric enum can supply numeric keys in a mapped type. A tuple must provide a compatible value at each required index.
 
 `typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.
@@ -280,7 +282,10 @@ second access can throw. Use `item?.data?.score` to guard both accesses.
 - `compilerOptions.experimentalDecorators: true` selects classic TypeScript
   signatures including `(target, key, descriptor)` for methods and
   `(target, key, index)` for parameters. `emitDecoratorMetadata` uses
-  `Reflect.metadata` when provided. Keep runtime decorators in transpile-only builds.
+  `Reflect.metadata` when provided. Omit class `design:paramtypes` without an
+  explicit constructor. Reflect local primitive aliases and homogeneous literal
+  enums with their primitive constructors. Class aliases and class type
+  parameters reflect `Object`. Keep runtime decorators in transpile-only builds.
 
 ## Classes
 

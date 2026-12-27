@@ -31,7 +31,7 @@ const __vexaModules = {
     Flags[Flags["None"] = 0] = "None";
     Flags[Flags["Read"] = 1 << 2] = "Read";
     Flags[Flags["All"] = Flags.Read | Flags.None] = "All";
-    Flags[Flags["Next"] = 0] = "Next";
+    Flags[Flags["Next"] = Flags["All"] + 1] = "Next";
   })(Flags || (Flags = {}));
   console.log(Hue.Red, (function ($enum, $key) { return ["Red","Green","Blue"].includes($key) ? $enum[$key] : Object.values($enum).includes($key) ? $key : undefined; })(Hue, 2), (function ($enum, $key) { return ["Red","Green","Blue"].includes($key) ? $enum[$key] : Object.values($enum).includes($key) ? $key : undefined; })(Hue, "Blue"), Flags.All, Flags.Next);
   exports.Flags = Flags;

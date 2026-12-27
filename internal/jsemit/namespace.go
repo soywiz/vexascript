@@ -69,11 +69,17 @@ func (e emitter) enum(node *syntax.Enum) string {
 	}
 	lines := []string{"var " + name + ";", function + name + ") {"}
 	next := float64(0)
+	previous := ""
 	for _, member := range node.Members {
 		key := quoted(member.Name.Name)
 		if member.Initializer == nil {
-			lines = append(lines, indent+fmt.Sprintf("%s[%s[%s] = %g] = %s;", name, name, key, next, key))
-			next++
+			if previous != "" {
+				lines = append(lines, indent+fmt.Sprintf("%s[%s[%s] = %s[%s] + 1] = %s;", name, name, key, name, previous, key))
+				previous = key
+			} else {
+				lines = append(lines, indent+fmt.Sprintf("%s[%s[%s] = %g] = %s;", name, name, key, next, key))
+				next++
+			}
 			continue
 		}
 		initializer := e.expression(member.Initializer, 0)
@@ -82,12 +88,14 @@ func (e emitter) enum(node *syntax.Enum) string {
 		} else {
 			lines = append(lines, indent+fmt.Sprintf("%s[%s[%s] = %s] = %s;", name, name, key, initializer, key))
 		}
-		next = 0
+		previous = key
 		if literal, ok := member.Initializer.(*syntax.Literal); ok {
 			switch {
 			case literal.Kind == syntax.IntLiteral:
+				previous = ""
 				next = literal.Value.(float64) + 1
 			case literal.Kind == syntax.CharacterLiteral:
+				previous = ""
 				next = float64(literal.Value.(int) + 1)
 			}
 		}

@@ -1,0 +1,9 @@
+interface RouteRequest { param(key: string): string }
+interface HandlerContext { req: RouteRequest }
+interface Route<C> {
+  (handler: (ctx: C) => string): void
+  (path: string, handler: (ctx: C) => string): void
+}
+interface Router { get: Route<HandlerContext> }
+declare const app: Router
+app.get("/users", (context) => context.req.pa^^^ram("id"))

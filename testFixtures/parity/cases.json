@@ -604,6 +604,7 @@
     {"source": "method-navigation/Sibling.vx", "destination": "Sibling.vx"},
     {"source": "method-navigation/Unrelated.vx", "destination": "Unrelated.vx"}
   ]},
+  {"name": "lsp-callable-interface-completions", "args": ["lsp", "--stdio"], "input": "lsp-callable-interface-completions.input", "protocol": "lsp", "setup": [{"source": "member-completions/generic-mask-schema.input", "destination": "schema.vx"}]},
   {"name": "lsp-contextual-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-contextual-completions-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-before-prefix-auto-import", "args": ["lsp", "--stdio"], "input": "lsp-before-prefix-auto-import.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/before-identifier-auto-import/a.vx", "destination": "before-identifier-auto-import/a.vx"}
@@ -934,6 +935,8 @@
     {"source": "enum-diagnostics/positive.vx", "destination": "positive.vx"},
     {"source": "enum-diagnostics/colors.vx", "destination": "colors.vx"}
   ], "files": {"checked.mjs": "enum-diagnostics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "enum-diagnostics-bundle.run.expected"}},
+  {"name": "enum-numeric-constants", "args": ["run", "main.vx"], "setup": [{"source": "enum-numeric-constants.input", "destination": "main.vx"}]},
+  {"name": "enum-numeric-constants-ts", "args": ["bundle", "main.ts", "--transpile-only", "--platform", "node", "--out", "checked.mjs"], "setup": [{"source": "enum-numeric-constants.input", "destination": "main.ts"}, {"source": "checked-typescript/package.json", "destination": "package.json"}], "execute": {"file": "checked.mjs", "expected": "enum-numeric-constants.expected"}},
   {"name": "enum-diagnostics-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "enum-diagnostics/negative.vx", "destination": "negative.vx"},
     {"source": "enum-diagnostics/colors.vx", "destination": "colors.vx"}
@@ -1789,6 +1792,8 @@
   {"name": "decorators-legacy-default", "args": ["run", "main.vx"], "setup": [{"source": "decorators/legacy-default.vx", "destination": "main.vx"}, {"source": "decorators/legacy.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-default.expected"},
   {"name": "decorators-legacy-default-ctor", "args": ["run", "main.vx"], "setup": [{"source": "decorators/legacy-default-ctor.vx", "destination": "main.vx"}, {"source": "decorators/legacy.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-default-ctor.expected"},
   {"name": "decorators-legacy-post", "args": ["run", "main.vx"], "setup": [{"source": "decorators/legacy-post.vx", "destination": "main.vx"}, {"source": "decorators/legacy.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-post.expected"},
+  {"name": "decorators-legacy-aliases", "args": ["run", "main.vx"], "setup": [{"source": "decorators/legacy-aliases.vx", "destination": "main.vx"}, {"source": "decorators/metadata.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-aliases.expected"},
+  {"name": "decorators-legacy-aliases-only", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs", "--transpile-only"], "setup": [{"source": "decorators/legacy-aliases.vx", "destination": "main.vx"}, {"source": "decorators/metadata.json", "destination": "tsconfig.json"}, {"source": "checked-typescript/package.json", "destination": "package.json"}], "execute": {"file": "checked.mjs", "expected": "decorators/legacy-aliases.expected"}},
   {"name": "decorators-legacy-rest", "args": ["run", "main.vx"], "setup": [{"source": "decorators/legacy-rest.vx", "destination": "main.vx"}, {"source": "decorators/metadata.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-rest.expected"},
   {"name": "decorators-legacy-metadata", "args": ["run", "main.vx"], "setup": [{"source": "decorators/legacy-metadata.vx", "destination": "main.vx"}, {"source": "decorators/metadata.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-metadata.expected"},
   {"name": "decorators-legacy-invalid", "args": ["build", "main.vx", "-o", "out.js"], "setup": [{"source": "decorators/legacy-invalid.vx", "destination": "main.vx"}, {"source": "decorators/legacy.json", "destination": "tsconfig.json"}], "expected": "decorators/legacy-invalid.expected", "exitCode": 1},
