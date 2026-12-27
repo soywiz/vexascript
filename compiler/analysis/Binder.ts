@@ -10,7 +10,7 @@ import {
   isSameType,
   namedType,
   objectTypeWithProperties,
-  tupleType,
+  tupleFromAnnotation,
   typeToString,
   UNKNOWN_TYPE,
   unionType,
@@ -22,9 +22,7 @@ import {
   parseTypeNameShape,
   splitArraySuffixTypeName,
   splitOptionalTypeSuffix,
-  splitTopLevelDelimitedTypeText,
-  stripEnclosingTypeParens,
-  tupleElementTypeText
+  stripEnclosingTypeParens
 } from "./typeNames";
 import type { AnalysisType, BuiltinTypeName } from "./types";
 import { AnalysisSymbol, resolveScopeSymbol, Scope } from "./model";
@@ -1371,12 +1369,7 @@ export class Binder {
       return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
     }
     if (readonlyContainer?.kind === "tuple") {
-      return tupleType(
-        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType =>
-          this.typeFromTypeNameLoose(tupleElementTypeText(part))
-        ),
-        true
-      );
+      return tupleFromAnnotation(readonlyContainer, (part) => this.typeFromTypeNameLoose(part));
     }
     const arraySuffix = splitArraySuffixTypeName(normalizedTypeName);
     if (arraySuffix) {
@@ -1387,14 +1380,7 @@ export class Binder {
       return elementType;
     }
     if (normalizedTypeName.startsWith("[") && normalizedTypeName.endsWith("]")) {
-      const tupleBody = normalizedTypeName.slice(1, -1).trim();
-      return tupleType(
-        tupleBody.length === 0
-          ? []
-          : splitTopLevelDelimitedTypeText(tupleBody).map((part): AnalysisType =>
-            this.typeFromTypeNameLoose(tupleElementTypeText(part))
-          )
-      );
+      return tupleFromAnnotation(normalizedTypeName, (part) => this.typeFromTypeNameLoose(part));
     }
     const parsed = parseTypeNameShape(normalizedTypeName);
     let resolved: AnalysisType = BUILTIN_TYPE_NAMES.has(parsed.baseName)

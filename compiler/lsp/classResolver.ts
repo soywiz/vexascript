@@ -94,6 +94,7 @@ export interface ResolvedParameter {
 
 export interface ResolvedFunctionSignature {
   name: string;
+  typeParameters?: string[];
   parameters: ResolvedParameter[];
   returnTypeName: string;
   documentation?: string;
@@ -173,7 +174,7 @@ export function createClassResolverCache(): ClassResolverCache {
   };
 }
 
-function typeParameterSubstitutions(
+export function typeParameterSubstitutions(
   typeParameters: Array<{ name: Identifier; defaultType?: Identifier | undefined }> | undefined,
   objectTypeName: string | undefined
 ): Map<string, string> {

@@ -152,7 +152,7 @@ export class Analysis {
   private readonly jsxPropsByElement: ReadonlyMap<JsxElement, ReadonlyMap<string, AnalysisType>>;
   private readonly operatorResolutions: OperatorResolution[];
   private readonly extensionPropertyResolutions: ExtensionPropertyResolution[];
-  private readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
+  readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
   readonly canAccessClassMemberAt?: (line: number, character: number, owner: string, access: string) => boolean;
   readonly completionMembers?: TypeChecker["completionMembers"];

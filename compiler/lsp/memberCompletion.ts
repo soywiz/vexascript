@@ -37,7 +37,7 @@ export {
   resolveInterfaceCompletionMembers
 } from "./memberCompletionTypeMembers";
 import { parseMemberAccessTarget } from "./memberCompletionParsing";
-import { buildClassMemberCompletionItems } from "./memberCompletionItemBuilders";
+import { buildClassMemberCompletionItems, declaredClassLabels, intersectionCompletionLabels, unionCompletionLabel } from "./memberCompletionItemBuilders";
 import { buildRecoveredMemberAccessCompletions } from "./memberCompletionRecovery";
 import { buildNonClassMemberCompletionItems } from "./memberCompletionTypeMembers";
 import {
@@ -118,15 +118,24 @@ export async function buildMemberCompletionItemsForType(
   if (!classStatement && receiver && analysis.completionMembers) {
     const members = unionMembers ?? analysis.completionMembers(receiver.type);
     if (members) {
+      const declared = members.isUnion && branches
+        ? [...branches].map((branch) => declaredClassLabels(branch, analysis, members.properties))
+        : [];
+      const intersection = !members.isUnion && members.alias && members.branches.length
+        ? intersectionCompletionLabels(members.alias, resolvedClassName, analysis, members.branches)
+        : undefined;
       const existing = new Set(classItems.map((item) => item.label));
       for (const [name, type] of members.properties) {
         if (existing.has(name) || name === "constructor" || name.startsWith("[") || !matchesCompletionPrefix(name, prefix)) continue;
         const method = type instanceof FunctionType
           || (type instanceof UnionType && type.types.every((branch) => branch instanceof FunctionType));
+        const label = members.isUnion
+          ? unionCompletionLabel(name, declared, members.branches, method, type)
+          : intersection?.get(name) ?? typeToString(type);
         classItems.push({
           label: name,
           kind: method ? CompletionItemKind.Method : CompletionItemKind.Field,
-          detail: `${members.isUnion ? "Class" : "Type alias"} ${method ? "method" : "property"}: ${typeToString(type)}`,
+          detail: `${members.isUnion ? "Class" : "Type alias"} ${method ? "method" : "property"}: ${label}`,
           sortText: `2-${name}`
         });
       }

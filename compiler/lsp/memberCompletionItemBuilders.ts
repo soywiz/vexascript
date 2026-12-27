@@ -1,8 +1,13 @@
 import { normalizePropertyName } from "compiler/analysis/propertyNames";
 import { ClassFieldMember, Identifier } from "compiler/ast/ast";
-import type { ClassMember, ClassStatement, EnumStatement, Program } from "compiler/ast/ast";
-import { classPropertyParameters, resolveClassMember, resolveClassMemberNames } from "./classResolver";
-import type { ClassMemberAccessKind, ClassResolverCache, ClassResolverOptions } from "./classResolver";
+import type { ClassMember, ClassStatement, EnumStatement, Program, TypeAliasStatement } from "compiler/ast/ast";
+import { type AnalysisType, typeToString } from "compiler/analysis/types";
+import { baseTypeName, inlineTypeReferences, parseObjectTypeAnnotation, splitTopLevelTypeText, substituteTypeNameText } from "compiler/analysis/typeNames";
+import { projectedRecordName, typeAliasSubstitutions } from "./memberCompletionObjectMembers";
+import { formatFunctionTypeLabel } from "./functionTypeDisplay";
+import { resolveClassOwnMember } from "./classResolverMemberShapes";
+import { classPropertyParameters, resolveClassMember, resolveClassMemberNames, typeParameterSubstitutions } from "./classResolver";
+import type { ResolvedClassMember, ClassMemberAccessKind, ClassResolverCache, ClassResolverOptions } from "./classResolver";
 import { Analysis } from "compiler/analysis/Analysis";
 
 import type { CompletionItem } from "vscode-languageserver/node.js";
@@ -77,6 +82,95 @@ export function applyMemberEdits(items: CompletionItem[], text: string | undefin
   }
 }
 
+function classMemberLabel(member: ResolvedClassMember): string {
+  if (!member.overloads) return member.typeName;
+  return member.overloads.map((signature) => formatFunctionTypeLabel(
+    signature.parameters, signature.returnTypeName, signature.typeParameters
+  )).join(" | ");
+}
+
+// Use the checker's visible names, then read the original signatures. The
+// structural types used for assignability can already have expanded aliases
+// or replaced a polymorphic this with its declaring class.
+export function declaredClassLabels(
+  typeName: string,
+  analysis: Analysis,
+  visible: ReadonlyMap<string, unknown>
+): Map<string, string> {
+  const labels = new Map<string, string>();
+  const visited = new Set<ClassStatement>();
+  while (typeName) {
+    const owner = analysis.classDeclarations?.get(baseTypeName(typeName));
+    if (!owner || visited.has(owner)) break;
+    visited.add(owner);
+    const substitutions = typeParameterSubstitutions(owner.typeParameters, typeName);
+    for (const member of owner.members) {
+      const name = member.name.name;
+      if (member.isStatic || labels.has(name) || !visible.has(name)) continue;
+      const resolved = resolveClassOwnMember(owner, name, substitutions, classPropertyParameters, {
+        analysis, accessKind: "instance"
+      });
+      if (resolved && resolved.typeName !== "unknown") labels.set(name, classMemberLabel(resolved));
+    }
+    if (!owner.extendsType) break;
+    typeName = substituteTypeNameText(owner.extendsType.name, substitutions);
+  }
+  return labels;
+}
+
+export function intersectionCompletionLabels(
+  alias: TypeAliasStatement,
+  typeName: string,
+  analysis: Analysis,
+  branches: ReadonlyArray<ReadonlyMap<string, AnalysisType>>
+): Map<string, string> {
+  const labels = new Map<string, string>();
+  const parts = splitTopLevelTypeText(alias.targetType.name, "&");
+  if (parts.length !== branches.length) return labels;
+  const substitutions = typeAliasSubstitutions(alias, typeName);
+  for (const [index, part] of parts.entries()) {
+    const visible = branches[index]!;
+    if (!part.startsWith("{")) {
+      const owner = substituteTypeNameText(part, substitutions);
+      for (const [name, label] of declaredClassLabels(owner, analysis, visible)) labels.set(name, label);
+      continue;
+    }
+    const projection = projectedRecordName(part.slice(1, -1), substitutions);
+    if (projection) {
+      for (const name of visible.keys()) labels.set(name, `${projection}[${JSON.stringify(name)}]`);
+    } else {
+      for (const field of parseObjectTypeAnnotation(part) ?? []) {
+        if (visible.has(field.name) && !field.optional && field.typeName.includes("=>")) {
+          labels.set(field.name, substituteTypeNameText(field.typeName, substitutions));
+        }
+      }
+    }
+  }
+  return labels;
+}
+
+export function unionCompletionLabel(
+  name: string,
+  declarations: ReadonlyArray<ReadonlyMap<string, string>>,
+  branches: ReadonlyArray<ReadonlyMap<string, AnalysisType>>,
+  method: boolean,
+  fallback: AnalysisType
+): string {
+  const labels = new Set<string>();
+  for (const [index, branch] of branches.entries()) {
+    const declared = declarations[index]?.get(name);
+    if (declared) {
+      labels.add(declared);
+      continue;
+    }
+    const text = typeToString(branch.get(name) ?? fallback);
+    const reference = inlineTypeReferences(text)[0];
+    labels.add(reference?.bindingName === text ? reference.exportedName : text);
+  }
+  if (!labels.size) return typeToString(fallback);
+  return [...labels].map((label) => method && labels.size > 1 ? `(${label})` : label).join(" | ");
+}
+
 export async function buildClassMemberCompletionItems(
   classStatement: ClassStatement,
   objectTypeName: string | undefined,
@@ -136,16 +230,11 @@ export async function buildClassMemberCompletionItems(
     }
 
     const operatorSymbol = operatorSymbolFromMemberName(memberName);
-    const signatures = resolved.overloads ?? (resolved.signature ? [resolved.signature] : []);
-    const labels = signatures.map((signature) => {
-      const parameters = signature.parameters.map((parameter) => `${parameter.name}: ${parameter.typeName}`);
-      return `(${parameters.join(", ")}) => ${signature.returnTypeName}`;
-    });
     pushItem({
       label: memberName,
       kind: CompletionItemKind.Method,
       ...(operatorSymbol ? { filterText: memberName } : {}),
-      detail: labels.length > 0 ? `Class method: ${labels.join(" | ")}` : "Class method",
+      detail: `Class method: ${classMemberLabel(resolved)}`,
       ...(operatorSymbol && memberAccessEdit
         ? replaceMemberAccess(memberAccessEdit, ` ${operatorSymbol} `)
         : {}),

@@ -141,6 +141,14 @@ func functionTypeQuery(function *syntax.Function, result string, origin *scope) 
 	return typeMember{name: contract.label(), scope: origin, method: function, declaration: function.Name}
 }
 
+// A projected union may include relative imports from different modules.
+// Keep those branches until the next member access. A pointer keeps the
+// enclosing typeMember comparable for the resolution caches.
+type projectedUnion struct {
+	name     string
+	branches []typeMember
+}
+
 type typeMember struct {
 	declaration     syntax.Node
 	declarationPath string
@@ -150,6 +158,7 @@ type typeMember struct {
 	shape           *typeShape
 	instance        *scope
 	displayName     string
+	projection      *projectedUnion
 }
 
 type typeField struct {
@@ -160,7 +169,8 @@ type typeField struct {
 }
 
 type typeShape struct {
-	fields []typeField
+	fields           []typeField
+	projectionSource string
 }
 
 func (shape *typeShape) render(renderMember func(typeMember) string) string {
@@ -170,6 +180,11 @@ func (shape *typeShape) render(renderMember func(typeMember) string) string {
 	fields := make([]string, len(shape.fields))
 	for index, field := range shape.fields {
 		name := field.name
+		if strings.HasPrefix(name, "\"") {
+			if key := propertyKey(name); typeIdentifier(key) && (key[0] < '0' || key[0] > '9') {
+				name = key
+			}
+		}
 		if field.optional {
 			name += "?"
 		}
@@ -224,15 +239,16 @@ func (r *Result) expressionType(source syntax.Node, s *scope) typeMember {
 
 // An inline import is relative to the file which declared it. Distinct
 // branches can re-export the same constructor through separate modules.
-func sameImportedClass(left, right *scope, name string) bool {
-	if !strings.HasPrefix(name, "import(") && !typeIdentifier(name) {
+func sameImportedClass(left, right *scope, firstName, secondName string) bool {
+	if (!strings.HasPrefix(firstName, "import(") && !typeIdentifier(firstName)) ||
+		(!strings.HasPrefix(secondName, "import(") && !typeIdentifier(secondName)) {
 		return false
 	}
-	first, _ := left.classType(name)
+	first, _ := left.classType(firstName)
 	if first == nil {
 		return false
 	}
-	second, _ := right.classType(name)
+	second, _ := right.classType(secondName)
 	return first == second
 }
 
@@ -359,6 +375,7 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 	}
 	if branches := member.unionAlternatives(seen); len(branches) > 1 {
 		var names []string
+		var projected []typeMember
 		var locationPath string
 		var location syntax.Node
 		var origin *scope
@@ -371,21 +388,28 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			if location == nil {
 				locationPath, location = result.source()
 			}
+			projected = append(projected, result)
 			name := result.resolvedName(seen)
 			if len(names) == 0 {
 				origin = result.scope
 			} else if sameOrigin && !sharesDeclarationFile(origin, result.scope) {
-				sameOrigin = len(names) == 1 && names[0] == name && sameImportedClass(origin, result.scope, name)
+				if len(names) == 1 && sameImportedClass(origin, result.scope, names[0], name) {
+					continue
+				}
+				sameOrigin = false
 			}
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
+		var projection *projectedUnion
+		name := strings.Join(names, " | ")
 		if !sameOrigin || origin == nil {
 			origin = member.scope
+			projection = &projectedUnion{name: name, branches: projected}
 		}
 		return typeMember{
-			name: strings.Join(names, " | "), scope: origin,
+			name: name, scope: origin, projection: projection,
 			declarationPath: locationPath, declaration: location,
 		}, true
 	}
@@ -526,10 +550,19 @@ func indexedType(name string) (string, []string) {
 	if !strings.HasSuffix(name, "]") {
 		return name, nil
 	}
+	// A trailing index in a conditional, function result or union only
+	// belongs to its final operand. Specializing the whole expression as
+	// the receiver here can recursively expand unrelated generic defaults.
 	var locations []int
 	walkTopLevelType(name, func(index int, ch rune) bool {
-		if index > 0 && ch == '[' {
-			locations = append(locations, index)
+		switch ch {
+		case '?', ':', '|', '&', '=':
+			locations = nil
+			return false
+		case '[':
+			if index > 0 {
+				locations = append(locations, index)
+			}
 		}
 		return true
 	})
@@ -771,26 +804,24 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 			return s.resolveAlias(negative, seen), true
 		}
 	}
-	if inference, inferred := strings.CutPrefix(constraint, "infer "); inferred {
-		variable, bound, constrained := strings.Cut(inference, " extends ")
-		if typeIdentifier(variable) {
-			matches, known := true, true
-			if constrained {
-				matches, known = s.extendsType(source, s.conditionalConstraint(bound, seen), seen, make(map[typeComparison]bool))
-			}
-			if !known {
-				return s.substituteArguments(name, seen), true
-			}
-			if !matches {
-				return s.resolveAlias(negative, seen), true
+	if strings.Contains(constraint, "infer ") {
+		if variable, bound, value, ok := s.inferBinding(source, constraint, seen); ok {
+			if bound != "" {
+				matches, known := s.extendsType(value, s.conditionalConstraint(bound, seen), seen, make(map[typeComparison]bool))
+				if !known {
+					return s.substituteArguments(name, seen), true
+				}
+				if !matches {
+					return s.resolveAlias(negative, seen), true
+				}
 			}
 			origin := s.child()
-			origin.arguments = map[string]typeMember{variable: source}
+			origin.arguments = map[string]typeMember{variable: value}
 			return origin.resolveAlias(positive, seen), true
 		}
-	}
-	if bindings := conditionalInference(source.resolvedName(seen), constraint); len(bindings) > 0 {
-		return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
+		if bindings := conditionalInference(source.resolvedName(seen), constraint); len(bindings) > 0 {
+			return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
+		}
 	}
 	if matches, known := s.extendsType(source, s.conditionalConstraint(constraint, seen), seen, make(map[typeComparison]bool)); known {
 		if matches {
@@ -799,6 +830,26 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return s.resolveAlias(negative, seen), true
 	}
 	return s.substituteArguments(name, seen), true
+}
+
+// Read only the requested property for a structural infer pattern. Expanding
+// a mapped source here can revisit every sibling key.
+func (s *scope) inferBinding(source typeMember, constraint string, seen map[aliasReference]bool) (string, string, typeMember, bool) {
+	pattern := constraint
+	var key string
+	if shape, ok := objectShape(constraint, s); ok && len(shape.fields) == 1 && !shape.fields[0].optional {
+		field := shape.fields[0]
+		key, pattern = strconv.Quote(propertyKey(field.name)), field.member.name
+	}
+	inference, ok := strings.CutPrefix(pattern, "infer ")
+	variable, bound, _ := strings.Cut(inference, " extends ")
+	if !ok || !typeIdentifier(variable) {
+		return "", "", typeMember{}, false
+	}
+	if key != "" {
+		source, ok = source.at(key, seen)
+	}
+	return variable, bound, source, ok
 }
 
 func (s *scope) hasMissingGlobalField(constraint string) bool {

@@ -34,6 +34,7 @@ export interface ReadonlyContainerTypeText {
   kind: "array" | "tuple";
   elementTypeText?: string;
   tupleElementTypeTexts?: string[];
+  tupleRestIndex?: number;
 }
 
 export interface MappedTypeMemberText {
@@ -619,6 +620,16 @@ export function parseConditionalTypeText(typeName: string): ConditionalTypeText 
   ));
 }
 
+export function parseTupleElements(body: string): ReadonlyContainerTypeText {
+  const members = splitTopLevelTypeText(body, ",");
+  const restIndex = members.findIndex((member) => member.startsWith("..."));
+  return {
+    kind: "tuple",
+    tupleElementTypeTexts: members.map(tupleElementTypeText),
+    ...(restIndex >= 0 ? { tupleRestIndex: restIndex } : {})
+  };
+}
+
 export function parseReadonlyContainerTypeText(typeName: string): ReadonlyContainerTypeText | null {
   const trimmed = stripEnclosingTypeParens(typeName.trim());
   if (!trimmed.startsWith("readonly")) {
@@ -631,11 +642,7 @@ export function parseReadonlyContainerTypeText(typeName: string): ReadonlyContai
     return null;
   }
   if (inner.startsWith("[") && inner.endsWith("]")) {
-    const tupleBody = inner.slice(1, -1).trim();
-    return {
-      kind: "tuple",
-      tupleElementTypeTexts: tupleBody.length === 0 ? [] : splitTopLevelTypeText(tupleBody, ",").map(tupleElementTypeText)
-    };
+    return parseTupleElements(inner.slice(1, -1));
   }
 
   const arraySuffix = splitArraySuffixTypeName(inner) as ArraySuffixTypeName | null;

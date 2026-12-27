@@ -139,15 +139,21 @@ func (r *Result) RuntimeConstructorDeclaration(
 	return InvocationSignature{}, RuntimeDeclarationLocation{}, false
 }
 
+func parameterLabel(parameter *syntax.Parameter) string {
+	name := bindingNameText(parameter.Name)
+	if parameter.Rest {
+		return "..." + name
+	}
+	if parameter.Optional || parameter.DefaultValue != nil {
+		return name + "?"
+	}
+	return name
+}
+
 func invocationSignature(name string, signature genericSignature, origin *scope, comments []lexer.Comment) InvocationSignature {
 	result := InvocationSignature{Name: name, Comments: comments}
 	for _, parameter := range signature.parameters {
-		label := bindingNameText(parameter.Name)
-		if parameter.Rest {
-			label = "..." + label
-		} else if parameter.Optional || parameter.DefaultValue != nil {
-			label += "?"
-		}
+		label := parameterLabel(parameter)
 		annotation := typeName(parameter.TypeAnnotation, "unknown")
 		if origin != nil {
 			annotation = origin.resolveType(annotation)

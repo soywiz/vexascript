@@ -444,12 +444,62 @@ function nodeModuleExportedNames(entry: NodeModuleDeclarationEntry): string[] {
   return nodeModuleExportedNamesForStatement(entry.statement);
 }
 
-function canBeReexportedFrom(
+export function canBeReexportedFrom(
   entry: NodeModuleDeclarationEntry,
   targetTypingsPath: string
 ): boolean {
   return entry.typingsPath === targetTypingsPath
     || entry.reexportedFrom?.includes(targetTypingsPath) === true;
+}
+
+async function collectSupportImports(
+  index: TypingsFileIndex,
+  typingsPath: string,
+  declarations: NodeModuleDeclarationEntry[],
+  collect: (target: string) => Promise<NodeModuleDeclarationEntry[]>
+): Promise<void> {
+  if (!index.supportSpecifiers.length) return;
+  const forwardedExportNameByLocalName = new Map<string, string>();
+  for (const statement of index.ast.body) {
+    if (!(statement instanceof ExportStatement) || statement.from?.value) {
+      continue;
+    }
+    for (const specifier of statement.specifiers ?? []) {
+      forwardedExportNameByLocalName.set(
+        specifier.local?.name ?? specifier.exported.name,
+        specifier.exported.name
+      );
+    }
+  }
+  for (const specifier of index.supportSpecifiers) {
+    const targetTypingsPath = index.targetPathBySpecifier.get(specifier) ?? null;
+    if (!targetTypingsPath) {
+      continue;
+    }
+    const forwardedExportNameByImportedName = new Map<string, string>();
+    for (const statement of index.ast.body) {
+      if (!(statement instanceof ImportStatement) || statement.from?.value !== specifier) {
+        continue;
+      }
+      for (const importedSpecifier of statement.specifiers) {
+        const localName = (importedSpecifier.local ?? importedSpecifier.imported).name;
+        const forwardedName = forwardedExportNameByLocalName.get(localName);
+        if (forwardedName) {
+          forwardedExportNameByImportedName.set(importedSpecifier.imported.name, forwardedName);
+        }
+      }
+    }
+    const supportDeclarations = await collect(targetTypingsPath);
+    declarations.push(...supportDeclarations.map((entry) => {
+      const declarationName = nodeModuleDeclarationName(entry);
+      const forwardedName = declarationName && canBeReexportedFrom(entry, targetTypingsPath)
+        ? forwardedExportNameByImportedName.get(declarationName)
+        : undefined;
+      return declarationName && forwardedName
+        ? asAliasedExportedTypingsEntry(entry, forwardedName, declarationName, typingsPath)
+        : entry;
+    }));
+  }
 }
 
 async function collectTypingsDeclarations(
@@ -468,13 +518,9 @@ async function collectTypingsDeclarations(
     return [];
   }
   const declarations = [...index.directEntries];
-  for (const specifier of index.supportSpecifiers) {
-    const targetTypingsPath = index.targetPathBySpecifier.get(specifier) ?? null;
-    if (!targetTypingsPath) {
-      continue;
-    }
-    declarations.push(...await collectTypingsDeclarations(targetTypingsPath, options, visited, workCounters));
-  }
+  await collectSupportImports(index, typingsPath, declarations, (target) =>
+    collectTypingsDeclarations(target, options, visited, workCounters)
+  );
   for (const statement of index.ast.body) {
     if (!(statement instanceof ExportStatement)) {
       continue;
@@ -565,54 +611,9 @@ async function collectSelectiveTypingsDeclarations(
     declarations.push(...directNamedEntries);
   }
 
-  const forwardedExportNameByLocalName = new Map<string, string>();
-  for (const statement of index.ast.body) {
-    if (!(statement instanceof ExportStatement) || statement.from?.value) {
-      continue;
-    }
-    for (const specifier of statement.specifiers ?? []) {
-      forwardedExportNameByLocalName.set(
-        specifier.local?.name ?? specifier.exported.name,
-        specifier.exported.name
-      );
-    }
-  }
-  for (const specifier of index.supportSpecifiers) {
-    const targetTypingsPath = index.targetPathBySpecifier.get(specifier) ?? null;
-    if (!targetTypingsPath) {
-      continue;
-    }
-    const forwardedExportNameByImportedName = new Map<string, string>();
-    for (const statement of index.ast.body) {
-      if (!(statement instanceof ImportStatement) || statement.from?.value !== specifier) {
-        continue;
-      }
-      for (const importedSpecifier of statement.specifiers) {
-        const localName = (importedSpecifier.local ?? importedSpecifier.imported).name;
-        const forwardedName = forwardedExportNameByLocalName.get(localName);
-        if (forwardedName) {
-          forwardedExportNameByImportedName.set(importedSpecifier.imported.name, forwardedName);
-        }
-      }
-    }
-    const supportDeclarations = await collectSelectiveTypingsDeclarations(
-      targetTypingsPath,
-      exportedNamesWanted,
-      options,
-      visited,
-      true,
-      workCounters
-    );
-    declarations.push(...supportDeclarations.map((entry) => {
-      const declarationName = nodeModuleDeclarationName(entry);
-      const forwardedName = declarationName && canBeReexportedFrom(entry, targetTypingsPath)
-        ? forwardedExportNameByImportedName.get(declarationName)
-        : undefined;
-      return declarationName && forwardedName
-        ? asAliasedExportedTypingsEntry(entry, forwardedName, declarationName, typingsPath)
-        : entry;
-    }));
-  }
+  await collectSupportImports(index, typingsPath, declarations, (target) =>
+    collectSelectiveTypingsDeclarations(target, exportedNamesWanted, options, visited, true, workCounters)
+  );
 
   // An entry point can augment a global even if it only re-exports
   // the requested symbol. Keep its private declarations out of scope.
@@ -637,11 +638,15 @@ async function collectSelectiveTypingsDeclarations(
       continue;
     }
 
+    // A type import already collected this module in full, including
+    // forwarded imports. A selective revisit can only see the specifiers
+    // after their underlying declarations have been marked visited.
+    const reuseSupport = index.supportSpecifiers.includes(exportStatement.from.value);
     if (exportStatement.exportAll) {
       if (exportStatement.namespaceExport && !includeAllTopLevel && !exportedNamesWanted.has(exportStatement.namespaceExport.name)) {
         continue;
       }
-      const newlyCollectedReexports = await collectSelectiveTypingsDeclarations(
+      const newlyCollectedReexports = reuseSupport ? [] : await collectSelectiveTypingsDeclarations(
         targetTypingsPath,
         exportedNamesWanted,
         options,
@@ -685,7 +690,7 @@ async function collectSelectiveTypingsDeclarations(
       continue;
     }
 
-    const newlyCollectedReexports = await collectSelectiveTypingsDeclarations(
+    const newlyCollectedReexports = reuseSupport ? [] : await collectSelectiveTypingsDeclarations(
       targetTypingsPath,
       new Set(exportedNameByLocalName.keys()),
       options,

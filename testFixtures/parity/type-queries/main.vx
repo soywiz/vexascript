@@ -8,3 +8,11 @@ const second: Pair[1] = 9
 console.log(schema.io.input, input, fallback, output, second)
 type Tags<T extends readonly any[]> = T[number]["info"]["tag"]
 type KnownTags<T extends readonly { info: { tag: string } }[]> = T[number]["info"]["tag"]
+type Payload<T> = T extends { raw: infer V } ? V : string
+const payload: Payload<{ raw: number }> = 7
+const other: Payload<{ value: boolean }> = "missing"
+type Defaults<T extends { data: unknown }, R = T extends { raw: infer V } ? V : T["data"]> = R
+const byDefault: Defaults<{ data: number }> = 9
+const byField: Defaults<{ data: string, raw: number }> = 3
+type Copy<T> = { [K in keyof T]: T[K] }
+const copied: Copy<{ value: number } & object> = { value: 1 }

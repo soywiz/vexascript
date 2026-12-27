@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"cmp"
+	"strconv"
 	"slices"
 	"strings"
 
@@ -20,6 +21,13 @@ type ClassMember struct {
 func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 	caller := r.lexicalScope(receiver.Location().Start.Offset)
 	value := r.expressionType(receiver, caller)
+	// A mapped property can carry a scoped index such as C["cells"][K].
+	// Look up the resulting class in the scope that defines its producer.
+	if strings.HasSuffix(value.name, "]") {
+		if projected, ok := value.scope.indexedTypeMember(value.name, make(map[aliasReference]bool)); ok {
+			value = projected.comparisonType()
+		}
+	}
 	if element, _, array := arrayType(value.name); array {
 		value.name = "Array<" + element + ">"
 	}
@@ -33,20 +41,30 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 		alternatives := value.unionAlternatives(make(map[aliasReference]bool))
 		if len(alternatives) > 1 {
 			var common []ClassMember
+			labels := make(map[string][]string)
 			for _, branch := range alternatives {
 				if branch.name == "null" || branch.name == "undefined" {
 					continue
 				}
 				visible := r.classMembersForType(branch, false, caller)
+				if len(visible) == 0 && value.projection != nil {
+					if shape, ok := branch.recordShape(make(map[aliasReference]bool), recordForCompletion); ok {
+						for _, field := range shape.fields {
+							visible = append(visible, recordClassMember(field))
+						}
+					}
+				}
 				if common == nil {
 					common = visible
-				} else {
-					shared := make(map[string]bool, len(visible))
-					for _, member := range visible {
-						shared[member.Name] = true
-					}
-					common = slices.DeleteFunc(common, func(member ClassMember) bool { return !shared[member.Name] })
 				}
+				shared := make(map[string]bool, len(visible))
+				for _, member := range visible {
+					shared[member.Name] = true
+					if !slices.Contains(labels[member.Name], member.Type) {
+						labels[member.Name] = append(labels[member.Name], member.Type)
+					}
+				}
+				common = slices.DeleteFunc(common, func(member ClassMember) bool { return !shared[member.Name] })
 				if len(common) == 0 {
 					return nil
 				}
@@ -54,6 +72,15 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 			// A field shared by a union has no single declaring class.
 			for i := range common {
 				common[i].Group = "2"
+				types := labels[common[i].Name]
+				if len(types) > 1 {
+					if common[i].Method {
+						for j, signature := range types {
+							types[j] = "(" + signature + ")"
+						}
+					}
+					common[i].Type = strings.Join(types, " | ")
+				}
 			}
 			return slices.DeleteFunc(common, func(member ClassMember) bool { return member.Name == "constructor" })
 		}
@@ -62,7 +89,8 @@ func (r *Result) ClassMembers(receiver syntax.Node) []ClassMember {
 }
 
 func (r *Result) classMembersForType(value typeMember, static bool, caller *scope) []ClassMember {
-	receiverClass, _ := typeReference(value.name)
+	receiverClass, arguments := typeReference(value.name)
+	callerScope, instance := value.scope, value.instance
 	var members []ClassMember
 	seenClasses := make(map[*syntax.Class]bool)
 	seenNames := make(map[string]bool)
@@ -89,7 +117,16 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 		// Only signatures from the same class form an overload set. An
 		// override must continue to shadow its base class.
 		var overloads map[string]int
-		var instance *scope
+		// Carry the symbolic arguments along the hierarchy once. Expanding
+		// each parent through resolveType loses aliases and tuple labels.
+		if instance == nil {
+			instance = specializeClass(class, origin, arguments, callerScope)
+		}
+		if name != receiverClass && instance != nil && origin.isPackageDependency() {
+			for _, arg := range instance.arguments {
+				arg.renderBoundName(names, 0)
+			}
+		}
 		addDeclaration := func(name string, declaration syntax.Node, group string) {
 			access, _ := classMemberAccess(declaration)
 			if !caller.canAccessClassMember(class, access) {
@@ -99,9 +136,6 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 			binding := info.Members[name]
 			if info.Declaration != class || binding == nil || class.Declared && binding.Declaration != declaration {
 				binding = completionMemberBinding(declaration, class, origin)
-			}
-			if instance == nil {
-				instance = classInstanceScope(value, class, binding.declaredIn)
 			}
 			item := r.classCompletionMember(name, binding, group, instance, names)
 			if class.Declared && item.Method {
@@ -161,6 +195,8 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 			}
 		}
 		name, current = origin.parentName(class), origin
+		_, arguments = typeReference(typeName(class.ExtendsType, ""))
+		callerScope, instance = instance, nil
 	}
 	// A merged interface supplements the class hierarchy. A base class
 	// method takes precedence over an interface with the same property.
@@ -170,15 +206,19 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 			continue
 		}
 		for _, field := range shape.fields {
-			contract := fieldContractMember(field)
-			label := contract.label()
-			if _, path, ok := inlineImportType(label); ok && len(path) > 0 {
-				label = strings.Join(path, ".")
-			}
-			add(ClassMember{Name: propertyKey(field.name), Type: label, Method: contract.method, Group: "2"})
+			add(recordClassMember(field))
 		}
 	}
 	return members
+}
+
+func recordClassMember(field typeField) ClassMember {
+	contract := fieldContractMember(field)
+	label := contract.label()
+	if _, path, ok := inlineImportType(label); ok && len(path) > 0 {
+		label = strings.Join(path, ".")
+	}
+	return ClassMember{Name: propertyKey(field.name), Type: label, Method: contract.method, Group: "2"}
 }
 
 func completionMemberBinding(declaration syntax.Node, owner *syntax.Class, origin *scope) *Binding {
@@ -241,6 +281,33 @@ func (argument typeMember) classArgumentLabel(names map[typeMember]string, depth
 	return label
 }
 
+func completionSignature(signature genericSignature, result string, specialize func(string) string) string {
+	parameters := signature.typeParameters
+	prefix := ""
+	if len(parameters) > 0 {
+		var generics []string
+		for _, parameter := range parameters {
+			label := parameter.Name.Name
+			if parameter.Const {
+				label = "const " + label
+			}
+			if parameter.Constraint != nil {
+				label += " extends " + specialize(parameter.Constraint.Name)
+			}
+			if parameter.DefaultType != nil {
+				label += " = " + specialize(parameter.DefaultType.Name)
+			}
+			generics = append(generics, label)
+		}
+		prefix = "<" + strings.Join(generics, ", ") + ">"
+	}
+	labels := make([]string, 0, len(signature.parameters))
+	for _, parameter := range signature.parameters {
+		labels = append(labels, parameterLabel(parameter)+": "+specialize(typeName(parameter.TypeAnnotation, "unknown")))
+	}
+	return prefix + "(" + strings.Join(labels, ", ") + ") => " + specialize(result)
+}
+
 func (r *Result) classCompletionMember(name string, binding *Binding, group string, origin *scope, names map[typeMember]string) ClassMember {
 	member := ClassMember{Name: name, Group: group, Type: "Function"}
 	if binding == nil {
@@ -269,11 +336,7 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 				value = callableResult("void", method.Async || method.Sync, false)
 			}
 			member.Method, member.Operator = true, method.Operator
-			parameters := make([]string, 0, len(method.Parameters))
-			for _, parameter := range method.Parameters {
-				parameters = append(parameters, bindingNameText(parameter.Name)+": "+specialize(typeName(parameter.TypeAnnotation, "unknown")))
-			}
-			member.Type = "(" + strings.Join(parameters, ", ") + ") => " + specialize(value)
+			member.Type = completionSignature(declaredSignatureOf(method), value, specialize)
 			return member
 		}
 	}
@@ -436,7 +499,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 		return nil, false
 	}
 	value := r.expressionType(receiver, caller)
-	if value.scope == nil {
+	if value.scope == nil || value.projection != nil && value.projection.name == value.name {
 		return nil, false
 	}
 	isInterface := value.isInterface()
@@ -457,6 +520,27 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	return recordCompletionFields(value, isInterface), isInterface
 }
 
+// Render a generic source once for all keys of an identity projection.
+// Its indexed name preserves the builder arguments without materializing
+// every nested field in every completion item.
+func projectedRecordName(source string, origin *scope, names map[typeMember]string) string {
+	target, indexes := indexedType(source)
+	if len(indexes) != 1 {
+		return ""
+	}
+	if _, ok := origin.typeParameter(target); !ok {
+		return ""
+	}
+	projected, ok := origin.indexedTypeMember(source, make(map[aliasReference]bool))
+	if !ok {
+		return ""
+	}
+	if _, args := typeReference(projected.name); len(args) == 0 {
+		return ""
+	}
+	return projected.renderBoundName(names, 0)
+}
+
 func recordCompletionFields(value typeMember, isInterface bool) []RuntimeMember {
 	mode := plainRecord
 	if isInterface {
@@ -467,6 +551,7 @@ func recordCompletionFields(value typeMember, isInterface bool) []RuntimeMember 
 		return nil
 	}
 	names := make(map[typeMember]string)
+	projection := projectedRecordName(shape.projectionSource, value.scope, names)
 	declared := make(map[string]bool)
 	var members []RuntimeMember
 	for _, field := range shape.fields {
@@ -484,13 +569,17 @@ func recordCompletionFields(value typeMember, isInterface bool) []RuntimeMember 
 					return argument.renderBoundName(names, 0)
 				})
 			}
-			members = append(members, interfaceMethodCompletion(method, false, specialize))
+			members = append(members, interfaceMethodCompletion(method, specialize))
 			continue
 		}
 		if isInterface {
 			// A function-valued property is still a field. Show its declared
 			// type, without adding the optional read suffix or a call snippet.
 			members = append(members, RuntimeMember{Name: name, Type: typ.renderBoundName(names, 0), Computed: !typeIdentifier(name)})
+			continue
+		}
+		if projection != "" {
+			members = append(members, RuntimeMember{Name: name, Type: projection + "[" + strconv.Quote(name) + "]", Computed: !typeIdentifier(name)})
 			continue
 		}
 		typ = field.readType()

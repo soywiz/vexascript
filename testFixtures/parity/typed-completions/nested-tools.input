@@ -1,0 +1,3 @@
+import { select } from "studio"
+const device = select()
+device.tools.^^^tone

@@ -42,10 +42,17 @@ function resolvedMethod(
     optional: parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
     rest: parameter.rest === true
   }));
+  const typeParameters = member.typeParameters?.map((parameter) => {
+    let label = (parameter.isConst ? "const " : "") + parameter.name.name;
+    if (parameter.constraint) label += " extends " + substituteTypeNameText(parameter.constraint.name, substitutions);
+    if (parameter.defaultType) label += " = " + substituteTypeNameText(parameter.defaultType.name, substitutions);
+    return label;
+  });
   const docs = documentationFields(readDocumentationInfoFromNamedNode(member));
   const signature = {
     name: member.name.name,
     parameters,
+    ...(typeParameters?.length ? { typeParameters } : {}),
     returnTypeName: substituteTypeNameText(member.returnType?.name ?? "void", substitutions),
     ...docs
   };
@@ -54,7 +61,7 @@ function resolvedMethod(
       className,
       memberName: signature.name,
       kind: "method",
-      typeName: formatFunctionTypeLabel(parameters, signature.returnTypeName),
+      typeName: formatFunctionTypeLabel(parameters, signature.returnTypeName, typeParameters),
       signature,
       ...docs
     },
@@ -67,7 +74,7 @@ export function resolveClassOwnMember(
   memberName: string,
   substitutions: Map<string, string>,
   classPropertyParameters: (classStatement: ClassStatement) => ClassPropertyParameter[],
-  context?: ResolveClassMemberContext
+  context?: Pick<ResolveClassMemberContext, "accessKind" | "analysis">
 ): ResolvedClassMember | null {
   if (memberName === "constructor") {
     return {

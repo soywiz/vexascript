@@ -1,6 +1,6 @@
 import { CompletionItemKind } from "./completionModel";
 import type { TypeAliasCompletionMember } from "./completionModel";
-import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, parseTypeNameShape, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens, substituteTypeNameText } from "compiler/analysis/typeNames";
+import { parseMappedTypeMemberText, parseObjectTypeAnnotation, splitIndexedAccessTypeName, findMatchingTypeDelimiter, findTopLevelTypeCharacter, parseTypeNameShape, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens, substituteTypeNameText } from "compiler/analysis/typeNames";
 import type { TypeAliasStatement } from "compiler/ast/ast";
 
 export function typeAliasSubstitutions(
@@ -109,6 +109,24 @@ export function parseObjectTypeTextMembers(
   }
 
   return members;
+}
+
+// Keep the source of a homomorphic projection visible. Resolving a
+// generic builder to a structural type can erase its arguments or expand
+// an entire table for every column.
+export function projectedRecordName(body: string, substitutions: ReadonlyMap<string, string>): string | undefined {
+  const mapped = parseMappedTypeMemberText(body);
+  if (!mapped || mapped.keyRemapText || mapped.optionalModifier) return undefined;
+  const indexed = splitIndexedAccessTypeName(mapped.valueTypeText);
+  if (!indexed || indexed.indexTypeName !== mapped.keyParameterName ||
+      mapped.keySourceText !== "keyof " + indexed.objectTypeName) return undefined;
+  const source = splitIndexedAccessTypeName(indexed.objectTypeName);
+  if (!source) return undefined;
+  const argument = substitutions.get(source.objectTypeName);
+  if (!argument) return undefined;
+  const property = parseObjectTypeAnnotation(argument)?.find((member) => JSON.stringify(member.name) === source.indexTypeName);
+  if (!property || !parseTypeNameShape(property.typeName).typeArguments.length) return undefined;
+  return property.typeName;
 }
 
 export function parseTypeAliasObjectMembers(

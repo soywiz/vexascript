@@ -13,4 +13,22 @@
 @WORK@/type-queries/invalid.vx:5:60 - error MYL2000: Type '{ tag: string }' has no property 'invalid'
 5 type Bad<T extends readonly { info: { tag: string } }[]> = T[number]["info"]["invalid"]
                                                              ~
+@WORK@/type-queries/invalid.vx:7:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+7 const wrongPayload: Payload<{ raw: number }> = "wrong"
+        ~~~~~~~~~~~~
+@WORK@/type-queries/invalid.vx:7:48 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'number'
+7 const wrongPayload: Payload<{ raw: number }> = "wrong"
+                                                 ~~~~~~~
+@WORK@/type-queries/invalid.vx:9:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+9 const wrongDefault: Defaults<{ data: number }> = "wrong"
+        ~~~~~~~~~~~~
+@WORK@/type-queries/invalid.vx:9:50 - error MYL2000: Nested type mismatch: expression 'wrong' is 'string' but expected 'number'
+9 const wrongDefault: Defaults<{ data: number }> = "wrong"
+                                                   ~~~~~~~
+@WORK@/type-queries/invalid.vx:11:7 - error MYL2002: Type '{ value: string }' is not assignable to type '{ value: number }'
+11 const wrongCopy: Copy<{ value: number } & object> = { value: "wrong" }
+         ~~~~~~~~~
+@WORK@/type-queries/invalid.vx:11:53 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ value: string }' but expected '{ value: number }'
+11 const wrongCopy: Copy<{ value: number } & object> = { value: "wrong" }
+                                                       ~
 Compilation failed for @WORK@/type-queries/invalid.vx

@@ -637,6 +637,11 @@
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
   {"name": "lsp-typed-member-completions", "args": ["lsp", "--stdio"], "input": "lsp-typed-member-completions.input", "protocol": "lsp", "setup": [
+    {"source": "typed-completions/studio/package.json", "destination": "node_modules/studio/package.json"},
+    {"source": "typed-completions/studio/index.d.ts", "destination": "node_modules/studio/index.d.ts"},
+    {"source": "typed-completions/studio/tone.d.ts", "destination": "node_modules/studio/tone.d.ts"},
+    {"source": "typed-completions/studio/modes/disk.d.ts", "destination": "node_modules/studio/modes/disk.d.ts"},
+    {"source": "typed-completions/studio/modes/stream.d.ts", "destination": "node_modules/studio/modes/stream.d.ts"},
     {"source": "typed-completions/channels/api/player.d.ts", "destination": "node_modules/channels/api/player.d.ts"},
     {"source": "typed-completions/channels/television.d.ts", "destination": "node_modules/channels/television.d.ts"},
     {"source": "typed-completions/channels/channel.d.ts", "destination": "node_modules/channels/channel.d.ts"},

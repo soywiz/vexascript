@@ -1,3 +1,4 @@
+import { parseTupleElements, type ReadonlyContainerTypeText } from "./typeNames";
 import type { InterfaceStatement } from "compiler/ast/ast";
 
 export type BuiltinTypeName =
@@ -197,7 +198,7 @@ export class LiteralType extends AnalysisType {
 export class TupleType extends AnalysisType {
   declare kind: AnalysisTypeKind.Tuple;
 
-  constructor(public elements: AnalysisType[], public isReadonly?: boolean) {
+  constructor(public elements: AnalysisType[], public isReadonly?: boolean, public restIndex?: number) {
     super(AnalysisTypeKind.Tuple);
   }
 }
@@ -303,8 +304,18 @@ export function literalType(base: LiteralType["base"], value: LiteralType["value
   return new LiteralType(base, value);
 }
 
-export function tupleType(elements: AnalysisType[], isReadonly: boolean = false): TupleType {
-  return new TupleType(elements, isReadonly ? true : undefined);
+export function tupleType(elements: AnalysisType[], isReadonly: boolean = false, restIndex?: number): TupleType {
+  return new TupleType(elements, isReadonly ? true : undefined, restIndex);
+}
+
+// Preserve the variadic position when resolving the elements. A tuple
+// with an array in its last slot has a different signature from a rest.
+export function tupleFromAnnotation(
+  source: string | ReadonlyContainerTypeText,
+  resolve: (element: string) => AnalysisType
+): TupleType {
+  const parsed = typeof source === "string" ? parseTupleElements(source.slice(1, -1)) : source;
+  return tupleType((parsed.tupleElementTypeTexts ?? []).map(resolve), typeof source !== "string", parsed.tupleRestIndex);
 }
 
 let typeRenderCalls = 0;
@@ -351,7 +362,7 @@ export function typeComparisonBucketKey(type: AnalysisType): string {
   if (type instanceof UnionType) return `union:${type.types.length}`;
   if (type instanceof IntersectionType) return `intersection:${type.types.length}`;
   if (type instanceof LiteralType) return `literal:${type.base}:${String(type.value)}`;
-  if (type instanceof TupleType) return `tuple:${type.isReadonly === true ? 1 : 0}:${type.elements.length}`;
+  if (type instanceof TupleType) return `tuple:${type.isReadonly === true ? 1 : 0}:${type.elements.length}:${type.restIndex ?? -1}`;
   if (type instanceof FunctionType) {
     return `function:${type.parameters.length}:${type.assertion?.target ?? ""}:${type.constTypeParameters?.size ?? 0}`;
   }
@@ -452,7 +463,9 @@ function typeToStringInternal(type: AnalysisType, state: TypeRenderState, asType
   } else if (type instanceof LiteralType) {
     result = type.base === "string" ? JSON.stringify(type.value) : String(type.value);
   } else if (type instanceof TupleType) {
-    result = `${type.isReadonly === true ? "readonly " : ""}[${type.elements.map((element) => typeToStringInternal(element, state)).join(", ")}]`;
+    result = `${type.isReadonly === true ? "readonly " : ""}[${type.elements.map((element, index) =>
+      (type.restIndex === index ? "..." : "") + typeToStringInternal(element, state)
+    ).join(", ")}]`;
   } else {
     result = "unknown";
   }
@@ -636,7 +649,7 @@ function isSameTypeInternal(
   }
 
   if (a instanceof TupleType && b instanceof TupleType) {
-    if ((a.isReadonly ?? false) !== (b.isReadonly ?? false) || a.elements.length !== b.elements.length) {
+    if ((a.isReadonly ?? false) !== (b.isReadonly ?? false) || a.restIndex !== b.restIndex || a.elements.length !== b.elements.length) {
       return false;
     }
     return a.elements.every((element, index) => isSameTypeInternal(element, b.elements[index]!, seenPairs));

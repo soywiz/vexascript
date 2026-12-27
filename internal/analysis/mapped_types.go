@@ -59,6 +59,9 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, mode recordMo
 	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
 		shape := &typeShape{}
 		for _, part := range parts {
+			if part == "object" {
+				continue
+			}
 			fields, known := (typeMember{name: part, scope: member.scope}).recordShape(seen, mode)
 			if !known && mode == recordForCompletion {
 				continue
@@ -282,6 +285,9 @@ func (s *scope) mappedShape(name string, seen map[aliasReference]bool) (*typeSha
 	source, homomorphic := strings.CutPrefix(domain, "keyof ")
 	if homomorphic {
 		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
+		if remapping == "" && modifier == "" && value == source+"["+parameter+"]" {
+			shape.projectionSource = source
+		}
 	}
 	var keys []string
 	if sourceShape != nil {

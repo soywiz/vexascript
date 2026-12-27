@@ -191,24 +191,9 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 	return typeReference(assertedNonNullType(textualType))
 }
 
-func interfaceMethodCompletion(declaration *syntax.InterfaceMethod, class bool, specialize func(string) string) RuntimeMember {
-	signature := invocationSignature(declaration.Name.Name, declaredSignatureOf(declaration), nil, nil)
-	if class || specialize != nil {
-		for index, label := range signature.Parameters {
-			parameter, annotation, _ := strings.Cut(label, ": ")
-			if class {
-				parameter = strings.TrimSuffix(strings.TrimPrefix(parameter, "..."), "?")
-			}
-			if specialize != nil {
-				annotation = specialize(annotation)
-			}
-			signature.Parameters[index] = parameter + ": " + annotation
-		}
-		if specialize != nil {
-			signature.ReturnType = specialize(signature.ReturnType)
-		}
-	}
-	return RuntimeMember{Name: signature.Name, Type: "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType, Method: true, Computed: declaration.Computed}
+func interfaceMethodCompletion(declaration *syntax.InterfaceMethod, specialize func(string) string) RuntimeMember {
+	label := completionSignature(declaredSignatureOf(declaration), typeName(declaration.ReturnType, ""), specialize)
+	return RuntimeMember{Name: declaration.Name.Name, Type: label, Method: true, Computed: declaration.Computed}
 }
 
 func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember {
@@ -218,17 +203,26 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 		var member RuntimeMember
 		switch declaration := node.(type) {
 		case *syntax.InterfaceProperty:
-			member = RuntimeMember{Name: declaration.Name.Name, Type: declaration.TypeAnnotation.Name}
+			member = RuntimeMember{Name: declaration.Name.Name, Type: substituteTypeNames(declaration.TypeAnnotation.Name, replacements)}
 		case *syntax.InterfaceMethod:
 			if declaration.ReturnType == nil {
 				return true
 			}
-			member = interfaceMethodCompletion(declaration, class, nil)
+			member = interfaceMethodCompletion(declaration, func(annotation string) string {
+				return rewriteTypeNames(annotation, func(name string) (string, bool) {
+					for _, parameter := range declaration.TypeParameters {
+						if parameter.Name.Name == name {
+							return "", false
+						}
+					}
+					value, ok := replacements[name]
+					return value, ok
+				})
+			})
 		default:
 			return true
 		}
 		if (typeIdentifier(member.Name) || strings.HasPrefix(member.Name, "[")) && !seen[member.Name] {
-			member.Type = substituteTypeNames(member.Type, replacements)
 			member.Class = class
 			result = append(result, member)
 			seen[member.Name] = true

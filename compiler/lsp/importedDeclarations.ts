@@ -37,6 +37,7 @@ import {
   literalType,
   namedType,
   objectTypeWithProperties,
+  tupleFromAnnotation,
   tupleType,
   unionType,
   typeToString,
@@ -55,12 +56,12 @@ import {
   splitTopLevelDelimitedTypeText,
   splitTopLevelTypeText,
   stripEnclosingTypeParens,
-  substituteTypeNameText,
-  tupleElementTypeText
+  substituteTypeNameText
 } from "compiler/analysis/typeNames";
 import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
 import {
   bindDeclarationConstructors,
+  canBeReexportedFrom,
   collectDeclarationNamespaceInterfaces,
   getNodeModuleTypings,
   getNodeModuleTypingsForImportNames,
@@ -466,12 +467,7 @@ function typeFromAnnotationText(
   }
   const readonlyContainer = parseReadonlyContainerTypeText(normalized);
   if (readonlyContainer?.kind === "tuple") {
-    return tupleType(
-      (readonlyContainer.tupleElementTypeTexts ?? []).map((part) =>
-        typeFromAnnotationText(tupleElementTypeText(part), declarations, resolvingImportTypes)
-      ),
-      true
-    );
+    return tupleFromAnnotation(readonlyContainer, (part) => typeFromAnnotationText(part, declarations, resolvingImportTypes));
   }
   if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
     return arrayType(
@@ -480,12 +476,7 @@ function typeFromAnnotationText(
     );
   }
   if (normalized.startsWith("[") && normalized.endsWith("]")) {
-    const members = splitTopLevelDelimitedTypeText(normalized.slice(1, -1), new Set([","]));
-    return tupleType(
-      members
-        .map((member) => typeFromAnnotationText(tupleElementTypeText(member.trim()), declarations, resolvingImportTypes))
-        .filter((member) => member !== UNKNOWN_TYPE)
-    );
+    return tupleFromAnnotation(normalized, (part) => typeFromAnnotationText(part, declarations, resolvingImportTypes));
   }
   const parsedFunctionType = parseFunctionTypeAnnotation(normalized);
   if (parsedFunctionType) {
@@ -789,26 +780,16 @@ function declarationsForNodeModuleExport(
   typings: NodeModuleTypings,
   exportedName: string
 ): readonly Statement[] {
-  const exportedEntries = typings.declarationEntries.filter((entry) =>
-    nodeModuleExportedNamesForStatement(entry.statement).includes(exportedName)
-    && (
-      entry.typingsPath === typings.typingsPath
-      || entry.reexportedFrom?.includes(typings.typingsPath)
-    )
-  );
-  if (exportedEntries.length === 0) {
-    return typings.declarations;
-  }
-  const exportedStatements = new Set(exportedEntries.map((entry) => entry.statement));
+  // Only the requested entry point can contribute overloads. A helper
+  // imported for its types may itself re-export an unrelated function.
+  const exportedStatements = new Set<Statement>();
   for (const entry of typings.declarationEntries) {
-    if (
-      nodeModuleExportedNamesForStatement(entry.statement).includes(exportedName)
-      && entry.reexportedFrom?.length
-      && unwrapExportedDeclaration(entry.statement)
-    ) {
+    if (canBeReexportedFrom(entry, typings.typingsPath)
+        && nodeModuleExportedNamesForStatement(entry.statement).includes(exportedName)) {
       exportedStatements.add(entry.statement);
     }
   }
+  if (!exportedStatements.size) return typings.declarations;
   return typings.declarations.filter((statement) =>
     !nodeModuleExportedNamesForStatement(statement).includes(exportedName)
     || exportedStatements.has(statement)
@@ -1909,12 +1890,7 @@ function typeFromAmbientAnnotationText(
   }
   const readonlyContainer = parseReadonlyContainerTypeText(normalized);
   if (readonlyContainer?.kind === "tuple") {
-    return tupleType(
-      (readonlyContainer.tupleElementTypeTexts ?? []).map((part) =>
-        typeFromAmbientAnnotationText(part, declarations, ambientModuleDeclarations, ambientGlobalDeclarations, visited)
-      ),
-      true
-    );
+    return tupleFromAnnotation(readonlyContainer, (part) => typeFromAmbientAnnotationText(part, declarations, ambientModuleDeclarations, ambientGlobalDeclarations, visited));
   }
   if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
     return arrayType(
@@ -3647,10 +3623,7 @@ function getNodeModuleDeclarationOrigins(nodeModuleTypings: NodeModuleTypings): 
   for (const entry of nodeModuleTypings.declarationEntries) {
     recordNodeModuleDeclarationPath(entry);
     for (const exportedName of nodeModuleExportedNamesForStatement(entry.statement)) {
-      const rank = entry.typingsPath === nodeModuleTypings.typingsPath
-        || entry.reexportedFrom?.includes(nodeModuleTypings.typingsPath)
-        ? 1
-        : 0;
+      const rank = canBeReexportedFrom(entry, nodeModuleTypings.typingsPath) ? 1 : 0;
       if ((declarationOriginRankByExportedName.get(exportedName) ?? -1) >= rank) {
         continue;
       }

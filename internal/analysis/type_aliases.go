@@ -332,6 +332,9 @@ func (member typeMember) namespaceAliasLabel() (string, bool) {
 }
 
 func (member typeMember) unionAlternatives(seen map[aliasReference]bool) []typeMember {
+	if member.projection != nil && member.projection.name == member.name {
+		return member.projection.branches
+	}
 	return member.constituents('|', seen)
 }
 

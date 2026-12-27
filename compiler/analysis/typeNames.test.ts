@@ -393,7 +393,8 @@ describe("parseReadonlyContainerTypeText", () => {
   it("parses readonly tuple shorthand without whitespace before the tuple", () => {
     expect(parseReadonlyContainerTypeText("readonly[ZodTypeAny, ZodTypeAny, ...ZodTypeAny[]]")).toEqual({
       kind: "tuple",
-      tupleElementTypeTexts: ["ZodTypeAny", "ZodTypeAny", "ZodTypeAny[]"]
+      tupleElementTypeTexts: ["ZodTypeAny", "ZodTypeAny", "ZodTypeAny[]"],
+      tupleRestIndex: 2
     });
   });
 

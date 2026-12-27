@@ -1,0 +1,2 @@
+import { mixer } from "studio"
+mixer().^^^clock

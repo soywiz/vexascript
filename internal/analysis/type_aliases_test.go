@@ -8,6 +8,21 @@ import (
 	"github.com/soywiz/vexascript/internal/syntax"
 )
 
+func TestIndexedTypeRequiresAnOuterIndex(t *testing.T) {
+	for _, compound := range []string{
+		`T extends { value: infer U } ? U : T["data"]`,
+		`A | B["data"]`, `A & B["data"]`, `() => B["data"]`,
+	} {
+		if _, indexes := indexedType(compound); len(indexes) != 0 {
+			t.Errorf("mistook a nested index for an index on %s", compound)
+		}
+	}
+	base, indexes := indexedType(`(A | B)["data"]["key"]`)
+	if base != "(A | B)" || strings.Join(indexes, ",") != `"data","key"` {
+		t.Errorf("grouped index: %q, %q", base, indexes)
+	}
+}
+
 func TestImportedScopesKeepSeparateLexicalPrograms(t *testing.T) {
 	file := standardGlobals().child().child()
 	fileProgram := &syntax.Program{}

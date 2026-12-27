@@ -55,6 +55,7 @@ import {
   objectType,
   objectTypeWithProperties,
   rangeType,
+  tupleFromAnnotation,
   tupleType,
   typeToString,
   unionType, UnknownType, LiteralType, decoratorContextTarget
@@ -81,8 +82,7 @@ import {
   splitOptionalTypeSuffix,
   splitTopLevelDelimitedTypeText,
   splitTopLevelTypeText,
-  stripEnclosingTypeParens,
-  tupleElementTypeText
+  stripEnclosingTypeParens
 } from "./typeNames";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
@@ -7773,12 +7773,9 @@ export class TypeChecker {
     }
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
-      return tupleType(
-        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType =>
-          this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
-        ),
-        true
-      );
+      return tupleFromAnnotation(readonlyContainer, (part) => this.typeFromTypeNameLooseWithTypeParameters(
+        part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter
+      ) ?? UNKNOWN_TYPE);
     }
     if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
       return arrayType(
@@ -7869,19 +7866,9 @@ export class TypeChecker {
       && normalizedTypeName.endsWith("]")
       && !splitIndexedAccessTypeName(normalizedTypeName)
     ) {
-      const tupleBody = normalizedTypeName.slice(1, -1).trim();
-      return tupleType(
-        tupleBody.length === 0
-          ? []
-          : splitTopLevelTypeText(tupleBody, ",").map((part): AnalysisType =>
-            this.typeFromTypeNameLooseWithTypeParameters(
-              tupleElementTypeText(part),
-              localTypeParameterNames,
-              contextualThisType,
-              preserveDirectIndexedObjectParameter
-            ) ?? UNKNOWN_TYPE
-          )
-      );
+      return tupleFromAnnotation(normalizedTypeName, (part) => this.typeFromTypeNameLooseWithTypeParameters(
+        part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter
+      ) ?? UNKNOWN_TYPE);
     }
     return this.typeFromNamedShapeWithTypeParameters(
       typeName,
@@ -12298,12 +12285,7 @@ export class TypeChecker {
     }
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
-      return tupleType(
-        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType =>
-          this.resolveTypeNameText(part, node, scope, false)
-        ),
-        true
-      );
+      return tupleFromAnnotation(readonlyContainer, (part) => this.resolveTypeNameText(part, node, scope, false));
     }
     if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
       return arrayType(
@@ -12345,13 +12327,7 @@ export class TypeChecker {
       && normalizedTypeName.endsWith("]")
       && !splitIndexedAccessTypeName(normalizedTypeName)
     ) {
-      const tupleBody = normalizedTypeName.slice(1, -1);
-      const elements: AnalysisType[] = tupleBody.trim().length === 0
-        ? []
-        : splitTopLevelTypeText(tupleBody, ",").map((part): AnalysisType =>
-            this.resolveTypeNameText(tupleElementTypeText(part), node, scope, false)
-          );
-      return tupleType(elements);
+      return tupleFromAnnotation(normalizedTypeName, (part) => this.resolveTypeNameText(part, node, scope, false));
     }
 
     const keyofType = this.resolveKeyofTypeName(normalizedTypeName, node, scope);
@@ -12542,10 +12518,7 @@ export class TypeChecker {
 
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
-      return tupleType(
-        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType => this.typeFromTypeNameLoose(part)),
-        true
-      );
+      return tupleFromAnnotation(readonlyContainer, (part) => this.typeFromTypeNameLoose(part));
     }
     if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
       return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
@@ -12584,13 +12557,8 @@ export class TypeChecker {
       );
     }
 
-    const tupleTypeMatch = /^\[(.*)\]$/.exec(normalizedTypeName);
-    if (tupleTypeMatch) {
-      const tupleBody = tupleTypeMatch[1] ?? "";
-      const elements: AnalysisType[] = tupleBody.trim().length === 0
-        ? []
-        : splitTopLevelTypeText(tupleBody, ",").map((part): AnalysisType => this.typeFromTypeNameLoose(tupleElementTypeText(part)));
-      return tupleType(elements);
+    if (normalizedTypeName.startsWith("[") && normalizedTypeName.endsWith("]")) {
+      return tupleFromAnnotation(normalizedTypeName, (part) => this.typeFromTypeNameLoose(part));
     }
 
     const literal = resolveLiteralTypeName(normalizedTypeName);
@@ -13493,9 +13461,9 @@ export class TypeChecker {
       substitutions.set(
         parameterName,
         typeArguments[index]
-          ?? (defaultType && !defaultReferencesTypeParameter
-            ? this.resolveTypeAnnotation(defaultType, scope) ?? namedType(parameterName)
-            : namedType(parameterName))
+          ?? (defaultType && defaultReferencesTypeParameter
+            ? this.resolveConditionalTypeText(defaultType.name, substitutions, scope) ?? namedType(parameterName)
+            : defaultType ? this.resolveTypeAnnotation(defaultType, scope) ?? namedType(parameterName) : namedType(parameterName))
       );
     }
     const mappedUtilityTarget = this.resolveMappedUtilityAliasTarget(typeAlias, substitutions);
@@ -14357,6 +14325,8 @@ export class TypeChecker {
     if (type instanceof IntersectionType) {
       const properties = new Map<string, AnalysisType>();
       for (const member of type.types) {
+        // The builtin object contributes no keys to an intersection.
+        if (member instanceof BuiltinType && member.name === "object") continue;
         const memberProperties = this.objectLikePropertyEntries(member);
         if (!memberProperties) {
           return null;
@@ -14456,6 +14426,15 @@ export class TypeChecker {
     substitutions: Map<string, AnalysisType>
   ): Map<string, AnalysisType> | null {
     const substitutedPattern = this.substituteTypeParametersInComputedName(patternText, substitutions).trim();
+
+    if (substitutedPattern.startsWith("{") && substitutedPattern.includes("infer ")) {
+      const fields = parseObjectTypeAnnotation(substitutedPattern);
+      const field = fields?.length === 1 ? fields[0] : undefined;
+      if (field && !field.optional && field.typeName.startsWith("infer ")) {
+        const value = this.memberTypeFromObjectType(sourceType, field.name);
+        if (value) return this.inferConditionalPatternSubstitutions(value, field.typeName, substitutions);
+      }
+    }
 
     const directInferMatch = /^infer\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+(.+))?$/.exec(substitutedPattern);
     if (directInferMatch?.[1]) {
@@ -15783,23 +15762,34 @@ export class TypeChecker {
 
   // Use instantiated property types where a string-based declaration lookup
   // loses mapped keys or the common members of a union.
-  completionMembers(type: AnalysisType): { properties: ReadonlyMap<string, AnalysisType>; isUnion: boolean } | undefined {
-    if (type instanceof NamedType && !this.typeAliasForResolution(type.name)) {
+  completionMembers(type: AnalysisType): {
+    properties: ReadonlyMap<string, AnalysisType>;
+    isUnion: boolean;
+    branches: ReadonlyArray<ReadonlyMap<string, AnalysisType>>;
+    alias: TypeAliasStatement | undefined;
+  } | undefined {
+    const alias = type instanceof NamedType ? this.typeAliasForResolution(type.name) : undefined;
+    if (type instanceof NamedType && !alias) {
       return undefined;
     }
     if (!(type instanceof NamedType || type instanceof UnionType || type instanceof IntersectionType)) return undefined;
     const expanded = this.expandTypeAliases(type);
-    const properties = this.completionProperties(expanded);
-    return properties ? { properties, isUnion: expanded instanceof UnionType } : undefined;
+    const branches: ReadonlyMap<string, AnalysisType>[] = [];
+    const properties = this.completionProperties(expanded, branches);
+    return properties ? { properties, isUnion: expanded instanceof UnionType, branches, alias } : undefined;
   }
 
-  private completionProperties(type: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
+  private completionProperties(
+    type: AnalysisType,
+    branches?: ReadonlyMap<string, AnalysisType>[]
+  ): ReadonlyMap<string, AnalysisType> | undefined {
     if (type instanceof UnionType) {
       let common: Map<string, AnalysisType> | undefined;
       for (const branch of type.types) {
         if (isNullishType(branch)) continue;
         const properties = this.completionProperties(branch);
         if (!properties) return undefined;
+        branches?.push(properties);
         if (!common) common = new Map(properties);
         else {
           for (const name of common.keys()) {
@@ -15813,6 +15803,7 @@ export class TypeChecker {
       const members = new Map<string, AnalysisType>();
       for (const branch of type.types) {
         const properties = this.completionProperties(branch);
+        branches?.push(properties ?? new Map());
         if (properties) for (const [name, value] of properties) members.set(name, value);
       }
       return members;
@@ -17995,7 +17986,7 @@ export class TypeChecker {
     }
     if (type instanceof ArrayType) return arrayType(this.qualifyNamespaceType(type.elementType, namespaceName), type.isReadonly === true);
     if (type instanceof RangeType) return rangeType(this.qualifyNamespaceType(type.elementType, namespaceName));
-    if (type instanceof TupleType) return tupleType(type.elements.map((element) => this.qualifyNamespaceType(element, namespaceName)), type.isReadonly === true);
+    if (type instanceof TupleType) return tupleType(type.elements.map((element) => this.qualifyNamespaceType(element, namespaceName)), type.isReadonly === true, type.restIndex);
     if (type instanceof UnionType) return unionType(type.types.map((member) => this.qualifyNamespaceType(member, namespaceName)));
     if (type instanceof IntersectionType) return intersectionType(type.types.map((member) => this.qualifyNamespaceType(member, namespaceName)));
     return type;
@@ -19276,10 +19267,7 @@ export class TypeChecker {
 
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
-      return tupleType(
-        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType => this.typeFromTypeNameLoose(part)),
-        true
-      );
+      return tupleFromAnnotation(readonlyContainer, (part) => this.typeFromTypeNameLoose(part));
     }
     if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
       return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
@@ -19302,12 +19290,7 @@ export class TypeChecker {
       return elementType;
     }
     if (normalizedTypeName.startsWith("[") && normalizedTypeName.endsWith("]")) {
-      const tupleBody = normalizedTypeName.slice(1, -1).trim();
-      return tupleType(
-        tupleBody.length === 0
-          ? []
-          : splitTopLevelTypeText(tupleBody, ",").map((part): AnalysisType => this.typeFromTypeNameLoose(tupleElementTypeText(part)))
-      );
+      return tupleFromAnnotation(normalizedTypeName, (part) => this.typeFromTypeNameLoose(part));
     }
 
     const literal = resolveLiteralTypeName(normalizedTypeName);
@@ -19429,10 +19412,7 @@ export class TypeChecker {
 
     const readonlyContainer: ReadonlyContainerTypeText | null = parseReadonlyContainerTypeText(normalizedTypeName);
     if (readonlyContainer?.kind === "tuple") {
-      return tupleType(
-        (readonlyContainer.tupleElementTypeTexts ?? []).map((part): AnalysisType => this.typeFromTypeNameLoose(part)),
-        true
-      );
+      return tupleFromAnnotation(readonlyContainer, (part) => this.typeFromTypeNameLoose(part));
     }
     if (readonlyContainer?.kind === "array" && readonlyContainer.elementTypeText) {
       return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
@@ -19455,12 +19435,7 @@ export class TypeChecker {
       return elementType;
     }
     if (normalizedTypeName.startsWith("[") && normalizedTypeName.endsWith("]")) {
-      const tupleBody = normalizedTypeName.slice(1, -1).trim();
-      return tupleType(
-        tupleBody.length === 0
-          ? []
-          : splitTopLevelTypeText(tupleBody, ",").map((part): AnalysisType => this.typeFromTypeNameLoose(tupleElementTypeText(part)))
-      );
+      return tupleFromAnnotation(normalizedTypeName, (part) => this.typeFromTypeNameLoose(part));
     }
 
     const literal = resolveLiteralTypeName(normalizedTypeName);
@@ -19625,7 +19600,7 @@ export class TypeChecker {
       }
       if (typeArguments[0]! instanceof TupleType) {
         const tupleArgument = typeArguments[0]! as TupleType;
-        return tupleType(tupleArgument.elements, true);
+        return tupleType(tupleArgument.elements, true, tupleArgument.restIndex);
       }
       const readonlyMembers = this.membersForType(typeArguments[0]!);
       if (!readonlyMembers) return typeArguments[0]!;
@@ -20369,7 +20344,8 @@ export class TypeChecker {
       }
       const fallback = typeParameter?.defaultType;
       substitutions.set(parameterName, fallback
-        ? this.substituteTypeParameters(this.typeFromTypeNameLoose(fallback.name), substitutions)
+        ? this.resolveConditionalTypeText(fallback.name, substitutions, this.bound.rootScope)
+          ?? this.substituteTypeParameters(this.typeFromTypeNameLoose(fallback.name), substitutions)
         : namedType(parameterName));
     }
     return substitutions;
@@ -20604,7 +20580,7 @@ export class TypeChecker {
         tupleSource.elements.map(
           (element: AnalysisType): AnalysisType => this.substituteTypeParameters(element, substitutions)
         ),
-        tupleSource.isReadonly === true
+        tupleSource.isReadonly === true, tupleSource.restIndex
       );
     }
 
@@ -20694,7 +20670,7 @@ export class TypeChecker {
     if (sourceType instanceof TupleType) {
       return tupleType(
         sourceType.elements.map((element) => this.substituteTypeParametersDeferred(element, substitutions)),
-        sourceType.isReadonly === true
+        sourceType.isReadonly === true, sourceType.restIndex
       );
     }
     return sourceType;

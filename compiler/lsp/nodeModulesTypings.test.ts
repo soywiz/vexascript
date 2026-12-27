@@ -303,6 +303,35 @@ describe("node_modules typings resolution", () => {
     expect(workCounters.constructorModuleVisits).toBe(1);
   });
 
+  it("forwards a named re-export through a barrel already visited for its types", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-nm-typings-"));
+    await makePackageWithTypings(root, "navigation", dedent`
+      import type { Options } from "./router.js";
+      export { locate } from "./router.js";
+      export declare function configure(options: Options): void;
+    `);
+    const pkg = join(root, "node_modules", "navigation");
+    await writeFile(join(pkg, "router.d.ts"), dedent`
+      import { locate } from "./hooks.js";
+      export interface Options { path: string; }
+      export { locate };
+    `);
+    await writeFile(join(pkg, "hooks.d.ts"), "export declare function locate(): string;\n");
+
+    const mainPath = join(root, "main.vx");
+    const source = 'import { locate } from "navigation"\nconst here: string = locate()\n';
+    await writeFile(mainPath, source);
+    const session = createAnalysisSession(source);
+    const collected = await collectAllImportedDeclarations(session.ast!, {
+      uri: `file://${mainPath}`, sourceRoots: [root], getSessionForFilePath: () => null
+    });
+    const richSession = createAnalysisSession(source, {
+      externalDeclarations: collected.externalDeclarations,
+      importedSymbols: collected.importedSymbols
+    });
+    expect(richSession.analysis?.getIssues().map((issue) => issue.message)).toEqual([]);
+  });
+
   it("prefers the re-exported declaration over same-name support declarations", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-nm-typings-"));
     const pkgDir = join(root, "node_modules", "dialect-builders");
@@ -321,7 +350,10 @@ describe("node_modules typings resolution", () => {
       export interface PgSerial { dialect: "pg"; }
       export declare function serial(): PgSerial;
     `, "utf8");
-    await writeFile(join(pkgDir, "support.d.ts"), dedent`
+    // A second barrel reached only through a type dependency also
+    // re-exports serial. It must not contribute overloads to our barrel.
+    await writeFile(join(pkgDir, "support.d.ts"), 'export * from "./other.js";\n', "utf8");
+    await writeFile(join(pkgDir, "other.d.ts"), dedent`
       export interface Shared { value: string; }
       export interface WrongSerial { dialect: "wrong"; }
       export declare function serial(): WrongSerial;
