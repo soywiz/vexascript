@@ -64,4 +64,6 @@
 {"id":64,"result":[{"label":"title","kind":5,"detail":"Type alias property: \"id\"","sortText":"2-title"},{"label":"value","kind":5,"detail":"Type alias property: number","sortText":"2-value"},{"label":"required","kind":5,"detail":"Type alias property: false","sortText":"2-required"},{"label":"version","kind":5,"detail":"Type alias property: undefined","sortText":"2-version"},{"label":"origin","kind":5,"detail":"Type alias property: \"song\"","sortText":"2-origin"},{"label":"format","kind":5,"detail":"Type alias property: \"raw\"","sortText":"2-format"}]}
 {"id":65,"result":[{"label":"id","kind":5,"detail":"Type alias property: number | null","sortText":"2-id"},{"label":"title","kind":5,"detail":"Type alias property: string | null","sortText":"2-title"}]}
 {"id":66,"result":[{"label":"id","kind":5,"detail":"Type alias property: number | null | undefined","sortText":"2-id"},{"label":"title","kind":5,"detail":"Type alias property: string | null | undefined","sortText":"2-title"}]}
+{"id":67,"result":[{"label":"code","kind":5,"detail":"Interface property: string","sortText":"2-code"}]}
+{"id":68,"result":[{"label":"id","kind":5,"detail":"Type alias property: VinylPresent<VinylMaybe<VinylCode>>","sortText":"2-id"},{"label":"title","kind":5,"detail":"Type alias property: VinylMaybe<VinylLabel>","sortText":"2-title"}]}
 {"id":1000,"result":null}

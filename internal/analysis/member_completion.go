@@ -538,6 +538,17 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if value.scope == nil || value.projection != nil && value.projection.name == value.name {
 		return nil, false
 	}
+	// Classify an indexed result in the scope that produced it. The
+	// enclosing mapped type does not determine interface member order.
+	if value.shape == nil && strings.HasSuffix(value.name, "]") {
+		seen := make(map[aliasReference]bool)
+		if projected, ok := value.scope.indexedTypeMember(value.name, seen); ok && projected.declarationAlias().object != nil {
+			value = projected
+			if _, args := typeReference(value.name); len(args) > 0 {
+				value.name = value.resolvedName(seen)
+			}
+		}
+	}
 	isInterface := value.declarationAlias().object != nil
 	if !isInterface && value.shape == nil {
 		if parts := value.constituents('&', make(map[aliasReference]bool)); len(parts) > 1 {
@@ -627,19 +638,62 @@ func recordCompletionFields(value typeMember, isInterface bool) []RuntimeMember 
 				typ.shape = properties
 			}
 		}
-		valueType := optionalTypeLabel(joinedTypeUnion([]string{typ.resolvedName(seen)}))
-		if valueType == "object" {
-			// Preserve a projected interface's declaration name for the
-			// editor without changing its structural assignability.
-			projected := typ.scope.scopedArgument(typ.name, seen)
-			if alias := projected.declarationAlias(); alias.object != nil && alias.scope.isPackageDependency() {
-				valueType = projected.renderBoundName(names, 0)
-			}
-		}
+		valueType := optionalTypeLabel(joinedTypeUnion([]string{typ.projectedLabel(seen, 0)}))
 		_, _, callable := functionTypeParts(valueType)
 		members = append(members, RuntimeMember{Name: name, Type: valueType, Method: callable, Computed: !typeIdentifier(name)})
 	}
 	return members
+}
+
+// A mapped field can wrap a second indexed interface. Keep the names of
+// those interfaces in display text while structural checks still use object.
+func (member typeMember) projectedLabel(seen map[aliasReference]bool, depth int) string {
+	if depth >= maxAliasDepth {
+		return member.name
+	}
+	nested := func(value typeMember) string { return value.projectedLabel(seen, depth+1) }
+	if member.shape == nil {
+		if argument := member.scope.scopedArgument(member.name, seen); argument != member {
+			return nested(argument)
+		}
+		if branch, ok := member.literalBranch(seen); ok {
+			return nested(branch)
+		}
+		if alias := member.declarationAlias(); alias.object != nil && alias.scope.isPackageDependency() {
+			base, args := typeReference(member.name)
+			if len(args) == 0 {
+				return member.name
+			}
+			for i, arg := range args {
+				args[i] = nested(typeMember{name: arg, scope: member.scope})
+			}
+			return base + "<" + strings.Join(args, ", ") + ">"
+		}
+	}
+	label := member.resolvedName(seen)
+	// Nested object properties display an empty object as object, while
+	// an empty generic argument retains its structural spelling.
+	if depth > 0 && strings.HasPrefix(label, "{") && label != "{}" {
+		// A recursive alias can reach the same object through a fresh
+		// specialization. Keep its name at that point.
+		if shape, ok := member.record(seen); ok {
+			if alias := member.declarationAlias(); alias.definition != nil {
+				ref := aliasReference{definition: alias.definition}
+				if ref.active(seen) {
+					return member.name
+				}
+				seen[ref] = true
+				defer delete(seen, ref)
+			}
+			return shape.render(func(field typeMember) string {
+				if field.name == "{}" {
+					return "object"
+				}
+				return nested(field)
+			})
+		}
+	}
+	return label
 }
 
 // Evaluate bound queries inside generic arguments without expanding the

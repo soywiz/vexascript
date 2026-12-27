@@ -801,7 +801,8 @@ func (member typeMember) literalBranch(seen map[aliasReference]bool) (typeMember
 	if !ok {
 		return member, false
 	}
-	if _, literal := literalPrimitive(target); !literal {
+	_, literalTarget := literalPrimitive(target)
+	if !literalTarget && !strings.HasPrefix(target, "keyof ") {
 		return member, false
 	}
 	argument, bound := member.scope.typeParameter(left)
@@ -812,8 +813,16 @@ func (member typeMember) literalBranch(seen map[aliasReference]bool) (typeMember
 	if _, literal := literalPrimitive(actual); !literal {
 		return member, false
 	}
+	matches := actual == target
+	if !literalTarget {
+		var known bool
+		matches, known = member.scope.extendsType(argument, member.scope.conditionalConstraint(target, seen), seen, make(map[typeComparison]bool))
+		if !known {
+			return member, false
+		}
+	}
 	member.name = no
-	if actual == target {
+	if matches {
 		member.name = yes
 	}
 	return member, true

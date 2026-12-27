@@ -195,5 +195,11 @@
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-66.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/archive/input.input"}
 {"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-66.vx"}},"id":66,"useFixtureCursor":true}
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-66.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-67.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/archive/detail.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-67.vx"}},"id":67,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-67.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/case-68.vx","languageId":"vexa","version":1}},"cursorFixture":"typed-completions/archive/mask.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/case-68.vx"}},"id":68,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/case-68.vx"}}}
 {"jsonrpc":"2.0","method":"shutdown","id":1000}
 {"jsonrpc":"2.0","method":"exit"}

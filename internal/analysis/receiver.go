@@ -187,10 +187,13 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			signature, origin = selected, owner
 		}
 	}
-	explicitInterface := false
-	if len(node.TypeArguments) > len(signature.typeParameters) {
-		if selected, owner := r.explicitInterfaceSignature(node, s); owner != nil {
-			signature, origin, explicitInterface = selected, owner, true
+	alternateInterface := false
+	_, interfaceMethod := r.typeMembers[node.Callee].method.(*syntax.InterfaceMethod)
+	extraValues := interfaceMethod && len(node.Args) > len(signature.parameters) &&
+		(len(signature.parameters) == 0 || !signature.parameters[len(signature.parameters)-1].Rest)
+	if len(node.TypeArguments) > len(signature.typeParameters) || extraValues {
+		if selected, owner := r.alternateInterfaceSignature(node, s); owner != nil {
+			signature, origin, alternateInterface = selected, owner, true
 		}
 	}
 	if r.objectValueTypes != nil && r.ImplicitConstructors[node] {
@@ -292,7 +295,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			r.expression(argument, s)
 		}
 	}
-	if explicitInterface {
+	if alternateInterface {
 		r.validateCallSignature(node, signature, origin, s)
 	} else {
 		r.validateLocalCall(node, s)

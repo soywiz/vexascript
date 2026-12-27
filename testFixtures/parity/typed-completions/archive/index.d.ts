@@ -1,7 +1,14 @@
 import { tools } from "./core"
 export interface VinylCode { code: string }
 export interface VinylLabel { label: string }
+export interface VinylMaybe<T> { item: T }
+export interface VinylPresent<T> { get(): T }
 export interface VinylAlbum<S> {
+  loosen(): VinylAlbum<{ [K in keyof S]: VinylMaybe<S[K]> }>
+  tighten(): VinylAlbum<{ [K in keyof S]: VinylPresent<S[K]> }>
+  tighten<M>(mask: M & Record<Exclude<keyof M, keyof S>, never>): VinylAlbum<{
+    [K in keyof S]: K extends keyof M ? VinylPresent<S[K]> : S[K]
+  }>
   tracks: S
   keep<M>(mask: M & Record<Exclude<keyof M, keyof S>, never>): VinylAlbum<tools.Flatten<Pick<S, Extract<keyof S, keyof M>>>>
 }

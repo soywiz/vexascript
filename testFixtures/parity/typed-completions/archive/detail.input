@@ -1,0 +1,3 @@
+import { record, code, label } from "archive"
+const album = record({ id: code(), title: label(), skip: false }).keep({ id: true, title: true })
+album.tracks.id.^^^code

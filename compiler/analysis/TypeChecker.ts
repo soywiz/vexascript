@@ -20945,7 +20945,7 @@ export class TypeChecker {
     }
     const properties = new Map<string, AnalysisType>();
     const callSignatures: FunctionType[] = [];
-    const activeTypeParameterNames = new Set(
+    const activeTypeParameterNames = new Set<string>(
       [...this.activeTypeParameterScopes.flatMap((scope) => [...scope]), ...(localParameters ?? [])]
     );
     for (const member of members) {

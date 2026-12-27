@@ -122,9 +122,9 @@ func (r *Result) matchesOverload(parameters []*syntax.Parameter, args []syntax.N
 	return true
 }
 
-// A member lookup returns the first matching declaration. A call with
-// explicit type arguments may need a later signature from the same interface.
-func (r *Result) explicitInterfaceSignature(call *syntax.Call, caller *scope) (genericSignature, *scope) {
+// Member lookup returns the first declaration. The supplied values or
+// explicit type arguments may require a later signature on that interface.
+func (r *Result) alternateInterfaceSignature(call *syntax.Call, caller *scope) (genericSignature, *scope) {
 	receiver, name := call.Callee, "call"
 	if member, ok := receiver.(*syntax.Member); ok && !member.Computed {
 		property, ok := member.Property.(*syntax.Identifier)
@@ -155,7 +155,10 @@ func interfaceSignature(value typeMember, name string, call *syntax.Call, callab
 			if !ok || method.Computed || method.Name.Name != name || len(method.TypeParameters) < len(call.TypeArguments) {
 				continue
 			}
-			if callable && (!method.CallSignature || !matchesCallableArity(method.Parameters, len(call.Args))) {
+			if callable && !method.CallSignature {
+				continue
+			}
+			if (callable || len(call.TypeArguments) == 0) && !matchesCallableArity(syntax.ValueParameters(method.Parameters), len(call.Args)) {
 				continue
 			}
 			signature := genericSignatureOf(method)
