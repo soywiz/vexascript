@@ -354,6 +354,10 @@ describe("substituteTypeNameText", () => {
   it("does not rewrite parameter labels while substituting their type annotations", () => {
     const substitutions = new Map<string, string>([["T", "string"]]);
 
+    expect(substituteTypeNameText("{ T?: T, map: (T: T) => T }", substitutions))
+      .toBe("{ T?: string, map: (T: string) => string }");
+    expect(substituteTypeNameText("K extends string ? T : K", substitutions))
+      .toBe("K extends string ? string : K");
     expect(substituteTypeNameText("(value: T, next?: T) => T", substitutions)).toBe(
       "(value: string, next?: string) => string"
     );

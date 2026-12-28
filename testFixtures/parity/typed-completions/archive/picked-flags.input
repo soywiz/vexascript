@@ -1,0 +1,3 @@
+import { record, flags } from "archive"
+const selected = record({ tuning: flags() }).keep({ tuning: true })
+selected.tracks.tuning.unbox().opt^^^ions

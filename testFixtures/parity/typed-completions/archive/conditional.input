@@ -1,0 +1,2 @@
+type StringOrCount<T> = T extends string ? T : number
+function view(box: StringOrCount<"abc">) { return box.len^^^gth }

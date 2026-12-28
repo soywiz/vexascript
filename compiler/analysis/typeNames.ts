@@ -425,7 +425,9 @@ export function substituteTypeNameText(typeName: string, substitutions: Readonly
         const replacement = substitutions.get(identifier);
         const previousSignificant = previousNonWhitespaceCharacter(index);
         const nextSignificant = nextNonWhitespaceCharacter(end);
-        if (replacement && previousSignificant !== "." && nextSignificant !== ":") {
+        const optionalLabel = replacement && nextSignificant === "?" && /^\s*\?\s*:/.test(text.slice(end));
+        if (replacement && previousSignificant !== "." && !optionalLabel
+          && (nextSignificant !== ":" || previousSignificant === "?")) {
           result += replacement.includes("{") ? substituteIdentifierTokens(replacement, false) : replacement;
         } else {
           result += identifier;

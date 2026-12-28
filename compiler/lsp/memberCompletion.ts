@@ -12,7 +12,7 @@ import { FunctionType, UnionType, typeToString } from "compiler/analysis/types";
 import { classResolverOptionsFromCompletionOptions, CompletionItemKind, matchesCompletionPrefix } from "./completionModel";
 import type { CompletionRequestOptions } from "./completionModel";
 import { Analysis } from "compiler/analysis/Analysis";
-import { baseTypeName } from "compiler/analysis/typeNames";
+import { baseTypeName, boxedPrimitiveTypeName } from "compiler/analysis/typeNames";
 import type { Program } from "compiler/ast/ast";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 export {
@@ -42,7 +42,7 @@ import { buildRecoveredMemberAccessCompletions } from "./memberCompletionRecover
 import { buildNonClassMemberCompletionItems } from "./memberCompletionTypeMembers";
 import {
   arrayTypeNameToArrayAlias,
-  boxedCompletionTypeName,
+  completionReceiverTypeName,
   receiverFromContainingMemberAccess
 } from "./memberCompletionTypeNames";
 import { buildExtensionMemberCompletionItems, resolveExtensionMemberTypeName } from "./memberCompletionExtensionMembers";
@@ -72,7 +72,8 @@ export async function buildMemberCompletionItemsForType(
     ? new Set(receiver.type.types.filter((branch) => !isNullishType(branch)).map((branch) => typeToString(branch)))
     : undefined;
   if (branches?.size === 1) className = [...branches][0]!;
-  const narrowedClassName = boxedCompletionTypeName(className);
+  const receiverName = completionReceiverTypeName(className);
+  const narrowedClassName = boxedPrimitiveTypeName(receiverName);
   const resolvedClassName = arrayTypeNameToArrayAlias(narrowedClassName) ?? narrowedClassName;
   const unionMembers = branches && branches.size > 1 && receiver
     ? analysis.completionMembers?.(receiver.type)
@@ -87,7 +88,7 @@ export async function buildMemberCompletionItemsForType(
     : undefined;
   const extensionItems = accessKind === "static"
     ? []
-    : await buildExtensionMemberCompletionItems(ast, className, prefix, options, analysis);
+    : await buildExtensionMemberCompletionItems(ast, branches && branches.size > 1 ? className : receiverName, prefix, options, analysis);
   const classItems: CompletionItem[] = unionMembers ? [] : classStatement
     ? await buildClassMemberCompletionItems(
         classStatement,

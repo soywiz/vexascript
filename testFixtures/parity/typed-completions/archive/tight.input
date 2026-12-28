@@ -1,0 +1,4 @@
+import { record, code, label } from "archive"
+const album = record({ id: code(), title: label() })
+const patch = album.loosen().tighten({ id: true })
+patch.tracks.id.ge^^^t()

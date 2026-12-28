@@ -13812,12 +13812,14 @@ export class TypeChecker {
       return null;
     }
 
-    const directKeySourceParameterName = /^([A-Za-z_$][\w$]*)$/.exec(keySourceText.trim())?.[1];
-    const keyAlias = /^([\w$.]+)<.+>$/.exec(keySourceText)?.[1];
-    if (directKeySourceParameterName || (keyAlias && !keySourceText.includes("keyof ") && this.typeAliasForResolution(keyAlias))) {
+    const keyDomain = stripEnclosingTypeParens(keySourceText.trim());
+    const directKeySourceParameterName = /^([A-Za-z_$][\w$]*)$/.exec(keyDomain)?.[1];
+    const keyAlias = /^([\w$.]+)<.+>$/.exec(keyDomain)?.[1];
+    const literalKeys = /^["']/.test(keyDomain);
+    if (directKeySourceParameterName || literalKeys || (keyAlias && !keyDomain.includes("keyof ") && this.typeAliasForResolution(keyAlias))) {
       const keySource = directKeySourceParameterName
         ? substitutions.get(directKeySourceParameterName) ?? namedType(directKeySourceParameterName)
-        : this.typeFromTypeNameLooseWithSubstitutions(keySourceText, substitutions);
+        : this.typeFromTypeNameLooseWithSubstitutions(keyDomain, substitutions);
       const expandedKeySource = this.expandTypeAliases(keySource);
       const keyTypes: AnalysisType[] = [];
       const enumeration = expandedKeySource instanceof NamedType

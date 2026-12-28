@@ -148,6 +148,15 @@ func (r *Result) RuntimeMembers(receiver syntax.Node) []RuntimeMember {
 }
 
 func (r *Result) receiverTypeWithArguments(receiver syntax.Node) string {
+	// The declared text of an indexed or conditional type can still
+	// contain its generic parameters after checking the primitive value.
+	checked := r.Types[receiver]
+	if strings.HasSuffix(checked, "?") || strings.Contains(checked, " | ") {
+		checked = assertedNonNullType(checked)
+	}
+	if primitiveBox(checked) != "" {
+		return checked
+	}
 	if member := r.typeMembers[receiver]; member.scope != nil && member.name != "" {
 		if member.scope.isPackageDependency() {
 			return member.renderBoundName(make(map[typeMember]string), 0)

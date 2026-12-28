@@ -1,0 +1,2 @@
+interface Transform<T> { apply: (T: T) => T }
+function view(box: Transform<string>): string { return box.ap^^^ply("x") }

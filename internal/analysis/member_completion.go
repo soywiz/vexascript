@@ -527,6 +527,29 @@ func completionNamespaceExports(body []syntax.Node) []NamespaceMember {
 	return result
 }
 
+// A method or property may return a bound type parameter from a mapped
+// field. Specialize that projection without expanding aliases on unrelated
+// receivers that use the same declaration.
+func (r *Result) projectedReceiver(node syntax.Node) bool {
+	for {
+		value := r.typeMembers[node]
+		if _, indexes := indexedType(value.name); len(indexes) != 0 || strings.Contains(value.name, " extends ") {
+			return true
+		}
+		if _, bound := value.scope.typeParameter(value.name); !bound {
+			return false
+		}
+		if call, ok := node.(*syntax.Call); ok {
+			node = call.Callee
+		}
+		member, ok := node.(*syntax.Member)
+		if !ok {
+			return false
+		}
+		node = member.Object
+	}
+}
+
 // RecordCompletionMembers also identifies interfaces in the receiver's
 // declaration scope, including those returned by imported functions.
 func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember, bool) {
@@ -538,14 +561,16 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if value.scope == nil || value.projection != nil && value.projection.name == value.name {
 		return nil, false
 	}
-	// Classify an indexed result in the scope that produced it. The
-	// enclosing mapped type does not determine interface member order.
-	if value.shape == nil && strings.HasSuffix(value.name, "]") {
+	if value.shape == nil && r.projectedReceiver(receiver) {
 		seen := make(map[aliasReference]bool)
-		if projected, ok := value.scope.indexedTypeMember(value.name, seen); ok && projected.declarationAlias().object != nil {
+		if branch, ok := value.literalBranch(seen); ok {
+			value = branch
+		}
+		projected := value.scope.scopedArgument(value.name, seen)
+		if projected.declarationAlias().object != nil {
 			value = projected
 			if _, args := typeReference(value.name); len(args) > 0 {
-				value.name = value.resolvedName(seen)
+				value.name = value.projectedLabel(seen, 0)
 			}
 		}
 	}

@@ -293,16 +293,20 @@ export function arrayTypeNameToArrayAlias(typeName: string): string | null {
   return `Array<${elementType}>`;
 }
 
-export function boxedCompletionTypeName(typeName: string): string {
+export function completionReceiverTypeName(typeName: string): string {
   const nonNullish = nonNullishTypeName(typeName) ?? typeName;
   if (/^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/u.test(nonNullish)) {
-    return "String";
+    return "string";
   }
   if (/^-?(?:\d+|\d*\.\d+)$/u.test(nonNullish)) {
-    return "Number";
+    return "number";
   }
   if (nonNullish === "true" || nonNullish === "false") {
-    return "Boolean";
+    return "boolean";
   }
-  return boxedPrimitiveTypeName(nonNullish);
+  return nonNullish;
+}
+
+export function boxedCompletionTypeName(typeName: string): string {
+  return boxedPrimitiveTypeName(completionReceiverTypeName(typeName));
 }

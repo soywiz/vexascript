@@ -65,3 +65,8 @@ type VinylLibrary<T extends { fields: VinylColumns }> =
 export declare function library<S extends VinylBuilders>(keys: S): VinylLibrary<{ fields: VinylCollection<S> }>
 export declare function count(): VinylBuild<number>
 export declare function title(): VinylBuild<[string, ...string[]][number]>
+
+type VinylKeys<K extends string> = { [P in K]: P }
+export interface VinylOptions<T> { options: T }
+export interface VinylBox<T> { unbox(): T }
+export declare function flags(): VinylBox<VinylOptions<VinylKeys<"mono" | "stereo">>>

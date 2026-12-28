@@ -101,10 +101,19 @@ export function parseObjectTypeTextMembers(
       continue;
     }
     const propertyTypeText = substituteTypeNameText(trimmedEntry.slice(propertyColon + 1).trim(), substitutions);
+    const callable = isCallableTypeText(propertyTypeText);
+    const optional = trimmedEntry.slice(0, propertyColon).trimEnd().endsWith("?");
+    let detail = propertyTypeText;
+    if (optional && !callable && !propertyTypeText.endsWith("?")) {
+      const parts = splitTopLevelTypeText(propertyTypeText, "|");
+      if (!parts.some((part) => part.trim() === "undefined")) {
+        detail += parts.length === 1 ? "?" : " | undefined";
+      }
+    }
     members.push({
       name,
-      kind: isCallableTypeText(propertyTypeText) ? CompletionItemKind.Method : CompletionItemKind.Field,
-      detail: `${isCallableTypeText(propertyTypeText) ? "Type alias method" : "Type alias property"}: ${propertyTypeText}`
+      kind: callable ? CompletionItemKind.Method : CompletionItemKind.Field,
+      detail: `${callable ? "Type alias method" : "Type alias property"}: ${detail}`
     });
   }
 

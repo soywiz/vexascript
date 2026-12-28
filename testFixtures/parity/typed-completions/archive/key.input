@@ -1,0 +1,2 @@
+interface RowSource<T> { row: { T?: T, label: T } }
+function view(box: RowSource<string>) { return box.row.^^^T }

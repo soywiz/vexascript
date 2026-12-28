@@ -572,12 +572,20 @@ func (s *scope) lexicalTypeParameter(name string) (*syntax.TypeParameter, *scope
 func (s *scope) substituteArguments(name string, seen map[aliasReference]bool) string {
 	for current := s; current != nil; current = current.parent {
 		if len(current.arguments) != 0 {
+			// A structural type can project the same parameter many times.
+			// Reuse its resolution only within this scope and recursion path.
+			resolved := make(map[string]string)
 			return rewriteTypeNames(name, func(identifier string) (string, bool) {
 				argument, known := s.typeParameter(identifier)
 				if !known {
 					return "", false
 				}
-				return argument.resolvedName(seen), true
+				if prior, found := resolved[identifier]; found {
+					return prior, true
+				}
+				replacement := argument.resolvedName(seen)
+				resolved[identifier] = replacement
+				return replacement, true
 			})
 		}
 	}

@@ -1,0 +1,2 @@
+declare class RowContainer<T> { value: { T: T, other: T } }
+function view(box: RowContainer<string>): string { return box.va^^^lue.T }
