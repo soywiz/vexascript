@@ -1,0 +1,29 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"open-imports/consumer.input","params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"},"range":{"start":{"line":0,"character":14},"end":{"line":0,"character":14}},"context":{"diagnostics":[{"range":{"start":{"line":0,"character":14},"end":{"line":0,"character":14}},"source":"vexa-sema","code":"MYL2001","message":"Undefined variable 'zzMissing'"}]}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"open-imports/edited.vx","params":{"textDocument":{"uri":"@ROOT_URI@/units.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/units.vx","version":2},"contentChanges":[{"text":"export val string.zzHours => this.length\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"open-imports/fresh.vx","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"open-imports/imported.input","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/units.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/consumer.vx"}},"id":10}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"open-imports/imported.input","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"open-imports/fresh.vx","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx","version":2},"contentChanges":[{"text":"export const zzMinutes = 60\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}},"id":14}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":15}
+{"jsonrpc":"2.0","method":"exit"}

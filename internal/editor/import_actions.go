@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"iter"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/modulegraph"
 	"github.com/soywiz/vexascript/internal/project"
 	"github.com/soywiz/vexascript/internal/syntax"
@@ -85,14 +87,83 @@ func (d *Document) importedNamesAndPaths() (map[string]bool, map[string]bool) {
 	return imported, paths
 }
 
-func (w Workspace) importSources(path string) iter.Seq2[string, *Document] {
-	return func(yield func(string, *Document) bool) {
+// ImportIndex belongs to one language server. Only the request goroutine
+// publishes entries. Open buffers always take precedence and are never cached.
+type ImportIndex struct {
+	Watched bool
+	paths   []string
+	entries map[string]*importSummary
+}
+
+func (index *ImportIndex) Clear() {
+	index.paths = nil
+	index.entries = nil
+}
+
+type importSymbol struct {
+	Name string
+	Kind int
+}
+
+type importSummary struct {
+	info       os.FileInfo
+	watched    bool
+	symbols    []importSymbol
+	extensions []analysis.Extension
+}
+
+func summarizeImports(doc *Document, info os.FileInfo) *importSummary {
+	summary := &importSummary{info: info}
+	if doc.Program == nil {
+		return summary
+	}
+	summary.extensions = analysis.ExtensionDeclarations(doc.Program)
+	for _, symbol := range doc.Symbols() {
+		summary.symbols = append(summary.symbols, importSymbol{strings.Clone(symbol.Name), symbol.Kind})
+	}
+	return summary
+}
+
+func (w Workspace) importFiles(roots []string) []string {
+	if w.Imports == nil || !w.Imports.Watched || len(w.Roots) == 0 {
+		return workspaceSources(roots)
+	}
+	if w.Imports.paths == nil {
+		w.Imports.paths = workspaceSources(roots)
+	}
+	// The importer adds aliases and removes itself from the list in place.
+	return slices.Clone(w.Imports.paths)
+}
+
+// Apply the same exclusions to unsaved buffers as to files found on disk.
+func workspaceImportFile(roots []string, path string) bool {
+	if filepath.Ext(path) != ".vx" {
+		return false
+	}
+	for _, root := range roots {
+		rel, err := filepath.Rel(root, path)
+		if err == nil && !slices.ContainsFunc(strings.Split(filepath.ToSlash(rel), "/"), func(part string) bool {
+			return part == "node_modules" || strings.HasPrefix(part, ".")
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w Workspace) importSources(path string) iter.Seq2[string, *importSummary] {
+	return func(yield func(string, *importSummary) bool) {
 		root := filepath.Dir(path)
 		roots := w.Roots
 		if len(roots) == 0 && root != filepath.Dir(root) {
 			roots = []string{root}
 		}
-		files := workspaceSources(roots)
+		files := w.importFiles(roots)
+		for _, uri := range w.OpenURIs {
+			if file, ok := FilePath(uri); ok && file != path && workspaceImportFile(roots, file) {
+				files = append(files, file)
+			}
+		}
 		aliases := make(map[string]string)
 		for alias := range project.ResolveImportPaths(root).Mappings {
 			if target, err := modulegraph.Resolve(path, alias); err == nil && target != "" {
@@ -110,10 +181,16 @@ func (w Workspace) importSources(path string) iter.Seq2[string, *Document] {
 			seen[target] = true
 			return false
 		})
+		if index := w.Imports; index != nil {
+			if index.entries == nil {
+				index.entries = make(map[string]*importSummary, len(files))
+			}
+			maps.DeleteFunc(index.entries, func(path string, _ *importSummary) bool { return !seen[path] })
+		}
 		for paths := range slices.Chunk(files, 64) {
-			for i, module := range w.importDocuments(paths) {
+			for i, module := range w.importSummaries(paths) {
 				target := paths[i]
-				if module == nil || module.Program == nil {
+				if module == nil {
 					continue
 				}
 				importPath := aliases[target]
@@ -138,7 +215,7 @@ func (w Workspace) importSources(path string) iter.Seq2[string, *Document] {
 func (w Workspace) importCandidates(path string, imported map[string]bool, matches func(string) bool) map[string][]importCandidate {
 	candidates := make(map[string][]importCandidate)
 	for importPath, module := range w.importSources(path) {
-		for _, symbol := range module.Symbols() {
+		for _, symbol := range module.symbols {
 			if matches(symbol.Name) && !slices.ContainsFunc(candidates[symbol.Name], func(candidate importCandidate) bool {
 				return candidate.path == importPath
 			}) {
@@ -186,18 +263,20 @@ func (w Workspace) importCandidates(path string, imported map[string]bool, match
 // Keep access to the editor's open documents on the request goroutine.
 // Only disk reads and parsing run independently. Return in source order so
 // duplicate names still select the same extension and import edit.
-func (w Workspace) importDocuments(paths []string) []*Document {
-	docs := make([]*Document, len(paths))
+func (w Workspace) importSummaries(paths []string) []*importSummary {
+	summaries := make([]*importSummary, len(paths))
 	if w.OpenDocument != nil {
 		for i, path := range paths {
-			docs[i] = w.OpenDocument(URI(path))
+			if doc := w.OpenDocument(URI(path)); doc != nil {
+				summaries[i] = summarizeImports(doc, nil)
+			}
 		}
 	}
 	workers := min(4, runtime.GOMAXPROCS(0), len(paths))
 	load := func(start int) {
 		for i := start; i < len(paths); i += workers {
-			if docs[i] == nil {
-				docs[i] = parseImportFile(paths[i])
+			if summaries[i] == nil {
+				summaries[i] = w.diskImports(paths[i])
 			}
 		}
 	}
@@ -211,18 +290,45 @@ func (w Workspace) importDocuments(paths []string) []*Document {
 	}
 	load(0)
 	wg.Wait()
-	return docs
+	if w.Imports != nil {
+		for i, summary := range summaries {
+			if summary == nil {
+				delete(w.Imports.entries, paths[i])
+			} else if summary.info != nil {
+				w.Imports.entries[paths[i]] = summary
+			}
+		}
+	}
+	return summaries
 }
 
-func parseImportFile(path string) *Document {
-	uri := URI(path)
+func (w Workspace) diskImports(path string) *importSummary {
+	var previous *importSummary
+	var info os.FileInfo
+	if w.Imports != nil {
+		previous = w.Imports.entries[path]
+		// Aliases may point outside the watched roots.
+		if previous != nil && previous.watched {
+			return previous
+		}
+		var err error
+		info, err = os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		if previous != nil && previous.info.Size() == info.Size() && previous.info.ModTime().Equal(info.ModTime()) && os.SameFile(previous.info, info) {
+			return previous
+		}
+	}
 	source, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
-	doc := &Document{URI: uri, Source: string(source)}
+	doc := &Document{URI: URI(path), Source: string(source)}
 	doc.Program, doc.ParseError = syntax.Parse(doc.Source, doc.lexerOptions())
-	return doc
+	summary := summarizeImports(doc, info)
+	summary.watched = w.Imports != nil && w.Imports.Watched && workspaceImportFile(w.Roots, path)
+	return summary
 }
 
 func (d *Document) importEdit(candidate importCandidate) Edit {

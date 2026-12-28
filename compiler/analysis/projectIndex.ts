@@ -6,7 +6,7 @@ import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { compileParsedSource } from "compiler/pipeline/compile";
 import { parseSource } from "compiler/pipeline/parse";
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
-import { dirname, extname, resolve } from "compiler/utils/path";
+import { dirname, extname, relative, resolve } from "compiler/utils/path";
 import { vfs, type Vfs } from "compiler/vfs";
 
 export interface ProjectSessionLike {
@@ -390,9 +390,21 @@ export class ProjectIndex {
   }
 
   async scanMyFiles(): Promise<string[]> {
-    if (!this.watchingFiles) return this.readWorkspaceFiles();
-    this.watchedFiles ??= this.readWorkspaceFiles();
-    return [...await this.watchedFiles];
+    const disk = this.watchingFiles
+      ? await (this.watchedFiles ??= this.readWorkspaceFiles())
+      : await this.readWorkspaceFiles();
+    // Keep the watched disk listing independent from open buffers. New files
+    // can provide declarations before the first save, even during indexing.
+    const files = [...disk];
+    const open = new Set([...this.openOverrides.keys(), ...this.pendingOpenOverrides.keys()]);
+    for (const path of disk) open.delete(path);
+    for (const path of open) {
+      if (extname(path) !== ".vx") continue;
+      if (this.sourceRoots.some(root => relative(root, path).split("/").every(
+        part => part !== "node_modules" && !part.startsWith(".")
+      ))) files.push(path);
+    }
+    return files;
   }
 
   private async readWorkspaceFiles(): Promise<string[]> {

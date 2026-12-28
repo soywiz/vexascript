@@ -351,6 +351,8 @@ export function startLspServer(options: LspServerOptions): void {
   });
 
   function invalidateDocumentCaches(uri: string): void {
+    // Other documents can suggest auto-imports from this buffer before it is saved.
+    workspaceSymbolExportsPromise = null;
     documentDiagnosticCache.delete(uri);
     workspaceDiagnosticCache.delete(uri);
     crossFileTypeDiagnosticsCache.delete(uri);

@@ -64,6 +64,26 @@ describe("ProjectIndex", () => {
     expect(await index.scanMyFiles()).toEqual([]);
   });
 
+  it("includes unsaved workspace files while keeping the watched disk listing separate", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-open-index-"));
+    const index = getProjectIndex([root]);
+    const saved = join(root, "saved.vx");
+    const fresh = join(root, "nested", "new.vx");
+    await writeFile(saved, "class Saved");
+    index.enableFileWatching();
+    expect(await index.scanMyFiles()).toEqual([saved]);
+    for (const file of [saved, join(root, "..", "outside.vx"), join(root, "file.ts"),
+      join(root, ".hidden", "a.vx"), join(root, "node_modules", "pkg", "a.vx")]) {
+      await index.upsertOpenDocument(file, "class Skipped");
+    }
+    const indexing = index.upsertOpenDocument(fresh, "class Fresh");
+    expect(await index.scanMyFiles()).toEqual([saved, fresh]);
+    await indexing;
+    expect((await index.collectWorkspaceTopLevelDeclarations("Fresh")).map(item => item.filePath)).toEqual([fresh]);
+    index.clearOpenDocument(fresh);
+    expect(await index.scanMyFiles()).toEqual([saved]);
+  });
+
   it("indexes top-level declarations and importer bindings across project files", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-project-index-"));
     const fileA = join(root, "a.vx");

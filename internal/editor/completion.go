@@ -355,7 +355,7 @@ func (w Workspace) extensionAutoImportCompletions(d *Document, accept func(analy
 	}
 	var items []CompletionItem
 	for importPath, module := range w.importSources(path) {
-		for _, extension := range analysis.ExtensionDeclarations(module.Program) {
+		for _, extension := range module.extensions {
 			name := extension.Name
 			if imported[name] || !strings.HasPrefix(strings.ToLower(name), prefix) || !accept(extension) {
 				continue

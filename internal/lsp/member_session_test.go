@@ -89,4 +89,20 @@ func TestMemberPrefixSession(t *testing.T) {
 	}
 	send("workspace/didChangeWatchedFiles", map[string]any{})
 	complete("", "id")
+
+	// External changes affect both the member session and the import index,
+	// even when neither the consumer nor its imported interface changed.
+	extra := filepath.Join(root, "extra.vx")
+	for _, name := range []string{"zzHours", "zzMinutes"} {
+		if err := os.WriteFile(extra, []byte("export val Field."+name+" => this.id"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		send("workspace/didChangeWatchedFiles", map[string]any{})
+		complete("", name, "id")
+	}
+	if err := os.Remove(extra); err != nil {
+		t.Fatal(err)
+	}
+	send("workspace/didChangeWatchedFiles", map[string]any{})
+	complete("", "id")
 }

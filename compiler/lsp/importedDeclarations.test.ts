@@ -89,6 +89,23 @@ describe("collectAllImportedDeclarations — ambient module type resolution", ()
     expect(dependencies.has(join(root, "unused.vx"))).toBe(false);
   });
 
+  it("tracks missing import candidates so new editor buffers invalidate their consumers", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-missing-"));
+    await writeFile(join(root, "saved.vx"), "export interface Saved {}");
+    const ast = parseSource([
+      'import { Fresh } from "./fresh"',
+      'import { Saved } from "./saved"'
+    ].join("\n")).ast!;
+    const dependencies = new Set<string>();
+    await collectAllImportedDeclarations(ast, {
+      uri: pathToFileURL(join(root, "main.vx")).href,
+      progress: { dependencies }
+    });
+    expect(dependencies.has(join(root, "fresh.vx"))).toBe(true);
+    expect(dependencies.has(join(root, "saved.vx"))).toBe(true);
+    expect(dependencies.has(join(root, "saved.ts"))).toBe(false);
+  });
+
   it("reuses resolved analyses for shared local dependencies", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-analysis-cache-"));
     const sharedFile = join(root, "shared.vx");

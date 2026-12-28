@@ -110,7 +110,7 @@ func importerPath(importer, specifier string) string {
 	return filepath.Clean(path)
 }
 
-func (sources *declarationSources) editorSourceFile(path string) string {
+func editorSourceCandidates(path string) []string {
 	sourceSuffixes := []string{".vx", ".ts", ".tsx", ".json", ".txt", ".css"}
 	candidates := []string{path}
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -122,11 +122,20 @@ func (sources *declarationSources) editorSourceFile(path string) string {
 		}
 		candidates = append(candidates, path)
 	}
+	return candidates
+}
+
+func (sources *declarationSources) editorSourceFile(path string) string {
+	candidates := editorSourceCandidates(path)
 	for _, candidate := range candidates {
 		if regularFile(candidate) {
 			return candidate
 		}
 	}
+	return sources.openSourceFile(candidates)
+}
+
+func (sources *declarationSources) openSourceFile(candidates []string) string {
 	if sources.openProgram != nil {
 		for _, candidate := range candidates {
 			if program, open := sources.openProgram(candidate); open && program != nil {

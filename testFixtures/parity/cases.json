@@ -719,6 +719,9 @@
   {"name": "lsp-imported-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-imported-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/imported-extension/duration.ts", "destination": "imported-extension/duration.ts"}
   ]},
+  {"name": "lsp-open-imports", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-open-imports.input", "setup": [
+    {"source": "open-imports/saved.vx", "destination": "units.vx"}
+  ]},
   {"name": "lsp-auto-import-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-auto-import-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/auto-import-extension/duration.vx", "destination": "auto-import-extension/duration.vx"}
   ]},

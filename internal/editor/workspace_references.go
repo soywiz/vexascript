@@ -15,6 +15,8 @@ import (
 // Workspace reads VexaScript source from the requested roots and prefers editor
 // snapshots when the client has newer text for an open document.
 type Workspace struct {
+	Imports      *ImportIndex
+	OpenURIs     []string
 	Roots        []string
 	OpenDocument func(uri string) *Document
 }

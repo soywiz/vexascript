@@ -93,10 +93,8 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
-	if binding := scope.lookup(property.Name); binding != nil {
-		if _, imported := binding.Declaration.(*syntax.Import); imported {
-			return false
-		}
+	if r.imports == nil && unresolvedExtensionImport(scope.lookup(property.Name)) {
+		return false
 	}
 	metadata, isMember := expression.Object.(*syntax.Member)
 	if missingPrimitiveMember(receiver, property.Name) || isMember && metadata.ImportMetadata() {
@@ -123,6 +121,24 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		base, _ := typeReference(narrowed)
 		if r.Interface(base) != nil {
 			r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+			return true
+		}
+	}
+	return false
+}
+
+// Standalone analysis has no module graph. Only an unresolved named
+// value import could still provide an extension in that case.
+func unresolvedExtensionImport(binding *Binding) bool {
+	if binding == nil {
+		return false
+	}
+	decl, ok := binding.Declaration.(*syntax.Import)
+	if !ok || decl.TypeOnly {
+		return false
+	}
+	for _, spec := range decl.Specifiers {
+		if !spec.TypeOnly && spec.BoundName() == binding.Name {
 			return true
 		}
 	}

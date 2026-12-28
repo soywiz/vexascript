@@ -1,0 +1,1 @@
+export val number.zzSaved => this * 100

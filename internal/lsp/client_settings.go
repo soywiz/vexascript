@@ -72,6 +72,7 @@ func (s *server) handleClientResponse(message []byte) error {
 
 func (s *server) refreshDocuments() error {
 	s.memberSession.Clear()
+	s.imports.Clear()
 	clear(s.artifacts)
 	for _, uri := range s.documentURIs {
 		doc := s.docs[uri]

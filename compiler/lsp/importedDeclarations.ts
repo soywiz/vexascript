@@ -3194,7 +3194,7 @@ export interface ImportedDeclarationsWorkCounters extends NodeModuleTypingsWorkC
 async function resolveImportTargetInContext(
   importerFilePath: string,
   importPath: string,
-  context: ProjectContext
+  context: CollectImportedDeclarationsContext
 ): Promise<string | null> {
   const textTarget = await resolveTextModuleImportPath(
     importerFilePath,
@@ -3207,6 +3207,7 @@ async function resolveImportTargetInContext(
   }
   return resolveImportTargetFilePath(importerFilePath, importPath, {
     vfs: context.vfs,
+    dependencies: context.progress?.dependencies,
     importMappings: context.importMappings,
     ...(context.getSessionForFilePath
       ? { getSessionForFilePath: context.getSessionForFilePath }
@@ -4090,9 +4091,6 @@ async function collectAllImportedDeclarationsUncached(
       continue;
     }
 
-    // Nested imports share this set. Record reads before awaiting an open
-    // document so that an edit can invalidate even an unfinished resolution.
-    context.progress?.dependencies?.add(targetFilePath);
     const targetSession = await getProjectSessionForFilePath(targetFilePath, context);
     if (targetSession?.ast && wantedNames.size > 0) {
       importStatement = followNamedReexports(statement, targetSession.ast, targetFilePath);

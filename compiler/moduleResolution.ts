@@ -78,6 +78,7 @@ export interface ModuleResolutionOptions {
   importMappings?: Readonly<Record<string, string>> | undefined;
   getSessionForFilePath?: GetSessionForFilePath | undefined;
   fileExistsCache?: Map<string, Promise<boolean>>;
+  dependencies?: Set<string> | undefined;
   pnpmVirtualStore?: boolean | undefined;
 }
 
@@ -92,6 +93,9 @@ async function hasImportTarget(
   vfs: Vfs,
   options: ModuleResolutionOptions
 ): Promise<boolean> {
+  // A missing file can appear in the editor while resolution is in flight.
+  // Track every consulted path, including earlier extensionless candidates.
+  options.dependencies?.add(candidate);
   let exists = options.fileExistsCache?.get(candidate);
   if (!exists) {
     exists = vfs.fileExists(candidate);

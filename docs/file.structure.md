@@ -46,7 +46,7 @@ This section is the fast onboarding map for agents and contributors.
   - Pure stateless type-manipulation helpers (combineTypes, unwrapPromiseType, hasNullishUnionMember, removeNullishFromType, spreadArgumentElementType, elementTypeFromIterable, isAsyncIteratorType, resolveLiteralTypeName) extracted from TypeChecker: `compiler/analysis/typeOperations.ts`, tests: `compiler/analysis/typeOperations.test.ts`
   - Shared structural type-text parsing/splitting and substitution helpers (includes tupleElementTypeText, parseFunctionTypeAnnotation, parseObjectTypeAnnotation, splitArraySuffixTypeName, splitIndexedAccessTypeName extracted from TypeChecker): `compiler/analysis/typeNames.ts`, tests: `compiler/analysis/typeNames.test.ts`
   - Declaration-index tests: `compiler/analysis/declarationIndex.test.ts`
-  - Project semantic index/cache with precise top-level declaration kinds for classes, interfaces, type aliases, functions, variables, and extension members: `compiler/analysis/projectIndex.ts`
+  - `compiler/analysis/projectIndex.ts` indexes top-level declarations and extension members. Project scans combine the disk listing with open VexaScript buffers, including files awaiting their first save.
   - Project index tests: `compiler/analysis/projectIndex.test.ts`
   - Analysis model/types: `compiler/analysis/model.ts`, `compiler/analysis/types.ts`
   - Analysis issue codes/contracts: `compiler/analysis/issueCodes.ts`
@@ -148,7 +148,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go LSP fixes for legacy member keywords live in `internal/editor/member_keyword_actions.go` and use the project's canonical declaration settings.
 - Override checks live in `internal/analysis/overrides.go`. The LSP adds missing modifiers in `internal/editor/override_actions.go` and fixes inherited signatures in `internal/editor/interface_actions.go`.
 - Go checks class interface contracts in `internal/analysis/interface_contracts.go`. The LSP shares class member insertion between `internal/editor/interface_actions.go` and `internal/editor/abstract_actions.go`.
-- Import quick fixes use `compiler/lsp/importFixes.ts` and `internal/editor/import_actions.go`. They rank workspace declarations and generate the import edit.
+- Import quick fixes use `compiler/lsp/importFixes.ts` and `internal/editor/import_actions.go`. They rank workspace declarations and generate the import edit. Each Go language server owns an `editor.ImportIndex` for disk symbols and extensions. Open documents take priority. Clients with file watching can reuse directory listings until a workspace refresh.
 - The LSP servers share `compiler/lsp/jsx-block-completions.json` for JSX block snippets. Go handles the snippets and closing-tag suggestions in `internal/editor/jsx_completion.go`.
 - Go resolves declared JSX tags and attributes in `internal/analysis/jsx_members.go`. `internal/editor/jsx_opening.go` recovers unfinished tags for completions, and `internal/editor/jsx_attributes.go` builds attribute edits.
 - Go resolves documentation links in `internal/editor/documentation_navigation.go` and JSX prop navigation in `internal/editor/jsx_navigation.go`. Shared local navigation sources live in `testFixtures/parity/navigation/`.
@@ -193,7 +193,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks inherited abstract members and abstract class construction in `internal/analysis/abstract_classes.go`. Built-in ordering comparisons are checked in `internal/analysis/ordering.go`.
 - Go generates missing abstract member implementations in `internal/editor/abstract_actions.go` using the inherited signature and the project's canonical function keyword.
 - Go substitutes explicit and inferred generic call arguments in `internal/analysis/generic_calls.go`, using the source declaration context for imported callables.
-- Go source type imports are collected in `internal/modulegraph/source_types.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
+- Go source type imports are collected in `internal/modulegraph/source_types.go`. Unresolved local paths use the open document candidates from `internal/modulegraph/navigation.go`. Alias expansion and structural assignment checks live in `internal/analysis/type_aliases.go` and `internal/analysis/type_shapes.go`. `internal/analysis/type_queries.go` evaluates named-value queries, indexed access and conditional aliases.
 - Go registers namespace declarations, exported types and runtime members in `internal/analysis/namespaces.go`. Namespace JavaScript emission lives in `internal/jsemit/namespace.go`.
 - Go evaluates finite `keyof` queries and mapped types in `internal/analysis/mapped_types.go`. Inferred and mapped object fields retain the scope needed to resolve their declarations.
 - Go checks open string-indexed and finite literal-key record assignments in `internal/analysis/record_assignments.go`.

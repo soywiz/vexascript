@@ -29,6 +29,7 @@ type server struct {
 	timings           bool
 	timingCacheEvents bool
 	memberSession     *editor.MemberSession
+	imports           editor.ImportIndex
 	artifacts         map[string]*documentArtifacts
 }
 
@@ -46,7 +47,7 @@ type textDocument struct {
 }
 
 func (s *server) workspace() editor.Workspace {
-	return editor.Workspace{Roots: s.roots, OpenDocument: func(uri string) *editor.Document {
+	return editor.Workspace{Roots: s.roots, Imports: &s.imports, OpenURIs: s.documentURIs, OpenDocument: func(uri string) *editor.Document {
 		return s.currentDocument(uri).Document
 	}}
 }
@@ -253,6 +254,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 
 	if params.InitializationOptions.WorkspaceFileWatcher {
 		s.memberSession = new(editor.MemberSession)
+		s.imports.Watched = true
 	}
 	s.timings = params.InitializationOptions.EnableLspTimings
 	s.timingCacheEvents = s.timings && params.InitializationOptions.EnableLspTimingCacheEvents

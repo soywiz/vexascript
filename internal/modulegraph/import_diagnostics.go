@@ -43,7 +43,7 @@ func DiagnoseImports(path string, program *syntax.Program, openProgram func(stri
 				continue
 			}
 		}
-		entry, _ := declarationImportEntry(path, specifier, paths)
+		entry, _ := sources.declarationImportEntry(path, specifier, paths)
 		if entry == "" {
 			if runtime, _ := resolve(path, specifier, paths, false); runtime == "" {
 				if ambient := ambientModule(program, specifier); ambient != nil {

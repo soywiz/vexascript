@@ -333,6 +333,10 @@ func (sources *declarationSources) declarationImportEntry(path, specifier string
 		return cached.path, cached.packageImport
 	}
 	entry, packageImport := declarationImportEntry(path, specifier, paths)
+	// Navigation and semantic checks must agree on open files before first save.
+	if entry == "" && sources.openProgram != nil && (strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") || filepath.IsAbs(specifier)) {
+		entry = sources.openSourceFile(editorSourceCandidates(importerPath(path, specifier)))
+	}
 	sources.importEntries[key] = declarationImport{path: entry, packageImport: packageImport}
 	return entry, packageImport
 }
