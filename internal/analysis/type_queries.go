@@ -284,7 +284,7 @@ func (r *Result) MemberHoverType(member *syntax.Member) string {
 	label := r.Types[member]
 	arrow := topLevelTypeIndex(label, " => ")
 	if arrow < 0 || !strings.HasPrefix(label, "(") || !strings.HasSuffix(label[:arrow], ")") {
-		if strings.Contains(label, "{") {
+		if label == "object" || strings.Contains(label, "{") {
 			if resolved := r.typeMembers[member]; resolved.scope != nil {
 				label = renderHoverType(resolved, 0, 0)
 			}

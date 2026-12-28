@@ -279,7 +279,7 @@ func (p *Program) ImportTypeMemberAt(span lexer.Range, offset int) (string, []st
 	return "", nil, lexer.Range{}
 }
 
-func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
+func (p *Program) typeTokenBounds(span lexer.Range) (*lexer.TokenBuffer, int, int) {
 	allTokens := p.sourceTokens()
 	start := sort.Search(allTokens.Len(), func(index int) bool {
 		return allTokens.StartAt(index).Offset >= span.Start.Offset
@@ -287,6 +287,11 @@ func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
 	end := start + sort.Search(allTokens.Len()-start, func(index int) bool {
 		return allTokens.StartAt(start+index).Offset >= span.End.Offset
 	})
+	return allTokens, start, end
+}
+
+func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
+	allTokens, start, end := p.typeTokenBounds(span)
 	return allTokens.Slice(start, end)
 }
 
@@ -340,45 +345,60 @@ func (p *Program) TypeReferenceAt(span lexer.Range, line, column int) (lexer.Tok
 
 // ObjectTypePropertyRange locates an unambiguous property in a type annotation.
 func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
-	return p.objectTypePropertyRange(span, name, false)
+	return p.objectTypePropertyRange(span, []string{name}, false)
 }
 
-// DirectObjectTypePropertyRange skips fields inside nested object types.
-func (p *Program) DirectObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
-	return p.objectTypePropertyRange(span, name, true)
+// ObjectTypePropertyPath follows each direct key inside the selected object.
+// Read packed tokens in place, even for a very wide type annotation.
+func (p *Program) ObjectTypePropertyPath(span lexer.Range, path []string) (lexer.Range, bool) {
+	return p.objectTypePropertyRange(span, path, true)
 }
 
-func (p *Program) objectTypePropertyRange(span lexer.Range, name string, direct bool) (lexer.Range, bool) {
-	tokens := p.typeTokens(span)
-	if direct && (len(tokens) == 0 || tokens[0].Value.String() != "{") {
+func (p *Program) objectTypePropertyRange(span lexer.Range, path []string, direct bool) (lexer.Range, bool) {
+	tokens, start, end := p.typeTokenBounds(span)
+	if len(path) == 0 || start == end || direct && tokens.TextAt(start).String() != "{" {
 		return lexer.Range{}, false
 	}
 	var location lexer.Range
 	found := false
-	depth := 0
-	for i, token := range tokens {
-		if direct && token.Kind == lexer.Symbol {
-			switch token.Value.String() {
+	depth, level := 0, 1
+	for i := start; i < end; i++ {
+		kind := tokens.KindAt(i)
+		if direct && kind == lexer.Symbol {
+			switch tokens.TextAt(i).String() {
 			case "{", "(", "[":
 				depth++
 			case "}", ")", "]":
 				depth--
+				if depth < level {
+					return location, found
+				}
 			}
 			continue
 		}
-		if direct && depth != 1 || token.Kind != lexer.Identifier || token.Value.String() != name {
+		if direct && depth != level || kind != lexer.Identifier || tokens.TextAt(i).String() != path[0] {
 			continue
 		}
 		next := i + 1
-		if next < len(tokens) && tokens[next].Value.String() == "?" {
+		if next < end && tokens.TextAt(next).String() == "?" {
 			next++
 		}
-		if next < len(tokens) && tokens[next].Value.String() == ":" {
-			if found {
+		if next >= end || tokens.TextAt(next).String() != ":" {
+			continue
+		}
+		if len(path) > 1 {
+			if next+1 >= end || tokens.TextAt(next+1).String() != "{" {
 				return lexer.Range{}, false
 			}
-			location, found = token.Range, true
+			path = path[1:]
+			level++
+			i = next
+			continue
 		}
+		if found {
+			return lexer.Range{}, false
+		}
+		location, found = tokens.At(i).Range, true
 	}
 	return location, found
 }

@@ -1,0 +1,59 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":1,"languageId":"vexa","text":"interface Entry { nested: { kind: number; inner: { value: { kind: string } } } }\nexport function read(x: Entry) { return x.nested.inner.value.kind }\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":50}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":56}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":62}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":2},"contentChanges":[{"text":"interface Entry {\n  nested: {\n    inner: { other: { kind: string }; /* kind: boolean */ kind: number }\n    kind: boolean\n  }\n}\nexport function read(x: Entry) { return x.nested.inner.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":6,"character":43}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":6,"character":50}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":6,"character":56}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":3},"contentChanges":[{"text":"interface Entry { nested?: { inner?: { kind: string } } }\nexport function read(x: Entry) { return x.nested?.inner?.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":10}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":51}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":58}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":4},"contentChanges":[{"text":"type Entry = { nested: { inner: { kind: string } } }\nexport function read(x: Entry) { return x.nested.inner.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":50}},"id":14}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":56}},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":5},"contentChanges":[{"text":"type Entry<T> = { nested: { inner: { kind: T } } }\nexport function read(x: Entry<string>) { return x.nested.inner.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":51}},"id":16}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":58}},"id":17}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":64}},"id":18}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":64}},"id":19}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":6},"contentChanges":[{"text":"interface Entry { nested: { inner: { kind: string }[] } }\nexport function read(x: Entry) { return x.nested.inner[0].kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":20}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":21}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":50}},"id":22}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":50}},"id":23}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":59}},"id":24}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":7},"contentChanges":[{"text":"interface Detail { inner: { kind: string } }\ninterface Entry { nested: Detail }\nexport function read(x: Entry) { return x.nested.inner.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":43}},"id":25}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":43}},"id":26}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":50}},"id":27}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":56}},"id":28}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":8},"contentChanges":[{"text":"export function read(x: { nested: { kind: string } }) { return x.nested.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":66}},"id":29}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":73}},"id":30}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":9},"contentChanges":[{"text":"type Entry = { nested: { inner: { kind: string } } }\nexport function read() { const x: Entry = { nested: {inner: {kind: \"hey\"}} }; return x.nested.inner.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":88}},"id":31}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":95}},"id":32}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":101}},"id":33}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":10},"contentChanges":[{"text":"interface Entry { nested?: string }\nexport function read(x: Entry) { return x.nested }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":34}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":35}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":11},"contentChanges":[{"text":"interface Entry<T> { nested?: { kind: T } }\nexport function read(x: Entry<string>) { return x.nested?.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":51}},"id":36}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":51}},"id":37}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":59}},"id":38}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":12},"contentChanges":[{"text":"interface Entry { nested: string | undefined }\nexport function read(x: Entry) { return x.nested }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":39}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":43}},"id":40}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":13},"contentChanges":[{"text":"interface Entry { nested?: { kind: string } }\nexport function read(x: Entry | undefined) { return x?.nested?.kind }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":56}},"id":41}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":56}},"id":42}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":64}},"id":43}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":44}
+{"jsonrpc":"2.0","method":"exit","params":{}}

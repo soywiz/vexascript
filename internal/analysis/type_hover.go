@@ -31,6 +31,9 @@ func renderHoverType(member typeMember, indent, depth int) string {
 			return strings.Join(parts, " "+string(operator)+" ")
 		}
 	}
+	if element, readonly, ok := arrayType(member.name); ok && strings.Contains(element, "{") {
+		return arrayTypeName(renderHoverType(typeMember{name: element, scope: member.scope}, indent, depth+1), readonly)
+	}
 	shape := member.shape
 	if shape == nil {
 		shape, _ = objectShape(member.name, member.scope)

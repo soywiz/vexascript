@@ -1,0 +1,44 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":3,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":42},"end":{"line":0,"character":47}}}}
+{"id":4,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":51},"end":{"line":0,"character":56}}}}
+{"id":5,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":60},"end":{"line":0,"character":64}}}}
+{"id":6,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":1,"character":2},"end":{"line":1,"character":8}}}}
+{"id":7,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":2,"character":4},"end":{"line":2,"character":9}}}}
+{"id":8,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":2,"character":58},"end":{"line":2,"character":62}}}}
+{"id":9,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":10,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: {\n  inner?: {\n    kind: string;\n  };\n} | undefined\n```"},"range":{"start":{"line":1,"character":42},"end":{"line":1,"character":48}}}}
+{"id":11,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":29},"end":{"line":0,"character":34}}}}
+{"id":12,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":39},"end":{"line":0,"character":43}}}}
+{"id":13,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":15},"end":{"line":0,"character":21}}}}
+{"id":14,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":25},"end":{"line":0,"character":30}}}}
+{"id":15,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":34},"end":{"line":0,"character":38}}}}
+{"id":16,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":17,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":28},"end":{"line":0,"character":33}}}}
+{"id":18,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":37},"end":{"line":0,"character":41}}}}
+{"id":19,"result":{"contents":{"kind":"markdown","value":"```typescript\nkind: string\n```"},"range":{"start":{"line":1,"character":63},"end":{"line":1,"character":67}}}}
+{"id":20,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":21,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: {\n  inner: {\n    kind: string;\n  }[];\n}\n```"},"range":{"start":{"line":1,"character":42},"end":{"line":1,"character":48}}}}
+{"id":22,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":28},"end":{"line":0,"character":33}}}}
+{"id":23,"result":{"contents":{"kind":"markdown","value":"```typescript\ninner: {\n  kind: string;\n}[]\n```"},"range":{"start":{"line":1,"character":49},"end":{"line":1,"character":54}}}}
+{"id":24,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":37},"end":{"line":0,"character":41}}}}
+{"id":25,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":1,"character":18},"end":{"line":1,"character":24}}}}
+{"id":26,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: Detail\n```"},"range":{"start":{"line":2,"character":42},"end":{"line":2,"character":48}}}}
+{"id":27,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":19},"end":{"line":0,"character":24}}}}
+{"id":28,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":28},"end":{"line":0,"character":32}}}}
+{"id":29,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":26},"end":{"line":0,"character":32}}}}
+{"id":30,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":36},"end":{"line":0,"character":40}}}}
+{"id":31,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":15},"end":{"line":0,"character":21}}}}
+{"id":32,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":25},"end":{"line":0,"character":30}}}}
+{"id":33,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":34},"end":{"line":0,"character":38}}}}
+{"id":34,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":35,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: string | undefined\n```"},"range":{"start":{"line":1,"character":42},"end":{"line":1,"character":48}}}}
+{"id":36,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":21},"end":{"line":0,"character":27}}}}
+{"id":37,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: {\n  kind: string;\n} | undefined\n```"},"range":{"start":{"line":1,"character":50},"end":{"line":1,"character":56}}}}
+{"id":38,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":32},"end":{"line":0,"character":36}}}}
+{"id":39,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":40,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: string | undefined\n```"},"range":{"start":{"line":1,"character":42},"end":{"line":1,"character":48}}}}
+{"id":41,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":42,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: {\n  kind: string;\n}?\n```"},"range":{"start":{"line":1,"character":55},"end":{"line":1,"character":61}}}}
+{"id":43,"result":{"uri":"file://@WORK@/read.vx","range":{"start":{"line":0,"character":29},"end":{"line":0,"character":33}}}}
+{"id":44,"result":null}

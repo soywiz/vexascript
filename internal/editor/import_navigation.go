@@ -245,6 +245,71 @@ func (doc *Document) localInterfaceProperty(member *syntax.Member) *syntax.Inter
 	return nil
 }
 
+// Follow a binding's annotation in its declaration scope, including a
+// local generic alias. Destructuring and foreign documents own other ranges.
+func (doc *Document) bindingObjectType(id *syntax.Identifier) *syntax.Identifier {
+	binding := doc.Analysis.Bindings[id]
+	if binding == nil {
+		return nil
+	}
+	var annotation *syntax.Identifier
+	switch node := binding.Declaration.(type) {
+	case *syntax.Parameter:
+		if node.Name == binding.Name {
+			annotation = node.TypeAnnotation
+		}
+	case *syntax.Variable:
+		if node.Name == binding.Name {
+			annotation = node.TypeAnnotation
+		}
+	}
+	if annotation == nil || strings.HasPrefix(annotation.Name, "{") {
+		return annotation
+	}
+	name, _, _ := strings.Cut(annotation.Name, "<")
+	file, declaration := doc.Analysis.TypeDeclaration(name, annotation.Range.Start.Offset)
+	if alias, ok := declaration.(*syntax.TypeAlias); ok && file != "" && URI(file) == doc.URI {
+		return alias.TargetType
+	}
+	return nil
+}
+
+func (doc *Document) localPropertyDefinition(member *syntax.Member) *Location {
+	var path []string
+	var annotation *syntax.Identifier
+	for member != nil {
+		if member.Computed {
+			if !strings.HasSuffix(doc.Analysis.TextualType(member.Object), "[]") {
+				return nil
+			}
+		} else {
+			if field := doc.localInterfaceProperty(member); field != nil {
+				if len(path) == 0 {
+					return &Location{doc.URI, LSPRange(field.Name)}
+				}
+				annotation = field.TypeAnnotation
+				break
+			}
+			name, ok := member.Property.(*syntax.Identifier)
+			if !ok {
+				return nil
+			}
+			path = append(path, name.Name)
+		}
+		if id, ok := member.Object.(*syntax.Identifier); ok {
+			annotation = doc.bindingObjectType(id)
+		}
+		member, _ = member.Object.(*syntax.Member)
+	}
+	if annotation != nil {
+		slices.Reverse(path)
+		if span, found := doc.Program.ObjectTypePropertyPath(annotation.Location(), path); found {
+			return &Location{doc.URI, FromSourceRange(span)}
+		}
+	}
+	return nil
+}
+
 func (w Workspace) namespaceMemberDefinition(path string, doc *Document, position Position) *Location {
 	if doc.Analysis == nil {
 		return nil
@@ -256,16 +321,8 @@ func (w Workspace) namespaceMemberDefinition(path string, doc *Document, positio
 	if member == nil {
 		return nil
 	}
-	if field := doc.localInterfaceProperty(member); field != nil {
-		return &Location{doc.URI, LSPRange(field.Name)}
-	}
-	if parent, ok := member.Object.(*syntax.Member); ok {
-		field := doc.localInterfaceProperty(parent)
-		if name, ok := member.Property.(*syntax.Identifier); ok && field != nil && field.TypeAnnotation != nil {
-			if span, found := doc.Program.DirectObjectTypePropertyRange(field.TypeAnnotation.Location(), name.Name); found {
-				return &Location{doc.URI, FromSourceRange(span)}
-			}
-		}
+	if location := doc.localPropertyDefinition(member); location != nil {
+		return location
 	}
 	receiver, properties := jsonMemberReceiver(member)
 	if receiver == nil {

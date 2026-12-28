@@ -1,5 +1,5 @@
 import { ArrayType, NamedType, BuiltinType, FunctionType, isUnknownType } from "../analysis/types";
-import { ClassStatement, Identifier, InterfaceStatement, NodeKind, VarStatement } from "compiler/ast/ast";
+import { ClassStatement, Identifier, InterfaceStatement, isOptionalChain, NodeKind, VarStatement } from "compiler/ast/ast";
 import { boxedPrimitiveTypeName } from "compiler/analysis/typeNames";
 import { typeToString } from "compiler/analysis/types";
 
@@ -131,11 +131,16 @@ export async function resolveMemberHoverAcrossFiles(
   // The inferred object label expands an optional key to a required
   // key with an undefined value. Preserve the declaration's spelling
   // when the inline shape has no generic substitutions to apply.
-  if (inferredMemberTypeLabel?.startsWith("{") && inferredMemberTypeLabel.endsWith("}?")) {
-    const property = localInterfaceProperty(context, memberExpression);
-    const annotation = property?.field.typeAnnotation.name;
-    if (!property?.declaration.typeParameters?.length && annotation?.startsWith("{") && annotation.endsWith("}")) {
+  const property = inferredMemberTypeLabel?.endsWith("?") ? localInterfaceProperty(context, memberExpression) : null;
+  if (property && inferredMemberTypeLabel) {
+    const annotation = property.field.typeAnnotation.name;
+    if (!property.declaration.typeParameters?.length && annotation.startsWith("{") && annotation.endsWith("}")) {
       inferredMemberTypeLabel = annotation + "?";
+    }
+    // A direct read of an optional field includes undefined. Keep the
+    // short optional suffix for a chain that can short-circuit.
+    if (property.field.optional && !isOptionalChain(memberExpression)) {
+      inferredMemberTypeLabel = inferredMemberTypeLabel.slice(0, -1) + " | undefined";
     }
   }
   const selectedCall = context.session.analysis.getSelectedCallResolutionAt(context.line, context.character);
@@ -299,6 +304,7 @@ export async function resolveMemberHoverAcrossFiles(
     && inferredMemberTypeLabel !== "unknown"
     && (
       selectedCall !== null
+      || property?.field.optional
       || referencesUnsubstitutedTypeParameter(resolvedTypeLabel, primaryResolution.declaration)
       || referencesUnsubstitutedTypeParameter(fallbackTypeLabel, fallbackClassResolution?.classStatement ?? fallbackInterfaceResolution?.interfaceStatement ?? null)
     );

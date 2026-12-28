@@ -1,4 +1,4 @@
-import type { AnalysisSymbolMatch } from "../analysis/Analysis";
+import type { Analysis, AnalysisSymbolMatch } from "../analysis/Analysis";
 import {
   ArrayType,
   BuiltinType,
@@ -8,8 +8,8 @@ import {
   UnionType,
   type AnalysisType
 } from "../analysis/types";
-import { ClassFieldMember, ClassStatement, EnumStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement } from "compiler/ast/ast";
-import type { FunctionParameter, NodeKind, Program, Statement } from "compiler/ast/ast";
+import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
+import type { NodeKind, Program, Statement } from "compiler/ast/ast";
 import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compiler/parser/tokenizer";
 /**
  * Shared cross-file member/type resolution helpers: class/interface/type-alias
@@ -795,58 +795,127 @@ function positionAtTypeTextOffset(
   return { line, character };
 }
 
-export function localInterfaceProperty(context: ResolveContext, receiver: MemberExpression) {
-  if (!context.session.ast) return null;
-  const position = nodeRange(receiver.property)?.start;
-  if (!position) return null;
-  const owner = context.session.analysis?.getSymbolAt(position.line, position.character)?.symbol.node;
-  if (!owner) return null;
-  for (const statement of context.session.ast.body) {
-    const declaration = unwrapExportedDeclaration(statement);
-    if (!(declaration instanceof InterfaceStatement)) continue;
-    for (const field of declaration.members) {
-      if (!(field instanceof InterfacePropertyMember) || field.name !== owner) continue;
-      return { declaration, field };
-    }
-  }
-  return null;
+// Key declarations by their bound identifiers. The same spelling can occur
+// in another scope, in a different branch of an object, or in a comment.
+interface LocalTypeSources {
+  bindings: Map<Identifier, Identifier>;
+  annotations: Map<Identifier, Identifier>;
+  fields: Map<Identifier, { declaration: InterfaceStatement; field: InterfacePropertyMember }>;
 }
 
-// The AST represents an inline type as a single identifier. Use the
-// original document slice to preserve whitespace, comments and line breaks.
-export function inlineInterfaceFieldRange(context: ResolveContext, receiver: MemberExpression, name: string) {
-  if (!context.document || context.document.uri !== context.uri) return null;
-  const annotation = localInterfaceProperty(context, receiver)?.field.typeAnnotation;
-  if (!annotation) return null;
-  const start = annotation.firstToken?.range.start;
-  const end = annotation.lastToken?.range.end;
-  const range = nodeRange(annotation);
-  if (!start || !end || !range || annotation.firstToken?.value !== "{") return null;
-  const source = context.document.getText().slice(start.offset, end.offset);
-  let tokens: Token[];
-  try {
-    tokens = tokenize(source);
-  } catch {
-    // An edit can leave the annotation temporarily incomplete.
-    return null;
+const localSources = new WeakMap<Analysis, LocalTypeSources>();
+
+function localTypeSources({ session: { analysis, ast } }: ResolveContext) {
+  if (!ast || !analysis) return null;
+  const cached = localSources.get(analysis);
+  if (cached) return cached;
+  const sources: LocalTypeSources = { bindings: new Map(), annotations: new Map(), fields: new Map() };
+  for (const { identifier, symbol } of analysis.getIdentifierResolutions()) {
+    if (symbol.node instanceof Identifier) sources.bindings.set(identifier, symbol.node);
   }
+  walkAst(ast, node => {
+    if (node instanceof InterfaceStatement) {
+      for (const field of node.members) {
+        if (field instanceof InterfacePropertyMember) sources.fields.set(field.name, { declaration: node, field });
+      }
+    } else if (node instanceof TypeAliasStatement) {
+      sources.annotations.set(node.name, node.targetType);
+    } else if ((node instanceof FunctionParameter || node instanceof VarStatement) &&
+               node.name instanceof Identifier && node.typeAnnotation) {
+      sources.annotations.set(node.name, node.typeAnnotation);
+    }
+  });
+  localSources.set(analysis, sources);
+  return sources;
+}
+
+export function localInterfaceProperty(context: ResolveContext, receiver: MemberExpression) {
+  if (!(receiver.property instanceof Identifier)) return null;
+  const sources = localTypeSources(context);
+  const owner = sources?.bindings.get(receiver.property);
+  return sources && owner ? sources.fields.get(owner) : null;
+}
+
+// Inline annotations are single AST identifiers. Keep the original token
+// positions, including comments and whitespace, for the life of this AST.
+const inlineTokens = new WeakMap<Identifier, Token[]>();
+
+function inlineFieldToken(tokens: Token[], path: string[]) {
   let depth = 0;
+  let level = 1;
+  let found: Token | null = null;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!;
     if (token.type === TokenType.SYMBOL) {
-      if (["{", "(", "["].includes(token.value)) depth++;
-      if (["}", ")", "]"].includes(token.value)) depth--;
+      if (token.value === "{" || token.value === "(" || token.value === "[") depth++;
+      if (token.value === "}" || token.value === ")" || token.value === "]") {
+        depth--;
+        if (depth < level) break;
+      }
+      continue;
     }
-    if (depth !== 1 || token.type !== TokenType.IDENTIFIER || token.value !== name) continue;
+    if (depth !== level || token.type !== TokenType.IDENTIFIER || token.value !== path[path.length - level]) continue;
     const next = tokens[i + 1]?.value === "?" ? i + 2 : i + 1;
-    if (tokens[next]?.value === ":") {
-      return {
-        start: positionAtTypeTextOffset(source, range, token.range.start.offset),
-        end: positionAtTypeTextOffset(source, range, token.range.end.offset)
-      };
+    if (tokens[next]?.value !== ":") continue;
+    if (level < path.length) {
+      if (tokens[next + 1]?.value !== "{") return null;
+      level++;
+      i = next;
+    } else {
+      if (found) return null;
+      found = token;
     }
   }
-  return null;
+  return found;
+}
+
+export function inlineFieldRange(context: ResolveContext, access: MemberExpression) {
+  if (!context.document || context.document.uri !== context.uri) return null;
+  const sources = localTypeSources(context);
+  if (!sources) return null;
+  const path: string[] = [];
+  let annotation: Identifier | undefined;
+  let current = access;
+  for (;;) {
+    if (current.computed) {
+      if (!(context.session.analysis?.getExpressionType(current.object) instanceof ArrayType)) return null;
+    } else {
+      if (!(current.property instanceof Identifier)) return null;
+      path.push(current.property.name);
+    }
+    const parent = current.object;
+    if (parent instanceof Identifier) {
+      const owner = sources.bindings.get(parent);
+      annotation = owner && sources.annotations.get(owner);
+      const alias = annotation && sources.bindings.get(annotation);
+      if (alias) annotation = sources.annotations.get(alias);
+      break;
+    }
+    if (!(parent instanceof MemberExpression)) return null;
+    annotation = localInterfaceProperty(context, parent)?.field.typeAnnotation;
+    if (annotation) break;
+    current = parent;
+  }
+  if (!annotation || annotation.firstToken?.value !== "{") return null;
+  const start = annotation.firstToken.range.start;
+  const end = annotation.lastToken?.range.end;
+  if (!end) return null;
+  let tokens = inlineTokens.get(annotation);
+  if (!tokens) {
+    try {
+      tokens = tokenize(context.document.getText().slice(start.offset, end.offset));
+    } catch {
+      return null;
+    }
+    inlineTokens.set(annotation, tokens);
+  }
+  const token = inlineFieldToken(tokens, path);
+  if (!token) return null;
+  const position = (point: SourcePosition) => ({
+    line: start.line + point.line,
+    character: point.column + (point.line === 0 ? start.column : 0)
+  });
+  return { start: position(token.range.start), end: position(token.range.end) };
 }
 
 function makeSyntheticTypeIdentifier(

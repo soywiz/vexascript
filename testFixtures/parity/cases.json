@@ -2554,6 +2554,7 @@
     {"source": "guarded-initialization/try-invalid.vx", "destination": "try-invalid.vx"}
   ]},
   {"name": "lsp-guarded-nullable-write", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-guarded-nullable-write.input"},
+  {"name": "lsp-structural-paths", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-structural-paths.input"},
   {"name": "guarded-initialization-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "guarded-initialization/invalid.expected", "setup": [
     {"source": "guarded-initialization/invalid.vx", "destination": "invalid.vx"}
   ]},
