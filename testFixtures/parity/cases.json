@@ -841,6 +841,25 @@
     {"source": "dynamic-project-imports/main.vx", "destination": "main.vx"},
     {"source": "dynamic-project-imports/model.ts", "destination": "model.ts"}
   ]},
+  {"name": "forwarded-names-run", "args": ["run", "main.vx"], "expected": "forwarded-names/run.expected", "setup": [
+    {"source": "imported-nominal-aliases/model.vx", "destination": "model.vx"},
+    {"source": "forwarded-names/api.vx", "destination": "api.vx"},
+    {"source": "forwarded-names/barrel.vx", "destination": "barrel.vx"},
+    {"source": "forwarded-names/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "forwarded-names-noalias", "args": ["run", "noalias.vx"], "expected": "forwarded-names/run.expected", "setup": [
+    {"source": "imported-nominal-aliases/model.vx", "destination": "model.vx"},
+    {"source": "forwarded-names/api.vx", "destination": "api.vx"},
+    {"source": "forwarded-names/barrel.vx", "destination": "barrel.vx"},
+    {"source": "forwarded-names/noalias.vx", "destination": "noalias.vx"}
+  ]},
+  {"name": "lsp-forwarded-names", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-forwarded-names.input", "setup": [
+    {"source": "imported-nominal-aliases/model.vx", "destination": "model.vx"},
+    {"source": "forwarded-names/api.vx", "destination": "api.vx"},
+    {"source": "forwarded-names/barrel.vx", "destination": "barrel.vx"},
+    {"source": "forwarded-names/local.vx", "destination": "local.vx"},
+    {"source": "forwarded-names/main.vx", "destination": "main.vx"}
+  ]},
   {"name": "imported-nominal-aliases", "args": ["run", "main.vx"], "expected": "imported-nominal-aliases/main.expected", "setup": [
     {"source": "imported-nominal-aliases/model.vx", "destination": "model.vx"},
     {"source": "imported-nominal-aliases/main.vx", "destination": "main.vx"}

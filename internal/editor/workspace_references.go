@@ -130,6 +130,9 @@ func (w Workspace) memberSymbolAt(doc *Document, binding *analysis.Binding, iden
 	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
 		return &Location{target.doc.URI, LSPRange(target.binding.Name)}
 	}
+	if binding != nil && binding.Kind == "enumMember" && binding.Name != nil {
+		return &Location{doc.URI, LSPRange(binding.Name)}
+	}
 	if binding != nil && identifier == binding.Name {
 		switch binding.Declaration.(type) {
 		case *syntax.PrimaryParameter, *syntax.Field:

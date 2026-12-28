@@ -31,6 +31,7 @@ import {
   findMemberExpressionAtPosition,
   findTypeIdentifierAtPosition,
   receiverTypeNamesForMember,
+  resolveEnumMemberSymbol,
   resolveTypeDefinitionAcrossFiles
 } from "./crossFileTypeResolution";
 import { resolveDeclaredMemberDefinitionAcrossFiles } from "./crossFileDeclaredMemberDefinition";
@@ -648,6 +649,8 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
         memberExpression.object.firstToken?.range.start.column ?? context.character
       )
       : null;
+  const enumMember = resolveEnumMemberSymbol(context, memberExpression);
+  if (enumMember) return { uri: pathToUri(enumMember.filePath), range: enumMember.range };
   const preferredAmbientReceiverFilePath = receiverSymbol
     ? resolveAmbientReceiverDeclarationFilePath(context, receiverSymbol.symbol.node, receiverSymbol.symbol.name)
     : null;

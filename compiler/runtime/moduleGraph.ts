@@ -103,17 +103,31 @@ interface ProjectExport {
   sourceName: string;
 }
 
-const localExportNames = new WeakMap<Program, Map<string, string>>();
+interface ProjectLocalExports {
+  names: Map<string, string>;
+  nominals: Map<string, Statement>;
+}
 
-function projectLocalExportName(program: Program, exportedName: string): string | undefined {
-  const cached = localExportNames.get(program);
-  if (cached) return cached.get(exportedName);
+const localExports = new WeakMap<Program, ProjectLocalExports>();
+
+function projectLocalExports(program: Program): ProjectLocalExports {
+  const cached = localExports.get(program);
+  if (cached) return cached;
+
+  const nominals = new Map<string, Statement>();
 
   const names = new Map<string, string>();
   const add = (name: string, localName: string): void => {
     if (!names.has(name)) names.set(name, localName);
   };
   for (const statement of program.body) {
+    // A named export can refer to an unwrapped declaration elsewhere in
+    // this module. Retain the original statement once for all importers.
+    const candidate = unwrapExportedDeclaration(statement);
+    if (candidate?.kind === NodeKind.ClassStatement || candidate?.kind === NodeKind.EnumStatement) {
+      const name = declarationName(statement);
+      if (name && !nominals.has(name)) nominals.set(name, statement);
+    }
     if (!(statement instanceof ExportStatement) || statement.from) continue;
     for (const specifier of statement.specifiers ?? []) {
       add(specifier.exported.name, (specifier.local ?? specifier.exported).name);
@@ -130,8 +144,9 @@ function projectLocalExportName(program: Program, exportedName: string): string 
       }
     }
   }
-  localExportNames.set(program, names);
-  return names.get(exportedName);
+  const index = { names, nominals };
+  localExports.set(program, index);
+  return index;
 }
 
 function projectExportType(
@@ -149,7 +164,7 @@ function projectExportType(
     return type || typeAlias ? { type, typeAlias, sourcePath: filePath, sourceName: localName } : undefined;
   };
   const program = parsedModules.get(filePath)?.ast;
-  const localName = program ? projectLocalExportName(program, name) : undefined;
+  const localName = program ? projectLocalExports(program).names.get(name) : undefined;
   if (localName !== undefined) return localType(localName);
 
   const exports = reexports.get(filePath);
@@ -239,13 +254,9 @@ function addImportedProjectTypes(
       if (imported.typeAlias) resolution.typeAlias = imported.typeAlias;
       // Preserve the exporting declaration before merging dependency scopes.
       // Two providers may export classes or enums with the same spelling.
-      if (specifier.local && specifier.local.name !== imported.sourceName && imported.type instanceof NamedType) {
+      if ((specifier.local ?? specifier.imported).name !== imported.sourceName && imported.type instanceof NamedType) {
         const program = programFor(imported.sourcePath);
-        const statement = program?.body.find(item => {
-          const declaration = unwrapExportedDeclaration(item);
-          return (declaration?.kind === NodeKind.ClassStatement || declaration?.kind === NodeKind.EnumStatement)
-            && declarationName(item) === imported.sourceName;
-        });
+        const statement = program && projectLocalExports(program).nominals.get(imported.sourceName);
         if (statement) {
           resolution.declarationOrigin = { statement, filePath: imported.sourcePath, exportedName: imported.sourceName };
         }

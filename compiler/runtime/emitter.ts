@@ -3737,9 +3737,9 @@ function collectEmitProgramRuntimeContext(
       for (const specifier of importStatement.specifiers) {
         const localName = (specifier.local ?? specifier.imported).name;
         importedOverloadAliases.push({ importedName: specifier.imported.name, localName });
-        if (specifier.local) {
-          const origin = options.importedSymbols?.get(localName)?.declarationOrigin?.statement;
-          const declaration = origin && unwrapExportedDeclaration(origin);
+        const origin = options.importedSymbols?.get(localName)?.declarationOrigin;
+        if (origin && localName !== origin.exportedName) {
+          const declaration = unwrapExportedDeclaration(origin.statement);
           if (declaration instanceof EnumStatement) enumInfos.set(localName, runtimeEnumInfo(declaration));
         }
         if (options.allowUnresolvedExtensionProperties && !importStatement.typeOnly && !specifier.typeOnly) {

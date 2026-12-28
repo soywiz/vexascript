@@ -16266,8 +16266,9 @@ export class TypeChecker {
         this.importedBindingNames.set(name, specifier.imported.name);
         // A named import can use a different local spelling in annotations.
         // Share the resolved declaration so arity and member lookup follow it.
-        if (specifier.local && name !== specifier.imported.name) {
-          const origin = this.importedSymbols.get(name)?.declarationOrigin?.statement;
+        const importedOrigin = this.importedSymbols.get(name)?.declarationOrigin;
+        if (importedOrigin && name !== importedOrigin.exportedName) {
+          const origin = importedOrigin.statement;
           const nominal = origin instanceof ExportStatement ? origin.declaration : origin;
           if (nominal instanceof ClassStatement) this.classStatementsByName.set(name, nominal);
           if (nominal instanceof EnumStatement) this.enumStatementsByName.set(name, nominal);
@@ -17460,13 +17461,14 @@ export class TypeChecker {
       if (enumSymbol) {
         return enumSymbol;
       }
-      if (enumStatement.members.some((member) => member.name.name === memberName)) {
+      const member = this.enumMemberNamed(enumStatement, memberName);
+      if (member) {
         const enumType = namedType(enumStatement.name.name);
         return new AnalysisSymbol(
           memberName,
           "variable",
-          enumStatement.name,
-          nodeStartOffset(enumStatement.name) ?? -1,
+          member.name,
+          nodeStartOffset(member.name) ?? -1,
           true,
           undefined,
           undefined,

@@ -7,7 +7,7 @@ import {
   UnionType,
   type AnalysisType
 } from "../analysis/types";
-import { ClassFieldMember, ClassStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement } from "compiler/ast/ast";
+import { ClassFieldMember, ClassStatement, EnumStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement } from "compiler/ast/ast";
 import type { FunctionParameter, NodeKind, Program, Statement } from "compiler/ast/ast";
 import { SourcePosition, SourceRange, Token, TokenType } from "compiler/parser/tokenizer";
 /**
@@ -44,6 +44,7 @@ import { dirname } from "compiler/utils/path";
 
 export interface CanonicalMemberSymbol {
   extension?: boolean;
+  enumMember?: boolean;
   className: string;
   memberName: string;
   filePath: string;
@@ -1105,6 +1106,38 @@ export function findClassMemberDeclarationAtPosition(
   return null;
 }
 
+// A forwarded enum can have a different name in every file. Compare the
+// bound identifier itself so an unrelated enum with the same keys stays local.
+export function resolveEnumMemberSymbol(
+  context: ResolveContext,
+  access: MemberExpression | null
+): CanonicalMemberSymbol | null {
+  const origin = access?.object instanceof Identifier
+    ? context.session.importedSymbols?.get(access.object.name)?.declarationOrigin
+    : undefined;
+  if (origin && !(unwrapExportedDeclaration(origin.statement) instanceof EnumStatement)) return null;
+  const symbol = context.session.analysis?.getSymbolAt(context.line, context.character)?.symbol;
+  if (access && symbol?.kind !== "variable") return null;
+  const statements = origin ? [origin.statement] : context.session.ast?.body ?? [];
+  for (const statement of statements) {
+    const declaration = unwrapExportedDeclaration(statement);
+    if (!(declaration instanceof EnumStatement)) continue;
+    const member = declaration.members.find(item => {
+      if (item.name === symbol?.node) return true;
+      // The binder hoists enum members, so declaration positions may not
+      // have a visible symbol with a nonnegative declaration offset.
+      const range = !access && nodeRange(item.name);
+      return range && containsPosition(range, context);
+    });
+    if (!member) continue;
+    const range = nodeRange(member.name);
+    const filePath = origin?.filePath ?? uriToFilePath(context.uri);
+    if (!range || !filePath) return null;
+    return { className: declaration.name.name, memberName: member.name.name, enumMember: true, filePath, range };
+  }
+  return null;
+}
+
 export async function resolveCanonicalMemberSymbol(context: ResolveContext): Promise<CanonicalMemberSymbol | null> {
   if (!context.session.ast || !context.session.analysis) {
     return null;
@@ -1134,6 +1167,8 @@ export async function resolveCanonicalMemberSymbol(context: ResolveContext): Pro
     context.line,
     context.character
   );
+  const enumMember = resolveEnumMemberSymbol(context, memberExpression);
+  if (enumMember) return enumMember;
   if (!memberExpression || !(memberExpression.property instanceof Identifier)) {
     return null;
   }

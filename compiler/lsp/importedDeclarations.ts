@@ -9,7 +9,7 @@ import { extname } from "compiler/utils/path";
 import { pathToFileURL } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
 import { resolveTextModuleImportPath, textModuleSourceSpecifier } from "compiler/runtime/textModuleImports";
-import { importableTopLevelDeclarationNames } from "./declarationResolver";
+import { importableTopLevelDeclarationNames, projectExportResolver, projectReexports } from "./declarationResolver";
 import { unwrapExportedDeclaration } from "compiler/ast/traversal";
 import { detectAmbientExportEqualsName, findAmbientNamespaceBody, findImportBindingByLocalName, importBindings, importStatementBindings } from "./crossFileContext";
 import {
@@ -3687,7 +3687,7 @@ async function collectAllImportedDeclarationsUncached(
   const resolvingFilePaths = new Set(context.resolvingFilePaths ?? []);
   resolvingFilePaths.add(currentFilePath);
 
-  const imports = [
+  const imports: Array<{ statement: ImportStatement; importer: string; resolved?: string }> = [
     ...ast.body.filter((statement): statement is ImportStatement => statement instanceof ImportStatement),
     ...inlineTypeImports(ast)
   ].map(statement => ({ statement, importer: currentFilePath }));
@@ -3695,38 +3695,60 @@ async function collectAllImportedDeclarationsUncached(
 
   // Only enqueue requested names. The local binding belongs to the consumer,
   // while each new module path is relative to the file forwarding the name.
-  function followNamedReexports(statement: ImportStatement, program: Program, filePath: string): ImportStatement {
-    let direct = statement.specifiers;
-    for (const item of program.body) {
-      if (!(item instanceof ExportStatement) || !item.from || !item.specifiers?.length) continue;
-      const next: ImportSpecifier[] = [];
-      direct = direct.filter(binding => {
-        const name = binding.imported.name;
-        const exported = item.specifiers?.find(specifier => specifier.exported.name === name);
-        if (!exported) return true;
-        const local = binding.local ?? binding.imported;
+  const resolveExport = projectExportResolver({ ...context, dependencies: context.progress?.dependencies });
+  async function followReexports(statement: ImportStatement, program: Program, filePath: string): Promise<ImportStatement> {
+    const { named, stars } = projectReexports(program);
+    if (!named.size && !stars.length) return statement;
+    const direct: ImportSpecifier[] = [];
+    const byImport = new Map<StringLiteral, ImportSpecifier[]>();
+    const bySource = new Map<string, ImportSpecifier[]>();
+    for (const binding of statement.specifiers) {
+      const name = binding.imported.name;
+      const local = binding.local ?? binding.imported;
+      const exported = named.get(name);
+      if (exported?.from) {
+        // Preserve the module specifier so named package reexports still
+        // pass through the normal node_modules typings resolver.
         const key = JSON.stringify([filePath, name, local.name]);
         if (forwarded.has(key)) {
           markInvalidImportedBinding(importedSymbols, local.name);
-        } else {
-          forwarded.add(key);
-          next.push(new ImportSpecifier(exported.local ?? exported.exported, local, binding.typeOnly));
+          continue;
         }
-        return false;
-      });
-      if (next.length) imports.push({ statement: new ImportStatement(next, item.from), importer: filePath });
-      if (direct.length === 0) break;
+        forwarded.add(key);
+        const next = byImport.get(exported.from) ?? [];
+        next.push(new ImportSpecifier(exported.local, local, binding.typeOnly));
+        byImport.set(exported.from, next);
+      } else if (exported) {
+        direct.push(new ImportSpecifier(exported.local, local, binding.typeOnly));
+      } else {
+        const source = stars.length ? await resolveExport(program, filePath, name) : null;
+        if (!source || source.filePath === filePath) {
+          direct.push(binding);
+          continue;
+        }
+        const specifiers = bySource.get(source.filePath) ?? [];
+        specifiers.push(new ImportSpecifier(new Identifier(source.name), local, binding.typeOnly));
+        bySource.set(source.filePath, specifiers);
+      }
     }
-    return direct.length === statement.specifiers.length ? statement
-      : new ImportStatement(direct, statement.from, statement.defaultImport, statement.namespaceImport, statement.typeOnly);
+    for (const [from, specifiers] of byImport) {
+      imports.push({ statement: new ImportStatement(specifiers, from), importer: filePath });
+    }
+    for (const [resolved, specifiers] of bySource) {
+      imports.push({ statement: new ImportStatement(specifiers, statement.from), importer: filePath, resolved });
+    }
+    if (direct.length === statement.specifiers.length && direct.every((item, i) => item === statement.specifiers[i])) {
+      return statement;
+    }
+    return new ImportStatement(direct, statement.from, statement.defaultImport, statement.namespaceImport, statement.typeOnly);
   }
 
-  for (const { statement, importer } of imports) {
+  for (const { statement, importer, resolved } of imports) {
     let importStatement = statement;
     const wantedNames = new Set(
       importStatement.specifiers.map((specifier) => specifier.imported.name)
     );
-    const targetFilePath = await resolveImportTargetInContext(importer, importStatement.from.value, context);
+    const targetFilePath = resolved ?? await resolveImportTargetInContext(importer, importStatement.from.value, context);
 
     if (!targetFilePath) {
       const nodeModuleTypings = importStatement.defaultImport || importStatement.namespaceImport
@@ -4094,7 +4116,7 @@ async function collectAllImportedDeclarationsUncached(
 
     const targetSession = await getProjectSessionForFilePath(targetFilePath, context);
     if (targetSession?.ast && wantedNames.size > 0) {
-      importStatement = followNamedReexports(statement, targetSession.ast, targetFilePath);
+      importStatement = await followReexports(statement, targetSession.ast, targetFilePath);
       if (importStatement !== statement) {
         if (!importStatement.specifiers.length && !statement.defaultImport && !statement.namespaceImport) continue;
         wantedNames.clear();

@@ -1,5 +1,5 @@
-import { ClassStatement, FunctionStatement, ImportStatement, InterfaceStatement, NodeKind, VarStatement } from "compiler/ast/ast";
-import type { AnnotationStatement, EnumStatement, Program, Statement, TypeAliasStatement } from "compiler/ast/ast";
+import { ClassStatement, ExportStatement, FunctionStatement, ImportStatement, InterfaceStatement, NodeKind, VarStatement } from "compiler/ast/ast";
+import type { AnnotationStatement, EnumStatement, Identifier, Program, StringLiteral, Statement, TypeAliasStatement } from "compiler/ast/ast";
 
 import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/ast/traversal";
@@ -165,6 +165,100 @@ function findImportableTopLevelDeclarationInProgram<T extends Statement>(
   return null;
 }
 
+interface ProjectExportSource {
+  ast: Program;
+  filePath: string;
+  name: string;
+}
+
+interface ProjectReexports {
+  named: Map<string, { local: Identifier; from: StringLiteral | undefined }>;
+  stars: string[];
+}
+
+// Reuse syntax only. Resolved paths and open document sessions belong to
+// the request and must be looked up again after a workspace change.
+const reexportsByProgram = new WeakMap<Program, ProjectReexports>();
+
+export function projectReexports(ast: Program): ProjectReexports {
+  const cached = reexportsByProgram.get(ast);
+  if (cached) return cached;
+  const named: ProjectReexports["named"] = new Map();
+  const stars: string[] = [];
+  for (const statement of ast.body) {
+    if (!(statement instanceof ExportStatement) || statement.namespaceExport) continue;
+    if (statement.exportAll && statement.from) stars.push(statement.from.value);
+    for (const specifier of statement.specifiers ?? []) {
+      if (!named.has(specifier.exported.name)) {
+        named.set(specifier.exported.name, { local: specifier.local ?? specifier.exported, from: statement.from });
+      }
+    }
+  }
+  const index = { named, stars };
+  reexportsByProgram.set(ast, index);
+  return index;
+}
+
+// A direct or named export takes precedence over stars. Two stars are
+// ambiguous unless they reach the same declaration.
+export function projectExportResolver(context: ProjectContext & { dependencies?: Set<string> | undefined }) {
+  const edges = new Map<string, Promise<{ ast: Program; filePath: string } | null>>();
+  function target(path: string, from: string) {
+    const key = path + "\0" + from;
+    let pending = edges.get(key);
+    if (!pending) {
+      pending = resolveImportTargetFilePath(path, from, context).then(async filePath => {
+        if (!filePath) return null;
+        const session = await getProjectSessionForFilePath(filePath, context);
+        return session?.ast ? { filePath, ast: session.ast } : null;
+      });
+      edges.set(key, pending);
+    }
+    return pending;
+  }
+
+  const direct = new Map<Program, Set<string>>();
+  async function lookup(ast: Program, filePath: string, name: string): Promise<ProjectExportSource | null> {
+    const pending = [{ ast, filePath, name }];
+    const visited = new Set<string>();
+    let match: ProjectExportSource | null = null;
+    while (pending.length) {
+      const current = pending.pop()!;
+      const key = current.filePath + "\0" + current.name;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      const { named, stars } = projectReexports(current.ast);
+      const binding = named.get(current.name);
+      if (binding?.from) {
+        const next = await target(current.filePath, binding.from.value);
+        if (next) pending.push({ ...next, name: binding.local.name });
+        continue;
+      }
+      if (!binding) {
+        let names = direct.get(current.ast);
+        if (!names) {
+          names = new Set(current.ast.body.flatMap(item => importableTopLevelDeclarationNames(item, current.filePath)));
+          direct.set(current.ast, names);
+        }
+        if (!names.has(current.name)) {
+          if (current.name !== "default") {
+            for (const from of stars) {
+              const next = await target(current.filePath, from);
+              if (next) pending.push({ ...next, name: current.name });
+            }
+          }
+          continue;
+        }
+      }
+      const source = binding ? { ...current, name: binding.local.name } : current;
+      if (match && (source.filePath !== match.filePath || source.name !== match.name)) return null;
+      match = source;
+    }
+    return match;
+  }
+  return lookup;
+}
+
 function findImportableTopLevelDeclarationInTypings<T extends Statement>(
   declarations: Array<{ statement: Statement; typingsPath: string }>,
   name: string,
@@ -267,6 +361,14 @@ export async function resolveTopLevelDeclarationAcrossFiles<T extends Statement>
             declaration: targetDeclaration,
             filePath: targetFilePath
           };
+        }
+        const exports = projectReexports(targetSession.ast);
+        if (exports.named.has(importedName) || exports.stars.length) {
+          const source = await projectExportResolver(options)(targetSession.ast, targetFilePath, importedName);
+          if (source) {
+            const declaration = findImportableTopLevelDeclarationInProgram(source.ast, source.name, source.filePath, options.predicate);
+            if (declaration) return { declaration, filePath: source.filePath };
+          }
         }
       }
 

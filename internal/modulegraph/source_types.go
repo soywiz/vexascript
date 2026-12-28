@@ -241,10 +241,18 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 		if !vexa {
 			continue
 		}
-		if !packageImport && strings.EqualFold(filepath.Ext(entry), ".vx") && !decl.TypeOnly && !name.TypeOnly {
-			if program := sources.program(entry); program != nil {
-				if imported, known := sources.valueTypes(entry, program).local[name.Imported.Name]; known {
-					values[name.BoundName().Name] = imported
+		if !packageImport && !decl.TypeOnly && !name.TypeOnly && !found.typeOnly {
+			// A barrel can forward a value under another name. Use the same
+			// provider that supplied the type, including through export *.
+			path, sourceName := entry, name.Imported.Name
+			if id := declarationIdentifier(found.node); id != nil && found.path != "" {
+				path, sourceName = found.path, id.Name
+			}
+			if strings.EqualFold(filepath.Ext(path), ".vx") {
+				if program := sources.program(path); program != nil {
+					if imported, known := sources.valueTypes(path, program).local[sourceName]; known {
+						values[name.BoundName().Name] = imported
+					}
 				}
 			}
 		}

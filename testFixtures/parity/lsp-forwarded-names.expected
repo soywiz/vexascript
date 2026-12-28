@@ -1,0 +1,14 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":[{"label":"constructor","kind":5,"detail":"Class property: Function","sortText":"2-constructor"},{"label":"value","kind":5,"detail":"Class property: number","sortText":"1-value"}]}
+{"id":4,"result":{"uri":"file://@WORK@/model.vx","range":{"start":{"line":0,"character":21},"end":{"line":0,"character":26}}}}
+{"id":5,"result":[{"label":"On","kind":20,"detail":"Enum member: Mode","sortText":"2-On"},{"label":"Off","kind":20,"detail":"Enum member: Mode","sortText":"2-Off"}]}
+{"id":6,"result":{"uri":"file://@WORK@/model.vx","range":{"start":{"line":2,"character":19},"end":{"line":2,"character":21}}}}
+{"id":7,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":8,"result":[{"label":"On","kind":20,"detail":"Enum member: Mode","sortText":"2-On"},{"label":"Off","kind":20,"detail":"Enum member: Mode","sortText":"2-Off"}]}
+{"id":9,"result":{"uri":"file://@WORK@/local.vx","range":{"start":{"line":0,"character":12},"end":{"line":0,"character":14}}}}
+{"id":10,"result":[{"uri":"file://@WORK@/model.vx","range":{"start":{"line":2,"character":19},"end":{"line":2,"character":21}}},{"uri":"file://@WORK@/main.vx","range":{"start":{"line":2,"character":18},"end":{"line":2,"character":20}}}]}
+{"id":11,"result":{"changes":{"file://@WORK@/model.vx":[{"range":{"start":{"line":2,"character":19},"end":{"line":2,"character":21}},"newText":"Enabled"}],"file://@WORK@/main.vx":[{"range":{"start":{"line":2,"character":18},"end":{"line":2,"character":20}},"newText":"Enabled"}]}}}
+{"id":12,"result":[{"uri":"file://@WORK@/main.vx","range":{"start":{"line":2,"character":18},"end":{"line":2,"character":20}}}]}
+{"id":13,"result":{"changes":{"file://@WORK@/model.vx":[{"range":{"start":{"line":2,"character":19},"end":{"line":2,"character":21}},"newText":"Enabled"}],"file://@WORK@/main.vx":[{"range":{"start":{"line":2,"character":18},"end":{"line":2,"character":20}},"newText":"Enabled"}]}}}
+{"id":14,"result":null}

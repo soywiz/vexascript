@@ -1,0 +1,6 @@
+import { Vertex, State, Cell } from "./barrel"
+const point: Vertex = new Vertex()
+const mode: State = State.On
+const box: Cell<number> = new Cell<number>()
+const n: number = point.value
+console.log(n, mode, State[1])

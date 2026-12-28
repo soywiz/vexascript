@@ -1,0 +1,2 @@
+enum Mode { On, Off }
+export { Mode as State }

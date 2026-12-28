@@ -1,0 +1,19 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"imported-nominal-aliases/model.vx","params":{"textDocument":{"uri":"@ROOT_URI@/model.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"cursorFixture":"forwarded-names/main.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"useFixtureCursor":true,"id":3}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"useFixtureCursor":true,"id":4}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":18}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":18}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/second.vx","languageId":"vexa","version":1,"text":"import { State } from \"./local\"\nconst mode = State.On\nconsole.log(mode)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/second.vx"}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/second.vx"},"position":{"line":1,"character":19}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/second.vx"},"position":{"line":1,"character":19}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":18},"context":{"includeDeclaration":true}},"id":10}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":18},"newName":"Enabled"},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/model.vx"},"position":{"line":2,"character":19},"context":{"includeDeclaration":false}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/model.vx"},"position":{"line":2,"character":19},"newName":"Enabled"},"id":13}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":14}
+{"jsonrpc":"2.0","method":"exit","params":{}}

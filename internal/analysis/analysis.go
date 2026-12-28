@@ -453,12 +453,12 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 							r.classes[imported.Type] = *info
 							r.registerClassOperators(info.Declaration)
 						}
-						if specifier.Local != nil {
+						if name.Name != imported.Type {
 							r.classes[name.Name] = *info
 							valueType = name.Name
 						}
 					}
-				} else if specifier.Local != nil && r.Enums[name.Name] != nil && strings.HasPrefix(valueType, "enum:") {
+				} else if r.Enums[name.Name] != nil && strings.HasPrefix(valueType, "enum:") {
 					valueType = "enum:" + name.Name
 				}
 			}
@@ -1438,7 +1438,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				if extension.Getter {
 					valueType = r.resolveExtensionMember(node, extension, s)
 				}
-			} else if enumType := r.enumMemberType(of, name); enumType != "" {
+			} else if enumType := r.enumMemberType(of, name, node, s); enumType != "" {
 				valueType = enumType
 			} else if r.checkMissingMember(node, name, of, s) {
 				valueType = "unknown"

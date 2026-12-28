@@ -70,7 +70,7 @@ func (s *scope) enumMemberOwner(qualified string) string {
 	return ""
 }
 
-func (r *Result) enumMemberType(receiver string, key *syntax.Identifier) string {
+func (r *Result) enumMemberType(receiver string, key *syntax.Identifier, access *syntax.Member, scope *scope) string {
 	name, namespace := strings.CutPrefix(receiver, "enum:")
 	if declaration := r.Enums[name]; declaration != nil {
 		if namespace {
@@ -78,6 +78,13 @@ func (r *Result) enumMemberType(receiver string, key *syntax.Identifier) string 
 				if member.Name.Name == key.Name {
 					if binding := r.Bindings[member.Name]; binding != nil {
 						r.Bindings[key] = binding
+					} else {
+						for owner := scope; owner != nil; owner = owner.parent {
+							if imported := owner.imports[name]; imported.Declaration == declaration {
+								r.typeMembers[access] = typeMember{name: name, scope: owner, declaration: member.Name, declarationPath: imported.SourcePath}
+								break
+							}
+						}
 					}
 					return name
 				}

@@ -27,6 +27,7 @@ import {
   scanProjectMyFiles
 } from "./projectAnalysis";
 import { nodeRange } from "./ranges";
+import { projectExportResolver } from "./declarationResolver";
 
 async function* referenceSessions(context: ResolveContext, roots: string[], name: string) {
   const files = await scanProjectMyFiles(roots, context.vfs);
@@ -97,9 +98,47 @@ export async function resolveMemberReferencesAcrossFiles(
   }
 
   for await (const { filePath, session, ast } of referenceSessions(context, roots, memberSymbol.memberName)) {
+    if (memberSymbol.enumMember && resolve(filePath) === resolve(memberSymbol.filePath)) {
+      // Include bare names in initializers as well as qualified accesses.
+      for (const { symbol, identifier } of session.analysis?.getIdentifierResolutions() ?? []) {
+        if (symbol.name !== memberSymbol.memberName) continue;
+        const declaration = nodeRange(symbol.node);
+        const range = nodeRange(identifier);
+        if (declaration && range && rangesEqual(declaration, memberSymbol.range)) addLocation(pathToUri(filePath), range);
+      }
+      continue;
+    }
     const members = collectMemberExpressions(ast).filter(member =>
       !member.computed && member.property instanceof Identifier && member.property.name === memberSymbol.memberName);
     if (members.length === 0 || !session.analysis) continue;
+    if (memberSymbol.enumMember) {
+      // Workspace index sessions bind syntax without loading external types.
+      // Follow each receiver's import, then require the actual bound receiver
+      // at every use so a shadowing parameter is never renamed.
+      const receivers = new Map(members.flatMap(member =>
+        member.object instanceof Identifier ? [[member.object, member.property] as const] : []));
+      const bindings = new Map([...importBindings(ast.body)].map(item => [item.localNode, item]));
+      const matches = new Map<Identifier, boolean>();
+      const importer = await projectFor(filePath);
+      const lookup = projectExportResolver(importer);
+      for (const { symbol, identifier } of session.analysis.getIdentifierResolutions()) {
+        const property = receivers.get(identifier);
+        const binding = symbol.node instanceof Identifier && bindings.get(symbol.node);
+        if (!property || !binding || binding.kind !== "named") continue;
+        let matched = matches.get(binding.localNode);
+        if (matched === undefined) {
+          const path = await resolveImportTargetInContext(filePath, binding.from, importer);
+          const target = path ? await getProjectSessionForFilePath(path, importer) : null;
+          const source = path && target?.ast ? await lookup(target.ast, path, binding.importedName) : null;
+          matched = !!source && resolve(source.filePath) === resolve(memberSymbol.filePath)
+            && source.name === memberSymbol.className;
+          matches.set(binding.localNode, matched);
+        }
+        const range = matched && nodeRange(property);
+        if (range) addLocation(pathToUri(filePath), range);
+      }
+      continue;
+    }
     const expressionTypes = session.analysis.getExpressionTypes();
     // A class may have a different local name in every importer. Resolve
     // each receiver name once per session and compare declaration locations.
