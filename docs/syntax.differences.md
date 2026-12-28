@@ -92,6 +92,11 @@ const name: string = "Ada" // default VexaScript and TypeScript spelling
 val alias: string = "Ada"  // equivalent VexaScript alias
 ```
 
+As with TypeScript's `const`, an unannotated `val channel = "mono"` can be
+passed to a parameter of type `"mono" | "stereo"` without `as const`. VexaScript
+can still display `string` for the binding outside a literal context.
+An explicit `: string` annotation makes the argument too broad.
+
 Unlike TypeScript's broadly permissive local declaration rules, VexaScript
 requires every `val` to be initialized in situ and checks that an uninitialized
 local `var` is assigned on every path before it is read. A class `var` must also

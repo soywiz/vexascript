@@ -41,19 +41,21 @@ type Options struct {
 }
 
 type Binding struct {
-	unresolvedType   bool
+	// Keep primitive literals for contextual checks without narrowing the displayed type.
+	constantLiteral  syntax.Node
 	Name             *syntax.Identifier
 	Declaration      syntax.Node
 	Type             string
 	Kind             string
 	member           typeMember
 	declaredIn       *scope
-	overloaded       bool
 	methodOwner      *syntax.Class
 	setter           *syntax.Method
 	constructor      *syntax.InterfaceMethod
 	valueConstructor *syntax.InterfaceMethod
 	runtimeType      string
+	unresolvedType   bool
+	overloaded       bool
 	runtimeInstance  bool
 }
 
@@ -552,7 +554,11 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			if node.TypeAnnotation != nil {
 				r.Bindings[name].member = typeMember{name: node.TypeAnnotation.Name, scope: typeScope}
 			} else {
-				r.Bindings[name].member = r.typeMembers[node.Initializer]
+				binding := r.Bindings[name]
+				binding.member = r.typeMembers[node.Initializer]
+				if node.DeclarationKind == "const" || node.DeclarationKind == "val" {
+					binding.constantLiteral = r.primitiveLiteral(node.Initializer, inferred)
+				}
 			}
 		} else if binding, ok := node.Name.(*syntax.ObjectBinding); ok {
 			member := r.inferenceType(node.Initializer, s)
@@ -968,6 +974,47 @@ func (r *Result) expressionInContext(node syntax.Node, s *scope, preservePromise
 	return r.visitExpression(node, s, preservePromise, expected, false)
 }
 
+// Copy the original literal across immutable aliases once at declaration time.
+// Uses in a different scope must never resolve an initializer by its spelling.
+func (r *Result) primitiveLiteral(node syntax.Node, inferred string) syntax.Node {
+	switch value := node.(type) {
+	case *syntax.Identifier:
+		if source := r.Bindings[value]; source != nil {
+			return source.constantLiteral
+		}
+	case *syntax.Literal:
+		if inferred == "string" || inferred == "number" || inferred == "boolean" {
+			return value
+		}
+	case *syntax.Unary:
+		if _, ok := value.Argument.(*syntax.Literal); ok && inferred == "number" && (value.Operator == "-" || value.Operator == "+") {
+			return value
+		}
+	}
+	return nil
+}
+
+func (r *Result) literalSource(expression syntax.Node) syntax.Node {
+	if id, ok := expression.(*syntax.Identifier); ok {
+		if binding := r.Bindings[id]; binding != nil && binding.constantLiteral != nil {
+			return binding.constantLiteral
+		}
+	}
+	return expression
+}
+
+func contextualLiteralType(expected typeMember, node syntax.Node, fallback string) string {
+	target := expected.comparisonType().name
+	if target == fallback {
+		return fallback
+	}
+	literal := argumentLiteralName(node, fallback)
+	if target == literal || strings.ContainsRune(target, '|') && slices.Contains(splitTypeList(target, '|'), literal) {
+		return literal
+	}
+	return fallback
+}
+
 // A method binding stores its result for direct calls. Reading the same
 // member as a value needs its whole signature, including parameter types.
 func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise bool, expected typeMember, callee bool) string {
@@ -978,13 +1025,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 	case *syntax.Literal:
 		valueType = literalType(node)
 		if expected.scope != nil {
-			target := expected.comparisonType()
-			if dependsOnLiteral(target.name) {
-				literal := argumentLiteralName(node, valueType)
-				if slices.Contains(splitTypeList(target.name, '|'), literal) {
-					valueType = literal
-				}
-			}
+			valueType = contextualLiteralType(expected, node, valueType)
 		}
 	case syntax.Base:
 		switch node.Kind {
@@ -1018,6 +1059,9 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			}
 			if binding.Kind != "function" {
 				valueType = s.bindingType(binding)
+				if expected.scope != nil && binding.constantLiteral != nil {
+					valueType = contextualLiteralType(expected, binding.constantLiteral, valueType)
+				}
 				if narrowed := s.narrowedType(flowReference{binding: binding}); narrowed.scope != nil {
 					r.typeMembers[node] = narrowed
 				} else if valueType != binding.Type && binding.member.scope != nil {
@@ -1188,6 +1232,9 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			}
 		case "+", "-":
 			valueType = r.unaryOperator(node, valueType, s)
+			if expected.scope != nil && valueType == "number" {
+				valueType = contextualLiteralType(expected, node, valueType)
+			}
 		case "!":
 			valueType = "boolean"
 		case "~":

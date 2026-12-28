@@ -232,6 +232,13 @@ func (r *Result) CallHintParameters(call *syntax.Call) []string {
 	if local := r.ParameterNames(call.Callee); len(local) != 0 {
 		return local
 	}
+	// Structural built-ins have synthetic parameter names for displaying a
+	// signature. They have no source declaration to supply argument hints.
+	if member, ok := call.Callee.(*syntax.Member); ok {
+		if receiver := r.typeMembers[member.Object]; receiver.shape != nil && receiver.scope == standardGlobals() {
+			return nil
+		}
+	}
 	caller := r.lexicalScope(call.Location().Start.Offset)
 	if caller == nil {
 		return nil

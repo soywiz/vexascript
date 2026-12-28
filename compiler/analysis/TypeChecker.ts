@@ -1,4 +1,4 @@
-import { accessorPartner, AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
+import { accessorPartner, AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
 import type { Node } from "compiler/ast/ast";
 import { ClassInitBlock } from "compiler/ast/ast";
 import { ArrayComprehension } from "compiler/ast/ast";
@@ -228,6 +228,8 @@ function isSimpleTypeName(name: string): boolean {
 export class TypeChecker {
   private readonly issues: AnalysisIssue[] = [];
   private readonly identifierResolutions: IdentifierResolution[] = [];
+  // Calls can learn the parameter type only after the argument has been visited.
+  private readonly constantReferences = new WeakMap<Identifier, LiteralType>();
   // Promise inference needs resolver references even without the editor reference index.
   private promiseResolverReferences: WeakMap<Node, Set<Identifier>> | undefined;
   private readonly jsxAttributeResolutions: JsxAttributeResolution[] = [];
@@ -1626,7 +1628,7 @@ export class TypeChecker {
         }
         const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
         this.validateBindingPatternSource(declaration.name, inferredType);
-        this.ensureVariableBindingSymbols(scope, declaration.name, statement.declarationKind, inferredType, declaration.initializer);
+        this.ensureVariableBindingSymbols(scope, declaration, statement.declarationKind, inferredType);
         this.updateBindingSymbolTypes(scope, declaration.name, inferredType);
         if (declaration.initializer) {
           this.applyExpressionContinuationNarrowings(declaration.initializer, scope);
@@ -1672,7 +1674,7 @@ export class TypeChecker {
     }
     const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
     this.validateBindingPatternSource(statement.name, inferredType);
-    this.ensureVariableBindingSymbols(scope, statement.name, statement.declarationKind, inferredType, statement.initializer);
+    this.ensureVariableBindingSymbols(scope, statement, statement.declarationKind, inferredType);
     this.updateBindingSymbolTypes(scope, statement.name, inferredType);
     if (statement.initializer) {
       this.applyExpressionContinuationNarrowings(statement.initializer, scope);
@@ -1681,11 +1683,12 @@ export class TypeChecker {
 
   private ensureVariableBindingSymbols(
     scope: Scope,
-    binding: BindingName,
+    declaration: VarStatement | VarDeclarator,
     declarationKind: VariableDeclarationKind,
-    type: AnalysisType,
-    initializer?: Expr
+    type: AnalysisType
   ): void {
+    const binding = declaration.name;
+    const initializer = declaration.initializer;
     const readonly = declarationKind === "const" || declarationKind === "val";
     for (const identifier of bindingIdentifiers(binding)) {
       let symbol = scope.symbols.get(identifier.name);
@@ -1696,6 +1699,16 @@ export class TypeChecker {
       if (readonly && identifier === binding && initializer) {
         const key = this.computedPropertyType(initializer, UNKNOWN_TYPE);
         if (key instanceof LiteralType) symbol.constantKey = String(key.value);
+        if (declaration.typeAnnotation || !(type instanceof BuiltinType)) continue;
+        if (initializer instanceof Identifier) {
+          const value = this.constantReferences.get(initializer);
+          if (value) symbol.constantLiteral = value;
+        } else if (type.name === "string" || type.name === "boolean" || type.name === "number") {
+          const value = key instanceof LiteralType && !(initializer instanceof CommaExpression)
+            ? key
+            : this.literalArgumentType(initializer, type);
+          if (value instanceof LiteralType) symbol.constantLiteral = value;
+        }
       }
     }
   }
@@ -5802,7 +5815,7 @@ export class TypeChecker {
         break;
       }
       case NodeKind.Identifier:
-        result = this.resolveIdentifierType(expression as Identifier, scope);
+        result = this.resolveIdentifierType(expression as Identifier, scope, expectedType);
         break;
       case NodeKind.MissingExpression:
         this.issues.push({
@@ -10482,6 +10495,10 @@ export class TypeChecker {
     if (!this.expectedTypeDependsOnLiteral(expectedType)) {
       return argumentType;
     }
+    if (argumentExpression instanceof Identifier) {
+      const value = this.constantReferences.get(argumentExpression);
+      return value ? this.contextualLiteralType(value, expectedType) ?? argumentType : argumentType;
+    }
     return this.literalArgumentType(argumentExpression, argumentType);
   }
 
@@ -15112,7 +15129,8 @@ export class TypeChecker {
 
   private resolveIdentifierType(
     identifier: Identifier,
-    scope: Scope
+    scope: Scope,
+    expectedType?: AnalysisType
   ): AnalysisType {
     const usageOffset = nodeStartOffset(identifier);
     const lookupName = identifier.receiverLabel
@@ -15122,6 +15140,10 @@ export class TypeChecker {
     if (symbol) {
       this.recordIdentifierResolution(identifier, symbol);
       const type = symbol.type ?? UNKNOWN_TYPE;
+      if (symbol.constantLiteral) {
+        this.constantReferences.set(identifier, symbol.constantLiteral);
+        return this.contextualLiteralType(symbol.constantLiteral, expectedType) ?? type;
+      }
       if (symbol.declaredOffset < 0 && type instanceof NamedType && type.name.startsWith("typeof globalThis extends ")) {
         return this.ambientConditionalFallback(type.name, symbol.node) ?? type;
       }
@@ -15519,22 +15541,21 @@ export class TypeChecker {
   private contextualLiteralType(
     literal: AnalysisType,
     expectedType?: AnalysisType,
-    visited = new Set<AnalysisType>()
+    visited?: Set<AnalysisType>
   ): AnalysisType | null {
-    if (!expectedType || !(literal instanceof LiteralType)) {
+    if (!expectedType || expectedType instanceof BuiltinType || !(literal instanceof LiteralType)) {
       return null;
     }
-    if (visited.has(expectedType)) {
-      return null;
-    }
-    visited.add(expectedType);
     const expandedExpectedType = this.expandTypeAliases(this.normalizeLooseNamedType(expectedType));
     if (expandedExpectedType instanceof LiteralType && this.isTypeAssignable(literal, expandedExpectedType)) {
       return expandedExpectedType;
     }
     if (expandedExpectedType instanceof UnionType) {
+      const seen = visited ?? new Set<AnalysisType>();
+      if (seen.has(expectedType)) return null;
+      seen.add(expectedType);
       for (const member of expandedExpectedType.types) {
-        const contextualMember = this.contextualLiteralType(literal, member, visited);
+        const contextualMember = this.contextualLiteralType(literal, member, seen);
         if (contextualMember) return contextualMember;
       }
       return null;
@@ -15776,6 +15797,10 @@ export class TypeChecker {
       return expectedType.elementType;
     }
     return undefined;
+  }
+
+  isInterfaceOnly(name: string): boolean {
+    return this.interfaceStatementsByName.has(name) && !this.classStatementsByName.has(name);
   }
 
   // Use instantiated property types where a string-based declaration lookup

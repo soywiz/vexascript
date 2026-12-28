@@ -62,6 +62,10 @@ declaration. `var x: T` may omit it, but every path must assign `x` before a
 read. Use `var! x: T` only when external code guarantees initialization and the
 compiler cannot prove it.
 
+Use unannotated `const` or `val` for primitive literals used as discriminants.
+For example, `const mode = "mono"` satisfies `"mono" | "stereo"`, as does
+`val copy = mode`. A `: string` annotation or a mutable copy loses that precision.
+
 Object destructuring uses `key: local` for renaming, as in TypeScript.
 Use `::` for VexaScript field types after the local name. Even `{ age: number }`
 binds a variable named `number`. Keep `:` after an entire pattern and for

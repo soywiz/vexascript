@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/dom/main.vx","languageId":"vexa","version":1}},"cursorFixture":"console-completions/main.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/dom/main.vx"}},"id":2,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/dom/main.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/bare/no-libs.vx","languageId":"vexa","version":1}},"cursorFixture":"console-completions/no-libs.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/bare/no-libs.vx"}},"id":3,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/bare/no-libs.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/bare/local.vx","languageId":"vexa","version":1}},"cursorFixture":"console-completions/local.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/bare/local.vx"}},"id":4,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/bare/local.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/bare/prefix.vx","languageId":"vexa","version":1}},"cursorFixture":"console-completions/prefix.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/bare/prefix.vx"}},"id":5,"useFixtureCursor":true}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/bare/prefix.vx"}}}
+{"jsonrpc":"2.0","method":"shutdown","id":1000}
+{"jsonrpc":"2.0","method":"exit"}

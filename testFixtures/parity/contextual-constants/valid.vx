@@ -1,0 +1,18 @@
+type Mode = "mono" | "stereo"
+const exact = "mono"
+const copy = exact
+const sign = -1
+val flag = true
+const zero = 0, positive = +1
+const typed: "mono" = exact
+function read(): "mono" { return exact }
+function alias(): Mode { return copy }
+function direction(): -1 | 1 { return sign }
+function ready(): true { return flag }
+function order(): [0, "mono"] { return [zero, exact] }
+function plus(): 1 { return positive }
+function take(mode: Mode, other?: Mode, ...more: Mode[]): Mode { return mode }
+function scoped(exact: string): "mono" { return copy }
+function optional(): "mono" | undefined { return exact }
+const settings: { name: "mono" } = { name: copy }
+console.log(read(), alias(), direction(), ready(), order()[0], take(exact, copy, exact), settings.name, typed, plus(), scoped("other"), optional())

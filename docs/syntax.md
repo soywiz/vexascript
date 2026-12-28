@@ -60,6 +60,20 @@ const c: number = 3
 val d: int = 4i // supported alias; i forces signed int32
 ```
 
+An unannotated `const` or `val` initialized with a string, number or boolean
+literal can satisfy a matching literal type. This also applies to an immutable
+copy of the binding. Contexts include declared returns, arguments, typed
+initializers and fields of a contextually typed object or tuple. A mutable
+binding or an explicit wider annotation breaks this chain.
+
+```vexa
+const channel = "mono"
+val copy = channel
+func mode(): "mono" | "stereo" { return copy }
+const wide: string = channel
+// const narrow: "mono" = wide  // error: wide has type string
+```
+
 `val` and `const` declarations must be initialized at their declaration site
 (an initializer or a `by` delegate). A `var` may omit its initializer when it
 has an explicit type, but every control-flow path must assign it before it is

@@ -1,0 +1,126 @@
+import { createRequire as __vexaCreateRequire } from "node:module";
+const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);
+const __vexaDependencyMaps = {
+"__vexa_entry__": {}
+};
+const __vexaModules = {
+"__vexa_entry__": async function (module, exports, __requireFrom) {
+  const require = (specifier) => __requireFrom("__vexa_entry__", specifier);
+  const __vexaImport = (specifier) => __vexaImportFrom("__vexa_entry__", specifier);
+  require.resolve = (specifier) => specifier;
+  const __filename = "valid.vx";
+  const __dirname = ".";
+  const exact = "mono";
+  const copy = exact;
+  const sign = -1;
+  const flag = true;
+  const zero = 0, positive = +1;
+  const typed = exact;
+  function read() {
+  return exact;
+  }
+  function alias() {
+  return copy;
+  }
+  function direction() {
+  return sign;
+  }
+  function ready() {
+  return flag;
+  }
+  function order() {
+  return [zero, exact];
+  }
+  function plus() {
+  return positive;
+  }
+  function take(mode, other, ...more) {
+  return mode;
+  }
+  function scoped(exact) {
+  return copy;
+  }
+  function optional() {
+  return exact;
+  }
+  const settings = {name: copy};
+  console.log(read(), alias(), direction(), ready(), order()[0], take(exact, copy, exact), settings.name, typed, plus(), scoped("other"), optional());
+  exports.exact = exact;
+  exports.copy = copy;
+  exports.sign = sign;
+  exports.flag = flag;
+  exports.zero = zero;
+  exports.positive = positive;
+  exports.typed = typed;
+  exports.read = read;
+  exports.alias = alias;
+  exports.direction = direction;
+  exports.ready = ready;
+  exports.order = order;
+  exports.plus = plus;
+  exports.take = take;
+  exports.scoped = scoped;
+  exports.optional = optional;
+  exports.settings = settings;
+}
+};
+const __vexaCache = Object.create(null);
+const process = globalThis.process ?? { env: { NODE_ENV: "production" } };
+function __vexaMissingExternal(specifier) {
+  throw new Error(`Unbundled external dependency '${specifier}' is not available in browser-safe Vexa bundles.`);
+}
+function __vexaRequireFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return __vexaRequireModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+async function __vexaImportFrom(importerId, specifier) {
+  const mapped = __vexaDependencyMaps[importerId]?.[specifier] ?? null;
+  if (mapped !== null) {
+    return await __vexaAwaitModule(mapped);
+  }
+  return __vexaExternalRequire(specifier);
+}
+function __vexaRequireModule(moduleId) {
+  const cached = __vexaCache[moduleId];
+  if (cached) {
+    return cached.exports;
+  }
+  const module = { exports: {} };
+  __vexaCache[moduleId] = module;
+  const factory = __vexaModules[moduleId];
+  if (!factory) {
+    throw new Error(`Unknown bundled module '${moduleId}'`);
+  }
+  module.__vexaPromise = Promise.resolve(factory(module, module.exports, __vexaRequireFrom)).then(() => module.exports);
+  return module.exports;
+}
+async function __vexaAwaitModule(moduleId) {
+  __vexaRequireModule(moduleId);
+  const module = __vexaCache[moduleId];
+  if (module?.__vexaPromise) {
+    await module.__vexaPromise;
+  }
+  return module?.exports;
+}
+const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
+const __vexa_export_exact = __vexaEntry["exact"];
+const __vexa_export_copy = __vexaEntry["copy"];
+const __vexa_export_sign = __vexaEntry["sign"];
+const __vexa_export_flag = __vexaEntry["flag"];
+const __vexa_export_zero = __vexaEntry["zero"];
+const __vexa_export_positive = __vexaEntry["positive"];
+const __vexa_export_typed = __vexaEntry["typed"];
+const __vexa_export_read = __vexaEntry["read"];
+const __vexa_export_alias = __vexaEntry["alias"];
+const __vexa_export_direction = __vexaEntry["direction"];
+const __vexa_export_ready = __vexaEntry["ready"];
+const __vexa_export_order = __vexaEntry["order"];
+const __vexa_export_plus = __vexaEntry["plus"];
+const __vexa_export_take = __vexaEntry["take"];
+const __vexa_export_scoped = __vexaEntry["scoped"];
+const __vexa_export_optional = __vexaEntry["optional"];
+const __vexa_export_settings = __vexaEntry["settings"];
+export { __vexa_export_exact as exact, __vexa_export_copy as copy, __vexa_export_sign as sign, __vexa_export_flag as flag, __vexa_export_zero as zero, __vexa_export_positive as positive, __vexa_export_typed as typed, __vexa_export_read as read, __vexa_export_alias as alias, __vexa_export_direction as direction, __vexa_export_ready as ready, __vexa_export_order as order, __vexa_export_plus as plus, __vexa_export_take as take, __vexa_export_scoped as scoped, __vexa_export_optional as optional, __vexa_export_settings as settings };

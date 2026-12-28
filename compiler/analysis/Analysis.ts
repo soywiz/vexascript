@@ -155,6 +155,7 @@ export class Analysis {
   readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
   readonly canAccessClassMemberAt?: (line: number, character: number, owner: string, access: string) => boolean;
+  readonly isInterfaceOnly?: TypeChecker["isInterfaceOnly"];
   readonly completionMembers?: TypeChecker["completionMembers"];
   private readonly contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, string>>;
@@ -255,6 +256,7 @@ export class Analysis {
     if (options.editorMemberQueries) {
       this.canAccessClassMemberAt = (line, character, owner, access) =>
         checker.canAccessClassMember(this.findInnermostScope(this.rootScope, line, character) ?? this.rootScope, owner, access);
+      this.isInterfaceOnly = (name) => checker.isInterfaceOnly(name);
       this.completionMembers = (type) => checker.completionMembers(type);
     }
     options.profile?.({

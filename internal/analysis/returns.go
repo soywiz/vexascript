@@ -57,7 +57,7 @@ func (r *Result) returnValueType(expression syntax.Node, actual, expected string
 		// Contextual tuple elements can keep a matching literal even when
 		// another element causes the entire return to be rejected.
 		if expected != "" && dependsOnLiteral(expected) && r.expressionAssignable(expression, actual, expected) {
-			return argumentLiteralName(expression, actual)
+			return argumentLiteralName(r.literalSource(expression), actual)
 		}
 		if member := r.typeMembers[expression]; member.scope != nil && member.name != "" {
 			return member.resolvedName(make(map[aliasReference]bool))

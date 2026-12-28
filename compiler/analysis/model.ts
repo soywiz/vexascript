@@ -1,7 +1,7 @@
 import { NodeKind } from "compiler/ast/ast";
 import type { ClassStatement, Identifier, JsxAttribute, JsxElement, MemberExpression, Node, ObjectLiteral, VarStatement } from "compiler/ast/ast";
 import type { AnalysisRange } from "./Analysis";
-import type { AnalysisType, FunctionType } from "./types";
+import type { AnalysisType, FunctionType, LiteralType } from "./types";
 import type { AnalysisIssueCode, AnalysisIssueData } from "./issueCodes";
 
 export type AnalysisSymbolKind = "variable" | "parameter" | "function" | "class" | "method" | "annotation";
@@ -10,6 +10,8 @@ export type AnalysisValueType = string;
 export class AnalysisSymbol {
   /** Stable property name for a const string or number, even when its displayed type widens. */
   constantKey?: string;
+  /** A primitive constant can satisfy a literal context without changing its default type. */
+  constantLiteral?: LiteralType;
 
   constructor(
     public name: string,

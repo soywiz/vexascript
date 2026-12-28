@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -84,7 +85,24 @@ var standardGlobals = sync.OnceValue(func() *scope {
 		}
 		globals.names[name] = binding
 	}
-	for _, name := range []string{"console", "globalThis", "setTimeout", "clearTimeout", "setInterval", "clearInterval"} {
+	// Read the same structural globals used for editor labels. A project
+	// library or local declaration can still shadow the built-in binding.
+	const variableKind = 6 // LSP CompletionItemKind.Variable
+	var symbols []struct {
+		Label, Type string
+		Kind        int
+	}
+	if err := json.Unmarshal(vexascript.StandardCompletionSymbols, &symbols); err != nil {
+		panic(err)
+	}
+	for _, symbol := range symbols {
+		if symbol.Kind == variableKind && strings.HasPrefix(symbol.Type, "{") {
+			member := typeMember{name: symbol.Type, scope: globals}
+			member.shape, _ = member.record(make(map[aliasReference]bool))
+			globals.names[symbol.Label] = &Binding{Type: symbol.Type, member: member}
+		}
+	}
+	for _, name := range []string{"globalThis", "setTimeout", "clearTimeout", "setInterval", "clearInterval"} {
 		globals.names[name] = &Binding{Type: "any"}
 	}
 	globals.names["int"] = &Binding{Type: "int", Kind: "function"}

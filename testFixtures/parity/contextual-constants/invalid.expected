@@ -1,0 +1,31 @@
+@WORK@/invalid.vx:7:27 - error MYL2015: Type 'string' is not assignable to return type '"mono"'
+7 function typo(): "mono" { return wrong }
+                            ~~~~~~
+@WORK@/invalid.vx:8:30 - error MYL2015: Type 'string' is not assignable to return type '"mono"'
+8 function changed(): "mono" { return mutable }
+                               ~~~~~~
+@WORK@/invalid.vx:9:31 - error MYL2015: Type 'string' is not assignable to return type '"mono"'
+9 function declared(): "mono" { return annotated }
+                                ~~~~~~
+@WORK@/invalid.vx:10:29 - error MYL2015: Type 'string' is not assignable to return type '"mono"'
+10 function copied(): "mono" { return wide }
+                               ~~~~~~
+@WORK@/invalid.vx:11:25 - error MYL2015: Type 'boolean' is not assignable to return type 'false'
+11 function off(): false { return flag }
+                           ~~~~~~
+@WORK@/invalid.vx:12:26 - error MYL2015: Type 'number' is not assignable to return type '1'
+12 function positive(): 1 { return sign }
+                            ~~~~~~
+@WORK@/invalid.vx:15:45 - error MYL2015: Type 'string' is not assignable to return type '"mono"'
+15 function parameter(exact: string): "mono" { return exact }
+                                               ~~~~~~
+@WORK@/invalid.vx:16:34 - error MYL2015: Type 'string' is not assignable to return type '"mono"'
+16 function changedType(): "mono" { return asserted }
+                                    ~~~~~~
+@WORK@/invalid.vx:17:37 - error MYL2015: Type '["mono", string]' is not assignable to return type '["mono", "mono"]'
+17 function pair(): ["mono", "mono"] { return [exact, wrong] }
+                                       ~~~~~~
+@WORK@/invalid.vx:19:6 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type '"mono"'
+19 take(wrong)
+        ~~~~~
+Compilation failed for @WORK@/invalid.vx

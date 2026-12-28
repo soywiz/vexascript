@@ -662,6 +662,11 @@
     {"source": "typed-completions/tools.d.ts", "destination": "node_modules/forms/tools.d.ts"},
     {"source": "typed-completions/base.d.ts", "destination": "node_modules/forms/base.d.ts"}
   ]},
+  {"name": "lsp-console-completions", "args": ["lsp", "--stdio"], "input": "lsp-console-completions.input", "protocol": "lsp", "setup": [
+    {"source": "console-completions/other.vx", "destination": "unrelated/other.vx"},
+    {"source": "console-completions/dom.json", "destination": "dom/tsconfig.json"},
+    {"source": "console-completions/bare.json", "destination": "bare/tsconfig.json"}
+  ]},
   {"name": "lsp-callable-interface-completions", "args": ["lsp", "--stdio"], "input": "lsp-callable-interface-completions.input", "protocol": "lsp", "setup": [{"source": "member-completions/generic-mask-schema.input", "destination": "schema.vx"}]},
   {"name": "lsp-contextual-completions-corpus", "args": ["lsp", "--stdio"], "input": "lsp-contextual-completions-corpus.input", "protocol": "lsp", "setup": []},
   {"name": "lsp-before-prefix-auto-import", "args": ["lsp", "--stdio"], "input": "lsp-before-prefix-auto-import.input", "protocol": "lsp", "setup": [
@@ -2000,6 +2005,12 @@
   ]},
   {"name": "literal-returns-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "literal-returns/invalid.expected", "setup": [
     {"source": "literal-returns/invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "contextual-constants-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "contextual-constants/bundle.expected", "files": {"checked.mjs": "contextual-constants/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "contextual-constants/run.expected"}, "setup": [
+    {"source": "contextual-constants/valid.vx", "destination": "valid.vx"}
+  ]},
+  {"name": "contextual-constants-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "contextual-constants/invalid.expected", "setup": [
+    {"source": "contextual-constants/invalid.vx", "destination": "invalid.vx"}
   ]},
   {"name": "named-array-callbacks-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "named-array-callbacks/bundle.expected", "files": {"checked.mjs": "named-array-callbacks/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "named-array-callbacks/run.expected"}, "setup": [
     {"source": "named-array-callbacks/main.vx", "destination": "main.vx"}

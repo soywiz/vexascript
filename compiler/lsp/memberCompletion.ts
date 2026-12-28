@@ -78,10 +78,14 @@ export async function buildMemberCompletionItemsForType(
   const unionMembers = branches && branches.size > 1 && receiver
     ? analysis.completionMembers?.(receiver.type)
     : undefined;
-  const classStatement = !unionMembers && narrowedClassName === className
+  // A workspace scan can find an unrelated class that masks an in-scope
+  // interface, including one supplied by ambient declarations.
+  const baseName = baseTypeName(resolvedClassName);
+  const knownInterface = accessKind === "instance" && analysis.isInterfaceOnly?.(baseName);
+  const classStatement = !unionMembers && !knownInterface && narrowedClassName === className
     ? (await resolveClassStatementAcrossFiles(
         ast,
-        baseTypeName(resolvedClassName),
+        baseName,
         resolverOptions,
         resolverCache
       ))?.classStatement
@@ -112,7 +116,7 @@ export async function buildMemberCompletionItemsForType(
         resolvedClassName,
         prefix,
         options,
-        resolverOptions,
+        knownInterface ? { ...resolverOptions, sourceRoots: [] } : resolverOptions,
         resolverCache,
         { line, dotCharacter, prefixEndCharacter }
       );

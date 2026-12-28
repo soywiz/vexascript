@@ -1,0 +1,19 @@
+const wrong = "stereo"
+let mutable = "mono"
+const annotated: string = "mono"
+const wide = annotated
+const flag = true
+const sign = -1
+function typo(): "mono" { return wrong }
+function changed(): "mono" { return mutable }
+function declared(): "mono" { return annotated }
+function copied(): "mono" { return wide }
+function off(): false { return flag }
+function positive(): 1 { return sign }
+const exact = "mono"
+const asserted = exact as string
+function parameter(exact: string): "mono" { return exact }
+function changedType(): "mono" { return asserted }
+function pair(): ["mono", "mono"] { return [exact, wrong] }
+function take(value: "mono") { console.log(value) }
+take(wrong)

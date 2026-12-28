@@ -507,6 +507,7 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			}
 		}
 	}
+	expression = r.literalSource(expression)
 	if expected, err := strconv.ParseFloat(to, 64); err == nil {
 		actual, isNumber := numberLiteralValue(expression)
 		return isNumber && actual == expected
@@ -706,6 +707,9 @@ func numberLiteralValue(expression syntax.Node) (float64, bool) {
 			return expression.Value.(float64), true
 		}
 	case *syntax.Unary:
+		if expression.Operator == "+" {
+			return numberLiteralValue(expression.Argument)
+		}
 		if expression.Operator == "-" {
 			value, number := numberLiteralValue(expression.Argument)
 			return -value, number

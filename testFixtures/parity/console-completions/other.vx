@@ -1,0 +1,1 @@
+declare class Console { log(a: number) }
