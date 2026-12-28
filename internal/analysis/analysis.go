@@ -724,6 +724,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if node.FinallyBlock != nil {
 			r.statement(node.FinallyBlock, s)
 		}
+		if r.tryWritesReachContinuation(node) {
+			r.narrowAfterInitializations(node.TryBlock.Body, s, nil)
+		}
 	}
 }
 

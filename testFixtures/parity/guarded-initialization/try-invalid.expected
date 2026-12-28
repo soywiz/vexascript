@@ -1,0 +1,10 @@
+@WORK@/try-invalid.vx:8:15 - error MYL2008: Argument 1 of type 'string[]?' is not assignable to parameter 'items' of type 'string[]'
+8   return read(items)
+                ~~~~~
+@WORK@/try-invalid.vx:19:15 - error MYL2008: Argument 1 of type 'string[]?' is not assignable to parameter 'items' of type 'string[]'
+19   return read(nested)
+                 ~~~~~~
+@WORK@/try-invalid.vx:26:15 - error MYL2008: Argument 1 of type 'string[]?' is not assignable to parameter 'items' of type 'string[]'
+26   return read(list)
+                 ~~~~
+Compilation failed for @WORK@/try-invalid.vx

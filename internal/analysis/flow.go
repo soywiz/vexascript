@@ -524,8 +524,21 @@ func (r *Result) narrowAfterGuardInitialization(statement *syntax.If, target *sc
 	if block, ok := statement.ThenBranch.(*syntax.Block); ok {
 		statements = block.Body
 	}
-	bypass := r.conditionScope(statement.Condition, target, false)
+	r.narrowAfterInitializations(statements, target, r.conditionScope(statement.Condition, target, false))
+}
+
+// The successful try path is the only one reaching the next statement
+// when the catch always transfers control elsewhere.
+func (r *Result) tryWritesReachContinuation(statement *syntax.Try) bool {
+	return statement.CatchClause == nil || r.statementStopsFlow(statement.CatchClause.Body)
+}
+
+func (r *Result) narrowAfterInitializations(statements []syntax.Node, target, bypass *scope) {
 	for _, child := range statements {
+		if block, ok := child.(*syntax.Try); ok && r.tryWritesReachContinuation(block) {
+			r.narrowAfterInitializations(block.TryBlock.Body, target, bypass)
+			continue
+		}
 		expression, ok := child.(*syntax.Expression)
 		if !ok || expression.Kind != syntax.ExpressionStatement {
 			continue
@@ -534,10 +547,14 @@ func (r *Result) narrowAfterGuardInitialization(statement *syntax.If, target *sc
 		if !ok || assignment.Operator != "=" {
 			continue
 		}
-		alternate := bypass.narrowedType(r.flowReference(assignment.Left))
-		if alternate.name != "" {
-			r.narrowAfterInitialization(assignment, target, alternate)
+		var alternate typeMember
+		if bypass != nil {
+			alternate = bypass.narrowedType(r.flowReference(assignment.Left))
+			if alternate.name == "" {
+				continue
+			}
 		}
+		r.narrowAfterInitialization(assignment, target, alternate)
 	}
 }
 
@@ -547,7 +564,7 @@ func (r *Result) narrowAfterInitialization(assignment *syntax.Binary, target *sc
 		return
 	}
 	binding := r.Bindings[identifier]
-	if binding == nil || binding.Kind != "let" && binding.Kind != "var" || !nullishUnion(binding.Type) {
+	if binding == nil || binding.Kind != "let" && binding.Kind != "var" || !nullishUnion(binding.Type) || target.lookup(identifier.Name) != binding {
 		return
 	}
 	assigned := r.Types[assignment.Right]

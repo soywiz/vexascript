@@ -1,0 +1,27 @@
+function load(fail: boolean): string[] {
+  if (fail) throw new Error("failed")
+  return ["fresh"]
+}
+function read(items: string[]): string { return items[0] }
+function cached(input: string[] | undefined, fail: boolean): string {
+  let items = input
+  if (!items) {
+    try {
+      items = load(fail)
+    } catch {
+      return "fallback"
+    }
+    read(items)
+  }
+  return read(items)
+}
+function direct(input: string[] | undefined): string {
+  let values = input
+  try {
+    values = load(false)
+  } catch {
+    throw new Error("unavailable")
+  }
+  return read(values)
+}
+console.log(cached(["saved"], false), cached(undefined, false), cached(undefined, true), direct(undefined))

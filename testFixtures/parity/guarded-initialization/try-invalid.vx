@@ -1,0 +1,27 @@
+function load(): string[] { return ["ok"] }
+function read(items: string[]): string { return items[0] }
+function caught(input: string[] | undefined): string {
+  let items = input
+  if (!items) {
+    try { items = load() } catch { console.log("failed") }
+  }
+  return read(items)
+}
+function shadow(input: string[] | undefined): string {
+  let nested = input
+  if (!nested) {
+    try {
+      let nested = input
+      nested = load()
+      read(nested)
+    } catch { return "failed" }
+  }
+  return read(nested)
+}
+function conditional(input: string[] | undefined, flag: boolean): string {
+  let list = input
+  if (!list) {
+    try { if (flag) list = load() } catch { return "failed" }
+  }
+  return read(list)
+}

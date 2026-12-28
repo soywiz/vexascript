@@ -2885,13 +2885,30 @@ export class TypeChecker {
       this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
     } else {
       const thenStatements = statement.thenBranch instanceof BlockStatement ? statement.thenBranch.body : [statement.thenBranch];
-      for (const child of thenStatements) {
-        if (!(child instanceof ExprStatement) || !(child.expression instanceof AssignmentExpression) ||
-          child.expression.operator !== "=" || !(child.expression.left instanceof Identifier)) continue;
-        const name = child.expression.left.name;
-        const alternate = falsyNarrowings.get(name) ?? falsyExpressionNarrowings.get(name);
-        if (alternate) this.narrowAfterInitialization(child.expression, scope, alternate, thenScope);
+      this.narrowAfterInitializations(thenStatements, scope, thenScope,
+        name => falsyNarrowings.get(name) ?? falsyExpressionNarrowings.get(name));
+    }
+  }
+
+  // A catch that leaves this path cannot bypass a write on the way to
+  // the next statement. Keep the write's scope to reject shadowed names.
+  private tryWritesReachContinuation(statement: TryStatement): boolean {
+    return !statement.catchClause || statementPreventsSwitchFallthrough(statement.catchClause.body, this.callDoesNotReturn);
+  }
+
+  private narrowAfterInitializations(
+    statements: Statement[], scope: Scope, assignmentScope: Scope,
+    alternateFor?: (name: string) => AnalysisType | undefined
+  ): void {
+    for (const child of statements) {
+      if (child instanceof TryStatement && this.tryWritesReachContinuation(child)) {
+        this.narrowAfterInitializations(child.tryBlock.body, scope, this.scopeFor(child.tryBlock, assignmentScope), alternateFor);
+        continue;
       }
+      if (!(child instanceof ExprStatement) || !(child.expression instanceof AssignmentExpression) ||
+        child.expression.operator !== "=" || !(child.expression.left instanceof Identifier)) continue;
+      const alternate = alternateFor?.(child.expression.left.name);
+      if (!alternateFor || alternate) this.narrowAfterInitialization(child.expression, scope, alternate, assignmentScope);
     }
   }
 
@@ -4415,6 +4432,9 @@ export class TypeChecker {
       for (const child of statement.finallyBlock.body) {
         this.visitStatement(child, finallyScope, flow);
       }
+    }
+    if (this.tryWritesReachContinuation(statement)) {
+      this.narrowAfterInitializations(statement.tryBlock.body, scope, tryScope);
     }
   }
 
