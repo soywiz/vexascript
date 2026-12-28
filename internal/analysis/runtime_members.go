@@ -157,6 +157,61 @@ func (r *Result) receiverTypeWithArguments(receiver syntax.Node) string {
 	return r.Types[receiver]
 }
 
+func arrayReceiver(name string) (string, string) {
+	if element, readOnly, array := arrayType(name); array {
+		if readOnly {
+			return "ReadonlyArray", element
+		}
+		return "Array", element
+	}
+	if strings.HasPrefix(name, "Array<") || strings.HasPrefix(name, "ReadonlyArray<") {
+		if base, args := typeReference(name); len(args) == 1 {
+			return base, args[0]
+		}
+	}
+	return "", ""
+}
+
+// A receiver can retain an alias for display after the checker has
+// resolved it to an array. Keep a direct array's declared element in its
+// original scope, and use the checked type for aliases.
+func (r *Result) runtimeArrayReceiver(node syntax.Node, annotation string) (string, string) {
+	name, element := arrayReceiver(annotation)
+	if name == "" {
+		resolved := r.Types[node]
+		if resolved == annotation {
+			return "", ""
+		}
+		name, element = arrayReceiver(resolved)
+		if name == "" {
+			return "", ""
+		}
+		// Only follow an actual alias. The checked type can also be a
+		// widened array for a const tuple whose literal elements matter.
+		if _, alias := r.typeMembers[node].declarationAlias().definition.(*syntax.TypeAlias); !alias {
+			return "", ""
+		}
+	} else if strings.HasSuffix(annotation, "[]") {
+		return name, element
+	} else if r.typeMembers[node].shadowsRuntimeInterface() {
+		return "", ""
+	}
+	if r.classes[name].Declaration != nil {
+		return "", ""
+	}
+	return name, element
+}
+
+// Ambient interfaces augment built-ins. Module-local declarations
+// shadow them, even if they have the same generic arity.
+func (member typeMember) shadowsRuntimeInterface() bool {
+	if member.scope == nil {
+		return false
+	}
+	alias := member.declarationAlias()
+	return alias.object != nil && alias.scope.ambientOrigin(alias.definition) == "" && alias.scope.filePath() != ""
+}
+
 func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 	textualType := r.receiverTypeWithArguments(receiver)
 	if name := primitiveBox(textualType); name != "" {
@@ -167,11 +222,8 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 			return binding.runtimeType, nil
 		}
 	}
-	if element, readOnly, array := arrayType(textualType); array {
-		if readOnly {
-			return "ReadonlyArray", []string{element}
-		}
-		return "Array", []string{element}
+	if name, element := r.runtimeArrayReceiver(receiver, textualType); name != "" {
+		return name, []string{element}
 	}
 	if _, tuple := tupleElements(textualType); tuple {
 		element, found := indexedMember(textualType, "number")
@@ -192,13 +244,8 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 		}
 	}
 	name, arguments := typeReference(assertedNonNullType(textualType))
-	// A module-local interface shadows its library namesake. An ambient
-	// interface augments the library, so keep its existing members as well.
-	if member := r.typeMembers[receiver]; member.scope != nil && typeIdentifier(name) {
-		alias := member.declarationAlias()
-		if alias.object != nil && alias.scope.ambientOrigin(alias.definition) == "" && alias.scope.filePath() != "" {
-			return "", nil
-		}
+	if typeIdentifier(name) && r.typeMembers[receiver].shadowsRuntimeInterface() {
+		return "", nil
 	}
 	return name, arguments
 }

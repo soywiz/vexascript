@@ -1,0 +1,4 @@
+type Groups<T> = Array<Set<T>>
+function collect(groups: Groups<string>): string[] {
+  return groups.flat^^^Map(group => group.has("a") ? [...group] : [])
+}

@@ -1,0 +1,4 @@
+type Groups<T> = ReadonlyArray<ReadonlySet<T>>
+function collect(groups: Groups<string>): string[] {
+  return groups.flatMap(group => group.h^^^as("a") ? [...group] : [])
+}

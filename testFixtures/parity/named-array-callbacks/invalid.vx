@@ -1,0 +1,5 @@
+function consume(values: ReadonlySet<number>): number { return values.size }
+function collect(groups: Array<Set<string>>): number {
+  const values = new Set([...groups.flatMap(group => [...group])])
+  return consume(values)
+}

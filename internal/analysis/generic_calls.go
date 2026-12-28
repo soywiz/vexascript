@@ -707,13 +707,9 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 	if name == nil {
 		return genericSignature{}, nil
 	}
-	element, readOnly, array := arrayType(r.receiverTypeWithArguments(member.Object))
-	if !array {
+	receiver, element := r.runtimeArrayReceiver(member.Object, r.receiverTypeWithArguments(member.Object))
+	if receiver == "" {
 		return genericSignature{}, nil
-	}
-	receiver := "Array"
-	if readOnly {
-		receiver = "ReadonlyArray"
 	}
 	for _, declaration := range runtimeInterfaceDeclarations(receiver) {
 		for _, entry := range declaration.Members {
@@ -740,7 +736,7 @@ func (r *Result) runtimeArraySignature(member *syntax.Member, name *syntax.Ident
 			value := r.expressionType(member.Object, caller)
 			if len(declaration.TypeParameters) > 0 {
 				item := typeMember{name: element, scope: caller}
-				if declared, _, known := arrayType(value.name); known && value.scope != nil {
+				if base, declared := arrayReceiver(value.name); base == receiver && value.scope != nil {
 					item = typeMember{name: declared, scope: value.scope}
 				}
 				origin.arguments = map[string]typeMember{declaration.TypeParameters[0].Name.Name: item}
@@ -766,7 +762,7 @@ func (r *Result) runtimeArrayPredicateSignature(call *syntax.Call, caller *scope
 	if !isMember || member.Computed || len(call.Args) == 0 {
 		return genericSignature{}, nil
 	}
-	if _, _, array := arrayType(r.receiverTypeWithArguments(member.Object)); !array {
+	if receiver, _ := r.runtimeArrayReceiver(member.Object, r.receiverTypeWithArguments(member.Object)); receiver == "" {
 		return genericSignature{}, nil
 	}
 	value := r.inferenceType(call.Args[0], caller)

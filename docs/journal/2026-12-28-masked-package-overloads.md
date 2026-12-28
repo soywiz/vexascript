@@ -124,8 +124,9 @@ The first Go bundle also matched byte for byte. Sample execution and the
 Monaco syntax comparison passed. The VS Code server bundle was identical
 before and after the annotation.
 
-This reduced example still exposes the underlying inference difference
-on both the fc655f03 and current Go executables.
+This reduced example exposed the inference difference on fc655f03 and
+61ea9c1e. The [named array follow-up](2026-12-28-named-array-callbacks.md)
+fixes the underlying issue and removes the explicit type argument.
 
 ```ts
 class Collector {

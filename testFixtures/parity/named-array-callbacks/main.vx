@@ -1,0 +1,20 @@
+class Collector {
+  private readonly scopes: Array<Set<string>> = [new Set(["root", "local"])]
+  private count(values: ReadonlySet<string>): number { return values.size }
+  collect(local?: ReadonlySet<string>): number {
+    const values = new Set([...this.scopes.flatMap(scope => [...scope]), ...(local ?? [])])
+    return this.count(values)
+  }
+}
+function merge(groups: ReadonlyArray<ReadonlySet<string>>): ReadonlySet<string> {
+  return new Set([...groups.flatMap(group => [...group])])
+}
+const collector = new Collector()
+console.log(collector.collect(), collector.collect(new Set(["local", "entry"])))
+console.log(merge([new Set(["a", "b"]), new Set(["b", "c"])]).size)
+const DIRECTIONS = [["x", "up"], ["y", "down"]] as const
+function visit(dir: "up" | "down"): string { return dir }
+DIRECTIONS.forEach(([key, dir]) => console.log(visit(dir)))
+const POINTS = [[10, 1], [20, -1]] as const
+function sign(dir: -1 | 1): number { return dir }
+POINTS.forEach(([x, dir]) => console.log(sign(dir)))

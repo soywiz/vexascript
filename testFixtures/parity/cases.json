@@ -1995,6 +1995,12 @@
   {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
     {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "named-array-callbacks-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "named-array-callbacks/bundle.expected", "files": {"checked.mjs": "named-array-callbacks/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "named-array-callbacks/run.expected"}, "setup": [
+    {"source": "named-array-callbacks/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "named-array-callbacks-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "named-array-callbacks/invalid.expected", "setup": [
+    {"source": "named-array-callbacks/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "iterable-contracts-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "iterable-contracts/bundle.expected", "files": {"checked.mjs": "iterable-contracts/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "iterable-contracts/run.expected"}, "setup": [
     {"source": "iterable-contracts/main.vx", "destination": "main.vx"}
   ]},

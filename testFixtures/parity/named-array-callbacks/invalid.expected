@@ -1,0 +1,4 @@
+@WORK@/invalid.vx:4:18 - error MYL2008: Argument 1 of type 'Set<string>' is not assignable to parameter 'values' of type 'ReadonlySet<number>'
+4   return consume(values)
+                   ~~~~~~
+Compilation failed for @WORK@/invalid.vx
