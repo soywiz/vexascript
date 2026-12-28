@@ -35,20 +35,30 @@ func (inference *returnInference) result(async bool) string {
 	return callableResult(result, async, false)
 }
 
-func (r *Result) returnValueType(expression syntax.Node, actual string) string {
+func (r *Result) returnValueType(expression syntax.Node, actual, expected string) string {
 	switch expression := expression.(type) {
 	case nil:
 		return "undefined"
 	case *syntax.Array:
+		elements, _ := tupleElements(expected)
 		values := make([]string, len(expression.Elements))
 		for i, element := range expression.Elements {
 			if _, spread := element.(*syntax.Spread); spread {
 				return actual
 			}
-			values[i] = r.returnValueType(element, r.Types[element])
+			var target string
+			if i < len(elements) {
+				target = elements[i]
+			}
+			values[i] = r.returnValueType(element, r.Types[element], target)
 		}
 		return "[" + strings.Join(values, ", ") + "]"
 	default:
+		// Contextual tuple elements can keep a matching literal even when
+		// another element causes the entire return to be rejected.
+		if expected != "" && dependsOnLiteral(expected) && r.expressionAssignable(expression, actual, expected) {
+			return argumentLiteralName(expression, actual)
+		}
 		if member := r.typeMembers[expression]; member.scope != nil && member.name != "" {
 			return member.resolvedName(make(map[aliasReference]bool))
 		}
@@ -80,7 +90,9 @@ func checkedReturnType(name string) bool {
 		switch member {
 		case "void", "undefined", "null", "never", "int", "number", "bigint", "long", "string", "boolean":
 		default:
-			return false
+			if _, literal := literalPrimitive(member); !literal {
+				return false
+			}
 		}
 	}
 	return true
@@ -173,7 +185,7 @@ func (contract returnContract) required() bool {
 
 func (r *Result) checkReturn(statement *syntax.Expression, actual string, contract returnContract) {
 	if inference := contract.inferred; inference != nil {
-		inference.values = append(inference.values, r.returnValueType(statement.Expression, actual))
+		inference.values = append(inference.values, r.returnValueType(statement.Expression, actual, ""))
 	}
 	r.checkReturnValue(statement, statement.Expression, actual, contract)
 }
@@ -188,6 +200,12 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 		}
 		return
 	}
+	// Const assertions preserve a narrower literal on the expression member.
+	if name := r.typeMembers[expression].name; name != "" && name != actual {
+		if _, literal := literalPrimitive(name); literal {
+			actual = name
+		}
+	}
 	if actual == "never" || actual == "unknown" || assignable(actual, contract.declared) ||
 		r.expressionAssignable(expression, actual, contract.value) {
 		return
@@ -197,7 +215,7 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 	}
 	if _, tuple := tupleElements(strings.TrimSuffix(contract.value, "?")); tuple {
 		if _, literal := expression.(*syntax.Array); literal {
-			actual = r.returnValueType(expression, actual)
+			actual = r.returnValueType(expression, actual, contract.value)
 		}
 	}
 	for _, member := range splitTypeList(awaitedUtilityType(actual), '|') {
@@ -206,7 +224,7 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 			return
 		}
 	}
-	label := contract.declared
+	label := optionalTypeLabel(contract.declared)
 	if contract.label != "" {
 		label = contract.label
 	}

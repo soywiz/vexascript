@@ -266,10 +266,11 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		return results, true
 	}
 	var extensions []CompletionItem
-	for _, member := range d.Analysis.ExtensionMembers(receiver) {
+	accept := d.Analysis.ExtensionFilter(receiver)
+	for _, member := range d.Analysis.ExtensionMembers(accept) {
 		extensions = append(extensions, extensionCompletionItem(member))
 	}
-	extensions = append(extensions, w.extensionAutoImportCompletions(d, receiver, prefix, extensions)...)
+	extensions = append(extensions, w.extensionAutoImportCompletions(d, accept, prefix, extensions)...)
 	slices.SortStableFunc(extensions, func(left, right CompletionItem) int {
 		return strings.Compare(strings.ToLower(left.Label), strings.ToLower(right.Label))
 	})
@@ -343,7 +344,7 @@ func extensionCompletionItem(member analysis.Extension) CompletionItem {
 	return item
 }
 
-func (w Workspace) extensionAutoImportCompletions(d *Document, receiver syntax.Node, prefix string, scope []CompletionItem) []CompletionItem {
+func (w Workspace) extensionAutoImportCompletions(d *Document, accept func(analysis.Extension) bool, prefix string, scope []CompletionItem) []CompletionItem {
 	path, ok := FilePath(d.URI)
 	if !ok || len(w.Roots) == 0 {
 		return nil
@@ -356,7 +357,7 @@ func (w Workspace) extensionAutoImportCompletions(d *Document, receiver syntax.N
 	for importPath, module := range w.importSources(path) {
 		for _, extension := range analysis.ExtensionDeclarations(module.Program) {
 			name := extension.Name
-			if imported[name] || !strings.HasPrefix(strings.ToLower(name), prefix) || !d.Analysis.OffersExtension(receiver, extension) {
+			if imported[name] || !strings.HasPrefix(strings.ToLower(name), prefix) || !accept(extension) {
 				continue
 			}
 			item := extensionCompletionItem(extension)

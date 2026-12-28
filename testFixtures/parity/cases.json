@@ -1995,6 +1995,12 @@
   {"name": "flat-map-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "flat-map/invalid.expected", "setup": [
     {"source": "flat-map/invalid.vx", "destination": "invalid.vx"}
   ]},
+  {"name": "literal-returns-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "literal-returns/bundle.expected", "files": {"checked.mjs": "literal-returns/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "literal-returns/run.expected"}, "setup": [
+    {"source": "literal-returns/valid.vx", "destination": "valid.vx"}
+  ]},
+  {"name": "literal-returns-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "literal-returns/invalid.expected", "setup": [
+    {"source": "literal-returns/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "named-array-callbacks-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "named-array-callbacks/bundle.expected", "files": {"checked.mjs": "named-array-callbacks/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "named-array-callbacks/run.expected"}, "setup": [
     {"source": "named-array-callbacks/main.vx", "destination": "main.vx"}
   ]},

@@ -208,7 +208,7 @@ func (r *Result) arrowBody(node *syntax.Arrow, origin *scope, context callableCo
 		} else {
 			inferred := value
 			if _, array := node.Body.(*syntax.Array); !array {
-				inferred = r.returnValueType(node.Body, value)
+				inferred = r.returnValueType(node.Body, value, "")
 			}
 			result = callableResult(inferred, local.control.async, false)
 		}

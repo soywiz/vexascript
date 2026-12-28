@@ -385,36 +385,34 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 	return member
 }
 
-func (r *Result) extensionReceiverMatches(receiver syntax.Node, extension Extension) bool {
+// ExtensionFilter resolves a receiver once per completion request. Local
+// and auto-imported extensions use the same type and eligibility rules.
+func (r *Result) ExtensionFilter(receiver syntax.Node) func(Extension) bool {
 	name := extensionReceiverBase(r.receiverTypeWithArguments(receiver))
-	if name == "" {
-		return false
-	}
 	box := primitiveBox(name)
-	if extension.Generic || box != "" && primitiveBox(extension.Receiver) == box {
-		return true
-	}
-	for checked, current := 0, name; current != "" && checked <= len(r.classes); checked++ {
-		if current == extension.Receiver {
+	return func(extension Extension) bool {
+		if name == "" || extension.Declaration == nil || extension.Instance || strings.HasPrefix(extension.Name, "operator") {
+			return false
+		}
+		if extension.Generic || box != "" && primitiveBox(extension.Receiver) == box {
 			return true
 		}
-		current = r.classes[current].Parent
+		for checked, current := 0, name; current != "" && checked <= len(r.classes); checked++ {
+			if current == extension.Receiver {
+				return true
+			}
+			current = r.classes[current].Parent
+		}
+		return false
 	}
-	return false
 }
 
-// OffersExtension reports whether a declaration is eligible for member completion.
-func (r *Result) OffersExtension(receiver syntax.Node, extension Extension) bool {
-	return extension.Declaration != nil && !extension.Instance && !strings.HasPrefix(extension.Name, "operator") &&
-		r.extensionReceiverMatches(receiver, extension)
-}
-
-// ExtensionMembers returns the declared extension members visible on a receiver.
-func (r *Result) ExtensionMembers(receiver syntax.Node) []Extension {
+// ExtensionMembers returns the visible declarations matching the receiver.
+func (r *Result) ExtensionMembers(accept func(Extension) bool) []Extension {
 	var members []Extension
 	for _, overloads := range r.extensions {
 		for _, member := range overloads {
-			if r.OffersExtension(receiver, member) {
+			if accept(member) {
 				members = append(members, member)
 			}
 		}

@@ -1,0 +1,12 @@
+type Channels<K extends string> = { [P in K]: P }
+type Modes = { [K in ("mono" | "stereo")]: K }
+interface Choice<T> { T: T }
+const exact = "mono" as const
+function read(channel: Channels<"mono" | "stereo">): "mono" { return channel.mono }
+function select(mode: Modes): "stereo" { return mode.stereo }
+function slot(value: Choice<"mono">): "mono" { return value.T }
+function literal(): "mono" { return exact }
+function sign(positive: boolean): 1 | -1 { return positive ? 1 : -1 }
+function tuple(): [1, "b"] { return [1, "b"] }
+function flag(): true { return true }
+console.log(literal(), sign(false), tuple()[1], flag())
