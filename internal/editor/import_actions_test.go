@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -117,5 +118,32 @@ func TestImportIndexRefreshesDiskAndOpenBuffers(t *testing.T) {
 	check("")
 	if len(w.Imports.entries) != 0 {
 		t.Fatal("deleted files remained indexed")
+	}
+}
+
+func TestWorkspaceSourcesPreserveDirectoryOrder(t *testing.T) {
+	root := t.TempDir()
+	write := func(name string) string {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	write("node_modules/skip.vx")
+	write(".hidden/skip.vx")
+	want := []string{write("first.vx"), write("second.vx")}
+	// Cross the batch boundary and include nested files. The last directory
+	// in lexical order wins, while files within a directory stay ascending.
+	for i := 66; i >= 0; i-- {
+		dir := fmt.Sprintf("dir%02d/", i)
+		want = append(want, write(dir+"a.vx"), write(dir+"b.vx"), write(dir+"nested/name.vx"))
+	}
+	if got := workspaceSources([]string{root}); !slices.Equal(got, want) {
+		t.Fatalf("unexpected workspace traversal: %v", got)
 	}
 }

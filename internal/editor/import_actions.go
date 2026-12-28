@@ -8,10 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/modulegraph"
@@ -272,24 +270,11 @@ func (w Workspace) importSummaries(paths []string) []*importSummary {
 			}
 		}
 	}
-	workers := min(4, runtime.GOMAXPROCS(0), len(paths))
-	load := func(start int) {
-		for i := start; i < len(paths); i += workers {
-			if summaries[i] == nil {
-				summaries[i] = w.diskImports(paths[i])
-			}
+	readWorkspaceBatch(len(paths), func(i int) {
+		if summaries[i] == nil {
+			summaries[i] = w.diskImports(paths[i])
 		}
-	}
-	var wg sync.WaitGroup
-	for i := 1; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			load(i)
-		}()
-	}
-	load(0)
-	wg.Wait()
+	})
 	if w.Imports != nil {
 		for i, summary := range summaries {
 			if summary == nil {
