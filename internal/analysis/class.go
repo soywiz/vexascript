@@ -36,6 +36,19 @@ func (r *Result) RuntimeBaseName(class *syntax.Class) string {
 	return base
 }
 
+// Aliases and their exported names share a declaration. Compare declarations
+// to avoid treating unrelated imported classes or enums as interchangeable.
+func (r *Result) sameImportedNominal(from, to string) bool {
+	if len(r.imports) == 0 {
+		return false
+	}
+	if enum := r.Enums[from]; enum != nil && enum == r.Enums[to] {
+		return true
+	}
+	left := r.classes[from].Declaration
+	return left != nil && left == r.classes[to].Declaration
+}
+
 func (r *Result) inheritsClass(from, to string) bool {
 	for visited := 0; visited < len(r.classes); visited++ {
 		from = r.classes[from].Parent

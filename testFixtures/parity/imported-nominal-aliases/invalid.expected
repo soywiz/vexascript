@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:3:7 - error MYL2002: Type 'Q' is not assignable to type 'P'
+3 const p: P = new Q()
+        ~
+@WORK@/invalid.vx:3:14 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'Q' but expected 'P'
+3 const p: P = new Q()
+               ~~~
+@WORK@/invalid.vx:4:7 - error MYL2002: Type 'N' is not assignable to type 'M'
+4 const m: M = N.A
+        ~
+@WORK@/invalid.vx:4:14 - error MYL2000: Nested type mismatch: expression 'N ... A' is 'N' but expected 'M'
+4 const m: M = N.A
+               ~
+@WORK@/invalid.vx:5:7 - error MYL2002: Type 'B<number>' is not assignable to type 'B<string>'
+5 const b: B<string> = new B<number>()
+        ~
+@WORK@/invalid.vx:5:22 - error MYL2000: Nested type mismatch: expression 'new ... )' is 'B<number>' but expected 'B<string>'
+5 const b: B<string> = new B<number>()
+                       ~~~
+Compilation failed for @WORK@/invalid.vx

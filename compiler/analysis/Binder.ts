@@ -125,7 +125,15 @@ export class Binder {
   }
 
   private importedSymbolType(localName: string): AnalysisType {
-    return this.importedSymbols.get(localName)?.type ?? UNKNOWN_TYPE;
+    const imported = this.importedSymbols.get(localName);
+    const origin = imported?.declarationOrigin?.statement;
+    const declaration = origin instanceof ExportStatement ? origin.declaration : origin;
+    if ((declaration instanceof ClassStatement || declaration instanceof EnumStatement)
+        && imported?.type instanceof NamedType && imported.type.name === declaration.name.name
+        && localName !== imported.type.name) {
+      return namedType(localName, imported.type.typeArguments);
+    }
+    return imported?.type ?? UNKNOWN_TYPE;
   }
 
   private importedSymbolValueType(localName: string, resolvedType: AnalysisType): string {

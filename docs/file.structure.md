@@ -34,6 +34,7 @@ This section is the fast onboarding map for agents and contributors.
 - Semantic analysis:
   - Public analysis API: `compiler/analysis/Analysis.ts`
   - Scope/symbol binding: `compiler/analysis/Binder.ts`
+  - For imported class and enum aliases, `compiler/runtime/moduleGraph.ts` records the exporting declaration. `compiler/analysis/Binder.ts` retains the local name and `compiler/analysis/TypeChecker.ts` uses that declaration for members and type arguments.
   - Type checking and semantic diagnostics: `compiler/analysis/TypeChecker.ts`
   - Flow-sensitive `var` initialization analysis, including local use-before-initialization, class end-of-construction checks, initialization phases, and the `var!` opt-out contract: `compiler/analysis/DefiniteAssignmentChecker.ts`
   - Shared cached one-pass top-level declaration indexing for runtime/ambient/program statement arrays reused by binder/type-checker: `compiler/analysis/declarationIndex.ts`
@@ -164,6 +165,7 @@ This section is the fast onboarding map for agents and contributors.
 - Go checks local function, method and class constructor arguments in `internal/analysis/call_diagnostics.go`, including named argument binding, explicit generic calls and generic class receiver context.
 - Go checks duplicate variables, function signatures and class fields in `internal/analysis/declarations.go`. The LSP offers field removal edits in `internal/editor/duplicate_field_actions.go`.
 - Go validates annotation applications in `internal/analysis/annotation_diagnostics.go` using local, imported and shared runtime declarations.
+- Go registers imported class and enum aliases in `internal/analysis/analysis.go`. `internal/analysis/class.go` compares the underlying declarations during assignability checks.
 - Go compares array, literal and class shapes in `internal/analysis/type_shapes.go`. `internal/analysis/runtime.go` loads standard utility aliases, and `internal/analysis/type_queries.go` resolves their conditional types.
 - Go specializes inherited class members and constructor types in `internal/analysis/class_instances.go`.
 - Go checks delegated property values and tuple accessors in `internal/analysis/delegates.go`.

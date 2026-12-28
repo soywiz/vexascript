@@ -841,6 +841,15 @@
     {"source": "dynamic-project-imports/main.vx", "destination": "main.vx"},
     {"source": "dynamic-project-imports/model.ts", "destination": "model.ts"}
   ]},
+  {"name": "imported-nominal-aliases", "args": ["run", "main.vx"], "expected": "imported-nominal-aliases/main.expected", "setup": [
+    {"source": "imported-nominal-aliases/model.vx", "destination": "model.vx"},
+    {"source": "imported-nominal-aliases/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "imported-nominal-aliases-invalid", "args": ["bundle", "invalid.vx", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "imported-nominal-aliases/invalid.expected", "setup": [
+    {"source": "imported-nominal-aliases/model.vx", "destination": "model.vx"},
+    {"source": "imported-nominal-aliases/other.vx", "destination": "other.vx"},
+    {"source": "imported-nominal-aliases/invalid.vx", "destination": "invalid.vx"}
+  ]},
   {"name": "dynamic-project-imports-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "dynamic-project-imports/invalid.expected", "setup": [
     {"source": "dynamic-project-imports/invalid.vx", "destination": "invalid.vx"},
     {"source": "dynamic-project-imports/model.ts", "destination": "model.ts"}

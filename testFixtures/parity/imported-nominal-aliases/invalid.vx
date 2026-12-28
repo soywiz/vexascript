@@ -1,0 +1,5 @@
+import { Point as P, Mode as M, Box as B } from "./model"
+import { Point as Q, Mode as N } from "./other"
+const p: P = new Q()
+const m: M = N.A
+const b: B<string> = new B<number>()

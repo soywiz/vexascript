@@ -448,10 +448,18 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 					kind = "function"
 				} else if imported.Class {
 					kind = "class"
-					if info := imported.classInfo; info != nil && r.classes[imported.Type].Declaration == nil {
-						r.classes[imported.Type] = *info
-						r.registerClassOperators(info.Declaration)
+					if info := imported.classInfo; info != nil {
+						if r.classes[imported.Type].Declaration == nil {
+							r.classes[imported.Type] = *info
+							r.registerClassOperators(info.Declaration)
+						}
+						if specifier.Local != nil {
+							r.classes[name.Name] = *info
+							valueType = name.Name
+						}
 					}
+				} else if specifier.Local != nil && r.Enums[name.Name] != nil && strings.HasPrefix(valueType, "enum:") {
+					valueType = "enum:" + name.Name
 				}
 			}
 			if !found && !node.TypeOnly && !specifier.TypeOnly {

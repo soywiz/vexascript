@@ -12,6 +12,7 @@ import { dynamicImportSymbolName, getImportedSymbolResolution, type ImportedSymb
 import {
   builtinType,
   namedType,
+  NamedType,
   objectTypeWithProperties,
   UNKNOWN_TYPE,
   type AnalysisType
@@ -227,7 +228,8 @@ function projectRuntimeExportNames(
 function addImportedProjectTypes(
   importedSymbols: Map<string, ImportedSymbolResolution>,
   statement: ImportStatement,
-  resolveExport: (name: string) => Pick<ProjectExport, "type" | "typeAlias"> | undefined
+  resolveExport: (name: string) => ProjectExport | undefined,
+  programFor: (path: string) => Program | null | undefined
 ): void {
   for (const specifier of statement.specifiers) {
     const imported = resolveExport(specifier.imported.name);
@@ -235,6 +237,19 @@ function addImportedProjectTypes(
       const resolution = getImportedSymbolResolution(importedSymbols, (specifier.local ?? specifier.imported).name);
       if (imported.type) resolution.type = imported.type;
       if (imported.typeAlias) resolution.typeAlias = imported.typeAlias;
+      // Preserve the exporting declaration before merging dependency scopes.
+      // Two providers may export classes or enums with the same spelling.
+      if (specifier.local && specifier.local.name !== imported.sourceName && imported.type instanceof NamedType) {
+        const program = programFor(imported.sourcePath);
+        const statement = program?.body.find(item => {
+          const declaration = unwrapExportedDeclaration(item);
+          return (declaration?.kind === NodeKind.ClassStatement || declaration?.kind === NodeKind.EnumStatement)
+            && declarationName(item) === imported.sourceName;
+        });
+        if (statement) {
+          resolution.declarationOrigin = { statement, filePath: imported.sourcePath, exportedName: imported.sourceName };
+        }
+      }
     }
   }
 }
@@ -924,8 +939,10 @@ export async function bundleModuleGraph(
         if (dependencyAnalysis) {
           addImportedProjectTypes(importedSymbols, statement, (name) => ({
             type: dependencyAnalysis.getTopLevelSymbolType(name),
-            typeAlias: dependencyAnalysis.getTopLevelTypeAlias(name)
-          }));
+            typeAlias: dependencyAnalysis.getTopLevelTypeAlias(name),
+            sourceName: name,
+            sourcePath: targetPath
+          }), () => dependencyAst);
         }
       }
     }
@@ -1339,7 +1356,8 @@ export async function bundleModuleGraphAsModules(
           const importedNames = new Set(statement.specifiers.map((specifier) => specifier.imported.name));
           await addDependencyTypes(targetPath, importedNames);
           addImportedProjectTypes(importedSymbols, statement, (name) =>
-            projectExportType(targetPath, name, analysisByPath, parsedByPath, reexportsByPath)
+            projectExportType(targetPath, name, analysisByPath, parsedByPath, reexportsByPath),
+            path => parsedByPath.get(path)?.ast
           );
         }
       }

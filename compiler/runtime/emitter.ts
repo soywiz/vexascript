@@ -24,6 +24,7 @@ import { primitiveMatcherKind } from "compiler/analysis/matcherPatterns";
 import { removeNullishFromType } from "compiler/analysis/typeOperations";
 import { parseObjectTypeAnnotation } from "compiler/analysis/typeNames";
 
+import type { ImportedSymbolResolution } from "compiler/importedSymbols";
 import { containsIdentifier, someInFunction, unusedIdentifierName, unwrapExportedDeclaration, walkAst } from "compiler/ast/traversal";
 import {
   emitCommonJsExportStatement,
@@ -216,6 +217,7 @@ const PREC_MEMBER = 17;
 const PREC_PRIMARY = 18;
 
 export interface EmitOptions extends DecoratorOptions {
+  importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
   /** Source language semantics for constructs that differ between Vexa and TS/JS. */
   sourceLanguage?: "vexa" | "typescript";
   /** Callee used for elements, e.g. `React.createElement` (default) or `h`. */
@@ -2085,6 +2087,30 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
   return self;
 }
 
+function runtimeEnumInfo(enumStatement: EnumStatement): RuntimeEnumInfo {
+  const rawValues: Array<string | number> = [];
+  let nextNumericValue = 0;
+  for (const member of enumStatement.members) {
+    if (!member.initializer) {
+      rawValues.push(nextNumericValue);
+      nextNumericValue += 1;
+      continue;
+    }
+    if (member.initializer instanceof IntLiteral || member.initializer instanceof CharacterLiteral) {
+      rawValues.push(member.initializer.value);
+      nextNumericValue = member.initializer.value + 1;
+      continue;
+    }
+    if (member.initializer instanceof StringLiteral) {
+      rawValues.push((member.initializer as StringLiteral).value);
+    }
+  }
+  return {
+    memberNames: new Set(enumStatement.members.map((member) => member.name.name)),
+    rawValues
+  };
+}
+
 function emitEnumComputedMemberExpression(member: MemberExpression, objectText: string): string | null {
   const directEnumName =
     member.object instanceof Identifier
@@ -3597,28 +3623,7 @@ export function createEmitProgramRuntimeSeed(
     }
 
     if (candidate instanceof EnumStatement) {
-      const enumStatement = candidate as EnumStatement;
-      const rawValues: Array<string | number> = [];
-      let nextNumericValue = 0;
-      for (const member of enumStatement.members) {
-        if (!member.initializer) {
-          rawValues.push(nextNumericValue);
-          nextNumericValue += 1;
-          continue;
-        }
-        if (member.initializer instanceof IntLiteral || member.initializer instanceof CharacterLiteral) {
-          rawValues.push(member.initializer.value);
-          nextNumericValue = member.initializer.value + 1;
-          continue;
-        }
-        if (member.initializer instanceof StringLiteral) {
-          rawValues.push((member.initializer as StringLiteral).value);
-        }
-      }
-      enumInfos.set(enumStatement.name.name, {
-        memberNames: new Set(enumStatement.members.map((member) => member.name.name)),
-        rawValues
-      });
+      enumInfos.set(candidate.name.name, runtimeEnumInfo(candidate));
       continue;
     }
 
@@ -3732,6 +3737,11 @@ function collectEmitProgramRuntimeContext(
       for (const specifier of importStatement.specifiers) {
         const localName = (specifier.local ?? specifier.imported).name;
         importedOverloadAliases.push({ importedName: specifier.imported.name, localName });
+        if (specifier.local) {
+          const origin = options.importedSymbols?.get(localName)?.declarationOrigin?.statement;
+          const declaration = origin && unwrapExportedDeclaration(origin);
+          if (declaration instanceof EnumStatement) enumInfos.set(localName, runtimeEnumInfo(declaration));
+        }
         if (options.allowUnresolvedExtensionProperties && !importStatement.typeOnly && !specifier.typeOnly) {
           unresolvedPropertyImports.add(localName);
         }

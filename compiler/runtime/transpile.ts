@@ -533,6 +533,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     {
       ...decoratorOptions(options),
       sourceLanguage: parserOptions.language ?? "vexa",
+      ...(options.importedSymbols ? { importedSymbols: options.importedSymbols } : {}),
       ...(parserOptions.language !== "typescript" && externalDeclarations.length === 0 &&
           !options.importedSymbols?.size
         ? { allowUnresolvedExtensionProperties: true } : {}),

@@ -339,7 +339,7 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			return true
 		}
 	}
-	if assignable(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
+	if assignable(from, to) || r.sameImportedNominal(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
 		return true
 	}
 	if strings.ContainsRune(from, '&') {

@@ -6674,6 +6674,12 @@ export class TypeChecker {
     }
   }
 
+  private sameImportedNominal(left: string, right: string): boolean {
+    if (!this.importedBindingNames.has(left) && !this.importedBindingNames.has(right)) return false;
+    const declaration = this.classStatementsByName.get(left) ?? this.enumStatementsByName.get(left);
+    return !!declaration && declaration === (this.classStatementsByName.get(right) ?? this.enumStatementsByName.get(right));
+  }
+
   private computeTypeAssignable(sourceType: AnalysisType, targetType: AnalysisType): boolean {
     typeCheckerWorkMetrics.assignabilityComputations += 1;
     if (isSameType(sourceType, targetType)) {
@@ -7077,7 +7083,8 @@ export class TypeChecker {
           targetType.typeArguments?.[0] ?? UNKNOWN_TYPE
         );
       }
-      if (sourceType.name === targetType.name && sourceType.interfaceDeclaration === targetType.interfaceDeclaration) {
+      const sameName = sourceType.name === targetType.name || this.sameImportedNominal(sourceType.name, targetType.name);
+      if (sameName && sourceType.interfaceDeclaration === targetType.interfaceDeclaration) {
         const sourceTypeArguments = this.namedTypeArgumentsWithDefaults(sourceType);
         const targetTypeArguments = this.namedTypeArgumentsWithDefaults(targetType);
         return this.areNamedTypeArgumentsAssignable(sourceTypeArguments, targetTypeArguments);
@@ -11202,6 +11209,9 @@ export class TypeChecker {
     scope: Scope,
     expectedType?: AnalysisType
   ): AnalysisType {
+    const instanceName = newExpression.callee instanceof Identifier &&
+      this.classStatementsByName.get(newExpression.callee.name) === classStatement
+      ? newExpression.callee.name : classStatement.name.name;
     const typeParameters = classStatement.typeParameters ?? [];
     const typeParameterNames = typeParameterNameList(typeParameters);
     const substitutions = new Map<string, AnalysisType>();
@@ -11235,7 +11245,7 @@ export class TypeChecker {
     const typeParameterSet = new Set(typeParameterNames);
     if (expectedType) {
       this.inferTypeParameterSubstitutions(
-        namedType(classStatement.name.name, typeParameterNames.map((name) => namedType(name))),
+        namedType(instanceName, typeParameterNames.map((name) => namedType(name))),
         expectedType,
         typeParameterSet,
         explicitTypeParameterNames,
@@ -11263,7 +11273,7 @@ export class TypeChecker {
     const typeArguments = typeParameterNames.map((typeParameterName): AnalysisType =>
       substitutions.get(typeParameterName) ?? namedType(typeParameterName));
     this.validateTypeParameterConstraints(typeParameters, typeArguments, newExpression.callee, scope);
-    return namedType(classStatement.name.name, typeArguments);
+    return namedType(instanceName, typeArguments);
   }
 
   private defaultTypeArgumentForTypeParameter(
@@ -16254,6 +16264,14 @@ export class TypeChecker {
       for (const specifier of importStatement.specifiers) {
         const name = (specifier.local ?? specifier.imported).name;
         this.importedBindingNames.set(name, specifier.imported.name);
+        // A named import can use a different local spelling in annotations.
+        // Share the resolved declaration so arity and member lookup follow it.
+        if (specifier.local && name !== specifier.imported.name) {
+          const origin = this.importedSymbols.get(name)?.declarationOrigin?.statement;
+          const nominal = origin instanceof ExportStatement ? origin.declaration : origin;
+          if (nominal instanceof ClassStatement) this.classStatementsByName.set(name, nominal);
+          if (nominal instanceof EnumStatement) this.enumStatementsByName.set(name, nominal);
+        }
         if (allowUnresolvedExtensions && !statement.typeOnly && !specifier.typeOnly &&
             !this.invalidImportedBindings.has(name) && isUnknownType(this.bound.rootScope.symbols.get(name)?.type)) {
           this.unresolvedExtensionPropertyImports.add(name);
@@ -18472,7 +18490,7 @@ export class TypeChecker {
     if (enumStatement) {
       const members = new Map<string, AnalysisType>();
       for (const enumMember of enumStatement.members) {
-        members.set(enumMember.name.name, namedType(enumStatement.name.name));
+        members.set(enumMember.name.name, namedType(type.name));
       }
       return members;
     }

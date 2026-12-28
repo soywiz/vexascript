@@ -1,0 +1,6 @@
+import { Point as P, Point as Q, Mode as M, Mode as N, Box as B } from "./model"
+const point: P = new Q()
+const mode: M = N.On
+const box: B<number> = new B<number>()
+function read(p: P, m: M): number { return p.value }
+console.log(read(new P(), M.On), mode, point.value)
