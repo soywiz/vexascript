@@ -286,8 +286,11 @@ func (r *Result) MemberHoverType(member *syntax.Member) string {
 	if arrow < 0 || !strings.HasPrefix(label, "(") || !strings.HasSuffix(label[:arrow], ")") {
 		if strings.Contains(label, "{") {
 			if resolved := r.typeMembers[member]; resolved.scope != nil {
-				return renderHoverType(resolved, 0, 0)
+				label = renderHoverType(resolved, 0, 0)
 			}
+		}
+		if syntax.IsOptionalChain(member) {
+			return optionalTypeLabel(label)
 		}
 		return label
 	}

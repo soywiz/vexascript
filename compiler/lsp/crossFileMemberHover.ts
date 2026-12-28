@@ -17,6 +17,7 @@ import {
   classMemberInfoByName,
   findClassMemberDeclarationAtPosition,
   findMemberExpressionAtPosition,
+  localInterfaceProperty,
   parseObjectTypeMemberInfo,
   resolveAmbientTypeDefinitionOfKind,
   resolveTypeDefinitionAcrossFiles,
@@ -127,6 +128,16 @@ export async function resolveMemberHoverAcrossFiles(
   const memberName = (memberExpression.property as Identifier).name;
   const inferredMemberType = context.session.analysis.getExpressionType(memberExpression);
   let inferredMemberTypeLabel = inferredMemberType ? typeToString(inferredMemberType) : null;
+  // The inferred object label expands an optional key to a required
+  // key with an undefined value. Preserve the declaration's spelling
+  // when the inline shape has no generic substitutions to apply.
+  if (inferredMemberTypeLabel?.startsWith("{") && inferredMemberTypeLabel.endsWith("}?")) {
+    const property = localInterfaceProperty(context, memberExpression);
+    const annotation = property?.field.typeAnnotation.name;
+    if (!property?.declaration.typeParameters?.length && annotation?.startsWith("{") && annotation.endsWith("}")) {
+      inferredMemberTypeLabel = annotation + "?";
+    }
+  }
   const selectedCall = context.session.analysis.getSelectedCallResolutionAt(context.line, context.character);
   if (selectedCall) {
     inferredMemberTypeLabel = instantiatedCallTypeLabel(typeToString(selectedCall.resolvedOverload));

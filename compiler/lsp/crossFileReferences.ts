@@ -157,7 +157,7 @@ export async function resolveMemberReferencesAcrossFiles(
       if (matches === undefined) {
         const owner = await resolveCanonicalMemberSymbol({
           ...await projectFor(filePath), session, ...range.start
-        });
+        }, member);
         matches = !!owner && resolve(owner.filePath) === resolve(memberSymbol.filePath)
           && rangesEqual(owner.range, memberSymbol.range);
         owners.set(objectClassName, matches);

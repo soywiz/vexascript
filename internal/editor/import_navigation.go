@@ -223,6 +223,28 @@ func (doc *Document) sourcedMember(member *syntax.Member) *Location {
 	return nil
 }
 
+// A declaration from an ambient namespace can carry the caller's path.
+// Require node identity in the current AST before using a local range.
+func (doc *Document) localInterfaceProperty(member *syntax.Member) *syntax.InterfaceProperty {
+	file, declaration := doc.Analysis.MemberSource(member)
+	if declaration == nil || file == "" || URI(file) != doc.URI {
+		return nil
+	}
+	for _, statement := range doc.Program.Body {
+		if exported, ok := statement.(*syntax.Export); ok {
+			statement = exported.Declaration
+		}
+		if owner, ok := statement.(*syntax.Interface); ok {
+			for _, child := range owner.Members {
+				if field, ok := child.(*syntax.InterfaceProperty); ok && field.Name == declaration {
+					return field
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func (w Workspace) namespaceMemberDefinition(path string, doc *Document, position Position) *Location {
 	if doc.Analysis == nil {
 		return nil
@@ -233,6 +255,17 @@ func (w Workspace) namespaceMemberDefinition(path string, doc *Document, positio
 	}
 	if member == nil {
 		return nil
+	}
+	if field := doc.localInterfaceProperty(member); field != nil {
+		return &Location{doc.URI, LSPRange(field.Name)}
+	}
+	if parent, ok := member.Object.(*syntax.Member); ok {
+		field := doc.localInterfaceProperty(parent)
+		if name, ok := member.Property.(*syntax.Identifier); ok && field != nil && field.TypeAnnotation != nil {
+			if span, found := doc.Program.DirectObjectTypePropertyRange(field.TypeAnnotation.Location(), name.Name); found {
+				return &Location{doc.URI, FromSourceRange(span)}
+			}
+		}
 	}
 	receiver, properties := jsonMemberReceiver(member)
 	if receiver == nil {

@@ -2434,6 +2434,12 @@
   {"name": "optional-chain-flow-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "optional-chain-flow/bundle.expected", "files": {"checked.mjs": "optional-chain-flow/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-chain-flow/run.expected"}, "setup": [
     {"source": "optional-chain-flow/main.vx", "destination": "main.vx"}
   ]},
+  {"name": "optional-chain-flow-method", "args": ["run", "method.vx"], "expected": "optional-chain-flow/method.expected", "setup": [
+    {"source": "optional-chain-flow/method.vx", "destination": "method.vx"}
+  ]},
+  {"name": "optional-chain-flow-method-invalid", "args": ["bundle", "method-invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "optional-chain-flow/method-invalid.expected", "setup": [
+    {"source": "optional-chain-flow/method-invalid.vx", "destination": "method-invalid.vx"}
+  ]},
   {"name": "optional-chain-flow-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "optional-chain-flow/invalid.expected", "setup": [
     {"source": "optional-chain-flow/invalid.vx", "destination": "invalid.vx"}
   ]},
@@ -2535,6 +2541,13 @@
   {"name": "guarded-initialization-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "guarded-initialization/bundle.expected", "files": {"checked.mjs": "guarded-initialization/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "guarded-initialization/run.expected"}, "setup": [
     {"source": "guarded-initialization/main.vx", "destination": "main.vx"}
   ]},
+  {"name": "guarded-initialization-nullable-write", "args": ["run", "flow.vx"], "expected": "guarded-initialization/flow.expected", "setup": [
+    {"source": "guarded-initialization/flow.vx", "destination": "flow.vx"}
+  ]},
+  {"name": "guarded-initialization-nullable-write-invalid", "args": ["bundle", "flow-invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "guarded-initialization/flow-invalid.expected", "setup": [
+    {"source": "guarded-initialization/flow-invalid.vx", "destination": "flow-invalid.vx"}
+  ]},
+  {"name": "lsp-guarded-nullable-write", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-guarded-nullable-write.input"},
   {"name": "guarded-initialization-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "guarded-initialization/invalid.expected", "setup": [
     {"source": "guarded-initialization/invalid.vx", "destination": "invalid.vx"}
   ]},

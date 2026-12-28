@@ -340,25 +340,40 @@ func (p *Program) TypeReferenceAt(span lexer.Range, line, column int) (lexer.Tok
 
 // ObjectTypePropertyRange locates an unambiguous property in a type annotation.
 func (p *Program) ObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
-	allTokens := p.sourceTokens()
+	return p.objectTypePropertyRange(span, name, false)
+}
+
+// DirectObjectTypePropertyRange skips fields inside nested object types.
+func (p *Program) DirectObjectTypePropertyRange(span lexer.Range, name string) (lexer.Range, bool) {
+	return p.objectTypePropertyRange(span, name, true)
+}
+
+func (p *Program) objectTypePropertyRange(span lexer.Range, name string, direct bool) (lexer.Range, bool) {
+	tokens := p.typeTokens(span)
+	if direct && (len(tokens) == 0 || tokens[0].Value.String() != "{") {
+		return lexer.Range{}, false
+	}
 	var location lexer.Range
 	found := false
-	start := sort.Search(allTokens.Len(), func(index int) bool {
-		return allTokens.StartAt(index).Offset >= span.Start.Offset
-	})
-	for index := start; index+1 < allTokens.Len(); index++ {
-		token := allTokens.At(index)
-		if token.Range.Start.Offset >= span.End.Offset {
-			break
-		}
-		if token.Kind != lexer.Identifier || token.Value.String() != name {
+	depth := 0
+	for i, token := range tokens {
+		if direct && token.Kind == lexer.Symbol {
+			switch token.Value.String() {
+			case "{", "(", "[":
+				depth++
+			case "}", ")", "]":
+				depth--
+			}
 			continue
 		}
-		next := index + 1
-		if allTokens.At(next).Value.String() == "?" && next+1 < allTokens.Len() {
+		if direct && depth != 1 || token.Kind != lexer.Identifier || token.Value.String() != name {
+			continue
+		}
+		next := i + 1
+		if next < len(tokens) && tokens[next].Value.String() == "?" {
 			next++
 		}
-		if allTokens.At(next).Value.String() == ":" && allTokens.StartAt(next).Offset < span.End.Offset {
+		if next < len(tokens) && tokens[next].Value.String() == ":" {
 			if found {
 				return lexer.Range{}, false
 			}

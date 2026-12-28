@@ -2910,8 +2910,13 @@ export class TypeChecker {
     const assigned = this.expressionTypes.get(assignment.right);
     const isKnownValue = (type: AnalysisType): boolean =>
       !isUnknownType(type) && !(type instanceof BuiltinType && type.name === "any") && !this.typeIncludesNullish(type);
-    if (!declared || !this.typeIncludesNullish(declared) || !assigned || !isKnownValue(assigned) ||
-      (alternate && !isKnownValue(alternate)) || !this.isTypeAssignable(assigned, declared) || !this.hasSingleAssignment(identifier.name)) {
+    if (!declared || !this.typeIncludesNullish(declared) || !assigned) return;
+    // A guard may have narrowed the old value to just null or undefined.
+    // Replace that fact after a write even when the new value is nullable.
+    const replacesNullish = !alternate && assignment.operator === "=" &&
+      isNullishType(symbol.type) && hasNullishUnionMember(assigned);
+    if ((!replacesNullish && !isKnownValue(assigned)) || (alternate && !isKnownValue(alternate)) ||
+      !this.isTypeAssignable(assigned, declared) || !this.hasSingleAssignment(identifier.name)) {
       return;
     }
     const type = !alternate ? assigned : this.isTypeAssignable(assigned, alternate)

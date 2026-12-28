@@ -30,6 +30,7 @@ import {
 import {
   findMemberExpressionAtPosition,
   findTypeIdentifierAtPosition,
+  inlineInterfaceFieldRange,
   receiverTypeNamesForMember,
   resolveEnumMemberSymbol,
   resolveTypeDefinitionAcrossFiles
@@ -675,6 +676,11 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
         range
       };
     }
+  }
+
+  if (memberExpression.object instanceof MemberExpression && containsStructuralObjectType(objectType)) {
+    const range = inlineInterfaceFieldRange(context, memberExpression.object, memberName);
+    if (range) return { uri: context.uri, range };
   }
 
   const declaredMemberDefinition = await resolveDeclaredMemberDefinitionAcrossFiles(

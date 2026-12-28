@@ -44,6 +44,7 @@ export interface SessionLike {
 
 export interface ResolveContext {
   uri: string;
+  document?: { uri: string; getText(): string };
   line: number;
   character: number;
   session: SessionLike;

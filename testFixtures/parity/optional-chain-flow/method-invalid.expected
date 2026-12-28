@@ -1,0 +1,7 @@
+@WORK@/method-invalid.vx:2:38 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+2   if (label?.startsWith("{") || label.endsWith("}")) return label.length
+                                       ~
+@WORK@/method-invalid.vx:2:66 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+2   if (label?.startsWith("{") || label.endsWith("}")) return label.length
+                                                                   ~
+Compilation failed for @WORK@/method-invalid.vx

@@ -910,6 +910,7 @@ export function startLspServer(options: LspServerOptions): void {
     if (!session.analysis || !session.ast) return null;
     return await resolveDefinitionWithLocalFallback({
       ...featureContext(uri),
+      document: doc,
       line,
       character,
       session
@@ -924,6 +925,7 @@ export function startLspServer(options: LspServerOptions): void {
       if (!session.analysis || !session.ast) return null;
       return resolveDefinitionTargetsWithLocalFallback({
         ...featureContext(params.textDocument.uri),
+        document: doc,
         line: params.position.line,
         character: params.position.character,
         session

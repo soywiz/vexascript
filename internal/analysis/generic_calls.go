@@ -658,7 +658,10 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		if len(signature.typeParameters) > 0 {
 			return signature, s
 		}
-		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType != nil && binding.Type == "object" {
+		// The lowered object type loses the interface's fields. Keep the
+		// declared result for nullable interfaces as well as plain ones.
+		if function, local := binding.Declaration.(*syntax.Function); local && function.ReturnType != nil &&
+			strings.Contains(binding.Type, "object") && assertedNonNullType(binding.Type) == "object" {
 			return signature, binding.declaredIn
 		}
 	}

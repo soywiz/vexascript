@@ -1,3 +1,4 @@
+import type { AnalysisSymbolMatch } from "../analysis/Analysis";
 import {
   ArrayType,
   BuiltinType,
@@ -9,7 +10,7 @@ import {
 } from "../analysis/types";
 import { ClassFieldMember, ClassStatement, EnumStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement } from "compiler/ast/ast";
 import type { FunctionParameter, NodeKind, Program, Statement } from "compiler/ast/ast";
-import { SourcePosition, SourceRange, Token, TokenType } from "compiler/parser/tokenizer";
+import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compiler/parser/tokenizer";
 /**
  * Shared cross-file member/type resolution helpers: class/interface/type-alias
  * member shape extraction, cross-file type-declaration resolution, and
@@ -794,6 +795,60 @@ function positionAtTypeTextOffset(
   return { line, character };
 }
 
+export function localInterfaceProperty(context: ResolveContext, receiver: MemberExpression) {
+  if (!context.session.ast) return null;
+  const position = nodeRange(receiver.property)?.start;
+  if (!position) return null;
+  const owner = context.session.analysis?.getSymbolAt(position.line, position.character)?.symbol.node;
+  if (!owner) return null;
+  for (const statement of context.session.ast.body) {
+    const declaration = unwrapExportedDeclaration(statement);
+    if (!(declaration instanceof InterfaceStatement)) continue;
+    for (const field of declaration.members) {
+      if (!(field instanceof InterfacePropertyMember) || field.name !== owner) continue;
+      return { declaration, field };
+    }
+  }
+  return null;
+}
+
+// The AST represents an inline type as a single identifier. Use the
+// original document slice to preserve whitespace, comments and line breaks.
+export function inlineInterfaceFieldRange(context: ResolveContext, receiver: MemberExpression, name: string) {
+  if (!context.document || context.document.uri !== context.uri) return null;
+  const annotation = localInterfaceProperty(context, receiver)?.field.typeAnnotation;
+  if (!annotation) return null;
+  const start = annotation.firstToken?.range.start;
+  const end = annotation.lastToken?.range.end;
+  const range = nodeRange(annotation);
+  if (!start || !end || !range || annotation.firstToken?.value !== "{") return null;
+  const source = context.document.getText().slice(start.offset, end.offset);
+  let tokens: Token[];
+  try {
+    tokens = tokenize(source);
+  } catch {
+    // An edit can leave the annotation temporarily incomplete.
+    return null;
+  }
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    if (token.type === TokenType.SYMBOL) {
+      if (["{", "(", "["].includes(token.value)) depth++;
+      if (["}", ")", "]"].includes(token.value)) depth--;
+    }
+    if (depth !== 1 || token.type !== TokenType.IDENTIFIER || token.value !== name) continue;
+    const next = tokens[i + 1]?.value === "?" ? i + 2 : i + 1;
+    if (tokens[next]?.value === ":") {
+      return {
+        start: positionAtTypeTextOffset(source, range, token.range.start.offset),
+        end: positionAtTypeTextOffset(source, range, token.range.end.offset)
+      };
+    }
+  }
+  return null;
+}
+
 function makeSyntheticTypeIdentifier(
   source: Identifier,
   name: string,
@@ -1115,15 +1170,19 @@ export function resolveEnumMemberSymbol(
   const origin = access?.object instanceof Identifier
     ? context.session.importedSymbols?.get(access.object.name)?.declarationOrigin
     : undefined;
-  if (origin && !(unwrapExportedDeclaration(origin.statement) instanceof EnumStatement)) return null;
-  const symbol = context.session.analysis?.getSymbolAt(context.line, context.character)?.symbol;
-  if (access && symbol?.kind !== "variable") return null;
   const statements = origin ? [origin.statement] : context.session.ast?.body ?? [];
+  // A symbol lookup can walk all identifier resolutions. Defer that work
+  // until the receiver or the current module actually provides an enum.
+  let match: AnalysisSymbolMatch | null | undefined;
   for (const statement of statements) {
     const declaration = unwrapExportedDeclaration(statement);
     if (!(declaration instanceof EnumStatement)) continue;
+    if (match === undefined) {
+      match = context.session.analysis?.getSymbolAt(context.line, context.character) ?? null;
+      if (access && match?.symbol.kind !== "variable") return null;
+    }
     const member = declaration.members.find(item => {
-      if (item.name === symbol?.node) return true;
+      if (item.name === match?.symbol.node) return true;
       // The binder hoists enum members, so declaration positions may not
       // have a visible symbol with a nonnegative declaration offset.
       const range = !access && nodeRange(item.name);
@@ -1138,31 +1197,31 @@ export function resolveEnumMemberSymbol(
   return null;
 }
 
-export async function resolveCanonicalMemberSymbol(context: ResolveContext): Promise<CanonicalMemberSymbol | null> {
+export async function resolveCanonicalMemberSymbol(
+  context: ResolveContext,
+  knownAccess?: MemberExpression
+): Promise<CanonicalMemberSymbol | null> {
   if (!context.session.ast || !context.session.analysis) {
     return null;
   }
 
-  const currentFilePath = uriToFilePath(context.uri);
-  if (!currentFilePath) {
-    return null;
+  // Reference search has already collected the matching accesses.
+  // Only a raw cursor position can be on a declaration instead.
+  if (!knownAccess) {
+    const filePath = uriToFilePath(context.uri);
+    if (!filePath) return null;
+    const declaration = findClassMemberDeclarationAtPosition(context.session.ast, context.line, context.character);
+    if (declaration) {
+      return {
+        className: declaration.className,
+        memberName: declaration.member.memberName,
+        filePath,
+        range: declaration.member.range
+      };
+    }
   }
 
-  const declaration = findClassMemberDeclarationAtPosition(
-    context.session.ast,
-    context.line,
-    context.character
-  );
-  if (declaration) {
-    return {
-      className: declaration.className,
-      memberName: declaration.member.memberName,
-      filePath: currentFilePath,
-      range: declaration.member.range
-    };
-  }
-
-  const memberExpression = findMemberExpressionAtPosition(
+  const memberExpression = knownAccess ?? findMemberExpressionAtPosition(
     context.session.ast,
     context.line,
     context.character

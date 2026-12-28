@@ -1,0 +1,5 @@
+function wrapped(label: string | null) {
+  if (label?.startsWith("{") && label.endsWith("}")) return label.length
+  return 0
+}
+console.log(wrapped(null), wrapped("{}"))

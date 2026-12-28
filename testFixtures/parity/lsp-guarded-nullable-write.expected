@@ -1,0 +1,11 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":[{"label":"nested","kind":5,"detail":"Interface property: { kind: string }","sortText":"2-nested"}]}
+{"id":4,"result":[{"label":"kind","kind":5,"detail":"Type alias property: string","sortText":"2-kind"}]}
+{"id":5,"result":{"uri":"file://@WORK@/flow.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":24}}}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: {\n  kind: string;\n}?\n```"},"range":{"start":{"line":6,"character":23},"end":{"line":6,"character":29}}}}
+{"id":7,"result":{"uri":"file://@WORK@/flow.vx","range":{"start":{"line":0,"character":28},"end":{"line":0,"character":32}}}}
+{"id":8,"result":{"contents":{"kind":"markdown","value":"```typescript\nkind: string?\n```"},"range":{"start":{"line":6,"character":30},"end":{"line":6,"character":34}}}}
+{"id":9,"result":{"uri":"file://@WORK@/flow.vx","range":{"start":{"line":2,"character":22},"end":{"line":2,"character":26}}}}
+{"id":10,"result":{"contents":{"kind":"markdown","value":"```typescript\nnested: {\n  other?: {\n    kind: number;\n  };\n  kind: string;\n}?\n```"},"range":{"start":{"line":9,"character":23},"end":{"line":9,"character":29}}}}
+{"id":11,"result":null}

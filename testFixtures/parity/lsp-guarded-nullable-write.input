@@ -1,0 +1,15 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"guarded-initialization/flow.vx","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":6,"character":23}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":6,"character":30}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":6,"character":23}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":6,"character":23}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":6,"character":30}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":6,"character":30}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx","version":2},"contentChanges":[{"text":"interface Entry { nested: {\n  other?: { kind: number };\n  /* kind: boolean */ kind: string\n} }\nfunction lookup(): Entry | null { return { nested: { kind: \"ok\" } } }\nfunction run() {\n  let match: Entry | null | undefined\n  if (match === undefined) {\n    match = lookup()\n    console.log(match?.nested.kind)\n  }\n}\nrun()\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":9,"character":30}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":9,"character":23}},"id":10}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":11}
+{"jsonrpc":"2.0","method":"exit","params":{}}

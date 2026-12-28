@@ -1,0 +1,10 @@
+interface Entry { nested: { kind: string } }
+function lookup(): Entry | null { return { nested: { kind: "ok" } } }
+function run() {
+  let match: Entry | null | undefined
+  if (match === undefined) {
+    match = lookup()
+    console.log(match.nested.kind)
+  }
+}
+run()

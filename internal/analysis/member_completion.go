@@ -559,6 +559,11 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	if value.scope == nil || value.projection != nil && value.projection.name == value.name {
 		return nil, false
 	}
+	// Only the non-null receiver can supply properties. Keep the original
+	// flow type for nullable access diagnostics and the expression result.
+	if strings.ContainsAny(value.name, "?|") && nullishUnion(value.name) {
+		value.name = assertedNonNullType(value.name)
+	}
 	if value.shape == nil && r.projectedReceiver(receiver) {
 		seen := make(map[aliasReference]bool)
 		if branch, ok := value.literalBranch(seen); ok {

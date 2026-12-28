@@ -80,6 +80,9 @@ func (r *Result) narrowCondition(condition syntax.Node, target *scope, truthy bo
 			r.narrowOptionalReceivers(condition, target)
 		}
 	case *syntax.Call:
+		if truthy && syntax.IsOptionalChain(condition) {
+			r.narrowOptionalReceivers(condition, target)
+		}
 		r.narrowPredicateCall(condition, target, truthy)
 	case *syntax.Is:
 		if condition.Right.Kind == syntax.PatternType {
@@ -551,7 +554,11 @@ func (r *Result) narrowAfterInitialization(assignment *syntax.Binary, target *sc
 	knownValue := func(name string) bool {
 		return name != "" && name != "any" && name != "unknown" && keepsNonNullish(name) && !nullishUnion(name)
 	}
-	if !knownValue(assigned) || alternate.name != "" && !knownValue(alternate.name) ||
+	// A write invalidates an exact nullish guard. Retain the nullish part
+	// of the new union so an unguarded member access is still diagnosed.
+	replacesNullish := alternate.name == "" && assignment.Operator == "=" &&
+		!keepsNonNullish(target.narrowedType(flowReference{binding: binding}).name) && nullishUnion(assigned)
+	if !replacesNullish && !knownValue(assigned) || alternate.name != "" && !knownValue(alternate.name) ||
 		!r.expressionAssignableIn(assignment.Right, assigned, binding.Type, target, binding.declaredIn) || !r.hasSingleAssignment(identifier.Name) {
 		return
 	}
