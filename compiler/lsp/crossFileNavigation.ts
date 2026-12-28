@@ -587,10 +587,7 @@ async function resolveJsonMemberDefinition(
   if (!importBinding || (importBinding.kind !== "default" && importBinding.kind !== "namespace")) {
     return null;
   }
-  const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importBinding.from, {
-    vfs: context.vfs,
-    importMappings: context.importMappings
-  });
+  const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importBinding.from, context);
   if (!targetFilePath || extname(targetFilePath).toLowerCase() !== ".json") {
     return null;
   }

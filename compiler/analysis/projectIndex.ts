@@ -18,6 +18,7 @@ export interface ProjectContext {
   sourceRoots?: string[];
   vfs?: Vfs;
   importMappings?: Readonly<Record<string, string>>;
+  baseUrl?: string;
   getSessionForFilePath?: (filePath: string, requiredName?: string) => ProjectSessionLike | null | Promise<ProjectSessionLike | null>;
 }
 

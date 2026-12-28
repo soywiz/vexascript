@@ -315,8 +315,8 @@ func (sources *declarationSources) installTypeImportAt(types map[string]analysis
 	}
 }
 
-func declarationImportEntry(path, specifier string, paths project.ImportPaths) (string, bool) {
-	target, err := resolve(path, specifier, paths, true)
+func (sources *declarationSources) resolveDeclarationImport(path, specifier string, paths project.ImportPaths) (string, bool) {
+	target, err := sources.moduleLookup().resolve(path, specifier, paths, true)
 	if err != nil {
 		return "", false
 	}
@@ -332,11 +332,7 @@ func (sources *declarationSources) declarationImportEntry(path, specifier string
 	if cached, ok := sources.importEntries[key]; ok {
 		return cached.path, cached.packageImport
 	}
-	entry, packageImport := declarationImportEntry(path, specifier, paths)
-	// Navigation and semantic checks must agree on open files before first save.
-	if entry == "" && sources.openProgram != nil && (strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") || filepath.IsAbs(specifier)) {
-		entry = sources.openSourceFile(editorSourceCandidates(importerPath(path, specifier)))
-	}
+	entry, packageImport := sources.resolveDeclarationImport(path, specifier, paths)
 	sources.importEntries[key] = declarationImport{path: entry, packageImport: packageImport}
 	return entry, packageImport
 }

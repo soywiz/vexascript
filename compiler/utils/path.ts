@@ -9,7 +9,7 @@ function currentWorkingDirectory(): string {
   return "/";
 }
 
-function isAbsolutePath(path: string): boolean {
+export function isAbsolutePath(path: string): boolean {
   return path.startsWith("/") || /^[A-Za-z]:\//.test(path);
 }
 

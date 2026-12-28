@@ -1,0 +1,45 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"import-order/relative.input","params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/api.vx","text":"export interface User { live: string }\n","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"},"position":{"line":0,"character":10}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"},"position":{"line":0,"character":23}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/api.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"},"position":{"line":0,"character":23}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/relative-consumer.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"import-order/mapped.input","params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/api.vx","text":"export interface User { live: string }\n","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"}},"id":10}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"},"position":{"line":0,"character":10}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"},"position":{"line":0,"character":23}},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/api.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"}},"id":14}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"},"position":{"line":0,"character":23}},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/mapped-consumer.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"import-order/fresh.input","params":{"textDocument":{"uri":"@ROOT_URI@/fresh-consumer.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx","text":"export interface User { live: string }\n","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/fresh-consumer.vx"}},"id":16}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/fresh-consumer.vx"}},"id":17}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/fresh-consumer.vx"},"position":{"line":0,"character":10}},"id":18}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/fresh-consumer.vx"},"position":{"line":0,"character":23}},"id":19}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/fresh.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/fresh-consumer.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","cursorFixture":"import-order/rooted.input","params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"}},"id":20}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/src/shared.vx","text":"export interface User { live: string }\n","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"}},"id":21}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"}},"id":22}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"},"position":{"line":0,"character":10}},"id":23}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"},"position":{"line":0,"character":23}},"id":24}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/src/shared.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","useFixtureCursor":true,"params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"}},"id":25}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"},"position":{"line":0,"character":23}},"id":26}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/rooted-consumer.vx"}}}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":27}
+{"jsonrpc":"2.0","method":"exit","params":{}}

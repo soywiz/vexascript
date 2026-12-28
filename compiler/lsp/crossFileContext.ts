@@ -20,7 +20,7 @@ import { unwrapExportedDeclaration } from "compiler/ast/traversal";
 import type { ImportedSymbolResolution } from "compiler/importedSymbols";
 import type { AmbientModuleLocation } from "./ambientTypesLoader";
 import type { DeclarationLocation } from "./analysisSession";
-import { candidateImportTargetFilePaths, nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/moduleResolution";
+import { nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/moduleResolution";
 import { getDomDeclarationFilePath, isDomRuntimeNode } from "compiler/runtime/domDeclarations";
 import {
   getEcmaScriptRuntimeDeclarationFilePath,
@@ -50,6 +50,7 @@ export interface ResolveContext {
   sourceRoots: string[];
   vfs?: import("compiler/vfs").Vfs;
   importMappings?: Readonly<Record<string, string>>;
+  baseUrl?: string;
   getSessionForFilePath?: (filePath: string) => SessionLike | null | Promise<SessionLike | null>;
 }
 
@@ -357,20 +358,7 @@ export async function resolveImportTargetInContext(
   importPath: string,
   context: ResolveContext
 ): Promise<string | null> {
-  const diskPath = await resolveImportTargetFilePath(importerFilePath, importPath, {
-    vfs: context.vfs,
-    importMappings: context.importMappings
-  });
-  if (diskPath || !context.getSessionForFilePath) {
-    return diskPath;
-  }
-  for (const candidate of candidateImportTargetFilePaths(importerFilePath, importPath)) {
-    const session = await getSessionForFilePath(candidate, context);
-    if (session?.ast) {
-      return candidate;
-    }
-  }
-  return null;
+  return resolveImportTargetFilePath(importerFilePath, importPath, context);
 }
 
 /**
@@ -606,7 +594,7 @@ export async function findMatchingImportSpecifierPositions(
       continue;
     }
     const importStatement = statement as ImportStatement;
-    const targetFilePath = await resolveImportTargetFilePath(importerFilePath, importStatement.from.value, { vfs: context.vfs });
+    const targetFilePath = await resolveImportTargetInContext(importerFilePath, importStatement.from.value, context);
     if (!targetFilePath || resolve(targetFilePath) !== resolve(symbol.filePath)) {
       continue;
     }

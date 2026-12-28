@@ -249,12 +249,7 @@ export async function resolveTopLevelDeclarationAcrossFiles<T extends Statement>
       const targetFilePath = await resolveImportTargetFilePath(
         options.currentFilePath,
         importStatement.from.value,
-        {
-          vfs: options.vfs,
-          ...(options.getSessionForFilePath
-            ? { getSessionForFilePath: options.getSessionForFilePath }
-            : {})
-        }
+        options
       );
       if (targetFilePath) {
         const targetSession = await getProjectSessionForFilePath(targetFilePath, options);

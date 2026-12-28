@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"label":"live","kind":5,"detail":"Interface property: string","sortText":"2-live"}]}
+{"id":3,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":4,"result":{"uri":"file://@WORK@/api.vx","range":{"start":{"line":0,"character":17},"end":{"line":0,"character":21}}}}
+{"id":5,"result":{"uri":"file://@WORK@/api.vx","range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}}}}
+{"id":6,"result":[{"label":"saved","kind":5,"detail":"Interface property: number","sortText":"2-saved"}]}
+{"id":7,"result":{"uri":"file://@WORK@/api.ts","range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}}}}
+{"id":8,"result":null}

@@ -1,0 +1,2 @@
+import { User } from "@fresh"
+function label(u: User) { return u.^^^live }

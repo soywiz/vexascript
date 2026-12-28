@@ -118,8 +118,9 @@ export interface LspWorkspaceFeatures {
 export interface LspServerEnvironment {
   /** Workspace folders used by cross-file features; empty in browser workers. */
   getSourceRoots(): string[];
-  /** Bare import aliases from project configuration, keyed by specifier. */
-  getImportMappings?(): Readonly<Record<string, string>>;
+  /** Resolve local imports using the configuration of the requesting document. */
+  getBaseUrl?(uri: string): string | undefined;
+  getImportMappings?(uri: string): Readonly<Record<string, string>>;
   /** Canonical source spellings used by generated code and normalization fixes. */
   getCanonicalSyntax?(uri: string): CanonicalSyntax;
   /** Resolves the analysis session for a project file; `() => null` without a workspace. */
@@ -180,7 +181,7 @@ export function startLspServer(options: LspServerOptions): void {
   const memberCompletions = new MemberCompletionCache();
   const documentSources = new Map<string, string>();
   const diagnosticIdleUntil = new Map<string, number>();
-  let workspaceSymbolExportsPromise: ReturnType<typeof buildSymbolExports> | null = null;
+  let workspaceSymbolExports: { uri: string; exports: ReturnType<typeof buildSymbolExports> } | null = null;
 
   function nowMs(): number {
     return typeof performance !== "undefined" && typeof performance.now === "function"
@@ -352,7 +353,7 @@ export function startLspServer(options: LspServerOptions): void {
 
   function invalidateDocumentCaches(uri: string): void {
     // Other documents can suggest auto-imports from this buffer before it is saved.
-    workspaceSymbolExportsPromise = null;
+    workspaceSymbolExports = null;
     documentDiagnosticCache.delete(uri);
     workspaceDiagnosticCache.delete(uri);
     crossFileTypeDiagnosticsCache.delete(uri);
@@ -387,7 +388,7 @@ export function startLspServer(options: LspServerOptions): void {
     workspaceMemberDiagnosticsCache.clear();
     semanticTokensCache.clear();
     codeActionCache.clear();
-    workspaceSymbolExportsPromise = null;
+    workspaceSymbolExports = null;
   }
 
   function invalidateWorkspaceCaches(): void {
@@ -399,30 +400,32 @@ export function startLspServer(options: LspServerOptions): void {
 
   function featureContext(uri: string) {
     const canonicalSyntax = environment.getCanonicalSyntax?.(uri);
+    const baseUrl = environment.getBaseUrl?.(uri);
     return {
       uri,
       sourceRoots: environment.getSourceRoots(),
-      importMappings: environment.getImportMappings?.() ?? {},
+      importMappings: environment.getImportMappings?.(uri) ?? {},
+      ...(baseUrl ? { baseUrl } : {}),
       ...(canonicalSyntax ? { canonicalSyntax } : {}),
       getSessionForFilePath: environment.getSessionForFilePath
     };
   }
 
-  function getWorkspaceSymbolExports(receiverType?: string): Promise<SymbolExport[]> {
-    if (workspaceSymbolExportsPromise) return workspaceSymbolExportsPromise;
+  function getWorkspaceSymbolExports(uri: string, receiverType?: string): Promise<SymbolExport[]> {
+    if (workspaceSymbolExports?.uri === uri) return workspaceSymbolExports.exports;
     const pendingExports = buildSymbolExports(
       environment.getSourceRoots(),
-      environment.getImportMappings?.() ?? {},
+      environment.getImportMappings?.(uri) ?? {},
       receiverType
     );
     // A receiver-specific search cannot populate the complete export list.
-    if (!receiverType) workspaceSymbolExportsPromise = pendingExports;
+    if (!receiverType) workspaceSymbolExports = { uri, exports: pendingExports };
     return pendingExports;
   }
 
-  async function getExportedSymbolsForSession(session: AnalysisSession, receiverType?: string) {
+  async function getExportedSymbolsForSession(uri: string, session: AnalysisSession, receiverType?: string) {
     return [
-      ...await getWorkspaceSymbolExports(receiverType),
+      ...await getWorkspaceSymbolExports(uri, receiverType),
       ...buildAmbientModuleSymbolExports({
         moduleDeclarations: session.ambientModuleDeclarations,
         moduleLocations: session.ambientModuleLocations
@@ -752,7 +755,7 @@ export function startLspServer(options: LspServerOptions): void {
     const pending = analysisSessions.pendingImports(currentDoc);
     if (pending) {
       const early = await completePendingImport(pending, params.position, {
-        text, ...featureContext(currentDoc.uri), getExportedSymbols: getWorkspaceSymbolExports
+        text, ...featureContext(currentDoc.uri), getExportedSymbols: (receiver?: string) => getWorkspaceSymbolExports(currentDoc.uri, receiver)
       });
       if (early && isCurrent() && analysisSessions.pendingImports(currentDoc) === pending) return early;
     }
@@ -766,7 +769,7 @@ export function startLspServer(options: LspServerOptions): void {
       ...(analysisSessions.peekForDocument(currentDoc) === session ? { onMemberItems } : {}),
       ...triggerOptions,
       ...featureContext(currentDoc.uri),
-      getExportedSymbols: (receiver?: string) => getExportedSymbolsForSession(session, receiver),
+      getExportedSymbols: (receiver?: string) => getExportedSymbolsForSession(currentDoc.uri, session, receiver),
       ...completionSessionOptions(session, currentDoc.uri)
     };
     if (!session.ast) {
@@ -834,7 +837,7 @@ export function startLspServer(options: LspServerOptions): void {
           analysis: session.analysis,
           range: params.range,
           diagnostics: params.context.diagnostics,
-          getExportedSymbols: (receiver?: string) => getExportedSymbolsForSession(session, receiver),
+          getExportedSymbols: (receiver?: string) => getExportedSymbolsForSession(params.textDocument.uri, session, receiver),
           ...(workspace ? { refreshDiagnosticsCommand: workspace.refreshDiagnosticsCommand } : {}),
           ...(workspace?.installDependenciesCommand
             ? { installDependenciesCommand: workspace.installDependenciesCommand }

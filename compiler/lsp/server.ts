@@ -19,8 +19,8 @@ import { AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } f
 import { collectAllImportedDeclarations, preparePackageImport } from "./importedDeclarations";
 import { loadGlobalSymbolDeclarationFiles } from "compiler/runtime/moduleGraph";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { loadProject } from "compiler/project";
-import { DEFAULT_CANONICAL_SYNTAX, type CanonicalSyntax } from "compiler/canonicalSyntax";
+import { loadProject, type VexaProject } from "compiler/project";
+import { DEFAULT_CANONICAL_SYNTAX } from "compiler/canonicalSyntax";
 import { loadAmbientTypesForProject, type AmbientModuleLocation } from "./ambientTypesLoader";
 import type { Statement } from "compiler/ast/ast";
 import { getProjectIndex, type ProjectIndex } from "./projectAnalysis";
@@ -128,8 +128,9 @@ setVfs(new NodeServerVfs());
 const connection: Connection = createConnection(ProposedFeatures.all, process.stdin, process.stdout);
 const documents = new TextDocuments(LspTextDocument);
 let sourceRoots: string[] = [];
-let importMappings: Readonly<Record<string, string>> = {};
-const canonicalSyntaxByUri = new Map<string, CanonicalSyntax>();
+const projectByUri = new Map<string, VexaProject>();
+const workspaceIndexes = new Set<ProjectIndex>();
+let watchingFiles = false;
 let projectIndex: ProjectIndex = getProjectIndex([]);
 const REFRESH_DIAGNOSTICS_COMMAND = "vexa.refreshDiagnostics";
 const INSTALL_DEPENDENCIES_COMMAND = "vexa.installDependencies";
@@ -236,11 +237,7 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession, 
 
   // Load ambient types from tsconfig compilerOptions.types (e.g. @types/node)
   const project = filePath ? await loadProject(filePath) : null;
-  canonicalSyntaxByUri.set(document.uri, project?.canonicalSyntax ?? DEFAULT_CANONICAL_SYNTAX);
-  if (project) {
-    importMappings = project.importMappings ?? {};
-    projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
-  }
+  rememberProject(document, project);
   const ambientTypes = await loadAmbientTypesForProject(filePath, project?.types ?? []);
 
   // Load DOM declarations if tsconfig lib includes "dom"
@@ -272,9 +269,10 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession, 
 
   const context = {
     progress,
+    ...(project?.baseUrl ? { baseUrl: project.baseUrl } : {}),
     uri: document.uri,
     sourceRoots,
-    importMappings,
+    importMappings: project?.importMappings ?? {},
     getSessionForFilePath: getSessionForFilePathFromOpenDocuments,
     ambientModuleDeclarations: ambientTypes.moduleDeclarations,
     ambientGlobalDeclarations: ambientTypes.globalDeclarations
@@ -304,39 +302,56 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession, 
   };
 });
 
+function indexDocument(index: ProjectIndex, document: TextDocument): void {
+  const path = uriToFilePath(document.uri);
+  if (path) index.upsertOpenDocument(path, document.getText()).catch(() => undefined);
+}
+
+// Mapping-specific indexes share the editor's open documents. A project
+// can finish loading after the provider and its consumer have both opened.
+function rememberProject(document: TextDocument, project: VexaProject | null): void {
+  if (!documents.get(document.uri)) return;
+  if (!project) {
+    projectByUri.delete(document.uri);
+    return;
+  }
+  projectByUri.set(document.uri, project);
+  if (!project.importMappings) return;
+  const index = getProjectIndex(sourceRoots, undefined, project.importMappings);
+  if (workspaceIndexes.has(index)) return;
+  workspaceIndexes.add(index);
+  if (watchingFiles) index.enableFileWatching();
+  for (const open of documents.all()) indexDocument(index, open);
+}
+
 function syncOpenDocumentWithProjectIndex(document: TextDocument): void {
   const filePath = uriToFilePath(document.uri);
-  if (filePath) {
-    loadProject(filePath).then((project) => {
-      canonicalSyntaxByUri.set(document.uri, project?.canonicalSyntax ?? DEFAULT_CANONICAL_SYNTAX);
-      if (project) {
-        importMappings = project.importMappings ?? {};
-        projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
-      }
-    }).catch(() => undefined);
-    projectIndex.upsertOpenDocument(filePath, document.getText()).catch(() => undefined);
-  }
+  if (!filePath) return;
+  for (const index of workspaceIndexes) indexDocument(index, document);
+  loadProject(filePath).then(project => rememberProject(document, project)).catch(() => undefined);
 }
 
 const environment: LspServerEnvironment = {
   getSourceRoots: () => sourceRoots,
-  getImportMappings: () => importMappings,
-  getCanonicalSyntax: (uri) => canonicalSyntaxByUri.get(uri) ?? DEFAULT_CANONICAL_SYNTAX,
+  getImportMappings: (uri) => projectByUri.get(uri)?.importMappings ?? {},
+  getBaseUrl: (uri) => projectByUri.get(uri)?.baseUrl,
+  getCanonicalSyntax: (uri) => projectByUri.get(uri)?.canonicalSyntax ?? DEFAULT_CANONICAL_SYNTAX,
   getSessionForFilePath: getSessionForFilePathFromOpenDocuments,
   onInitialize: (params) => {
     sourceRoots = resolveSourceRoots(params);
-    projectIndex = getProjectIndex(sourceRoots, undefined, importMappings);
-    if (params.initializationOptions?.workspaceFileWatcher === true) {
-      projectIndex.enableFileWatching();
-    }
+    projectIndex = getProjectIndex(sourceRoots);
+    workspaceIndexes.add(projectIndex);
+    watchingFiles = params.initializationOptions?.workspaceFileWatcher === true;
+    if (watchingFiles) projectIndex.enableFileWatching();
   },
   onDocumentOpenedOrChanged: syncOpenDocumentWithProjectIndex,
   onDocumentClosed: (document) => {
     const filePath = uriToFilePath(document.uri);
-    canonicalSyntaxByUri.delete(document.uri);
-    if (filePath) {
-      projectIndex.clearOpenDocument(filePath);
-      projectIndex.invalidateFile(filePath);
+    projectByUri.delete(document.uri);
+    if (!filePath) return;
+    for (const index of workspaceIndexes) {
+      index.clearOpenDocument(filePath);
+      index.invalidateFile(filePath);
     }
   },
   workspace: {
@@ -354,10 +369,7 @@ const environment: LspServerEnvironment = {
     installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
     installDependencies,
     onWatchedFileChanged: (filePath) => {
-      projectIndex.invalidateFile(filePath);
-      // Declaration lookup also scans the roots without project-specific aliases.
-      const workspace = getProjectIndex(sourceRoots);
-      if (workspace !== projectIndex) workspace.invalidateFile(filePath);
+      for (const index of workspaceIndexes) index.invalidateFile(filePath);
     }
   }
 };

@@ -3208,6 +3208,7 @@ async function resolveImportTargetInContext(
   return resolveImportTargetFilePath(importerFilePath, importPath, {
     vfs: context.vfs,
     dependencies: context.progress?.dependencies,
+    baseUrl: context.baseUrl,
     importMappings: context.importMappings,
     ...(context.getSessionForFilePath
       ? { getSessionForFilePath: context.getSessionForFilePath }

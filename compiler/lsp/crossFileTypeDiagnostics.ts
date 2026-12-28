@@ -24,6 +24,8 @@ import { uriToFilePath } from "./importFixes";
 import { ambientModuleHasNamedExport } from "./importedDeclarations";
 
 export interface CollectCrossFileTypeDiagnosticsParams {
+  importMappings?: Readonly<Record<string, string>>;
+  baseUrl?: string;
   uri: string;
   session: AnalysisSession;
   sourceRoots: string[];
@@ -34,6 +36,7 @@ export interface CollectModuleNotFoundDiagnosticsParams {
   uri: string;
   session: AnalysisSession;
   importMappings?: Readonly<Record<string, string>>;
+  baseUrl?: string;
   getSessionForFilePath?: (filePath: string) => ClassResolverSessionLike | null | Promise<ClassResolverSessionLike | null>;
 }
 
@@ -63,6 +66,7 @@ export async function collectModuleNotFoundDiagnostics(
   const diagnostics: Diagnostic[] = [];
   const resolutionOptions = {
     importMappings: params.importMappings,
+    baseUrl: params.baseUrl,
     getSessionForFilePath: params.getSessionForFilePath
   };
   for (const importStatement of collectImportStatements(session.ast)) {
@@ -178,6 +182,8 @@ export async function collectCrossFileTypeDiagnostics(
   const options = {
     uri: params.uri,
     sourceRoots: params.sourceRoots,
+    ...(params.importMappings ? { importMappings: params.importMappings } : {}),
+    ...(params.baseUrl ? { baseUrl: params.baseUrl } : {}),
     classResolverCache: createClassResolverCache(),
     ...(params.getSessionForFilePath
       ? { getSessionForFilePath: params.getSessionForFilePath }
@@ -307,10 +313,7 @@ export async function collectCrossFileTypeDiagnostics(
       continue;
     }
     const importPath = importStatement.from.value;
-    const resOptions = {
-      ...(params.getSessionForFilePath ? { getSessionForFilePath: params.getSessionForFilePath } : {}),
-    };
-    const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importPath, resOptions);
+    const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importPath, params);
     if (!targetFilePath) {
       if (!session.ambientModuleDeclarations || importStatement.specifiers.length === 0) {
         continue;

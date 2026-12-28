@@ -137,6 +137,30 @@ describe("resolveImportTargetFilePath", () => {
     ).toBe(target);
   });
 
+  it("checks each editor candidate before falling back to another source extension", async () => {
+    const importer = resolve("/virtual/main.vx");
+    const open = resolve("/virtual/api.vx");
+    const saved = resolve("/virtual/api.ts");
+    const options = {
+      vfs: new MemoryVfs(new Set([saved])),
+      getSessionForFilePath: (path: string) => path === open ? { ast: {} } : null,
+      importMappings: { "@api": resolve("/virtual/api") }
+    };
+    expect(await resolveImportTargetFilePath(importer, "./api", options)).toBe(open);
+    expect(await resolveImportTargetFilePath(importer, "@api", options)).toBe(open);
+    expect(await resolveImportTargetFilePath(importer, "./api.ts", options)).toBe(saved);
+  });
+
+  it("keeps package names separate from local siblings unless a base URL is configured", async () => {
+    const importer = resolve("/virtual/main.vx");
+    const target = resolve("/virtual/src/api.vx");
+    const vfs = new MemoryVfs(new Set([resolve("/virtual/api.vx"), target, resolve("/virtual/src/fs.vx")]));
+    expect(await resolveImportTargetFilePath(importer, "api", { vfs })).toBeNull();
+    const options = { vfs, baseUrl: resolve("/virtual/src") };
+    expect(await resolveImportTargetFilePath(importer, "api", options)).toBe(target);
+    expect(await resolveImportTargetFilePath(importer, "fs", options)).toBeNull();
+  });
+
   it("resolves bare specifiers through absolute import mappings", async () => {
     const importer = join(root, "example", "main.vx");
     const target = join(root, "runtime", "myengine-runtime.vx");

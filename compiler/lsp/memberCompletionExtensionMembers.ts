@@ -40,6 +40,8 @@ async function extensionReceiverMatchesResolvedType(
     ...(options.uri ? { uri: options.uri } : {}),
     ...(options.sourceRoots ? { sourceRoots: options.sourceRoots } : {}),
     ...(options.vfs ? { vfs: options.vfs } : {}),
+    ...(options.importMappings ? { importMappings: options.importMappings } : {}),
+    ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
     ...(options.ambientModuleDeclarations
       ? { ambientModuleDeclarations: options.ambientModuleDeclarations }
       : {}),
@@ -194,10 +196,7 @@ export async function collectAvailableExtensionMembers(
       continue;
     }
     const importStatement = statement as ImportStatement;
-    const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importStatement.from.value, {
-      ...(options.vfs ? { vfs: options.vfs } : {}),
-      getSessionForFilePath: options.getSessionForFilePath
-    });
+    const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importStatement.from.value, options);
     if (!targetFilePath) {
       continue;
     }

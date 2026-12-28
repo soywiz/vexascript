@@ -1,0 +1,2 @@
+import { User } from "./api"
+function label(u: User) { return u.^^^live }

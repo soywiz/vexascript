@@ -91,6 +91,8 @@ export interface CompletionSessionLike {
 }
 
 export interface CompletionRequestOptions {
+  importMappings?: Readonly<Record<string, string>>;
+  baseUrl?: string;
   text?: string;
   triggerCharacter?: string;
   uri?: string;

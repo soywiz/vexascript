@@ -73,31 +73,30 @@ func ImportedTypeMemberDefinition(importer, specifier string, members []string, 
 }
 
 func (sources *declarationSources) navigationEntry(importer, specifier string) string {
-	if strings.HasPrefix(specifier, ".") {
+	target := sources.moduleSource(importer, specifier)
+	if strings.HasPrefix(specifier, ".") && filepath.Ext(target) != ".vx" {
 		if declared := declarationFile(importerPath(importer, specifier)); declared != "" {
 			return declared
 		}
 	}
-	return sources.moduleSource(importer, specifier)
+	return target
 }
 
 func (sources *declarationSources) moduleSource(importer, specifier string) string {
 	paths := sources.importPaths(importer)
-	relative := strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../")
+	exists := sources.moduleLookup()
 	if mapped := paths.Mappings[specifier]; mapped != "" {
-		if path := sources.editorSourceFile(mapped); path != "" {
-			return path
-		}
-	} else if paths.BaseURL != "" && !relative && !filepath.IsAbs(specifier) {
-		if path := sources.editorSourceFile(filepath.Join(paths.BaseURL, filepath.FromSlash(specifier))); path != "" {
+		if path := exists.file(mapped); path != "" {
 			return path
 		}
 	}
-	if path := sources.editorSourceFile(importerPath(importer, specifier)); path != "" {
-		return path
+	if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") || filepath.IsAbs(specifier) {
+		return exists.path(importerPath(importer, specifier))
 	}
-	if relative {
-		return ""
+	if paths.BaseURL != "" && paths.Mappings[specifier] == "" && !IsNodeBuiltin(specifier) {
+		if path := exists.path(filepath.Join(paths.BaseURL, filepath.FromSlash(specifier))); path != "" {
+			return path
+		}
 	}
 	return packageDeclarationEntry(importer, specifier)
 }
@@ -110,38 +109,19 @@ func importerPath(importer, specifier string) string {
 	return filepath.Clean(path)
 }
 
-func editorSourceCandidates(path string) []string {
-	sourceSuffixes := []string{".vx", ".ts", ".tsx", ".json", ".txt", ".css"}
-	candidates := []string{path}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".vx", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".txt", ".css":
-	default:
-		candidates = candidates[:0]
-		for _, suffix := range sourceSuffixes {
-			candidates = append(candidates, path+suffix)
-		}
-		candidates = append(candidates, path)
+func (sources *declarationSources) moduleLookup() moduleLookup {
+	if sources.openProgram == nil {
+		return regularFile
 	}
-	return candidates
-}
-
-func (sources *declarationSources) editorSourceFile(path string) string {
-	candidates := editorSourceCandidates(path)
-	for _, candidate := range candidates {
-		if regularFile(candidate) {
-			return candidate
-		}
-	}
-	return sources.openSourceFile(candidates)
-}
-
-func (sources *declarationSources) openSourceFile(candidates []string) string {
-	if sources.openProgram != nil {
-		for _, candidate := range candidates {
-			if program, open := sources.openProgram(candidate); open && program != nil {
-				return candidate
+	return func(path string) bool {
+		// Looking up a missing candidate also records the dependency, so
+		// opening it later can invalidate a previously selected sibling.
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".vx", ".ts", ".tsx":
+			if program, open := sources.openProgram(path); open && program != nil {
+				return true
 			}
 		}
+		return regularFile(path)
 	}
-	return ""
 }

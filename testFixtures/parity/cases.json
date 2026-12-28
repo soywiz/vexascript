@@ -719,6 +719,16 @@
   {"name": "lsp-imported-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-imported-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/imported-extension/duration.ts", "destination": "imported-extension/duration.ts"}
   ]},
+  {"name": "lsp-import-order", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-import-order.input", "setup": [
+    {"source": "import-order/api.ts", "destination": "api.ts"},
+    {"source": "import-order/api.ts", "destination": "src/shared.ts"},
+    {"source": "import-order/vexascript.json", "destination": "vexascript.json"}
+  ]},
+  {"name": "lsp-provider-first", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-provider-first.input", "setup": [
+    {"source": "import-order/api.ts", "destination": "api.ts"},
+    {"source": "import-order/api.ts", "destination": "src/shared.ts"},
+    {"source": "import-order/vexascript.json", "destination": "vexascript.json"}
+  ]},
   {"name": "lsp-open-imports", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-open-imports.input", "setup": [
     {"source": "open-imports/saved.vx", "destination": "units.vx"}
   ]},

@@ -1,5 +1,5 @@
 import { hasRecognizedModuleFileExtension, LANGUAGE_FILE_EXTENSION } from "./language";
-import { dirname, resolve } from "./utils/path";
+import { dirname, isAbsolutePath, resolve } from "./utils/path";
 import { vfs, type Vfs, type VfsDirEntry } from "./vfs";
 import nodeBuiltins from "./node-builtins.json";
 
@@ -77,6 +77,7 @@ export interface ModuleResolutionOptions {
   vfs?: Vfs | undefined;
   importMappings?: Readonly<Record<string, string>> | undefined;
   getSessionForFilePath?: GetSessionForFilePath | undefined;
+  baseUrl?: string | undefined;
   fileExistsCache?: Map<string, Promise<boolean>>;
   dependencies?: Set<string> | undefined;
   pnpmVirtualStore?: boolean | undefined;
@@ -119,19 +120,18 @@ export async function resolveImportTargetFilePath(
   options: ModuleResolutionOptions = {}
 ): Promise<string | null> {
   const activeVfs = options.vfs ?? vfs();
-  const mappedTarget = options.importMappings?.[importPath];
-  if (mappedTarget) {
-    const mappedPath = resolve(mappedTarget);
-    const candidates = hasRecognizedModuleFileExtension(mappedPath)
-      ? [mappedPath]
-      : [`${mappedPath}${LANGUAGE_FILE_EXTENSION}`, `${mappedPath}.ts`, `${mappedPath}.tsx`, `${mappedPath}.json`, `${mappedPath}.txt`, mappedPath];
-    for (const candidate of candidates) {
-      if (await hasImportTarget(candidate, activeVfs, options)) {
-        return candidate;
-      }
-    }
+  const mapped = options.importMappings?.[importPath];
+  const local = importPath.startsWith("./") || importPath.startsWith("../") || isAbsolutePath(importPath);
+  // A package import must not accidentally pick up a sibling source file.
+  // Local aliases and baseUrl share the same extension order as relative imports.
+  let target = importPath;
+  if (typeof mapped === "string" && mapped) {
+    target = resolve(mapped);
+  } else if (!local) {
+    if (!options.baseUrl || isNodeBuiltin(importPath)) return null;
+    target = resolve(options.baseUrl, importPath);
   }
-  for (const candidate of candidateImportTargetFilePaths(importerFilePath, importPath)) {
+  for (const candidate of candidateImportTargetFilePaths(importerFilePath, target)) {
     if (await hasImportTarget(candidate, activeVfs, options)) {
       return candidate;
     }

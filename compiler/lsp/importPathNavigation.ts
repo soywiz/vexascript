@@ -28,12 +28,14 @@ async function resolveImportedFilePath(
   specifier: string,
   context: ResolveContext
 ): Promise<string | null> {
+  const target = await resolveImportTargetInContext(importerFilePath, specifier, context);
   if (specifier.startsWith(".")) {
-    return await resolveRelativeDtsPath(importerFilePath, specifier, { vfs: context.vfs })
-      ?? await resolveImportTargetInContext(importerFilePath, specifier, context);
+    // The declaration resolver also considers ordinary .ts siblings.
+    // Preserve a selected VexaScript source before trying those fallbacks.
+    if (target?.endsWith(".vx")) return target;
+    return await resolveRelativeDtsPath(importerFilePath, specifier, { vfs: context.vfs }) ?? target;
   }
-  return await resolveImportTargetInContext(importerFilePath, specifier, context)
-    ?? await resolveNodeModulesTypingsPath(importerFilePath, specifier, { vfs: context.vfs });
+  return target ?? await resolveNodeModulesTypingsPath(importerFilePath, specifier, { vfs: context.vfs });
 }
 
 async function navigationProgram(filePath: string, context: ResolveContext): Promise<Program | null> {

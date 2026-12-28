@@ -43,21 +43,25 @@ func exportTarget(value any) string {
 
 var moduleExtensions = []string{".vx", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".txt", ".css"}
 
-func moduleFile(path string) string {
+// Source resolution tests disk and editor contents at each candidate
+// before falling back to the next extension.
+type moduleLookup func(string) bool
+
+func (exists moduleLookup) file(path string) string {
 	for _, extension := range moduleExtensions {
 		if strings.HasSuffix(strings.ToLower(path), extension) {
-			if regularFile(path) {
+			if exists(path) {
 				return filepath.Clean(path)
 			}
 			return ""
 		}
 	}
 	for _, extension := range moduleExtensions {
-		if candidate := path + extension; regularFile(candidate) {
+		if candidate := path + extension; exists(candidate) {
 			return filepath.Clean(candidate)
 		}
 	}
-	if regularFile(path) {
+	if exists(path) {
 		return filepath.Clean(path)
 	}
 	return ""
@@ -69,7 +73,11 @@ func regularFile(path string) bool {
 }
 
 func asModulePath(path string) string {
-	if direct := moduleFile(path); direct != "" {
+	return moduleLookup(regularFile).path(path)
+}
+
+func (exists moduleLookup) path(path string) string {
+	if direct := exists.file(path); direct != "" {
 		return direct
 	}
 	info, err := os.Stat(path)
@@ -80,13 +88,13 @@ func asModulePath(path string) string {
 	rootExport := exportTarget(pkg.Exports)
 	for _, entry := range []string{rootExport, pkg.Module, pkg.Main} {
 		if entry != "" {
-			if candidate := moduleFile(filepath.Join(path, filepath.FromSlash(entry))); candidate != "" {
+			if candidate := exists.file(filepath.Join(path, filepath.FromSlash(entry))); candidate != "" {
 				return candidate
 			}
 		}
 	}
 	for _, name := range []string{"index.vx", "index.js", "index.mjs", "index.cjs", "index.json", "index.ts", "index.tsx"} {
-		if candidate := filepath.Join(path, name); regularFile(candidate) {
+		if candidate := filepath.Join(path, name); exists(candidate) {
 			return filepath.Clean(candidate)
 		}
 	}

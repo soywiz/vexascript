@@ -1,0 +1,4 @@
+{
+  "importMappings": { "@api": "./api", "@fresh": "./fresh.vx" },
+  "compilerOptions": { "baseUrl": "./src" }
+}
