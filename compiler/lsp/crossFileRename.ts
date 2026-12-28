@@ -4,6 +4,7 @@ import { isDomRuntimeNode } from "compiler/runtime/domDeclarations";
 import { isEcmaScriptRuntimeNode, isVexaScriptRuntimeNode } from "compiler/runtime/ecmascriptDeclarations";
 import type { PrepareRenameResult, WorkspaceEdit } from "vscode-languageserver/node.js";
 import {
+  aliasAtPosition,
   ambientDeclarationLocationForSymbol,
   localRenameWorkspaceEdit,
   resolveCanonicalSymbol,
@@ -13,6 +14,8 @@ import {
   type ResolveContext
 } from "./crossFileContext";
 import { resolveReferencesAcrossFiles } from "./crossFileReferences";
+import { findMemberExpressionAtPosition, resolveCanonicalMemberSymbol } from "./crossFileTypeResolution";
+import { nodeRange } from "./ranges";
 import { createPrepareRename } from "./navigation";
 
 function isVirtualRuntimeFilePath(filePath: string): boolean {
@@ -70,12 +73,25 @@ export async function resolvePrepareRenameAcrossFiles(
   if (!context.session.analysis) {
     return null;
   }
-  return createPrepareRename(
+  const alias = aliasAtPosition(context);
+  if (alias?.exported) {
+    const range = nodeRange(alias.binding.importedNode);
+    if (range) return { range, placeholder: alias.binding.importedName };
+  }
+  const local = createPrepareRename(
     context.session.analysis,
     context.line,
     context.character,
     context.session.ast ?? undefined
   );
+  if (local || !context.session.ast) return local;
+
+  const member = findMemberExpressionAtPosition(context.session.ast, context.line, context.character);
+  if (!(member?.property instanceof Identifier)) return null;
+  const owner = await resolveCanonicalMemberSymbol(context);
+  if (!owner || owner.extension || !owner.filePath.endsWith(".vx")) return null;
+  const range = nodeRange(member.property);
+  return range ? { range, placeholder: member.property.name } : null;
 }
 
 export async function resolveRenameAcrossFiles(
@@ -94,7 +110,7 @@ export async function resolveRenameAcrossFiles(
     return null;
   }
 
-  const locations = await resolveReferencesAcrossFiles(context, true);
+  const locations = await resolveReferencesAcrossFiles(context, true, true);
   if (locations.length === 0) {
     return localRenameWorkspaceEdit(context, newName);
   }

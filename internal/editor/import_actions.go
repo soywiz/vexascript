@@ -149,6 +149,18 @@ func workspaceImportFile(roots []string, path string) bool {
 	return false
 }
 
+// Use the same candidate set for auto-imports, references and rename.
+// An open file may not exist on disk until the first save.
+func (w Workspace) workspaceFiles(roots []string) []string {
+	files := w.importFiles(roots)
+	for _, uri := range w.OpenURIs {
+		if file, ok := FilePath(uri); ok && workspaceImportFile(roots, file) && !slices.Contains(files, file) {
+			files = append(files, file)
+		}
+	}
+	return files
+}
+
 func (w Workspace) importSources(path string) iter.Seq2[string, *importSummary] {
 	return func(yield func(string, *importSummary) bool) {
 		root := filepath.Dir(path)
@@ -156,12 +168,7 @@ func (w Workspace) importSources(path string) iter.Seq2[string, *importSummary] 
 		if len(roots) == 0 && root != filepath.Dir(root) {
 			roots = []string{root}
 		}
-		files := w.importFiles(roots)
-		for _, uri := range w.OpenURIs {
-			if file, ok := FilePath(uri); ok && file != path && workspaceImportFile(roots, file) {
-				files = append(files, file)
-			}
-		}
+		files := w.workspaceFiles(roots)
 		aliases := make(map[string]string)
 		for alias := range project.ResolveImportPaths(root).Mappings {
 			if target, err := modulegraph.Resolve(path, alias); err == nil && target != "" {

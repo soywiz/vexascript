@@ -1,0 +1,2 @@
+import { total, Point } from "@api"
+const x = total + new Point().val^^^ue

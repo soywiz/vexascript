@@ -43,6 +43,7 @@ import { dirname } from "compiler/utils/path";
 
 
 export interface CanonicalMemberSymbol {
+  extension?: boolean;
   className: string;
   memberName: string;
   filePath: string;
@@ -482,6 +483,9 @@ export async function resolveTypeDefinitionAcrossFiles(
     currentFilePath,
     predicate: isTypeLikeDeclaration,
     includeRuntime: true,
+    ...(context.vfs ? { vfs: context.vfs } : {}),
+    ...(context.importMappings ? { importMappings: context.importMappings } : {}),
+    ...(context.baseUrl ? { baseUrl: context.baseUrl } : {}),
     sourceRoots: roots,
     ...(context.getSessionForFilePath
       ? { getSessionForFilePath: context.getSessionForFilePath }
@@ -1074,10 +1078,8 @@ export function findClassMemberDeclarationAtPosition(
   character: number
 ): { className: string; member: ClassMemberInfo } | null {
   for (const statement of program.body) {
-    if (!(statement instanceof ClassStatement)) {
-      continue;
-    }
-    const classStatement = statement as ClassStatement;
+    const classStatement = unwrapExportedDeclaration(statement) ?? statement;
+    if (!(classStatement instanceof ClassStatement)) continue;
     for (const parameter of classPropertyParameters(classStatement)) {
       const member = classMemberInfoByName(classStatement, bindingNameText(parameter.name));
       if (!member || !containsPosition(member.range, { line, character })) {
@@ -1157,6 +1159,7 @@ export async function resolveCanonicalMemberSymbol(context: ResolveContext): Pro
         className: resolvedClassName,
         memberName,
         filePath: inScopeExtension.filePath,
+        extension: true,
         range: extensionRange
       };
     }

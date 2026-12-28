@@ -309,6 +309,15 @@ type RenamePreparation struct {
 }
 
 func (d *Document) PrepareRename(position Position) *RenamePreparation {
+	if spec := importedAliasAt(d, position); spec != nil {
+		return &RenamePreparation{Range: LSPRange(spec.Imported), Placeholder: spec.Imported.Name}
+	}
+	member := d.memberAt(position)
+	if _, property := d.renameableMember(member); property != nil {
+		if _, extension := d.Analysis.MemberExtension(member); !extension {
+			return &RenamePreparation{Range: LSPRange(property), Placeholder: property.Name}
+		}
+	}
 	if parameter, location := d.documentationParameterAt(position); parameter != nil {
 		return &RenamePreparation{Range: location, Placeholder: parameter.Name}
 	}
@@ -326,6 +335,12 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	}
 	if path, ok := FilePath(d.URI); ok {
 		if source := binding.SourcePath(); source != "" && source != path {
+			switch binding.Declaration.(type) {
+			case *syntax.Field, *syntax.PrimaryParameter:
+				if filepath.Ext(source) == ".vx" {
+					return &RenamePreparation{Range: LSPRange(identifier), Placeholder: identifier.Name}
+				}
+			}
 			return nil
 		}
 	}

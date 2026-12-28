@@ -1,0 +1,6 @@
+import { total as num, Point as P, Count as C, Mode as M } from "@api"
+const y = n^^^um + num
+const p: P = new P()
+console.log(p.value)
+const count: C = 3
+const mode: M = M.On

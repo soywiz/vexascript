@@ -1,0 +1,5 @@
+export const to^^^tal = 123
+export class Point { value: number = 1 }
+export function plus(total: number) { return total + 1 }
+export type Count = number
+export enum Mode { On, Off }

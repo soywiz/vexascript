@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -63,18 +64,38 @@ func namedImport(binding *analysis.Binding) (*syntax.Import, *syntax.ImportBindi
 	return nil, nil
 }
 
-func (w Workspace) referenceTarget(doc *Document, binding *analysis.Binding) referenceTarget {
+// The imported spelling in "import { total as num }" has no local
+// binding. The alias and its uses belong to the importing document.
+func importedAliasAt(doc *Document, pos Position) *syntax.ImportBinding {
+	if decl := importAt(doc, pos); decl != nil {
+		for _, spec := range decl.Specifiers {
+			if spec.Local != nil && LSPRange(spec.Imported).contains(pos) {
+				return spec
+			}
+		}
+	}
+	return nil
+}
+
+func (w Workspace) referenceTarget(doc *Document, binding *analysis.Binding, pos Position) referenceTarget {
 	path, ok := FilePath(doc.URI)
-	if binding == nil || !ok {
+	if !ok {
 		return referenceTarget{}
 	}
-	if decl, specifier := namedImport(binding); decl != nil {
-		if target, err := modulegraph.Resolve(path, decl.Path()); err == nil && filepath.Ext(target) == ".vx" {
+	decl, specifier := namedImport(binding)
+	if public := importedAliasAt(doc, pos); public != nil {
+		decl, specifier = importAt(doc, pos), public
+	} else if binding == nil || specifier != nil && specifier.Local != nil {
+		return referenceTarget{}
+	}
+	if decl != nil {
+		if target := modulegraph.ModuleSource(path, decl.Path(), w.openProgram); filepath.Ext(target) == ".vx" {
 			owner := w.document(target)
 			if definition := owner.topLevelBinding(specifier.Imported.Name); definition != nil {
 				return referenceTarget{owner, target, definition}
 			}
 		}
+		return referenceTarget{}
 	}
 	if doc.topLevelBinding(binding.Name.Name) == binding {
 		return referenceTarget{doc, path, binding}
@@ -118,7 +139,23 @@ func (w Workspace) memberSymbolAt(doc *Document, binding *analysis.Binding, iden
 	return nil
 }
 
-func (w Workspace) memberReferences(doc *Document, target Location, includeDeclaration bool) []Location {
+func (d *Document) renameableMember(member *syntax.Member) (*Location, *syntax.Identifier) {
+	target := d.sourcedMember(member)
+	if target == nil {
+		return nil, nil
+	}
+	path, ok := FilePath(target.URI)
+	if !ok || filepath.Ext(path) != ".vx" {
+		return nil, nil
+	}
+	property, ok := member.Property.(*syntax.Identifier)
+	if !ok {
+		return nil, nil
+	}
+	return target, property
+}
+
+func (w Workspace) memberReferences(doc *Document, target Location, name string, includeDeclaration bool) []Location {
 	targetPath, _ := FilePath(target.URI)
 	roots := w.Roots
 	if len(roots) == 0 {
@@ -128,7 +165,7 @@ func (w Workspace) memberReferences(doc *Document, target Location, includeDecla
 	if includeDeclaration {
 		locations = append(locations, target)
 	}
-	files := workspaceSources(roots)
+	files := w.workspaceFiles(roots)
 	if current, ok := FilePath(doc.URI); ok && !slices.Contains(files, current) {
 		files = append(files, current)
 	}
@@ -138,7 +175,7 @@ func (w Workspace) memberReferences(doc *Document, target Location, includeDecla
 			continue
 		}
 		seen[path] = true
-		candidate := w.referenceDocument(doc, path)
+		candidate := w.referenceDocument(doc, path, name)
 		if candidate == nil || candidate.Analysis == nil {
 			continue
 		}
@@ -166,7 +203,7 @@ func (w Workspace) memberReferences(doc *Document, target Location, includeDecla
 	return locations
 }
 
-func (w Workspace) referenceDocument(doc *Document, path string) *Document {
+func (w Workspace) referenceDocument(doc *Document, path, name string) *Document {
 	uri := URI(path)
 	if uri == doc.URI {
 		return doc
@@ -177,6 +214,10 @@ func (w Workspace) referenceDocument(doc *Document, path string) *Document {
 		}
 	}
 	if source, err := os.ReadFile(path); err == nil {
+		// Avoid parsing and checking unrelated files during workspace searches.
+		if name != "" && !bytes.Contains(source, []byte(name)) && !bytes.Contains(source, []byte("\\u")) {
+			return nil
+		}
 		return OpenWithImports(uri, string(source), w.openProgram)
 	}
 	return nil
@@ -198,18 +239,24 @@ func (w Workspace) References(doc *Document, position Position, includeDeclarati
 	}
 	binding, identifier := doc.bindingAt(position)
 	if target := w.memberSymbolAt(doc, binding, identifier); target != nil {
-		return w.memberReferences(doc, *target, includeDeclaration)
+		return w.memberReferences(doc, *target, identifier.Name, includeDeclaration)
 	}
-	if target := doc.sourcedMember(doc.memberAt(position)); target != nil {
-		return w.memberReferences(doc, *target, includeDeclaration)
+	member := doc.memberAt(position)
+	if target := doc.sourcedMember(member); target != nil {
+		property, _ := member.Property.(*syntax.Identifier)
+		name := ""
+		if property != nil {
+			name = property.Name
+		}
+		return w.memberReferences(doc, *target, name, includeDeclaration)
 	}
-	if target := doc.typeSymbolAt(position, binding); target != nil {
-		return w.typeReferences(doc, target, includeDeclaration)
+	if target, local := doc.referenceTypeAt(position, binding); target != nil {
+		return w.typeReferences(doc, typeReferenceQuery{typeNavigation: target, includeDeclaration: includeDeclaration, localAlias: local})
 	}
-	return w.referencesTo(doc, binding, w.referenceTarget(doc, binding), includeDeclaration)
+	return w.referencesTo(doc, binding, w.referenceTarget(doc, binding, position), includeDeclaration, false)
 }
 
-func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target referenceTarget, includeDeclaration bool) []Location {
+func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target referenceTarget, includeDeclaration, rename bool) []Location {
 	if target.binding == nil {
 		return doc.referencesTo(binding, includeDeclaration)
 	}
@@ -223,7 +270,7 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 	}
 	locations := make([]Location, 0)
 	seen := make(map[string]bool)
-	for _, path := range workspaceSources(roots) {
+	for _, path := range w.workspaceFiles(roots) {
 		if seen[path] {
 			continue
 		}
@@ -232,7 +279,7 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 			locations = append(locations, target.doc.referencesTo(target.binding, includeDeclaration)...)
 			continue
 		}
-		candidate := w.document(path)
+		candidate := w.referenceDocument(doc, path, target.binding.Name.Name)
 		if candidate == nil || candidate.Analysis == nil {
 			continue
 		}
@@ -241,15 +288,21 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 			if !ok {
 				continue
 			}
-			source, err := modulegraph.Resolve(path, decl.Path())
-			if err != nil || source != target.path {
-				continue
-			}
 			for _, specifier := range decl.Specifiers {
-				if specifier.Local == nil && specifier.Imported.Name == target.binding.Name.Name {
-					bound := candidate.Analysis.Bindings[specifier.Imported]
-					locations = append(locations, candidate.referencesTo(bound, includeDeclaration)...)
+				if specifier.Imported.Name != target.binding.Name.Name {
+					continue
 				}
+				if modulegraph.ModuleSource(path, decl.Path(), w.openProgram) != target.path {
+					break
+				}
+				if specifier.Local != nil {
+					locations = append(locations, Location{candidate.URI, LSPRange(specifier.Imported)})
+					if rename {
+						continue
+					}
+				}
+				bound := candidate.Analysis.Bindings[specifier.BoundName()]
+				locations = append(locations, candidate.referencesTo(bound, includeDeclaration)...)
 			}
 		}
 	}
@@ -272,16 +325,20 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 	}
 	binding, identifier := doc.bindingAt(position)
 	if target := w.memberSymbolAt(doc, binding, identifier); target != nil {
-		return workspaceRenameEdit(w.memberReferences(doc, *target, true), newName), nil
+		return workspaceRenameEdit(w.memberReferences(doc, *target, identifier.Name, true), newName), nil
 	}
-	if target := doc.typeSymbolAt(position, binding); target != nil && target.renameable() {
-		return workspaceRenameEdit(w.typeReferences(doc, target, true), newName), nil
+	if target, property := doc.renameableMember(doc.memberAt(position)); target != nil {
+		return workspaceRenameEdit(w.memberReferences(doc, *target, property.Name, true), newName), nil
 	}
-	target := w.referenceTarget(doc, binding)
+	if target, local := doc.referenceTypeAt(position, binding); target != nil && (local || target.renameable()) {
+		query := typeReferenceQuery{typeNavigation: target, includeDeclaration: true, rename: true, localAlias: local}
+		return workspaceRenameEdit(w.typeReferences(doc, query), newName), nil
+	}
+	target := w.referenceTarget(doc, binding, position)
 	if _, specifier := namedImport(binding); target.binding == nil && specifier != nil && specifier.Local == nil {
 		return nil, fmt.Errorf("Cannot rename %q without its source declaration", specifier.Imported.Name)
 	}
-	references := w.referencesTo(doc, binding, target, true)
+	references := w.referencesTo(doc, binding, target, true, true)
 	if target.binding != nil && !slices.Contains(references, Location{target.doc.URI, LSPRange(target.binding.Name)}) {
 		return nil, nil
 	}

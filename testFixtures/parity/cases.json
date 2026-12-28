@@ -390,6 +390,13 @@
   {"name": "lsp-eof-before-shutdown", "args": ["lsp", "--bogus"], "setup": [], "expected": "empty.expected", "exitCode": 1},
   {"name": "lsp-stdio-with-transport-flag", "args": ["lsp", "--socket=1"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": [], "expected": "lsp-initialize-capabilities.expected"},
   {"name": "lsp", "args": ["lsp"], "input": "lsp.input", "protocol": "lsp"},
+  {"name": "lsp-reference-ownership", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-reference-ownership.input", "setup": [
+    {"source": "reference-ownership/vexascript.json", "destination": "alpha/vexascript.json"},
+    {"source": "reference-ownership/vexascript.json", "destination": "beta/vexascript.json"},
+    {"source": "reference-ownership/api.vx", "destination": "alpha/api.ts"},
+    {"source": "reference-ownership/api.vx", "destination": "beta/api.vx"},
+    {"source": "reference-ownership/client.vx", "destination": "beta/client.vx"}
+  ]},
   {"name": "lsp-cross-file-symbol-references", "args": ["lsp", "--stdio"], "input": "lsp-cross-file-symbol-references.input", "protocol": "lsp", "setup": [
     {"source": "navigation-corpus/projects/class-references/a.vx", "destination": "class-references/a.vx"},
     {"source": "navigation-corpus/projects/class-references/b.vx", "destination": "class-references/b.vx"},

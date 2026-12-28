@@ -1,4 +1,4 @@
-import { AnnotationStatement, ArrowFunctionExpression, BlockStatement, CallExpression, ClassStatement, ExportStatement, ExprStatement, FunctionStatement, Identifier, ImportStatement, InterfaceStatement, NamespaceStatement, VarStatement } from "compiler/ast/ast";
+import { AnnotationStatement, ArrowFunctionExpression, BlockStatement, CallExpression, ClassStatement, EnumStatement, ExportStatement, ExprStatement, FunctionStatement, Identifier, ImportStatement, InterfaceStatement, NamespaceStatement, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
 import type { Program, Statement } from "compiler/ast/ast";
 /**
  * Shared cross-file navigation context: resolve-context/session contracts,
@@ -28,7 +28,7 @@ import {
   isEcmaScriptRuntimeNode,
   isVexaScriptRuntimeNode
 } from "compiler/runtime/ecmascriptDeclarations";
-import { dirname, resolve } from "compiler/utils/path";
+import { dirname } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
 export interface SessionLike {
   ast: Program | null;
@@ -231,17 +231,10 @@ export function declarationRangeForName(statement: Statement, name: string) {
     }
     return nodeRange(bindingIdentifiers(variableStatement.name).find((item) => item.name === name) ?? variableStatement.name);
   }
-  if (statement instanceof ClassStatement) {
-    return nodeRange((statement as ClassStatement).name);
-  }
-  if (statement instanceof AnnotationStatement) {
-    return nodeRange((statement as AnnotationStatement).name);
-  }
-  if (statement instanceof InterfaceStatement) {
-    return nodeRange((statement as InterfaceStatement).name);
-  }
-  if (statement instanceof FunctionStatement) {
-    return nodeRange((statement as FunctionStatement).name);
+  if (statement instanceof ClassStatement || statement instanceof AnnotationStatement ||
+      statement instanceof InterfaceStatement || statement instanceof FunctionStatement ||
+      statement instanceof TypeAliasStatement || statement instanceof EnumStatement) {
+    return nodeRange(statement.name);
   }
   return nodeRange(statement);
 }
@@ -582,33 +575,19 @@ export function rangesEqual(
   );
 }
 
-export async function findMatchingImportSpecifierPositions(
-  importerAst: Program,
-  importerFilePath: string,
-  symbol: CanonicalSymbol,
-  context: ResolveContext
-): Promise<Array<{ line: number; character: number }>> {
-  const positions: Array<{ line: number; character: number }> = [];
-  for (const statement of importerAst.body) {
-    if (!(statement instanceof ImportStatement)) {
-      continue;
-    }
-    const importStatement = statement as ImportStatement;
-    const targetFilePath = await resolveImportTargetInContext(importerFilePath, importStatement.from.value, context);
-    if (!targetFilePath || resolve(targetFilePath) !== resolve(symbol.filePath)) {
-      continue;
-    }
-    for (const specifier of importStatement.specifiers) {
-      if (specifier.imported.name !== symbol.name || !specifier.imported.firstToken) {
-        continue;
-      }
-      positions.push({
-        line: specifier.imported.firstToken.range.start.line,
-        character: specifier.imported.firstToken.range.start.column
-      });
-    }
+// The exported name in a named alias has no local binding. Its local
+// spelling has an independent rename range, including at use sites.
+export function aliasAtPosition(context: ResolveContext): { binding: ImportBinding; exported: boolean } | null {
+  const { ast, analysis } = context.session;
+  if (!ast || !analysis) return null;
+  const symbol = analysis.getSymbolAt(context.line, context.character)?.symbol.node;
+  for (const binding of importBindings(ast.body)) {
+    if (binding.localNode === binding.importedNode) continue;
+    const range = nodeRange(binding.importedNode);
+    if (range && containsPosition(range, context)) return { binding, exported: true };
+    if (symbol === binding.localNode) return { binding, exported: false };
   }
-  return positions;
+  return null;
 }
 
 export async function readTextDocument(context: ResolveContext, filePath: string): Promise<string | null> {

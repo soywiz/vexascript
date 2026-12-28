@@ -699,7 +699,8 @@ export async function scanProjectMyFiles(
 export async function getProjectSessionForFilePath(
   filePath: string,
   context: ProjectContext,
-  requiredName?: string
+  requiredName?: string,
+  fallbackIndex?: ProjectIndex
 ): Promise<ProjectSessionLike | null> {
   if (context.getSessionForFilePath) {
     const provided = await context.getSessionForFilePath(filePath, requiredName);
@@ -709,6 +710,6 @@ export async function getProjectSessionForFilePath(
   }
 
   const sourceRoots = context.sourceRoots ?? [];
-  const index = getProjectIndex(sourceRoots, context.vfs, context.importMappings);
+  const index = fallbackIndex ?? getProjectIndex(sourceRoots, context.vfs, context.importMappings);
   return index.getSessionForFilePath(filePath, requiredName);
 }
