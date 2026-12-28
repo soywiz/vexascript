@@ -88,14 +88,18 @@ func (d *Document) importedNamesAndPaths() (map[string]bool, map[string]bool) {
 // ImportIndex belongs to one language server. Only the request goroutine
 // publishes entries. Open buffers always take precedence and are never cached.
 type ImportIndex struct {
-	Watched bool
-	paths   []string
-	entries map[string]*importSummary
+	Watched          bool
+	paths            []string
+	entries          map[string]*importSummary
+	referenceSources map[string][]byte
+	referenceBytes   int
 }
 
 func (index *ImportIndex) Clear() {
 	index.paths = nil
 	index.entries = nil
+	index.referenceSources = nil
+	index.referenceBytes = 0
 }
 
 type importSymbol struct {

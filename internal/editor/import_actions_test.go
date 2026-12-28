@@ -147,3 +147,82 @@ func TestWorkspaceSourcesPreserveDirectoryOrder(t *testing.T) {
 		t.Fatalf("unexpected workspace traversal: %v", got)
 	}
 }
+
+func TestReferenceIndexUsesWatchedSourcesAndOpenBuffers(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "client.vx")
+	api := filepath.Join(root, "api.vx")
+	write := func(path, source string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, after, _ := strings.Cut("export const inv^^^oiceTotal = 1", "^^^")
+	write(api, before+after)
+	doc := Open(URI(api), before+after)
+	const use = "import { invoiceTotal } from \"./api\"\nconsole.log(invoiceTotal)"
+	write(path, use)
+	var buffer *Document
+	index := &ImportIndex{Watched: true}
+	w := Workspace{Roots: []string{root}, Imports: index, OpenDocument: func(uri string) *Document {
+		if uri == URI(path) {
+			return buffer
+		}
+		return nil
+	}}
+	check := func(want int) {
+		t.Helper()
+		refs := w.References(doc, Position{Character: len(before)}, true)
+		if len(refs) != want {
+			t.Fatalf("want %d references, got %+v", want, refs)
+		}
+	}
+	check(3)
+	// A watched workspace retains its disk snapshot until the notification.
+	write(path, "export const unrelated = 0")
+	check(3)
+	buffer = Open(URI(path), use+"\nconsole.log(invoiceTotal)")
+	check(4)
+	index.Clear()
+	check(4)
+	buffer = nil
+	check(1)
+	write(path, use)
+	index.Clear()
+	check(3)
+	index.Watched = false
+	write(path, "export const unrelated = 0")
+	check(1)
+	write(path, use)
+	check(3)
+}
+
+func TestReferenceSourceBudgetAndRoots(t *testing.T) {
+	root := t.TempDir()
+	index := &ImportIndex{Watched: true, referenceBytes: referenceSourceBudget}
+	w := Workspace{Roots: []string{root}, Imports: index}
+	read := func(root string) {
+		t.Helper()
+		path := filepath.Join(root, "client.vx")
+		if err := os.WriteFile(path, []byte("const x = 1"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if source, err := w.referenceSource(path); err != nil || string(source) != "const x = 1" {
+			t.Fatalf("disk fallback returned %q, %v", source, err)
+		}
+	}
+	read(root)
+	if len(index.referenceSources) != 0 {
+		t.Fatal("retained a source over budget")
+	}
+	index.Clear()
+	read(t.TempDir())
+	if len(index.referenceSources) != 0 || index.referenceBytes != 0 {
+		t.Fatal("retained a source outside the watched roots")
+	}
+	read(root)
+	if len(index.referenceSources) != 1 || index.referenceBytes == 0 {
+		t.Fatal("refresh did not restore the source budget")
+	}
+}

@@ -225,6 +225,29 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 	return locations
 }
 
+// Cache only disk text. Resolution can depend on unsaved imports, so each
+// matching document still gets the current workspace's semantic context.
+const referenceSourceBudget = 8 << 20
+
+func (w Workspace) referenceSource(path string) ([]byte, error) {
+	index := w.Imports
+	if index == nil || !index.Watched || len(w.Roots) == 0 {
+		return os.ReadFile(path)
+	}
+	if source, found := index.referenceSources[path]; found {
+		return source, nil
+	}
+	source, err := os.ReadFile(path)
+	if err == nil && cap(source) <= referenceSourceBudget-index.referenceBytes && workspaceImportFile(w.Roots, path) {
+		if index.referenceSources == nil {
+			index.referenceSources = make(map[string][]byte)
+		}
+		index.referenceSources[path] = source
+		index.referenceBytes += cap(source)
+	}
+	return source, err
+}
+
 func (w Workspace) referenceDocument(doc *Document, path, name string) *Document {
 	uri := URI(path)
 	if uri == doc.URI {
@@ -235,7 +258,7 @@ func (w Workspace) referenceDocument(doc *Document, path, name string) *Document
 			return candidate
 		}
 	}
-	if source, err := os.ReadFile(path); err == nil {
+	if source, err := w.referenceSource(path); err == nil {
 		// Avoid parsing and checking unrelated files during workspace searches.
 		if name != "" && !bytes.Contains(source, []byte(name)) && !bytes.Contains(source, []byte("\\u")) {
 			return nil
