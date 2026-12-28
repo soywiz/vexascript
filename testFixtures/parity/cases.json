@@ -2457,6 +2457,12 @@
   {"name": "object-assignment-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "expected": "object-assignment/bundle.expected", "files": {"checked.mjs": "object-assignment/bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "object-assignment/run.expected"}, "setup": [
     {"source": "object-assignment/main.vx", "destination": "main.vx"}
   ]},
+  {"name": "object-assignment-generic", "args": ["run", "generic.vx"], "expected": "object-assignment/generic.expected", "setup": [
+    {"source": "object-assignment/generic.vx", "destination": "generic.vx"}
+  ]},
+  {"name": "object-assignment-generic-invalid", "args": ["bundle", "generic-invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "object-assignment/generic-invalid.expected", "setup": [
+    {"source": "object-assignment/generic-invalid.vx", "destination": "generic-invalid.vx"}
+  ]},
   {"name": "object-assignment-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "object-assignment/invalid.expected", "setup": [
     {"source": "object-assignment/invalid.vx", "destination": "invalid.vx"}
   ]},

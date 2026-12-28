@@ -1,0 +1,6 @@
+interface Context { roots?: string[] }
+interface Options<T> extends Context { item: T }
+function describe(value: object) { return typeof value }
+function count(value: Context & { dependencies?: Set<string> | undefined }) { return value.roots?.length ?? 0 }
+function inspect<T>(options: Options<T>) { console.log(describe(options), count(options)) }
+inspect({ item: 1, roots: ["src"] })

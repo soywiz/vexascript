@@ -1,0 +1,7 @@
+@WORK@/generic-invalid.vx:3:11 - error MYL2008: Argument 1 of type 'Options<number>' is not assignable to parameter 'value' of type 'object & { item: string }'
+3   accepts(options)
+            ~~~~~~~
+@WORK@/generic-invalid.vx:4:12 - error MYL2008: Argument 1 of type 'Options<number>' is not assignable to parameter 'value' of type 'object & { label: string }'
+4   requires(options)
+             ~~~~~~~
+Compilation failed for @WORK@/generic-invalid.vx

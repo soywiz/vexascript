@@ -1,0 +1,8 @@
+interface Options<T> { item: T }
+function inspect(options: Options<number>) {
+  accepts(options)
+  requires(options)
+}
+function accepts(value: object & { item: string }) { console.log(value) }
+function requires(value: object & { label: string }) { console.log(value) }
+inspect({ item: 1 })

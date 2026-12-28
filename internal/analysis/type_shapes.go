@@ -362,6 +362,11 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		}
 	}
 	if to == "object" {
+		// A generic interface keeps its type arguments through comparison
+		// instead of being reduced to "object" like a plain interface.
+		if declaration, _ := resolveInterfaceContract(from, source); declaration != nil {
+			return true
+		}
 		base, _ := typeReference(from)
 		class, _ := source.classType(base)
 		_, _, array := r.assignmentArrayType(from, source, false)
@@ -404,6 +409,11 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 		left, object := objectShape(from, source)
 		if !object {
 			left, object = instance.classFieldsForAssignment(right)
+		}
+		if !object {
+			if declaration, origin := resolveInterfaceContract(from, source); declaration != nil {
+				left, object = interfaceShape(declaration, origin, make(map[aliasReference]bool), plainRecord)
+			}
 		}
 		if object {
 			if records == nil {
