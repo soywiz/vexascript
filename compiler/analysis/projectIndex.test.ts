@@ -64,6 +64,29 @@ describe("ProjectIndex", () => {
     expect(await index.scanMyFiles()).toEqual([]);
   });
 
+  it("filters cached reference candidates without hiding edits or invalidated files", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-reference-candidates-"));
+    const index = getProjectIndex([root]);
+    const file = join(root, "saved.vx");
+    await writeFile(file, "class Unrelated");
+    index.enableFileWatching();
+    expect(await index.scanMyFiles("balance")).toEqual([file]);
+    await index.getSessionForFilePath(file, "balance");
+    expect(await index.scanMyFiles("balance")).toEqual([]);
+    expect(await index.scanMyFiles()).toEqual([file]);
+    const edit = index.upsertOpenDocument(file, "class Account { balance: number = 1 }");
+    expect(await index.scanMyFiles("balance")).toEqual([file]);
+    await edit;
+    expect(await index.scanMyFiles("balance")).toEqual([file]);
+    index.clearOpenDocument(file);
+    expect(await index.scanMyFiles("balance")).toEqual([]);
+    await writeFile(file, "class Account { balance: number = 2 }");
+    index.invalidateFile(file);
+    expect(await index.scanMyFiles("balance")).toEqual([file]);
+    expect((await index.getSessionForFilePath(file, "balance"))?.ast).toBeTruthy();
+    expect(index.getMetrics()).toMatchObject({ diskReadCalls: 2, diskSessionBuilds: 1 });
+  });
+
   it("includes unsaved workspace files while keeping the watched disk listing separate", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-open-index-"));
     const index = getProjectIndex([root]);

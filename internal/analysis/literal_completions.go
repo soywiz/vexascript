@@ -130,6 +130,7 @@ func (r *Result) ContextualProperty(object *syntax.Object, name string) (string,
 	if expected.scope == nil {
 		return "", "", nil
 	}
+	expected.name = nonNullableType(expected.name)
 	if shape, known := expected.recordShape(make(map[aliasReference]bool), recordWithStringIndex); known {
 		if field, exists := shape.field(name); exists {
 			path, declaration := field.member.source()

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/soywiz/vexascript/internal/analysis"
 	"github.com/soywiz/vexascript/internal/lexer"
@@ -126,17 +127,17 @@ func (w Workspace) memberReferenceTarget(doc *Document, binding *analysis.Bindin
 	return referenceTarget{}
 }
 
-func (w Workspace) memberSymbolAt(doc *Document, binding *analysis.Binding, identifier *syntax.Identifier) *Location {
+func (w Workspace) memberSymbolAt(doc *Document, binding *analysis.Binding) *Location {
 	if target := w.memberReferenceTarget(doc, binding); target.binding != nil {
 		return &Location{target.doc.URI, LSPRange(target.binding.Name)}
 	}
 	if binding != nil && binding.Kind == "enumMember" && binding.Name != nil {
 		return &Location{doc.URI, LSPRange(binding.Name)}
 	}
-	if binding != nil && identifier == binding.Name {
+	if binding != nil && binding.Name != nil {
 		switch binding.Declaration.(type) {
 		case *syntax.PrimaryParameter, *syntax.Field:
-			return &Location{doc.URI, LSPRange(identifier)}
+			return &Location{doc.URI, LSPRange(binding.Name)}
 		}
 	}
 	return nil
@@ -182,6 +183,17 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 		if candidate == nil || candidate.Analysis == nil {
 			continue
 		}
+		// Local fields also own keys in explicitly typed object literals.
+		if path == targetPath {
+			if binding, _ := candidate.bindingAt(target.Range.Start); binding == nil {
+				if group, _ := candidate.localFieldAt(target.Range.Start); group != nil {
+					for _, use := range group.uses {
+						locations = append(locations, Location{candidate.URI, use})
+					}
+					continue
+				}
+			}
+		}
 		var references []Location
 		for id, binding := range candidate.Analysis.Bindings {
 			if id != binding.Name && binding.Name != nil && binding.SourcePath() == targetPath &&
@@ -190,6 +202,13 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 			}
 		}
 		syntax.WalkNodes(candidate.Program, func(node syntax.Node) bool {
+			if object, ok := node.(*syntax.Object); ok {
+				candidate.contextualFieldUses(object, name, func(id *syntax.Identifier, declaration Location) {
+					if declaration == target {
+						references = append(references, Location{candidate.URI, LSPRange(id)})
+					}
+				})
+			}
 			member, ok := node.(*syntax.Member)
 			if !ok || member.Computed {
 				return true
@@ -226,22 +245,197 @@ func (w Workspace) referenceDocument(doc *Document, path, name string) *Document
 	return nil
 }
 
-func (d *Document) specialReferences(position Position, includeDeclaration bool) ([]Location, bool) {
+// Local structural fields often have no binder symbol. Join each use to
+// its exact declaration span, including nested keys in typed initializers.
+func (d *Document) contextualFieldUses(object *syntax.Object, name string, add func(*syntax.Identifier, Location)) {
+	for _, child := range object.Properties {
+		entry, ok := child.(*syntax.ObjectEntry)
+		if !ok || entry.Computed || entry.Shorthand {
+			continue
+		}
+		key, ok := entry.Key.(*syntax.Identifier)
+		if !ok || name != "" && key.Name != name {
+			continue
+		}
+		_, path, declaration := d.Analysis.ContextualProperty(object, key.Name)
+		if id, ok := declaration.(*syntax.Identifier); ok && id.Name == key.Name && filepath.Ext(path) == ".vx" {
+			add(key, Location{URI(path), LSPRange(id)})
+		}
+	}
+}
+
+type localFieldGroup struct {
+	source      string
+	exported    bool
+	name        string
+	declaration Range
+	uses        []Range
+}
+
+func (d *Document) localFieldAt(position Position) (*localFieldGroup, Range) {
+	if d.Analysis == nil || d.Program == nil {
+		return nil, Range{}
+	}
+	groups := make(map[Range]*localFieldGroup)
+	var selected *localFieldGroup
+	var span Range
+	add := func(id *syntax.Identifier, declaration Range) {
+		group := groups[declaration]
+		if group == nil {
+			group = &localFieldGroup{name: id.Name, declaration: declaration}
+			groups[declaration] = group
+		}
+		use := LSPRange(id)
+		if use != declaration {
+			group.uses = append(group.uses, use)
+		}
+		if use.contains(position) {
+			selected, span = group, use
+		} else if declaration.contains(position) {
+			selected, span = group, declaration
+		}
+	}
+	exportedNames := make(map[string]bool)
+	for _, statement := range d.Program.Body {
+		if exp, ok := statement.(*syntax.Export); ok && exp.From == nil && exp.Specifiers != nil {
+			for _, specifier := range *exp.Specifiers {
+				exportedNames[specifier.LocalName()] = true
+			}
+		}
+	}
+	for _, statement := range d.Program.Body {
+		exp, exported := statement.(*syntax.Export)
+		if exported {
+			statement = exp.Declaration
+		}
+		if owner, ok := statement.(*syntax.Interface); ok {
+			for _, child := range owner.Members {
+				if field, ok := child.(*syntax.InterfaceProperty); ok {
+					r := LSPRange(field.Name)
+					add(field.Name, r)
+					groups[r].exported = exported || exportedNames[owner.Name.Name]
+				}
+			}
+		}
+	}
+	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
+		switch n := node.(type) {
+		case *syntax.Member:
+			id, ok := n.Property.(*syntax.Identifier)
+			if !ok || n.Computed || d.Analysis.Bindings[id] != nil {
+				return true
+			}
+			if field := d.localInterfaceProperty(n); field != nil {
+				if r := LSPRange(field.Name); groups[r] != nil {
+					add(id, r)
+				}
+			} else if target := d.localPropertyDefinition(n); target != nil {
+				add(id, target.Range)
+			}
+		case *syntax.Object:
+			d.contextualFieldUses(n, "", func(id *syntax.Identifier, target Location) {
+				if target.URI == d.URI {
+					if groups[target.Range] != nil {
+						add(id, target.Range)
+					}
+				} else if use := LSPRange(id); use.contains(position) {
+					selected = &localFieldGroup{name: id.Name, declaration: target.Range, source: target.URI}
+					span = use
+				}
+			})
+		case *syntax.Variable:
+			if object, ok := n.Initializer.(*syntax.Object); ok && n.TypeAnnotation != nil {
+				d.literalFieldUses(object, n.TypeAnnotation, nil, add)
+			}
+		}
+		return true
+	}, nil)
+	if selected != nil {
+		slices.SortFunc(selected.uses, func(a, b Range) int { return compare(a.Start, b.Start) })
+	}
+	return selected, span
+}
+
+func (d *Document) literalFieldUses(object *syntax.Object, annotation *syntax.Identifier, path []string, add func(*syntax.Identifier, Range)) {
+	var owner *syntax.Interface
+	if !strings.HasPrefix(annotation.Name, "{") {
+		name, _, _ := strings.Cut(annotation.Name, "<")
+		file, decl := d.Analysis.TypeDeclaration(name, annotation.Range.Start.Offset)
+		if file == "" || URI(file) != d.URI {
+			return
+		}
+		switch decl := decl.(type) {
+		case *syntax.TypeAlias:
+			annotation = decl.TargetType
+		case *syntax.Interface:
+			owner = decl
+		default:
+			return
+		}
+	}
+	for _, child := range object.Properties {
+		entry, ok := child.(*syntax.ObjectEntry)
+		if !ok || entry.Computed || entry.Shorthand {
+			continue
+		}
+		key, ok := entry.Key.(*syntax.Identifier)
+		if !ok {
+			continue
+		}
+		next, keys := annotation, append(path, key.Name)
+		if owner != nil {
+			next = nil
+			for _, m := range owner.Members {
+				if field, ok := m.(*syntax.InterfaceProperty); ok && field.Name.Name == key.Name {
+					next, keys = field.TypeAnnotation, nil
+					break
+				}
+			}
+		} else if location, found := d.Program.ObjectTypePropertyPath(annotation.Range, keys); found {
+			add(key, FromSourceRange(location))
+		}
+		if nested, ok := entry.Value.(*syntax.Object); ok && next != nil {
+			d.literalFieldUses(nested, next, keys, add)
+		}
+	}
+}
+
+func (d *Document) specialReferences(position Position, includeDeclaration bool, workspace *Workspace) ([]Location, bool) {
 	if parameter, _ := d.documentationParameterAt(position); parameter != nil {
 		return d.referencesTo(d.Analysis.Bindings[parameter], includeDeclaration), true
 	}
 	if annotation, _ := d.localAnnotationAt(position); annotation != nil {
 		return d.annotationReferences(annotation, includeDeclaration), true
 	}
+	if binding, _ := d.bindingAt(position); binding == nil {
+		if group, _ := d.localFieldAt(position); group != nil {
+			uri := d.URI
+			if group.source != "" {
+				uri = group.source
+			}
+			if (group.exported || uri != d.URI) && workspace != nil {
+				target := Location{uri, group.declaration}
+				return workspace.memberReferences(d, target, group.name, includeDeclaration), true
+			}
+			locations := make([]Location, 0, len(group.uses)+1)
+			if includeDeclaration {
+				locations = append(locations, Location{uri, group.declaration})
+			}
+			for _, use := range group.uses {
+				locations = append(locations, Location{d.URI, use})
+			}
+			return locations, true
+		}
+	}
 	return nil, false
 }
 
 func (w Workspace) References(doc *Document, position Position, includeDeclaration bool) []Location {
-	if references, found := doc.specialReferences(position, includeDeclaration); found {
+	if references, found := doc.specialReferences(position, includeDeclaration, &w); found {
 		return references
 	}
 	binding, identifier := doc.bindingAt(position)
-	if target := w.memberSymbolAt(doc, binding, identifier); target != nil {
+	if target := w.memberSymbolAt(doc, binding); target != nil {
 		return w.memberReferences(doc, *target, identifier.Name, includeDeclaration)
 	}
 	member := doc.memberAt(position)
@@ -323,11 +517,11 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 	if _, err := syntax.Parse("let "+newName+" = 0", lexer.Options{}); err != nil {
 		return nil, fmt.Errorf("Invalid identifier %q", newName)
 	}
-	if references, found := doc.specialReferences(position, true); found {
+	if references, found := doc.specialReferences(position, true, &w); found {
 		return workspaceRenameEdit(references, newName), nil
 	}
 	binding, identifier := doc.bindingAt(position)
-	if target := w.memberSymbolAt(doc, binding, identifier); target != nil {
+	if target := w.memberSymbolAt(doc, binding); target != nil {
 		return workspaceRenameEdit(w.memberReferences(doc, *target, identifier.Name, true), newName), nil
 	}
 	if target, property := doc.renameableMember(doc.memberAt(position)); target != nil {

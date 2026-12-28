@@ -216,6 +216,16 @@ func (doc *Document) sourcedMember(member *syntax.Member) *Location {
 	if file, declaration := doc.Analysis.MemberSource(member); declaration != nil && file != "" {
 		location := URI(file)
 		_, extension := doc.Analysis.MemberExtension(member)
+		// Optional receivers may retain the field source even when the
+		// property itself has no binding. Require the exact declaration.
+		if id, ok := declaration.(*syntax.Identifier); ok {
+			if binding := doc.Analysis.Bindings[id]; binding != nil && id == binding.Name {
+				switch binding.Declaration.(type) {
+				case *syntax.Field, *syntax.PrimaryParameter:
+					return &Location{location, LSPRange(id)}
+				}
+			}
+		}
 		if location != doc.URI || extension {
 			return &Location{location, LSPRange(declaration)}
 		}

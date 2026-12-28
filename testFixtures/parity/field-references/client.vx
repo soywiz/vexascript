@@ -1,0 +1,7 @@
+import { Account as Wallet } from "./model"
+export function read(x: Wallet, y: Wallet | undefined) {
+  return x.balance + (y?.balance ?? 0)
+}
+
+const second: Wallet = { balance: 8 }
+console.log(second.balance)

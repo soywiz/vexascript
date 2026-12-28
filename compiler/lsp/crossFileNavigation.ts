@@ -46,7 +46,7 @@ import {
 import {
   resolveImplicitReceiverMemberDefinition
 } from "./crossFileImplicitReceiver";
-import { resolveReferencesAcrossFiles as resolveReferencesAcrossFilesImpl } from "./crossFileReferences";
+import { localFieldAt, literalFieldAt, resolveReferencesAcrossFiles as resolveReferencesAcrossFilesImpl } from "./crossFileReferences";
 import {
   resolvePrepareRenameAcrossFiles as resolvePrepareRenameAcrossFilesImpl,
   resolveRenameAcrossFiles as resolveRenameAcrossFilesImpl
@@ -819,6 +819,13 @@ export async function resolveDefinitionAcrossFiles(context: ResolveContext): Pro
       return memberDefinition;
     }
   }
+
+  const property = localFieldAt(context);
+  if (property && property.range !== property.field.declaration) {
+    return { uri: context.uri, range: property.field.declaration };
+  }
+  const literal = await literalFieldAt(context);
+  if (literal) return { uri: pathToUri(literal.symbol.filePath), range: literal.symbol.range };
 
   const implicitReceiverDefinition = await resolveImplicitReceiverMemberDefinition(context);
   if (implicitReceiverDefinition) {

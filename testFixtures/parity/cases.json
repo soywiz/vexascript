@@ -2555,6 +2555,18 @@
   ]},
   {"name": "lsp-guarded-nullable-write", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-guarded-nullable-write.input"},
   {"name": "lsp-structural-paths", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-structural-paths.input"},
+  {"name": "lsp-field-references", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-field-references.input"},
+  {"name": "lsp-exported-fields", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-exported-fields.input", "setup": [
+    {"source": "field-references/model.vx", "destination": "model.vx"},
+    {"source": "field-references/client.vx", "destination": "client.vx"},
+    {"source": "field-references/other.vx", "destination": "other.vx"},
+    {"source": "field-references/main.vx", "destination": "main.vx"}
+  ]},
+  {"name": "imported-interface-field", "args": ["run", "main.vx"], "expected": "field-references/main.expected", "setup": [
+    {"source": "field-references/model.vx", "destination": "model.vx"},
+    {"source": "field-references/client.vx", "destination": "client.vx"},
+    {"source": "field-references/main.vx", "destination": "main.vx"}
+  ]},
   {"name": "guarded-initialization-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "exitCode": 1, "expected": "guarded-initialization/invalid.expected", "setup": [
     {"source": "guarded-initialization/invalid.vx", "destination": "invalid.vx"}
   ]},

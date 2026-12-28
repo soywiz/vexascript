@@ -1,0 +1,49 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":1,"languageId":"vexa","text":"interface Entry {\n  left: { kind: string; tag: number }\n  right: { kind: string }\n}\nfunction check(x: Entry, y: Entry) {\n  console.log(x.left.kind, x.right.kind)\n  return y.left.kind\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":11}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":11},"context":{"includeDeclaration":true}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":11},"newName":"updated"},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":6,"character":17}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":6,"character":17},"context":{"includeDeclaration":false}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":6,"character":17},"newName":"updated"},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":2},"contentChanges":[{"text":"type Entry<T> = { left: { kind: T }; right: { kind: T } }\nfunction check(x: Entry<number>, y: Entry<string>) {\n  console.log(x.left.kind, x.right.kind)\n  return y.left.kind\n}\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":27}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":27},"context":{"includeDeclaration":true}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":27},"newName":"updated"},"id":10}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":3,"character":17}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":3,"character":17},"context":{"includeDeclaration":false}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":3,"character":17},"newName":"updated"},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":3},"contentChanges":[{"text":"interface Account { balance: number }\ninterface Other { balance: number }\nfunction read(x: Account, y: Other, z: Account | undefined) {\n  console.log(x.balance, y.balance)\n  return z?.balance\n}\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":21}},"id":14}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":21},"context":{"includeDeclaration":true}},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":21},"newName":"updated"},"id":16}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":13}},"id":17}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":13},"context":{"includeDeclaration":false}},"id":18}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":13},"newName":"updated"},"id":19}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":4},"contentChanges":[{"text":"class Account { balance: number = 1 }\nclass Other { balance: number = 2 }\nfunction read(x: Account, y: Other, z: Account | undefined) {\n  console.log(x.balance, y.balance)\n  return z?.balance\n}\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":17}},"id":20}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":17},"context":{"includeDeclaration":true}},"id":21}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":17},"newName":"updated"},"id":22}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":13}},"id":23}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":13},"context":{"includeDeclaration":false}},"id":24}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":13},"newName":"updated"},"id":25}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":5},"contentChanges":[{"text":"function check(x: { left: { kind: string }; right: { kind: string } }) {\n  console.log(x.left.kind, x.right.kind)\n  return x.left.kind\n}\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":29}},"id":26}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":29},"context":{"includeDeclaration":true}},"id":27}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":0,"character":29},"newName":"updated"},"id":28}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":17}},"id":29}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":17},"context":{"includeDeclaration":false}},"id":30}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":2,"character":17},"newName":"updated"},"id":31}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx","version":6},"contentChanges":[{"text":"interface Entry {\n  left: { kind: string }\n  right: { kind: string }\n}\nconst x: Entry = { left: { kind: \"a\" }, right: { kind: \"b\" } }\nconsole.log(x.left.kind, x.right.kind)\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":11}},"id":32}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":11},"context":{"includeDeclaration":true}},"id":33}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":1,"character":11},"newName":"updated"},"id":34}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":5,"character":34}},"id":35}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":5,"character":34},"context":{"includeDeclaration":false}},"id":36}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":5,"character":34},"newName":"updated"},"id":37}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":28}},"id":38}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":28},"context":{"includeDeclaration":false}},"id":39}
+{"jsonrpc":"2.0","method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT_URI@/read.vx"},"position":{"line":4,"character":28},"newName":"updated"},"id":40}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":41}
+{"jsonrpc":"2.0","method":"exit","params":{}}

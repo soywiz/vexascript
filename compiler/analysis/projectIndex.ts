@@ -10,6 +10,7 @@ import { dirname, extname, relative, resolve } from "compiler/utils/path";
 import { vfs, type Vfs } from "compiler/vfs";
 
 export interface ProjectSessionLike {
+  source?: string;
   ast: Program | null;
   analysis: Analysis | null;
 }
@@ -390,15 +391,23 @@ export class ProjectIndex {
     return [...groups.values()].filter(group => group.count > 1).sort((a, b) => b.count - a.count);
   }
 
-  async scanMyFiles(): Promise<string[]> {
+  async scanMyFiles(requiredName?: string): Promise<string[]> {
     const disk = this.watchingFiles
       ? await (this.watchedFiles ??= this.readWorkspaceFiles())
       : await this.readWorkspaceFiles();
     // Keep the watched disk listing independent from open buffers. New files
     // can provide declarations before the first save, even during indexing.
-    const files = [...disk];
+    const files: string[] = [];
     const open = new Set([...this.openOverrides.keys(), ...this.pendingOpenOverrides.keys()]);
-    for (const path of disk) open.delete(path);
+    for (const path of disk) {
+      // A cached negative match needs no session request. New, changed and
+      // open files must still go through the ordinary resolution path.
+      if (!open.delete(path) && requiredName) {
+        const cached = this.diskSessions.get(path);
+        if (cached && !mayContainName(cached.source, requiredName)) continue;
+      }
+      files.push(path);
+    }
     for (const path of open) {
       if (extname(path) !== ".vx") continue;
       if (this.sourceRoots.some(root => relative(root, path).split("/").every(
@@ -447,6 +456,7 @@ export class ProjectIndex {
     let analysis: Analysis | null | undefined;
     const metrics = this.metrics;
     return {
+      source,
       ast: parsed.ast,
       get analysis(): Analysis | null {
         if (analysis === undefined) {

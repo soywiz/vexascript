@@ -326,6 +326,9 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	}
 	binding, identifier := d.bindingAt(position)
 	if binding == nil {
+		if group, span := d.localFieldAt(position); group != nil {
+			return &RenamePreparation{Range: span, Placeholder: group.name}
+		}
 		if target := d.typeSymbolAt(position, binding); target != nil && target.renameable() {
 			return &RenamePreparation{Range: target.span, Placeholder: target.name}
 		}
@@ -348,7 +351,7 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 }
 
 func (d *Document) References(p Position, includeDeclaration bool) []Location {
-	if references, found := d.specialReferences(p, includeDeclaration); found {
+	if references, found := d.specialReferences(p, includeDeclaration, nil); found {
 		return references
 	}
 	target, _ := d.bindingAt(p)

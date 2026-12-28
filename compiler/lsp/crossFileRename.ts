@@ -13,7 +13,7 @@ import {
   VIRTUAL_VEXA_DECLARATION_FILE_PATH,
   type ResolveContext
 } from "./crossFileContext";
-import { resolveReferencesAcrossFiles } from "./crossFileReferences";
+import { literalFieldAt, localFieldAt, resolveReferencesAcrossFiles } from "./crossFileReferences";
 import { findMemberExpressionAtPosition, resolveCanonicalMemberSymbol } from "./crossFileTypeResolution";
 import { nodeRange } from "./ranges";
 import { createPrepareRename } from "./navigation";
@@ -78,6 +78,10 @@ export async function resolvePrepareRenameAcrossFiles(
     const range = nodeRange(alias.binding.importedNode);
     if (range) return { range, placeholder: alias.binding.importedName };
   }
+  const property = localFieldAt(context);
+  if (property) return { range: property.range, placeholder: property.field.name };
+  const literal = await literalFieldAt(context);
+  if (literal) return { range: literal.range, placeholder: literal.symbol.memberName };
   const local = createPrepareRename(
     context.session.analysis,
     context.line,

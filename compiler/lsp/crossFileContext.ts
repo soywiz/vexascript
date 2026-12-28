@@ -31,6 +31,7 @@ import {
 import { dirname } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
 export interface SessionLike {
+  source?: string;
   ast: Program | null;
   analysis: Analysis | null;
   externalDeclarations?: Statement[];
@@ -43,8 +44,8 @@ export interface SessionLike {
 }
 
 export interface ResolveContext {
+  referenceIndex?: import("compiler/analysis/projectIndex").ProjectIndex;
   uri: string;
-  document?: { uri: string; getText(): string };
   line: number;
   character: number;
   session: SessionLike;

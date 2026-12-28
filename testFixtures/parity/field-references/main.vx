@@ -1,0 +1,3 @@
+import { read } from "./client"
+console.log(read({ balance: 4 }, undefined))
+console.log(read({ balance: 5 }, { balance: 3 }))

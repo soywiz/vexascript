@@ -24,7 +24,7 @@ import type {
   TextEdit
 } from "vscode-languageserver/node.js";
 import type { TextDocument } from "vscode-languageserver-textdocument";
-import type { ProjectSessionLike } from "compiler/analysis/projectIndex";
+import type { ProjectIndex, ProjectSessionLike } from "compiler/analysis/projectIndex";
 import type { CanonicalSyntax } from "compiler/canonicalSyntax";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
 import {
@@ -125,6 +125,8 @@ export interface LspServerEnvironment {
   getCanonicalSyntax?(uri: string): CanonicalSyntax;
   /** Resolves the analysis session for a project file; `() => null` without a workspace. */
   getSessionForFilePath: GetSessionForFilePath;
+  /** Index that owns both the disk listing and pending editor overlays. */
+  getReferenceIndex?(): ProjectIndex;
   /** Called with the raw initialize params before capabilities are computed. */
   onInitialize?(params: InitializeParams): void;
   /** Keeps a workspace index in sync with the open editor documents. */
@@ -407,6 +409,7 @@ export function startLspServer(options: LspServerOptions): void {
       importMappings: environment.getImportMappings?.(uri) ?? {},
       ...(baseUrl ? { baseUrl } : {}),
       ...(canonicalSyntax ? { canonicalSyntax } : {}),
+      ...(environment.getReferenceIndex ? { referenceIndex: environment.getReferenceIndex() } : {}),
       getSessionForFilePath: environment.getSessionForFilePath
     };
   }
@@ -910,7 +913,6 @@ export function startLspServer(options: LspServerOptions): void {
     if (!session.analysis || !session.ast) return null;
     return await resolveDefinitionWithLocalFallback({
       ...featureContext(uri),
-      document: doc,
       line,
       character,
       session
@@ -925,7 +927,6 @@ export function startLspServer(options: LspServerOptions): void {
       if (!session.analysis || !session.ast) return null;
       return resolveDefinitionTargetsWithLocalFallback({
         ...featureContext(params.textDocument.uri),
-        document: doc,
         line: params.position.line,
         character: params.position.character,
         session

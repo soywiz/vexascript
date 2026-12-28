@@ -23,6 +23,7 @@ export interface DeclarationLocation {
 }
 
 export interface AnalysisSession {
+  source?: string;
   ast: Program | null;
   parserErrors: ParseIssue[];
   semanticIssues: AnalysisIssue[];
@@ -55,10 +56,10 @@ export function createAnalysisSession(
   source: string,
   options: AnalysisSessionOptions = {}
 ): AnalysisSession {
-  return analyzeParsedSource(parseSource(source, options.parserOptions), options);
+  return analyzeParsedSource(source, parseSource(source, options.parserOptions), options);
 }
 
-function analyzeParsedSource(parsed: ParseArtifacts, options: AnalysisSessionOptions): AnalysisSession {
+function analyzeParsedSource(source: string, parsed: ParseArtifacts, options: AnalysisSessionOptions): AnalysisSession {
   const externalDeclarations = options.externalDeclarations ?? [];
   const externalDeclarationLocations = options.externalDeclarationLocations ?? new Map();
   const ambientDeclarations = options.ambientDeclarations ?? [];
@@ -84,6 +85,7 @@ function analyzeParsedSource(parsed: ParseArtifacts, options: AnalysisSessionOpt
     ...(options.profile ? { profile: options.profile } : {})
   });
   return {
+    source,
     ast: artifacts.ast,
     parserErrors: artifacts.parserIssues,
     semanticIssues: artifacts.semanticIssues,
@@ -277,6 +279,7 @@ export class AnalysisSessionCache {
 
   private createTrackedSession(
     document: TextDocument,
+    source: string,
     parsed: ParseArtifacts,
     startedAt: number,
     resolved?: ResolvedExternals
@@ -291,7 +294,7 @@ export class AnalysisSessionCache {
           build
         })
       : undefined;
-    const session = analyzeParsedSource(parsed, { ...resolved, ...(profile ? { profile } : {}) });
+    const session = analyzeParsedSource(source, parsed, { ...resolved, ...(profile ? { profile } : {}) });
     observer?.({
       uri: document.uri,
       version: document.version,
@@ -382,7 +385,7 @@ export class AnalysisSessionCache {
       try {
         const resolved = await this.resolveExternals(document, baseSession, resolver, progress, key);
         const session = hasExternals(resolved)
-          ? this.createTrackedSession(document, parsed, monotonicNow(), resolved)
+          ? this.createTrackedSession(document, docText, parsed, monotonicNow(), resolved)
           : baseSession;
         this.metrics.resolvedSessionBuilds += 1;
         // TextDocument can be mutated in place or closed while imports load.
@@ -433,12 +436,12 @@ export class AnalysisSessionCache {
     const external = this.resolvedExternals.get(document.uri);
     if (external && key === external.key) {
       this.metrics.externalCacheHits += 1;
-      const session = this.createTrackedSession(document, parsed, startedAt, external.resolved);
+      const session = this.createTrackedSession(document, source, parsed, startedAt, external.resolved);
       this.metrics.resolvedSessionBuilds += 1;
       this.cacheResolvedSession(document, source, session);
       return { session };
     }
-    const session = this.createTrackedSession(document, parsed, startedAt);
+    const session = this.createTrackedSession(document, source, parsed, startedAt);
     this.metrics.baseSessionBuilds += 1;
     if (!resolver) {
       this.cacheResolvedSession(document, source, session);

@@ -1,3 +1,4 @@
+import { removeNullishFromType } from "../analysis/typeOperations";
 import type { Analysis, AnalysisSymbolMatch } from "../analysis/Analysis";
 import {
   ArrayType,
@@ -31,7 +32,7 @@ import { resolveInScopeExtensionMemberDeclarationAcrossFiles, type ResolvedExten
 import { uriToFilePath } from "./importFixes";
 import { findBestMatchAtPosition } from "./nodeSearch";
 import { getNodeModuleTypings } from "./nodeModulesTypings";
-import { comparePosition, containsPosition, nodeRange } from "./ranges";
+import { comparePosition, containsPosition, nodeRange, type NodeRange } from "./ranges";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, splitOptionalTypeSuffix, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
 
@@ -46,6 +47,7 @@ import { dirname } from "compiler/utils/path";
 export interface CanonicalMemberSymbol {
   extension?: boolean;
   enumMember?: boolean;
+  interfaceMember?: boolean;
   className: string;
   memberName: string;
   filePath: string;
@@ -800,6 +802,7 @@ function positionAtTypeTextOffset(
 interface LocalTypeSources {
   bindings: Map<Identifier, Identifier>;
   annotations: Map<Identifier, Identifier>;
+  interfaces: Map<Identifier, InterfaceStatement>;
   fields: Map<Identifier, { declaration: InterfaceStatement; field: InterfacePropertyMember }>;
 }
 
@@ -809,12 +812,13 @@ function localTypeSources({ session: { analysis, ast } }: ResolveContext) {
   if (!ast || !analysis) return null;
   const cached = localSources.get(analysis);
   if (cached) return cached;
-  const sources: LocalTypeSources = { bindings: new Map(), annotations: new Map(), fields: new Map() };
+  const sources: LocalTypeSources = { bindings: new Map(), annotations: new Map(), interfaces: new Map(), fields: new Map() };
   for (const { identifier, symbol } of analysis.getIdentifierResolutions()) {
     if (symbol.node instanceof Identifier) sources.bindings.set(identifier, symbol.node);
   }
   walkAst(ast, node => {
     if (node instanceof InterfaceStatement) {
+      sources.interfaces.set(node.name, node);
       for (const field of node.members) {
         if (field instanceof InterfacePropertyMember) sources.fields.set(field.name, { declaration: node, field });
       }
@@ -869,8 +873,7 @@ function inlineFieldToken(tokens: Token[], path: string[]) {
   return found;
 }
 
-export function inlineFieldRange(context: ResolveContext, access: MemberExpression) {
-  if (!context.document || context.document.uri !== context.uri) return null;
+export function inlineFieldRange(context: ResolveContext, access: MemberExpression): NodeRange | null {
   const sources = localTypeSources(context);
   if (!sources) return null;
   const path: string[] = [];
@@ -896,14 +899,19 @@ export function inlineFieldRange(context: ResolveContext, access: MemberExpressi
     if (annotation) break;
     current = parent;
   }
-  if (!annotation || annotation.firstToken?.value !== "{") return null;
+  return inlinePathRange(context, annotation, path);
+}
+
+function inlinePathRange(context: ResolveContext, annotation: Identifier | undefined, path: string[]): NodeRange | null {
+  const source = context.session.source;
+  if (!source || !annotation || annotation.firstToken?.value !== "{") return null;
   const start = annotation.firstToken.range.start;
   const end = annotation.lastToken?.range.end;
   if (!end) return null;
   let tokens = inlineTokens.get(annotation);
   if (!tokens) {
     try {
-      tokens = tokenize(context.document.getText().slice(start.offset, end.offset));
+      tokens = tokenize(source.slice(start.offset, end.offset));
     } catch {
       return null;
     }
@@ -916,6 +924,22 @@ export function inlineFieldRange(context: ResolveContext, access: MemberExpressi
     character: point.column + (point.line === 0 ? start.column : 0)
   });
   return { start: position(token.range.start), end: position(token.range.end) };
+}
+
+// A literal key and a member access use the same path through the declared
+// type. Resolve only explicit local annotations, never a shape by spelling.
+export function literalFieldRange(context: ResolveContext, annotation: Identifier, keys: string[]): NodeRange | null {
+  const sources = localTypeSources(context);
+  if (!sources) return null;
+  const owner = sources.bindings.get(annotation);
+  const declaration = owner && sources.interfaces.get(owner);
+  if (declaration) {
+    const field = declaration.members.find(item => item.name.name === keys[0]);
+    if (!(field instanceof InterfacePropertyMember)) return null;
+    return keys.length === 1 ? nodeRange(field.name)
+      : literalFieldRange(context, field.typeAnnotation, keys.slice(1));
+  }
+  return inlinePathRange(context, owner ? sources.annotations.get(owner) : annotation, [...keys].reverse());
 }
 
 function makeSyntheticTypeIdentifier(
@@ -1301,7 +1325,8 @@ export async function resolveCanonicalMemberSymbol(
     return null;
   }
 
-  const objectType = context.session.analysis.getExpressionTypes().get(memberExpression.object);
+  const receiver = context.session.analysis.getExpressionTypes().get(memberExpression.object);
+  const objectType = receiver && removeNullishFromType(receiver);
   if (!objectType || (!(objectType instanceof NamedType) && !(objectType instanceof ArrayType))) {
     return null;
   }
@@ -1342,6 +1367,7 @@ export async function resolveCanonicalMemberSymbol(
     className: resolvedClassName,
     memberName,
     filePath: classResolution.filePath,
+    interfaceMember: classResolution.declaration instanceof InterfaceStatement,
     range: memberInfo.range
   };
 }

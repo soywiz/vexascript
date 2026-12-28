@@ -1,5 +1,12 @@
 import { NamedType, ArrayType } from "../analysis/types";
-import { Identifier } from "compiler/ast/ast";
+import {
+  CallExpression, ExportStatement, FunctionStatement, Identifier, InterfacePropertyMember,
+  InterfaceStatement, MemberExpression, ObjectLiteral, ObjectProperty, VarStatement
+} from "compiler/ast/ast";
+import { parseTypeNameShape, splitOptionalTypeSuffix, splitTopLevelTypeText } from "../analysis/typeNames";
+import type { Analysis } from "../analysis/Analysis";
+import { walkAst } from "compiler/ast/traversal";
+import { removeNullishFromType } from "../analysis/typeOperations";
 
 import type { Location } from "vscode-languageserver/node.js";
 import { dirname, resolve } from "compiler/utils/path";
@@ -11,14 +18,17 @@ import {
   aliasAtPosition,
   importBindings,
   resolveImportTargetInContext,
+  findImportBindingByLocalName,
   findTopLevelDeclarationByName,
   localReferencesFromContext,
   rangesEqual,
   resolveCanonicalSymbol
 } from "./crossFileContext";
 import {
+  type CanonicalMemberSymbol,
   collectMemberExpressions,
-  resolveCanonicalMemberSymbol
+  inlineFieldRange, literalFieldRange, localInterfaceProperty,
+  resolveCanonicalMemberSymbol, resolveTypeDefinitionAcrossFiles
 } from "./crossFileTypeResolution";
 import { pathToUri, uriToFilePath } from "./importFixes";
 import {
@@ -26,19 +36,22 @@ import {
   getProjectSessionForFilePath,
   scanProjectMyFiles
 } from "./projectAnalysis";
-import { nodeRange } from "./ranges";
+import { nodeRange, containsPosition, comparePosition, type NodeRange } from "./ranges";
 import { projectExportResolver } from "./declarationResolver";
 
 async function* referenceSessions(context: ResolveContext, roots: string[], name: string) {
-  const files = await scanProjectMyFiles(roots, context.vfs);
+  const index = context.sourceRoots.length ? context.referenceIndex : undefined;
+  const files = index ? await index.scanMyFiles(name) : await scanProjectMyFiles(roots, context.vfs);
   const current = uriToFilePath(context.uri);
   const currentFile = current && resolve(current);
-  const fallback = getProjectIndex(context.sourceRoots, context.vfs, context.importMappings);
+  const fallback = index ?? getProjectIndex(context.sourceRoots, context.vfs, context.importMappings);
   let currentSeen = false;
   for (const filePath of files) {
     const isCurrent = currentFile === filePath;
     if (isCurrent) currentSeen = true;
-    const session = isCurrent ? context.session : await getProjectSessionForFilePath(filePath, context, name, fallback);
+    const session = isCurrent ? context.session
+      : index ? await index.getSessionForFilePath(filePath, name)
+      : await getProjectSessionForFilePath(filePath, context, name, fallback);
     if (session?.ast) yield { filePath, session, ast: session.ast };
   }
   if (!currentSeen && currentFile && context.session.ast) {
@@ -72,9 +85,10 @@ function referenceProjects(context: ResolveContext) {
 
 export async function resolveMemberReferencesAcrossFiles(
   context: ResolveContext,
-  includeDeclaration: boolean
+  includeDeclaration: boolean,
+  knownSymbol?: CanonicalMemberSymbol
 ): Promise<Location[]> {
-  const memberSymbol = await resolveCanonicalMemberSymbol(context);
+  const memberSymbol = knownSymbol ?? await resolveCanonicalMemberSymbol(context);
   if (!memberSymbol) {
     return [];
   }
@@ -98,6 +112,18 @@ export async function resolveMemberReferencesAcrossFiles(
   }
 
   for await (const { filePath, session, ast } of referenceSessions(context, roots, memberSymbol.memberName)) {
+    if (memberSymbol.interfaceMember) {
+      const uri = pathToUri(filePath);
+      const candidate = { ...await projectFor(filePath), session };
+      for (const use of await matchingLiteralKeys(candidate, memberSymbol)) addLocation(uri, use);
+      if (resolve(filePath) === resolve(memberSymbol.filePath)) {
+        const local = localFieldAt({ ...candidate, ...memberSymbol.range.start });
+        if (local) {
+          for (const use of local.field.uses) addLocation(uri, use);
+          continue;
+        }
+      }
+    }
     if (memberSymbol.enumMember && resolve(filePath) === resolve(memberSymbol.filePath)) {
       // Include bare names in initializers as well as qualified accesses.
       for (const { symbol, identifier } of session.analysis?.getIdentifierResolutions() ?? []) {
@@ -144,7 +170,8 @@ export async function resolveMemberReferencesAcrossFiles(
     // each receiver name once per session and compare declaration locations.
     const owners = new Map<string, boolean>();
     for (const member of members) {
-      const objectType = expressionTypes.get(member.object);
+      const receiver = expressionTypes.get(member.object);
+      const objectType = receiver && removeNullishFromType(receiver);
       if (!objectType || (!(objectType instanceof NamedType) && !(objectType instanceof ArrayType))) {
         continue;
       }
@@ -166,7 +193,161 @@ export async function resolveMemberReferencesAcrossFiles(
     }
   }
 
+  if (memberSymbol.interfaceMember) {
+    // Keep the declaration first and merge typed keys with ordinary uses in source order.
+    const uses = locations.splice(includeDeclaration ? 1 : 0);
+    uses.sort((a, b) => a.uri === b.uri ? comparePosition(a.range.start, b.range.start) : a.uri < b.uri ? -1 : 1);
+    locations.push(...uses);
+  }
   return locations;
+}
+
+interface FieldGroup {
+  exportedOwner?: string;
+  name: string;
+  declaration: NodeRange;
+  uses: NodeRange[];
+}
+
+interface LiteralKey {
+  name: string;
+  range: NodeRange;
+  target: Identifier | { callee: Identifier; index: number };
+}
+
+interface FieldIndex {
+  fields: FieldGroup[];
+  literals: LiteralKey[];
+}
+
+const fieldsByAnalysis = new WeakMap<Analysis, FieldIndex>();
+
+// An inline field has no standalone symbol in the binder. Use its exact
+// declaration span as the identity, even across generic instantiations.
+function fieldIndex(context: ResolveContext): FieldIndex | null {
+  const { analysis, ast, source } = context.session;
+  if (!analysis || !ast || !source) return null;
+  const cached = fieldsByAnalysis.get(analysis);
+  if (cached) return cached;
+  const literals: LiteralKey[] = [];
+  const groups = new Map<string, FieldGroup>();
+  const add = (name: Identifier, declaration: NodeRange | null, use: NodeRange | null, exportedOwner?: string) => {
+    if (!declaration) return;
+    const key = declaration.start.line + "." + declaration.start.character;
+    let group = groups.get(key);
+    if (!group) {
+      group = { name: name.name, declaration, uses: [] };
+      groups.set(key, group);
+    }
+    if (exportedOwner) group.exportedOwner = exportedOwner;
+    if (use) group.uses.push(use);
+  };
+  const literal = (object: ObjectLiteral, target: LiteralKey["target"], path: string[]) => {
+    for (const entry of object.properties) {
+      if (!(entry instanceof ObjectProperty) || entry.computed || entry.shorthand || !(entry.key instanceof Identifier)) continue;
+      const keys = [...path, entry.key.name];
+      const range = nodeRange(entry.key);
+      const declaration = target instanceof Identifier ? literalFieldRange(context, target, keys) : null;
+      if (declaration) add(entry.key, declaration, range);
+      else if (!path.length && range) literals.push({ name: entry.key.name, range, target });
+      if (target instanceof Identifier && entry.value instanceof ObjectLiteral) literal(entry.value, target, keys);
+    }
+  };
+  const exported = new Set<string>();
+  for (const statement of ast.body) {
+    if (!(statement instanceof ExportStatement) || statement.from) continue;
+    if (statement.declaration instanceof InterfaceStatement) exported.add(statement.declaration.name.name);
+    for (const item of statement.specifiers ?? []) exported.add((item.local ?? item.exported).name);
+  }
+  walkAst(ast, node => {
+    if (node instanceof InterfaceStatement) {
+      for (const field of node.members) {
+        if (field instanceof InterfacePropertyMember) {
+          add(field.name, nodeRange(field.name), null, exported.has(node.name.name) ? node.name.name : undefined);
+        }
+      }
+    } else if (node instanceof MemberExpression && !node.computed && node.property instanceof Identifier) {
+      const owner = localInterfaceProperty(context, node);
+      const declaration = owner ? nodeRange(owner.field.name) : inlineFieldRange(context, node);
+      add(node.property, declaration, nodeRange(node.property));
+    } else if (node instanceof VarStatement && node.typeAnnotation && node.initializer instanceof ObjectLiteral) {
+      literal(node.initializer, node.typeAnnotation, []);
+    } else if (node instanceof CallExpression && node.callee instanceof Identifier) {
+      for (const [index, argument] of node.args.entries()) {
+        if (argument instanceof ObjectLiteral) literal(argument, { callee: node.callee, index }, []);
+      }
+    }
+  });
+  const fields = [...groups.values()];
+  for (const field of fields) field.uses.sort((a, b) => comparePosition(a.start, b.start));
+  const index = { fields, literals };
+  fieldsByAnalysis.set(analysis, index);
+  return index;
+}
+
+// A parameter annotation belongs to the function's module. In particular,
+// a local import alias there need not be visible to any caller.
+async function literalOwner(context: ResolveContext, key: LiteralKey): Promise<CanonicalMemberSymbol | null> {
+  const target = key.target;
+  let annotation: Identifier | undefined;
+  if (target instanceof Identifier) {
+    annotation = target;
+  } else {
+    const callee = nodeRange(target.callee);
+    if (!callee) return null;
+    const symbol = await resolveCanonicalSymbol({ ...context, ...callee.start });
+    if (!symbol || !symbol.filePath.endsWith(".vx")) return null;
+    if (symbol.filePath !== uriToFilePath(context.uri)) {
+      const session = await getProjectSessionForFilePath(symbol.filePath, context);
+      if (!session) return null;
+      context = { ...await referenceProjects(context)(symbol.filePath), session };
+    }
+    const fn = context.session.ast && findTopLevelDeclarationByName(context.session.ast, symbol.name);
+    if (!(fn instanceof FunctionStatement)) return null;
+    const range = nodeRange(fn.name);
+    if (!range || !rangesEqual(range, symbol.range)) return null;
+    annotation = fn.parameters[target.index]?.typeAnnotation;
+  }
+  if (!annotation || !context.session.ast) return null;
+  const types = splitTopLevelTypeText(splitOptionalTypeSuffix(annotation.name).typeName, "|")
+    .filter(type => type !== "undefined" && type !== "null");
+  if (types.length !== 1) return null;
+  const { baseName, arrayDepth } = parseTypeNameShape(types[0]!);
+  if (arrayDepth || (!findImportBindingByLocalName(context.session.ast.body, baseName)
+    && !findTopLevelDeclarationByName(context.session.ast, baseName))) return null;
+  const owner = await resolveTypeDefinitionAcrossFiles(context, baseName);
+  if (!(owner?.declaration instanceof InterfaceStatement) || !owner.filePath.endsWith(".vx")) return null;
+  const field = owner.declaration.members.find(item => item.name.name === key.name);
+  const range = field instanceof InterfacePropertyMember ? nodeRange(field.name) : null;
+  return range ? {
+    className: baseName, memberName: key.name, filePath: owner.filePath, range, interfaceMember: true
+  } : null;
+}
+
+async function matchingLiteralKeys(context: ResolveContext, symbol: CanonicalMemberSymbol): Promise<NodeRange[]> {
+  const uses: NodeRange[] = [];
+  for (const key of fieldIndex(context)?.literals ?? []) {
+    if (key.name !== symbol.memberName) continue;
+    const owner = await literalOwner(context, key);
+    if (owner && owner.filePath === symbol.filePath && rangesEqual(owner.range, symbol.range)) uses.push(key.range);
+  }
+  return uses;
+}
+
+export async function literalFieldAt(context: ResolveContext): Promise<{ symbol: CanonicalMemberSymbol; range: NodeRange } | null> {
+  const key = fieldIndex(context)?.literals.find(item => containsPosition(item.range, context));
+  if (!key) return null;
+  const symbol = await literalOwner(context, key);
+  return symbol ? { symbol, range: key.range } : null;
+}
+
+export function localFieldAt(context: ResolveContext): { field: FieldGroup; range: NodeRange } | null {
+  for (const field of fieldIndex(context)?.fields ?? []) {
+    const range = containsPosition(field.declaration, context) ? field.declaration
+      : field.uses.find(use => containsPosition(use, context));
+    if (range) return { field, range };
+  }
+  return null;
 }
 
 export async function resolveReferencesAcrossFiles(
@@ -181,7 +362,27 @@ export async function resolveReferencesAcrossFiles(
     if (!local) return [];
     context = { ...context, ...local.start };
   }
-  const memberLocations = await resolveMemberReferencesAcrossFiles(context, includeDeclaration);
+  const localField = localFieldAt(context)?.field;
+  if (localField) {
+    const filePath = uriToFilePath(context.uri);
+    if (filePath && localField.exportedOwner) {
+      return resolveMemberReferencesAcrossFiles(context, includeDeclaration, {
+        className: localField.exportedOwner, memberName: localField.name,
+        filePath, range: localField.declaration, interfaceMember: true
+      });
+    }
+    const ranges = [...localField.uses];
+    if (filePath) {
+      ranges.push(...await matchingLiteralKeys(context, {
+        className: "", memberName: localField.name, filePath, range: localField.declaration
+      }));
+      ranges.sort((a, b) => comparePosition(a.start, b.start));
+    }
+    if (includeDeclaration) ranges.unshift(localField.declaration);
+    return ranges.map(range => ({ uri: context.uri, range }));
+  }
+  const literal = await literalFieldAt(context);
+  const memberLocations = await resolveMemberReferencesAcrossFiles(context, includeDeclaration, literal?.symbol);
   if (memberLocations.length > 0) {
     return memberLocations;
   }

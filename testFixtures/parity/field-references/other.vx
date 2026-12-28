@@ -1,0 +1,2 @@
+interface Different { balance: number }
+export function other(x: Different) { return x.balance }

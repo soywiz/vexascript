@@ -124,7 +124,8 @@ function projectLocalExports(program: Program): ProjectLocalExports {
     // A named export can refer to an unwrapped declaration elsewhere in
     // this module. Retain the original statement once for all importers.
     const candidate = unwrapExportedDeclaration(statement);
-    if (candidate?.kind === NodeKind.ClassStatement || candidate?.kind === NodeKind.EnumStatement) {
+    if (candidate?.kind === NodeKind.ClassStatement || candidate?.kind === NodeKind.EnumStatement ||
+        candidate?.kind === NodeKind.InterfaceStatement) {
       const name = declarationName(statement);
       if (name && !nominals.has(name)) nominals.set(name, statement);
     }
@@ -253,7 +254,7 @@ function addImportedProjectTypes(
       if (imported.type) resolution.type = imported.type;
       if (imported.typeAlias) resolution.typeAlias = imported.typeAlias;
       // Preserve the exporting declaration before merging dependency scopes.
-      // Two providers may export classes or enums with the same spelling.
+      // Two providers may export types with the same spelling.
       if ((specifier.local ?? specifier.imported).name !== imported.sourceName && imported.type instanceof NamedType) {
         const program = programFor(imported.sourcePath);
         const statement = program && projectLocalExports(program).nominals.get(imported.sourceName);

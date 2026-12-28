@@ -333,6 +333,7 @@ function syncOpenDocumentWithProjectIndex(document: TextDocument): void {
 
 const environment: LspServerEnvironment = {
   getSourceRoots: () => sourceRoots,
+  getReferenceIndex: () => projectIndex,
   getImportMappings: (uri) => projectByUri.get(uri)?.importMappings ?? {},
   getBaseUrl: (uri) => projectByUri.get(uri)?.baseUrl,
   getCanonicalSyntax: (uri) => projectByUri.get(uri)?.canonicalSyntax ?? DEFAULT_CANONICAL_SYNTAX,

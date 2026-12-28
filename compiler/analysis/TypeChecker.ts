@@ -16296,6 +16296,12 @@ export class TypeChecker {
           const origin = importedOrigin.statement;
           const nominal = origin instanceof ExportStatement ? origin.declaration : origin;
           if (nominal instanceof ClassStatement) this.classStatementsByName.set(name, nominal);
+          if (nominal instanceof InterfaceStatement) {
+            // The local spelling is private to this module. Keep its declaration
+            // on exported signatures so callers can check their arguments.
+            this.interfaceStatementsByName.set(name, nominal);
+            this.privateModuleInterfaces.set(name, nominal);
+          }
           if (nominal instanceof EnumStatement) this.enumStatementsByName.set(name, nominal);
         }
         if (allowUnresolvedExtensions && !statement.typeOnly && !specifier.typeOnly &&

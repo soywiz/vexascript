@@ -215,6 +215,14 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			if binding := r.Bindings[name]; binding != nil {
 				if function, ok := binding.Declaration.(*syntax.Function); ok && !binding.overloaded {
 					signature.parameters, origin = function.Parameters, binding.declaredIn
+				} else if len(signature.parameters) == 0 && len(node.Args) > 0 {
+					// An inferred return type can leave the call without its
+					// parameter context. Resolve it in the provider's scope.
+					if item, owner := r.importedCalleeType(name, s); owner != nil && !item.PackageDependency {
+						if function, ok := item.Declaration.(*syntax.Function); ok && len(function.TypeParameters) == 0 {
+							signature.parameters, origin = function.Parameters, owner.importScope(item)
+						}
+					}
 				}
 			}
 		}

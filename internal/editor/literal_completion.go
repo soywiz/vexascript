@@ -195,6 +195,10 @@ func (d *Document) contextualObjectProperty(position Position) (*Hover, *Locatio
 				}
 				if source != "" && declaration != nil {
 					target = &Location{URI(source), LSPRange(declaration)}
+				} else if !entry.Shorthand {
+					if field, _ := d.localFieldAt(position); field != nil {
+						target = &Location{d.URI, field.declaration}
+					}
 				}
 				return false
 			}
