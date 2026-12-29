@@ -154,6 +154,7 @@ interface ActiveEmitState {
   generatedSymbolCounter: number;
   decorators: DecoratorOptions & { root?: Program; helper?: string; emitted?: boolean };
   optionalAssignmentTempScopes: string[][];
+  pipeTopic?: string | undefined;
 }
 
 function createEmptyEmitState(): ActiveEmitState {
@@ -271,6 +272,8 @@ function mixesNullish(operator: string, child: Expr): boolean {
 
 function binaryPrecedence(operator: BinaryExpression["operator"]): number {
   switch (operator) {
+    case "|>":
+      return PREC_MEMBER;
     case "??":
     case "||":
       return PREC_LOGICAL_OR;
@@ -808,6 +811,7 @@ function importedOverloadRuntimeNames(importedName: string, localName: string): 
 }
 
 function emitIdentifier(identifier: Identifier): string {
+  if (identifier.name === "%" && activeState.pipeTopic) return activeState.pipeTopic;
   const delegate = activeState.variableDelegates.get(identifier.name);
   if (delegate) {
     return emitVariableDelegateRead(delegate);
@@ -1362,6 +1366,27 @@ function emitExtensionMethodCall(
   });
 }
 
+function emitPipeline(pipe: BinaryExpression): string {
+  const input = emitExpression(pipe.left, PREC_ASSIGNMENT);
+  const outer = activeState.pipeTopic;
+  // Keep suspension points in their original function. Otherwise a parameter
+  // gives closures a fresh, immutable topic for every evaluation.
+  const suspends = someInFunction(pipe.right, node =>
+    node instanceof UnaryExpression && (node.operator === "await" || node.operator === "yield" || node.operator === "yield*")
+    || activeState.autoAwaitExpressions.has(node)
+  );
+  const root = suspends ? activeState.decorators.root ?? pipe : pipe.right;
+  const topic = unusedIdentifierName(root, nextGeneratedSymbol("$$topic"));
+  if (suspends) activeState.optionalAssignmentTempScopes.at(-1)?.push(topic);
+  activeState.pipeTopic = topic;
+  try {
+    const body = emitExpression(pipe.right);
+    return suspends ? `(${topic} = ${input}, ${body})` : `((${topic}) => (${body}))(${input})`;
+  } finally {
+    activeState.pipeTopic = outer;
+  }
+}
+
 function emitChainExpression(chain: ChainExpression): string {
   const tempName = nextGeneratedSymbol("$$chain");
   const tempIdentifier = new Identifier(tempName);
@@ -1663,6 +1688,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
       }
       case NodeKind.BinaryExpression: {
         const binary = expression as BinaryExpression;
+        if (binary.operator === "|>") return emitPipeline(binary);
         const precedence = binaryPrecedence(binary.operator);
         const assoc: Assoc = binary.operator === "**" ? "right" : "left";
 
@@ -1900,6 +1926,7 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
       }
       case NodeKind.UnaryExpression: {
         const unary = expression as UnaryExpression;
+        if (unary.operator === "delete" && unary.argument instanceof Identifier && unary.argument.name === "%") return "true";
         if (unary.operator === "go") {
           // `go expr` is a compile-time marker that opts out of sync auto-await; emit the inner
           // expression unchanged so the underlying Promise flows through untouched.

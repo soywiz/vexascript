@@ -1,0 +1,19 @@
+var calls = 0
+fun next(): number {
+    calls += 1
+    return calls
+}
+fun pair(left: number, right: number) => left * 10 + right
+val twice = next() |> pair(%, %)
+val order = next() |> pair(next(), %)
+console.log(twice, order, calls)
+val result = 1 + 2
+    |> % * 4
+    |> % % 5
+    |> (% > 1 ? % + 10 : 0)
+console.log(result, 10 % 3)
+val nested = 3 |> pair(%, (% + 1 |> % * %))
+val capture = 9 |> (() => %)
+console.log(nested, capture())
+val text: string = "ab" |> %.toUpperCase()
+console.log(text, false && (next() |> % > 0), calls)

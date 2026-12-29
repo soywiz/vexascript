@@ -1,0 +1,4 @@
+async fun load(value: number): Promise<number> {
+    return Promise.resolve(value + 1) |> await % |> % * 3
+}
+console.log(await load(3))

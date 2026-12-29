@@ -49,6 +49,7 @@ func Format(source string) (string, error) {
 	var beforePrevious string
 	depth := 0
 	afterUnary := false
+	afterTopic := false
 	for index := 0; index < len(tokens); index++ {
 		token := tokens[index]
 		if layout.skipped[token.Range.Start.Offset] {
@@ -90,6 +91,8 @@ func Format(source string) (string, error) {
 		separator, marked := separators[token.Range.Start.Offset]
 		if len(token.Comments()) > 0 {
 			separator = lineBreak
+		} else if afterTopic && (value == "[" || value == "(") {
+			separator = joined
 		} else if !marked {
 			separator = spacing(previous, value, beforePrevious, afterUnary)
 		}
@@ -107,7 +110,8 @@ func Format(source string) (string, error) {
 		if token.Kind == lexer.Symbol && value == "{" {
 			depth++
 		}
-		afterUnary = token.Kind == lexer.Symbol && unary(previous, value)
+		afterUnary = !afterTopic && token.Kind == lexer.Symbol && unary(previous, value)
+		afterTopic = token.Kind == lexer.Topic
 		beforePrevious, previous = previous, value
 	}
 	formatted := strings.TrimRight(output.String(), "\n\r \t")
@@ -245,6 +249,8 @@ func spacing(previous, current, beforePrevious string, afterUnary bool) separato
 	switch {
 	case previous == "{", current == "}":
 		return lineBreak
+	case previous == "|>":
+		return spaced
 	case current == ";":
 		return joined
 	case previous == ";":
@@ -293,7 +299,7 @@ func unary(previous, current string) bool {
 		return true
 	case "+", "-":
 		switch previous {
-		case "", "return", "(", "[", ",", ":", "in", "of", "{":
+		case "", "return", "(", "[", ",", ":", "in", "of", "{", "|>":
 			return true
 		}
 		return syntax.Precedence(previous) > 0

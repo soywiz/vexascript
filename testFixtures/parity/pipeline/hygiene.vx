@@ -1,0 +1,7 @@
+async function main() {
+    val $$temp_0 = 5
+    val $$topic_0 = 7
+    val n = 1 |> (await Promise.resolve(%) + $$temp_0 + $$topic_0)
+    console.log(n)
+}
+await main()

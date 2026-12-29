@@ -205,14 +205,14 @@ func allowsRegExp(previous *Token) bool {
 	switch previous.Kind {
 	case Identifier:
 		switch previous.Value.String() {
-		case "return", "throw", "case", "delete", "void", "typeof", "await",
+		case "return", "throw", "case", "delete", "void", "typeof", "await", "yield",
 			"in", "instanceof", "is", "new", "default", "else", "do", "when":
 			return true
 		}
 	case Symbol:
 		switch previous.Value.String() {
 		case "(", "{", "[", ",", ";", ":", "=", "+=", "-=", "*=", "**=", "/=", "%=", "<<=", ">>=", ">>>=",
-			"&=", "|=", "^=", "&&=", "||=", "??=", "?", "=>", "->", "||", "&&", "??", "|", "^", "&",
+			"&=", "|=", "^=", "&&=", "||=", "??=", "?", "=>", "->", "|>", "||", "&&", "??", "|", "^", "&",
 			"==", "!=", "===", "!==", "<", ">", "<=", ">=", "<=>", "+", "-", "*", "/", "\\", "%", "**", "!", "~", "...":
 			return true
 		}
@@ -298,6 +298,11 @@ func (l *lexer) codeToken(previous *Token, interpolation bool) Token {
 	case digit(c) || c == '.' && digit(next):
 		return l.fragment(start, Number, l.number(start))
 	default:
-		return l.fragment(start, Symbol, l.symbol())
+		// A topic ends an operand, so the slash following it starts division.
+		symbol := l.symbol()
+		if c == '%' && len(symbol) == 1 && !l.options.TypeScript && allowsRegExp(previous) {
+			return l.fragment(start, Topic, symbol)
+		}
+		return l.fragment(start, Symbol, symbol)
 	}
 }

@@ -19,6 +19,7 @@ const (
 	Symbol
 	JSXText
 	EndOfFile
+	Topic
 )
 
 type Position struct {
@@ -338,7 +339,7 @@ func (l *lexer) skipTrivia(shebang bool) bool {
 func (l *lexer) readCodeToken() {
 	code := l.peek()
 	var previous *Token
-	if code == '/' || code == '`' || (code == '<' && l.options.JSX) {
+	if code == '/' || code == '%' || code == '`' || (code == '<' && l.options.JSX) {
 		token := l.tokens.previous()
 		previous = &token
 	}
@@ -363,7 +364,7 @@ const symbolMaxLength = 4
 // Keep longer operators before any prefix they share.
 var operators = []string{
 	">>>=", "**=", "||=", "&&=", "??=", "...", "..<", "===", "!==", "<<=", "<=>", ">>>", ">>=",
-	"||", "|=", "&&", "&=", "^=", "+=", "++", "::", "??", "?.", "!.", "..", "==",
+	"||", "|=", "|>", "&&", "&=", "^=", "+=", "++", "::", "??", "?.", "!.", "..", "==",
 	"=>", "!=", "-=", "->", "--", "**", "*=", "/=", "%=", "<<", "<=", ">>", ">=",
 }
 

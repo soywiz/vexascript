@@ -1,0 +1,13 @@
+val $$topic_0 = 5
+val a = 1 |> % + $$topic_0
+val b = 8 |> % / 2 / 2
+val c = 2 |> (`hello ${%}`)
+val d = "a" |> /a/.test(%)
+val e = 10 |> ((x: number) => % + x)
+val f = 2 |> % + 4 |> % % 4
+val g = 2 |> (3 |> % ** 2) + %
+val h = 2 |> ({ x: % }) |> %.x
+val i = 3 |> -% + 1
+val j = [9] |> %[0]
+val k = (10 |> % - 1) * 2
+console.log(a, b, c, d, e(2), f, g, h, i, j, k)

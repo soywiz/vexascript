@@ -1,0 +1,4 @@
+@WORK@/pipeline/missing.vx:1:15 - error MYL1000: Pipeline body must use topic '%'
+1 val wrong = 1 |> String
+                ~~
+Compilation failed for @WORK@/pipeline/missing.vx

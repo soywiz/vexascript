@@ -24,10 +24,11 @@ export const enum TokenType {
   REGEXP,
   SYMBOL,
   JSX_TEXT,
-  END_OF_FILE
+  END_OF_FILE,
+  TOPIC
 }
 
-const TOKEN_TYPE_NAMES = ["identifier", "number", "string", "character", "regexp", "symbol", "jsxText", "eof"] as const;
+const TOKEN_TYPE_NAMES = ["identifier", "number", "string", "character", "regexp", "symbol", "jsxText", "eof", "topic"] as const;
 
 export function tokenTypeName(type: TokenType): string {
   return TOKEN_TYPE_NAMES[type];
@@ -272,6 +273,7 @@ function tokenAllowsRegExpLiteral(previousToken: ScannedToken | undefined): bool
       case "void":
       case "typeof":
       case "await":
+      case "yield":
       case "in":
       case "instanceof":
       case "is":
@@ -312,6 +314,7 @@ function tokenAllowsRegExpLiteral(previousToken: ScannedToken | undefined): bool
       case "?":
       case "=>":
       case "->":
+      case "|>":
       case "||":
       case "&&":
       case "??":
@@ -962,8 +965,8 @@ function readTemplateAsConcatenation(
           type = TokenType.NUMBER;
           value = readNumber(reader);
         } else {
-          type = TokenType.SYMBOL;
           value = readSymbol(reader);
+          type = symbolType(value, interpolationPreviousToken, vexaExtensionsEnabled);
         }
 
         const range = sourceRange(tokenStart, snapshot(reader));
@@ -1000,10 +1003,19 @@ function readTemplateAsConcatenation(
   throw new TokenizeError("Unterminated template literal", sourceRange(start, snapshot(reader)));
 }
 
+// A topic ends an operand, so the slash following it starts division.
+function symbolType(value: string, previous: ScannedToken | undefined, vexa: boolean): TokenType {
+  return value === "%" && vexa && tokenAllowsRegExpLiteral(previous) ? TokenType.TOPIC : TokenType.SYMBOL;
+}
+
 function readSymbol(reader: StrReader): string {
   const ch = advanceCode(reader);
   const next = reader.peekCode();
 
+  if (ch === CODE_PIPE && next === CODE_GT) {
+    advanceCode(reader);
+    return "|>";
+  }
   if (ch === CODE_PIPE && next === CODE_PIPE) {
     advanceCode(reader);
     if (reader.peekCode() === CODE_EQUALS) {
@@ -1275,8 +1287,8 @@ function readNonTemplateCodeFragment(
     type = TokenType.NUMBER;
     value = readNumber(reader);
   } else {
-    type = TokenType.SYMBOL;
     value = readSymbol(reader);
+    type = symbolType(value, previousSignificantToken, characterLiteralsEnabled);
   }
   return new TokenFragment(
     type,

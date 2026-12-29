@@ -6,6 +6,18 @@ import { tokenizeReader } from "../lexer/tokenizer";
 import { parseSource } from "compiler/parse";
 
 describe("parseExpression", () => {
+    it("binds the pipeline after logical operators and before the next stage", () => {
+        expect(parseExpression(tokenizeReader("a || b |> % % 4 |> % + 1"))).toMatchObject({
+            kind: NodeKind.BinaryExpression, operator: "|>",
+            left: {
+                operator: "|>",
+                left: { operator: "||" },
+                right: { operator: "%", left: { name: "%" } }
+            },
+            right: { operator: "+", left: { name: "%" } }
+        });
+    });
+
     it("parses control-flow forms as expressions in VexaScript", () => {
         expect(parseExpression(tokenizeReader("value || throw Error(\"Not found\")"))).toMatchObject({
             kind: NodeKind.BinaryExpression,

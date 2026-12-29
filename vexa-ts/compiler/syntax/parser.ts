@@ -18,6 +18,8 @@ const FUNCTION_DECLARATION_KEYWORDS: readonly FunctionDeclarationKind[] = ["fun"
 export const CHARACTER_LITERAL_LENGTH_ERROR = "Character literals must contain exactly one Unicode code point; remove # for strings";
 
 const BINARY_OPERATOR_INFO: Record<InfixOperator, { precedence: number; assoc: BinaryAssoc }> = {
+    // Below the binary loop. Each pipeline stage establishes its own lexical topic.
+    "|>": { precedence: 0, assoc: "left" },
     "||": { precedence: 1, assoc: "left" },
     "??": { precedence: 1, assoc: "left" },
     "&&": { precedence: 2, assoc: "left" },
@@ -163,6 +165,7 @@ export class Parser {
     private arrayComprehensionBodyDepth = 0;
     private arrayLiteralElementDepth = 0;
     private inAssignmentPattern = false;
+    private pipeTopic: { used: boolean } | undefined;
     private readonly jsxOpenTagNames: Array<string | null> = [];
 
     constructor(public tokens: ListReader<Token>, options: ParserOptions = {}) {
@@ -3235,6 +3238,12 @@ export class Parser {
     }
 
     private parsePrimary(): Expr {
+        if (this.language === "vexa" && this.tokens.peek()?.type === TokenType.TOPIC) {
+            const topic = this.tokens.read()!;
+            if (!this.pipeTopic) this.fail("Pipeline topic '%' requires an enclosing pipeline", topic);
+            this.pipeTopic.used = true;
+            return this.buildIdentifierFromToken(topic);
+        }
         if (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "@") {
             const annotations = this.parseAnnotations();
             const keyword = this.tokens.read();
@@ -3980,6 +3989,7 @@ export class Parser {
                     break;
                 }
                 this.tokens.skip();
+                this.checkTopicWrite(expr, token);
                 return this.attachNodeBounds(new UpdateExpression(token.value, expr, false), expr.firstToken, token);
             }
 
@@ -4289,6 +4299,7 @@ export class Parser {
         if (token?.type === TokenType.SYMBOL && (token.value === "++" || token.value === "--")) {
             this.tokens.skip();
             const argument = this.parseUnary();
+            this.checkTopicWrite(argument, token);
             return this.attachNodeBounds(new UpdateExpression(token.value, argument, true), token, argument.lastToken ?? this.getLastReadToken());
         }
         if (token?.type === TokenType.SYMBOL && (token.value === "+" || token.value === "-")) {
@@ -4311,7 +4322,8 @@ export class Parser {
                 this.tokens.skip();
                 operator = "yield*";
             }
-            const argument = this.parseUnary();
+            const argument = this.language === "vexa" && (operator === "yield" || operator === "yield*")
+                ? this.parseAssignment() : this.parseUnary();
             return this.attachNodeBounds(new UnaryExpression(operator, argument), token, argument.lastToken ?? this.getLastReadToken());
         }
         if (token?.type === TokenType.IDENTIFIER && token.value === "go") {
@@ -4914,8 +4926,48 @@ export class Parser {
         return expression;
     }
 
+    private checkTopicWrite(target: Expr, operator: Token): void {
+        if (target instanceof Identifier && target.name === "%") {
+            this.fail("Cannot assign to pipeline topic '%'", operator);
+        } else if (target instanceof ArrayLiteral) {
+            for (const element of target.elements) this.checkTopicWrite(element, operator);
+        } else if (target instanceof ObjectLiteral) {
+            for (const property of target.properties) {
+                this.checkTopicWrite(property instanceof ObjectProperty ? property.value : property.argument, operator);
+            }
+        } else if (target instanceof SpreadExpression) {
+            this.checkTopicWrite(target.argument, operator);
+        }
+    }
+
+    private parsePipelineBody(pipe: Token): Expr {
+        const outer = this.pipeTopic;
+        const topic = { used: false };
+        this.pipeTopic = topic;
+        try {
+            const start = this.tokens.peek();
+            if (start?.type === TokenType.IDENTIFIER && start.value === "yield") {
+                this.fail("Parenthesize the pipeline body", start);
+            }
+            const body = this.parseAsExpression();
+            const next = this.tokens.peek();
+            if (next?.type === TokenType.SYMBOL && (next.value === "?" || next.value === "=>" ||
+                ASSIGNMENT_OPERATORS.includes(next.value as AssignmentOperator))) {
+                this.fail("Parenthesize the pipeline body", next);
+            }
+            if (!topic.used) this.fail("Pipeline body must use topic '%'", pipe);
+            return body;
+        } finally {
+            this.pipeTopic = outer;
+        }
+    }
+
     private parseConditional(): Expr {
-        const test = this.parseAsExpression();
+        let test = this.parseAsExpression();
+        while (this.language === "vexa" && this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "|>") {
+            const pipe = this.tokens.read()!;
+            test = this.buildBinary("|>", pipe, test, this.parsePipelineBody(pipe));
+        }
         const maybeQuestion = this.tokens.peek();
         if (!(maybeQuestion?.type === TokenType.SYMBOL && maybeQuestion.value === "?")) {
             return test;
@@ -4962,6 +5014,7 @@ export class Parser {
         }
 
         if (token?.type === TokenType.SYMBOL && ASSIGNMENT_OPERATORS.includes(token.value as AssignmentOperator)) {
+            this.checkTopicWrite(left, token);
             this.tokens.skip();
             const right = this.parseAssignment();
             return this.attachNodeBounds(new AssignmentExpression(token.value as AssignmentOperator, left, right), left.firstToken, right.lastToken ?? this.getLastReadToken());
@@ -6485,7 +6538,7 @@ export class Parser {
             return undefined;
         }
         const candidate = token.value as BinaryExpression["operator"];
-        return candidate in BINARY_OPERATOR_INFO && candidate !== "in" && candidate !== "instanceof" ? candidate : undefined;
+        return candidate in BINARY_OPERATOR_INFO && candidate !== "in" && candidate !== "instanceof" && candidate !== "|>" ? candidate : undefined;
     }
 
     private parseOperatorOverload(): ParsedOperatorOverload | undefined {

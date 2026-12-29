@@ -1185,6 +1185,18 @@ receiver block directly at the use site. Local bindings take precedence over
 implicit members. If a local `x` exists, `this.x` still selects the receiver
 property. This also applies to imported extension properties.
 
+### Pipeline operator
+
+In a `.vx` file, `read() |> Math.max(0, %) |> % * %` calls `read` once,
+clamps its result and squares the clamped value. In TypeScript, use a
+local variable to preserve that evaluation order. The pipeline returns
+the final expression's value. Each stage requires a read-only `%` and
+can use it more than once. A cascade keeps the original receiver.
+
+The syntax follows the [TC39 proposal](https://github.com/tc39/proposal-pipeline-operator)
+with its provisional topic marker. The TypeScript input mode does not
+enable this extension.
+
 ### Cascade operator
 
 VexaScript adds the cascade operator `..`. It evaluates a receiver once, applies each following member operation to that receiver, and returns the receiver.

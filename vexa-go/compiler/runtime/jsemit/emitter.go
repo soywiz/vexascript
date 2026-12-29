@@ -20,6 +20,7 @@ type emitter struct {
 	chainReceiver           syntax.Node
 	discarded               syntax.Node
 	chainReplacement        string
+	pipeTopic               string
 	bundled                 bool
 	compactEnumWrapper      bool
 	reemitStaticDependency  bool
@@ -156,6 +157,27 @@ func (e emitter) expression(node syntax.Node, parent int) string {
 	return e.expressionValue(node, parent)
 }
 
+func (e emitter) pipeline(pipe *syntax.Binary) string {
+	input := e.expression(pipe.Left, 1)
+	// Keep suspension points in their original function. Otherwise a parameter
+	// gives closures a fresh, immutable topic for every evaluation.
+	suspends := someInFunction(pipe.Right, func(n syntax.Node) bool {
+		unary, ok := n.(*syntax.Unary)
+		return e.isAwait(n) || ok && (unary.Operator == "yield" || unary.Operator == "yield*")
+	})
+	var root syntax.Node = pipe.Right
+	if suspends && e.decorators.root != nil {
+		root = e.decorators.root
+	}
+	e.pipeTopic = unusedIdentifierName(root, fmt.Sprintf("$$topic_%d", *e.generated))
+	*e.generated++
+	if suspends && e.optionalAssignmentTemps != nil {
+		*e.optionalAssignmentTemps = append(*e.optionalAssignmentTemps, e.pipeTopic)
+		return "(" + e.pipeTopic + " = " + input + ", " + e.expression(pipe.Right, 0) + ")"
+	}
+	return "((" + e.pipeTopic + ") => (" + e.expression(pipe.Right, 0) + "))(" + input + ")"
+}
+
 func (e emitter) implicitReceiver(lambda *syntax.Arrow) string {
 	if lambda == nil {
 		return "$this"
@@ -168,6 +190,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	case *syntax.ReceiverLabel:
 		return e.implicitReceiver(e.analysis.ReceiverLabels[n])
 	case *syntax.Identifier:
+		if n.Name == "%" && e.pipeTopic != "" {
+			return e.pipeTopic
+		}
 		if binding := e.bindings[n]; binding != nil {
 			switch binding.Kind {
 			case "extensionReceiver":
@@ -322,6 +347,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return wrap(argument+n.Operator, 14, parent)
 	case *syntax.Unary:
+		if id, ok := n.Argument.(*syntax.Identifier); n.Operator == "delete" && ok && id.Name == "%" {
+			return "true"
+		}
 		if n.Operator == "go" {
 			return e.expression(n.Argument, parent)
 		}
@@ -405,6 +433,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		return "(function*(s, e) { for (let n = s; n " + comparison +
 			" e; n++) yield n })(" + e.expression(n.Start, 0) + ", " + e.expression(n.End, 0) + ")"
 	case *syntax.Binary:
+		if n.Operator == "|>" {
+			return e.pipeline(n)
+		}
 		return e.binary(n, parent)
 	case *syntax.PropertyReference:
 		name := fmt.Sprintf("$$propertyReceiver_%d", *e.generated)

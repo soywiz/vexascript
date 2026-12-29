@@ -1,0 +1,5 @@
+class Point(val x: number, val y: number)
+val p = Point(2, 4)
+val n = p |> %.^^^x + %.y
+val text = n |> %.toString()
+console.log(text)

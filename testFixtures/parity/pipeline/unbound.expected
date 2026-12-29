@@ -1,0 +1,4 @@
+@WORK@/pipeline/unbound.vx:1:13 - error MYL1000: Pipeline topic '%' requires an enclosing pipeline
+1 val wrong = %
+              ~
+Compilation failed for @WORK@/pipeline/unbound.vx

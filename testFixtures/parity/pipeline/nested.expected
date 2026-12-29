@@ -1,0 +1,4 @@
+@WORK@/pipeline/nested.vx:1:15 - error MYL1000: Pipeline body must use topic '%'
+1 val wrong = 1 |> (2 |> % + 3)
+                ~~
+Compilation failed for @WORK@/pipeline/nested.vx

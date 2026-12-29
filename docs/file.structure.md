@@ -13,6 +13,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Compilation of a parsed program | `vexa-ts/compiler/compile.ts` | `vexa-go/compiler/compile.go` |
 | Tokenization | `vexa-ts/compiler/lexer/tokenizer.ts` | `vexa-go/compiler/lexer/tokenizer.go` |
 | Parsing | `vexa-ts/compiler/syntax/parser.ts` | `vexa-go/compiler/syntax/parser.go` |
+| Pipeline parsing and topic scope | `vexa-ts/compiler/syntax/parser.ts` | `vexa-go/compiler/syntax/expression.go` |
 | Editor syntax output | `vexa-ts/compiler/syntax/highlighting.ts` | `vexa-go/compiler/syntax/highlighting.go` |
 | Binding | `vexa-ts/compiler/analysis/Binder.ts` | `vexa-go/compiler/analysis/Binder.go` |
 | Checking | `vexa-ts/compiler/analysis/TypeChecker.ts` | `vexa-go/compiler/analysis/TypeChecker.go` |

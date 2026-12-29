@@ -264,6 +264,7 @@ export class TypeChecker {
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
   private readonly externalDeclarationPaths = new Map<Statement, ExternalDeclarationPath>();
   private readonly activeTypeAliasResolutionNodes: Node[] = [];
+  private pipeTopic: AnalysisType | undefined;
   private readonly externalDeclarationStatements: ReadonlySet<Statement>;
   private readonly enumStatementsByName: Map<string, EnumStatement> = new Map();
   private readonly enumMemberResolutionCache: WeakMap<EnumMember, EnumResolvedValue> = new WeakMap<EnumMember, EnumResolvedValue>();
@@ -4466,6 +4467,16 @@ export class TypeChecker {
       case NodeKind.BinaryExpression: {
         const binary = expression as BinaryExpression;
         const leftType = this.visitExpression(binary.left, scope);
+        if (binary.operator === "|>") {
+          const outer = this.pipeTopic;
+          this.pipeTopic = leftType;
+          try {
+            result = this.visitExpression(binary.right, scope, expectedType, suppressAutoAwait);
+          } finally {
+            this.pipeTopic = outer;
+          }
+          break;
+        }
         if (binary.operator === "is" && this.isStructuralMatcherPattern(binary.right)) {
           this.visitMatcherPattern(binary.right, scope);
           result = builtinType("boolean");
@@ -15180,6 +15191,7 @@ export class TypeChecker {
     scope: Scope,
     expectedType?: AnalysisType
   ): AnalysisType {
+    if (identifier.name === "%" && this.pipeTopic) return this.pipeTopic;
     const usageOffset = nodeStartOffset(identifier);
     const lookupName = identifier.receiverLabel
       ? `${identifier.name}@${identifier.receiverLabel}`

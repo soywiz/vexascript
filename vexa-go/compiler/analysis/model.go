@@ -79,6 +79,7 @@ type Result struct {
 	objectTypes             map[*syntax.Object]typeMember
 	Types                   map[syntax.Node]string
 	typeMembers             map[syntax.Node]typeMember
+	pipeTopic               typeMember
 	Bindings                map[*syntax.Identifier]*Binding
 	Delegates               map[*syntax.Variable]DelegateKind
 	Issues                  []Issue

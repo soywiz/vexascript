@@ -386,6 +386,11 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			r.addIssue(node, "MYL2001", "Undefined receiver label '%s'", node.Label)
 		}
 	case *syntax.Identifier:
+		if node.Name == "%" && r.pipeTopic.scope != nil {
+			r.typeMembers[node] = r.pipeTopic
+			valueType = r.pipeTopic.name
+			break
+		}
 		binding := s.lookup(node.Name)
 		if binding == nil && node.Name == "arguments" && s.hasArguments {
 			valueType = "IArguments"
@@ -465,6 +470,17 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			r.typeMembers[node] = expected
 		}
 	case *syntax.Binary:
+		if node.Operator == "|>" {
+			r.expression(node.Left, s)
+			outer := r.pipeTopic
+			r.pipeTopic = r.inferenceType(node.Left, s)
+			valueType = r.expressionInContext(node.Right, s, preservePromise, expected)
+			r.pipeTopic = outer
+			if member, ok := r.typeMembers[node.Right]; ok {
+				r.typeMembers[node] = member
+			}
+			break
+		}
 		if r.scopedBindings != nil {
 			switch node.Operator {
 			case "=", "==", "!=", "===", "!==":

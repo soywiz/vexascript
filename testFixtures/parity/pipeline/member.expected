@@ -1,0 +1,4 @@
+@WORK@/pipeline/member.vx:1:20 - error MYL2004: Property 'bad' does not exist on type 'number'
+1 val wrong = 1 |> %.bad
+                     ~~~
+Compilation failed for @WORK@/pipeline/member.vx

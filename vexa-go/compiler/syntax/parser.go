@@ -31,6 +31,7 @@ type parser struct {
 	armDepth               int
 	suppressTrailingLambda int
 	suppressChain          int
+	pipeTopic              *bool
 	jsxEnabled             bool
 	typeScript             bool
 	declarationFile        bool

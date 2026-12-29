@@ -1,0 +1,4 @@
+@WORK@/pipeline/conditional.vx:1:20 - error MYL1000: Parenthesize the pipeline body
+1 val wrong = 1 |> % ? 1 : 0
+                     ~
+Compilation failed for @WORK@/pipeline/conditional.vx

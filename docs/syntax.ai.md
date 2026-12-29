@@ -642,6 +642,15 @@ arm-local and may be nested in arrays or object property values. `is` does not
 introduce bindings. Computed object keys, object rest, array rest bindings such
 as `...tail`, and custom matcher protocols are unsupported.
 
+## Pipeline operator
+
+- Write `source |> normalize(%) |> %.length` in VexaScript. Each stage
+  evaluates its input once and returns the body result.
+- Every stage must read its own `%`. Never assign to it or omit it.
+  Nested bodies shadow the outer topic. Infix `%` remains remainder.
+- Use `promise |> await %` in async code. Parenthesize conditional,
+  assignment, arrow and yield bodies, as in `n |> (% > 0 ? % : 0)`.
+
 ## Cascade operator
 
 `..` is a cascade operator: it evaluates a receiver once, applies following member operations to that same receiver, and returns the receiver.

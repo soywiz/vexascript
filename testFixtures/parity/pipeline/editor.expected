@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"label":"x","kind":5,"detail":"Class property: number","sortText":"0-x"},{"label":"y","kind":5,"detail":"Class property: number","sortText":"0-y"},{"label":"constructor","kind":5,"detail":"Class property: Function","sortText":"2-constructor"}]}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nexpression: Point\n```"},"range":{"start":{"line":2,"character":13},"end":{"line":2,"character":14}}}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst text: string\n```"},"range":{"start":{"line":3,"character":4},"end":{"line":3,"character":8}}}}
+{"id":5,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":6,"result":null}

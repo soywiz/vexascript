@@ -45,27 +45,46 @@ func Precedence(operator string) int {
 func RightAssociative(operator string) bool { return operator == "**" || Precedence(operator) == 1 }
 
 func (p *parser) expression(minimum int) Node {
+	return p.parseExpression(minimum, false)
+}
+
+func (p *parser) parseExpression(minimum int, pipeBody bool) Node {
 	p.enter()
 	defer func() { p.depth-- }()
 
 	start := p.position()
 	var left Node
 	if p.is("++") || p.is("--") {
-		operator := p.advance().Value.String()
+		token := p.advance()
+		operator := token.Value.String()
 		child := p.expression(14)
+		checkTopicWrite(child, token)
 		left = &Update{p.location(UpdateExpression, start), operator, child, true}
 	} else if p.is("!") || p.is("~") || p.is("-") || p.is("+") || p.is("typeof") || p.is("void") || p.is("delete") || p.is("await") || p.is("yield") || p.is("go") && p.isGoExpression() {
 		operator := p.advance().Value.String()
 		if operator == "yield" && p.take("*") {
 			operator = "yield*"
 		}
-		child := p.expression(14)
+		operandPrecedence := 14
+		if !p.typeScript && (operator == "yield" || operator == "yield*") {
+			operandPrecedence = 1
+		}
+		child := p.expression(operandPrecedence)
 		left = &Unary{p.location(UnaryExpression, start), operator, child}
 	} else {
 		left = p.postfix(p.primary(), start)
 	}
 	for !p.startsMatchArm() && (p.tokens.KindAt(p.index) == lexer.Symbol || p.tokens.KindAt(p.index) == lexer.Identifier) {
 		operator := p.value()
+		if !p.typeScript && minimum == 1 && operator == "|>" {
+			pipe := p.advance()
+			body := p.parsePipelineBody(pipe)
+			left = &Binary{p.location(BinaryExpression, start), operator, left, body}
+			continue
+		}
+		if pipeBody && (operator == "?" || Precedence(operator) == 1 || operator == "=>") {
+			p.fail("Parenthesize the pipeline body")
+		}
 		if minimum <= 2 && operator == "?" {
 			p.advance()
 			consequent := p.expression(1)
@@ -91,6 +110,9 @@ func (p *parser) expression(minimum int) Node {
 		if precedence < minimum {
 			break
 		}
+		if precedence == 1 {
+			checkTopicWrite(left, p.peek())
+		}
 		p.advance()
 		if operator == "is" {
 			pattern := p.pattern(1)
@@ -113,6 +135,48 @@ func (p *parser) expression(minimum int) Node {
 		left = &Binary{p.location(kind, start), operator, left, right}
 	}
 	return left
+}
+
+func checkTopicWrite(target Node, operator lexer.Token) {
+	switch node := target.(type) {
+	case *Identifier:
+		if node.Name == "%" {
+			panic(&Error{Message: "Cannot assign to pipeline topic '%'", Token: operator})
+		}
+	case *Array:
+		for _, element := range node.Elements {
+			checkTopicWrite(element, operator)
+		}
+	case *Object:
+		for _, property := range node.Properties {
+			checkTopicWrite(property, operator)
+		}
+	case *ObjectEntry:
+		checkTopicWrite(node.Value, operator)
+	case *ObjectSpread:
+		checkTopicWrite(node.Argument, operator)
+	case *Spread:
+		checkTopicWrite(node.Argument, operator)
+	}
+}
+
+func (p *parser) parsePipelineBody(pipe lexer.Token) Node {
+	outer := p.pipeTopic
+	used := false
+	p.pipeTopic = &used
+	defer func() { p.pipeTopic = outer }()
+	start := p.peek()
+	if p.is("yield") {
+		p.fail("Parenthesize the pipeline body")
+	}
+	body := p.parseExpression(2, true)
+	if _, arrow := body.(*Arrow); arrow && body.Location().Start.Offset == start.Range.Start.Offset {
+		panic(&Error{Message: "Parenthesize the pipeline body", Token: start})
+	}
+	if !used {
+		panic(&Error{Message: "Pipeline body must use topic '%'", Token: pipe})
+	}
+	return body
 }
 
 type Chain struct {
@@ -204,6 +268,7 @@ func (p *parser) postfix(left Node, start lexer.Position) Node {
 			property := p.memberIdentifier()
 			left = &Member{Base: p.location(MemberExpression, start), Object: left, Property: property, Optional: optional, NonNullAsserted: nonNull}
 		case (p.is("++") || p.is("--")) && p.position().Line == left.Location().End.Line:
+			checkTopicWrite(left, p.peek())
 			operator := p.advance().Value.String()
 			return &Update{p.location(UpdateExpression, start), operator, left, false}
 		case p.suppressTrailingLambda == 0 && p.startsTrailingLambda() && p.position().Line == left.Location().End.Line:
@@ -364,6 +429,13 @@ func (p *parser) assignmentPattern() Node {
 func (p *parser) primary() Node {
 	start := p.position()
 	switch {
+	case p.tokens.KindAt(p.index) == lexer.Topic:
+		if p.pipeTopic == nil {
+			p.fail("Pipeline topic '%' requires an enclosing pipeline")
+		}
+		*p.pipeTopic = true
+		p.advance()
+		return &Identifier{Base: p.location(IdentifierKind, start), Name: "%"}
 	case p.is("@"):
 		annotations := p.annotationApplications()
 		return p.applyAnnotations(p.classLike(false, ClassExpression), annotations, start)

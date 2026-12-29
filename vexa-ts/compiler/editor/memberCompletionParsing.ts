@@ -72,7 +72,7 @@ export function findMemberAccessDot(
     }
     return { dotCharacter, receiverEndCharacter: null, prefix: match[2] ?? "" };
   }
-  if (!/[$\u200c\u200d\p{ID_Continue})\]"'`}!/]$/u.test(beforeDot)) {
+  if (!/[$\u200c\u200d\p{ID_Continue})\]"'`}!/%]$/u.test(beforeDot)) {
     return null;
   }
   return { dotCharacter, receiverEndCharacter: beforeDot.length, prefix: match[2] ?? "" };

@@ -375,7 +375,7 @@ export class BinaryExpression extends Expr {
     /** A matcher comparison with the subject supplied by the surrounding `is`. */
     declare matcherRelational?: boolean
 
-    constructor(public operator: "+" | "-" | "*" | "/" | "\\" | "%" | "**" | "<<" | ">>" | ">>>" | "<" | ">" | "<=" | ">=" | "<=>" | "in" | "is" | "instanceof" | "==" | "!=" | "===" | "!==" | "&" | "|" | "^" | "||" | "&&" | "??", public left: Expr, public right: Expr, public operatorToken?: Token) {
+    constructor(public operator: "+" | "-" | "*" | "/" | "\\" | "%" | "**" | "<<" | ">>" | ">>>" | "<" | ">" | "<=" | ">=" | "<=>" | "in" | "is" | "instanceof" | "==" | "!=" | "===" | "!==" | "&" | "|" | "^" | "||" | "&&" | "??" | "|>", public left: Expr, public right: Expr, public operatorToken?: Token) {
         super(NodeKind.BinaryExpression)
     }
 }

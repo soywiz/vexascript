@@ -1,0 +1,4 @@
+@WORK@/pipeline/immutable.vx:1:21 - error MYL1000: Cannot assign to pipeline topic '%'
+1 val wrong = 1 |> (% = 2)
+                      ~
+Compilation failed for @WORK@/pipeline/immutable.vx

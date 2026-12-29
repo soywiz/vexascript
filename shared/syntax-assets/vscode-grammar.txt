@@ -373,6 +373,10 @@
           "match": "(\\*\\*|\\+|-|\\*|/|\\\\|%)"
         },
         {
+          "name": "keyword.operator.pipeline.vexa",
+          "match": "\\|>"
+        },
+        {
           "name": "keyword.operator.relational.vexa",
           "match": "(<=>|<=|>=|<|>)"
         },

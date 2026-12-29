@@ -2057,6 +2057,42 @@ overloaded, `items[next()] += delta` reads the element, calls `operator+` and
 stores the result in that same slot. The receiver and index are each evaluated
 once, before the right operand.
 
+### Pipeline operator
+
+The expression `input |> body` evaluates `input` once, binds its value to
+the read-only topic `%` and evaluates `body`. The result and type of the
+pipeline come from the body. Stages run from left to right. Short-circuit
+operators such as `||` and `??` bind more tightly than `|>`.
+
+```vexa
+val label = "  Vexa  "
+    |> %.trim()
+    |> %.toUpperCase()
+    |> "[" + % + "]"
+
+val square = 3 + 1 |> % * %            // 16
+val remainder = square |> % % 3        // 1
+val nested = 3 |> % + (% + 1 |> % * %) // 19
+val absolute = -5 |> (% < 0 ? -% : %)  // 5
+```
+
+Each stage must refer to its own topic at least once. A nested pipeline
+can use the outer topic in its input. Its body introduces a new topic.
+Using `%` as an operand outside a pipeline, assigning to it, updating it,
+or writing a stage such as `value |> stringify` is an error. Write
+`value |> stringify(%)` to call the function. At an infix position `%`
+still computes the remainder.
+
+Parenthesize a conditional, assignment, arrow function or `yield` used as
+the entire stage body. For example, `value |> (() => %)` returns a closure
+over the input. A stage can await a promise in an asynchronous context
+with `promise |> await %`. A thrown exception stops evaluation before the
+next stage.
+
+VexaScript uses the provisional `%` spelling from the
+[TC39 pipeline draft](https://tc39.es/proposal-pipeline-operator/).
+Use this syntax in `.vx` sources. Both compilers lower it to JavaScript.
+
 ### Cascade operator
 
 The cascade operator `..` evaluates a receiver once, applies each following member operation to that same receiver, and returns the receiver. It is useful for constructing and configuring objects without repeating the variable name.
