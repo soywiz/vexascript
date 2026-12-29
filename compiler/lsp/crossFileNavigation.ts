@@ -32,6 +32,7 @@ import {
   findTypeIdentifierAtPosition,
   inlineFieldRange,
   receiverTypeNamesForMember,
+  resolveCanonicalMemberSymbol,
   resolveEnumMemberSymbol,
   resolveTypeDefinitionAcrossFiles
 } from "./crossFileTypeResolution";
@@ -609,6 +610,10 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
     context.line,
     context.character
   );
+  if (memberExpression?.computed) {
+    const owner = await resolveCanonicalMemberSymbol(context, memberExpression);
+    return owner ? { uri: pathToUri(owner.filePath), range: owner.range } : null;
+  }
   if (!memberExpression || !(memberExpression.property instanceof Identifier)) {
     return null;
   }

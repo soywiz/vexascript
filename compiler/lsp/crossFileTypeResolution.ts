@@ -9,7 +9,7 @@ import {
   UnionType,
   type AnalysisType
 } from "../analysis/types";
-import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
+import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
 import type { NodeKind, Program, Statement } from "compiler/ast/ast";
 import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compiler/parser/tokenizer";
 /**
@@ -833,11 +833,44 @@ function localTypeSources({ session: { analysis, ast } }: ResolveContext) {
   return sources;
 }
 
+export function localBinding(context: ResolveContext, use: Identifier): Identifier | undefined {
+  return localTypeSources(context)?.bindings.get(use);
+}
+
+// A literal key owns the characters between its quotes. A computed
+// identifier instead denotes a variable and must keep its own binding.
+export function fieldKey(property: MemberExpression["property"], computed?: boolean) {
+  if (property instanceof Identifier && !computed) {
+    const range = nodeRange(property);
+    return range && { name: property.name, range };
+  }
+  if (!(property instanceof StringLiteral) || !property.firstToken?.stringQuote) return null;
+  const range = nodeRange(property);
+  if (!range || range.start.line !== range.end.line) return null;
+  return {
+    name: property.value,
+    range: {
+      start: { line: range.start.line, character: range.start.character + 1 },
+      end: { line: range.end.line, character: range.end.character - 1 }
+    }
+  };
+}
+
 export function localInterfaceProperty(context: ResolveContext, receiver: MemberExpression) {
-  if (!(receiver.property instanceof Identifier)) return null;
   const sources = localTypeSources(context);
-  const owner = sources?.bindings.get(receiver.property);
-  return sources && owner ? sources.fields.get(owner) : null;
+  if (!sources) return null;
+  if (receiver.property instanceof Identifier && !receiver.computed) {
+    const owner = sources.bindings.get(receiver.property);
+    return owner && sources.fields.get(owner);
+  }
+  if (!(receiver.object instanceof Identifier) || !(receiver.property instanceof StringLiteral)) return null;
+  const binding = sources.bindings.get(receiver.object);
+  const annotation = binding && sources.annotations.get(binding);
+  const owner = annotation && sources.bindings.get(annotation);
+  const declaration = owner && sources.interfaces.get(owner);
+  const name = receiver.property.value;
+  const field = declaration?.members.find(item => item.name.name === name);
+  return declaration && field instanceof InterfacePropertyMember ? { declaration, field } : null;
 }
 
 // Inline annotations are single AST identifiers. Keep the original token
@@ -880,11 +913,11 @@ export function inlineFieldRange(context: ResolveContext, access: MemberExpressi
   let annotation: Identifier | undefined;
   let current = access;
   for (;;) {
-    if (current.computed) {
-      if (!(context.session.analysis?.getExpressionType(current.object) instanceof ArrayType)) return null;
-    } else {
-      if (!(current.property instanceof Identifier)) return null;
-      path.push(current.property.name);
+    const key = fieldKey(current.property, current.computed);
+    if (key) {
+      path.push(key.name);
+    } else if (!current.computed || !(context.session.analysis?.getExpressionType(current.object) instanceof ArrayType)) {
+      return null;
     }
     const parent = current.object;
     if (parent instanceof Identifier) {
@@ -1211,10 +1244,7 @@ export function findMemberExpressionAtPosition(
     }
     if (node instanceof MemberExpression) {
       const member = node as MemberExpression;
-      if (member.computed || !(member.property instanceof Identifier)) {
-        return null;
-      }
-      const propertyRange = nodeRange(member.property);
+      const propertyRange = fieldKey(member.property, member.computed)?.range;
       return propertyRange ? { range: propertyRange, build: () => member } : null;
     }
     return null;
@@ -1321,9 +1351,9 @@ export async function resolveCanonicalMemberSymbol(
   );
   const enumMember = resolveEnumMemberSymbol(context, memberExpression);
   if (enumMember) return enumMember;
-  if (!memberExpression || !(memberExpression.property instanceof Identifier)) {
-    return null;
-  }
+  if (!memberExpression) return null;
+  const key = fieldKey(memberExpression.property, memberExpression.computed);
+  if (!key) return null;
 
   const receiver = context.session.analysis.getExpressionTypes().get(memberExpression.object);
   const objectType = receiver && removeNullishFromType(receiver);
@@ -1332,14 +1362,16 @@ export async function resolveCanonicalMemberSymbol(
   }
 
   const resolvedClassName = objectType instanceof ArrayType ? "Array" : objectType.name;
-  const memberName = (memberExpression.property as Identifier).name;
+  const memberName = key.name;
 
   // An in-scope extension member shadows the class member of the same name (the
   // type checker resolves the extension), so references and rename must anchor on
   // the extension declaration too — keeping every resolving surface (diagnostics,
   // hover, definition, completion, references/rename) consistent about which
   // member is in effect.
-  const inScopeExtension: ResolvedExtensionMemberDeclaration | null = await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, objectType, memberName);
+  const inScopeExtension: ResolvedExtensionMemberDeclaration | null = memberExpression.computed
+    ? null
+    : await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, objectType, memberName);
   if (inScopeExtension) {
     const extensionRange = nodeRange(inScopeExtension.declaration.name);
     if (extensionRange) {
@@ -1358,6 +1390,7 @@ export async function resolveCanonicalMemberSymbol(
     return null;
   }
 
+  if (memberExpression.computed && !(classResolution.declaration instanceof InterfaceStatement)) return null;
   const memberInfo = classMemberInfoByName(classResolution.declaration, memberName);
   if (!memberInfo) {
     return null;

@@ -2556,6 +2556,10 @@
   {"name": "lsp-guarded-nullable-write", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-guarded-nullable-write.input"},
   {"name": "lsp-structural-paths", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-structural-paths.input"},
   {"name": "lsp-field-references", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-field-references.input"},
+  {"name": "lsp-quoted-fields", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-quoted-fields.input", "setup": [
+    {"source": "quoted-fields/model.vx", "destination": "model.vx"},
+    {"source": "quoted-fields/view.vx", "destination": "view.vx"}
+  ]},
   {"name": "lsp-exported-fields", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-exported-fields.input", "setup": [
     {"source": "field-references/model.vx", "destination": "model.vx"},
     {"source": "field-references/client.vx", "destination": "client.vx"},

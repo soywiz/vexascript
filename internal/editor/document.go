@@ -315,7 +315,7 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	member := d.memberAt(position)
 	if _, property := d.renameableMember(member); property != nil {
 		if _, extension := d.Analysis.MemberExtension(member); !extension {
-			return &RenamePreparation{Range: LSPRange(property), Placeholder: property.Name}
+			return &RenamePreparation{Range: property.span, Placeholder: property.name}
 		}
 	}
 	if parameter, location := d.documentationParameterAt(position); parameter != nil {

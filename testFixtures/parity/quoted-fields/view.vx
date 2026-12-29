@@ -1,0 +1,8 @@
+import { read, Account } from "./model"
+const typed: Account = { "balance": 3 }
+const other = { "balance": 2 }
+console.log(read({ 'balance': 4 }), read({ ["balance"]: 5 }))
+const local: { balance: number } = { "balance": 6 }
+console.log(local.balance, typed.balance, typed["balance"])
+const key = "balance"
+console.log(other["balance"], typed[key])

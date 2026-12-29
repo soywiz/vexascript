@@ -201,8 +201,10 @@ func (doc *Document) memberAt(position Position) *syntax.Member {
 			return false
 		}
 		member, ok := node.(*syntax.Member)
-		if ok && !member.Computed && LSPRange(member.Property).contains(position) {
-			target = member
+		if ok {
+			if key, known := staticFieldKey(member.Property, member.Computed); known && key.span.contains(position) {
+				target = member
+			}
 		}
 		return target == nil
 	}, nil)
@@ -288,7 +290,8 @@ func (doc *Document) localPropertyDefinition(member *syntax.Member) *Location {
 	var path []string
 	var annotation *syntax.Identifier
 	for member != nil {
-		if member.Computed {
+		key, known := staticFieldKey(member.Property, member.Computed)
+		if member.Computed && !known {
 			if !strings.HasSuffix(doc.Analysis.TextualType(member.Object), "[]") {
 				return nil
 			}
@@ -300,11 +303,10 @@ func (doc *Document) localPropertyDefinition(member *syntax.Member) *Location {
 				annotation = field.TypeAnnotation
 				break
 			}
-			name, ok := member.Property.(*syntax.Identifier)
-			if !ok {
+			if !known {
 				return nil
 			}
-			path = append(path, name.Name)
+			path = append(path, key.name)
 		}
 		if id, ok := member.Object.(*syntax.Identifier); ok {
 			annotation = doc.bindingObjectType(id)

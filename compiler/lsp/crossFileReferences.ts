@@ -27,7 +27,7 @@ import {
 import {
   type CanonicalMemberSymbol,
   collectMemberExpressions,
-  inlineFieldRange, literalFieldRange, localInterfaceProperty,
+  fieldKey, inlineFieldRange, literalFieldRange, localBinding, localInterfaceProperty,
   resolveCanonicalMemberSymbol, resolveTypeDefinitionAcrossFiles
 } from "./crossFileTypeResolution";
 import { pathToUri, uriToFilePath } from "./importFixes";
@@ -135,7 +135,9 @@ export async function resolveMemberReferencesAcrossFiles(
       continue;
     }
     const members = collectMemberExpressions(ast).filter(member =>
-      !member.computed && member.property instanceof Identifier && member.property.name === memberSymbol.memberName);
+      member.computed
+        ? memberSymbol.interfaceMember && fieldKey(member.property, true)?.name === memberSymbol.memberName
+        : member.property instanceof Identifier && member.property.name === memberSymbol.memberName);
     if (members.length === 0 || !session.analysis) continue;
     if (memberSymbol.enumMember) {
       // Workspace index sessions bind syntax without loading external types.
@@ -176,18 +178,20 @@ export async function resolveMemberReferencesAcrossFiles(
         continue;
       }
       const objectClassName = objectType instanceof ArrayType ? "Array" : objectType.name;
-      const range = nodeRange(member.property);
+      const range = fieldKey(member.property, member.computed)?.range;
       if (!range) {
         continue;
       }
-      let matches = owners.get(objectClassName);
+      // Index access bypasses dot-only extension members.
+      const ownerKey = member.computed ? "[" + objectClassName + "]" : objectClassName;
+      let matches = owners.get(ownerKey);
       if (matches === undefined) {
         const owner = await resolveCanonicalMemberSymbol({
           ...await projectFor(filePath), session, ...range.start
         }, member);
         matches = !!owner && resolve(owner.filePath) === resolve(memberSymbol.filePath)
           && rangesEqual(owner.range, memberSymbol.range);
-        owners.set(objectClassName, matches);
+        owners.set(ownerKey, matches);
       }
       if (matches) addLocation(pathToUri(filePath), range);
     }
@@ -231,12 +235,12 @@ function fieldIndex(context: ResolveContext): FieldIndex | null {
   if (cached) return cached;
   const literals: LiteralKey[] = [];
   const groups = new Map<string, FieldGroup>();
-  const add = (name: Identifier, declaration: NodeRange | null, use: NodeRange | null, exportedOwner?: string) => {
+  const add = (name: string, declaration: NodeRange | null, use: NodeRange | null, exportedOwner?: string) => {
     if (!declaration) return;
     const key = declaration.start.line + "." + declaration.start.character;
     let group = groups.get(key);
     if (!group) {
-      group = { name: name.name, declaration, uses: [] };
+      group = { name, declaration, uses: [] };
       groups.set(key, group);
     }
     if (exportedOwner) group.exportedOwner = exportedOwner;
@@ -244,12 +248,13 @@ function fieldIndex(context: ResolveContext): FieldIndex | null {
   };
   const literal = (object: ObjectLiteral, target: LiteralKey["target"], path: string[]) => {
     for (const entry of object.properties) {
-      if (!(entry instanceof ObjectProperty) || entry.computed || entry.shorthand || !(entry.key instanceof Identifier)) continue;
-      const keys = [...path, entry.key.name];
-      const range = nodeRange(entry.key);
+      if (!(entry instanceof ObjectProperty) || entry.shorthand) continue;
+      const key = fieldKey(entry.key, entry.computed);
+      if (!key) continue;
+      const keys = [...path, key.name];
       const declaration = target instanceof Identifier ? literalFieldRange(context, target, keys) : null;
-      if (declaration) add(entry.key, declaration, range);
-      else if (!path.length && range) literals.push({ name: entry.key.name, range, target });
+      if (declaration) add(key.name, declaration, key.range);
+      else if (!path.length) literals.push({ ...key, target });
       if (target instanceof Identifier && entry.value instanceof ObjectLiteral) literal(entry.value, target, keys);
     }
   };
@@ -263,13 +268,15 @@ function fieldIndex(context: ResolveContext): FieldIndex | null {
     if (node instanceof InterfaceStatement) {
       for (const field of node.members) {
         if (field instanceof InterfacePropertyMember) {
-          add(field.name, nodeRange(field.name), null, exported.has(node.name.name) ? node.name.name : undefined);
+          add(field.name.name, nodeRange(field.name), null, exported.has(node.name.name) ? node.name.name : undefined);
         }
       }
-    } else if (node instanceof MemberExpression && !node.computed && node.property instanceof Identifier) {
+    } else if (node instanceof MemberExpression) {
+      const key = fieldKey(node.property, node.computed);
+      if (!key) return;
       const owner = localInterfaceProperty(context, node);
       const declaration = owner ? nodeRange(owner.field.name) : inlineFieldRange(context, node);
-      add(node.property, declaration, nodeRange(node.property));
+      add(key.name, declaration, key.range);
     } else if (node instanceof VarStatement && node.typeAnnotation && node.initializer instanceof ObjectLiteral) {
       literal(node.initializer, node.typeAnnotation, []);
     } else if (node instanceof CallExpression && node.callee instanceof Identifier) {
@@ -326,9 +333,22 @@ async function literalOwner(context: ResolveContext, key: LiteralKey): Promise<C
 
 async function matchingLiteralKeys(context: ResolveContext, symbol: CanonicalMemberSymbol): Promise<NodeRange[]> {
   const uses: NodeRange[] = [];
+  // Resolve each distinct parameter once for this file, field and request.
+  // Import aliases and shadowing make the callee spelling insufficient.
+  const parameters = new Map<Identifier, Map<number, CanonicalMemberSymbol | null>>();
   for (const key of fieldIndex(context)?.literals ?? []) {
     if (key.name !== symbol.memberName) continue;
-    const owner = await literalOwner(context, key);
+    const call = key.target instanceof Identifier ? undefined : key.target;
+    const binding = call && localBinding(context, call.callee);
+    let owner = binding && call ? parameters.get(binding)?.get(call.index) : undefined;
+    if (owner === undefined) {
+      owner = await literalOwner(context, key);
+      if (binding && call) {
+        const byIndex = parameters.get(binding) ?? new Map<number, CanonicalMemberSymbol | null>();
+        byIndex.set(call.index, owner);
+        parameters.set(binding, byIndex);
+      }
+    }
     if (owner && owner.filePath === symbol.filePath && rangesEqual(owner.range, symbol.range)) uses.push(key.range);
   }
   return uses;

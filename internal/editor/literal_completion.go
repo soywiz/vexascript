@@ -185,8 +185,13 @@ func (d *Document) contextualObjectProperty(position Position) (*Hover, *Locatio
 		if object, ok := node.(*syntax.Object); ok {
 			for _, property := range object.Properties {
 				entry, ok := property.(*syntax.ObjectEntry)
-				if !ok || entry.Computed || !LSPRange(entry.Key).contains(position) {
+				if !ok || !LSPRange(entry.Key).contains(position) {
 					continue
+				}
+				if entry.Computed {
+					if _, known := staticFieldKey(entry.Key, true); !known {
+						continue
+					}
 				}
 				name := objectCompletionKey(entry.Key)
 				label, source, declaration := d.Analysis.ContextualProperty(object, name)

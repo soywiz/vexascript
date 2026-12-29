@@ -14,7 +14,7 @@ import {
   type ResolveContext
 } from "./crossFileContext";
 import { literalFieldAt, localFieldAt, resolveReferencesAcrossFiles } from "./crossFileReferences";
-import { findMemberExpressionAtPosition, resolveCanonicalMemberSymbol } from "./crossFileTypeResolution";
+import { fieldKey, findMemberExpressionAtPosition, resolveCanonicalMemberSymbol } from "./crossFileTypeResolution";
 import { nodeRange } from "./ranges";
 import { createPrepareRename } from "./navigation";
 
@@ -91,11 +91,11 @@ export async function resolvePrepareRenameAcrossFiles(
   if (local || !context.session.ast) return local;
 
   const member = findMemberExpressionAtPosition(context.session.ast, context.line, context.character);
-  if (!(member?.property instanceof Identifier)) return null;
-  const owner = await resolveCanonicalMemberSymbol(context);
+  if (!member) return null;
+  const owner = await resolveCanonicalMemberSymbol(context, member);
   if (!owner || owner.extension || !owner.filePath.endsWith(".vx")) return null;
-  const range = nodeRange(member.property);
-  return range ? { range, placeholder: member.property.name } : null;
+  const key = fieldKey(member.property, member.computed);
+  return key ? { range: key.range, placeholder: key.name } : null;
 }
 
 export async function resolveRenameAcrossFiles(

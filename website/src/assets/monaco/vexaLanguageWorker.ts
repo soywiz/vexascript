@@ -21,10 +21,10 @@ import {
 import { createFullDocumentFormatEdit, createRangeFormatEdit } from "compiler/lsp/formatting";
 import { collectAllImportedDeclarations } from "compiler/lsp/importedDeclarations";
 import { createInlayHints } from "compiler/lsp/inlayHints";
-import { createPrepareRename } from "compiler/lsp/navigation";
 import {
   resolveDefinitionWithLocalFallback,
   resolveHoverWithLocalFallback,
+  resolvePrepareRenameAcrossFiles,
   resolveReferencesAcrossFiles,
   resolveRenameAcrossFiles,
 } from "compiler/lsp/crossFileNavigation";
@@ -302,15 +302,14 @@ async function runFeature(request: WorkerRequest): Promise<unknown> {
         Boolean(params.includeDeclaration)
       );
 
-    case "renameLocation": {
-      if (!session.analysis) return null;
-      return createPrepareRename(
-        session.analysis,
-        params.lineNumber - 1,
-        params.column - 1,
-        session.ast ?? undefined
-      );
-    }
+    case "renameLocation":
+      if (!session.analysis || !session.ast) return null;
+      return resolvePrepareRenameAcrossFiles({
+        line: params.lineNumber - 1,
+        character: params.column - 1,
+        session,
+        ...context.resolverContext,
+      });
 
     case "renameEdits":
       if (!session.analysis || !session.ast) return { changes: {} };

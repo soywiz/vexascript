@@ -1,0 +1,2 @@
+export interface Account { balance: number }
+export function read(x: Account) { return x.balance }
