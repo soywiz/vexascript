@@ -17,7 +17,7 @@ import {
   WORKSPACE_STORAGE_KEY,
   type StorageLike,
 } from "./workspace";
-import { loadProject } from "../../../../vexa-ts/compiler/project";
+import { loadProject } from "../../../../vexa-ts/compiler/project/project";
 import { WorkspaceVfs } from "./workspaceVfs";
 
 class MemoryStorage implements StorageLike {

@@ -1,4 +1,4 @@
-import { ExprStatement, Identifier, Program } from "compiler/ast/ast";
+import { ExprStatement, Identifier, Program } from "compiler/syntax/ast";
 import { describe, expect, it } from "../test/expect";
 import { cacheProgram } from "./programCache";
 import { Vfs } from "compiler/vfs";

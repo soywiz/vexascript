@@ -1,6 +1,6 @@
-import { accessorPartner, AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, AssignmentExpression, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, ForStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, UpdateExpression, VarStatement } from "compiler/ast/ast";
-import type { BindingName, CatchClause, DoWhileStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/ast/ast";
-import { ClassInitBlock, RangeExpression } from "compiler/ast/ast";
+import { accessorPartner, AnnotationStatement, ArrowFunctionExpression, ArrayTypeAnnotation, AssignmentExpression, BlockStatement, ClassFieldMember, ClassMethodMember, ClassStatement, EnumStatement, ExportStatement, ForStatement, FunctionExpression, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, NamespaceStatement, NodeKind, nodeStartOffset, Program, TypeAliasStatement, TypeReference, UpdateExpression, VarStatement } from "compiler/syntax/ast";
+import type { BindingName, CatchClause, DoWhileStatement, FunctionParameter, IfStatement, InterfaceMethodMember, LabeledStatement, Node, Statement, SwitchStatement, TryStatement, TypeAnnotation, TypeParameter, VariableDeclarationKind, WhileStatement, WithStatement } from "compiler/syntax/ast";
+import { ClassInitBlock, RangeExpression } from "compiler/syntax/ast";
 
 
 import {
@@ -31,10 +31,10 @@ import type { AnalysisIssue } from "./model";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
-import { appendChildNodes } from "compiler/ast/traversal";
-import { bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
+import { appendChildNodes } from "compiler/syntax/traversal";
+import { bindingIdentifiers, bindingNameText } from "compiler/syntax/bindingPatterns";
 import { declarationIndexForStatements } from "./declarationIndex";
-import type { ImportedSymbolResolution } from "compiler/importedSymbols";
+import type { ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 
 function noFunctionParameters(): FunctionTypeParameter[] {
   return [];

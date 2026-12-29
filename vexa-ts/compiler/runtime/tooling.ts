@@ -1,6 +1,6 @@
-import { parseFile } from "../parser/parser";
-import { tokenize as tokenizeSource, tokenizeReader, type Token } from "../parser/tokenizer";
-import { formatSource } from "./formatter";
+import { parseFile } from "../syntax/parser";
+import { tokenize as tokenizeSource, tokenizeReader, type Token } from "../lexer/tokenizer";
+import { formatSource } from "../formatting/formatter";
 
 export function tokenize(source: string): Token[] {
   return tokenizeSource(source);

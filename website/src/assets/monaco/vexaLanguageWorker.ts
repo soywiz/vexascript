@@ -1,38 +1,31 @@
 import type { IPosition, IRange } from "monaco-editor";
 import type { Diagnostic, Range } from "vscode-languageserver/node.js";
-import type { Statement } from "compiler/ast/ast";
-import { parseSource } from "compiler/pipeline/parse";
-import { createAnalysisSession } from "compiler/lsp/analysisSession";
-import { createAutoAwaitDecorations } from "compiler/lsp/autoAwaitDecorations";
-import { collectCodeActions } from "compiler/lsp/codeActionsAggregate";
-import {
-  completionSessionOptions,
-  createCompletionItemsForPosition,
-  recoverSourceForJsxTagCompletion,
-} from "compiler/lsp/completion";
-import { createClassResolverCache } from "compiler/lsp/classResolver";
-import { collectDeprecatedSemanticTokenModifiers } from "compiler/lsp/deprecatedSemanticTokens";
-import {
-  createDocumentHighlights,
-  createFoldingRanges,
-  createOnTypeFormattingEdits,
-  createSelectionRanges,
-} from "compiler/lsp/documentFeatures";
-import { createFullDocumentFormatEdit, createRangeFormatEdit } from "compiler/lsp/formatting";
-import { collectAllImportedDeclarations } from "compiler/lsp/importedDeclarations";
-import { createInlayHints } from "compiler/lsp/inlayHints";
+import type { Statement } from "compiler/syntax/ast";
+import { parseSource } from "compiler/parse";
+import { createAnalysisSession } from "compiler/editor/analysisSession";
+import { createAutoAwaitDecorations } from "compiler/editor/autoAwaitDecorations";
+import { collectCodeActions } from "compiler/editor/codeActionsAggregate";
+import { completionSessionOptions, createCompletionItemsForPosition } from "compiler/editor/completion";
+import { recoverSourceForJsxTagCompletion } from "compiler/editor/jsxOpening";
+import { createClassResolverCache } from "compiler/editor/classResolver";
+import { collectDeprecatedSemanticTokenModifiers } from "compiler/editor/deprecatedSemanticTokens";
+import { createDocumentHighlights, createFoldingRanges, createSelectionRanges } from "compiler/editor/documentFeatures";
+import { createOnTypeFormattingEdits } from "compiler/editor/onTypeFormatting";
+import { createFullDocumentFormatEdit, createRangeFormatEdit } from "compiler/editor/formatting";
+import { collectAllImportedDeclarations } from "compiler/editor/importedDeclarations";
+import { createInlayHints } from "compiler/editor/inlayHints";
 import {
   resolveDefinitionWithLocalFallback,
   resolveHoverWithLocalFallback,
   resolvePrepareRenameAcrossFiles,
   resolveReferencesAcrossFiles,
   resolveRenameAcrossFiles,
-} from "compiler/lsp/crossFileNavigation";
-import { createSignatureHelp } from "compiler/lsp/signatureHelp";
-import { createDocumentSymbols } from "compiler/lsp/symbols";
-import { createSemanticTokens } from "compiler/lsp/semanticTokens";
+} from "compiler/editor/crossFileNavigation";
+import { createSignatureHelp } from "compiler/editor/signatureHelp";
+import { createDocumentSymbols } from "compiler/editor/symbols";
+import { createSemanticTokens } from "compiler/editor/semanticTokens";
 import { setVfs } from "compiler/vfs";
-import type { AmbientModuleLocation } from "compiler/lsp/ambientTypesLoader";
+import type { AmbientModuleLocation } from "compiler/editor/ambientTypesLoader";
 import * as runtimeUrls from "../../generated/embed-asset-manifest";
 import { createEmbeddedRuntime, isRuntimeDeclarationPath } from "./embeddedRuntime";
 import { WorkspaceVfs } from "./workspaceVfs";

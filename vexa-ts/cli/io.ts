@@ -4,8 +4,8 @@ import { unlink } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { basename, dirname, resolve } from "../compiler/utils/path";
 import { vfs } from "../compiler/vfs";
-import type { Statement } from "../compiler/ast/ast";
-import type { ImportedSymbolResolution } from "../compiler/importedSymbols";
+import type { Statement } from "../compiler/syntax/ast";
+import type { ImportedSymbolResolution } from "../compiler/modulegraph/importedSymbols";
 export { fileExists, isDirectory } from "../compiler/utils/fs";
 
 export interface CommandOutput {
@@ -118,12 +118,12 @@ export async function resolveSourceImportsForCli(
   externalDeclarations: Statement[];
   importedSymbols: Map<string, ImportedSymbolResolution>;
 }> {
-  const { parseSource } = await import("../compiler/pipeline/parse");
+  const { parseSource } = await import("../compiler/parse");
   const parsed = parseSource(source, {});
   if (!parsed.ast) {
     return { externalDeclarations: [], importedSymbols: new Map() };
   }
-  const { resolveStandaloneImports } = await import("../compiler/nodeModuleImportResolution");
+  const { resolveStandaloneImports } = await import("../compiler/modulegraph/nodeModuleImportResolution");
   return await resolveStandaloneImports(
     parsed.ast,
     sourcePath,
@@ -153,17 +153,17 @@ export async function formatForCli(source: string): Promise<string> {
 }
 
 export async function renderSyntaxForCli(target: string): Promise<string> {
-  const { renderSyntaxTarget } = await import("../compiler/syntax");
+  const { renderSyntaxTarget } = await import("../compiler/syntax/highlighting");
   return renderSyntaxTarget(target as Parameters<typeof renderSyntaxTarget>[0]);
 }
 
 export async function startMcpServer(options: unknown): Promise<void> {
-  const { runMcpServer } = await import("./mcpServer");
+  const { runMcpServer } = await import("./mcp/server");
   await runMcpServer(options as Parameters<typeof runMcpServer>[0]);
 }
 
 export async function startServe(options: unknown): Promise<number> {
-  const { startServeSession } = await import("./cliServe");
+  const { startServeSession } = await import("./devserver/server");
   const session = await startServeSession(options as Parameters<typeof startServeSession>[0]);
   return session.port;
 }

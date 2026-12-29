@@ -1,7 +1,7 @@
 import { describe, expect, it } from "../test/expect";
-import { BlockStatement, Identifier, InterfaceStatement, NamespaceStatement } from "../ast/ast";
-import { bindingIdentifiers } from "../ast/bindingPatterns";
-import { parseSource } from "../pipeline/parse";
+import { BlockStatement, Identifier, InterfaceStatement, NamespaceStatement } from "../syntax/ast";
+import { bindingIdentifiers } from "../syntax/bindingPatterns";
+import { parseSource } from "../parse";
 import dedent from "compiler/utils/dedent";
 import { declarationIndexForStatements, ExternalDeclarationIndex } from "./declarationIndex";
 

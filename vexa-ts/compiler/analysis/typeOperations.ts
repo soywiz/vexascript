@@ -13,7 +13,7 @@ import {
   unionType
 } from "./types";
 import { isNullishType } from "./typeClassifiers";
-import { TokenizeError, tokenize } from "compiler/parser/tokenizer";
+import { TokenizeError, tokenize } from "compiler/lexer/tokenizer";
 
 const ASYNC_ITERATOR_TYPE_NAMES = new Set([
   "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject"

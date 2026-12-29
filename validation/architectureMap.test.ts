@@ -5,7 +5,7 @@ import { expect } from "compiler/test/expect";
 import { fileExists } from "compiler/utils/fs";
 
 const ARCHITECTURE_MAP_FILE = "docs/file.structure.md";
-const architecturePathReferencePattern = /`([^`]+\.(?:ts|js|json|md|my|d\.ts))`/g;
+const architecturePathReferencePattern = /`([^`]+\.(?:ts|go|js|json|md|my|d\.ts))`/g;
 const ignoredProjectDirectories = new Set([".git", "dist", "node_modules"]);
 
 function extractArchitectureMapSection(markdown: string): string {
@@ -62,7 +62,7 @@ function globToRegExp(pattern: string): RegExp {
 }
 
 describe("Architecture Map", () => {
-  it("documents architecture paths in AGENTS.md", async () => {
+  it("documents architecture paths in docs/file.structure.md", async () => {
     const architectureMap = await readFile(ARCHITECTURE_MAP_FILE, "utf8");
     const architectureMapSection = extractArchitectureMapSection(architectureMap);
     expect(extractBacktickedPathReferences(architectureMapSection)).not.toEqual([]);
@@ -75,7 +75,7 @@ describe("Architecture Map", () => {
 
     expect(documentedPaths).not.toEqual([]);
     for (const filePath of documentedPaths) {
-      expect(await fileExists(filePath), `${filePath} is documented in AGENTS.md but does not exist`).toBe(true);
+      expect(await fileExists(filePath), `${filePath} is documented in docs/file.structure.md but does not exist`).toBe(true);
     }
   });
 
@@ -90,7 +90,7 @@ describe("Architecture Map", () => {
       const globPattern = globToRegExp(glob);
       expect(
         projectFiles.some((filePath) => globPattern.test(filePath)),
-        `${glob} is documented in AGENTS.md but does not match any existing files`
+        `${glob} is documented in docs/file.structure.md but does not match any existing files`
       ).toBe(true);
     }
   });

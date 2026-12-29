@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, r
 import { chmod } from "node:fs/promises";
 import { build as buildWithEsbuild } from "esbuild";
 import { ensureLspTransportArg, runCli } from "./cli";
-import { startServeSession } from "./cliServe";
+import { startServeSession } from "./devserver/server";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
 import { runCommandCapture } from "./io";
 import { textModulePlugin } from "../../scripts/textModulePlugin";
@@ -797,7 +797,7 @@ describe("CLI", () => {
 
     const run = await runCommandCapture(process.execPath, ["dist/vexa.js", "help", "build"], { cwd: process.cwd() });
     expect(run.code).toBe(0);
-    expect(run.stdout).toBe(await readFile(join(process.cwd(), "vexa-ts", "cli", "command-help", "build.txt"), "utf8"));
+    expect(run.stdout).toBe(await readFile(join(process.cwd(), "shared", "command-help", "build.txt"), "utf8"));
     expect(run.stderr).toBe("");
   });
 

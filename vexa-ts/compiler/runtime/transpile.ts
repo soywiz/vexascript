@@ -1,13 +1,13 @@
-import { decoratorOptions, type DecoratorOptions } from "./decorators";
+import { decoratorOptions, type DecoratorOptions } from "./jsemit/decorators";
 import {
   compileParsedSource,
   type CompilationArtifacts,
   formatParseIssue,
   formatSemanticIssue,
   sourceRangeForAnalysisIssue
-} from "compiler/pipeline/compile";
-import { parseSource } from "compiler/pipeline/parse";
-import type { ParserOptions } from "compiler/parser/parser";
+} from "compiler/compile";
+import { parseSource } from "compiler/parse";
+import type { ParserOptions } from "compiler/syntax/parser";
 import { formatMessageAtSourceRange } from "compiler/sourceLocations";
 import { basename, extname } from "compiler/utils/path";
 import { monotonicNow } from "compiler/utils/time";
@@ -18,8 +18,8 @@ import {
   type EmitOptions,
   type EmitProgramRuntimeSeed,
   type EmittedProgramStatement
-} from "./emitter";
-import { lowerProgram } from "./lowering";
+} from "./jsemit/emitter";
+import { lowerProgram } from "./jsemit/lowering";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import {
   BinaryExpression,
@@ -31,17 +31,17 @@ import {
   type JsxFragment,
   type Node,
   type Statement
-} from "compiler/ast/ast";
-import { findNode, walkAst } from "compiler/ast/traversal";
+} from "compiler/syntax/ast";
+import { findNode, walkAst } from "compiler/syntax/traversal";
 import { type AnalysisType, typeToString } from "compiler/analysis/types";
 import type { ReceiverLambdaInfo } from "compiler/analysis/model";
-import type { SourceRange } from "compiler/parser/tokenizer";
+import type { SourceRange } from "compiler/lexer/tokenizer";
 import {
   VEXA_DIAGNOSTIC_CODES,
   classifySemanticDiagnosticMessage,
   mapAnalysisIssueCodeToDiagnosticCode
 } from "compiler/diagnosticCodes";
-import { normalizeImportedSymbolSources, type ImportedSymbolResolution } from "compiler/importedSymbols";
+import { normalizeImportedSymbolSources, type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 
 export interface TranspileDiagnostic {
   file: string;

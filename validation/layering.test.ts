@@ -2,19 +2,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { expect } from "compiler/test/expect";
+import { fileExists } from "compiler/utils/fs";
 
-// Core compiler layers must stay usable without the LSP layer (and therefore
-// without `vscode-languageserver`), so editors, the CLI, and browser bundles
-// can consume them independently.
-const CORE_LAYER_DIRECTORIES = [
-  "vexa-ts/compiler/parser",
-  "vexa-ts/compiler/ast",
-  "vexa-ts/compiler/analysis",
-  "vexa-ts/compiler/runtime",
-  "vexa-ts/compiler/pipeline"
-];
-
-const LSP_IMPORT_PATTERN = /from\s+["'](?:compiler\/lsp\/|(?:\.\.\/)+lsp\/)/;
+// Core compilation must not eagerly load editor providers or LSP transports.
+const EDITOR_IMPORT_PATTERN = /from\s+["'](?:compiler\/|(?:\.\.\/)+|\.\/)(?:lsp|editor)\//;
 const STATIC_IMPORT_SPECIFIER_PATTERN = /^\s*(?:import|export)\s+(?:type\s+)?(?:[^"'`]*?\s+from\s+)?["'`]([^"'`]+)["'`]\s*;?/gm;
 const DYNAMIC_IMPORT_SPECIFIER_PATTERN = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
 const FORBIDDEN_COMPILER_IMPORT_ROOTS = ["cli", "website", "plugins", "samples", "docs"];
@@ -112,21 +103,53 @@ async function collectSourceFiles(directory: string): Promise<string[]> {
 }
 
 describe("layering", () => {
-  it("keeps core compiler layers free of LSP-layer imports", async () => {
+  it("keeps the TypeScript and Go source directories aligned", async () => {
+    async function sourceDirectories(root: string, directory = ""): Promise<string[]> {
+      const directories: string[] = [];
+      for (const entry of await readdir(join(root, directory), { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === "dist" || entry.name === "node_modules") continue;
+        const path = join(directory, entry.name);
+        directories.push(path, ...await sourceDirectories(root, path));
+      }
+      return directories.sort();
+    }
+
+    expect(await sourceDirectories("vexa-go")).toEqual(await sourceDirectories("vexa-ts"));
+  });
+
+  it("exposes the same compiler and server entry points in both source trees", async () => {
+    const entryPoints = [
+      "cli/cli", "cli/devserver/server", "cli/mcp/server",
+      "compiler/parse", "compiler/compile", "compiler/syntax/highlighting", "compiler/syntax/syntaxTargets",
+      "compiler/lexer/tokenizer", "compiler/syntax/ast", "compiler/syntax/parser",
+      "compiler/analysis/Analysis", "compiler/analysis/Binder", "compiler/analysis/TypeChecker",
+      "compiler/formatting/formatter", "compiler/modulegraph/moduleGraph", "compiler/project/project",
+      "compiler/runtime/jsemit/emitter", "compiler/runtime/jsmodule/commonJsEmitter",
+      "compiler/editor/analysisSession", "compiler/editor/completion", "compiler/editor/navigation",
+      "compiler/editor/codeActionsAggregate", "compiler/lsp/server", "compiler/lsp/serverCore"
+    ];
+    for (const stem of entryPoints) {
+      for (const backend of ["ts", "go"]) {
+        const path = `vexa-${backend}/${stem}.${backend}`;
+        expect(await fileExists(path), path).toBe(true);
+      }
+    }
+  });
+
+  it("keeps core compiler layers free of static editor and LSP imports", async () => {
     const violations: string[] = [];
 
-    for (const directory of CORE_LAYER_DIRECTORIES) {
-      for (const filePath of await collectSourceFiles(directory)) {
-        const source = await readFile(filePath, "utf8");
-        if (LSP_IMPORT_PATTERN.test(source)) {
-          violations.push(filePath);
-        }
+    for (const filePath of await collectSourceFiles("vexa-ts/compiler")) {
+      if (!shouldCheckCompilerFile(filePath) || /[\\/](editor|lsp)[\\/]/.test(filePath)) continue;
+      const source = await readFile(filePath, "utf8");
+      if (EDITOR_IMPORT_PATTERN.test(source)) {
+        violations.push(filePath);
       }
     }
 
     expect(
       violations,
-      `Core compiler modules must not import from compiler/lsp: ${violations.join(", ")}`
+      `Unexpected static editor or LSP imports in ${violations.join(", ")}`
     ).toEqual([]);
   });
 

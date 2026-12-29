@@ -1,4 +1,4 @@
-import type { Node, Program } from "compiler/ast/ast";
+import type { Node, Program } from "compiler/syntax/ast";
 import {
   collectProgramNodes,
   parseDeclarationProgram,

@@ -3,17 +3,17 @@ import "monaco-editor/min/vs/editor/editor.main.css";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import * as monaco from "monaco-editor";
 import { normalizeWorkspacePath as normalizePath, workspacePathBasename as basename, workspacePathDirname as dirname } from "./monaco/workspacePaths";
-import { VEXA_SEMANTIC_TOKENS_LEGEND } from "compiler/lsp/semanticTokens";
+import { VEXA_SEMANTIC_TOKENS_LEGEND } from "compiler/editor/semanticTokens";
 import { setVfs } from "compiler/vfs";
 import {
   createPortableLanguageConfiguration,
   createPortableMonarchLanguage,
   type PortableLanguageConfiguration,
   type PortableMonarchLanguage,
-} from "compiler/syntax";
+} from "compiler/syntax/highlighting";
 import * as assetUrls from "../generated/embed-asset-manifest";
 import { createEmbeddedRuntime, isRuntimeDeclarationPath } from "./monaco/embeddedRuntime";
-import { bundleModuleGraph } from "compiler/runtime/moduleGraph";
+import { bundleModuleGraph } from "compiler/modulegraph/moduleGraph";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
 import { buildPreviewDocument } from "./previewDocument";
 import { completionInsertText, markerToDiagnostic } from "./monaco/providerConversions";

@@ -1,4 +1,4 @@
-import { parseSource } from "./pipeline/parse";
+import { parseSource } from "./parse";
 import { describe, expect, it, join, readFile, readdir } from "./test/expect";
 
 async function collectTypeScriptFiles(rootDir: string): Promise<string[]> {

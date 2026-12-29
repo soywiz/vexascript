@@ -13,20 +13,20 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Connection, TextDocuments } from "vscode-languageserver/node.js";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
-import { AnalysisSessionCache, createAnalysisSession } from "./analysisSession";
+import { AnalysisSessionCache, createAnalysisSession } from "../editor/analysisSession";
 import { sourceWithCursor } from "compiler/test/sourceWithCursor";
-import { parseSource } from "compiler/pipeline/parse";
-import { VEXA_SEMANTIC_TOKENS_LEGEND } from "./semanticTokens";
-import { collectAllImportedDeclarations } from "./importedDeclarations";
+import { parseSource } from "compiler/parse";
+import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../editor/semanticTokens";
+import { collectAllImportedDeclarations } from "../editor/importedDeclarations";
 import {
   getDeprecatedSemanticTokenWorkMetrics,
   resetDeprecatedSemanticTokenWorkMetrics
-} from "./deprecatedSemanticTokens";
+} from "../editor/deprecatedSemanticTokens";
 import {
   getCrossFileMemberDiagnosticWorkMetrics,
   resetCrossFileMemberDiagnosticWorkMetrics
-} from "./memberDiagnostics";
-import { getProjectIndex, type ProjectIndex } from "./projectAnalysis";
+} from "../editor/memberDiagnostics";
+import { getProjectIndex, type ProjectIndex } from "../editor/projectAnalysis";
 import { resolve as resolvePath } from "compiler/utils/path";
 import {
   candidateCharacters,

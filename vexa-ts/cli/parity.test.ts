@@ -1,3 +1,4 @@
+import type { JsonRpcRequest } from "../compiler/utils/jsonrpc/message";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { copyFile, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
@@ -49,11 +50,9 @@ interface Output {
   stderr: string;
 }
 
-interface LspMessage {
+interface LspMessage extends JsonRpcRequest {
   jsonrpc: "2.0";
   id?: number;
-  method?: string;
-  params?: unknown;
   result?: unknown;
 }
 

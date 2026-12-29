@@ -9,7 +9,7 @@ import {
   createVscodeLanguageConfiguration,
   createVscodeTmLanguageGrammar,
   renderSyntaxTarget,
-} from "compiler/syntax";
+} from "compiler/syntax/highlighting";
 
 describe("shared syntax generators", () => {
   it("matches the checked-in VS Code TextMate grammar", async () => {

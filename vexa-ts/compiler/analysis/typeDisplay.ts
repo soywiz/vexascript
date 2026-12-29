@@ -1,5 +1,5 @@
-import { Identifier, nodeKindName } from "compiler/ast/ast";
-import type { Node } from "compiler/ast/ast";
+import { Identifier, nodeKindName } from "compiler/syntax/ast";
+import type { Node } from "compiler/syntax/ast";
 import { type AnalysisType, FunctionType, BuiltinType, LiteralType } from "./types";
 import { typeToString } from "./types";
 

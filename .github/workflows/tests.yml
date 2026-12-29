@@ -81,7 +81,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Build Go CLI for integration tests
-        run: go build -o "${RUNNER_TEMP}/vexa-go" ./vexa-go/cmd/vexa
+        run: go build -o "${RUNNER_TEMP}/vexa-go" ./vexa-go/cli
 
       - name: Run test suite with coverage
         env:
@@ -145,8 +145,8 @@ jobs:
         id: build-go
         run: |
           go test ./...
-          go build -o "${RUNNER_TEMP}/vexa-go" ./vexa-go/cmd/vexa
-          go build -o "${RUNNER_TEMP}/vexa-esbuild-bootstrap" ./vexa-go/cmd/vexa-esbuild-bootstrap
+          go build -o "${RUNNER_TEMP}/vexa-go" ./vexa-go/cli
+          go build -o "${RUNNER_TEMP}/vexa-esbuild-bootstrap" ./vexa-go/cli/bootstrap
 
       - name: Install official TypeScript benchmark compilers
         run: >-

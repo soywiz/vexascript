@@ -1,12 +1,12 @@
 import { readSemanticFixtureSource } from "../test/semanticFixtures";
 import { describe, expect, it } from "../test/expect";
-import { parseFile } from "compiler/parser/parser";
-import { tokenizeReader } from "compiler/parser/tokenizer";
+import { parseFile } from "compiler/syntax/parser";
+import { tokenizeReader } from "compiler/lexer/tokenizer";
 import { Analysis } from "./Analysis";
 import type { AnalysisSymbol } from "./Analysis";
 import { namedType } from "./types";
 import dedent from "compiler/utils/dedent";
-import { parseSource } from "../pipeline/parse";
+import { parseSource } from "../parse";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 
 function symbolsOfVisibleSymbolsAt(source: string, line: number, character: number): Map<string, AnalysisSymbol> {

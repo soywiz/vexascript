@@ -1,12 +1,12 @@
 import { readSemanticFixtureSource } from "../test/semanticFixtures";
-import { InterfaceStatement, NamespaceStatement, NodeKind } from "compiler/ast/ast";
+import { InterfaceStatement, NamespaceStatement, NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it } from "../test/expect";
-import { Parser, parseFile } from "compiler/parser/parser";
-import { tokenizeReader } from "compiler/parser/tokenizer";
+import { Parser, parseFile } from "compiler/syntax/parser";
+import { tokenizeReader } from "compiler/lexer/tokenizer";
 import { Analysis } from "./Analysis";
 import type { AnalysisSymbol } from "./Analysis";
 import { builtinType, typeToString, NamedType, BuiltinType, ObjectType, type AnalysisType } from "./types";
-import type { InterfacePropertyMember, VarStatement } from "compiler/ast/ast";
+import type { FunctionStatement, InterfacePropertyMember, ReturnStatement, VarStatement } from "compiler/syntax/ast";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 import dedent from "compiler/utils/dedent";
 import { sourceWithCursor } from "compiler/test/sourceWithCursor";
@@ -856,7 +856,7 @@ describe("Analysis", () => {
       const messages = analysis.getIssues().map((issue) => issue.message);
       expect(messages.filter((m) => m.includes("Unary operator"))).toEqual([]);
       const negType = analysis.getExpressionTypes().get(
-        (ast.body[2] as import("../ast/ast.js").VarStatement).initializer!
+        (ast.body[2] as VarStatement).initializer!
       );
       expect(negType instanceof NamedType && negType.name).toBe("Point");
     });
@@ -891,8 +891,8 @@ describe("Analysis", () => {
       const analysis = new Analysis(ast);
       expect(analysis.getIssues().map((issue) => issue.message)).toEqual([]);
       const expressionTypes = analysis.getExpressionTypes();
-      const negative = (ast.body[0] as import("../ast/ast.js").VarStatement).initializer!;
-      const total = (ast.body[1] as import("../ast/ast.js").VarStatement).initializer!;
+      const negative = (ast.body[0] as VarStatement).initializer!;
+      const total = (ast.body[1] as VarStatement).initializer!;
       expect(expressionTypes.get(negative)).toEqual(builtinType("bigint"));
       expect(expressionTypes.get(total)).toEqual(builtinType("bigint"));
     });
@@ -1128,10 +1128,10 @@ describe("Analysis", () => {
   it("checks yielded values against an annotated async generator element type", async () => {
     const source = await readSemanticFixtureSource("checks-yielded-values-against-an-annotated-async-generator-element-type");
     const ast = parseFile(tokenizeReader(source));
-    const stream = ast.body[0] as import("compiler/ast/ast").ClassStatement;
-    const method = stream.members[0] as import("compiler/ast/ast").ClassMethodMember;
-    const yieldStatement = method.body.body[0] as import("compiler/ast/ast").ExprStatement;
-    const yieldExpression = yieldStatement.expression as import("compiler/ast/ast").UnaryExpression;
+    const stream = ast.body[0] as import("compiler/syntax/ast").ClassStatement;
+    const method = stream.members[0] as import("compiler/syntax/ast").ClassMethodMember;
+    const yieldStatement = method.body.body[0] as import("compiler/syntax/ast").ExprStatement;
+    const yieldExpression = yieldStatement.expression as import("compiler/syntax/ast").UnaryExpression;
 
     const issues = new Analysis(ast).getIssues();
     const mismatch = issues.find((issue) =>
@@ -1175,10 +1175,10 @@ describe("Analysis", () => {
   it("checks yield delegation from an inferred async generator", async () => {
     const source = await readSemanticFixtureSource("checks-yield-delegation-from-an-inferred-async-generator");
     const ast = parseFile(tokenizeReader(source));
-    const stream = ast.body[0] as import("compiler/ast/ast").ClassStatement;
-    const method = stream.members[0] as import("compiler/ast/ast").ClassMethodMember;
-    const yieldStatement = method.body.body[1] as import("compiler/ast/ast").ExprStatement;
-    const yieldExpression = yieldStatement.expression as import("compiler/ast/ast").UnaryExpression;
+    const stream = ast.body[0] as import("compiler/syntax/ast").ClassStatement;
+    const method = stream.members[0] as import("compiler/syntax/ast").ClassMethodMember;
+    const yieldStatement = method.body.body[1] as import("compiler/syntax/ast").ExprStatement;
+    const yieldExpression = yieldStatement.expression as import("compiler/syntax/ast").UnaryExpression;
 
     const issues = new Analysis(ast).getIssues();
     const mismatch = issues.find((issue) => issue.message.includes("is not assignable to type 'int'"));
@@ -2841,7 +2841,7 @@ let bad = "Ada" satisfies number
 
   it("reports a non-iterable for-of source on the source expression", async () => {
     const ast = parseFile(tokenizeReader(await readSemanticFixtureSource("reports-a-non-iterable-for-of-source-on-the-source-expression")));
-    const loop = ast.body[0] as import("compiler/ast/ast").ForStatement;
+    const loop = ast.body[0] as import("compiler/syntax/ast").ForStatement;
     const issue = new Analysis(ast).getIssues().find((candidate) =>
       candidate.message === "Type 'number' is not iterable"
     );
@@ -3327,12 +3327,12 @@ let bad = "Ada" satisfies number
     const ast = parseFile(tokenizeReader(source));
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
-    const demo = ast.body[0] as import("../ast/ast.js").FunctionStatement;
+    const demo = ast.body[0] as FunctionStatement;
     const directType = analysis.getExpressionTypes().get(
-      (demo.body.body[0] as import("../ast/ast.js").VarStatement).initializer!
+      (demo.body.body[0] as VarStatement).initializer!
     );
     const computedType = analysis.getExpressionTypes().get(
-      (demo.body.body[1] as import("../ast/ast.js").VarStatement).initializer!
+      (demo.body.body[1] as VarStatement).initializer!
     );
 
     expect(messages.some((message) => message.includes("does not exist on type 'any'"))).toBe(false);
@@ -3347,7 +3347,7 @@ let bad = "Ada" satisfies number
     const analysis = new Analysis(ast);
     const messages = analysis.getIssues().map((issue) => issue.message);
     const callType = analysis.getExpressionTypes().get(
-      ((ast.body[0] as import("../ast/ast.js").FunctionStatement).body.body[0] as import("../ast/ast.js").ReturnStatement)
+      ((ast.body[0] as FunctionStatement).body.body[0] as ReturnStatement)
         .expression!
     );
 

@@ -5,18 +5,18 @@ import {
   AnalysisSessionCache,
   createAnalysisSession,
   type AnalysisSessionCacheMetrics
-} from "../vexa-ts/compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "../vexa-ts/compiler/lsp/importedDeclarations";
+} from "../vexa-ts/compiler/editor/analysisSession";
+import { collectAllImportedDeclarations } from "../vexa-ts/compiler/editor/importedDeclarations";
 import { ensureDomProgram, getDomDeclarationFilePath } from "../vexa-ts/compiler/runtime/domDeclarations";
-import { loadAmbientTypesForProject } from "../vexa-ts/compiler/lsp/ambientTypesLoader";
-import { getProjectIndex, type ProjectIndex } from "../vexa-ts/compiler/lsp/projectAnalysis";
+import { loadAmbientTypesForProject } from "../vexa-ts/compiler/editor/ambientTypesLoader";
+import { getProjectIndex, type ProjectIndex } from "../vexa-ts/compiler/editor/projectAnalysis";
 import type { ProjectIndexMetrics } from "../vexa-ts/compiler/analysis/projectIndex";
-import { uriToFilePath } from "../vexa-ts/compiler/lsp/importFixes";
+import { uriToFilePath } from "../vexa-ts/compiler/editor/importFixes";
 import { startLspServer, type LspServerEnvironment } from "../vexa-ts/compiler/lsp/serverCore";
 import { resolve as resolvePath } from "../vexa-ts/compiler/utils/path";
-import { loadProject } from "../vexa-ts/compiler/project";
+import { loadProject } from "../vexa-ts/compiler/project/project";
 import { vfs } from "../vexa-ts/compiler/vfs";
-import { recoverSourceForJsxTagCompletion } from "../vexa-ts/compiler/lsp/completion";
+import { recoverSourceForJsxTagCompletion } from "../vexa-ts/compiler/editor/jsxOpening";
 
 type Handler = (...args: unknown[]) => unknown;
 

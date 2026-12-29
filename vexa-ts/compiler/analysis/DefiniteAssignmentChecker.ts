@@ -28,9 +28,9 @@ import {
   WhileStatement,
   WithStatement,
   nodeStartOffset,
-} from "compiler/ast/ast";
-import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
-import { childNodes } from "compiler/ast/traversal";
+} from "compiler/syntax/ast";
+import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
+import { childNodes } from "compiler/syntax/traversal";
 import type { AnalysisIssue, AnalysisSymbol, BoundAnalysis, Scope } from "./model";
 import { resolveScopeSymbol } from "./model";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";

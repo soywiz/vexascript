@@ -1,6 +1,6 @@
 import type { CompletionItem, Diagnostic } from "vscode-languageserver/node.js";
-import { DiagnosticSeverity } from "compiler/lsp/diagnosticSeverity";
-import { withCallSnippet } from "compiler/lsp/completionModel";
+import { DiagnosticSeverity } from "compiler/editor/diagnosticSeverity";
+import { withCallSnippet } from "compiler/editor/completionModel";
 
 export interface MonacoMarkerSeverityValues {
   Error: number;

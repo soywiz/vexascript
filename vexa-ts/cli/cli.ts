@@ -1,33 +1,27 @@
 import "./localVfs";
-import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { Command } from "./command";
 import { transpile, type TranspileDiagnostic, type TranspileTarget } from "../compiler/runtime/transpile";
 import { LANGUAGE_CLI_BIN, LANGUAGE_FILE_EXTENSION, replaceLanguageExtension } from "../compiler/language";
-import { loadProject } from "../compiler/project";
-import { SYNTAX_TARGETS, type SyntaxTarget } from "../compiler/syntaxTargets";
+import { loadProject } from "../compiler/project/project";
+import { SYNTAX_TARGETS } from "../compiler/syntax/syntaxTargets";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
-import { basename, dirname, extname, resolve } from "../compiler/utils/path";
+import { resolve } from "../compiler/utils/path";
 import { vfs } from "../compiler/vfs";
-import { monotonicNow, roundedMilliseconds } from "../compiler/utils/time";
 import {
   ambientDeclarationsForProject,
   createBundledModuleArtifacts,
   ensureRuntimeDependencies,
   globalDeclarationsForProject,
   resolveProjectEntrypoint,
-  resolveServeBundleInput,
-  usesExternalTypeScriptCheck,
-  vexaTypeCheckForSource
+  resolveServeBundleInput
 } from "./cliShared";
 import {
   astForCli,
   exitAfterStdio,
   executeJavaScriptModule,
-  formatForCli,
   isBootstrappedCliExecution,
   isDirectModuleExecution,
   openUrlInDefaultBrowser,
-  renderSyntaxForCli,
   resolveSourceImportsForCli,
   runCommand as runProcessCommand,
   runAsyncMain,
@@ -37,70 +31,20 @@ import {
   startMcpServer,
   startServe,
   testRuntimeImportsForCli,
-  tokenizeForCli,
+  tokenizeForCli
 } from "./io";
+import { JsxOptions, printDiagnostics, buildFile, bundleFile } from "./compile";
+import { buildDirectory } from "./directory";
+import { formatFile } from "./format";
+import { printSyntax } from "./syntax";
 
 /** Thrown when diagnostics have already been printed; the top-level handler should exit silently. */
 export class DiagnosticError extends Error {
   constructor() { super("Compilation failed"); this.name = "DiagnosticError"; }
 }
 
-class JsxOptions {
-  constructor(public jsxFactory: string = "", public jsxFragmentFactory: string = "") {}
-}
-
 class BuildOptions {
   constructor(public target: TranspileTarget, public jsxOptions: JsxOptions) {}
-}
-
-class CopyDirectoryOptions {
-  constructor(public bundleFileName?: string) {}
-}
-
-function printDiagnostic(diag: TranspileDiagnostic, useColor: boolean): void {
-  const c = useColor
-    ? {
-        cyan: "\x1b[36m",
-        red: "\x1b[1;31m",
-        gray: "\x1b[90m",
-        yellow: "\x1b[33m",
-        reset: "\x1b[0m"
-      }
-    : { cyan: "", red: "", gray: "", yellow: "", reset: "" };
-
-  const location = `${diag.file}:${diag.line}:${diag.column}`;
-  const header = `${c.cyan}${location}${c.reset} - ${c.red}error${c.reset} ${c.gray}${diag.code}${c.reset}: ${diag.message}`;
-  console.error(header);
-
-  if (diag.sourceLine) {
-    const lineNum = String(diag.line);
-    const underlineStart = diag.column - 1;
-    const underlineLen = Math.max(1, diag.endColumn - diag.column);
-    const underline = " ".repeat(lineNum.length + 1 + underlineStart) + "~".repeat(underlineLen);
-    console.error(`${c.yellow}${lineNum}${c.reset} ${diag.sourceLine}`);
-    console.error(`${c.red}${underline}${c.reset}`);
-  }
-}
-
-function printDiagnostics(errors: string[], diagnostics: TranspileDiagnostic[] | undefined, file: string): void {
-  const useColor = false;
-  if (diagnostics && diagnostics.length > 0) {
-    for (const diag of diagnostics) {
-      printDiagnostic(diag, useColor);
-    }
-  } else {
-    for (const error of errors) {
-      console.error(`${file}: error: ${error}`);
-    }
-  }
-}
-
-function formatPhaseTimings(phaseTimings: Map<string, number>): string {
-  const timingParts: string[] = [];
-  for (const [phase, elapsedMs] of phaseTimings) {
-    timingParts.push(`${phase} ${roundedMilliseconds(elapsedMs)}ms`);
-  }
-  return timingParts.join(", ");
 }
 
 async function runLanguageServer(): Promise<void> {
@@ -121,265 +65,6 @@ export function ensureLspTransportArg(argv: string[]): string[] {
     return argv;
   }
   return [...argv, "--stdio"];
-}
-
-async function buildFile(
-  input: string,
-  out?: string,
-  target: TranspileTarget = "optimized",
-  jsxOptions: JsxOptions = new JsxOptions(),
-  typeCheck = true
-): Promise<void> {
-  const buildStartedAt = monotonicNow();
-  const phaseTimings = new Map<string, number>();
-  const sourcePath = resolve(process.cwd(), input);
-  const sourceLoadStartedAt = monotonicNow();
-  const source = (await vfs().readFile(sourcePath))!;
-  phaseTimings.set("source-load", monotonicNow() - sourceLoadStartedAt);
-  const projectLoadStartedAt = monotonicNow();
-  const project = await loadProject(sourcePath);
-  phaseTimings.set("project-load", monotonicNow() - projectLoadStartedAt);
-  const typeCheckStartedAt = monotonicNow();
-  let typeCheckElapsedMs = 0;
-  const semanticValidation = (async (): Promise<boolean> => {
-    try {
-      return await vexaTypeCheckForSource(sourcePath, project, typeCheck);
-    } finally {
-      typeCheckElapsedMs = monotonicNow() - typeCheckStartedAt;
-    }
-  })();
-  const vexaTypeCheck = usesExternalTypeScriptCheck(sourcePath, typeCheck)
-    ? false
-    : await semanticValidation;
-  const outputPath = resolve(process.cwd(), out ?? replaceLanguageExtension(input, ".js"));
-  const declarationsStartedAt = monotonicNow();
-  const ambientDeclarations = await ambientDeclarationsForProject(sourcePath, project);
-  const globalDeclarations = await globalDeclarationsForProject(project);
-  const imported = await resolveSourceImportsForCli(
-    source,
-    sourcePath,
-    [...ambientDeclarations, ...globalDeclarations]
-  );
-  phaseTimings.set("declarations", monotonicNow() - declarationsStartedAt);
-  const result = transpile(source, {
-    sourceFilePath: sourcePath,
-    outputFilePath: outputPath,
-    target,
-    typeCheck: vexaTypeCheck,
-    emitSourceMap: true,
-    ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
-    externalDeclarations: imported.externalDeclarations,
-    importedSymbols: imported.importedSymbols,
-    rewriteImportExtensions: true,
-    profile: (event) => phaseTimings.set(event.phase, event.elapsedMs),
-    ...(project?.decorators ?? {}),
-    ...(project?.jsxFactory ? { jsxFactory: project.jsxFactory } : {}),
-    ...(project?.jsxFragmentFactory ? { jsxFragmentFactory: project.jsxFragmentFactory } : {}),
-    ...(jsxOptions.jsxFactory ? { jsxFactory: jsxOptions.jsxFactory } : {}),
-    ...(jsxOptions.jsxFragmentFactory ? { jsxFragmentFactory: jsxOptions.jsxFragmentFactory } : {})
-  });
-  await semanticValidation;
-  if (result.errors.length > 0) {
-    printDiagnostics(result.errors, result.diagnostics, sourcePath);
-    throw new Error(`Compilation failed for ${sourcePath}`);
-  }
-
-  const writeStartedAt = monotonicNow();
-  let outputCode = result.code;
-  if (result.sourceMap) {
-    const sourceMapPath = `${outputPath}.map`;
-    const sourceMapFileName = basename(sourceMapPath);
-    await vfs().writeFile(sourceMapPath, result.sourceMap);
-    outputCode = `${outputCode}\n//# sourceMappingURL=${sourceMapFileName}`;
-  }
-  await vfs().writeFile(outputPath, outputCode);
-  phaseTimings.set("write", monotonicNow() - writeStartedAt);
-  phaseTimings.set("total", monotonicNow() - buildStartedAt);
-
-  console.log(
-    `Compiled: ${sourcePath} -> ${outputPath} ` +
-    `(${formatPhaseTimings(new Map([
-      ["source-load", phaseTimings.get("source-load") ?? 0],
-      ["project-load", phaseTimings.get("project-load") ?? 0],
-      ["declarations", phaseTimings.get("declarations") ?? 0],
-      ["type-check", typeCheckElapsedMs],
-      ["parse", phaseTimings.get("parse") ?? 0],
-      ["analysis", phaseTimings.get("analysis") ?? 0],
-      ["emit", phaseTimings.get("emit") ?? 0],
-      ["write", phaseTimings.get("write") ?? 0],
-      ["total", phaseTimings.get("total") ?? 0],
-    ]))})`
-  );
-  if (result.warnings.length > 0) {
-    for (const warning of result.warnings) {
-      console.warn(`warning: ${warning}`);
-    }
-  }
-}
-
-async function bundleFile(
-  input: string,
-  out?: string,
-  target: TranspileTarget = "optimized",
-  jsxOptions: JsxOptions = new JsxOptions(),
-  typeCheck = true,
-  platform: "browser" | "node" = "browser"
-): Promise<void> {
-  const sourcePath = resolve(process.cwd(), input);
-  const project = await loadProject(sourcePath);
-  await ensureRuntimeDependencies(sourcePath, project);
-
-  const outputPath = resolve(process.cwd(), out ?? replaceLanguageExtension(input, ".js"));
-  const result = await createBundledModuleArtifacts(sourcePath, target, project, jsxOptions, {
-    typeCheck,
-    externalDependencyStrategy: platform === "node" ? "node-require" : "runtime-error"
-  });
-  if (result.errors.length > 0) {
-    printDiagnostics(result.errors, result.diagnostics, sourcePath);
-    throw new Error(`Compilation failed for ${sourcePath}`);
-  }
-
-  await vfs().writeFile(outputPath, result.code);
-  console.log(`Bundled: ${sourcePath} -> ${outputPath}`);
-  if (result.warnings.length > 0) {
-    for (const warning of result.warnings) {
-      console.warn(`warning: ${warning}`);
-    }
-  }
-}
-
-function buildOutputFileName(bundleInput: string): string {
-  return replaceLanguageExtension(basename(bundleInput), ".js");
-}
-
-function replaceBuildEntrypoint(html: string, bundleFileName: string): string {
-  return html.split("%VEXA_ENTRYPOINT%").join(bundleFileName);
-}
-
-function isWithinDirectory(rootDir: string, targetPath: string): boolean {
-  return targetPath === rootDir || targetPath.startsWith(`${rootDir}/`);
-}
-
-function shouldSkipRootEntry(outputDir: string, entryPath: string): boolean {
-  if (entryPath === outputDir || entryPath.startsWith(`${outputDir}/`)) {
-    return true;
-  }
-  const name = basename(entryPath);
-  if (name === "node_modules" || name === ".git" || name === "vexascript.json" || name === "tsconfig.json") {
-    return true;
-  }
-  const extension = extname(entryPath).toLowerCase();
-  return extension === LANGUAGE_FILE_EXTENSION || extension === ".ts" || extension === ".tsx";
-}
-
-async function copyBuildRootStaticFiles(
-  sourceDir: string,
-  outputDir: string,
-  bundleFileName: string
-): Promise<void> {
-  const entries = await readdir(sourceDir, { withFileTypes: true });
-  for (const entry of entries) {
-    const sourcePath = resolve(sourceDir, entry.name);
-    if (shouldSkipRootEntry(outputDir, sourcePath)) {
-      continue;
-    }
-    const targetPath = resolve(outputDir, entry.name);
-    if (entry.isDirectory()) {
-      await copyDirectoryContents(sourcePath, targetPath, new CopyDirectoryOptions(bundleFileName));
-      continue;
-    }
-    await copyBuildFile(sourcePath, targetPath, bundleFileName);
-  }
-}
-
-async function copyDirectoryContents(
-  sourceDir: string,
-  targetDir: string,
-  options: CopyDirectoryOptions
-): Promise<void> {
-  await mkdir(targetDir, { recursive: true });
-  const entries = await readdir(sourceDir, { withFileTypes: true });
-  for (const entry of entries) {
-    const sourcePath = resolve(sourceDir, entry.name);
-    const targetPath = resolve(targetDir, entry.name);
-    if (entry.isDirectory()) {
-      await copyDirectoryContents(sourcePath, targetPath, options);
-      continue;
-    }
-    await copyBuildFile(sourcePath, targetPath, options.bundleFileName);
-  }
-}
-
-async function copyBuildFile(sourcePath: string, targetPath: string, bundleFileName?: string): Promise<void> {
-  await mkdir(dirname(targetPath), { recursive: true });
-  if (extname(sourcePath).toLowerCase() === ".html") {
-    const html = await readFile(sourcePath, "utf8");
-    await writeFile(targetPath, replaceBuildEntrypoint(html, bundleFileName ?? "bundle.js"), "utf8");
-    return;
-  }
-  await copyFile(sourcePath, targetPath);
-}
-
-async function copyServeMappingsToBuildOutput(
-  outputDir: string,
-  mappings: readonly { from: string; to: string }[],
-  bundleFileName: string
-): Promise<void> {
-  for (const mapping of mappings) {
-    const sourceInfo = await stat(mapping.from).catch((_error) => null);
-    if (!sourceInfo) {
-      continue;
-    }
-    const targetPath = resolve(outputDir, mapping.to);
-    if (!isWithinDirectory(outputDir, targetPath)) {
-      throw new Error(`Mapped output path escapes build directory: ${mapping.to}`);
-    }
-    if (sourceInfo.isDirectory()) {
-      await copyDirectoryContents(mapping.from, targetPath, new CopyDirectoryOptions(bundleFileName));
-      continue;
-    }
-    await copyBuildFile(mapping.from, targetPath, bundleFileName);
-  }
-}
-
-async function buildDirectory(
-  input: string,
-  out?: string,
-  target: TranspileTarget = "optimized",
-  jsxOptions: JsxOptions = new JsxOptions()
-): Promise<void> {
-  const rootDir = resolve(process.cwd(), input);
-  const project = await loadProject(rootDir);
-  const bundleInput = project?.bundleEntrypoint;
-  if (!bundleInput) {
-    throw new Error(`No bundle entrypoint provided. Add "entrypoint" to ${rootDir}/vexascript.json`);
-  }
-  await ensureRuntimeDependencies(bundleInput, project);
-  const outputDir = resolve(process.cwd(), out ?? project?.buildOutputDir ?? resolve(rootDir, "dist"));
-  if (outputDir === rootDir) {
-    throw new Error(`Build output directory must not be the project root: ${outputDir}`);
-  }
-
-  const bundleFileName = buildOutputFileName(bundleInput);
-  const bundleOutputPath = resolve(outputDir, bundleFileName);
-  const result = await createBundledModuleArtifacts(bundleInput, target, project, jsxOptions);
-  if (result.errors.length > 0) {
-    printDiagnostics(result.errors, result.diagnostics, bundleInput);
-    throw new Error(`Compilation failed for ${bundleInput}`);
-  }
-
-  await rm(outputDir, { recursive: true, force: true });
-  await mkdir(outputDir, { recursive: true });
-  await copyBuildRootStaticFiles(rootDir, outputDir, bundleFileName);
-  await copyServeMappingsToBuildOutput(outputDir, project?.serveMappings ?? [], bundleFileName);
-  await vfs().writeFile(bundleOutputPath, result.code);
-
-  console.log(`Built: ${rootDir} -> ${outputDir}`);
-  if (result.warnings.length > 0) {
-    for (const warning of result.warnings) {
-      console.warn(`warning: ${warning}`);
-    }
-  }
 }
 
 type RunRuntime = "node" | "deno";
@@ -520,75 +205,6 @@ async function printAst(input: string): Promise<void> {
   console.log(JSON.stringify(await astForCli(source), null, 2));
 }
 
-async function formatFile(input: string, opts: { write?: boolean; out?: string }): Promise<void> {
-  const sourcePath = resolve(process.cwd(), input);
-  const source = await vfs().readFile(sourcePath);
-  const formatted = await formatForCli(source);
-  const formattedWithTrailingNewline = `${formatted}\n`;
-
-  await vfs().writeFile(sourcePath, formattedWithTrailingNewline);
-  if (opts.out) {
-    const outputPath = resolve(process.cwd(), opts.out);
-    await vfs().writeFile(outputPath, formattedWithTrailingNewline);
-    console.log(`Formatted: ${sourcePath} (and wrote copy to ${outputPath})`);
-    return;
-  }
-
-  console.log(`Formatted: ${sourcePath}`);
-}
-
-function resolveSyntaxTarget(opts: {
-  target?: string;
-  monaco?: boolean;
-  monacoLanguage?: boolean;
-  monacoConfiguration?: boolean;
-  vscode?: boolean;
-  vscodeGrammar?: boolean;
-  vscodeConfiguration?: boolean;
-  codemirror?: boolean;
-  textmate?: boolean;
-}): SyntaxTarget {
-  const requestedTargets = [
-    opts.monaco === true ? "monaco" : undefined,
-    opts.monacoLanguage === true ? "monaco-language" : undefined,
-    opts.monacoConfiguration === true ? "monaco-configuration" : undefined,
-    opts.vscode === true ? "vscode-grammar" : undefined,
-    opts.vscodeGrammar === true ? "vscode-grammar" : undefined,
-    opts.vscodeConfiguration === true ? "vscode-configuration" : undefined,
-    opts.codemirror === true ? "codemirror-legacy" : undefined,
-    opts.textmate === true ? "textmate" : undefined,
-    opts.target,
-  ].filter((target): target is string => target !== undefined);
-
-  if (requestedTargets.length === 0) {
-    return "monaco";
-  }
-  if (requestedTargets.length > 1) {
-    throw new Error(`Syntax output expects exactly one target. Supported targets: ${SYNTAX_TARGETS.join(", ")}`);
-  }
-
-  const requestedTarget = requestedTargets[0];
-  if (SYNTAX_TARGETS.includes(requestedTarget as SyntaxTarget)) {
-    return requestedTarget as SyntaxTarget;
-  }
-
-  throw new Error(`Unsupported syntax target "${requestedTarget}". Supported targets: ${SYNTAX_TARGETS.join(", ")}`);
-}
-
-async function printSyntax(opts: {
-  target?: string;
-  monaco?: boolean;
-  monacoLanguage?: boolean;
-  monacoConfiguration?: boolean;
-  vscode?: boolean;
-  vscodeGrammar?: boolean;
-  vscodeConfiguration?: boolean;
-  codemirror?: boolean;
-  textmate?: boolean;
-}): Promise<void> {
-  console.log(await renderSyntaxForCli(resolveSyntaxTarget(opts)));
-}
-
 function expandPackedRunArgument(argv: string[]): string[] {
   const packedCommand = argv[2];
   if (!packedCommand || !packedCommand.includes(" ")) {
@@ -688,7 +304,6 @@ function createProgram(): Command {
       }
       await buildFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true);
   });
-
 
   const bundleCommand = program.command("bundle");
   bundleCommand.description("Bundle a VexaScript entry file, or build a configured project directory");

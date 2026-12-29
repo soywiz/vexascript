@@ -77,7 +77,7 @@ The following workspace-level services are implemented:
 
 ## Monaco Editor Parity
 
-The website's Monaco embeds (`website/src/assets/vexa-embed.ts`, with the supporting modules in `website/src/assets/monaco/`) reach feature parity with the VS Code extension without running an LSP server. Instead of speaking the protocol, they register Monaco language providers that call the compiler's `vexa-ts/compiler/lsp/*` feature functions directly in-process and map the results to Monaco types.
+The website's Monaco embeds (`website/src/assets/vexa-embed.ts`, with the supporting modules in `website/src/assets/monaco/`) reach feature parity with the VS Code extension without running an LSP server. Instead of speaking the protocol, they register Monaco language providers that call the compiler's `vexa-ts/compiler/editor/*` feature functions directly in-process and map the results to Monaco types.
 
 The following services are wired this way:
 
@@ -88,7 +88,7 @@ The following services are wired this way:
 - References, document highlights, rename, prepare-rename, and linked editing
 - Document symbols, folding ranges, selection ranges, inlay hints, and code lenses
 - Semantic tokens (`full` + `range`)
-- Quick fixes / code actions via `vexa-ts/compiler/lsp/codeActionsAggregate.ts`
+- Quick fixes / code actions via `vexa-ts/compiler/editor/codeActionsAggregate.ts`
 - Diagnostics, via Monaco markers
 - Document, range, and on-type formatting
 
@@ -103,9 +103,9 @@ Cross-file features resolve against the browser-only virtual workspace in `websi
 
 All navigation features (hover, definition, declaration, type definition, implementation, references, rename, highlight) share a common resolution pipeline:
 
-- `resolveCursorTarget(analysis, line, character, program)` in `vexa-ts/compiler/lsp/navigation.ts` provides the shared cursor-target resolution for local single-file features.
-- `resolveHoverWithLocalFallback(context)` in `vexa-ts/compiler/lsp/crossFileNavigation.ts` is the single unified hover entrypoint that handles import paths, member expressions, and local hover in one function.
-- `resolveDefinitionWithLocalFallback(context)` in `vexa-ts/compiler/lsp/crossFileNavigation.ts` is the single-location definition entrypoint covering import paths, import specifiers, member expressions, ambient symbols, and local definitions. `resolveDefinitionTargetsWithLocalFallback(context)` adds the direction-sensitive method-hierarchy targets used by Cmd/Ctrl-click.
-- Shared ambient-module helpers (`detectAmbientExportEqualsName`, `findAmbientNamespaceBody`) live in `vexa-ts/compiler/lsp/crossFileContext.ts` and are used by navigation, signature help, imported-declaration collection, and quick-fix import-suggestion paths alike.
-- `findAmbientModuleReceiverCandidates(ast, receiverName)` in `vexa-ts/compiler/lsp/crossFileContext.ts` finds the default/namespace import binding matching a member-expression receiver and returns the `node:`-stripped ambient module-name candidates; it is shared by definition navigation and signature help when resolving `obj.member` / `obj.member(...)` on a default- or namespace-imported module object.
-- Shared function-type display formatters (`formatParameterLabel`, `formatFunctionTypeLabel`) live in `vexa-ts/compiler/lsp/classResolver.ts` and are reused everywhere a parameter list or function-type signature is rendered as text.
+- `resolveCursorTarget(analysis, line, character, program)` in `vexa-ts/compiler/editor/navigation.ts` provides the shared cursor-target resolution for local single-file features.
+- `resolveHoverWithLocalFallback(context)` in `vexa-ts/compiler/editor/crossFileNavigation.ts` is the single unified hover entrypoint that handles import paths, member expressions, and local hover in one function.
+- `resolveDefinitionWithLocalFallback(context)` in `vexa-ts/compiler/editor/crossFileNavigation.ts` is the single-location definition entrypoint covering import paths, import specifiers, member expressions, ambient symbols, and local definitions. `resolveDefinitionTargetsWithLocalFallback(context)` adds the direction-sensitive method-hierarchy targets used by Cmd/Ctrl-click.
+- Shared ambient-module helpers (`detectAmbientExportEqualsName`, `findAmbientNamespaceBody`) live in `vexa-ts/compiler/editor/crossFileContext.ts` and are used by navigation, signature help, imported-declaration collection, and quick-fix import-suggestion paths alike.
+- `findAmbientModuleReceiverCandidates(ast, receiverName)` in `vexa-ts/compiler/editor/crossFileContext.ts` finds the default/namespace import binding matching a member-expression receiver and returns the `node:`-stripped ambient module-name candidates; it is shared by definition navigation and signature help when resolving `obj.member` / `obj.member(...)` on a default- or namespace-imported module object.
+- Shared function-type display formatters (`formatParameterLabel`, `formatFunctionTypeLabel`) live in `vexa-ts/compiler/editor/classResolver.ts` and are reused everywhere a parameter list or function-type signature is rendered as text.

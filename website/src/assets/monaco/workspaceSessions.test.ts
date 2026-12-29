@@ -1,10 +1,10 @@
 import { describe, expect, it } from "compiler/test/expect";
-import { createAnalysisSession } from "compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "compiler/lsp/importedDeclarations";
-import { resolveDefinitionWithLocalFallback, resolveMemberHoverAcrossFiles } from "compiler/lsp/crossFileNavigation";
-import { VEXA_DIAGNOSTIC_CODES } from "compiler/lsp/diagnosticCodes";
+import { createAnalysisSession } from "compiler/editor/analysisSession";
+import { collectAllImportedDeclarations } from "compiler/editor/importedDeclarations";
+import { resolveDefinitionWithLocalFallback, resolveMemberHoverAcrossFiles } from "compiler/editor/crossFileNavigation";
+import { VEXA_DIAGNOSTIC_CODES } from "compiler/editor/diagnosticCodes";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
-import { parseSource } from "compiler/pipeline/parse";
+import { parseSource } from "compiler/parse";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
   createFileEntry,

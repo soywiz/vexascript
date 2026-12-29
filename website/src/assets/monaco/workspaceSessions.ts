@@ -3,16 +3,16 @@ import {
   createAnalysisSession,
   type AnalysisSession,
   type ExternalDeclarationsResolver,
-} from "compiler/lsp/analysisSession";
-import { clearNodeModuleTypingsCache } from "compiler/lsp/nodeModulesTypings";
+} from "compiler/editor/analysisSession";
+import { clearNodeModuleTypingsCache } from "compiler/editor/nodeModulesTypings";
 import { playgroundDecoratorDirectives, type WorkspaceVfs } from "./workspaceVfs";
 import { normalizeWorkspacePath } from "./workspacePaths";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import type { Statement } from "compiler/ast/ast";
-import type { AmbientModuleLocation } from "compiler/lsp/ambientTypesLoader";
+import type { Statement } from "compiler/syntax/ast";
+import type { AmbientModuleLocation } from "compiler/editor/ambientTypesLoader";
 import { collectTopLevelDeclarationsFromAst } from "compiler/analysis/projectIndex";
-import type { SymbolExport } from "compiler/lsp/importFixes";
-import { parseSource } from "compiler/pipeline/parse";
+import type { SymbolExport } from "compiler/editor/importFixes";
+import { parseSource } from "compiler/parse";
 import type { WorkspaceEntry } from "./workspace";
 
 export type VexaLanguageWorkerSnapshot = {

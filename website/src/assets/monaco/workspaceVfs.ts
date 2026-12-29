@@ -1,5 +1,5 @@
-import { loadProject } from "compiler/project";
-import { decoratorOptions, type DecoratorOptions } from "compiler/runtime/decorators";
+import { loadProject } from "compiler/project/project";
+import { decoratorOptions, type DecoratorOptions } from "compiler/runtime/jsemit/decorators";
 import { Vfs, VfsDirEntry, VfsStat } from "compiler/vfs";
 import type { WorkspaceEntry } from "./workspace";
 import { pathToUri } from "./workspace";

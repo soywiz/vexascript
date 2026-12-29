@@ -1,15 +1,15 @@
 import "./localVfs";
-import type { Statement } from "../compiler/ast/ast";
+import type { Statement } from "../compiler/syntax/ast";
 import type { TranspileTarget } from "../compiler/runtime/transpile";
 import type { BundledModuleArtifacts } from "./model";
 import { dirname, resolve } from "../compiler/utils/path";
-import { loadProject, type VexaProject } from "../compiler/project";
+import { loadProject, type VexaProject } from "../compiler/project/project";
 import { vfs } from "../compiler/vfs";
 import { ensureDependencies, packageManagerCommand } from "./deps";
 import { runCommandCapture } from "./io";
 import type { NodeModuleBundleIncrementalCache } from "./nodeModuleBundle";
-import type { ModuleGraphIncrementalCache } from "../compiler/runtime/moduleGraph";
-import type { ModuleGraphProfileEvent } from "../compiler/runtime/moduleGraphModel";
+import type { ModuleGraphIncrementalCache } from "../compiler/modulegraph/moduleGraph";
+import type { ModuleGraphProfileEvent } from "../compiler/modulegraph/moduleGraphModel";
 
 export function isTypeScriptSource(path: string): boolean {
   const lowerPath = path.toLowerCase();
@@ -65,7 +65,7 @@ export async function ambientDeclarationsForProject(sourcePath: string, project:
   }
 
   if ((project?.types ?? []).length > 0) {
-    const { loadAmbientTypesForProject } = await import("../compiler/lsp/ambientTypesLoader");
+    const { loadAmbientTypesForProject } = await import("../compiler/editor/ambientTypesLoader");
     const ambientTypes = await loadAmbientTypesForProject(sourcePath, project?.types ?? []);
     declarations.push(...ambientTypes.globalDeclarations);
   }
@@ -77,7 +77,7 @@ export async function globalDeclarationsForProject(project: VexaProject | null):
   if (!project?.globalSymbols || project.globalSymbols.paths.length === 0) {
     return [];
   }
-  const { loadGlobalSymbolDeclarations } = await import("../compiler/runtime/moduleGraph");
+  const { loadGlobalSymbolDeclarations } = await import("../compiler/modulegraph/moduleGraph");
   return loadGlobalSymbolDeclarations(project.globalSymbols.paths);
 }
 
@@ -130,7 +130,7 @@ export async function createBundledModuleArtifacts(
     : await semanticValidation;
   const ambientDeclarations = options.ambientDeclarations
     ?? await ambientDeclarationsForProject(sourcePath, project);
-  const { bundleModuleGraphAsModules } = await import("../compiler/runtime/moduleGraph");
+  const { bundleModuleGraphAsModules } = await import("../compiler/modulegraph/moduleGraph");
   const result = await bundleModuleGraphAsModules(sourcePath, target, {
     ambientDeclarations,
     importMappings: project?.importMappings ?? {},

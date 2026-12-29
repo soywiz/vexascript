@@ -2,6 +2,8 @@
 
 The TypeScript implementation in `vexa-ts/` powers the `vexa` CLI and browser integrations. The native implementation in `vexa-go/` powers the `vexa-go` CLI and the default VS Code language server. Set `vexa.lsp.backend` to `typescript` to switch the editor to the TypeScript server.
 
+Use the [paired source paths](file.structure.md#comparing-the-two-implementations) to compare a feature across backends. Both trees separate editor providers in `compiler/editor/` from transport and request handling in `compiler/lsp/`. Directory alignment describes how to find the code. The shared fixtures measure behavior.
+
 | Area | Go support in this checkpoint |
 | --- | --- |
 | CLI metadata | Version, help for all CLI commands, and editor syntax output |
@@ -74,7 +76,7 @@ Go reads the shared definitions of `Partial`, `Required` and `Readonly`. The map
 
 Class analysis resolves unqualified static references and accepts getters and ambient class declarations. Ambient declarations make external constructors visible to analysis and emit no runtime class. The Go emitter also handles method declarations in object literals.
 
-Command help is recorded in `vexa-ts/cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
+Command help is recorded in `shared/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
 
 Both emitters expand the runtime and platform detection functions with shared JavaScript expressions. The shared fixtures also exercise overloaded compound assignments, implicit extension calls, renamed exports, delegated object shorthand, and warnings from integer literal division.
 
@@ -116,8 +118,8 @@ scope. Configure trusted publishing per package or provide a suitable
 ```sh
 pnpm install --frozen-lockfile
 go test ./...
-go build -o dist/vexa-go ./vexa-go/cmd/vexa
-go build -o dist/vexa-esbuild-bootstrap ./vexa-go/cmd/vexa-esbuild-bootstrap
+go build -o dist/vexa-go ./vexa-go/cli
+go build -o dist/vexa-esbuild-bootstrap ./vexa-go/cli/bootstrap
 VEXA_GO=dist/vexa-go pnpm parity
 VEXA_GO=dist/vexa-go pnpm test
 pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --report /tmp/vexa-timings.md

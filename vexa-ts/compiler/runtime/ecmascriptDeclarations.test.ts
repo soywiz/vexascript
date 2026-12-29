@@ -1,4 +1,4 @@
-import { NodeKind } from "compiler/ast/ast";
+import { NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it, join, readFile } from "../test/expect";
 import {
   getEcmaScriptRuntimeDeclarationFilePath,

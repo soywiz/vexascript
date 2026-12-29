@@ -1,7 +1,7 @@
-import type { AnalysisSession } from "compiler/lsp/analysisSession";
-import { collectDiagnosticsFromSession } from "compiler/lsp/diagnostics";
-import { collectCrossFileMemberDiagnostics } from "compiler/lsp/memberDiagnostics";
-import { collectCrossFileTypeDiagnostics } from "compiler/lsp/crossFileTypeDiagnostics";
+import type { AnalysisSession } from "compiler/editor/analysisSession";
+import { collectDiagnosticsFromSession } from "compiler/editor/diagnostics";
+import { collectCrossFileMemberDiagnostics } from "compiler/editor/memberDiagnostics";
+import { collectCrossFileTypeDiagnostics } from "compiler/editor/crossFileTypeDiagnostics";
 import type { Diagnostic } from "vscode-languageserver/node.js";
 
 interface PositionLike {

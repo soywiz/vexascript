@@ -1,11 +1,11 @@
-import { isNodeBuiltin } from "../compiler/moduleResolution";
+import { isNodeBuiltin } from "../compiler/modulegraph/moduleResolution";
 import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
-import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/ast/ast";
-import type { Program, Statement } from "../compiler/ast/ast";
-import { bindingIdentifiers } from "../compiler/ast/bindingPatterns";
-import { parseSource, type ParseArtifacts, type ParsedSource } from "../compiler/pipeline/parse";
-import { tokenize, TokenType, visitTokens, type ScannedToken, type Token } from "../compiler/parser/tokenizer";
-import { emitProgram } from "../compiler/runtime/emitter";
+import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/syntax/ast";
+import type { Program, Statement } from "../compiler/syntax/ast";
+import { bindingIdentifiers } from "../compiler/syntax/bindingPatterns";
+import { parseSource, type ParseArtifacts, type ParsedSource } from "../compiler/parse";
+import { tokenize, TokenType, visitTokens, type ScannedToken, type Token } from "../compiler/lexer/tokenizer";
+import { emitProgram } from "../compiler/runtime/jsemit/emitter";
 import {
   asTextModulePath,
   isTextModulePath,

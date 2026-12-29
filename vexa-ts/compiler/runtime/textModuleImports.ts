@@ -1,5 +1,5 @@
-import { Identifier, ImportStatement, StringLiteral, VarStatement } from "../ast/ast";
-import type { Program, Statement } from "../ast/ast";
+import { Identifier, ImportStatement, StringLiteral, VarStatement } from "../syntax/ast";
+import type { Program, Statement } from "../syntax/ast";
 import type { Vfs } from "../vfs";
 import { dirname, extname, resolve } from "../utils/path";
 

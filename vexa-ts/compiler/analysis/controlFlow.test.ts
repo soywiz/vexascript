@@ -10,10 +10,10 @@ import {
   NodeKind,
   ReturnStatement,
   WhileStatement,
-} from "compiler/ast/ast";
+} from "compiler/syntax/ast";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { Statement } from "compiler/ast/ast";
+import type { Statement } from "compiler/syntax/ast";
 import {
   isAsyncLike,
   statementAllowsLabeledContinue,

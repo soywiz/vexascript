@@ -127,9 +127,12 @@ count++
 
 ## Development
 
-The TypeScript compiler and CLI live in `vexa-ts/compiler/` and `vexa-ts/cli/`.
-The native compiler and CLI live in `vexa-go/`. Run the following commands
-from the repository root, which also holds the shared fixtures and build scripts.
+Both `vexa-ts/` and `vexa-go/` have a `cli/` and a `compiler/` tree.
+To compare a feature, open the same path with the other language's extension.
+For example, compare [TypeScript signature help](vexa-ts/compiler/editor/signatureHelp.ts)
+with [Go signature help](vexa-go/compiler/editor/signatureHelp.go).
+See the [architecture map](docs/file.structure.md) for the shared layout and
+language-specific modules. Run the following commands from the repository root.
 
 ```bash
 # Install dependencies

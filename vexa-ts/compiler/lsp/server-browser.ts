@@ -19,7 +19,7 @@ import {
   BrowserMessageWriter
 } from "vscode-languageserver/browser";
 import { TextDocument as LspTextDocument } from "vscode-languageserver-textdocument";
-import { AnalysisSessionCache } from "./analysisSession";
+import { AnalysisSessionCache } from "../editor/analysisSession";
 import { startLspServer } from "./serverCore";
 
 export function startLspInWorker(): void {

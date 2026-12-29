@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { describe, it, assert } from "../test/expect";
-import { parseFile } from "../parser/parser";
-import { tokenizeReader } from "../parser/tokenizer";
+import { parseFile } from "../syntax/parser";
+import { tokenizeReader } from "../lexer/tokenizer";
 import { readSemanticFixtureSource, semanticFixtureRoot } from "../test/semanticFixtures";
 import { Analysis } from "./Analysis";
 

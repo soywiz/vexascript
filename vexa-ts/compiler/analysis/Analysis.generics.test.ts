@@ -1,14 +1,14 @@
 import { sourceWithCursor } from "../test/sourceWithCursor";
 import { readSemanticFixtureSource } from "../test/semanticFixtures";
-import { NodeKind, type VarStatement } from "compiler/ast/ast";
+import { NodeKind, type VarStatement } from "compiler/syntax/ast";
 import { describe, expect, it } from "../test/expect";
-import { parseFile } from "compiler/parser/parser";
-import { tokenizeReader } from "compiler/parser/tokenizer";
+import { parseFile } from "compiler/syntax/parser";
+import { tokenizeReader } from "compiler/lexer/tokenizer";
 import { Analysis } from "./Analysis";
 import type { AnalysisSymbol } from "./Analysis";
 import { getTypeRenderMetrics, namedType, objectTypeWithProperties, resetTypeRenderMetrics, typeToString } from "./types";
 import dedent from "compiler/utils/dedent";
-import { parseSource } from "compiler/pipeline/parse";
+import { parseSource } from "compiler/parse";
 
 function symbolsOfVisibleSymbolsAt(source: string, line: number, character: number): Map<string, AnalysisSymbol> {
   const ast = parseFile(tokenizeReader(source));

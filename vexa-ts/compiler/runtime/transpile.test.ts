@@ -1,7 +1,7 @@
 import { readParitySource } from "../test/parityProtocol";
 import { describe, expect, it } from "../test/expect";
 import { transpile } from "./transpile";
-import { compileSource } from "compiler/pipeline/compile";
+import { compileSource } from "compiler/compile";
 import { ensureDomProgram } from "./domDeclarations";
 
 const BASE64_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

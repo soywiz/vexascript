@@ -1,6 +1,6 @@
 import dedent from "compiler/utils/dedent";
 import { describe, expect, it } from "compiler/test/expect";
-import { createAnalysisSession } from "compiler/lsp/analysisSession";
+import { createAnalysisSession } from "compiler/editor/analysisSession";
 import { collectWorkspaceDiagnostics } from "./workspaceDiagnostics";
 
 describe("workspace diagnostics", () => {

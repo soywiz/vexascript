@@ -1,9 +1,9 @@
-import type { Node, Program } from "compiler/ast/ast";
+import type { Node, Program } from "compiler/syntax/ast";
 import {
   collectProgramNodes,
   type CachedDeclarationProgram
 } from "./declarationProgramCache";
-import { parseSource } from "compiler/pipeline/parse";
+import { parseSource } from "compiler/parse";
 import { VEXA_SCRIPT_RUNTIME_DECLARATIONS } from "compiler/runtime/embeddedRuntimeSources";
 
 export const VEXASCRIPT_RUNTIME_DECLARATION_FILE_NAME = "vexascript.d.vx";

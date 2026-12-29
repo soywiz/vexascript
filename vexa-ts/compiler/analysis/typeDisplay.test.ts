@@ -1,8 +1,8 @@
-import { Identifier, NodeKind } from "compiler/ast/ast";
+import { Identifier, NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it } from "../test/expect";
 import { boxedInterfaceNameForBuiltin, expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
 import { builtinType, functionType, literalType, namedType } from "./types";
-import type { Expr } from "compiler/ast/ast";
+import type { Expr } from "compiler/syntax/ast";
 
 function expr(kind: NodeKind, extra?: object): Expr {
   return { kind, ...extra } as unknown as Expr;

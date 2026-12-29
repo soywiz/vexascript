@@ -7,29 +7,29 @@ import {
   AnalysisSessionCache,
   createAnalysisSession,
   type AnalysisSessionCacheProfileEvent
-} from "compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "compiler/lsp/importedDeclarations";
+} from "compiler/editor/analysisSession";
+import { collectAllImportedDeclarations } from "compiler/editor/importedDeclarations";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { loadProject } from "compiler/project";
-import { loadAmbientTypesForProject } from "compiler/lsp/ambientTypesLoader";
-import { getProjectIndex, type ProjectIndex } from "compiler/lsp/projectAnalysis";
-import { uriToFilePath } from "compiler/lsp/importFixes";
+import { loadProject } from "compiler/project/project";
+import { loadAmbientTypesForProject } from "compiler/editor/ambientTypesLoader";
+import { getProjectIndex, type ProjectIndex } from "compiler/editor/projectAnalysis";
+import { uriToFilePath } from "compiler/editor/importFixes";
 import {
   collectCrossFileTypeDiagnostics,
   collectModuleNotFoundDiagnostics
-} from "compiler/lsp/crossFileTypeDiagnostics";
+} from "compiler/editor/crossFileTypeDiagnostics";
 import {
   collectCrossFileMemberDiagnostics,
   getCrossFileMemberDiagnosticWorkMetrics,
   resetCrossFileMemberDiagnosticWorkMetrics
-} from "compiler/lsp/memberDiagnostics";
+} from "compiler/editor/memberDiagnostics";
 import {
   collectDeprecatedSemanticTokenModifiers,
   getDeprecatedSemanticTokenWorkMetrics,
   resetDeprecatedSemanticTokenWorkMetrics
-} from "compiler/lsp/deprecatedSemanticTokens";
-import { createSemanticTokens } from "compiler/lsp/semanticTokens";
-import { collectDiagnosticsFromSession } from "compiler/lsp/diagnostics";
+} from "compiler/editor/deprecatedSemanticTokens";
+import { createSemanticTokens } from "compiler/editor/semanticTokens";
+import { collectDiagnosticsFromSession } from "compiler/editor/diagnostics";
 import {
   getTypeComparisonCalls,
   getTypeRenderMetrics,

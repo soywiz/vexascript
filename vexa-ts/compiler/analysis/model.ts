@@ -1,5 +1,5 @@
-import { NodeKind } from "compiler/ast/ast";
-import type { ClassStatement, Identifier, JsxAttribute, JsxElement, MemberExpression, Node, ObjectLiteral, VarStatement } from "compiler/ast/ast";
+import { NodeKind } from "compiler/syntax/ast";
+import type { ClassStatement, Identifier, JsxAttribute, JsxElement, MemberExpression, Node, ObjectLiteral, VarStatement } from "compiler/syntax/ast";
 import type { AnalysisRange } from "./Analysis";
 import type { AnalysisType, FunctionType, LiteralType } from "./types";
 import type { AnalysisIssueCode, AnalysisIssueData } from "./issueCodes";

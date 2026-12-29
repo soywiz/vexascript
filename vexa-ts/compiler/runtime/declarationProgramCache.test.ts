@@ -1,6 +1,6 @@
-import { NodeKind } from "compiler/ast/ast";
+import { NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it } from "compiler/test/expect";
-import type { Node, Program } from "compiler/ast/ast";
+import type { Node, Program } from "compiler/syntax/ast";
 import {
   collectProgramNodes,
   DeclarationProgramCache,

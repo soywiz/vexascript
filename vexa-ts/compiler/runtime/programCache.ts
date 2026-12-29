@@ -1,5 +1,5 @@
-import * as ast from "compiler/ast/ast";
-import type { Program } from "compiler/ast/ast";
+import * as ast from "compiler/syntax/ast";
+import type { Program } from "compiler/syntax/ast";
 import type { Vfs } from "compiler/vfs";
 
 // Numeric NodeKind values replaced the legacy string discriminators in cached ASTs.

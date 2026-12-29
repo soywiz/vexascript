@@ -1,11 +1,11 @@
-import { ClassStatement, ExportStatement, FunctionStatement, ImportStatement, InterfaceStatement, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
-import type { Identifier, Program, Statement } from "compiler/ast/ast";
+import { ClassStatement, ExportStatement, FunctionStatement, ImportStatement, InterfaceStatement, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
+import type { Identifier, Program, Statement } from "compiler/syntax/ast";
 import type { Analysis } from "./Analysis";
 
-import { bindingIdentifiers } from "compiler/ast/bindingPatterns";
-import { compileParsedSource } from "compiler/pipeline/compile";
-import { parseSource } from "compiler/pipeline/parse";
-import { resolveImportTargetFilePath } from "compiler/moduleResolution";
+import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
+import { compileParsedSource } from "compiler/compile";
+import { parseSource } from "compiler/parse";
+import { resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
 import { dirname, extname, relative, resolve } from "compiler/utils/path";
 import { vfs, type Vfs, type VfsDirEntry } from "compiler/vfs";
 

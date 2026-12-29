@@ -49,7 +49,7 @@ function releaseManifest() {
 async function build(target) {
   console.log("Building " + target.id);
   await promisify(execFile)("go", [
-    "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", target.binary, "./vexa-go/cmd/vexa"
+    "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", target.binary, "./vexa-go/cli"
   ], {
     cwd: root,
     env: { ...process.env, GOOS: target.goos, GOARCH: target.goarch, GOARM: "7", CGO_ENABLED: "0" }

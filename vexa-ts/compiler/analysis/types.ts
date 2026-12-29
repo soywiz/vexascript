@@ -1,5 +1,5 @@
 import { parseTupleElements, type ReadonlyContainerTypeText } from "./typeNames";
-import type { InterfaceStatement } from "compiler/ast/ast";
+import type { InterfaceStatement } from "compiler/syntax/ast";
 
 export type BuiltinTypeName =
   | "int"

@@ -4,7 +4,7 @@ import {
   ensureRuntimeDependencies,
   resolveProjectForSource
 } from "../vexa-ts/cli/cliShared";
-import type { ModuleGraphProfileEvent } from "../vexa-ts/compiler/runtime/moduleGraphModel";
+import type { ModuleGraphProfileEvent } from "../vexa-ts/compiler/modulegraph/moduleGraphModel";
 
 describe("Question Kingdom sample", () => {
   it("bundles main.vx and its transitive game modules without diagnostics", async () => {

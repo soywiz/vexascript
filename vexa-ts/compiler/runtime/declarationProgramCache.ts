@@ -5,9 +5,9 @@
  * single in-flight load, and a failed load is cleared so a later call can
  * retry instead of caching the rejection forever.
  */
-import type { Node, Program } from "compiler/ast/ast";
-import { walkAst } from "compiler/ast/traversal";
-import { parseSource } from "compiler/pipeline/parse";
+import type { Node, Program } from "compiler/syntax/ast";
+import { walkAst } from "compiler/syntax/traversal";
+import { parseSource } from "compiler/parse";
 
 export interface CachedDeclarationProgram {
   program: Program;

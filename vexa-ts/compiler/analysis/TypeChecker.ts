@@ -1,13 +1,13 @@
-import { accessorPartner, AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/ast/ast";
-import type { Node } from "compiler/ast/ast";
-import { ClassInitBlock } from "compiler/ast/ast";
-import { ArrayComprehension } from "compiler/ast/ast";
-import { TokenType } from "compiler/parser/tokenizer";
-import { dynamicImportSymbolName } from "compiler/importedSymbols";
-import { getAmbientClassImport, getDeclarationNamespaceInterface, type ImportedSymbolResolution } from "compiler/importedSymbols";
+import { accessorPartner, AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName, BlockStatement, BooleanLiteral, BreakStatement, CallExpression, ChainExpression, CharacterLiteral, ClassDelegate, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, ContinueStatement, DoWhileStatement, EnumMember, EnumStatement, ExportSpecifier, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression, VariableDeclarationKind, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/syntax/ast";
+import type { Node } from "compiler/syntax/ast";
+import { ClassInitBlock } from "compiler/syntax/ast";
+import { ArrayComprehension } from "compiler/syntax/ast";
+import { TokenType } from "compiler/lexer/tokenizer";
+import { dynamicImportSymbolName } from "compiler/modulegraph/importedSymbols";
+import { getAmbientClassImport, getDeclarationNamespaceInterface, type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 
 
-import { bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText } from "compiler/ast/bindingPatterns";
+import { bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText } from "compiler/syntax/bindingPatterns";
 
 import type {
   AnalysisIssue,
@@ -88,7 +88,7 @@ import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
 import { declarationIndexForStatements, ExternalDeclarationIndex, type ExternalDeclarationPath } from "./declarationIndex";
-import { childNodes, walkAst } from "compiler/ast/traversal";
+import { childNodes, walkAst } from "compiler/syntax/traversal";
 import { boxedInterfaceNameForBuiltin, expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
 import { primitiveMatcherKind } from "./matcherPatterns";
 import {
@@ -1062,7 +1062,7 @@ export class TypeChecker {
         return;
       }
       case NodeKind.DeferStatement:
-        this.visitExpression((statement as import("compiler/ast/ast").DeferStatement).expression, scope);
+        this.visitExpression((statement as import("compiler/syntax/ast").DeferStatement).expression, scope);
         return;
       case NodeKind.TryStatement:
         this.visitTryStatement(statement as TryStatement, scope, flow);

@@ -7,12 +7,12 @@ This document captures the current bundling split so future refactors can simpli
 The CLI bundle flow is currently a two-stage pipeline coordinated by `vexa-ts/cli/cliShared.ts`.
 
 1. `createBundledModuleArtifacts(...)` in `vexa-ts/cli/cliShared.ts` loads project/runtime context such as DOM ambient declarations and JSX settings.
-2. `bundleModuleGraphAsModules(...)` in `vexa-ts/compiler/runtime/moduleGraph.ts` resolves and compiles the local source graph rooted at the entry file.
+2. `bundleModuleGraphAsModules(...)` in `vexa-ts/compiler/modulegraph/moduleGraph.ts` resolves and compiles the local source graph rooted at the entry file.
 3. `bundleNodeModuleGraph(...)` in `vexa-ts/cli/nodeModuleBundle.ts` takes the already-emitted local entry source, local-module source map, and parsed TypeScript handed off from step 2, then resolves and wraps remaining package/runtime dependencies into one final ESM bundle.
 
 ## Native Go bundle
 
-The Go bundle discovers modules and resolves their dependencies in `vexa-go/modulegraph`. The compiler can parse resolved files ahead of traversal and prepare ambient and built-in declarations during discovery. `vexa-go/jsemit` emits module bodies concurrently before assembling them in graph order.
+The Go bundle discovers modules and resolves their dependencies in `vexa-go/compiler/modulegraph`. The compiler can parse resolved files ahead of traversal and prepare ambient and built-in declarations during discovery. `vexa-go/compiler/runtime/jsemit` emits module bodies concurrently before assembling them in graph order.
 
 With `--transpile-only`, dynamically reached TypeScript modules that emit directly from syntax use callable signatures when the body contributes no inferred return type, shared declarations or lowering warnings. The export analysis still visits bodies that supply an inferred function return, getter type or generator type. VexaScript modules and checked bundles use the full analysis.
 
@@ -22,7 +22,7 @@ Checked bundles can run full semantic checks for these TypeScript modules in par
 
 ## Current Phase Ownership
 
-### `vexa-ts/compiler/runtime/moduleGraph.ts`
+### `vexa-ts/compiler/modulegraph/moduleGraph.ts`
 
 Owns local graph preparation.
 

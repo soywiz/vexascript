@@ -49,16 +49,16 @@ func readHostIntrinsics() map[string]string {
 	return names
 }
 
-//go:embed vexa-ts/cli/mcp-tools.json
+//go:embed vexa-ts/cli/mcp/mcp-tools.json
 var MCPTools []byte
 
-//go:embed vexa-ts/compiler/lsp/keyword-completions.json
+//go:embed vexa-ts/compiler/editor/keyword-completions.json
 var KeywordCompletions []byte
 
-//go:embed vexa-ts/compiler/lsp/jsx-block-completions.json
+//go:embed vexa-ts/compiler/editor/jsx-block-completions.json
 var JSXBlockCompletions []byte
 
-//go:embed vexa-ts/compiler/lsp/standard-symbols.json
+//go:embed vexa-ts/compiler/editor/standard-symbols.json
 var StandardCompletionSymbols []byte
 
 //go:embed vexa-ts/compiler/runtime/vexascript.d.vx
@@ -67,7 +67,7 @@ var RuntimeDeclarations string
 //go:embed vexa-ts/cli/test-declarations.txt
 var TestDeclarations string
 
-//go:embed vexa-ts/compiler/node-builtins.json
+//go:embed vexa-ts/compiler/modulegraph/node-builtins.json
 var NodeBuiltins []byte
 
 //go:embed vexa-ts/compiler/operator-names.json
@@ -82,10 +82,17 @@ var DOMDeclarations string
 //go:embed vexa-ts/cli/help-all.txt
 var FullHelp string
 
-//go:embed vexa-ts/cli/command-help/*.txt
+//go:embed shared/command-help/*.txt
 var commandHelp embed.FS
 
+//go:embed shared/syntax-assets/*.txt
+var syntaxAssets embed.FS
+
+func SyntaxAsset(target string) ([]byte, error) {
+	return syntaxAssets.ReadFile("shared/syntax-assets/" + target + ".txt")
+}
+
 func CommandHelp(name string) ([]byte, bool) {
-	content, err := commandHelp.ReadFile("vexa-ts/cli/command-help/" + name + ".txt")
+	content, err := commandHelp.ReadFile("shared/command-help/" + name + ".txt")
 	return content, err == nil
 }

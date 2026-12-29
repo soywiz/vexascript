@@ -1,6 +1,6 @@
-import { BooleanLiteral, BreakStatement, ContinueStatement, DoWhileStatement, ExprStatement, ForStatement, LabeledStatement, NodeKind, WhileStatement } from "compiler/ast/ast";
-import type { BinaryExpression, BlockStatement, CommaExpression, ConditionalExpression, Expr, IfStatement, Node, Statement, SwitchStatement, TryStatement, WithStatement } from "compiler/ast/ast";
-import { childNodes } from "compiler/ast/traversal";
+import { BooleanLiteral, BreakStatement, ContinueStatement, DoWhileStatement, ExprStatement, ForStatement, LabeledStatement, NodeKind, WhileStatement } from "compiler/syntax/ast";
+import type { BinaryExpression, BlockStatement, CommaExpression, ConditionalExpression, Expr, IfStatement, Node, Statement, SwitchStatement, TryStatement, WithStatement } from "compiler/syntax/ast";
+import { childNodes } from "compiler/syntax/traversal";
 /**
  * Control-flow predicates over AST nodes with optional expression analysis.
  */

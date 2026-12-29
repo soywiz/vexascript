@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises";
 import { resolve as resolveNodePath } from "node:path";
 import "cli/localVfs";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { AnalysisSessionCache, createAnalysisSession } from "compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "compiler/lsp/importedDeclarations";
-import { loadAmbientTypesForProject } from "compiler/lsp/ambientTypesLoader";
-import { getProjectIndex } from "compiler/lsp/projectAnalysis";
-import { uriToFilePath } from "compiler/lsp/importFixes";
-import { getNodeModuleTypings } from "compiler/lsp/nodeModulesTypings";
+import { AnalysisSessionCache, createAnalysisSession } from "compiler/editor/analysisSession";
+import { collectAllImportedDeclarations } from "compiler/editor/importedDeclarations";
+import { loadAmbientTypesForProject } from "compiler/editor/ambientTypesLoader";
+import { getProjectIndex } from "compiler/editor/projectAnalysis";
+import { uriToFilePath } from "compiler/editor/importFixes";
+import { getNodeModuleTypings } from "compiler/editor/nodeModulesTypings";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { loadProject } from "compiler/project";
+import { loadProject } from "compiler/project/project";
 import { resolve as resolvePath } from "compiler/utils/path";
 
 function nowMs(): number {

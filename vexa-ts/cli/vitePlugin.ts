@@ -1,12 +1,12 @@
 import "./localVfs";
-import type { Statement } from "../compiler/ast/ast";
-import { loadProject } from "../compiler/project";
+import type { Statement } from "../compiler/syntax/ast";
+import { loadProject } from "../compiler/project/project";
 import { transpile } from "../compiler/runtime/transpile";
-import { parseSource } from "../compiler/pipeline/parse";
+import { parseSource } from "../compiler/parse";
 import {
   collectAllImportedDeclarations,
   type CollectedImportedDeclarations
-} from "../compiler/lsp/importedDeclarations";
+} from "../compiler/editor/importedDeclarations";
 import { dirname, pathToFileURL } from "../compiler/utils/path";
 import {
   ambientDeclarationsForProject,

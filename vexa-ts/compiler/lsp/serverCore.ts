@@ -25,33 +25,29 @@ import type {
 } from "vscode-languageserver/node.js";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { ProjectIndex, ProjectSessionLike } from "compiler/analysis/projectIndex";
-import type { CanonicalSyntax } from "compiler/canonicalSyntax";
+import type { CanonicalSyntax } from "compiler/project/canonicalSyntax";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
 import {
   LANGUAGE_AUTO_AWAIT_REFRESH_NOTIFICATION,
   LANGUAGE_AUTO_AWAIT_REQUEST
 } from "compiler/language";
-import { parseSource } from "compiler/pipeline/parse";
-import { AnalysisSessionCache, createAnalysisSession, editorParserOptions } from "./analysisSession";
-import type { AnalysisSession } from "./analysisSession";
-import { completePendingImport } from "./importedMemberCompletion";
-import { MemberCompletionCache } from "./memberCompletionCache";
-import { collectCodeActions } from "./codeActionsAggregate";
-import { resolveDeferredCodeAction } from "./codeActions";
-import { createFullDocumentFormatEdit, createRangeFormatEdit } from "./formatting";
-import { collectDiagnosticsFromSession } from "./diagnostics";
+import { parseSource } from "compiler/parse";
+import { AnalysisSessionCache, createAnalysisSession, editorParserOptions } from "../editor/analysisSession";
+import type { AnalysisSession } from "../editor/analysisSession";
+import { completePendingImport } from "../editor/importedMemberCompletion";
+import { MemberCompletionCache } from "../editor/memberCompletionCache";
+import { collectCodeActions } from "../editor/codeActionsAggregate";
+import { resolveDeferredCodeAction } from "../editor/codeActions";
+import { createFullDocumentFormatEdit, createRangeFormatEdit } from "../editor/formatting";
+import { collectDiagnosticsFromSession } from "../editor/diagnostics";
 import {
   collectCrossFileMemberDiagnostics,
   getCrossFileMemberDiagnosticWorkMetrics
-} from "./memberDiagnostics";
-import { collectCrossFileTypeDiagnostics, collectModuleNotFoundDiagnostics } from "./crossFileTypeDiagnostics";
-import { buildAmbientModuleSymbolExports, buildSymbolExports, uriToFilePath, type SymbolExport } from "./importFixes";
-import {
-  completionSessionOptions,
-  createCompletionItemsForPosition,
-  createKeywordOnlyCompletionItems,
-  isContextualSpaceCompletionPosition
-} from "./completion";
+} from "../editor/memberDiagnostics";
+import { collectCrossFileTypeDiagnostics, collectModuleNotFoundDiagnostics } from "../editor/crossFileTypeDiagnostics";
+import { buildAmbientModuleSymbolExports, buildSymbolExports, uriToFilePath, type SymbolExport } from "../editor/importFixes";
+import { completionSessionOptions, createCompletionItemsForPosition, createKeywordOnlyCompletionItems } from "../editor/completion";
+import { isContextualSpaceCompletionPosition } from "../editor/jsxAttributes";
 import {
   resolveDefinitionTargetsWithLocalFallback,
   resolveDefinitionWithLocalFallback,
@@ -60,38 +56,30 @@ import {
   resolvePrepareRenameAcrossFiles,
   resolveReferencesAcrossFiles,
   resolveRenameAcrossFiles
-} from "./crossFileNavigation";
-import {
-  candidateCharacters,
-  createRenameWorkspaceEdit
-} from "./navigation";
-import { createSignatureHelp, hasSignatureHelpContext } from "./signatureHelp";
-import { createInlayHints } from "./inlayHints";
-import { clearAmbientTypesCache } from "./ambientTypesLoader";
-import { createAutoAwaitDecorations, type AutoAwaitDecoration } from "./autoAwaitDecorations";
-import { createDocumentSymbols, createWorkspaceSymbols } from "./symbols";
-export { candidateCharacters } from "./navigation";
+} from "../editor/crossFileNavigation";
+import { candidateCharacters } from "../editor/navigation";
+import { createRenameWorkspaceEdit } from "../editor/references";
+import { createSignatureHelp, hasSignatureHelpContext } from "../editor/signatureHelp";
+import { createInlayHints } from "../editor/inlayHints";
+import { clearAmbientTypesCache } from "../editor/ambientTypesLoader";
+import { createAutoAwaitDecorations, type AutoAwaitDecoration } from "../editor/autoAwaitDecorations";
+import { createDocumentSymbols, createWorkspaceSymbols } from "../editor/symbols";
+export { candidateCharacters } from "../editor/navigation";
 import {
   createDocumentSemanticTokens,
   sliceSemanticTokensByRange,
   VEXA_SEMANTIC_TOKENS_LEGEND
-} from "./semanticTokens";
+} from "../editor/semanticTokens";
 import {
   collectDeprecatedSemanticTokenModifiers,
   getDeprecatedSemanticTokenWorkMetrics
-} from "./deprecatedSemanticTokens";
-import { clearNodeModuleTypingsCache } from "./nodeModulesTypings";
-import type { DependencyInstallTarget } from "./installDependencyFixes";
-import {
-  createDocumentHighlights,
-  createFoldingRanges,
-  createOnTypeFormattingEdits,
-  createReferenceCodeLenses,
-  createSelectionRanges,
-  prepareCallHierarchy,
-  createIncomingCalls,
-  createOutgoingCalls
-} from "./documentFeatures";
+} from "../editor/deprecatedSemanticTokens";
+import { clearNodeModuleTypingsCache } from "../editor/nodeModulesTypings";
+import type { DependencyInstallTarget } from "../editor/installDependencyFixes";
+import { createDocumentHighlights, createFoldingRanges, createSelectionRanges } from "../editor/documentFeatures";
+import { createOnTypeFormattingEdits } from "../editor/onTypeFormatting";
+import { createReferenceCodeLenses } from "../editor/codeLens";
+import { prepareCallHierarchy, createIncomingCalls, createOutgoingCalls } from "../editor/callHierarchy";
 
 // Inlined protocol constants so this module never needs runtime imports from
 // the environment-specific vscode-languageserver entrypoints.

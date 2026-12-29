@@ -5,8 +5,8 @@
 VexaScript is a language derived from TypeScript with some features and ideas from Swift, Kotlin, C# and other languages.
 
 - Monaco editor theme configuration for the website embeds, including editor token colors for VexaScript-specific comment styling, lives in `website/src/assets/monaco/theme.ts`.
-- Shared LSP declaration-documentation extraction for `///` and block doc comments lives in `vexa-ts/compiler/lsp/documentation.ts`.
-- Instance-member `this.` add/remove quick fixes live in `vexa-ts/compiler/lsp/thisFixes.ts`.
+- Shared LSP declaration-documentation extraction for `///` and block doc comments lives in `vexa-ts/compiler/editor/documentation.ts`.
+- Instance-member `this.` add/remove quick fixes live in `vexa-ts/compiler/editor/thisFixes.ts`.
 - For VexaScript website changes, use `.codex/skills/deploy-vexascript-website/SKILL.md` to validate, commit, and push the changes. Honor requests for local-only work.
 
 ## Important
@@ -30,14 +30,13 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 
 ## TypeScript and Go implementations
 
-- The TypeScript compiler and CLI live in `vexa-ts/compiler/` and `vexa-ts/cli/`. The native implementation lives in `vexa-go/`. Run project commands from the repository root.
-
+- The two implementations use matching `cli/` and `compiler/` trees under `vexa-ts/` and `vexa-go/`. Keep shared features at the same relative path with matching filename stems where practical. Run project commands from the repository root.
 - Maintain TypeScript and Go as independent implementations of VexaScript. TypeScript also runs in browsers. Keep its browser compatibility rules and use native Go packages for the Go CLI.
 - Apply behavior changes to both implementations when they share the feature. Run the same fixtures through both executables and compare exit codes, diagnostics, output files, stdout, stderr, and protocol responses.
 - Keep portable cases under `testFixtures/parity/`. Use input and expected files for source text, generated artifacts, and protocol transcripts. Keep tests of private implementation details with their implementation.
 - The Go port is in progress. `docs/go-port.md` tracks current support. Keep the tests explicit about which contracts they exercise.
-- When CLI options or help change, update the corresponding command help under `vexa-ts/cli/command-help/` and verify the shared CLI fixtures.
-- Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `vexa-ts/compiler/syntax.ts`.
+- When CLI options or help change, update the corresponding command help under `shared/command-help/` and verify the shared CLI fixtures.
+- Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `vexa-ts/compiler/syntax/highlighting.ts`.
 - On each commit, CI requires the TypeScript implementation, the native Go implementation, and the independent esbuild seed to reach the same compiler fixed point. The first native Go bundle must match the TypeScript bundle byte for byte. CI also requires both VexaScript checkers to compile the entire compiler source graph with zero diagnostics and emit the same bundle as `--transpile-only`. CI checks the executable compiler on a VexaScript sample and on editor syntax output.
 
 ## Commands
@@ -45,10 +44,10 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Run tests once: `pnpm test`
 - Validate compiler CLI is working: `pnpm cli vexa testFixtures/sample.vx`
 - Validate the bundled-JavaScript compiler bootstrap and byte-stable fixed point: `pnpm self-host:ci`
-- The Go sources live under `vexa-go/`. Keep `go.mod` and `version.go` at the repository root for the shared embedded resources. Build the host CLI with `pnpm build:go`, cross-compile with `pnpm build:go:all` and run `pnpm test:go`. Use `go build -o dist/vexa-go ./vexa-go/cmd/vexa` for the custom path below.
+- The Go sources live under `vexa-go/`. Keep `go.mod` and `version.go` at the repository root for the shared embedded resources. Build the host CLI with `pnpm build:go`, cross-compile with `pnpm build:go:all` and run `pnpm test:go`. Use `go build -o dist/vexa-go ./vexa-go/cli` for the custom path below.
 - Test both `vexa.lsp.backend` values when changing the extension. The default is `go`. Stage releases using `pnpm run package` and the native package workflow so published versions match the CLI.
 - Compare both CLIs with `VEXA_GO=dist/vexa-go pnpm parity`.
-- Build the independent esbuild seed tool with `go build -o dist/vexa-esbuild-bootstrap ./vexa-go/cmd/vexa-esbuild-bootstrap`.
+- Build the independent esbuild seed tool with `go build -o dist/vexa-esbuild-bootstrap ./vexa-go/cli/bootstrap`.
 - Compare the bootstrap routes and benchmark compilation with `pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --report /tmp/vexa-timings.md`. Pass `--require-native-bootstrap` to require byte equality for the first native Go bundle.
 - Keep the `test` script as `tsc --noEmit && node --import tsx --test --test-reporter spec`. Do not add explicit test-file globs or `rg`/`find` enumeration to it unless the current autodiscovery behavior actually breaks. In this repository, Node's test runner with `--import tsx` already discovers and runs the `.test.ts` suite correctly.
 - Run tests with coverage: `pnpm coverage`

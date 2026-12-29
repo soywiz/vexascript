@@ -1,4 +1,4 @@
-import type { Program } from "compiler/ast/ast";
+import type { Program } from "compiler/syntax/ast";
 
 const PROGRAM_CACHE_VERSION = 2;
 const STORAGE_KEY_PREFIX = `vexa.runtime.program-cache.v${PROGRAM_CACHE_VERSION}.`;

@@ -3,15 +3,15 @@ import { resolve as resolveNodePath } from "node:path";
 import "cli/localVfs";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Connection, Range, TextDocuments } from "vscode-languageserver/node.js";
-import { AnalysisSessionCache } from "compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "compiler/lsp/importedDeclarations";
+import { AnalysisSessionCache } from "compiler/editor/analysisSession";
+import { collectAllImportedDeclarations } from "compiler/editor/importedDeclarations";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { loadAmbientTypesForProject } from "compiler/lsp/ambientTypesLoader";
-import { getProjectIndex, type ProjectIndex } from "compiler/lsp/projectAnalysis";
-import { uriToFilePath } from "compiler/lsp/importFixes";
+import { loadAmbientTypesForProject } from "compiler/editor/ambientTypesLoader";
+import { getProjectIndex, type ProjectIndex } from "compiler/editor/projectAnalysis";
+import { uriToFilePath } from "compiler/editor/importFixes";
 import { startLspServer, type LspServerEnvironment } from "compiler/lsp/serverCore";
 import { resolve as resolvePath } from "compiler/utils/path";
-import { loadProject } from "compiler/project";
+import { loadProject } from "compiler/project/project";
 
 type Handler = (...args: unknown[]) => unknown;
 

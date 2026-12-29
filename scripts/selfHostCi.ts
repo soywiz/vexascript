@@ -6,8 +6,8 @@ import { parseArgs } from "node:util";
 import "../vexa-ts/cli/localVfs";
 import { createBundledModuleArtifacts, usesExternalTypeScriptCheck } from "../vexa-ts/cli/cliShared";
 import { runCommandCapture } from "../vexa-ts/cli/io";
-import { selfHostCompiler, type CompilerSeed } from "../vexa-ts/cli/selfHost";
-import { loadProject } from "../vexa-ts/compiler/project";
+import { selfHostCompiler, type CompilerSeed } from "../vexa-ts/cli/bootstrap/selfHost";
+import { loadProject } from "../vexa-ts/compiler/project/project";
 
 export interface SelfHostCiStage {
   name: string;
@@ -154,7 +154,7 @@ async function verifySample(compiler: string, cwd: string): Promise<void> {
 
 async function verifySyntax(compiler: string, cwd: string): Promise<void> {
   const syntax = await runCommandCapture(process.execPath, [compiler, "syntax", "--monaco"], { cwd });
-  const expected = await readFile(resolve("vexa-ts", "compiler", "syntax-assets", "monaco.txt"), "utf8");
+  const expected = await readFile(resolve("shared", "syntax-assets", "monaco.txt"), "utf8");
   if (syntax.code !== 0 || syntax.stderr || syntax.stdout !== expected) {
     throw new Error("Generated compiler produced unexpected Monaco syntax\n" + syntax.stderr);
   }

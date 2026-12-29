@@ -1,8 +1,8 @@
 import { readdir, stat } from "node:fs/promises";
 import TEST_TYPE_SOURCE from "./test-declarations.txt?text";
-import { ImportStatement } from "../compiler/ast/ast";
+import { ImportStatement } from "../compiler/syntax/ast";
 import { LANGUAGE_FILE_EXTENSION } from "../compiler/language";
-import { parseSource } from "../compiler/pipeline/parse";
+import { parseSource } from "../compiler/parse";
 import { resolve } from "../compiler/utils/path";
 
 const IGNORED_TEST_DIRECTORIES = new Set([".git", "dist", "node_modules"]);

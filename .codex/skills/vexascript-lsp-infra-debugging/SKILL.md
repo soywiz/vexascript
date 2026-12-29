@@ -195,7 +195,7 @@ runtime declarations and require `scripts/registerTextModuleLoader.cjs`.
 Use the narrowest relevant tests first:
 
 ```bash
-pnpm test -- vexa-ts/compiler/lsp/crossFileNavigation.test.ts vexa-ts/compiler/lsp/crossFileTypeDiagnostics.test.ts samples/pixi.test.ts
+pnpm test -- vexa-ts/compiler/editor/crossFileNavigation.test.ts vexa-ts/compiler/editor/crossFileTypeDiagnostics.test.ts samples/pixi.test.ts
 ```
 
 Then run the required project checks before finishing:

@@ -1,6 +1,6 @@
-import { ExportStatement, NamespaceStatement, NodeKind } from "compiler/ast/ast";
-import type { AnnotationStatement, ClassStatement, EnumStatement, FunctionStatement, InterfaceStatement, Node, Statement, TypeAliasStatement, VarStatement } from "compiler/ast/ast";
-import { walkAst } from "compiler/ast/traversal";
+import { ExportStatement, NamespaceStatement, NodeKind } from "compiler/syntax/ast";
+import type { AnnotationStatement, ClassStatement, EnumStatement, FunctionStatement, InterfaceStatement, Node, Statement, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
+import { walkAst } from "compiler/syntax/traversal";
 
 export interface DeclarationIndex {
   annotations: AnnotationStatement[];

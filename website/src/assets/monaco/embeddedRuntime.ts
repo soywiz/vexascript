@@ -1,4 +1,4 @@
-import { parseSource } from "compiler/pipeline/parse";
+import { parseSource } from "compiler/parse";
 import {
   ensureEcmaScriptRuntimeProgram,
   ensureVexaScriptRuntimeProgram,

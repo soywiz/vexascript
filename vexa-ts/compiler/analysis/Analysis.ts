@@ -1,7 +1,7 @@
-import { BinaryExpression, Identifier, ImportStatement, JsxAttribute, JsxElement, nodeStartOffset, UnaryExpression } from "compiler/ast/ast";
-import type { ClassStatement, Node, ObjectLiteral, Program, Statement } from "compiler/ast/ast";
+import { BinaryExpression, Identifier, ImportStatement, JsxAttribute, JsxElement, nodeStartOffset, UnaryExpression } from "compiler/syntax/ast";
+import type { ClassStatement, Node, ObjectLiteral, Program, Statement } from "compiler/syntax/ast";
 
-import { childNodes } from "compiler/ast/traversal";
+import { childNodes } from "compiler/syntax/traversal";
 import { Binder } from "./Binder";
 import type {
   AnalysisIssue,
@@ -18,7 +18,7 @@ import { TypeChecker } from "./TypeChecker";
 import type { ExternalDeclarationIndex } from "./declarationIndex";
 import { DefiniteAssignmentChecker } from "./DefiniteAssignmentChecker";
 import { type AnalysisType, typeToString, FunctionType, NamedType, isUnknownType } from "./types";
-import { normalizeImportedSymbolSources, type ImportedSymbolResolution } from "compiler/importedSymbols";
+import { normalizeImportedSymbolSources, type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 import { IdentifierResolution, resolveScopeSymbol, type BoundAnalysis } from "./model";
 import { monotonicNow } from "compiler/utils/time";
 

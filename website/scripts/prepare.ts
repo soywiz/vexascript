@@ -2,7 +2,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { createPortableMonarchLanguage, VEXA_PRIMITIVE_TYPES } from "../../vexa-ts/compiler/syntax.ts";
+import { createPortableMonarchLanguage, VEXA_PRIMITIVE_TYPES } from "../../vexa-ts/compiler/syntax/highlighting.ts";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 export const websiteRoot = resolve(scriptDirectory, "..");

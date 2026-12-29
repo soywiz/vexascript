@@ -15,22 +15,22 @@ import {
   type InitializeParams
 } from "vscode-languageserver/node.js";
 import { TextDocument as LspTextDocument, type TextDocument } from "vscode-languageserver-textdocument";
-import { AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "./analysisSession";
-import { collectAllImportedDeclarations, preparePackageImport } from "./importedDeclarations";
-import { loadGlobalSymbolDeclarationFiles } from "compiler/runtime/moduleGraph";
+import { AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "../editor/analysisSession";
+import { collectAllImportedDeclarations, preparePackageImport } from "../editor/importedDeclarations";
+import { loadGlobalSymbolDeclarationFiles } from "compiler/modulegraph/moduleGraph";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { loadProject, type VexaProject } from "compiler/project";
-import { DEFAULT_CANONICAL_SYNTAX } from "compiler/canonicalSyntax";
-import { loadAmbientTypesForProject, type AmbientModuleLocation } from "./ambientTypesLoader";
-import type { Statement } from "compiler/ast/ast";
-import { getProjectIndex, type ProjectIndex } from "./projectAnalysis";
-import { uriToFilePath } from "./importFixes";
+import { loadProject, type VexaProject } from "compiler/project/project";
+import { DEFAULT_CANONICAL_SYNTAX } from "compiler/project/canonicalSyntax";
+import { loadAmbientTypesForProject, type AmbientModuleLocation } from "../editor/ambientTypesLoader";
+import type { Statement } from "compiler/syntax/ast";
+import { getProjectIndex, type ProjectIndex } from "../editor/projectAnalysis";
+import { uriToFilePath } from "../editor/importFixes";
 import { startLspServer } from "./serverCore";
 import type { LspServerEnvironment } from "./serverCore";
-import { recoverSourceForJsxTagCompletion } from "./completion";
+import { recoverSourceForJsxTagCompletion } from "../editor/jsxOpening";
 import { relative, resolve as resolvePath } from "compiler/utils/path";
 import { fileWriteData, setVfs, vfs, Vfs, type VfsDirEntry, type VfsStat } from "compiler/vfs";
-import { packageJsonDeclaresDependency, type DependencyInstallTarget } from "./installDependencyFixes";
+import { packageJsonDeclaresDependency, type DependencyInstallTarget } from "../editor/installDependencyFixes";
 
 interface NodeDirentLike {
   name: string;
