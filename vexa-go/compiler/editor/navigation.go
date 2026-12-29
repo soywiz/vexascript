@@ -75,6 +75,7 @@ func (d *Document) Hover(p Position) *Hover {
 		if _, property := binding.Declaration.(*syntax.Variable); property {
 			return markdownHover("const "+id.Name+": "+binding.Type, "", LSPRange(id))
 		}
+		return markdownHover("let "+id.Name+": "+binding.ReceiverTypeLabel(), "", LSPRange(id))
 	}
 	if current, ok := FilePath(d.URI); ok && binding.Kind == "field" {
 		if source := binding.SourcePath(); source != "" && source != current {

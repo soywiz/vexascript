@@ -16,7 +16,7 @@ import {
 } from "./dtsModuleGraph";
 import type { Range } from "vscode-languageserver";
 import { inlineTypeReferences, splitTopLevelTypeText } from "compiler/analysis/typeNames";
-import { setAmbientClassImports, type AmbientClassImport } from "compiler/modulegraph/importedSymbols";
+import { setAmbientClassImports, setDeclarationNamespaceInterfaces, type AmbientClassImport } from "compiler/modulegraph/importedSymbols";
 
 export interface NodeModuleTypings {
   /** Root declaration file selected for the imported package or subpath. */
@@ -217,55 +217,88 @@ async function getTypingsFileIndex(
   }
 }
 
-interface ConstructorUse {
+interface DeclarationTypeUse {
+  statement: VarStatement | InterfaceStatement;
   moduleName: string;
   bindingName: string;
-  imports: Map<string, AmbientClassImport>;
 }
 
 // Resolve relative paths in the source file first. Once resolved, several
 // registries can share a traversal without sharing their local bindings.
-export async function bindDeclarationConstructors(
-  sources: ReadonlyMap<VarStatement, string>,
+export async function bindDeclarationTypeImports(
+  sources: ReadonlyMap<VarStatement | InterfaceStatement, string>,
   options: ModuleResolutionOptions,
   workCounters?: NodeModuleTypingsWorkCounters
 ): Promise<void> {
-  const requests = new Map<string, Map<string, ConstructorUse[]>>();
-  const bindings = new Map<VarStatement, Map<string, AmbientClassImport>>();
+  const requests = new Map<string, Map<string, DeclarationTypeUse[]>>();
   for (const [statement, filePath] of sources) {
-    const imports = new Map<string, AmbientClassImport>();
     const targets = new Map<string, string | null>();
-    for (const ref of inlineTypeReferences(statement.typeAnnotation?.name ?? "")) {
-      if (!targets.has(ref.moduleName)) {
-        targets.set(ref.moduleName, await resolveReexportedTypingsPath(filePath, ref.moduleName, options));
+    const types = statement instanceof VarStatement
+      ? [statement.typeAnnotation]
+      : statement.extendsTypes ?? [];
+    for (const type of types) {
+      for (const ref of inlineTypeReferences(type?.name ?? "")) {
+        if (!targets.has(ref.moduleName)) {
+          targets.set(ref.moduleName, await resolveReexportedTypingsPath(filePath, ref.moduleName, options));
+        }
+        const target = targets.get(ref.moduleName);
+        if (!target) continue;
+        const names = requests.get(target) ?? new Map<string, DeclarationTypeUse[]>();
+        const users = names.get(ref.exportedName) ?? [];
+        users.push({ statement, moduleName: ref.moduleName, bindingName: ref.bindingName });
+        names.set(ref.exportedName, users);
+        requests.set(target, names);
       }
-      const target = targets.get(ref.moduleName);
-      if (!target) continue;
-      const names = requests.get(target) ?? new Map<string, ConstructorUse[]>();
-      const users = names.get(ref.exportedName) ?? [];
-      users.push({ moduleName: ref.moduleName, bindingName: ref.bindingName, imports });
-      names.set(ref.exportedName, users);
-      requests.set(target, names);
     }
-    bindings.set(statement, imports);
   }
 
+  const constructors = new Map<VarStatement, Map<string, AmbientClassImport>>();
+  const parents = new Map<InterfaceStatement, Map<string, InterfaceStatement>>();
+  const interfaceSources = new Set<string>();
   for (const [target, names] of requests) {
-    if (workCounters) workCounters.constructorModuleVisits = (workCounters.constructorModuleVisits ?? 0) + 1;
+    if (workCounters && [...names.values()].some(users => users.some(user => user.statement instanceof VarStatement))) {
+      workCounters.constructorModuleVisits = (workCounters.constructorModuleVisits ?? 0) + 1;
+    }
     const entries = await collectSelectiveTypingsDeclarations(target, new Set(names.keys()), options, new Set());
     for (const entry of entries) {
       if (!canBeReexportedFrom(entry, target)) continue;
       const declaration = reexportedDeclaration(entry);
-      if (!(declaration instanceof ClassStatement)) continue;
       for (const name of nodeModuleExportedNames(entry)) {
-        for (const user of names.get(name) ?? []) {
-          user.imports.set(user.bindingName, { moduleName: user.moduleName, declaration });
+        for (const { statement, bindingName, moduleName } of names.get(name) ?? []) {
+          if (statement instanceof VarStatement && declaration instanceof ClassStatement) {
+            const imports = constructors.get(statement) ?? new Map<string, AmbientClassImport>();
+            imports.set(bindingName, { moduleName, declaration });
+            constructors.set(statement, imports);
+          } else if (statement instanceof InterfaceStatement && declaration instanceof InterfaceStatement) {
+            const imports = parents.get(statement) ?? new Map<string, InterfaceStatement>();
+            imports.set(bindingName, declaration);
+            parents.set(statement, imports);
+            interfaceSources.add(entry.typingsPath);
+          }
         }
       }
     }
   }
-  for (const [statement, imports] of bindings) {
-    if (imports.size > 0) setAmbientClassImports(statement, imports);
+
+  // Relative bases, including private interfaces, belong to the defining file.
+  for (const filePath of interfaceSources) {
+    const source = await getTypingsFileIndex(filePath, options);
+    const siblings = new Map<string, InterfaceStatement>();
+    for (const entry of source?.directEntries ?? []) {
+      const local = reexportedDeclaration(entry);
+      if (local instanceof InterfaceStatement) siblings.set(local.name.name, local);
+    }
+    for (const local of siblings.values()) {
+      for (const parent of local.extendsTypes ?? []) setDeclarationNamespaceInterfaces(parent, siblings);
+    }
+  }
+  for (const [statement, imports] of constructors) {
+    setAmbientClassImports(statement, imports);
+  }
+  for (const [statement, imports] of parents) {
+    for (const parent of statement.extendsTypes ?? []) {
+      if (parent.name.includes("import(")) setDeclarationNamespaceInterfaces(parent, imports);
+    }
   }
 }
 

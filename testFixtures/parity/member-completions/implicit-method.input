@@ -10,6 +10,9 @@ interface ShapeMethods extends Required<Callbacks> {
 interface BaseBrush extends ShapeMethods {}
 interface PenOptions { width: number }
 interface DrawMethods<C> {
+    set drawValue(value: C | null)
+    get drawValue(): C
+    drawHint?: boolean
     drawItem<T extends C>(value: T): T
     drawAll(): C[]
     drawKey<K extends keyof PenOptions>(key: K): void
@@ -20,6 +23,8 @@ interface DrawMethods<C> {
 }
 interface Palette<C> extends DrawMethods<C> {}
 declare class Palette<C> {
+    readonly drawEnabled = true
+    drawValues: C[]
     drawStack<U extends C[]>(...values: U): U[0]
     drawWrap<C extends number>(value: C): C
     drawFirst(values: C[]): C

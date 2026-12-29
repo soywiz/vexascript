@@ -7,4 +7,9 @@ panel.surface.fit(10)
 panel. {
     reset()
     fill()
+    val enabled = dock
+}
+import { Layer } from "layers-pkg"
+Layer(). {
+    val alpha = opacity
 }

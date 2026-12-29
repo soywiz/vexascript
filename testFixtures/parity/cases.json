@@ -738,7 +738,11 @@
   ]},
   {"name": "lsp-receiver-calls", "args": ["lsp", "--stdio"], "input": "lsp-receiver-calls.input", "protocol": "lsp", "setup": [
     {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},
-    {"source": "receiver-calls/shapes.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"}
+    {"source": "receiver-calls/shapes.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"},
+    {"source": "receiver-calls/features.d.ts", "destination": "node_modules/shapes-pkg/features.d.ts"},
+    {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/layers-pkg/package.json"},
+    {"source": "receiver-calls/layers.d.ts", "destination": "node_modules/layers-pkg/index.d.ts"},
+    {"source": "receiver-calls/layer-features.d.ts", "destination": "node_modules/layers-pkg/features.d.ts"}
   ]},
   {"name": "lsp-inherited-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-inherited-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},

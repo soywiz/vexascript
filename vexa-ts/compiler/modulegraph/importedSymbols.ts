@@ -21,7 +21,7 @@ export function getAmbientClassImport(node: Node, name: string): AmbientClassImp
 
 const declarationNamespaceInterfacesByNode = new WeakMap<Node, ReadonlyMap<string, InterfaceStatement>>();
 
-export function setDeclarationNamespaceInterfaces(statement: Statement, interfaces: ReadonlyMap<string, InterfaceStatement>): void {
+export function setDeclarationNamespaceInterfaces(statement: Node, interfaces: ReadonlyMap<string, InterfaceStatement>): void {
   walkAst(statement, (node) => declarationNamespaceInterfacesByNode.set(node, interfaces));
 }
 

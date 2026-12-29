@@ -12,4 +12,7 @@
 {"id":12,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"reset(): void","parameters":[]}]}}
 {"id":13,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod fill: () => void\n```"},"range":{"start":{"line":8,"character":4},"end":{"line":8,"character":8}}}}
 {"id":14,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"fill(): void","parameters":[]}]}}
-{"id":15,"result":null}
+{"id":15,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":16,"result":{"contents":{"kind":"markdown","value":"```typescript\nlet dock: boolean?\n```"},"range":{"start":{"line":9,"character":18},"end":{"line":9,"character":22}}}}
+{"id":17,"result":{"contents":{"kind":"markdown","value":"```typescript\nlet opacity: number?\n```"},"range":{"start":{"line":13,"character":16},"end":{"line":13,"character":23}}}}
+{"id":18,"result":null}

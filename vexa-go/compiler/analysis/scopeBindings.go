@@ -35,6 +35,11 @@ func (b *Binding) ImplicitReceiver() bool {
 	return b.Kind == "extensionMember" || b.Kind == "implicitExtension"
 }
 
+// ReceiverTypeLabel uses the same optional read type for hover and completion.
+func (b *Binding) ReceiverTypeLabel() string {
+	return optionalTypeLabel(b.Type)
+}
+
 // LexicalBindings returns each enclosing scope's symbols in declaration order,
 // starting with the innermost scope and ending with the source file.
 func (r *Result) LexicalBindings(offset int) [][]Binding {
@@ -55,6 +60,9 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 			}
 			if copy.Name != nil {
 				copy.Type = selected.bindingType(binding)
+				if binding.ImplicitReceiver() {
+					copy.Type = copy.ReceiverTypeLabel()
+				}
 				if method, ok := binding.Declaration.(*syntax.Method); ok && r.methodResults[method] != "" {
 					copy.Type = r.methodResults[method]
 				}

@@ -74,7 +74,16 @@ describe("createCompletionItemsForPosition", () => {
       expect(matches[0]?.insertText).toBe(label + "($1)");
       expect(matches[0]?.sortText).toBe("1-0-0-0-" + label);
     }
-    expect(items.find(item => item.label === "drawCallback")?.detail).toContain(" | null");
+    for (const [label, value] of [
+      ["drawValue", "string"], ["drawValues", "string[]"], ["drawEnabled", "boolean"], ["drawHint", "boolean?"]
+    ]) {
+      const property = items.find(item => item.label === label);
+      expect(property?.detail).toBe("In-scope variable: " + value);
+      expect(property?.insertText).toBe(undefined);
+    }
+    const callback = items.find(item => item.label === "drawCallback");
+    expect(callback?.detail).toContain(" | null");
+    expect(callback?.insertText).toBe(undefined);
     expect(items.some(item => item.label === "drawSecret" || item.label === "drawGlobal")).toBe(false);
   });
 

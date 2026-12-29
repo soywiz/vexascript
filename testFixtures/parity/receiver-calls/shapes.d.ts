@@ -22,4 +22,4 @@ interface Tools {
     reset(): void
     fill: () => void
 }
-export interface Panel extends Tools {}
+export interface Panel extends Tools, Partial<import('./features').Features> {}

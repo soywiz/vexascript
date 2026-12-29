@@ -14,5 +14,8 @@
 {"jsonrpc":"2.0","method":"textDocument/signatureHelp","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":7,"character":10}},"id":12}
 {"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":8,"character":5}},"id":13}
 {"jsonrpc":"2.0","method":"textDocument/signatureHelp","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":8,"character":9}},"id":14}
-{"jsonrpc":"2.0","method":"shutdown","params":{},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":9,"character":19}},"id":16}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":13,"character":17}},"id":17}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":18}
 {"jsonrpc":"2.0","method":"exit","params":{}}

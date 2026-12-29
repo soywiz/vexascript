@@ -60,7 +60,7 @@ import {
 } from "compiler/analysis/typeNames";
 import { combineTypes, removeNullishFromType, resolveLiteralTypeName, unwrapPromiseType } from "compiler/analysis/typeOperations";
 import {
-  bindDeclarationConstructors,
+  bindDeclarationTypeImports,
   canBeReexportedFrom,
   collectDeclarationNamespaceInterfaces,
   getNodeModuleTypings,
@@ -3660,7 +3660,7 @@ async function collectAllImportedDeclarationsUncached(
   const externalDeclarations: Statement[] = [];
   const externalDeclarationLocations = new Map<Statement, DeclarationLocation>();
   const externalDeclarationOriginKeys = new Set<string>();
-  const constructorSources = new Map<VarStatement, string>();
+  const typeImportSources = new Map<VarStatement | InterfaceStatement, string>();
   const namespaceInterfacesByPath = new Map<string, ReadonlyMap<string, InterfaceStatement>>();
   const addExternalDeclaration = (declaration: Statement, filePath?: string): void => {
     const origin = declaration.firstToken?.range.start;
@@ -3845,10 +3845,6 @@ async function collectAllImportedDeclarationsUncached(
         for (const declaration of importedNodeModuleDeclarations) {
           const declarationPath = importedNodeModuleDeclarationPaths.get(declaration);
           if (declarationPath) {
-            const raw = unwrapExportedDeclaration(declaration) ?? declaration;
-            if (raw instanceof VarStatement && raw.typeAnnotation?.name.includes("typeof import(")) {
-              constructorSources.set(raw, declarationPath);
-            }
             let interfaces = namespaceInterfacesByPath.get(declarationPath);
             if (!interfaces) {
               interfaces = await collectDeclarationNamespaceInterfaces(declarationPath, { vfs: context.vfs });
@@ -3860,6 +3856,13 @@ async function collectAllImportedDeclarationsUncached(
           const recordNestedDeclarationLocations = (statement: Statement): void => {
             const rawStatement = unwrapExportedDeclaration(statement) ?? statement;
             const filePath = nodeModulePathByStatement.get(statement) ?? nodeModulePathByStatement.get(rawStatement);
+            const source = filePath ?? declarationPath;
+            if (source && (
+              (rawStatement instanceof VarStatement && rawStatement.typeAnnotation?.name.includes("typeof import(")) ||
+              (rawStatement instanceof InterfaceStatement && rawStatement.extendsTypes?.some(parent => parent.name.includes("import(")))
+            )) {
+              typeImportSources.set(rawStatement, source);
+            }
             if (filePath) {
               const location = {
                 filePath,
@@ -4250,8 +4253,8 @@ async function collectAllImportedDeclarationsUncached(
     }
   }
 
-  if (constructorSources.size) {
-    await bindDeclarationConstructors(constructorSources, { vfs: context.vfs }, context.workCounters);
+  if (typeImportSources.size) {
+    await bindDeclarationTypeImports(typeImportSources, { vfs: context.vfs }, context.workCounters);
   }
   return {
     externalDeclarations,

@@ -139,8 +139,10 @@ function hasSelectedAnalysisCallResolution(
 function collectCallExpressions(program: Program): CallExpression[] {
   const calls: CallExpression[] = [];
   walkAst(program, (node) => {
-    if (node instanceof CallExpression) {
-      calls.push(node as CallExpression);
+    // The block is applied to the receiver, not passed to its constructor.
+    // The walker still visits the real calls inside both expressions.
+    if (node instanceof CallExpression && !node.receiverBlockShorthand) {
+      calls.push(node);
     }
   });
   return calls;

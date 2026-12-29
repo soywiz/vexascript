@@ -585,7 +585,14 @@ export class TypeChecker {
     return currentType;
   }
 
-  private resolveInlineModuleType(name: string, arguments_: AnalysisType[], valueQuery = false): AnalysisType | null {
+  private resolveInlineModuleType(
+    name: string,
+    arguments_: AnalysisType[],
+    valueQuery = false,
+    origin: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
+  ): AnalysisType | null {
+    const declaration = !valueQuery && origin && getDeclarationNamespaceInterface(origin, name);
+    if (declaration) return namedType(declaration.name.name, arguments_, declaration);
     const path = splitTopLevelTypeText(name, ".");
     if (path.length < 2) return null;
     const imported = this.importedSymbols.get(path.slice(0, 2).join("."));
@@ -7734,17 +7741,12 @@ export class TypeChecker {
     if (!typeAnnotation) {
       return undefined;
     }
-    this.activeTypeAliasResolutionNodes.push(typeAnnotation);
-    try {
-      return this.typeFromTypeNameLooseWithTypeParameters(
-        typeAnnotation.name,
-        new Set(localTypeParameterNames),
-        contextualThisType,
-        preserveDirectIndexedObjectParameter
-      );
-    } finally {
-      this.activeTypeAliasResolutionNodes.pop();
-    }
+    return this.withTypeOrigin(typeAnnotation, () => this.typeFromTypeNameLooseWithTypeParameters(
+      typeAnnotation.name,
+      new Set(localTypeParameterNames),
+      contextualThisType,
+      preserveDirectIndexedObjectParameter
+    ));
   }
 
   private typeFromTypeNameLooseWithTypeParameters(
@@ -12227,7 +12229,7 @@ export class TypeChecker {
     );
 
     if (parsed.baseName.startsWith("import(")) {
-      let type = this.resolveInlineModuleType(parsed.baseName, resolvedTypeArguments);
+      let type = this.resolveInlineModuleType(parsed.baseName, resolvedTypeArguments, false, node);
       if (type) {
         for (let i = 0; i < parsed.arrayDepth; i += 1) type = arrayType(type);
         return type;
@@ -18468,7 +18470,7 @@ export class TypeChecker {
       if (!resolvedParentType) {
         resolvedParentType = qualifyMemberType(
           this.ambientImportedClassType(parentType.name, parentType)
-          ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions)
+          ?? this.typeFromTypeNameLooseWithSubstitutions(parentType.name, substitutions, parentType)
         );
         lookup?.parents.set(parentType, resolvedParentType);
       }
@@ -19348,9 +19350,13 @@ export class TypeChecker {
     if (!typeAnnotation) {
       return undefined;
     }
-    this.activeTypeAliasResolutionNodes.push(typeAnnotation);
+    return this.withTypeOrigin(typeAnnotation, () => this.computeTypeFromAnnotationLoose(typeAnnotation, contextualThisType));
+  }
+
+  private withTypeOrigin<T>(origin: Node, resolve: () => T): T {
+    this.activeTypeAliasResolutionNodes.push(origin);
     try {
-      return this.computeTypeFromAnnotationLoose(typeAnnotation, contextualThisType);
+      return resolve();
     } finally {
       this.activeTypeAliasResolutionNodes.pop();
     }
@@ -19676,9 +19682,13 @@ export class TypeChecker {
 
   private typeFromTypeNameLooseWithSubstitutions(
     typeName: string,
-    substitutions: Map<string, AnalysisType>
+    substitutions: Map<string, AnalysisType>,
+    origin?: Node
   ): AnalysisType {
-    return this.typeFromTypeNameLoose(this.substituteTypeParametersInComputedName(typeName, substitutions));
+    const specialized = this.substituteTypeParametersInComputedName(typeName, substitutions);
+    if (!origin) return this.typeFromTypeNameLoose(specialized);
+    // Two declarations can use identical text for imports relative to different files.
+    return this.withTypeOrigin(origin, () => this.computeTypeFromTypeNameLoose(specialized));
   }
 
   private resolveSpecialNamedTypeLoose(baseName: string, typeArguments: readonly string[]): AnalysisType | null {

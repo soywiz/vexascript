@@ -235,6 +235,16 @@ async function measure(root, [sample, text, member]) {
           assert.ok(byName.has("isInteractive"));
           assert.ok(byName.has("addEventListener"));
           assert.ok(!byName.has("mixin"));
+          const fields = result.items.filter(item => item.detail?.startsWith("In-scope variable: ") &&
+            /^1-\d-\d-0-/.test(item.sortText));
+          receiver.properties = fields.map(item => {
+            const label = item.label.label ?? item.label;
+            assert.equal(item.insertText?.value, undefined, label);
+            return { label, kind: item.kind, sortText: item.sortText };
+          });
+          for (const field of ["cullable", "accessible", "onclick", "onRender"]) {
+            assert.ok(receiver.properties.some(item => item.label === field), field);
+          }
         }
         const matches = result.items.filter(item => (item.label.label ?? item.label) === name);
         assert.equal(matches.length, 1, `Expected one ${name} completion`);

@@ -413,6 +413,14 @@ func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 				copy := *binding
 				copy.Kind = "extensionMember"
 				copy.declaredIn = instance
+				if binding.Kind == "field" {
+					copy.Type = instance.substituteArguments(copy.Type, make(map[aliasReference]bool))
+					if field, ok := copy.Declaration.(*syntax.Field); ok && field.TypeAnnotation == nil && copy.Type == "any" {
+						if literal, ok := field.Initializer.(*syntax.Literal); ok {
+							copy.Type = literalType(literal)
+						}
+					}
+				}
 				// Until a call supplies arguments, present the first overload.
 				if method, ok := copy.Declaration.(*syntax.Method); ok && copy.overloaded {
 					for first := range classOverloads(copy.methodOwner, method) {
@@ -443,6 +451,8 @@ func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 			if binding.Type == "this" {
 				binding.Type = local.names["this"].Type
 			}
+		} else {
+			binding.Type = member.scope.substituteArguments(member.name, make(map[aliasReference]bool))
 		}
 		local.names[name] = binding
 	}

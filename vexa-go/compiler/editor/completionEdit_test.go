@@ -33,6 +33,9 @@ func TestImplicitReceiverCompletions(t *testing.T) {
 		"drawFill":        "(style?: Paint) => Brush",
 		"drawArc":         "(width?: number) => void",
 	}
+	properties := map[string]string{
+		"drawValue": "string", "drawValues": "string[]", "drawEnabled": "boolean", "drawHint": "boolean?",
+	}
 	seen := map[string]int{}
 	for _, item := range items {
 		if signature, ok := expected[item.Label]; ok {
@@ -41,9 +44,14 @@ func TestImplicitReceiverCompletions(t *testing.T) {
 				item.Detail != "In-scope method: "+signature || item.SortText != "1-0-0-0-"+item.Label {
 				t.Errorf("expected a callable in-scope method, got %+v", item)
 			}
+		} else if value, ok := properties[item.Label]; ok {
+			seen[item.Label]++
+			if item.Kind != 6 || item.InsertText != "" || item.Detail != "In-scope variable: "+value {
+				t.Errorf("incorrect receiver property: %+v", item)
+			}
 		} else if item.Label == "drawCallback" {
 			seen[item.Label]++
-			if !strings.Contains(item.Detail, " | null") || strings.Contains(item.Detail, "undefined") {
+			if item.Kind != 6 || item.InsertText != "" || !strings.Contains(item.Detail, " | null") || strings.Contains(item.Detail, "undefined") {
 				t.Errorf("lost nullable callback type: %+v", item)
 			}
 		} else if item.Label == "drawSecret" || item.Label == "drawGlobal" {
@@ -52,6 +60,11 @@ func TestImplicitReceiverCompletions(t *testing.T) {
 	}
 	if seen["drawCallback"] != 1 {
 		t.Errorf("expected one nullable callback, got %d", seen["drawCallback"])
+	}
+	for name := range properties {
+		if seen[name] != 1 {
+			t.Errorf("expected one completion for %s, got %d", name, seen[name])
+		}
 	}
 	for name := range expected {
 		if seen[name] != 1 {

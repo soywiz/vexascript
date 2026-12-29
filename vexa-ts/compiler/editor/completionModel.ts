@@ -79,7 +79,8 @@ function implicitReceiverMethod(symbol: AnalysisSymbol): FunctionType | undefine
 }
 
 export function symbolKindToCompletionKind(symbol: AnalysisSymbol): CompletionItemKind {
-  if (symbol.kind === "function" || symbol.kind === "method" || implicitReceiverMethod(symbol) || isCallableValueType(symbol.valueType)) {
+  if (symbol.kind === "function" || symbol.kind === "method" ||
+      (symbol.implicitReceiver ? implicitReceiverMethod(symbol) : isCallableValueType(symbol.valueType))) {
     return CompletionItemKind.Function;
   }
   if (symbol.kind === "class") {

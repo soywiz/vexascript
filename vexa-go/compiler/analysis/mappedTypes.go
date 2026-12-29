@@ -145,6 +145,15 @@ func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[alias
 		shape.fields = make([]typeField, 0, len(inherited)+len(declaration.Members))
 	}
 	for _, child := range declaration.Members {
+		// A setter may accept more types than its getter returns. Read
+		// the getter regardless of the declaration order of the pair.
+		if setter, ok := child.(*syntax.InterfaceMethod); ok && setter.Accessor == "set" &&
+			slices.ContainsFunc(declaration.Members, func(node syntax.Node) bool {
+				getter, ok := node.(*syntax.InterfaceMethod)
+				return ok && getter.Accessor == "get" && getter.Name.Name == setter.Name.Name
+			}) {
+			continue
+		}
 		if field, declared := interfaceField(child, origin); declared {
 			if strings.HasPrefix(field.name, "[") {
 				if mode != recordWithStringIndex {
