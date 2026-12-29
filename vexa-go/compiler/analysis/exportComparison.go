@@ -3,7 +3,7 @@ package analysis
 import "slices"
 
 // EquivalentBundleExports compares the exported information used by another bundle module.
-func EquivalentBundleExports(left, right map[string]ImportedType, leftExtensions, rightExtensions map[string][]Extension) bool {
+func EquivalentBundleExports(left, right map[string]ImportedType, leftExtensions, rightExtensions map[string][]*Extension) bool {
 	if len(left) != len(right) || len(leftExtensions) != len(rightExtensions) {
 		return false
 	}
@@ -17,7 +17,8 @@ func EquivalentBundleExports(left, right map[string]ImportedType, leftExtensions
 	}
 	for name, prepared := range leftExtensions {
 		checked := rightExtensions[name]
-		if !slices.EqualFunc(prepared, checked, func(left, right Extension) bool {
+		if !slices.EqualFunc(prepared, checked, func(a, b *Extension) bool {
+			left, right := *a, *b
 			if left.SourcePath() != right.SourcePath() {
 				return false
 			}

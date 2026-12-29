@@ -414,8 +414,8 @@ func (r *Result) ExtensionMembers(accept func(Extension) bool) []Extension {
 	var members []Extension
 	for _, overloads := range r.extensions {
 		for _, member := range overloads {
-			if accept(member) {
-				members = append(members, member)
+			if accept(*member) {
+				members = append(members, *member)
 			}
 		}
 	}

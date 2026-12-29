@@ -61,7 +61,7 @@ type declarationImport struct {
 type declarationValues struct {
 	local      map[string]analysis.ImportedType
 	imported   map[string]analysis.ImportedType
-	extensions map[string][]analysis.Extension
+	extensions map[string][]*analysis.Extension
 }
 
 func (values declarationValues) lookup(name string) analysis.ImportedType {
@@ -193,14 +193,23 @@ func (sources *declarationSources) editorExtensionImports(path string, program *
 			continue
 		}
 		values := sources.valueTypes(target, module)
-		for _, specifier := range decl.Specifiers {
-			if specifier.TypeOnly {
-				continue
-			}
-			for _, extension := range values.extensions[specifier.Imported.Name] {
-				extension.Name = specifier.BoundName().Name
-				extensions = append(extensions, extension)
-			}
+		extensions = appendExtensionImports(extensions, decl, values.extensions)
+	}
+	return extensions
+}
+
+func appendExtensionImports(extensions []analysis.Extension, decl *syntax.Import, exported map[string][]*analysis.Extension) []analysis.Extension {
+	if decl.TypeOnly {
+		return extensions
+	}
+	for _, specifier := range decl.Specifiers {
+		if specifier.TypeOnly {
+			continue
+		}
+		for _, declaration := range exported[specifier.Imported.Name] {
+			extension := *declaration
+			extension.Name = specifier.BoundName().Name
+			extensions = append(extensions, extension)
 		}
 	}
 	return extensions

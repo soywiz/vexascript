@@ -1,0 +1,2 @@
+class View {}
+export fun View.attach(n: number): void {}

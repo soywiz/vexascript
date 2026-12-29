@@ -1,7 +1,7 @@
 import { ClassStatement, ExportStatement, FunctionStatement, InterfaceStatement, nodeStartOffset, VarStatement } from "compiler/syntax/ast";
 import type { Node, Program } from "compiler/syntax/ast";
 import { walkAst } from "compiler/syntax/traversal";
-import { namedType, NamedType, BuiltinType, ArrayType, TupleType } from "compiler/analysis/types";
+import { NamedType, BuiltinType, ArrayType, TupleType } from "compiler/analysis/types";
 import type { ReceiverLambdaInfo } from "compiler/analysis/model";
 import { boxedPrimitiveTypeName } from "compiler/analysis/typeNames";
 
@@ -135,7 +135,7 @@ export async function resolveImplicitReceiverMemberDefinition(
   if (symbolAt.symbol.implicitReceiverExtensionReceiver) {
     const extensionDeclaration = await resolveInScopeExtensionMemberDeclarationAcrossFiles(
       context,
-      namedType(symbolAt.symbol.implicitReceiverExtensionReceiver),
+      symbolAt.symbol.implicitReceiverExtensionReceiver,
       memberName
     );
     if (extensionDeclaration) {

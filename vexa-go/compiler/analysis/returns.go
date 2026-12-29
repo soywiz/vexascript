@@ -21,6 +21,31 @@ type returnInference struct {
 	values []string
 }
 
+// Methods on a receiver have their own namespace. Infer the body once
+// and write the result back to the declaration that owns the signature.
+func (r *Result) inferFunctionResult(node *syntax.Function, local *scope) *string {
+	if node.ReturnType != nil || node.Declared || node.MissingBody {
+		return nil
+	}
+	if binding := r.Bindings[node.Name]; binding != nil && !binding.overloaded {
+		if node.Generator {
+			local.returns.yield = &yieldInference{binding: binding, async: node.Async || node.Sync}
+			return nil
+		}
+		local.returns.inferred = &returnInference{}
+		return &binding.Type
+	}
+	if node.ReceiverType != nil && node.Operator == "" && !node.Generator {
+		for _, extension := range r.ExportedExtensions[node.Name.Name] {
+			if extension.Declaration == node {
+				local.returns.inferred = &returnInference{}
+				return &extension.Type
+			}
+		}
+	}
+	return nil
+}
+
 func (inference *returnInference) result(async bool) string {
 	if len(inference.values) == 0 {
 		return callableResult("void", async, false)

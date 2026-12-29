@@ -50,19 +50,18 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		GetterCalls:          make(map[*syntax.Member]string),
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
 		extensionMembers:     make(map[*syntax.Member]Extension),
-		ExportedExtensions:   make(map[string][]Extension),
-		extensions:           make(map[string][]Extension),
+		ExportedExtensions:   make(map[string][]*Extension),
+		extensions:           make(map[string][]*Extension),
 		ReceiverLambdas:      make(map[*syntax.Arrow]ReceiverLambda),
 		ReceiverLabels:       make(map[*syntax.ReceiverLabel]*syntax.Arrow),
 		implicitExtensions:   make(map[*Binding]implicitExtension),
 		initializing:         make(map[*Binding]int),
 	}
 	if len(options.Extensions) != 0 {
-		result.ImportedExtensions = make(map[string][]Extension)
+		result.ImportedExtensions = make(map[string][]*Extension)
 	}
 	for _, extension := range options.Extensions {
 		extension.imported = true
-		result.ImportedExtensions[extension.Name] = append(result.ImportedExtensions[extension.Name], extension)
 		result.installExtension(extension, false)
 	}
 	runtime := standardGlobals()

@@ -173,12 +173,36 @@ async function measure(root, [sample, text, member]) {
   const typo = await diagnostic(new vscode.Range(cursor, end), "vexaMissingMember", cursor.line, /vexaMissingMember/);
   const receiver = {};
   if (sample === "pixi/html") {
-    function afterLine(fragment) {
+    function atFragment(fragment) {
       const offset = source.indexOf(fragment);
       assert.ok(offset >= 0, `Missing ${fragment} in ${sample}`);
-      const end = document.lineAt(document.positionAt(offset)).range.end;
+      return document.positionAt(offset);
+    }
+    function afterLine(fragment) {
+      const end = document.lineAt(atFragment(fragment)).range.end;
       return new vscode.Range(end, end);
     }
+    // Keep the entire repository open. Other projects define unrelated
+    // extension methods with the same name as the one imported here.
+    async function checkCall(fragment, name, file, expected) {
+      const at = atFragment(fragment).translate(0, fragment.indexOf(name));
+      const inside = at.translate(0, 1);
+      const query = (command, position) => vscode.commands.executeCommand(command, document.uri, position);
+      const [target] = await query("vscode.executeDefinitionProvider", inside);
+      assert.equal(path.basename((target?.uri ?? target?.targetUri)?.fsPath ?? ""), file);
+      const [hover] = await query("vscode.executeHoverProvider", inside);
+      const help = await query("vscode.executeSignatureHelpProvider", at.translate(0, name.length + 1));
+      const signature = help?.signatures[help.activeSignature ?? 0]?.label;
+      assert.match(signature, expected);
+      const result = signature.slice(signature.lastIndexOf(": ") + 2);
+      assert.ok(hover?.contents.some(content => (content.value ?? content).includes(`=> ${result}`)), name);
+      return signature;
+    }
+    receiver.roundRectSignature = await checkCall("roundRect(", "roundRect", "Graphics.d.ts",
+      /^roundRect\(x: number, y: number, w: number, h: number, radius\?: number\): Graphics$/);
+    const extension = /^addTo\(other: Container\): (void|Container)$/;
+    receiver.addToSignature = await checkCall("    addTo(stage)", "addTo", "utils.vx", extension);
+    assert.equal(await checkCall("..addTo(stage)", "addTo", "utils.vx", extension), receiver.addToSignature);
     // Keep the preceding call in place. Replacing a complete identifier can
     // hide failures when typing a new statement or a new cascade operation.
     for (const [anchor, prefix, name, detail] of [

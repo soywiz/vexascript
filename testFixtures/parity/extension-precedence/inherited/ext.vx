@@ -1,0 +1,7 @@
+import { Box } from "shapes-pkg"
+fun Box.attach(other: Box): this { return this }
+var Box.tag: string {
+    get => "ok"
+    set {}
+}
+fun Box.mark(other: Box) { other.position = 2 }

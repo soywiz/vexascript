@@ -18587,7 +18587,7 @@ export class TypeChecker {
           let fieldType = this.typeFromAnnotationLooseWithTypeParameters(
             classMember.typeAnnotation,
             [...substitutions.keys()],
-            typeToString(type),
+            receiverType,
             true
           );
           if (!fieldType) {
@@ -18623,7 +18623,7 @@ export class TypeChecker {
               this.typeFromAnnotationLooseWithTypeParameters(
                 methodMember.returnType,
                 availableTypeParameterNames,
-                typeToString(type),
+                receiverType,
                 true
               ) ?? UNKNOWN_TYPE
             );
@@ -18647,7 +18647,7 @@ export class TypeChecker {
             this.typeFromAnnotationLooseWithTypeParameters(
               methodMember.parameters[0]?.typeAnnotation,
               availableTypeParameterNames,
-              typeToString(type)
+              receiverType
             ) ?? UNKNOWN_TYPE
           );
           if (!readableNames.has(methodMember.name.name)) {
@@ -18664,7 +18664,7 @@ export class TypeChecker {
               this.typeFromAnnotationLooseWithTypeParameters(
                 parameter.typeAnnotation,
                 availableTypeParameterNames,
-                typeToString(type)
+                receiverType
               ) ?? UNKNOWN_TYPE,
               undefined,
               parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
@@ -18675,8 +18675,8 @@ export class TypeChecker {
             parameters,
             returnType,
             methodTypeParameterNames,
-            this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, typeToString(type)),
-            this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, typeToString(type)),
+            this.typeParameterConstraintMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, receiverType),
+            this.typeParameterDefaultMapLoose(methodMember.typeParameters ?? [], availableTypeParameterNames, receiverType),
             undefined,
             constTypeParameterNameSet(methodMember.typeParameters ?? [])
           );
@@ -18708,7 +18708,7 @@ export class TypeChecker {
         const resolvedExtendsType = this.ambientImportedClassType(classStatement.extendsType.name, classStatement.extendsType)
           ?? this.baseType(classStatement.extendsType, substitutions);
         if (resolvedExtendsType instanceof NamedType) {
-          const inheritedMembers = this.resolveNamedTypeMembersInternal(resolvedExtendsType, visited);
+          const inheritedMembers = this.resolveNamedTypeMembersInternal(resolvedExtendsType, visited, undefined, undefined, receiverType);
           if (inheritedMembers) {
             for (const [memberName, memberType] of inheritedMembers.entries()) {
               if (!members.has(memberName)) {

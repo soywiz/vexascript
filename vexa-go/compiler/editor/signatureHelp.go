@@ -57,7 +57,7 @@ func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
 	if selected == nil {
 		return nil
 	}
-	if binding == nil {
+	if binding == nil || binding.ImplicitReceiver() {
 		return d.callableSignatureHelp(selected, p)
 	}
 	var labels []string

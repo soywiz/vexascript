@@ -1,0 +1,13 @@
+import { Child } from "shapes-pkg"
+import { attach, tag, mark } from "./ext.vx"
+val parent = Child()
+val block = Child(). {
+    attach(parent)
+    tag = "ok"
+    paint(10)
+}
+val chain = Child()
+    ..attach(parent)
+    ..tag = "ok"
+chain.attach(parent)
+chain.mark(parent)

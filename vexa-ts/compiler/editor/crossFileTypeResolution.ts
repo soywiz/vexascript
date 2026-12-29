@@ -1371,7 +1371,9 @@ export async function resolveCanonicalMemberSymbol(
   // member is in effect.
   const inScopeExtension: ResolvedExtensionMemberDeclaration | null = memberExpression.computed
     ? null
-    : await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, objectType, memberName);
+    : await resolveInScopeExtensionMemberDeclarationAcrossFiles(
+      context, context.session.analysis.getImplicitReceiverExtensionIdentifiers().get(memberExpression.property), memberName
+    );
   if (inScopeExtension) {
     const extensionRange = nodeRange(inScopeExtension.declaration.name);
     if (extensionRange) {

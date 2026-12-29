@@ -110,9 +110,9 @@ type Result struct {
 	GetterCalls             map[*syntax.Member]string
 	ExtensionCalls          map[*syntax.Call]ExtensionCall
 	extensionMembers        map[*syntax.Member]Extension
-	ImportedExtensions      map[string][]Extension
-	ExportedExtensions      map[string][]Extension
-	extensions              map[string][]Extension
+	ImportedExtensions      map[string][]*Extension
+	ExportedExtensions      map[string][]*Extension
+	extensions              map[string][]*Extension
 	ReceiverLambdas         map[*syntax.Arrow]ReceiverLambda
 	ReceiverLabels          map[*syntax.ReceiverLabel]*syntax.Arrow
 	implicitExtensions      map[*Binding]implicitExtension

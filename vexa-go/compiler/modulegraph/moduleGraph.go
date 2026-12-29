@@ -419,7 +419,7 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 		module     *Module
 		options    analysis.Options
 		prepared   map[string]analysis.ImportedType
-		extensions map[string][]analysis.Extension
+		extensions map[string][]*analysis.Extension
 	}
 	var jobs []diagnosticJob
 	domLibraries := make(map[string]bool)
@@ -473,12 +473,9 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 				if imported, found := available[specifier.Imported.Name]; found {
 					imports[specifier.BoundName().Name] = imported
 				}
-				if target != nil && target.Analysis != nil {
-					for _, info := range target.Analysis.ExportedExtensions[specifier.Imported.Name] {
-						info.Name = specifier.BoundName().Name
-						allExtensions = append(allExtensions, info)
-					}
-				}
+			}
+			if target != nil && target.Analysis != nil {
+				allExtensions = appendExtensionImports(allExtensions, decl, target.Analysis.ExportedExtensions)
 			}
 		}
 		ambient := sources.moduleAmbientTypes(module.Path, module.Program).withGlobals(visibleGlobals)

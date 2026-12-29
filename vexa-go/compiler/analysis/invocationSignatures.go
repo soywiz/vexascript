@@ -18,6 +18,9 @@ type InvocationSignature struct {
 }
 
 func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
+	if signature := r.ReceiverInvocation(call.Callee); signature != nil {
+		return []InvocationSignature{*signature}
+	}
 	caller := r.lexicalScope(call.Range.Start.Offset)
 	if caller == nil {
 		return nil
@@ -185,6 +188,46 @@ func runtimeInvocationSignatures(receiver, method string) []InvocationSignature 
 		}
 	}
 	return signatures
+}
+
+// ReceiverInvocation uses the bound declaration and its specialized return
+// type for bare receiver methods and explicit extension calls.
+func (r *Result) ReceiverInvocation(callee syntax.Node) *InvocationSignature {
+	var declaration syntax.Node
+	var origin *scope
+	var name, result string
+	switch node := callee.(type) {
+	case *syntax.Identifier:
+		binding := r.Bindings[node]
+		if binding == nil || !binding.ImplicitReceiver() {
+			return nil
+		}
+		declaration, origin, name, result = binding.Declaration, binding.declaredIn, node.Name, binding.Type
+	case *syntax.Member:
+		extension, found := r.extensionMembers[node]
+		if !found {
+			return nil
+		}
+		declaration, origin, name, result = extension.Declaration, extension.scope, extension.Name, extension.Type
+	default:
+		return nil
+	}
+	var comments []lexer.Comment
+	switch method := declaration.(type) {
+	case *syntax.Function:
+		comments = method.Comments
+	case *syntax.Method:
+		comments = method.Comments
+	case *syntax.InterfaceMethod:
+		comments = method.Comments
+	default:
+		return nil
+	}
+	signature := invocationSignature(name, genericSignatureOf(declaration), origin, comments)
+	if signature.ReturnType == "this" || signature.ReturnType == "" {
+		signature.ReturnType = result
+	}
+	return &signature
 }
 
 // ResolvedMemberInvocation reports the signature of a resolved member, using

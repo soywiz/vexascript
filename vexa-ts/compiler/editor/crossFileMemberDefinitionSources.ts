@@ -1,6 +1,5 @@
 import { ArrayType, NamedType, BuiltinType } from "../analysis/types";
 import { ClassStatement, FunctionStatement, ImportStatement, InterfaceStatement, VarStatement } from "compiler/syntax/ast";
-import type { Statement } from "compiler/syntax/ast";
 import { parseTypeNameShape } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
 
@@ -284,103 +283,28 @@ export async function resolveExtensionMemberDeclarationAcrossFiles(
   return resolveExtensionMemberDeclarationByReceiverNames(context, receiverTypeNames, memberName);
 }
 
-/**
- * True when an extension member for `memberName` on one of `receiverTypeNames`
- * is in the declarations the analysis actually sees — the selectively collected
- * `externalDeclarations` plus the local program. This mirrors
- * `TypeChecker.collectExtensionProperties`, which only registers extensions from
- * those same sets, so a cross-file extension that was not imported (e.g. only a
- * sibling export was imported from its file) is correctly treated as not in
- * effect.
- */
-function extensionMemberInScope(
-  context: ResolveContext,
-  receiverTypeNames: readonly string[],
-  memberName: string
-): boolean {
-  const receiverNames = new Set(receiverTypeNames);
-  const inScopeStatements: readonly Statement[] = [
-    ...(context.session.externalDeclarations ?? []),
-    ...(context.session.ast?.body ?? [])
-  ];
-  for (const statement of inScopeStatements) {
-    if (!(statement instanceof VarStatement) && !(statement instanceof FunctionStatement)) {
-      continue;
-    }
-    const declaration = statement as VarStatement | FunctionStatement;
-    if (!declaration.receiverType) {
-      continue;
-    }
-    if (statement instanceof FunctionStatement && (declaration as FunctionStatement).operator) {
-      continue;
-    }
-    if (!receiverNames.has(normalizeReceiverTypeName(declaration.receiverType.name) ?? "")) {
-      continue;
-    }
-    const bindingName = statement instanceof VarStatement
-      ? bindingIdentifiers((declaration as VarStatement).name)[0]?.name
-      : (declaration as FunctionStatement).name?.name;
-    if (bindingName === memberName) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Like `resolveExtensionMemberDeclarationAcrossFiles`, but only returns the
- * extension when it is in scope for the analysis (see `extensionMemberInScope`).
- * Definition/hover use this so an extension only takes precedence over a class
- * member when the type checker would also prefer it, keeping all surfaces in
- * agreement about which member is in effect.
- */
+// Only follow the receiver selected by analysis. A workspace search by
+// member name can pick an unrelated extension from another project.
 export async function resolveInScopeExtensionMemberDeclarationAcrossFiles(
   context: ResolveContext,
-  objectType: AnalysisType,
+  receiverName: string | undefined,
   memberName: string
 ): Promise<ResolvedExtensionMemberDeclaration | null> {
-  const receiverTypeNames = await collectExtensionReceiverTypeNames(context, objectType);
-  if (!extensionMemberInScope(context, receiverTypeNames, memberName)) {
-    return null;
+  if (!receiverName) return null;
+  const { externalDeclarationLocations, externalDeclarations } = context.session;
+  if (externalDeclarationLocations) {
+    for (const statement of externalDeclarations ?? []) {
+      if (!(statement instanceof FunctionStatement || statement instanceof VarStatement)) continue;
+      if (statement.receiverType?.name !== receiverName) continue;
+      const name = statement instanceof FunctionStatement
+        ? statement.name.name
+        : bindingIdentifiers(statement.name)[0]?.name;
+      if (name !== memberName) continue;
+      const location = externalDeclarationLocations.get(statement);
+      if (location) return { declaration: statement, filePath: location.filePath };
+    }
   }
-  return resolveExtensionMemberDeclarationByReceiverNames(context, receiverTypeNames, memberName);
-}
-
-export async function resolveImportedExtensionMemberDeclarationAcrossFiles(
-  context: ResolveContext,
-  memberName: string
-): Promise<ResolvedExtensionMemberDeclaration | null> {
-  const currentFilePath = uriToFilePath(context.uri);
-  if (!currentFilePath || !context.session.ast) {
-    return null;
-  }
-
-  const roots = effectiveSourceRoots(context.sourceRoots, currentFilePath);
-  const resolved = await resolveTopLevelDeclarationAcrossFiles({
-    ast: context.session.ast,
-    name: memberName,
-    currentFilePath,
-    predicate: (statement): statement is VarStatement | FunctionStatement => {
-      if (statement instanceof FunctionStatement && (statement as FunctionStatement).operator) {
-        return false;
-      }
-      if (!(statement instanceof VarStatement) && !(statement instanceof FunctionStatement)) {
-        return false;
-      }
-      return (statement as VarStatement | FunctionStatement).receiverType !== undefined;
-    },
-    sourceRoots: roots,
-    ...(context.getSessionForFilePath
-      ? { getSessionForFilePath: context.getSessionForFilePath }
-      : {})
-  });
-  if (!resolved) {
-    return null;
-  }
-  return {
-    declaration: resolved.declaration,
-    filePath: resolved.filePath === "" ? currentFilePath : resolved.filePath
-  };
+  return resolveExtensionMemberDeclarationByReceiverNames(context, [receiverName], memberName);
 }
 
 export async function resolveExtensionMemberDefinitionAcrossFiles(

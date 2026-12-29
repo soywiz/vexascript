@@ -71,7 +71,8 @@ func (r *Result) findExtension(receiver, name, argument string, importedOnly boo
 	original := receiver
 	receiver = extensionReceiverBase(receiver)
 	for checked := 0; checked <= len(r.classes) && receiver != ""; checked++ {
-		for _, extension := range r.extensions[receiver+"."+name] {
+		for _, candidate := range r.extensions[receiver+"."+name] {
+			extension := *candidate
 			if importedOnly && !extension.imported {
 				continue
 			}
@@ -90,7 +91,8 @@ func (r *Result) findExtension(receiver, name, argument string, importedOnly boo
 		}
 		receiver = r.classes[receiver].Parent
 	}
-	for _, extension := range r.extensions["T."+name] {
+	for _, candidate := range r.extensions["T."+name] {
+		extension := *candidate
 		if (!importedOnly || extension.imported) && extension.Generic && !extension.isUnaryOperator() {
 			if extension.Type == "T" {
 				extension.Type = original
@@ -146,11 +148,15 @@ func (r *Result) extensionReceiverNames(receiver string, origin *scope) iter.Seq
 	}
 }
 
+// Both indexes must see the same inferred return type after the body is
+// checked. Import aliases and call-site specialization operate on copies.
 func (r *Result) installExtension(ext Extension, exported bool) {
 	key := ext.Receiver + "." + ext.Name
-	r.extensions[key] = append(r.extensions[key], ext)
+	r.extensions[key] = append(r.extensions[key], &ext)
 	if exported {
-		r.ExportedExtensions[ext.Name] = append(r.ExportedExtensions[ext.Name], ext)
+		r.ExportedExtensions[ext.Name] = append(r.ExportedExtensions[ext.Name], &ext)
+	} else if ext.imported {
+		r.ImportedExtensions[ext.Name] = append(r.ImportedExtensions[ext.Name], &ext)
 	}
 }
 
@@ -308,7 +314,7 @@ func (r *Result) unaryOperator(node *syntax.Unary, operand string, origin *scope
 	}
 	for _, extension := range r.extensions[operand+".operator"+node.Operator] {
 		if extension.isUnaryOperator() {
-			r.OperatorCalls[node] = OperatorCall{Extension: extension}
+			r.OperatorCalls[node] = OperatorCall{Extension: *extension}
 			return extension.Type
 		}
 	}
@@ -401,6 +407,9 @@ func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 			if _, static := classMemberAccess(binding.Declaration); !static && local.names[key] == nil {
 				copy := *binding
 				copy.Kind = "extensionMember"
+				if copy.Type == "this" {
+					copy.Type = local.names["this"].Type
+				}
 				local.names[key] = &copy
 			}
 		}

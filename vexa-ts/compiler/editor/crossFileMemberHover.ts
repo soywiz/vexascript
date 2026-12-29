@@ -24,9 +24,7 @@ import {
   type ClassMemberInfo,
   type TypeLikeDeclaration
 } from "./crossFileTypeResolution";
-import { uriToFilePath } from "./importFixes";
 import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
-import { inferExtensionReturnTypeName } from "./memberCompletionExtensions";
 import { nodeRange } from "./ranges";
 import { createTypedHoverContents } from "./navigation";
 
@@ -163,19 +161,15 @@ export async function resolveMemberHoverAcrossFiles(
   }
   const objectTypeLabel = typeToString(objectType);
   const structuralMember = parseObjectTypeMemberInfo(objectTypeLabel, memberName);
-  const extensionMember = await resolveInScopeExtensionMemberDeclarationAcrossFiles(
-    context,
-    objectType,
-    memberName
-  );
-  const currentFilePath = uriToFilePath(context.uri);
-  const extensionMemberAnalysis = extensionMember && context.getSessionForFilePath && extensionMember.filePath !== currentFilePath
-    ? (await context.getSessionForFilePath(extensionMember.filePath))?.analysis ?? null
-    : context.session.analysis;
-  const extensionTypeLabel = extensionMember
-    ? inferExtensionReturnTypeName(extensionMember.declaration, extensionMemberAnalysis)
-    : null;
-  const extensionDocumentation = extensionDocumentationValue(extensionMember);
+  const extensionReceiver = context.session.analysis.getImplicitReceiverExtensionIdentifiers().get(memberExpression.property);
+  if (extensionReceiver && inferredMemberTypeLabel && inferredMemberTypeLabel !== "unknown") {
+    const extension = await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, extensionReceiver, memberName);
+    const range = nodeRange(memberExpression.property) ?? nodeRange(memberExpression);
+    return {
+      contents: createTypedHoverContents(memberName, inferredMemberTypeLabel, extensionDocumentationValue(extension)),
+      ...(range ? { range } : {})
+    };
+  }
   const resolvedClassName = objectType instanceof ArrayType
     ? "Array"
     : objectType instanceof NamedType || objectType instanceof BuiltinType
@@ -190,15 +184,14 @@ export async function resolveMemberHoverAcrossFiles(
   if (!primaryResolution) {
     if (
       !structuralMember &&
-      !extensionTypeLabel &&
       (!inferredMemberTypeLabel || inferredMemberTypeLabel === "unknown")
     ) {
       return null;
     }
     const memberRange = nodeRange(memberExpression.property) ?? nodeRange(memberExpression);
-    const typeLabel = structuralMember?.typeLabel ?? extensionTypeLabel ?? inferredMemberTypeLabel;
+    const typeLabel = structuralMember?.typeLabel ?? inferredMemberTypeLabel;
     return {
-      contents: createTypedHoverContents(memberName, typeLabel!, extensionDocumentation),
+      contents: createTypedHoverContents(memberName, typeLabel!),
       ...(memberRange ? { range: memberRange } : {})
     };
   }
@@ -291,7 +284,6 @@ export async function resolveMemberHoverAcrossFiles(
     !resolvedMember &&
     !fallbackMember &&
     !structuralMember &&
-    !extensionTypeLabel &&
     (!inferredMemberTypeLabel || inferredMemberTypeLabel === "unknown")
   ) {
     return null;
@@ -308,20 +300,10 @@ export async function resolveMemberHoverAcrossFiles(
       || referencesUnsubstitutedTypeParameter(resolvedTypeLabel, primaryResolution.declaration)
       || referencesUnsubstitutedTypeParameter(fallbackTypeLabel, fallbackClassResolution?.classStatement ?? fallbackInterfaceResolution?.interfaceStatement ?? null)
     );
-  // A receiver-matched extension member takes precedence over the class member,
-  // matching the type checker (`resolveKnownMemberType` checks extensions first)
-  // and go-to-definition, so an imported `var Container.position` hovers as the
-  // extension instead of the shadowed node_modules class member.
-  const typeLabel = extensionTypeLabel
-    ?? (shouldPreferInferredType
-      ? inferredMemberTypeLabel!
-      : resolvedTypeLabel
-        ?? fallbackTypeLabel
-        ?? structuralMember?.typeLabel
-        ?? inferredMemberTypeLabel!);
-  const documentation = extensionTypeLabel
-    ? extensionDocumentation ?? resolvedMember?.documentation
-    : resolvedMember?.documentation ?? extensionDocumentation;
+  const typeLabel = shouldPreferInferredType
+    ? inferredMemberTypeLabel!
+    : resolvedTypeLabel ?? fallbackTypeLabel ?? structuralMember?.typeLabel ?? inferredMemberTypeLabel!;
+  const documentation = resolvedMember?.documentation;
   return {
     contents: createTypedHoverContents(memberName, typeLabel, documentation),
     ...(memberRange ? { range: memberRange } : {})

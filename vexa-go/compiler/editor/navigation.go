@@ -68,6 +68,14 @@ func (d *Document) Hover(p Position) *Hover {
 		}
 		return d.expressionHover(p)
 	}
+	if binding.ImplicitReceiver() {
+		if _, extension := binding.Declaration.(*syntax.Function); extension {
+			return invocationHover("method ", d.Analysis.ReceiverInvocation(id), LSPRange(id))
+		}
+		if _, property := binding.Declaration.(*syntax.Variable); property {
+			return markdownHover("const "+id.Name+": "+binding.Type, "", LSPRange(id))
+		}
+	}
 	if current, ok := FilePath(d.URI); ok && binding.Kind == "field" {
 		if source := binding.SourcePath(); source != "" && source != current {
 			return d.expressionHover(p)

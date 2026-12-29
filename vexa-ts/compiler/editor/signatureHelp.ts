@@ -18,8 +18,6 @@ import {
   resolveConstructorSignature,
   type ClassResolverOptions
 } from "./classResolver";
-import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
-import type { ResolveContext } from "./crossFileContext";
 import {
   readDocumentationForSymbol,
   readDocumentationFromNamedNode
@@ -495,6 +493,20 @@ async function buildSignaturesFromSymbol(
   const target = resolveCalleeTarget(analysis, program, context.callee);
   const symbolMatch = target?.symbolAt;
 
+  // Structured method parameters retain optional and rest markers that
+  // are absent from the display text of implicit receiver symbols.
+  if (context.callee instanceof Identifier && symbolMatch?.symbol.implicitReceiver) {
+    const signatures = signatureInfosFromAnalysisType(symbolMatch.symbol.name, symbolMatch.symbol.type);
+    if (signatures.length > 0) return signatures;
+  }
+  if (context.callee instanceof MemberExpression) {
+    const member = context.callee;
+    if (!member.computed && member.property instanceof Identifier && analysis.getImplicitReceiverExtensionIdentifiers().get(member.property)) {
+      const signatures = signatureInfosFromAnalysisType(member.property.name, analysis.getExpressionType(member));
+      if (signatures.length > 0) return signatures;
+    }
+  }
+
   // For identifier callees, prefer the display type string when available:
   // it preserves the original type alias names from ambient declarations
   // (e.g. `PathLike | FileHandle` rather than the expanded `string | Buffer | URL`).
@@ -524,39 +536,6 @@ async function buildSignaturesFromSymbol(
     );
     if (nodeModuleSignatures.length > 0) {
       return nodeModuleSignatures;
-    }
-  }
-
-  // An in-scope extension member shadows the class member of the same name (the
-  // type checker resolves the extension), so prefer the extension's signature —
-  // taken from the analysis-inferred member type — before the class-member
-  // resolution below. Keeps signature help consistent with the other surfaces.
-  if (context.callee instanceof MemberExpression && options.uri) {
-    const member = context.callee as MemberExpression;
-    if (!member.computed && member.property instanceof Identifier) {
-      const objectType = analysis.getExpressionTypes().get(member.object);
-      if (objectType) {
-        const memberName = (member.property as Identifier).name;
-        const extensionContext: ResolveContext = {
-          uri: options.uri,
-          line: 0,
-          character: 0,
-          session: {
-            ast: program,
-            analysis,
-            externalDeclarations: options.externalDeclarations ? [...options.externalDeclarations] : []
-          },
-          sourceRoots: options.sourceRoots ?? [],
-          ...(options.getSessionForFilePath ? { getSessionForFilePath: options.getSessionForFilePath } : {})
-        };
-        const inScopeExtension = await resolveInScopeExtensionMemberDeclarationAcrossFiles(extensionContext, objectType, memberName);
-        if (inScopeExtension) {
-          const extensionSignatures = signatureInfosFromAnalysisType(memberName, analysis.getExpressionTypes().get(context.callee));
-          if (extensionSignatures.length > 0) {
-            return extensionSignatures;
-          }
-        }
-      }
     }
   }
 

@@ -184,20 +184,13 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 		}
 		local.synchronous = node.Sync
-		binding := r.Bindings[node.Name]
-		if binding != nil && node.ReturnType == nil && !binding.overloaded && !node.Declared && !node.MissingBody {
-			if node.Generator {
-				local.returns.yield = &yieldInference{binding: binding, async: node.Async || node.Sync}
-			} else {
-				local.returns.inferred = &returnInference{}
-			}
-		}
+		inferredResult := r.inferFunctionResult(node, local)
 		if node.ReceiverType == nil && r.canUseCallableSignature(node.Body, local.returns) {
 			return
 		}
 		r.callableBody(node.Body, node.Name, node.ReturnType, local, node.Async || node.Sync, node.Generator, node.Declared || node.MissingBody)
-		if inference := local.returns.inferred; inference != nil {
-			binding.Type = inference.result(node.Async || node.Sync)
+		if inferredResult != nil {
+			*inferredResult = local.returns.inferred.result(node.Async || node.Sync)
 		}
 		if inference := local.returns.yield; inference != nil {
 			inference.update()

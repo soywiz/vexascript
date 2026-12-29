@@ -65,13 +65,15 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 							return false
 						}
 					}
-					signature := doc.Analysis.ResolvedMemberInvocation(member)
+					signature := doc.Analysis.ReceiverInvocation(member)
+					if signature == nil {
+						signature = doc.Analysis.ResolvedMemberInvocation(member)
+					}
 					if signature == nil {
 						signature = doc.Analysis.RuntimeMemberInvocation(member)
 					}
 					if signature != nil {
-						label := signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
-						result = markdownHover(label, readDocumentation(signature.Comments), LSPRange(name))
+						result = invocationHover("", signature, LSPRange(name))
 					} else if value := doc.Analysis.MemberHoverType(member); value != "" && value != "unknown" {
 						var documentation string
 						if definition, known := doc.Analysis.RuntimeMemberDeclaration(member); known {
@@ -104,6 +106,11 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 		}
 	}
 	return doc.Hover(pos)
+}
+
+func invocationHover(prefix string, signature *analysis.InvocationSignature, location Range) *Hover {
+	label := prefix + signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
+	return markdownHover(label, readDocumentation(signature.Comments), location)
 }
 
 func (w Workspace) boundMemberHover(doc *Document, name *syntax.Identifier, binding *analysis.Binding, valueType string) *Hover {

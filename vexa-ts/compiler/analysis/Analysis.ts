@@ -151,6 +151,7 @@ export class Analysis {
   private readonly jsxIntrinsicElementSymbols: ReadonlyMap<string, AnalysisSymbol>;
   private readonly jsxPropsByElement: ReadonlyMap<JsxElement, ReadonlyMap<string, AnalysisType>>;
   private readonly operatorResolutions: OperatorResolution[];
+  private extensionReceivers?: ReadonlyMap<Node, string>;
   private readonly extensionPropertyResolutions: ExtensionPropertyResolution[];
   readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
@@ -576,7 +577,10 @@ export class Analysis {
     );
   }
 
+  // The checker has already chosen the extension and handled shadowing.
+  // Reuse the emitter's node identities for editor queries in this session.
   getImplicitReceiverExtensionIdentifiers(): ReadonlyMap<Node, string> {
+    if (this.extensionReceivers) return this.extensionReceivers;
     const result = new Map<Node, string>();
     for (const resolution of this.identifierResolutions) {
       if (resolution.symbol.implicitReceiverExtensionReceiver) {
@@ -587,6 +591,7 @@ export class Analysis {
       const receiver = resolution.declaration.receiverType;
       if (receiver) result.set(resolution.expression.property, receiver.name);
     }
+    this.extensionReceivers = result;
     return result;
   }
 

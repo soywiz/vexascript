@@ -51,7 +51,7 @@ describe("pixi sample", () => {
     const result = await openEntrypointInLspSession(
       sourcePath,
       process.cwd(),
-      [probeFor("circle"), probeFor("addTo")]
+      [probeFor("circle"), probeFor("addTo"), probeFor("..addTo"), probeFor("..position")]
     );
     const firstLocation = (definition: typeof result.definitions[number]) =>
       Array.isArray(definition) ? definition[0] : definition;
@@ -62,6 +62,10 @@ describe("pixi sample", () => {
     expect(hoverText(0)).toContain("circle");
     expect(hoverText(1)).toContain("(other: Container)");
     expect(hoverText(1)).not.toContain("unknown");
+    expect(firstLocation(result.definitions[2])?.uri).toBe(firstLocation(result.definitions[1])?.uri);
+    expect(hoverText(2)).toContain("addTo: (other: Container) =>");
+    expect(firstLocation(result.definitions[3])?.uri).toContain("Container.d.ts");
+    expect(hoverText(3)).toContain("position: ObservablePoint");
   });
 
   it("ranks the lowercase DOM document global above fuzzy matches", async () => {
