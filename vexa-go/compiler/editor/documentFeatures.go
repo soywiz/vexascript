@@ -7,6 +7,35 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+type DocumentHighlight struct {
+	Range Range `json:"range"`
+	Kind  int   `json:"kind"`
+}
+
+func (d *Document) DocumentHighlights(position Position) []DocumentHighlight {
+	ranges := d.collectReferenceRanges(position)
+	highlights := make([]DocumentHighlight, len(ranges))
+	// Use the strong occurrence style for every semantic reference.
+	const writeKind = 3
+	for i, span := range ranges {
+		highlights[i] = DocumentHighlight{span, writeKind}
+	}
+	return highlights
+}
+
+type LinkedEditingRanges struct {
+	Ranges      []Range `json:"ranges"`
+	WordPattern string  `json:"wordPattern"`
+}
+
+func (d *Document) LinkedEditingRanges(position Position) *LinkedEditingRanges {
+	ranges := d.collectReferenceRanges(position)
+	if len(ranges) < 2 {
+		return nil
+	}
+	return &LinkedEditingRanges{ranges, "[A-Za-z_][A-Za-z0-9_]*"}
+}
+
 type FoldingRange struct {
 	StartLine      int    `json:"startLine"`
 	StartCharacter int    `json:"startCharacter"`

@@ -2,7 +2,6 @@ package editor
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
@@ -16,29 +15,11 @@ func (w Workspace) Rename(doc *Document, position Position, newName string) (*Wo
 	if _, err := syntax.Parse("let "+newName+" = 0", lexer.Options{}); err != nil {
 		return nil, fmt.Errorf("Invalid identifier %q", newName)
 	}
-	if references, found := doc.specialReferences(position, true, &w); found {
-		return workspaceRenameEdit(references, newName), nil
+	locations, err := w.resolveReferencesAcrossFiles(doc, position, true, true)
+	if err != nil {
+		return nil, err
 	}
-	binding, identifier := doc.bindingAt(position)
-	if target := w.memberSymbolAt(doc, binding); target != nil {
-		return workspaceRenameEdit(w.memberReferences(doc, *target, identifier.Name, true), newName), nil
-	}
-	if target, property := doc.renameableMember(doc.memberAt(position)); target != nil {
-		return workspaceRenameEdit(w.memberReferences(doc, *target, property.name, true), newName), nil
-	}
-	if target, local := doc.referenceTypeAt(position, binding); target != nil && (local || target.renameable()) {
-		query := typeReferenceQuery{typeNavigation: target, includeDeclaration: true, rename: true, localAlias: local}
-		return workspaceRenameEdit(w.typeReferences(doc, query), newName), nil
-	}
-	target := w.referenceTarget(doc, binding, position)
-	if _, specifier := namedImport(binding); target.binding == nil && specifier != nil && specifier.Local == nil {
-		return nil, fmt.Errorf("Cannot rename %q without its source declaration", specifier.Imported.Name)
-	}
-	references := w.referencesTo(doc, binding, target, true, true)
-	if target.binding != nil && !slices.Contains(references, Location{target.doc.URI, LSPRange(target.binding.Name)}) {
-		return nil, nil
-	}
-	return workspaceRenameEdit(references, newName), nil
+	return workspaceRenameEdit(locations, newName), nil
 }
 
 func workspaceRenameEdit(references []Location, newName string) *WorkspaceEdit {

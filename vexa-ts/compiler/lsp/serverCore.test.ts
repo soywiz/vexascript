@@ -11,7 +11,7 @@ import {
   writeFile
 } from "../test/expect";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import type { Connection, TextDocuments } from "vscode-languageserver/node.js";
+import type { Connection, Range, TextDocuments } from "vscode-languageserver/node.js";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
 import { AnalysisSessionCache, createAnalysisSession } from "../editor/analysisSession";
 import { sourceWithCursor } from "compiler/test/sourceWithCursor";
@@ -1146,6 +1146,25 @@ describe("LSP server core", () => {
     assert.equal(report.resultId, "2");
     assert.equal(waiters.length, 0);
     assert.equal(server.analysisSessions.getMetrics().asynchronousRequests, 1);
+  });
+
+  it("shares local ranges for linked editing and highlights before and after a change", async () => {
+    for (const withWorkspace of [true, false]) {
+      const server = startServer(withWorkspace);
+      const { source, line, character } = sourceWithCursor("let value = 1\n^^^value + value");
+      const { uri } = openedDocument(server, source);
+      const params = { textDocument: { uri }, position: { line, character } };
+      const linked = () => server.fakeConnection.handlers.get("linkedEditingRange")!(params);
+      const highlights = () => server.fakeConnection.handlers.get("documentHighlight")!(params);
+      server.analysisSessions.resetMetrics();
+      const { ranges } = await linked() as { ranges: Range[] };
+      assert.equal(ranges.length, 3);
+      assert.deepEqual(await highlights(), ranges.map((range) => ({ range, kind: 3 })));
+      server.fakeDocuments.change(TextDocument.create(uri, "vexa", 2, "let value = 1\nconst other = 2"));
+      assert.equal(await linked(), null);
+      assert.deepEqual(await highlights(), []);
+      assert.equal(server.analysisSessions.getMetrics().asynchronousRequests, 0);
+    }
   });
 
   it("serves syntax-only editor refreshes without starting semantic analysis", async () => {

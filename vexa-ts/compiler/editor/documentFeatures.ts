@@ -1,11 +1,11 @@
 import { NodeKind } from "compiler/syntax/ast";
 import type { Program } from "compiler/syntax/ast";
-import { type DocumentHighlight, type FoldingRange, type Position, type Range, type SelectionRange } from "vscode-languageserver/node.js";
+import type { DocumentHighlight, FoldingRange, LinkedEditingRanges, Position, Range, SelectionRange } from "vscode-languageserver/node.js";
 import type { Analysis } from "compiler/analysis/Analysis";
 import { walkAst } from "compiler/syntax/traversal";
 import { containsPosition, nodeRange, rangeSize } from "./ranges";
 import type { TokenComment } from "compiler/lexer/tokenizer";
-import { createReferences } from "./references";
+import { collectReferenceRanges } from "./references";
 
 const DocumentHighlightKind = {
   Text: 1,
@@ -36,10 +36,8 @@ export function createDocumentHighlights(
   character: number,
   program?: Program
 ): DocumentHighlight[] {
-  // Use the same resolution as createReferences so that doc-comment parameter
-  // references and annotation references are highlighted consistently.
-  const references = createReferences(analysis, "", line, character, true, program);
-  return references.map(({ range }) => ({
+  const ranges = collectReferenceRanges(analysis, line, character, true, program);
+  return ranges.map((range) => ({
     range,
     // VS Code briefly paints provisional selection highlights while this
     // request is pending. Its regular Read decoration can then become
@@ -48,6 +46,16 @@ export function createDocumentHighlights(
     // semantic reference set so every resolved occurrence stays visible.
     kind: DocumentHighlightKind.Write
   }));
+}
+
+export function createLinkedEditingRanges(
+  analysis: Analysis,
+  line: number,
+  character: number,
+  program?: Program
+): LinkedEditingRanges | null {
+  const ranges = collectReferenceRanges(analysis, line, character, true, program);
+  return ranges.length > 1 ? { ranges, wordPattern: "[A-Za-z_][A-Za-z0-9_]*" } : null;
 }
 
 function commentFoldingRange(comment: TokenComment): FoldingRange | null {

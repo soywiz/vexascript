@@ -31,7 +31,7 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 		return &RenamePreparation{Range: LSPRange(spec.Imported), Placeholder: spec.Imported.Name}
 	}
 	member := d.memberAt(position)
-	if _, property := d.renameableMember(member); property != nil {
+	if _, property := d.memberReference(member, true); property != nil {
 		if _, extension := d.Analysis.MemberExtension(member); !extension {
 			return &RenamePreparation{Range: property.span, Placeholder: property.name}
 		}
@@ -69,11 +69,26 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 }
 
 func (d *Document) References(p Position, includeDeclaration bool) []Location {
-	if references, found := d.specialReferences(p, includeDeclaration, nil); found {
+	target, _ := d.bindingAt(p)
+	if references, found := d.specialReferences(p, target, includeDeclaration, nil); found {
 		return references
 	}
-	target, _ := d.bindingAt(p)
 	return d.referencesTo(target, includeDeclaration)
+}
+
+// Document highlights and linked edits can only address the current file.
+func (d *Document) collectReferenceRanges(position Position) []Range {
+	if d == nil || d.Analysis == nil {
+		return nil
+	}
+	references := d.References(position, true)
+	ranges := make([]Range, 0, len(references))
+	for _, reference := range references {
+		if reference.URI == d.URI {
+			ranges = append(ranges, reference.Range)
+		}
+	}
+	return ranges
 }
 
 func (d *Document) referencesTo(target *analysis.Binding, includeDeclaration bool) []Location {

@@ -6,3 +6,4 @@ class Box {
 fun sum(a: int, b: int) {
   return a + b
 }
+fun nested<T extends (arg: number) => string>(map: T) { return 1 }

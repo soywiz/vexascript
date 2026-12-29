@@ -313,7 +313,9 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Cross-feature LSP unification tests verifying hover/definition/references agree on the same canonical symbol: `vexa-ts/compiler/editor/lspUnification.test.ts`
   - Signature help: `vexa-ts/compiler/editor/signatureHelp.ts`
   - Document/workspace symbols: `vexa-ts/compiler/editor/symbols.ts`
-  - Document highlights, folding and selection share `vexa-ts/compiler/editor/documentFeatures.ts`. Call hierarchy, reference lenses and typing edits live in `vexa-ts/compiler/editor/callHierarchy.ts`, `vexa-ts/compiler/editor/codeLens.ts` and `vexa-ts/compiler/editor/onTypeFormatting.ts`.
+  - Document highlights, linked editing, folding and selection live in `vexa-ts/compiler/editor/documentFeatures.ts` and `vexa-go/compiler/editor/documentFeatures.go`. Highlights and linked editing share `collectReferenceRanges` in each backend's references module.
+  - Workspace references and rename share `resolveReferencesAcrossFiles` in `vexa-ts/compiler/editor/crossFileReferences.ts` and `vexa-go/compiler/editor/crossFileReferences.go`. Both rename providers group edits by URI after resolving the target.
+  - Call hierarchy, reference lenses and typing edits live in `vexa-ts/compiler/editor/callHierarchy.ts`, `vexa-ts/compiler/editor/codeLens.ts` and `vexa-ts/compiler/editor/onTypeFormatting.ts`.
   - Semantic tokens: `vexa-ts/compiler/editor/semanticTokens.ts`
   - Inlay hints: `vexa-ts/compiler/editor/inlayHints.ts`
   - Await gutter decorations (lines with an explicit `await` in async/sync functions or an implicit auto-`await` inside `sync` functions, served via the custom `vexa/autoAwaitDecorations` request and the Monaco glyph margin): `vexa-ts/compiler/editor/autoAwaitDecorations.ts`

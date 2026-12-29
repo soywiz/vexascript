@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"sort"
-
 	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
@@ -25,16 +23,12 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 			hints = append(hints, InlayHint{point, label, kind})
 		}
 	}
-	var tokens []lexer.Token
-	if showTypes {
-		tokens, _ = lexer.Tokenize(d.Source, d.lexerOptions())
-	}
 	pushType := func(position lexer.Position, valueType string) {
 		if valueType != "" && valueType != "any" && valueType != "unknown" {
 			add(position, ": "+analysis.CompactInlayType(valueType), 1)
 		}
 	}
-	pushSignature := func(name *syntax.Identifier, parameters []*syntax.Parameter, annotation *syntax.Identifier, body *syntax.Block, async bool) {
+	pushSignature := func(name *syntax.Identifier, typeParameters []*syntax.TypeParameter, parameters []*syntax.Parameter, annotation *syntax.Identifier, body *syntax.Block, async bool) {
 		for _, parameter := range parameters {
 			if parameter.TypeAnnotation == nil {
 				pushType(parameter.Name.Location().End, d.Analysis.Types[parameter.DefaultValue])
@@ -46,13 +40,13 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 					returned = "Promise<" + returned + ">"
 				}
 				point := name.Range.End
-				start := body.Range.Start.Offset
-				index := sort.Search(len(tokens), func(i int) bool { return tokens[i].Range.Start.Offset >= start })
-				for i := index - 1; i >= 0 && tokens[i].Range.Start.Offset >= point.Offset; i-- {
-					if token := tokens[i]; token.Kind == lexer.Symbol && token.Value.String() == ")" {
-						point = token.Range.End
-						break
-					}
+				start := point
+				if len(typeParameters) > 0 {
+					// A generic constraint may have its own parameter list.
+					start = typeParameters[len(typeParameters)-1].Range.End
+				}
+				if close, ok := d.Program.ParameterClose(start, body.Range.Start); ok {
+					point = close.Range.End
 				}
 				pushType(point, returned)
 			}
@@ -104,11 +98,11 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 			}
 		case *syntax.Function:
 			if showTypes && !n.Declared && !n.MissingBody {
-				pushSignature(n.Name, n.Parameters, n.ReturnType, n.Body, n.Async)
+				pushSignature(n.Name, n.TypeParameters, n.Parameters, n.ReturnType, n.Body, n.Async)
 			}
 		case *syntax.Method:
 			if showTypes {
-				pushSignature(n.Name, n.Parameters, n.ReturnType, n.Body, n.Async)
+				pushSignature(n.Name, n.TypeParameters, n.Parameters, n.ReturnType, n.Body, n.Async)
 			}
 		}
 		return true

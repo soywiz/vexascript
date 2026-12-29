@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -167,14 +168,15 @@ func staticFieldKey(node syntax.Node, computed bool) (fieldKey, bool) {
 	return fieldKey{}, false
 }
 
-func (d *Document) renameableMember(member *syntax.Member) (*Location, *fieldKey) {
+func (d *Document) memberReference(member *syntax.Member, rename bool) (*Location, *fieldKey) {
 	target := d.sourcedMember(member)
 	if target == nil {
 		return nil, nil
 	}
-	path, ok := FilePath(target.URI)
-	if !ok || filepath.Ext(path) != ".vx" {
-		return nil, nil
+	if rename {
+		if path, ok := FilePath(target.URI); !ok || filepath.Ext(path) != ".vx" {
+			return nil, nil
+		}
 	}
 	property, ok := staticFieldKey(member.Property, member.Computed)
 	if !ok {
@@ -305,7 +307,7 @@ func (d *Document) contextualFieldUses(object *syntax.Object, name string, add f
 			continue
 		}
 		key, ok := staticFieldKey(entry.Key, entry.Computed)
-		if !ok || name != "" && key.name != name {
+		if !ok || key.name != name {
 			continue
 		}
 		d.contextualFieldLookups.Add(1)
@@ -328,13 +330,11 @@ func (d *Document) localFieldAt(position Position) (*localFieldGroup, Range) {
 	if d.Analysis == nil || d.Program == nil {
 		return nil, Range{}
 	}
-	// Member names are already decoded, including quoted bracket accesses.
-	// Only matching keys can refer to this field. Keep resolving their owners.
-	var name string
-	if member := d.memberAt(position); member != nil {
-		key, _ := staticFieldKey(member.Property, member.Computed)
-		name = key.name
+	_, key := d.fieldAt(position)
+	if key == nil {
+		return nil, Range{}
 	}
+	name := key.name
 	groups := make(map[Range]*localFieldGroup)
 	var selected *localFieldGroup
 	var span Range
@@ -369,7 +369,7 @@ func (d *Document) localFieldAt(position Position) (*localFieldGroup, Range) {
 		}
 		if owner, ok := statement.(*syntax.Interface); ok {
 			for _, child := range owner.Members {
-				if field, ok := child.(*syntax.InterfaceProperty); ok {
+				if field, ok := child.(*syntax.InterfaceProperty); ok && field.Name.Name == name {
 					r := LSPRange(field.Name)
 					add(fieldKey{field.Name.Name, r}, r)
 					groups[r].exported = exported || exportedNames[owner.Name.Name]
@@ -382,7 +382,7 @@ func (d *Document) localFieldAt(position Position) (*localFieldGroup, Range) {
 		case *syntax.Member:
 			key, ok := staticFieldKey(n.Property, n.Computed)
 			id, _ := n.Property.(*syntax.Identifier)
-			if !ok || name != "" && key.name != name || id != nil && d.Analysis.Bindings[id] != nil {
+			if !ok || key.name != name || id != nil && d.Analysis.Bindings[id] != nil {
 				return true
 			}
 			if field := d.localInterfaceProperty(n); field != nil {
@@ -460,14 +460,14 @@ func (d *Document) literalFieldUses(object *syntax.Object, annotation *syntax.Id
 	}
 }
 
-func (d *Document) specialReferences(position Position, includeDeclaration bool, workspace *Workspace) ([]Location, bool) {
+func (d *Document) specialReferences(position Position, binding *analysis.Binding, includeDeclaration bool, workspace *Workspace) ([]Location, bool) {
 	if parameter, _ := d.documentationParameterAt(position); parameter != nil {
 		return d.referencesTo(d.Analysis.Bindings[parameter], includeDeclaration), true
 	}
 	if annotation, _ := d.localAnnotationAt(position); annotation != nil {
 		return d.annotationReferences(annotation, includeDeclaration), true
 	}
-	if binding, _ := d.bindingAt(position); binding == nil {
+	if binding == nil {
 		if group, _ := d.localFieldAt(position); group != nil {
 			uri := d.URI
 			if group.source != "" {
@@ -491,22 +491,36 @@ func (d *Document) specialReferences(position Position, includeDeclaration bool,
 }
 
 func (w Workspace) References(doc *Document, position Position, includeDeclaration bool) []Location {
-	if references, found := doc.specialReferences(position, includeDeclaration, &w); found {
-		return references
-	}
+	locations, _ := w.resolveReferencesAcrossFiles(doc, position, includeDeclaration, false)
+	return locations
+}
+
+func (w Workspace) resolveReferencesAcrossFiles(doc *Document, position Position, includeDeclaration, rename bool) ([]Location, error) {
 	binding, identifier := doc.bindingAt(position)
+	if references, found := doc.specialReferences(position, binding, includeDeclaration, &w); found {
+		return references, nil
+	}
 	if target := w.memberSymbolAt(doc, binding); target != nil {
-		return w.memberReferences(doc, *target, identifier.Name, includeDeclaration)
+		return w.memberReferences(doc, *target, identifier.Name, includeDeclaration), nil
 	}
-	member := doc.memberAt(position)
-	if target := doc.sourcedMember(member); target != nil {
-		property, _ := staticFieldKey(member.Property, member.Computed)
-		return w.memberReferences(doc, *target, property.name, includeDeclaration)
+	if target, property := doc.memberReference(doc.memberAt(position), rename); target != nil {
+		return w.memberReferences(doc, *target, property.name, includeDeclaration), nil
 	}
-	if target, local := doc.referenceTypeAt(position, binding); target != nil {
-		return w.typeReferences(doc, typeReferenceQuery{typeNavigation: target, includeDeclaration: includeDeclaration, localAlias: local})
+	if target, local := doc.referenceTypeAt(position, binding); target != nil && (!rename || local || target.renameable()) {
+		query := typeReferenceQuery{typeNavigation: target, includeDeclaration: includeDeclaration, rename: rename, localAlias: local}
+		return w.typeReferences(doc, query), nil
 	}
-	return w.referencesTo(doc, binding, w.referenceTarget(doc, binding, position), includeDeclaration, false)
+	target := w.referenceTarget(doc, binding, position)
+	if rename && target.binding == nil {
+		if _, specifier := namedImport(binding); specifier != nil && specifier.Local == nil {
+			return nil, fmt.Errorf("Cannot rename %q without its source declaration", specifier.Imported.Name)
+		}
+	}
+	locations := w.referencesTo(doc, binding, target, includeDeclaration, rename)
+	if rename && target.binding != nil && !slices.Contains(locations, Location{target.doc.URI, LSPRange(target.binding.Name)}) {
+		return nil, nil
+	}
+	return locations, nil
 }
 
 func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target referenceTarget, includeDeclaration, rename bool) []Location {

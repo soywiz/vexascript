@@ -17,7 +17,7 @@ function parameterIdentifierFromCursor(analysis: Analysis, program: Program | un
   return symbol?.kind === "parameter" && symbol.node instanceof Identifier ? symbol.node : undefined;
 }
 
-function collectReferenceRanges(
+export function collectReferenceRanges(
   analysis: Analysis,
   line: number,
   character: number,

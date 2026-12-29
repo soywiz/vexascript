@@ -380,15 +380,15 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "textDocument/diagnostic":
 		return request.Reply(s.documentReport(params.TextDocument.URI, open))
 	case "textDocument/documentHighlight":
-		return request.Reply(documentHighlights(open.Document, params.Position))
+		return request.Reply(open.DocumentHighlights(params.Position))
+	case "textDocument/linkedEditingRange":
+		return request.Reply(open.LinkedEditingRanges(params.Position))
 	case "textDocument/completion":
 		return request.Reply(s.workspace().CompletionsWithSession(open.Document, params.Position, params.Context.TriggerCharacter, s.memberSession))
 	case "textDocument/foldingRange":
 		return request.Reply(open.FoldingRanges())
 	case "textDocument/selectionRange":
 		return request.Reply(open.SelectionRanges(params.Positions))
-	case "textDocument/linkedEditingRange":
-		return request.Reply(linkedEditingRanges(open.Document, params.Position))
 	}
 	doc := open.Document
 	if doc == nil {

@@ -1,5 +1,5 @@
 {"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
-{"id":2,"result":[{"kind":1,"label":": number","position":{"character":18,"line":1}},{"kind":1,"label":": int","position":{"character":23,"line":5}}]}
+{"id":2,"result":[{"kind":1,"label":": number","position":{"character":18,"line":1}},{"kind":1,"label":": int","position":{"character":23,"line":5}},{"kind":1,"label":": number","position":{"character":53,"line":8}}]}
 {"id":3,"result":[{"kind":1,"label":": int | string","position":{"character":23,"line":0}}]}
 {"id":4,"result":[{"kind":1,"label":": Point","position":{"character":13,"line":2}},{"kind":2,"label":"x: ","position":{"character":26,"line":2}},{"kind":2,"label":"y: ","position":{"character":29,"line":2}}]}
 {"id":5,"result":[]}

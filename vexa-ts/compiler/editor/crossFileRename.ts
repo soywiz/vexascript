@@ -2,7 +2,7 @@ import { Identifier, VarStatement } from "compiler/syntax/ast";
 import { parseSource } from "compiler/parse";
 import { isDomRuntimeNode } from "compiler/runtime/domDeclarations";
 import { isEcmaScriptRuntimeNode, isVexaScriptRuntimeNode } from "compiler/runtime/ecmascriptDeclarations";
-import type { PrepareRenameResult, WorkspaceEdit } from "vscode-languageserver/node.js";
+import type { Location, PrepareRenameResult, TextEdit, WorkspaceEdit } from "vscode-languageserver/node.js";
 import {
   aliasAtPosition,
   ambientDeclarationLocationForSymbol,
@@ -115,23 +115,14 @@ export async function resolveRenameAcrossFiles(
   }
 
   const locations = await resolveReferencesAcrossFiles(context, true, true);
-  if (locations.length === 0) {
-    return localRenameWorkspaceEdit(context, newName);
-  }
+  return workspaceRenameEdit(locations, newName) ?? localRenameWorkspaceEdit(context, newName);
+}
 
-  const changes: Record<string, Array<{ range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }>> = {};
-  for (const location of locations) {
-    if (!changes[location.uri]) {
-      changes[location.uri] = [];
-    }
-    changes[location.uri]?.push({
-      range: location.range,
-      newText: newName
-    });
-  }
-
-  if (Object.keys(changes).length === 0) {
-    return localRenameWorkspaceEdit(context, newName);
+function workspaceRenameEdit(locations: Location[], newName: string): WorkspaceEdit | null {
+  if (!locations.length) return null;
+  const changes: Record<string, TextEdit[]> = {};
+  for (const { uri, range } of locations) {
+    (changes[uri] ??= []).push({ range, newText: newName });
   }
   return { changes };
 }

@@ -58,7 +58,6 @@ import {
   resolveRenameAcrossFiles
 } from "../editor/crossFileNavigation";
 import { candidateCharacters } from "../editor/navigation";
-import { createRenameWorkspaceEdit } from "../editor/references";
 import { createSignatureHelp, hasSignatureHelpContext } from "../editor/signatureHelp";
 import { createInlayHints } from "../editor/inlayHints";
 import { clearAmbientTypesCache } from "../editor/ambientTypesLoader";
@@ -76,7 +75,7 @@ import {
 } from "../editor/deprecatedSemanticTokens";
 import { clearNodeModuleTypingsCache } from "../editor/nodeModulesTypings";
 import type { DependencyInstallTarget } from "../editor/installDependencyFixes";
-import { createDocumentHighlights, createFoldingRanges, createSelectionRanges } from "../editor/documentFeatures";
+import { createDocumentHighlights, createFoldingRanges, createLinkedEditingRanges, createSelectionRanges } from "../editor/documentFeatures";
 import { createOnTypeFormattingEdits } from "../editor/onTypeFormatting";
 import { createReferenceCodeLenses } from "../editor/codeLens";
 import { prepareCallHierarchy, createIncomingCalls, createOutgoingCalls } from "../editor/callHierarchy";
@@ -942,27 +941,33 @@ export function startLspServer(options: LspServerOptions): void {
     })
   );
 
+  async function occurrenceSession(uri: string, method: string): Promise<AnalysisSession | undefined> {
+    const doc = documents.get(uri);
+    if (!doc) return undefined;
+    const cached = analysisSessions.peekForDocument(doc);
+    if (cached) return cached;
+    const pending = analysisSessions.peekPendingForDocument(doc);
+    if (pending) {
+      const version = doc.version;
+      const session = await pending;
+      return documents.get(uri) === doc && doc.version === version ? session : undefined;
+    }
+    logTimingMessage(method + " work localAnalysisFastPaths=1 analysisSessionRequests=0");
+    return createAnalysisSession(doc.getText(), { parserOptions: editorParserOptions(uri) });
+  }
+
   connection.onDocumentHighlight((params) => logTimedOperation("textDocument/documentHighlight", async () => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) return [];
-    const cachedSession = analysisSessions.peekForDocument(doc);
-    const pendingSession = cachedSession
-      ? undefined
-      : analysisSessions.peekPendingForDocument(doc);
-    const session = cachedSession ?? await pendingSession ?? createAnalysisSession(doc.getText(), {
-      parserOptions: editorParserOptions(doc.uri)
-    });
-    if (!session) {
-      return [];
-    }
-    if (!cachedSession) {
-      logTimingMessage(
-        "textDocument/documentHighlight work localAnalysisFastPaths=1 analysisSessionRequests=0"
-      );
-    }
-    return session.analysis
+    const session = await occurrenceSession(params.textDocument.uri, "textDocument/documentHighlight");
+    return session?.analysis
       ? createDocumentHighlights(session.analysis, params.position.line, params.position.character, session.ast ?? undefined)
       : [];
+  }));
+
+  connection.languages.onLinkedEditingRange((params) => logTimedOperation("textDocument/linkedEditingRange", async () => {
+    const session = await occurrenceSession(params.textDocument.uri, "textDocument/linkedEditingRange");
+    return session?.analysis
+      ? createLinkedEditingRanges(session.analysis, params.position.line, params.position.character, session.ast ?? undefined)
+      : null;
   }));
 
   connection.onHover((params) => logTimedOperation("textDocument/hover", async () => {
@@ -1220,18 +1225,6 @@ export function startLspServer(options: LspServerOptions): void {
     if (!doc) return [];
     const ast = parseSource(doc.getText()).ast;
     return ast ? createSelectionRanges(ast, params.positions) : [];
-  }));
-
-  connection.languages.onLinkedEditingRange((params) => logTimedOperationSync("textDocument/linkedEditingRange", () => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) return null;
-    const session = analysisSessions.peekForDocument(doc);
-    if (!session?.analysis) return null;
-    const edit = session.analysis && session.ast
-      ? createRenameWorkspaceEdit(session.analysis, doc.uri, params.position.line, params.position.character, "__linked__", session.ast)
-      : null;
-    const ranges = edit?.changes?.[doc.uri]?.map((entry) => entry.range) ?? [];
-    return ranges.length > 1 ? { ranges, wordPattern: "[A-Za-z_][A-Za-z0-9_]*" } : null;
   }));
 
   connection.onDocumentOnTypeFormatting((params) =>

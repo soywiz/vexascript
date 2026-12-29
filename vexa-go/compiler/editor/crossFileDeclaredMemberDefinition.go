@@ -8,20 +8,48 @@ import (
 )
 
 func (doc *Document) memberAt(position Position) *syntax.Member {
+	member, _ := doc.fieldAt(position)
+	return member
+}
+
+// Decode the key on the cursor path before resolving its owner. A position
+// outside a field (including the opening import) needs no property lookups.
+func (doc *Document) fieldAt(position Position) (*syntax.Member, *fieldKey) {
 	var target *syntax.Member
+	var selected *fieldKey
 	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
-		if target != nil || !LSPRange(node).contains(position) {
+		if selected != nil || !LSPRange(node).contains(position) {
 			return false
 		}
-		member, ok := node.(*syntax.Member)
-		if ok {
-			if key, known := staticFieldKey(member.Property, member.Computed); known && key.span.contains(position) {
-				target = member
+		var key fieldKey
+		var known bool
+		switch n := node.(type) {
+		case *syntax.Member:
+			key, known = staticFieldKey(n.Property, n.Computed)
+		case *syntax.ObjectEntry:
+			if !n.Shorthand {
+				key, known = staticFieldKey(n.Key, n.Computed)
+			}
+		case *syntax.InterfaceProperty:
+			key, known = staticFieldKey(n.Name, false)
+		}
+		if known && key.span.contains(position) {
+			target, _ = node.(*syntax.Member)
+			selected = &key
+			return false
+		}
+		// Inline object types store their nested fields in the annotation's tokens.
+		for _, annotation := range typeAnnotations(node) {
+			if annotation != nil && LSPRange(annotation).contains(position) && strings.HasPrefix(annotation.Name, "{") {
+				if token, ok := doc.Program.TypeIdentifierAt(annotation.Range, position.Line, position.Character); ok {
+					selected = &fieldKey{token.Value.String(), FromSourceRange(token.Range)}
+					return false
+				}
 			}
 		}
-		return target == nil
+		return true
 	}, nil)
-	return target
+	return target, selected
 }
 
 func (doc *Document) sourcedMember(member *syntax.Member) *Location {
