@@ -4,3 +4,7 @@ val panel = Panel(). {
     draw(10, 0.5)
 }
 panel.surface.fit(10)
+panel. {
+    reset()
+    fill()
+}

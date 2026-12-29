@@ -18,3 +18,8 @@ export declare class Panel {
     draw(color: number, alpha?: number): this
 }
 type Paint = number | string
+interface Tools {
+    reset(): void
+    fill: () => void
+}
+export interface Panel extends Tools {}

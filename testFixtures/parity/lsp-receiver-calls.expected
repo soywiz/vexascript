@@ -8,4 +8,8 @@
 {"id":8,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":17,"character":4},"end":{"line":17,"character":8}}}}
 {"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod draw: (color: number, alpha?: number) => Panel\n```\n\nDraw with a color and opacity."},"range":{"start":{"line":3,"character":4},"end":{"line":3,"character":8}}}}
 {"id":10,"result":{"activeParameter":0,"activeSignature":1,"signatures":[{"label":"draw(style?: Paint): Panel","parameters":[{"label":"style?: Paint"}],"documentation":"Draw with the current brush."},{"label":"draw(color: number, alpha?: number): Panel","parameters":[{"label":"color: number"},{"label":"alpha?: number"}],"documentation":"Draw with a color and opacity."}]}}
-{"id":11,"result":null}
+{"id":11,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod reset: () => void\n```"},"range":{"start":{"line":7,"character":4},"end":{"line":7,"character":9}}}}
+{"id":12,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"reset(): void","parameters":[]}]}}
+{"id":13,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod fill: () => void\n```"},"range":{"start":{"line":8,"character":4},"end":{"line":8,"character":8}}}}
+{"id":14,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"fill(): void","parameters":[]}]}}
+{"id":15,"result":null}

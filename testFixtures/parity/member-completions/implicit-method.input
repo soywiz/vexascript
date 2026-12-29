@@ -1,5 +1,34 @@
 type Paint = number | string
-declare class Brush {
+interface Callbacks {
+    drawCallback?: ((value: number) => void) | null
+}
+interface ShapeMethods extends Required<Callbacks> {
+    drawCircle(size?: number): void
+    drawReset: () => void
+    drawLine(fallback: string): void
+}
+interface BaseBrush extends ShapeMethods {}
+interface PenOptions { width: number }
+interface DrawMethods<C> {
+    drawItem<T extends C>(value: T): T
+    drawAll(): C[]
+    drawKey<K extends keyof PenOptions>(key: K): void
+    drawEvent<K extends keyof PenOptions>(key: K, handler: (e:PenOptions[K]) => void): void
+    drawEvent(key: string): void
+    drawConfig(key: "a|b:c"|number, onDraw: (value:string) => void): void
+    drawWithDefault<T extends number = number>(width: T): T
+}
+interface Palette<C> extends DrawMethods<C> {}
+declare class Palette<C> {
+    drawStack<U extends C[]>(...values: U): U[0]
+    drawWrap<C extends number>(value: C): C
+    drawFirst(values: C[]): C
+    drawOptions(options: Partial<PenOptions>): void
+}
+declare class BaseBrush extends Palette<string> {
+    static drawGlobal(): void
+}
+declare class Brush extends BaseBrush {
     drawLine(x: number, width?: number): this
     drawFill(style?: Paint): this
     drawFill(color: number, alpha?: number): this

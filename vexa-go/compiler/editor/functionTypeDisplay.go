@@ -1,10 +1,26 @@
 package editor
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
+
+// Normalize separators in nested type text without rewriting literal values.
+var typeSeparator = regexp.MustCompile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`|[ \\t]*[|&][ \\t]*|:[ \\t]*")
+
+func formatMethodLabel(label string) string {
+	return typeSeparator.ReplaceAllStringFunc(label, func(token string) string {
+		switch separator := strings.TrimSpace(token); separator {
+		case ":":
+			return ": "
+		case "|", "&":
+			return " " + separator + " "
+		}
+		return token
+	})
+}
 
 func formatFunctionTypeLabel(parameters []string, result string) string {
 	return "(" + strings.Join(parameters, ", ") + ") => " + result

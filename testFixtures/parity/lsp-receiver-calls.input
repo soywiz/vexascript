@@ -10,5 +10,9 @@
 {"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":5}},"id":8}
 {"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":5}},"id":9}
 {"jsonrpc":"2.0","method":"textDocument/signatureHelp","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":9}},"id":10}
-{"jsonrpc":"2.0","method":"shutdown","params":{},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":7,"character":5}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/signatureHelp","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":7,"character":10}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":8,"character":5}},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/signatureHelp","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":8,"character":9}},"id":14}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":15}
 {"jsonrpc":"2.0","method":"exit","params":{}}

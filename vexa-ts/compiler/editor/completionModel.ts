@@ -12,6 +12,7 @@ import type { Program, Statement } from "compiler/syntax/ast";
 import type { Vfs } from "compiler/vfs";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 import type { DeclarationLocation } from "./analysisSession";
+import { formatMethodLabel } from "./functionTypeDisplay";
 import keywordCompletions from "./keyword-completions.json";
 
 export const CompletionItemKind = {
@@ -69,8 +70,16 @@ export const KEYWORD_COMPLETIONS: CompletionItem[] = keywordCompletions.map(({ l
   detail
 }));
 
+function implicitReceiverMethod(symbol: AnalysisSymbol): FunctionType | undefined {
+  if (!symbol.implicitReceiver) return undefined;
+  const type = symbol.type;
+  const method = type instanceof UnionType && type.types.every(item => item instanceof FunctionType && item.methodOrigin)
+    ? type.types[0] : type;
+  return method instanceof FunctionType ? method : undefined;
+}
+
 export function symbolKindToCompletionKind(symbol: AnalysisSymbol): CompletionItemKind {
-  if (symbol.kind === "function" || symbol.kind === "method" || isCallableValueType(symbol.valueType)) {
+  if (symbol.kind === "function" || symbol.kind === "method" || implicitReceiverMethod(symbol) || isCallableValueType(symbol.valueType)) {
     return CompletionItemKind.Function;
   }
   if (symbol.kind === "class") {
@@ -80,12 +89,8 @@ export function symbolKindToCompletionKind(symbol: AnalysisSymbol): CompletionIt
 }
 
 export function symbolDetail(symbol: AnalysisSymbol): string {
-  if (symbol.implicitReceiver) {
-    const type = symbol.type;
-    const method = type instanceof UnionType && type.types.every(item => item instanceof FunctionType && item.methodOrigin)
-      ? type.types[0] : type;
-    if (method instanceof FunctionType) return `In-scope method: ${formatCallType(method)}`;
-  }
+  const method = implicitReceiverMethod(symbol);
+  if (method) return `In-scope method: ${formatMethodLabel(formatCallType(method))}`;
   if (symbol.valueType) {
     return `In-scope ${symbol.kind}: ${symbol.valueType}`;
   }

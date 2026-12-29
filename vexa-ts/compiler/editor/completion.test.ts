@@ -52,6 +52,18 @@ describe("createCompletionItemsForPosition", () => {
       session.ast, line, character, session.analysis, [], { text: source }
     );
     for (const [label, signature] of [
+      ["drawCircle", "(size?: number) => void"],
+      ["drawReset", "() => void"],
+      ["drawItem", "<T extends string>(value: T) => T"],
+      ["drawAll", "() => string[]"],
+      ["drawKey", "<K extends keyof PenOptions>(key: K) => void"],
+      ["drawEvent", "<K extends keyof PenOptions>(key: K, handler: (e: PenOptions[K]) => void) => void"],
+      ["drawConfig", '(key: "a|b:c" | number, onDraw: (value: string) => void) => void'],
+      ["drawWithDefault", "<T extends number = number>(width: T) => T"],
+      ["drawStack", "<U extends string[]>(...values: U) => U[0]"],
+      ["drawWrap", "<C extends number>(value: C) => C"],
+      ["drawFirst", "(values: string[]) => string"],
+      ["drawOptions", "(options: Partial<PenOptions>) => void"],
       ["drawLine", "(x: number, width?: number) => Brush"],
       ["drawFill", "(style?: Paint) => Brush"],
       ["drawArc", "(width?: number) => void"]
@@ -60,8 +72,10 @@ describe("createCompletionItemsForPosition", () => {
       expect(matches.length).toBe(1);
       expect(matches[0]?.detail).toBe(`In-scope method: ${signature}`);
       expect(matches[0]?.insertText).toBe(label + "($1)");
+      expect(matches[0]?.sortText).toBe("1-0-0-0-" + label);
     }
-    expect(items.some(item => item.label === "drawSecret")).toBe(false);
+    expect(items.find(item => item.label === "drawCallback")?.detail).toContain(" | null");
+    expect(items.some(item => item.label === "drawSecret" || item.label === "drawGlobal")).toBe(false);
   });
 
   it("offers external schema methods through a factory result", async () => {

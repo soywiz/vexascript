@@ -78,11 +78,19 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 			if order := cmp.Compare(a.receiverPriority(), b.receiverPriority()); order != 0 {
 				return order
 			}
+			// Members of one receiver have the same lexical distance.
+			if a.receiverPriority() == 0 {
+				return cmp.Compare(a.Label, b.Label)
+			}
 			return cmp.Compare(a.distance, b.distance)
 		})
 		for i, symbol := range ranked {
 			item := symbol.CompletionItem
-			item.SortText = fmt.Sprintf("1-%d-%d-%04d-%04d-%s", symbol.prefix, symbol.relevance, symbol.distance, i, item.Label)
+			if symbol.receiverPriority() == 0 {
+				item.SortText = fmt.Sprintf("1-%d-%d-0-%s", symbol.prefix, symbol.relevance, item.Label)
+			} else {
+				item.SortText = fmt.Sprintf("1-%d-%d-%04d-%04d-%s", symbol.prefix, symbol.relevance, symbol.distance, i, item.Label)
+			}
 			if item.Kind == 3 && item.Label != "" && symbolPrefix.FindString(item.Label) == item.Label {
 				addCompletionCall(&item)
 			}
@@ -167,15 +175,15 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 	implicitReceiver := binding.ImplicitReceiver()
 	itemKind := 6
 	var documentation string
-	method := func(parameters []*syntax.Parameter) {
+	method := func() {
 		kind, itemKind = "method", 3
-		valueType = formatFunctionTypeLabel(d.parameterLabels(parameters, signatureParameters), completionType(valueType))
+		valueType = binding.MethodCompletionType(completionType(valueType))
 	}
 	switch declaration := binding.Declaration.(type) {
 	case *syntax.Function:
 		documentation = readDocumentation(declaration.Comments)
 		if implicitReceiver {
-			method(declaration.Parameters)
+			method()
 			break
 		}
 		if declaration.ReturnType == nil && valueType == "any" {
@@ -185,12 +193,12 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 		itemKind = 3
 	case *syntax.Method:
 		if declaration.Accessor == "" {
-			method(declaration.Parameters)
+			method()
 		} else {
 			kind = "variable"
 		}
 	case *syntax.InterfaceMethod:
-		method(declaration.Parameters)
+		method()
 	case *syntax.Parameter:
 		if declaration.TypeAnnotation != nil {
 			valueType = binding.CompletionParameterType()
@@ -228,9 +236,15 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 			}
 		}
 	default:
-		if kind != "parameter" && kind != "method" {
+		if signature := binding.ImplicitCallableSignature(); signature != nil {
+			kind, itemKind = "method", 3
+			valueType = formatFunctionTypeLabel(signature.Parameters, signature.ReturnType)
+		} else if kind != "parameter" && kind != "method" {
 			kind = "variable"
 		}
+	}
+	if implicitReceiver && kind == "method" {
+		valueType = formatMethodLabel(valueType)
 	}
 	return symbolCompletion{
 		implicitReceiver: implicitReceiver,

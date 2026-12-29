@@ -211,6 +211,23 @@ func runtimeInvocationSignatures(receiver, method string) []InvocationSignature 
 	return signatures
 }
 
+// ImplicitCallableSignature uses the projected type of a function-valued
+// receiver property. A nullable union must keep its non-callable branches.
+func (b Binding) ImplicitCallableSignature() *InvocationSignature {
+	if !b.ImplicitReceiver() || b.Name == nil || b.member.scope == nil {
+		return nil
+	}
+	if _, _, callable := functionTypeParts(b.member.name); !callable {
+		return nil
+	}
+	callable, ok := callableValueSignature(b.member)
+	if !ok {
+		return nil
+	}
+	signature := invocationSignature(b.Name.Name, callable, b.member.scope, nil)
+	return &signature
+}
+
 // ReceiverInvocation uses the bound declaration and its specialized return
 // type for bare receiver methods and explicit extension calls.
 func (r *Result) ReceiverInvocation(callee syntax.Node) *InvocationSignature {
@@ -222,6 +239,9 @@ func (r *Result) ReceiverInvocation(callee syntax.Node) *InvocationSignature {
 		binding := r.Bindings[node]
 		if binding == nil || !binding.ImplicitReceiver() {
 			return nil
+		}
+		if signature := binding.ImplicitCallableSignature(); signature != nil {
+			return signature
 		}
 		declaration, origin, name, result = binding.Declaration, binding.declaredIn, node.Name, binding.Type
 	case *syntax.Member:
@@ -238,8 +258,14 @@ func (r *Result) ReceiverInvocation(callee syntax.Node) *InvocationSignature {
 	case *syntax.Function:
 		comments = method.Comments
 	case *syntax.Method:
+		if method.Accessor != "" {
+			return nil
+		}
 		comments = method.Comments
 	case *syntax.InterfaceMethod:
+		if method.Accessor != "" {
+			return nil
+		}
 		comments = method.Comments
 	default:
 		return nil

@@ -376,7 +376,8 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 		if sourceShape != nil {
 			field, found = sourceShape.field(key)
 		}
-		if directIndex && found && indexedSource == source {
+		identity := directIndex && found && indexedSource == source
+		if identity {
 			// Identity mappings already have the source member in its
 			// declaration scope. Re-indexing would rebuild the source for
 			// every property, including all remapped keys.
@@ -392,10 +393,17 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 		optional := modifier == "?" || modifier == "+?" || modifier == "" && field.optional
 		readOnlyMember := readonly || !removeReadonly && field.readonly
 		if modifier == "-?" {
-			resolved := strings.TrimSuffix(member.resolvedName(seen), "?")
+			// A direct projection already carries its declaration scope.
+			// Rendering first erases the parentheses of nullable callbacks.
+			resolved := member.name
+			if !identity {
+				resolved = member.resolvedName(seen)
+			}
+			resolved = strings.TrimSuffix(resolved, "?")
 			var present []string
 			for _, alternative := range splitTypeList(unparenthesizedType(resolved), '|') {
-				if keepsNonNullish(alternative) {
+				// Removing optionality still permits an explicitly declared null.
+				if unparenthesizedType(alternative) != "undefined" {
 					present = append(present, alternative)
 				}
 			}

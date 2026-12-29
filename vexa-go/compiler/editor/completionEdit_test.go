@@ -17,21 +17,41 @@ func TestImplicitReceiverCompletions(t *testing.T) {
 	position := Position{Line: strings.Count(before, "\n"), Character: len(before) - strings.LastIndex(before, "\n") - 1}
 	items := (Workspace{}).Completions(doc, position, "")
 	expected := map[string]string{
-		"drawLine": "(x: number, width?: number) => Brush",
-		"drawFill": "(style?: Paint) => Brush",
-		"drawArc":  "(width?: number) => void",
+		"drawEvent":       "<K extends keyof PenOptions>(key: K, handler: (e: PenOptions[K]) => void) => void",
+		"drawConfig":      "(key: \"a|b:c\" | number, onDraw: (value: string) => void) => void",
+		"drawItem":        "<T extends string>(value: T) => T",
+		"drawAll":         "() => string[]",
+		"drawKey":         "<K extends keyof PenOptions>(key: K) => void",
+		"drawWithDefault": "<T extends number = number>(width: T) => T",
+		"drawCircle":      "(size?: number) => void",
+		"drawReset":       "() => void",
+		"drawStack":       "<U extends string[]>(...values: U) => U[0]",
+		"drawWrap":        "<C extends number>(value: C) => C",
+		"drawFirst":       "(values: string[]) => string",
+		"drawOptions":     "(options: Partial<PenOptions>) => void",
+		"drawLine":        "(x: number, width?: number) => Brush",
+		"drawFill":        "(style?: Paint) => Brush",
+		"drawArc":         "(width?: number) => void",
 	}
 	seen := map[string]int{}
 	for _, item := range items {
 		if signature, ok := expected[item.Label]; ok {
 			seen[item.Label]++
 			if item.Kind != 3 || item.InsertText != item.Label+"($1)" || len(item.AdditionalTextEdits) != 0 ||
-				item.Detail != "In-scope method: "+signature {
+				item.Detail != "In-scope method: "+signature || item.SortText != "1-0-0-0-"+item.Label {
 				t.Errorf("expected a callable in-scope method, got %+v", item)
 			}
-		} else if item.Label == "drawSecret" {
+		} else if item.Label == "drawCallback" {
+			seen[item.Label]++
+			if !strings.Contains(item.Detail, " | null") || strings.Contains(item.Detail, "undefined") {
+				t.Errorf("lost nullable callback type: %+v", item)
+			}
+		} else if item.Label == "drawSecret" || item.Label == "drawGlobal" {
 			t.Errorf("inaccessible method offered: %+v", item)
 		}
+	}
+	if seen["drawCallback"] != 1 {
+		t.Errorf("expected one nullable callback, got %d", seen["drawCallback"])
 	}
 	for name := range expected {
 		if seen[name] != 1 {

@@ -386,8 +386,17 @@ export function declaredParameterType(call: FunctionType, index: number): string
   if (!origin) return undefined;
   const parameters = origin.declaration.parameters;
   const annotation = parameters[parameters[0]?.thisParameter ? index + 1 : index]?.typeAnnotation?.name;
-  if (!annotation || annotation === "this" || origin.typeParameters.includes(annotation)) return undefined;
-  return /^[A-Za-z_$][\w$]*$/.test(annotation) ? annotation : undefined;
+  return declaredCallAnnotation(call, annotation);
+}
+
+// Keep the declaration unless its type depends on a specialization.
+function declaredCallAnnotation(call: FunctionType, annotation?: string): string | undefined {
+  const origin = call.methodOrigin;
+  if (!origin || !annotation) return undefined;
+  for (const name of annotation.match(/[A-Za-z_$][\w$]*/g) ?? []) {
+    if (name === "this" || origin.typeParameters.includes(name)) return undefined;
+  }
+  return annotation;
 }
 
 // Show optional parameters on the selected call without changing the
@@ -433,9 +442,15 @@ function typeToStringInternal(type: AnalysisType, state: TypeRenderState, asType
     const renderedTypeParameters: string[] = [];
     for (const parameter of type.typeParameters ?? []) {
       const constraint = type.typeParameterConstraints?.get(parameter);
-      renderedTypeParameters.push(
-        constraint ? `${parameter} extends ${typeToStringInternal(constraint, state)}` : parameter
-      );
+      const declaration = state.call === type
+        ? type.methodOrigin?.declaration.typeParameters?.[renderedTypeParameters.length] : undefined;
+      const fallback = declaration && type.typeParameterDefaults?.get(parameter);
+      let label = declaration?.isConst ? `const ${parameter}` : parameter;
+      if (constraint) label += " extends " + (declaredCallAnnotation(type, declaration?.constraint?.name)
+        ?? typeToStringInternal(constraint, state));
+      if (fallback) label += " = " + (declaredCallAnnotation(type, declaration?.defaultType?.name)
+        ?? typeToStringInternal(fallback, state));
+      renderedTypeParameters.push(label);
     }
     const typeParameterPrefix = renderedTypeParameters.length > 0
       ? `<${renderedTypeParameters.join(", ")}>`

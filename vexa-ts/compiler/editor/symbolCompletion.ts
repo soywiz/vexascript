@@ -1,4 +1,4 @@
-import { Identifier } from "compiler/syntax/ast";
+import { CallableExpression, Identifier } from "compiler/syntax/ast";
 import type { Program } from "compiler/syntax/ast";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 
@@ -71,7 +71,8 @@ function symbolKindPriority(symbol: AnalysisSymbol): number {
 }
 
 function symbolReceiverPriority(symbol: AnalysisSymbol): number {
-  if (symbol.implicitReceiver === true && symbol.name !== "this") {
+  if (symbol.implicitReceiver && symbol.name !== "this" &&
+      (symbol.node instanceof CallableExpression || symbol.implicitReceiverExtensionReceiver)) {
     return 0;
   }
   if (symbol.name === "this") {
@@ -122,6 +123,10 @@ function rankVisibleSymbols(
       }
       if (left.receiverPriority !== right.receiverPriority) {
         return left.receiverPriority - right.receiverPriority;
+      }
+      // Members of one receiver have the same lexical distance.
+      if (left.receiverPriority === 0 && left.symbol.name !== right.symbol.name) {
+        return left.symbol.name < right.symbol.name ? -1 : 1;
       }
       if (left.scopeDistance !== right.scopeDistance) {
         return left.scopeDistance - right.scopeDistance;
@@ -180,7 +185,9 @@ export function buildVisibleSymbolCompletionItems({
       kind: symbolKindToCompletionKind(symbol),
       detail: symbolDetail(symbol),
       ...(documentation ? { documentation } : {}),
-      sortText: `1-${entry.prefixPriority}-${entry.typeRelevance}-${String(entry.scopeDistance).padStart(4, "0")}-${String(index).padStart(4, "0")}-${symbol.name}`
+      sortText: entry.receiverPriority === 0
+        ? `1-${entry.prefixPriority}-${entry.typeRelevance}-0-${symbol.name}`
+        : `1-${entry.prefixPriority}-${entry.typeRelevance}-${String(entry.scopeDistance).padStart(4, "0")}-${String(index).padStart(4, "0")}-${symbol.name}`
     });
   }
 

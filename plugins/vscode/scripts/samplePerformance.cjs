@@ -124,13 +124,16 @@ async function measure(root, [sample, text, member]) {
     try {
       return await run(changed);
     } finally {
-      // On macOS the command can finish before the extension host sees the undo.
-      await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
-      assert.equal(vscode.window.activeTextEditor?.document, document);
-      assert.equal(document.version, editedVersion, `Unexpected changes while editing ${sample}`);
-      await vscode.commands.executeCommand("undo");
-      const undo = now();
-      while ((document.isDirty || document.getText() !== source) && elapsed(undo) < 2000) await delay(15);
+      // Undo targets the focused control, which can change during startup.
+      // Only revert the initially clean document if our edit is still current.
+      const restoring = now();
+      while (document.isDirty && elapsed(restoring) < 3000) {
+        assert.equal(document.version, editedVersion, `Unexpected changes while editing ${sample}`);
+        await vscode.commands.executeCommand("workbench.action.files.revert", document.uri);
+        // A busy workbench can ignore a command or deliver its change later.
+        const request = now();
+        while (document.isDirty && elapsed(request) < 250) await delay(15);
+      }
       assert.equal(document.getText(), source);
       assert.equal(document.isDirty, false);
     }
@@ -166,7 +169,7 @@ async function measure(root, [sample, text, member]) {
     assert.ok(await complete(cursor), `Missing ${member} after a separate edit in ${sample}`);
     return elapsed(changed);
   });
-  // Let diagnostics for the previous undo settle before timing the next edit.
+  // Let diagnostics for the restored document settle before timing the next edit.
   await delay(900);
   assert.deepEqual(errors(document).map((d) => d.message), []);
   const local = await diagnostic(new vscode.Range(eof, eof), '\nconst __vexaCheck: number = "wrong"\n', eof.line + 1, /number/);
@@ -219,6 +222,20 @@ async function measure(root, [sample, text, member]) {
       receiver[name] = await withEdit(range, text, async () => {
         const at = document.positionAt(document.offsetAt(range.start) + text.length);
         const result = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", document.uri, at);
+        if (name === "roundRect") {
+          const methods = result.items.filter(item => item.detail?.startsWith("In-scope method: "));
+          receiver.methods = methods.map(item => {
+            const label = item.label.label ?? item.label;
+            assert.equal(item.insertText?.value, label + "($1)", label);
+            return { label, detail: item.detail, sortText: item.sortText };
+          });
+          const byName = new Map(receiver.methods.map(item => [item.label, item]));
+          assert.equal(byName.size, receiver.methods.length);
+          assert.equal(byName.get("addChildAt")?.detail, "In-scope method: <U extends Container>(child: U, index: number) => U");
+          assert.ok(byName.has("isInteractive"));
+          assert.ok(byName.has("addEventListener"));
+          assert.ok(!byName.has("mixin"));
+        }
         const matches = result.items.filter(item => (item.label.label ?? item.label) === name);
         assert.equal(matches.length, 1, `Expected one ${name} completion`);
         const [item] = matches;

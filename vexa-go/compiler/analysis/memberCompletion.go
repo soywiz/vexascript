@@ -108,7 +108,7 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 		}
 	}
 	names := make(map[typeMember]string)
-	var mergedInterfaces []typeAlias
+	var interfaces mergedInterfaces
 	current := value.scope
 	for name := receiverClass; name != ""; {
 		info := r.classes[name]
@@ -196,27 +196,57 @@ func (r *Result) classMembersForType(value typeMember, static bool, caller *scop
 				}
 			}
 		}
-		if !static && origin != nil {
-			if alias, ok := origin.aliasAt(name); ok && alias.object != nil {
-				mergedInterfaces = append(mergedInterfaces, alias)
-			}
+		if !static {
+			interfaces.include(class, origin, instance)
 		}
 		name, current = origin.parentName(class), origin
 		_, arguments = typeReference(typeName(class.ExtendsType, ""))
 		callerScope, instance = instance, nil
 	}
-	// A merged interface supplements the class hierarchy. A base class
-	// method takes precedence over an interface with the same property.
-	for _, alias := range mergedInterfaces {
+	for field := range interfaces.fields {
+		add(recordClassMember(field))
+	}
+	return members
+}
+
+// A merged interface supplements the whole class hierarchy. Real members
+// of a base class must win even when the derived class has a merged interface.
+type mergedInterfaces []typeAlias
+
+func (interfaces *mergedInterfaces) include(class *syntax.Class, origin, instance *scope) {
+	if origin == nil {
+		return
+	}
+	alias, ok := origin.aliasAt(class.Name.Name)
+	if !ok || alias.object == nil {
+		return
+	}
+	// A merged interface shares the class's arguments, including its
+	// defaults, but resolves its own members in its declaring module.
+	if len(alias.parameters) != 0 && len(alias.parameters) == len(class.TypeParameters) {
+		args := make([]string, len(class.TypeParameters))
+		for i, parameter := range class.TypeParameters {
+			args[i] = parameter.Name.Name
+		}
+		if specialized, ok := alias.specialize(instance, args, make(map[aliasReference]bool)); ok {
+			alias.scope = specialized
+		}
+	}
+	*interfaces = append(*interfaces, alias)
+}
+
+func (interfaces mergedInterfaces) fields(yield func(typeField) bool) {
+	for _, alias := range interfaces {
 		shape, known := interfaceShape(alias.object, alias.scope, make(map[aliasReference]bool), recordForCompletion)
 		if !known {
 			continue
 		}
 		for _, field := range shape.fields {
-			add(recordClassMember(field))
+			if !yield(field) {
+				return
+			}
 		}
 	}
-	return members
 }
 
 func recordClassMember(field typeField) ClassMember {
@@ -344,24 +374,32 @@ func completionSignature(signature genericSignature, result string, specialize f
 	return prefix + "(" + strings.Join(labels, ", ") + ") => " + specialize(result)
 }
 
+func (signature genericSignature) completionSpecializer(origin *scope, names map[typeMember]string) func(string) string {
+	return func(value string) string {
+		if origin == nil {
+			return value
+		}
+		return methodCompletionType(origin, signature.typeParameters, value, func(argument typeMember) string {
+			return argument.classArgumentLabel(names, 0)
+		})
+	}
+}
+
+// In a receiver block the binding already points to the chosen overload.
+// Render the same generic signature as an explicit member access.
+func (b Binding) MethodCompletionType(result string) string {
+	signature := genericSignatureOf(b.Declaration)
+	return completionSignature(signature, result, signature.completionSpecializer(b.declaredIn, make(map[typeMember]string)))
+}
+
 func (r *Result) classCompletionMember(name string, binding *Binding, group string, origin *scope, names map[typeMember]string) ClassMember {
 	member := ClassMember{Name: name, Group: group, Type: "Function"}
 	if binding == nil {
 		return member
 	}
 	method, _ := binding.Declaration.(*syntax.Method)
-	specialize := func(value string) string {
-		if origin == nil {
-			return value
-		}
-		var parameters []*syntax.TypeParameter
-		if method != nil {
-			parameters = method.TypeParameters
-		}
-		return methodCompletionType(origin, parameters, value, func(argument typeMember) string {
-			return argument.classArgumentLabel(names, 0)
-		})
-	}
+	signature := declaredSignatureOf(binding.Declaration)
+	specialize := signature.completionSpecializer(origin, names)
 	value := binding.Type
 	if method != nil {
 		if inferred := r.methodResults[method]; inferred != "" {
@@ -372,7 +410,7 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 				value = callableResult("void", method.Async || method.Sync, false)
 			}
 			member.Method, member.Operator = true, method.Operator
-			member.Type = completionSignature(declaredSignatureOf(method), value, specialize)
+			member.Type = completionSignature(signature, value, specialize)
 			return member
 		}
 	}

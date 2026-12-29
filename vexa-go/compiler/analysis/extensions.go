@@ -381,7 +381,7 @@ func (r *Result) extensionScope(receiver string, parent *scope) *scope {
 		}
 	}
 	base, arguments := typeReference(receiver)
-	r.bindExtensionClassMembers(local, base)
+	r.bindExtensionClassMembers(local, receiver)
 	if r.domLibrary && domTypeNames()[base] {
 		walkRuntimeMembers(base, arguments, func(node syntax.Node, replacements map[string]string) bool {
 			var name, annotation *syntax.Identifier
@@ -402,11 +402,17 @@ func (r *Result) extensionScope(receiver string, parent *scope) *scope {
 }
 
 func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
-	for info := range r.classHierarchy(receiver, local) {
+	var interfaces mergedInterfaces
+	base, arguments := typeReference(receiver)
+	caller := local
+	for info, origin := range r.classHierarchy(base, local) {
+		instance := specializeClass(info.Declaration, origin, arguments, caller)
+		interfaces.include(info.Declaration, origin, instance)
 		for key, binding := range info.Members {
 			if _, static := classMemberAccess(binding.Declaration); !static && local.names[key] == nil {
 				copy := *binding
 				copy.Kind = "extensionMember"
+				copy.declaredIn = instance
 				// Until a call supplies arguments, present the first overload.
 				if method, ok := copy.Declaration.(*syntax.Method); ok && copy.overloaded {
 					for first := range classOverloads(copy.methodOwner, method) {
@@ -420,6 +426,25 @@ func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 				local.names[key] = &copy
 			}
 		}
+		_, arguments = typeReference(typeName(info.Declaration.ExtendsType, ""))
+		caller = instance
+	}
+	for field := range interfaces.fields {
+		name := propertyKey(field.name)
+		if local.names[name] != nil {
+			continue
+		}
+		member := field.readType()
+		id, _ := member.declaration.(*syntax.Identifier)
+		binding := &Binding{Name: id, Type: member.name, Kind: "extensionMember", Declaration: member.declaration, declaredIn: member.scope, member: member}
+		if method, ok := member.method.(*syntax.InterfaceMethod); ok {
+			binding.Declaration = method
+			binding.Type = typeName(method.ReturnType, "void")
+			if binding.Type == "this" {
+				binding.Type = local.names["this"].Type
+			}
+		}
+		local.names[name] = binding
 	}
 }
 
