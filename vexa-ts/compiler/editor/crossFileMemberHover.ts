@@ -1,7 +1,7 @@
 import { ArrayType, NamedType, BuiltinType, FunctionType, isUnknownType } from "../analysis/types";
 import { ClassStatement, Identifier, InterfaceStatement, isOptionalChain, NodeKind, VarStatement } from "compiler/syntax/ast";
 import { boxedPrimitiveTypeName } from "compiler/analysis/typeNames";
-import { typeToString } from "compiler/analysis/types";
+import { formatCallType, typeToString } from "compiler/analysis/types";
 
 import type { Hover } from "vscode-languageserver/node.js";
 import { readDocumentationFromNamedNode } from "./documentation";
@@ -143,7 +143,7 @@ export async function resolveMemberHoverAcrossFiles(
   }
   const selectedCall = context.session.analysis.getSelectedCallResolutionAt(context.line, context.character);
   if (selectedCall) {
-    inferredMemberTypeLabel = instantiatedCallTypeLabel(typeToString(selectedCall.resolvedOverload));
+    inferredMemberTypeLabel = instantiatedCallTypeLabel(formatCallType(selectedCall.resolvedOverload));
   }
   const selectedCallReturnType = selectedCall
     ? context.session.analysis.getExpressionType(selectedCall.call)

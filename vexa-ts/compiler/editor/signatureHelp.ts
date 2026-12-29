@@ -694,12 +694,27 @@ export async function createSignatureHelp(
     return null;
   }
 
-  const signatures = await buildSignaturesFromSymbol(context, analysis, program, options);
+  const candidates = await buildSignaturesFromSymbol(context, analysis, program, options);
+  // Several union alternatives can inherit the same method.
+  const labels = new Set<string>();
+  const signatures = candidates.filter(({ label }) => {
+    if (labels.has(label)) return false;
+    labels.add(label);
+    return true;
+  });
   if (signatures.length === 0) {
     return null;
   }
 
-  const activeSignature = bestActiveSignature(signatures, context.activeParameter, context.arguments.length);
+  const start = context.callee.firstToken?.range.start;
+  const selected = signatures.length > 1 && start && context.callee instanceof Identifier
+    && analysis.getSymbolAt(start.line, start.column)?.symbol.implicitReceiver
+    ? analysis.getSelectedCallResolutionAt(start.line, start.column)
+    : null;
+  const selectedLabel = selected && candidates[selected.overloadIndex]?.label;
+  const activeSignature = selectedLabel
+    ? signatures.findIndex(({ label }) => label === selectedLabel)
+    : bestActiveSignature(signatures, context.activeParameter, context.arguments.length);
 
   return {
     signatures,

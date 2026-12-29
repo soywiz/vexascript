@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"iter"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
@@ -184,23 +185,69 @@ func matchesCallableArity(parameters []*syntax.Parameter, count int) bool {
 	return true
 }
 
-// The receiver can be an intersection or a type query. Use the class that
-// supplied this method when looking up the remaining overloads.
-func (r *Result) projectedOverload(call *syntax.Call, first *syntax.Method, member typeMember, caller *scope) *syntax.Method {
-	owner := member.methodOwner
-	if owner == nil || !owner.Declared {
-		return first
-	}
-	for _, sibling := range owner.Members {
-		method, ok := sibling.(*syntax.Method)
-		if !ok || method.Name.Name != first.Name.Name || method.Static != first.Static || method.Accessor != "" {
-			continue
+// Use the declaring class for both explicit and implicit receivers.
+func classOverloads(owner *syntax.Class, first *syntax.Method) iter.Seq[*syntax.Method] {
+	return func(yield func(*syntax.Method) bool) {
+		if owner == nil || !owner.Declared {
+			return
 		}
+		for _, sibling := range owner.Members {
+			method, ok := sibling.(*syntax.Method)
+			if ok && method.Name.Name == first.Name.Name && method.Static == first.Static && method.Accessor == "" {
+				if !yield(method) {
+					return
+				}
+			}
+		}
+	}
+}
+
+func (r *Result) projectedOverload(call *syntax.Call, first *syntax.Method, member typeMember, caller *scope) *syntax.Method {
+	for method := range classOverloads(member.methodOwner, first) {
 		if r.matchesAmbientOverload(call, method.TypeParameters, method.Parameters, caller, member.scope) {
 			return method
 		}
 	}
 	return first
+}
+
+func (r *Result) overloadedReceiver(callee syntax.Node) (*Binding, *syntax.Method) {
+	id, ok := callee.(*syntax.Identifier)
+	if !ok {
+		return nil, nil
+	}
+	binding := r.Bindings[id]
+	if binding == nil || !binding.overloaded || !binding.ImplicitReceiver() || binding.methodOwner == nil || !binding.methodOwner.Declared {
+		return nil, nil
+	}
+	method, _ := binding.Declaration.(*syntax.Method)
+	return binding, method
+}
+
+// Keep the block's shared binding intact when adjacent calls select
+// different declarations. Navigation and hover read the use-site binding.
+func (r *Result) selectReceiverOverload(call *syntax.Call, caller *scope) *Binding {
+	binding, method := r.overloadedReceiver(call.Callee)
+	if method == nil {
+		return nil
+	}
+	member := typeMember{methodOwner: binding.methodOwner, scope: binding.declaredIn}
+	selected := r.projectedOverload(call, method, member, caller)
+	if selected == method {
+		return binding
+	}
+	resolved := *binding
+	resolved.Name, resolved.Declaration = selected.Name, selected
+	resolved.Type = typeName(selected.ReturnType, "any")
+	if receiver := caller.lookup("this"); resolved.Type == "this" && receiver != nil {
+		resolved.Type = receiver.Type
+	}
+	if lambda := r.ReceiverBindings[binding]; lambda != nil {
+		r.ReceiverBindings[&resolved] = lambda
+	}
+	r.Bindings[call.Callee.(*syntax.Identifier)] = &resolved
+	r.Types[call.Callee] = resolved.Type
+	return &resolved
 }
 
 func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syntax.Function, *scope) {

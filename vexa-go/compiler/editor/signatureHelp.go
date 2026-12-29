@@ -126,7 +126,7 @@ func (d *Document) callableSignatureHelp(call *syntax.Call, p Position) *Signatu
 		signatures[index] = buildSignatureHelp(candidate.Name, candidate.Parameters, result, readDocumentation(candidate.Comments), active).Signatures[0]
 		count := len(candidate.Parameters)
 		variadic := count > 0 && strings.HasPrefix(candidate.Parameters[count-1], "...")
-		if !found && (variadic || count >= len(call.Args) && (count > active || count == 0 && len(call.Args) == 0)) {
+		if candidate.Selected || !found && (variadic || count >= len(call.Args) && (count > active || count == 0 && len(call.Args) == 0)) {
 			best, found = index, true
 		}
 	}

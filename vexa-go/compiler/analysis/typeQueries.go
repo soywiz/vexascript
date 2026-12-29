@@ -154,6 +154,45 @@ type projectedUnion struct {
 	branches []typeMember
 }
 
+// Keep a shared declaration only when the method uses the same type
+// arguments in every branch. Base<string> and Base<number> can share
+// fit(width: number), but read(): T depends on the selected branch.
+func sharedMethod(branches []typeMember) bool {
+	first := branches[0]
+	method, ok := first.method.(*syntax.Method)
+	if !ok || first.methodOwner == nil {
+		return false
+	}
+	for _, branch := range branches[1:] {
+		if branch.method != method {
+			return false
+		}
+	}
+	if len(first.methodOwner.TypeParameters) == 0 {
+		return true
+	}
+	shared := true
+	check := func(name string) (string, bool) {
+		if argument, found := first.scope.typeParameter(name); found {
+			for _, branch := range branches[1:] {
+				if other, ok := branch.scope.typeParameter(name); !ok || other != argument {
+					shared = false
+				}
+			}
+		}
+		return "", false
+	}
+	for _, parameter := range method.TypeParameters {
+		rewriteTypeNames(typeName(parameter.Constraint, ""), check)
+		rewriteTypeNames(typeName(parameter.DefaultType, ""), check)
+	}
+	for _, parameter := range method.Parameters {
+		rewriteTypeNames(typeName(parameter.TypeAnnotation, ""), check)
+	}
+	rewriteTypeNames(typeName(method.ReturnType, ""), check)
+	return shared
+}
+
 type typeMember struct {
 	declaration     syntax.Node
 	declarationPath string
@@ -416,6 +455,9 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}
+		}
+		if sharedMethod(projected) {
+			return projected[0], true
 		}
 		var projection *projectedUnion
 		name := strings.Join(names, " | ")

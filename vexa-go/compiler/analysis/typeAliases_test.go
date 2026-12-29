@@ -24,6 +24,28 @@ func TestIndexedTypeRequiresAnOuterIndex(t *testing.T) {
 	}
 }
 
+func TestSharedMethodRequiresCompatibleSpecializations(t *testing.T) {
+	owner := &syntax.Class{TypeParameters: []*syntax.TypeParameter{{Name: &syntax.Identifier{Name: "T"}}}}
+	method := &syntax.Method{ReturnType: &syntax.Identifier{Name: "T"}}
+	branch := func(argument string) typeMember {
+		origin := standardGlobals().child()
+		origin.arguments = map[string]typeMember{"T": {name: argument, scope: standardGlobals()}}
+		return typeMember{method: method, methodOwner: owner, scope: origin}
+	}
+	left, right := branch("string"), branch("number")
+	if sharedMethod([]typeMember{left, right}) {
+		t.Fatal("read(): T would expose the first branch's return type")
+	}
+	if !sharedMethod([]typeMember{left, branch("string")}) {
+		t.Fatal("equal arguments should preserve the shared method")
+	}
+	method.ReturnType = &syntax.Identifier{Name: "void"}
+	method.Parameters = []*syntax.Parameter{{TypeAnnotation: &syntax.Identifier{Name: "Array<T>"}}}
+	if sharedMethod([]typeMember{left, right}) {
+		t.Fatal("write(values: Array<T>) accepts different arguments in each branch")
+	}
+}
+
 func TestImportedScopesKeepSeparateLexicalPrograms(t *testing.T) {
 	file := standardGlobals().child().child()
 	fileProgram := &syntax.Program{}

@@ -1,0 +1,6 @@
+import { Panel } from "shapes-pkg"
+val panel = Panel(). {
+    draw(10)
+    draw(10, 0.5)
+}
+panel.surface.fit(10)

@@ -133,42 +133,29 @@ export const TYPE_ANNOTATION_KEYS = new Set([
 
 export function classMemberDeclarationRangeByName(
   classStatement: TypeLikeDeclaration,
-  memberName: string
+  memberName: string,
+  overloadIndex = 0
 ): { start: { line: number; character: number }; end: { line: number; character: number } } | null {
-  if (classStatement instanceof InterfaceStatement) {
-    for (const member of classStatement.members) {
-      if (member.name.name !== memberName) {
+  if (classStatement instanceof ClassStatement) {
+    for (const parameter of classPropertyParameters(classStatement)) {
+      if (bindingNameText(parameter.name) !== memberName) {
         continue;
       }
-      const range = nodeRange(member.name);
+      const range = nodeRange(parameter.name);
       if (range) {
         return range;
       }
     }
-    return null;
   }
 
-  for (const parameter of classPropertyParameters(classStatement)) {
-    if (bindingNameText(parameter.name) !== memberName) {
-      continue;
-    }
-    const range = nodeRange(parameter.name);
-    if (range) {
-      return range;
-    }
-  }
-
+  let first: NodeRange | null = null;
   for (const member of classStatement.members) {
-    if (member.name.name !== memberName) {
-      continue;
-    }
+    if (member.name.name !== memberName) continue;
     const range = nodeRange(member.name);
-    if (range) {
-      return range;
-    }
+    first ??= range;
+    if (overloadIndex-- === 0 && range) return range;
   }
-
-  return null;
+  return first;
 }
 
 export async function fallbackInterfaceMemberRangeInFile(

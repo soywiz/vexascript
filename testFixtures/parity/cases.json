@@ -736,6 +736,10 @@
     {"source": "extension-precedence/inherited/ext.vx", "destination": "ext.vx"},
     {"source": "extension-precedence/inherited/other.vx", "destination": "a.vx"}
   ]},
+  {"name": "lsp-receiver-calls", "args": ["lsp", "--stdio"], "input": "lsp-receiver-calls.input", "protocol": "lsp", "setup": [
+    {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},
+    {"source": "receiver-calls/shapes.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"}
+  ]},
   {"name": "lsp-inherited-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-inherited-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},
     {"source": "extension-precedence/inherited/nested.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"},

@@ -15,9 +15,24 @@ type InvocationSignature struct {
 	Parameters []string
 	ReturnType string
 	Comments   []lexer.Comment
+	Selected   bool
 }
 
 func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
+	if binding, method := r.overloadedReceiver(call.Callee); method != nil {
+		var candidates []InvocationSignature
+		for overload := range classOverloads(binding.methodOwner, method) {
+			signature := invocationSignature(method.Name.Name, genericSignatureOf(overload), binding.declaredIn, overload.Comments)
+			if signature.ReturnType == "this" {
+				if receiver := r.lexicalScope(call.Range.Start.Offset).lookup("this"); receiver != nil {
+					signature.ReturnType = receiver.Type
+				}
+			}
+			signature.Selected = overload == method
+			candidates = append(candidates, signature)
+		}
+		return candidates
+	}
 	if signature := r.ReceiverInvocation(call.Callee); signature != nil {
 		return []InvocationSignature{*signature}
 	}

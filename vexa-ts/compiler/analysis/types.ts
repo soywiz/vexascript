@@ -375,6 +375,14 @@ const MAX_TYPE_RENDER_WORK = 4_096;
 interface TypeRenderState {
   seen: Set<object>;
   work: number;
+  call?: FunctionType;
+}
+
+// Show optional parameters on the selected call without changing the
+// canonical type strings used by the checker or nested function types.
+export function formatCallType(call: FunctionType): string {
+  typeRenderCalls += 1;
+  return typeToStringInternal(call, { seen: new Set<object>(), work: 0, call });
 }
 
 function typeRenderFallback(type: AnalysisType): string {
@@ -426,8 +434,9 @@ function typeToStringInternal(type: AnalysisType, state: TypeRenderState, asType
     const renderedParameters: string[] = [];
     for (const functionParameter of type.parameters) {
       if (functionParameter.receiver) continue;
+      const optional = state.call === type && functionParameter.optional && !functionParameter.rest;
       renderedParameters.push(
-        `${functionParameter.rest ? "..." : ""}${functionParameter.name}: ${typeToStringInternal(functionParameter.type, state)}`
+        `${functionParameter.rest ? "..." : ""}${functionParameter.name}${optional ? "?" : ""}: ${typeToStringInternal(functionParameter.type, state)}`
       );
     }
     const receiver = type.parameters.find((parameter) => parameter.receiver);

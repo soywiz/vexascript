@@ -3,6 +3,7 @@ import type { FunctionParameter, Program, TypeAliasStatement } from "compiler/sy
 import type { Hover, Location, MarkupContent } from "vscode-languageserver/node.js";
 import { fromSourceRange, nodeRange } from "./ranges";
 import type { Analysis } from "compiler/analysis/Analysis";
+import { formatCallType } from "compiler/analysis/types";
 import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { documentationIdentifier, findDocumentationParameterReference } from "./documentationNavigation";
 import { readDocumentationForSymbol } from "./documentation";
@@ -353,6 +354,16 @@ export function createHover(
       contents: typeAliasContents,
       range: target.hover.range
     };
+  }
+  if (target.symbolAt?.symbol.implicitReceiver) {
+    const symbol = target.symbolAt.symbol;
+    const selected = analysis.getSelectedCallResolutionAt(line, character);
+    if (selected && selected.callee instanceof Identifier && selected.callee.name === symbol.name) {
+      return {
+        contents: createTypedHoverContents(`method ${symbol.name}`, formatCallType(selected.resolvedOverload), documentation),
+        range: target.hover.range
+      };
+    }
   }
   if (target.symbolAt?.symbol.kind === "variable") {
     const importedResolution = options.importedSymbols?.get(target.symbolAt.symbol.name);

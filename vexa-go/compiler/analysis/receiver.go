@@ -322,6 +322,9 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	}
 	if selected, owner := r.selectedAmbientOverload(node, s); selected != nil {
 		signature, origin = genericSignatureOf(selected), owner
+	} else if selected := r.selectReceiverOverload(node, s); selected != nil {
+		signature, origin = genericSignatureOf(selected.Declaration), selected.declaredIn
+		valueType = selected.Type
 	}
 	if result := r.domIndexedReturn(node); result != "" {
 		return result

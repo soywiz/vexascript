@@ -138,7 +138,7 @@ func (d *Document) methodHoverLabel(method *syntax.Method, valueType string) str
 	if method.Accessor == "get" {
 		return method.Name.Name + ": " + valueType
 	}
-	return method.Name.Name + ": (" + strings.Join(d.parameterLabels(method.Parameters), ", ") + ") => " + valueType
+	return method.Name.Name + ": (" + strings.Join(d.signatureParameterLabels(method.Parameters), ", ") + ") => " + valueType
 }
 
 func (d *Document) expressionHover(p Position) *Hover {

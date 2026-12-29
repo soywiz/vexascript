@@ -194,12 +194,16 @@ async function measure(root, [sample, text, member]) {
       const help = await query("vscode.executeSignatureHelpProvider", at.translate(0, name.length + 1));
       const signature = help?.signatures[help.activeSignature ?? 0]?.label;
       assert.match(signature, expected);
+      assert.equal(help.signatures.filter(item => item.label === signature).length, 1, name);
       const result = signature.slice(signature.lastIndexOf(": ") + 2);
       assert.ok(hover?.contents.some(content => (content.value ?? content).includes(`=> ${result}`)), name);
       return signature;
     }
     receiver.roundRectSignature = await checkCall("roundRect(", "roundRect", "Graphics.d.ts",
       /^roundRect\(x: number, y: number, w: number, h: number, radius\?: number\): Graphics$/);
+    receiver.resizeSignature = await checkCall("app.renderer.resize(", "resize", "AbstractRenderer.d.ts",
+      /^resize\(desiredScreenWidth: number, desiredScreenHeight: number, resolution\?: number\): void$/);
+    await checkCall("fill(0xff6b35)", "fill", "Graphics.d.ts", /^fill\(style\?: .+\): Graphics$/);
     const extension = /^addTo\(other: Container\): (void|Container)$/;
     receiver.addToSignature = await checkCall("    addTo(stage)", "addTo", "utils.vx", extension);
     assert.equal(await checkCall("..addTo(stage)", "addTo", "utils.vx", extension), receiver.addToSignature);

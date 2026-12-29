@@ -190,7 +190,8 @@ export async function resolveImplicitReceiverMemberDefinition(
     context
   );
 
-  const range = classMemberDeclarationRangeByName(memberOwner, memberName)
+  const selected = context.session.analysis.getSelectedCallResolutionAt(context.line, context.character);
+  const range = classMemberDeclarationRangeByName(memberOwner, memberName, selected?.overloadIndex)
     ?? (
       memberOwner instanceof InterfaceStatement
         ? await fallbackInterfaceMemberRangeInFile(context, memberFilePath, memberOwner.name.name, memberName)
