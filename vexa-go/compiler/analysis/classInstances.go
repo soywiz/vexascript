@@ -48,6 +48,9 @@ func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax
 			typeArgument = origin.scopedArgument(parameter.DefaultType.Name, seen)
 			arguments[parameter.Name.Name] = typeArgument
 			types[i] = typeArgument.resolvedName(seen)
+			if types[i] == "object" && typeIdentifier(typeArgument.name) {
+				types[i] = typeArgument.name
+			}
 		default:
 			return fallback
 		}

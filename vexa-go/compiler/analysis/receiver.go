@@ -179,7 +179,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			}
 		}
 	}
-	signature, origin := r.callSignature(node.Callee, s)
+	signature, origin := r.invocationSignatureForCall(node, s)
 	if signature.returnType == nil {
 		// Callable objects can infer their result from ordinary arguments
 		// even without a trailing callback or explicit type arguments.
@@ -330,6 +330,13 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	}
 	if result, known := r.promiseMethodResult(node, s); known {
 		return result
+	}
+	if member, ok := node.Callee.(*syntax.Member); ok && !member.Computed && signature.returnType == nil {
+		if property, ok := member.Property.(*syntax.Identifier); ok {
+			if method := r.runtimeGlobalMethod(member.Object, property.Name); method != nil {
+				signature, origin = genericSignatureOf(method), standardGlobals()
+			}
+		}
 	}
 	if r.ImplicitConstructors[node] {
 		r.validateClassConstruction(node.Callee, node.Args, node.TypeArguments, s, node)

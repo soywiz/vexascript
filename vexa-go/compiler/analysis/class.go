@@ -141,8 +141,8 @@ func (r *Result) collectClassMembers(class *syntax.Class, s *scope) classMembers
 }
 
 // Resolve each base in its declaring module. A grandparent need not be imported by the caller.
-func (r *Result) classHierarchy(name string, origin *scope) iter.Seq[classMembers] {
-	return func(yield func(classMembers) bool) {
+func (r *Result) classHierarchy(name string, origin *scope) iter.Seq2[classMembers, *scope] {
+	return func(yield func(classMembers, *scope) bool) {
 		seen := make(map[*syntax.Class]bool)
 		for name != "" {
 			class, owner := origin.classType(name)
@@ -158,7 +158,7 @@ func (r *Result) classHierarchy(name string, origin *scope) iter.Seq[classMember
 					info = r.collectClassMembers(class, owner)
 				}
 			}
-			if !yield(info) {
+			if !yield(info, owner) {
 				return
 			}
 			name, origin = info.Parent, owner
@@ -382,9 +382,17 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	if parent != "" {
 		local.names["super"] = &Binding{Type: parent}
 	}
-	for info := range r.classHierarchy(name, s) {
+	for info, owner := range r.classHierarchy(name, s) {
 		for key, binding := range info.Members {
 			if !class.TypeScript && local.names[key] == nil {
+				// A cached base class may have been analyzed without the
+				// consumer's global augmentations. Keep the declaring file's
+				// imports, but use its scope in this analysis.
+				if binding.Kind == "field" && binding.declaredIn != nil && binding.declaredIn != owner {
+					field := *binding
+					field.declaredIn = owner
+					binding = &field
+				}
 				local.names[key] = binding
 			}
 			r.Bindings[binding.Name] = binding

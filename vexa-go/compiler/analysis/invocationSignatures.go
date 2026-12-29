@@ -1,6 +1,11 @@
 package analysis
 
 import (
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf16"
+
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
@@ -227,11 +232,37 @@ func (r *Result) RuntimeMemberInvocation(member *syntax.Member) *InvocationSigna
 	return &signatures[0]
 }
 
-// CallHintParameters resolves parameter names used in the editor.
-func (r *Result) CallHintParameters(call *syntax.Call) []string {
-	if local := r.ParameterNames(call.Callee); len(local) != 0 {
+// InlayParameters uses declared names even when the imported function
+// has no explicit return type and therefore no checked call signature.
+func (r *Result) InlayParameters(node syntax.Node) []string {
+	var callee syntax.Node
+	var args []syntax.Node
+	switch n := node.(type) {
+	case *syntax.Call:
+		callee, args = n.Callee, n.Args
+	case *syntax.New:
+		callee, args = n.Callee, n.Args
+	default:
+		return nil
+	}
+	if local := r.ParameterNames(callee); len(local) > 0 {
 		return local
 	}
+	caller := r.lexicalScope(node.Location().Start.Offset)
+	if caller == nil {
+		return nil
+	}
+	imported, _ := r.importedCalleeType(callee, caller)
+	if len(imported.AmbientSignatures) > 1 {
+		return nil
+	}
+	if names := declaredParameterNames(imported.Declaration); len(names) > 0 {
+		return names
+	}
+	if call, ok := node.(*syntax.New); ok {
+		return r.constructorHintParameters(call)
+	}
+	call := node.(*syntax.Call)
 	// Structural built-ins have synthetic parameter names for displaying a
 	// signature. They have no source declaration to supply argument hints.
 	if member, ok := call.Callee.(*syntax.Member); ok {
@@ -239,14 +270,7 @@ func (r *Result) CallHintParameters(call *syntax.Call) []string {
 			return nil
 		}
 	}
-	caller := r.lexicalScope(call.Location().Start.Offset)
-	if caller == nil {
-		return nil
-	}
-	if imported, origin := r.importedCalleeType(call.Callee, caller); origin != nil && len(imported.AmbientSignatures) > 1 {
-		return nil
-	}
-	signature, _ := r.callSignature(call.Callee, caller)
+	signature, _ := r.invocationSignatureForCall(call, caller)
 	if from, known := r.arrayFromSignature(call); known {
 		signature = from
 		if len(call.Args) == 1 {
@@ -259,11 +283,44 @@ func (r *Result) CallHintParameters(call *syntax.Call) []string {
 			}
 		}
 	}
-	if member, ok := call.Callee.(*syntax.Member); ok && !member.Computed && len(signature.parameters) == 0 {
-		if name, ok := member.Property.(*syntax.Identifier); ok {
-			for _, method := range r.runtimeGlobalOverloads(member.Object, name.Name) {
-				if r.matchesArguments(method.Parameters, call.Args, caller, standardGlobals()) {
-					return hintParameterNames(method.Parameters)
+	if member, ok := callee.(*syntax.Member); ok && !member.Computed {
+		if name, ok := member.Property.(*syntax.Identifier); ok && len(signature.parameters) < len(args) {
+			if methods := r.runtimeGlobalOverloads(member.Object, name.Name); len(methods) > 0 {
+				for _, method := range methods {
+					if r.matchesArguments(method.Parameters, args, caller, standardGlobals()) {
+						return hintParameterNames(method.Parameters)
+					}
+				}
+				return hintParameterNames(signature.parameters)
+			}
+			receiver := r.expressionType(member.Object, caller)
+			if receiver.scope != nil && !receiver.shadowsRuntimeInterface() {
+				branches := receiver.unionAlternatives(make(map[aliasReference]bool))
+				if len(branches) > 1 {
+					var names []string
+					for i, branch := range branches {
+						item, ok := branch.at(strconv.Quote(name.Name), make(map[aliasReference]bool))
+						if !ok || item.method == nil {
+							return nil
+						}
+						candidate := hintParameterNames(genericSignatureOf(item.method).parameters)
+						if i != 0 && !slices.Equal(names, candidate) {
+							return nil
+						}
+						names = candidate
+					}
+					return names
+				}
+			}
+			runtimeName, _ := r.runtimeReceiver(member.Object)
+			if runtimeName != "" && len(runtimeInterfaceDeclarations(runtimeName)) == 0 {
+				runtimeName, _ = typeReference(r.Types[member.Object])
+			}
+			for _, decl := range runtimeInterfaceDeclarations(runtimeName) {
+				for _, entry := range decl.Members {
+					if m, ok := entry.(*syntax.InterfaceMethod); ok && m.Name.Name == name.Name && len(m.Parameters) >= len(args) {
+						return hintParameterNames(m.Parameters)
+					}
 				}
 			}
 		}
@@ -279,11 +336,7 @@ func hintParameterNames(parameters []*syntax.Parameter) []string {
 	return names
 }
 
-// ConstructorHintParameters uses the declared iterable overload for standard constructors.
-func (r *Result) ConstructorHintParameters(call *syntax.New) []string {
-	if local := r.ParameterNames(call.Callee); len(local) != 0 {
-		return local
-	}
+func (r *Result) constructorHintParameters(call *syntax.New) []string {
 	name, ok := call.Callee.(*syntax.Identifier)
 	if !ok || len(call.Args) == 0 {
 		return nil
@@ -303,13 +356,45 @@ func (r *Result) ConstructorHintParameters(call *syntax.New) []string {
 	return hintParameterNames(parameters)
 }
 
-// InlayValueType preserves an alias in the type of an automatically awaited call.
+// InlayValueType uses the checked type and preserves explicit type arguments and awaited aliases.
 func (r *Result) InlayValueType(node syntax.Node) string {
 	resolved := r.Types[node]
-	if !r.AutoAwaited[node] {
-		return resolved
+	if _, ok := node.(*syntax.Object); ok {
+		if m := r.typeMembers[node]; m.shape != nil {
+			return m.resolvedName(make(map[aliasReference]bool))
+		}
+	}
+	// When no call was resolved, the fallback type can still be the
+	// callee itself. It is not a return type, even inside an await.
+	value := node
+	if unary, ok := node.(*syntax.Unary); ok && unary.Operator == "await" {
+		value = unary.Argument
+	}
+	if call, ok := value.(*syntax.Call); ok && r.typeMembers[call].scope == nil && r.Types[call] == r.Types[call.Callee] {
+		if _, _, _, _, conditional := conditionalParts(resolved); conditional || resolved == "function" || topLevelTypeIndex(resolved, " => ") >= 0 {
+			return ""
+		}
 	}
 	member := r.typeMembers[node]
+	if expression, ok := node.(*syntax.New); ok && len(expression.TypeArguments) > 0 {
+		if id, ok := expression.Callee.(*syntax.Identifier); ok {
+			if base, _ := typeReference(resolved); base == id.Name {
+				arguments := make([]string, len(expression.TypeArguments))
+				for i, t := range expression.TypeArguments {
+					arguments[i] = t.Name
+				}
+				return base + "<" + strings.Join(arguments, ", ") + ">"
+			}
+		}
+	}
+	if !r.AutoAwaited[node] {
+		if member.scope != nil && strings.Contains(member.name, "<") && (strings.HasPrefix(resolved, "{ readonly [") || len(resolved) > 80 && !strings.HasPrefix(resolved, "{")) {
+			if base, _ := typeReference(member.name); typeIdentifier(base) {
+				return member.renderBoundName(make(map[typeMember]string), 0)
+			}
+		}
+		return optionalTypeLabel(resolved)
+	}
 	if typeIdentifier(member.name) {
 		for owner := member.scope; owner != nil; owner = owner.parent {
 			if _, known := owner.aliasAt(member.name); known {
@@ -318,4 +403,36 @@ func (r *Result) InlayValueType(node syntax.Node) string {
 		}
 	}
 	return resolved
+}
+
+// CompactInlayType limits large type expansions to a short inline preview.
+// The full type stays available in hover.
+func CompactInlayType(name string) string {
+	if len(name) <= 60 {
+		return name
+	}
+	length := len(utf16.Encode([]rune(name)))
+	if length <= 60 {
+		return name
+	}
+	if alternatives := splitTypeList(name, '|'); len(alternatives) > 4 {
+		return strings.Join(alternatives[:4], " | ") + " | …"
+	}
+	if length <= 80 {
+		return name
+	}
+	if base, args := typeReference(name); len(args) > 0 && typeIdentifier(base) {
+		return base + "<…>"
+	}
+	if fields, ok := objectShape(name, nil); ok {
+		var labels []string
+		for _, field := range fields.fields[:min(3, len(fields.fields))] {
+			labels = append(labels, field.name)
+		}
+		if len(fields.fields) > 3 {
+			labels = append(labels, "…")
+		}
+		return "{ " + strings.Join(labels, ", ") + " }"
+	}
+	return name
 }

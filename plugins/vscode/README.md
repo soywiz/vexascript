@@ -109,8 +109,10 @@ edit and waits for diagnostics to clear. It never saves the edits.
 
 Set `VEXA_HINTS_ONLY=1` on the same command to request annotations without
 editing. This also covers Preact, tRPC and two Question Kingdom scripts.
-The test records hint counts and fails on any error diagnostic observed
-while hints load. Use `VEXA_SAMPLE=preact/html` to check one file.
+The report records the first request time, hint count, labels, kinds and
+positions. Run once per backend and compare the `annotations` arrays. The test
+fails on an empty first response, changes between consecutive requests or an
+error diagnostic while hints load. Use `VEXA_SAMPLE=preact/html` to check one file.
 
 The JSON report records milliseconds as observed by the extension host.
 `ready` includes opening the file and waiting for the first correct suggestion.
@@ -123,8 +125,10 @@ workspace root, extension settings and machine load.
 
 To check switching without reloading the window, copy the shared quoted-field
 fixture into a fresh workspace. This test changes only that copy's settings.
-It checks definition, hover, completion, symbols, formatting and all seven
-reference and rename locations on Go, TypeScript and Go again.
+It checks definition, hover, completion, symbols, formatting, inlay hints
+and all seven reference and rename locations on Go, TypeScript and Go again.
+It disables type hints before each switch, checks that the next server starts
+with only parameter hints and re-enables types to compare all annotations.
 
 ```sh
 profile=$(mktemp -d)

@@ -1170,18 +1170,20 @@ export function startLspServer(options: LspServerOptions): void {
       return [];
     }
 
-    const session = analysisSessions.peekForDocument(doc);
-    if (!session?.ast || !session.analysis) {
+    const version = doc.version;
+    const session = await getAnalysisSessionForRequest("textDocument/inlayHint", doc);
+    if (!session.ast || !session.analysis || documents.get(doc.uri) !== doc || doc.version !== version) {
       return [];
     }
 
-    return createInlayHints(
+    const hints = await createInlayHints(
       session.ast,
       session.analysis,
       params.range,
       featureContext(params.textDocument.uri),
       { parameters: inlayHintsParameters, types: inlayHintsTypes }
     );
+    return documents.get(doc.uri) === doc && doc.version === version ? hints : [];
   }));
 
   connection.onCodeLens((params) => logTimedOperationSync("textDocument/codeLens", () => {

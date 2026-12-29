@@ -600,6 +600,7 @@
   {"name": "lsp-semantic-tokens", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-semantic-tokens.input", "setup": [], "capabilities": ["semanticTokensProvider"]},
   {"name": "lsp-call-hierarchy", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-call-hierarchy.input", "setup": [], "capabilities": ["callHierarchyProvider", "codeLensProvider"]},
   {"name": "lsp-inlay-corpus", "args": ["lsp", "--stdio"], "input": "lsp-inlay-corpus.input", "protocol": "lsp", "setup": [
+    {"source": "inlay-hints/point.vx", "destination": "imported/point.vx"},
     {"source": "inlay-hints/awaited-alias/packages/@types/node/index.d.ts", "destination": "awaited-alias/node_modules/@types/node/index.d.ts"},
     {"source": "inlay-hints/awaited-alias/packages/@types/node/package.json", "destination": "awaited-alias/node_modules/@types/node/package.json"},
     {"source": "inlay-hints/node.json", "destination": "awaited-alias/tsconfig.json"},

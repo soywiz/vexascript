@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -71,5 +72,29 @@ func TestClassArgumentLabelPreservesRecursiveAndSharedAliases(t *testing.T) {
 	}
 	if got := label(child); !strings.Contains(got, "Node") || len(got) > 16384 {
 		t.Errorf("expected a bounded label with named subtrees, got %d bytes", len(got))
+	}
+}
+
+func TestInheritedFieldRetainsConsumerAugmentations(t *testing.T) {
+	base := syntax.ParseDeclarations("class Base { view: View }")
+	class := base.Body[0].(*syntax.Class)
+	provider := Analyze(base, Options{SourcePath: "base.vx"})
+	info := provider.classes["Base"]
+	consumer, err := syntax.Parse(`
+import { Base } from "./base.vx"
+class Child extends Base { draw() { view.resize(42) } }
+`, lexer.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	globals := syntax.ParseDeclarations("interface View { resize(width: number): void }")
+	result := Analyze(consumer, Options{
+		SourcePath: "consumer.vx", TrackScopes: true,
+		AmbientDeclarations: globals.Body,
+		Imports:             map[string]ImportedType{"Base": {Type: "Base", Class: true, classInfo: &info}},
+		Types:               map[string]TypeImport{"Base": {Declaration: class, SourcePath: "base.vx", Siblings: base.Body, LexicalProgram: base}},
+	})
+	if len(result.Calls) != 1 || strings.Join(result.InlayParameters(result.Calls[0]), ",") != "width" {
+		t.Fatal("the inherited field did not resolve its augmented method")
 	}
 }

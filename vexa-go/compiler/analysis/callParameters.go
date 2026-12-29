@@ -17,8 +17,12 @@ func (r *Result) ParameterNames(callee syntax.Node) []string {
 	if binding == nil {
 		return nil
 	}
+	return declaredParameterNames(binding.Declaration)
+}
+
+func declaredParameterNames(declaration syntax.Node) []string {
 	var parameters []*syntax.Parameter
-	switch node := binding.Declaration.(type) {
+	switch node := declaration.(type) {
 	case *syntax.Function:
 		parameters = node.Parameters
 	case *syntax.Method:

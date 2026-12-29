@@ -1,0 +1,16 @@
+interface Value {
+  refine<C extends (v: number) => boolean>(check: C): C extends (v: any) => v is infer R ? never : this
+  parse(input: unknown): number
+}
+declare const schema: Value
+const positive = schema.refine((v) => v > 0).parse(1)
+interface Reader<T> {
+  map<U>(fn: (value: T) => U | Promise<U>): Reader<U>
+  read(text: string): T
+}
+declare const reader: Reader<string>
+const upper = reader.map((s) => s.toUpperCase()).read("abc")
+declare function metadata(): { first: string, last: string, timestamp: number, authenticated: boolean, type: string }
+const data = metadata()
+declare function either(): string | number | boolean | null | number[] | { value: string }
+const result = either()

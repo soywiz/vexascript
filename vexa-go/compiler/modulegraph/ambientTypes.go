@@ -57,7 +57,7 @@ func (declarations ambientDeclarations) namedExport(path, specifier, name string
 			continue
 		}
 		if exported.Assignment {
-			if found := ambientExportAssignmentMember(path, program, exported, name); found.exists() {
+			if found := declarations.exportAssignmentMember(path, program, exported, name, visiting); found.exists() {
 				return found
 			}
 		}
@@ -80,7 +80,7 @@ func (declarations ambientDeclarations) namedExport(path, specifier, name string
 	return exportedDeclaration{}
 }
 
-func ambientExportAssignmentMember(path string, program *syntax.Program, exported *syntax.Export, name string) exportedDeclaration {
+func (declarations ambientDeclarations) exportAssignmentMember(path string, program *syntax.Program, exported *syntax.Export, name string, visiting map[declarationKey]bool) exportedDeclaration {
 	expression, ok := exported.Declaration.(*syntax.Expression)
 	if !ok {
 		return exportedDeclaration{}
@@ -90,6 +90,18 @@ func ambientExportAssignmentMember(path string, program *syntax.Program, exporte
 		return exportedDeclaration{}
 	}
 	for _, sibling := range program.Body {
+		switch node := sibling.(type) {
+		case *syntax.Import:
+			if node.NamespaceImport != nil && node.NamespaceImport.Name == target.Name {
+				return declarations.namedExport(path, node.Path(), name, visiting)
+			}
+		case *syntax.Variable:
+			if id, ok := node.Name.(*syntax.Identifier); ok && id.Name == target.Name && node.TypeAnnotation != nil {
+				if found := ambientInterfaceMember(path, program, node.TypeAnnotation.Name, name); found.exists() {
+					return found
+				}
+			}
+		}
 		namespace, ok := sibling.(*syntax.Namespace)
 		if !ok || len(namespace.Names) != 1 || namespace.Names[0].Name != target.Name {
 			continue
@@ -99,6 +111,36 @@ func ambientExportAssignmentMember(path string, program *syntax.Program, exporte
 		if found.exists() {
 			found.program = &syntax.Program{Body: slices.Concat(nested.Body, program.Body)}
 			return found
+		}
+	}
+	return exportedDeclaration{}
+}
+
+// A namespace merged with an exported value can declare its methods on
+// the value's interface. Follow only the qualified annotation on that value.
+func ambientInterfaceMember(path string, program *syntax.Program, annotation, name string) exportedDeclaration {
+	owner := exportedDeclaration{path: path, program: program}
+	for _, part := range strings.Split(annotation, ".") {
+		found := nestedDeclaration(owner, part)
+		switch node := found.node.(type) {
+		case *syntax.Namespace:
+			owner.program = &syntax.Program{Body: node.Body.Body}
+		case *syntax.Interface:
+			for _, member := range node.Members {
+				switch field := member.(type) {
+				case *syntax.InterfaceMethod:
+					if field.Name.Name == name && !field.Computed {
+						return exportedDeclaration{path: path, program: owner.program, node: field, location: field.Name}
+					}
+				case *syntax.InterfaceProperty:
+					if field.Name.Name == name {
+						return exportedDeclaration{path: path, program: owner.program, node: field, location: field.Name}
+					}
+				}
+			}
+			return exportedDeclaration{}
+		default:
+			return exportedDeclaration{}
 		}
 	}
 	return exportedDeclaration{}

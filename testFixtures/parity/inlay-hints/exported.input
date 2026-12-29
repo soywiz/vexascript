@@ -1,0 +1,7 @@
+export class Scale {
+  apply(value: number): number { return value * 2 }
+  run() {
+    const count = 3
+    return this.apply(count)
+  }
+}

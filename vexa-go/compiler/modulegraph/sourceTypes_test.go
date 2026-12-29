@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -86,5 +87,30 @@ func TestEditorDeclarationsReuseDependenciesExceptWhenCyclic(t *testing.T) {
 			}
 			first = apiProgram
 		}
+	}
+}
+
+func TestAmbientExportAssignmentFollowsNamespaceAlias(t *testing.T) {
+	program := syntax.ParseDeclarations(`
+declare module "redirect" { import api = require("storage"); export = api; }
+declare module "storage" {
+    namespace api { interface Store { fetch(key: string): number; } }
+    const api: api.Store;
+    export = api;
+}
+declare module "cycle" { import again = require("cycle"); export = again; }
+`)
+	var ambient ambientDeclarations
+	for _, statement := range program.Body {
+		module := statement.(*syntax.Namespace)
+		ambient.addModule(module.ExternalModule.Value.(lexer.Text).String(), module.Body.Body)
+	}
+	found := ambient.namedExport("consumer.vx", "redirect", "fetch", make(map[declarationKey]bool))
+	fn, ok := found.node.(*syntax.InterfaceMethod)
+	if !ok || fn.ReturnType.Name != "number" || fn.Parameters[0].Name.(*syntax.Identifier).Name != "key" {
+		t.Fatal("lost the public method signature behind a namespace export")
+	}
+	if ambient.namedExport("consumer.vx", "cycle", "fetch", make(map[declarationKey]bool)).exists() {
+		t.Fatal("recursive re-export exposed a missing name")
 	}
 }

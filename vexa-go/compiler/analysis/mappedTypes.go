@@ -299,6 +299,15 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
 		if remapping == "" && modifier == "" && value == source+"["+parameter+"]" {
 			shape.projectionSource = source
+			// Project a single identity-mapped class member in the source
+			// scope, even when the class has no structural record shape.
+			if index != "" && sourceShape == nil && typeIdentifier(source) {
+				original, found := (typeMember{name: source, scope: s}).at(index, seen)
+				if found {
+					shape.fields = []typeField{{name: propertyKey(index), member: original, readonly: readonly}}
+					return shape, true
+				}
+			}
 		}
 	}
 	var keys []string

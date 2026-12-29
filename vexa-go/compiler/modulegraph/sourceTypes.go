@@ -429,7 +429,7 @@ func (sources *declarationSources) typeImportAt(found exportedDeclaration, reque
 		return sources.namespaceTypeImport(exportedDeclaration{path: found.path, program: &syntax.Program{Body: namespace.Body.Body}}, requestRank)
 	}
 	switch found.node.(type) {
-	case *syntax.TypeAlias, *syntax.Interface, *syntax.Function, *syntax.Enum, *syntax.Class, *syntax.Variable:
+	case *syntax.TypeAlias, *syntax.Interface, *syntax.InterfaceMethod, *syntax.InterfaceProperty, *syntax.Function, *syntax.Enum, *syntax.Class, *syntax.Variable:
 		siblings, cached := sources.siblings[found.program]
 		if !cached {
 			siblings = sourceTypeDeclarations(found.program)

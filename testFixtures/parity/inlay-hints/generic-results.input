@@ -1,0 +1,21 @@
+class Box<T>(val value: T)
+declare function wrap<T extends string>(): Box<T>
+const item = wrap()
+const limit = Infinity
+type Model = { x: number }
+const model = new Box<Model>({ x: 1 })
+class Vector { x: number = 1 }
+declare function read(): Readonly<Vector>
+const x = read().x
+const hi = Math.max(1, 2)
+type Factory<T> = abstract new (...args: never[]) => T
+class Registry { find<T>(kind: Factory<T>): T | null { return null } }
+const vector = Registry().find(Vector)
+class Envelope<T>(val data: T)
+declare function large(): Envelope<{ first: number, second: number, third: number, fourth: number, fifth: number }>
+const payload = large()
+function delay() {
+  return Promise { resolve, reject -> setTimeout(resolve, 10) }
+}
+class Message<T = string>(val payload: T)
+const msg = Message(12)

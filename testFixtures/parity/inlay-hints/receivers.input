@@ -1,0 +1,9 @@
+interface Left { resize(width: number): void; send(text: string): void }
+interface Right { resize(width: number): void; send(body: string): void }
+function draw(surface: Left | Right, source: string) {
+  surface.resize(12)
+  surface.send("ok")
+  source.replace("a", "b")
+}
+declare function find(): string | null
+const selected = find()

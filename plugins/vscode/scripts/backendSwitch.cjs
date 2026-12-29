@@ -17,6 +17,18 @@ exports.run = async function run() {
   const command = (name, ...args) => vscode.commands.executeCommand("vscode.execute" + name + "Provider", view.uri, ...args);
   const quoted = view.positionAt(view.getText().indexOf('typed["balance"]') + 'typed["'.length + 1);
   const dot = view.positionAt(view.getText().indexOf("typed.balance") + "typed.".length);
+  const range = new vscode.Range(view.positionAt(0), view.positionAt(view.getText().length));
+  const annotations = async () => (await command("InlayHint", range)).map(({ position, label, kind }) =>
+    [position.line, position.character, label, kind]);
+  async function setTypes(enabled) {
+    await vscode.workspace.getConfiguration("vexa").update("inlayHints.types", enabled, vscode.ConfigurationTarget.Workspace);
+    for (let i = 0; i < 50; i++) {
+      const current = await annotations();
+      if (current.length && current.some((hint) => hint[3] === vscode.InlayHintKind.Type) === enabled) return;
+      await delay(100);
+    }
+    assert.fail("The server did not apply the type hint setting");
+  }
   const results = [];
   for (const backend of ["go", "typescript", "go"]) {
     if (results.length) {
@@ -29,6 +41,13 @@ exports.run = async function run() {
     }
     assert.equal(api.backend, backend);
     assert.ok((await command("DocumentSymbol")).length);
+    if (results.length) {
+      assert.deepEqual(await annotations(), results[0].hints.filter((hint) => hint[3] === vscode.InlayHintKind.Parameter));
+      await setTypes(true);
+    }
+    const hints = await annotations();
+    assert.equal(hints.filter(([, , label]) => label === "x: ").length, 2);
+    if (results.length) assert.deepEqual(hints, results[0].hints);
     const refs = await command("Reference", quoted);
     const defs = await command("Definition", quoted);
     const rename = await command("DocumentRename", quoted, "total");
@@ -47,7 +66,8 @@ exports.run = async function run() {
     const completion = await command("CompletionItem", dot);
     assert.ok(completion.items.some(item => item.label === "balance"));
     assert.ok(Array.isArray(await command("FormatDocument", { tabSize: 2, insertSpaces: true })));
-    results.push({ backend, references: locations(refs) });
+    results.push({ backend, references: locations(refs), hints });
+    if (results.length < 3) await setTypes(false);
   }
   await writeFile(process.env.VEXA_EDITOR_REPORT, JSON.stringify(results, null, 2) + "\n");
 };

@@ -1,0 +1,2 @@
+export class Point(val x: number, val y: number)
+export function read(point: Point) { return point.x }

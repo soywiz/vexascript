@@ -11247,11 +11247,6 @@ export class TypeChecker {
       if (explicitTypeArgument) {
         substitutions.set(typeParameterName, explicitTypeArgument);
         explicitTypeParameterNames.add(typeParameterName);
-      } else {
-        substitutions.set(
-          typeParameterName,
-          this.defaultTypeArgumentForTypeParameter(typeParameters[index], scope)
-        );
       }
     }
 
@@ -11287,6 +11282,18 @@ export class TypeChecker {
       );
     }
     this.inferPromiseConstructorTypeArgument(newExpression, classStatement, substitutions, explicitTypeParameterNames);
+
+    // Infer against the declared parameter first. Keep a compatible named
+    // default as the contextual type for a structural object literal.
+    for (const parameter of typeParameters) {
+      const name = parameter.name.name;
+      const inferred = substitutions.get(name);
+      if (inferred && (!(inferred instanceof ObjectType) || !parameter.defaultType || explicitTypeParameterNames.has(name))) continue;
+      const fallback = this.defaultTypeArgumentForTypeParameter(parameter, scope);
+      if (!inferred || (fallback instanceof NamedType && this.isTypeAssignable(inferred, fallback))) {
+        substitutions.set(name, fallback);
+      }
+    }
 
     const finalConstructorType = this.substituteTypeParameters(
       this.constructorFunctionType(classStatement, scope),
@@ -11703,6 +11710,9 @@ export class TypeChecker {
     });
     if (resolvedTypes.length > 0) {
       substitutions.set("T", combineTypes(resolvedTypes));
+    } else {
+      const current = substitutions.get("T");
+      if (!current || (current instanceof NamedType && current.name === "T")) substitutions.set("T", builtinType("any"));
     }
   }
 

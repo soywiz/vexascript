@@ -1,0 +1,5 @@
+import { Point, read } from "./point.vx"
+const point = Point(1, 2)
+const origin = new Point(0, 0)
+const pair = { label: "origin", active: true }
+read(point)

@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -70,6 +71,7 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 		value     typeMember
 	}
 	var callbacks []pendingCallback
+	var callbackOutputs []string
 	for i, arg := range call.Args {
 		parameter := callParameter(signature.parameters, arg, i)
 		if parameter != nil && parameter.TypeAnnotation != nil {
@@ -78,7 +80,36 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 				expected = strings.TrimSuffix(expected, "[]")
 			}
 			actual := r.callInferenceType(arg, expected, signature.typeParameters, caller)
-			if callback := genericSignatureOf(arg); len(callback.typeParameters) > 0 {
+			// Passing a class to a construct signature infers the instance
+			// type from the result of new, including through a factory alias.
+			if id, ok := arg.(*syntax.Identifier); ok && len(arguments) > 0 {
+				if binding := r.Bindings[id]; binding != nil && binding.Kind == "class" {
+					constructor := strings.TrimPrefix(origin.resolveType(expected), "abstract ")
+					if body, ok := strings.CutPrefix(constructor, "new "); ok {
+						if _, instance, valid := functionTypeParts(body); valid {
+							inferCallArgument(instance, typeMember{name: id.Name, scope: caller}, arguments)
+							continue
+						}
+					}
+				}
+			}
+			// Contextual placeholders in a callback signature can hide
+			// the concrete value computed by an expression-bodied lambda.
+			if arrow, ok := arg.(*syntax.Arrow); ok && arrow.ReturnType == nil && !arrow.Async && !arrow.Sync {
+				if _, output, ok := functionTypeParts(expected); ok {
+					if signature.receiver.scope != nil && len(arguments) > 0 && strings.Contains(signature.returnType.Name, "<") {
+						callbackOutputs = append(callbackOutputs, splitTypeList(output, '|')...)
+					}
+					if name := r.Types[arrow.Body]; name != "" && name != "unknown" && name != "any" && strings.Contains(output, "<") {
+						inferCallArgument(output, typeMember{name: name, scope: caller}, arguments)
+					}
+				}
+			}
+			callback := genericSignatureOf(arg)
+			if receiver, _, ok := functionTypeParts(expected); ok && callback.returnType == nil && strings.HasPrefix(actual.name, "<") {
+				callback, _ = genericValueSignature(actual.name, len(receiver))
+			}
+			if len(callback.typeParameters) > 0 {
 				callbacks = append(callbacks, pendingCallback{expected, callback, actual})
 				continue
 			}
@@ -105,10 +136,19 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 		name := parameter.Name.Name
 		argument := arguments[name]
 		if argument.name == "" {
-			if parameter.DefaultType == nil {
+			fallback := parameter.DefaultType
+			if fallback == nil && parameter.Constraint != nil && (len(call.Args) == 0 || primitiveBox(parameter.Constraint.Name) != "") {
+				fallback = parameter.Constraint
+			}
+			// Preserve the outer result of a higher-order call when only
+			// the result of its callback remains unknown.
+			if fallback == nil && parameter.Constraint == nil && (slices.Contains(callbackOutputs, name) || strings.HasPrefix(signature.returnType.Name, "<")) {
+				fallback = &syntax.Identifier{Name: "unknown"}
+			}
+			if fallback == nil {
 				return "", false
 			}
-			argument = origin.scopedArgument(parameter.DefaultType.Name, seen)
+			argument = origin.scopedArgument(fallback.Name, seen)
 		}
 		origin = origin.child()
 		origin.arguments = map[string]typeMember{name: argument}
@@ -116,6 +156,20 @@ func (r *Result) typedCallResult(call *syntax.Call, signature genericSignature, 
 	target := signature.returnType.Name
 	if predicateResult(target) != "" {
 		target = "boolean"
+	}
+	// Fill omitted interface defaults before a later call tries to infer
+	// arguments from this result, including a returned generic callback.
+	if base, params := typeReference(target); len(params) > 0 && typeIdentifier(base) {
+		alias := (typeMember{name: target, scope: origin}).declarationAlias()
+		if alias.object != nil && len(params) < len(alias.parameters) {
+			if bound, ok := alias.specialize(origin, params, seen); ok {
+				for _, parameter := range alias.parameters[len(params):] {
+					argument, _ := bound.typeParameter(parameter.Name.Name)
+					params = append(params, argument.resolvedName(seen))
+				}
+				target = base + "<" + strings.Join(params, ", ") + ">"
+			}
+		}
 	}
 	result := origin.resolveType(target)
 	if signature.generator || signature.async && awaitedType(result) == result {
@@ -323,6 +377,11 @@ func inferCallArgument(pattern string, value typeMember, arguments map[string]ty
 		if element, array := inferenceArrayElement(value.name, base == "ReadonlyArray"); array {
 			inferCallArgument(strings.TrimSuffix(nested, ">"), typeMember{name: element, scope: value.scope}, arguments)
 			return
+		}
+	}
+	if generic && value.scope != nil {
+		if argument, ok := value.scope.typeParameter(value.name); ok {
+			value = argument
 		}
 	}
 	actualBase, actual, actualGeneric := strings.Cut(value.name, "<")
@@ -605,6 +664,56 @@ func (r *Result) genericInitializerSignature(binding *Binding) (genericSignature
 		}
 	}
 	return signature, true
+}
+
+// A property can declare a generic function or a set of call signatures.
+// Use the declaration parser for its type parameters and nested callbacks.
+func genericValueSignature(text string, arity int) (genericSignature, bool) {
+	if strings.HasPrefix(text, "<") {
+		arrow := topLevelTypeIndex(text, " => ")
+		if arrow < 0 {
+			return genericSignature{}, false
+		}
+		text = text[:arrow] + ": " + text[arrow+4:]
+	} else if strings.HasPrefix(text, "{ <") && strings.HasSuffix(text, "}") {
+		text = text[1 : len(text)-1]
+	} else {
+		return genericSignature{}, false
+	}
+	program := syntax.ParseDeclarations("interface Callable { " + text + " }")
+	if program == nil || len(program.Body) != 1 {
+		return genericSignature{}, false
+	}
+	if decl, ok := program.Body[0].(*syntax.Interface); ok {
+		for _, item := range decl.Members {
+			if method, ok := item.(*syntax.InterfaceMethod); ok && method.CallSignature && matchesCallableArity(method.Parameters, arity) {
+				return genericSignatureOf(method), true
+			}
+		}
+	}
+	return genericSignature{}, false
+}
+
+// Select declared generic overloads by arity when ordinary call resolution
+// cannot supply a compatible signature.
+func (r *Result) invocationSignatureForCall(call *syntax.Call, caller *scope) (genericSignature, *scope) {
+	signature, origin := r.callSignature(call.Callee, caller)
+	if signature.returnType == nil {
+		member := r.typeMembers[call.Callee]
+		if member.scope != nil {
+			if candidate, ok := genericValueSignature(member.name, len(call.Args)); ok {
+				return candidate, member.scope
+			}
+		}
+	} else if !matchesCallableArity(signature.parameters, len(call.Args)) {
+		imported, owner := r.importedCalleeType(call.Callee, caller)
+		for _, fn := range imported.AmbientSignatures {
+			if len(fn.TypeParameters) > 0 && matchesCallableArity(fn.Parameters, len(call.Args)) {
+				return genericSignatureOf(fn), owner.importScope(imported)
+			}
+		}
+	}
+	return signature, origin
 }
 
 func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *scope) {

@@ -92,6 +92,19 @@ func (p *parser) importStatement() *Import {
 		if node.TypeOnly {
 			p.advance()
 		}
+		// In .d.ts files a CommonJS namespace alias can precede unrelated
+		// ambient modules. Keep parsing after the require binding.
+		if p.declarationFile && p.tokenAfterIs("=") {
+			node.NamespaceImport = p.identifier()
+			p.expect("=")
+			p.expect("require")
+			p.expect("(")
+			node.From = p.moduleSpecifier()
+			p.expect(")")
+			node.Base = p.location(ImportStatement, start)
+			p.endStatement()
+			return node
+		}
 		switch {
 		case p.is("{") || p.is("*"):
 			p.importClause(node)

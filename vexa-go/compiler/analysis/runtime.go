@@ -72,6 +72,9 @@ var standardGlobals = sync.OnceValue(func() *scope {
 	for name, declared := range globalTypes {
 		signature := constructors[declared]
 		binding := &Binding{Type: "any", runtimeType: declared, runtimeInstance: signature.construct && signature.instance}
+		if primitiveBox(declared) != "" {
+			binding.Type = declared
+		}
 		if signature.construct && !signature.call {
 			if signature.instance {
 				binding.Type = name

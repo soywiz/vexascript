@@ -89,7 +89,6 @@ function activate(context) {
     return child;
   };
 
-  const vexaConfig = workspace.getConfiguration("vexa");
   const clientOptions = {
     documentSelector: [
       { scheme: "file", language: "vexa" },
@@ -102,15 +101,20 @@ function activate(context) {
         workspace.createFileSystemWatcher("**/*.{vx,ts,tsx,mts,cts,json}"),
         workspace.createFileSystemWatcher("**/{package.json,package-lock.json,pnpm-lock.yaml,yarn.lock,bun.lock,bun.lockb}")
       ],
-      configurationSection: "vexa"
+      // Changing the backend restarts the client. Only send live settings
+      // to the running server so a restart never notifies a stopped client.
+      configurationSection: ["vexa.inlayHints", "vexa.referenceCodeLens", "vexa.lsp.timings"]
     },
-    initializationOptions: {
-      workspaceFileWatcher: true,
-      enableReferenceCodeLens: vexaConfig.get("referenceCodeLens.enabled", false),
-      enableInlayHintsParameters: vexaConfig.get("inlayHints.parameters", true),
-      enableInlayHintsTypes: vexaConfig.get("inlayHints.types", true),
-      enableLspTimings: vexaConfig.get("lsp.timings.enabled", false),
-      enableLspTimingCacheEvents: vexaConfig.get("lsp.timings.cacheEvents.enabled", false)
+    initializationOptions() {
+      const config = workspace.getConfiguration("vexa");
+      return {
+        workspaceFileWatcher: true,
+        enableReferenceCodeLens: config.get("referenceCodeLens.enabled", false),
+        enableInlayHintsParameters: config.get("inlayHints.parameters", true),
+        enableInlayHintsTypes: config.get("inlayHints.types", true),
+        enableLspTimings: config.get("lsp.timings.enabled", false),
+        enableLspTimingCacheEvents: config.get("lsp.timings.cacheEvents.enabled", false)
+      };
     }
   };
 

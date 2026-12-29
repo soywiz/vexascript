@@ -48,29 +48,29 @@ async function checkHints(document, sample) {
     collect();
     const start = now();
     const range = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
-    // A valid document can have no inferred labels. Wait for the provider
-    // using declarations that are present in every file in this corpus.
+    // Wait for provider registration, without warming hover or completion.
     while (!(await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri))?.length) {
       assert.ok(elapsed(start) < 15000, `Missing document symbols in ${sample}`);
       await delay(100);
     }
-    // Symbols can arrive before semantic analysis. The first request can
-    // return an empty array while the server is still computing hints.
-    const request = () => vscode.commands.executeCommand("vscode.executeInlayHintProvider", document.uri, range);
-    let hints = await request();
-    const required = samples.some(([name]) => name === sample);
-    const budget = required ? 15000 : 3000;
-    while (!hints?.length && elapsed(start) < budget) {
-      await delay(150);
-      hints = await request();
+    async function request() {
+      const hints = await vscode.commands.executeCommand("vscode.executeInlayHintProvider", document.uri, range);
+      assert.ok(hints?.length, `Missing inlay hints in ${sample}`);
+      return hints.map(({ position, label, kind }) => ({
+        line: position.line, character: position.character, kind,
+        label: typeof label === "string" ? label : label.map(part => part.value).join("")
+      })).sort((a, b) => a.line - b.line || a.character - b.character || a.kind - b.kind);
     }
-    assert.ok(Array.isArray(hints) && (!required || hints.length), `Missing inlay response in ${sample}`);
+    const requested = now();
+    const annotations = await request();
+    const first = elapsed(requested);
     await delay(800);
+    assert.deepEqual(await request(), annotations, `Inlay hints changed without an edit in ${sample}`);
     collect();
     assert.equal(document.version, version, `Document changed during the read-only check of ${sample}`);
     assert.deepEqual([...messages], [], sample);
     assert.equal(document.isDirty, false);
-    return { sample, hints: hints.length };
+    return { sample, hints: annotations.length, first, annotations };
   } finally {
     listener.dispose();
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");

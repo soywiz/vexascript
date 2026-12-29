@@ -206,10 +206,11 @@ func (alias typeAlias) reference(instance *scope) aliasReference {
 	return aliasReference{definition: alias.definition, arguments: strings.Join(arguments, "\x00")}
 }
 
+const maxAliasKeyLength = 4096
+
 func (member typeMember) boundName(names map[typeMember]string) string {
 	// An invalid recursive alias can grow its type argument on each visit.
 	// Bound the key length as well as the number of active specializations.
-	const maxAliasKeyLength = 4096
 	return member.renderBoundName(names, maxAliasKeyLength)
 }
 
@@ -407,6 +408,9 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 				if parts[1] == "{}" {
 					return nonNullableType(parts[0])
 				}
+			}
+			if operator == '|' && len(parts) == 2 && parts[0] == parts[1] {
+				return parts[0]
 			}
 			return strings.Join(parts, " "+string(operator)+" ")
 		}

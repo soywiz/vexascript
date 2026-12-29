@@ -486,6 +486,11 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		return projected, true
 	}
 	if normalized := member.scope.resolveAlias(member.name, seen); normalized != member.name {
+		// This is a last-chance lookup after projecting the declaration.
+		// Re-parsing an expanded recursive conditional can grow exponentially.
+		if len(normalized) > maxAliasKeyLength && len(normalized) > len(member.name) {
+			return typeMember{}, false
+		}
 		// Allow one pass of argument normalization for utilities such as
 		// Record<Key, Value>. An unresolved parameter must not repeatedly
 		// expand its own arguments in the same scope.
@@ -809,6 +814,16 @@ func (member typeMember) literalBranch(seen map[aliasReference]bool) (typeMember
 	left, target, yes, no, ok := conditionalParts(member.name)
 	if !ok {
 		return member, false
+	}
+	// A boolean callback without a type predicate follows the negative
+	// branch of a predicate test. Preserve the receiver's declaration scope.
+	if _, result, callable := functionTypeParts(target); callable && predicateResult(result) != "" {
+		if argument, bound := member.scope.typeParameter(left); bound {
+			if _, actual, known := functionTypeParts(argument.name); known && actual == "boolean" {
+				member.name = no
+				return member, true
+			}
+		}
 	}
 	_, literalTarget := literalPrimitive(target)
 	if !literalTarget && !strings.HasPrefix(target, "keyof ") {

@@ -1,3 +1,8 @@
+declare module "legacy-events" {
+  import events = require("node:events");
+  export = events;
+}
+
 declare module "node:events" {
   export interface Abortable {
     signal?: AbortSignal;

@@ -3,6 +3,7 @@ package editor
 import (
 	"sort"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
@@ -30,7 +31,7 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 	}
 	pushType := func(position lexer.Position, valueType string) {
 		if valueType != "" && valueType != "any" && valueType != "unknown" {
-			add(position, ": "+valueType, 1)
+			add(position, ": "+analysis.CompactInlayType(valueType), 1)
 		}
 	}
 	pushSignature := func(name *syntax.Identifier, parameters []*syntax.Parameter, annotation *syntax.Identifier, body *syntax.Block, async bool) {
@@ -57,6 +58,42 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 			}
 		}
 	}
+	pushArguments := func(node syntax.Node) {
+		if !showParameters {
+			return
+		}
+		var arguments []syntax.Node
+		switch n := node.(type) {
+		case *syntax.Call:
+			arguments = n.Args
+		case *syntax.New:
+			arguments = n.Args
+		default:
+			return
+		}
+		var names []string
+		position := 0
+		for _, argument := range arguments {
+			if _, named := argument.(*syntax.NamedArgument); named {
+				continue
+			}
+			start := argument.Location().Start
+			index := position
+			position++
+			if !selection.contains(Position{start.Line, start.Column}) {
+				continue
+			}
+			if names == nil {
+				names = d.Analysis.InlayParameters(node)
+				if len(names) == 0 {
+					return
+				}
+			}
+			if index < len(names) && names[index] != "" {
+				add(start, names[index]+": ", 2)
+			}
+		}
+	}
 	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
 		switch n := node.(type) {
 		case *syntax.Arrow, *syntax.FunctionValue, *syntax.AnnotationStatement:
@@ -75,32 +112,6 @@ func (d *Document) InlayHints(selection Range, showTypes, showParameters bool) [
 			}
 		}
 		return true
-	}, func(node syntax.Node) {
-		if !showParameters {
-			return
-		}
-		var arguments []syntax.Node
-		var names []string
-		switch n := node.(type) {
-		case *syntax.Call:
-			arguments = n.Args
-			names = d.Analysis.CallHintParameters(n)
-		case *syntax.New:
-			arguments = n.Args
-			names = d.Analysis.ConstructorHintParameters(n)
-		default:
-			return
-		}
-		position := 0
-		for _, argument := range arguments {
-			if _, named := argument.(*syntax.NamedArgument); named {
-				continue
-			}
-			if position < len(names) && names[position] != "" {
-				add(argument.Location().Start, names[position]+": ", 2)
-			}
-			position++
-		}
-	})
+	}, pushArguments)
 	return hints
 }

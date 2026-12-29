@@ -15,6 +15,7 @@ import type { Connection, TextDocuments } from "vscode-languageserver/node.js";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
 import { AnalysisSessionCache, createAnalysisSession } from "../editor/analysisSession";
 import { sourceWithCursor } from "compiler/test/sourceWithCursor";
+import { readParitySource } from "../test/parityProtocol";
 import { parseSource } from "compiler/parse";
 import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../editor/semanticTokens";
 import { collectAllImportedDeclarations } from "../editor/importedDeclarations";
@@ -1974,6 +1975,27 @@ describe("LSP server core", () => {
       ),
       true
     );
+  });
+
+  it("resolves hints as the first request after opening and editing a document", async () => {
+    for (const withWorkspace of [true, false]) {
+      const server = startServer(withWorkspace);
+      server.fakeConnection.handlers.get("initialize")!({ capabilities: {} });
+      const doc = openedDocument(server, 'const value = 42');
+      const request = () => server.fakeConnection.handlers.get("inlayHint")!({
+        textDocument: { uri: doc.uri },
+        range: { start: { line: 0, character: 0 }, end: { line: 10, character: 0 } }
+      });
+      const first = await request();
+      assert.deepEqual(first, [{ position: { line: 0, character: 11 }, kind: 1, label: ": number" }]);
+      assert.deepEqual(await request(), first);
+      server.fakeDocuments.change(TextDocument.create(doc.uri, "vexa", 2, await readParitySource("inlay-hints/exported.input")));
+      assert.deepEqual(await request(), [
+        { position: { line: 2, character: 7 }, kind: 1, label: ": number" },
+        { position: { line: 3, character: 15 }, kind: 1, label: ": number" },
+        { position: { line: 4, character: 22 }, kind: 2, label: "value: " }
+      ]);
+    }
   });
 
   it("applies inlay hint and code lens configuration changes on both transports", async () => {

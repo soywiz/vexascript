@@ -1,0 +1,10 @@
+interface Value<A, E = never> { value: A }
+interface Helpers {
+  wrap: <A>(value: A) => Value<A>
+  map: { <A, B>(fn: (value: A) => B): <E>(source: Value<A, E>) => Value<B, E> }
+  unwrap: <A, E>(source: Value<A, E>) => Promise<A>
+}
+declare const helpers: Helpers
+declare function apply<A, B>(source: A, next: (value: A) => B): B
+const program = apply(helpers.wrap(42), helpers.map((n) => "ok"))
+const result = await helpers.unwrap(program)
