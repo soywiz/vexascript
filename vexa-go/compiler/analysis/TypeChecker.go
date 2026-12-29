@@ -771,7 +771,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			} else if member, found := r.expressionMember(node.Object, name.Name, s, syntax.IsOptionalChain(node) || node.NonNullAsserted || nullishUnion(of)); found {
 				valueType = member.resolvedName(make(map[aliasReference]bool))
 				r.typeMembers[node] = member
-			} else if member, found := r.declaredRuntimeMember(node.Object, name.Name, s); found {
+			} else if member, missingOn := r.declaredRuntimeMember(node.Object, name.Name, s); member.scope != nil {
 				valueType = member.name
 				r.typeMembers[node] = member
 			} else if extension, ok := r.memberExtension(node, extensionType, name.Name, s); ok {
@@ -780,7 +780,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				}
 			} else if enumType := r.enumMemberType(of, name, node, s); enumType != "" {
 				valueType = enumType
-			} else if r.checkMissingMember(node, name, of, s) {
+			} else if r.checkMissingMember(node, name, of, s, missingOn) {
 				valueType = "unknown"
 			}
 		}

@@ -17,7 +17,8 @@ import (
 
 type symbolCompletion struct {
 	CompletionItem
-	Type string `json:"type"`
+	Type             string `json:"type"`
+	implicitReceiver bool
 }
 
 var symbolPrefix = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*$`)
@@ -35,6 +36,16 @@ type rankedCompletion struct {
 	prefix    int
 	relevance int
 	distance  int
+}
+
+func (symbol symbolCompletion) receiverPriority() int {
+	if symbol.Label == "this" {
+		return 2
+	}
+	if symbol.implicitReceiver {
+		return 0
+	}
+	return 1
 }
 
 func (w Workspace) visibleCompletions(d *Document, position Position, prefix string, offset int, items []CompletionItem) []CompletionItem {
@@ -64,11 +75,8 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 			if a.relevance != b.relevance {
 				return cmp.Compare(b.relevance, a.relevance)
 			}
-			if a.Label == "this" && b.Label != "this" {
-				return 1
-			}
-			if b.Label == "this" && a.Label != "this" {
-				return -1
+			if order := cmp.Compare(a.receiverPriority(), b.receiverPriority()); order != 0 {
+				return order
 			}
 			return cmp.Compare(a.distance, b.distance)
 		})
@@ -76,9 +84,7 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 			item := symbol.CompletionItem
 			item.SortText = fmt.Sprintf("1-%d-%d-%04d-%04d-%s", symbol.prefix, symbol.relevance, symbol.distance, i, item.Label)
 			if item.Kind == 3 && item.Label != "" && symbolPrefix.FindString(item.Label) == item.Label {
-				item.InsertText = item.Label + "($1)"
-				item.InsertTextFormat = 2
-				item.Command = &CompletionCommand{"Trigger parameter hints", "editor.action.triggerParameterHints"}
+				addCompletionCall(&item)
 			}
 			items = append(items, item)
 		}
@@ -158,10 +164,14 @@ func (w Workspace) autoImportCompletions(doc *Document, prefix string, visible m
 
 func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion {
 	name, kind, valueType := binding.Name.Name, binding.Kind, binding.Type
+	implicitReceiver := binding.ImplicitReceiver()
 	itemKind := 6
 	var documentation string
 	switch declaration := binding.Declaration.(type) {
 	case *syntax.Function:
+		if implicitReceiver {
+			kind = "method"
+		}
 		if declaration.ReturnType == nil && valueType == "any" {
 			valueType = "unknown"
 		}
@@ -181,11 +191,15 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 		documentation = readDocumentation(declaration.Comments)
 	case *syntax.Method:
 		if declaration.Accessor == "" {
+			kind = "method"
 			valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + completionType(valueType)
 			itemKind = 3
 		} else {
 			kind = "variable"
 		}
+	case *syntax.InterfaceMethod:
+		kind, itemKind = "method", 3
+		valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + completionType(valueType)
 	case *syntax.Parameter:
 		if declaration.TypeAnnotation != nil {
 			valueType = binding.CompletionParameterType()
@@ -228,8 +242,9 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 		}
 	}
 	return symbolCompletion{
-		CompletionItem: CompletionItem{Label: name, Kind: itemKind, Detail: "In-scope " + kind + ": " + valueType, Documentation: documentation},
-		Type:           valueType,
+		implicitReceiver: implicitReceiver,
+		CompletionItem:   CompletionItem{Label: name, Kind: itemKind, Detail: "In-scope " + kind + ": " + valueType, Documentation: documentation},
+		Type:             valueType,
 	}
 }
 

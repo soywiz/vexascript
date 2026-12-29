@@ -1,6 +1,24 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { targets, nativeManifest, releaseManifest } = require("./buildGo.cjs");
+const { link, mkdtemp, readFile, rm, writeFile } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { targets, nativeManifest, releaseManifest, bundle } = require("./buildGo.cjs");
+
+test("rebuilding the extension replaces the executable without modifying the previous file", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "vexa-rebundle-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const target = { id: "host", executable: "vexa", binary: join(root, "compiler") };
+  const destination = join(root, target.id, target.executable);
+  const previous = join(root, "previous");
+  await writeFile(target.binary, "first");
+  await bundle(target, root);
+  await link(destination, previous);
+  await writeFile(target.binary, "next");
+  await bundle(target, root);
+  assert.equal(await readFile(destination, "utf8"), "next");
+  assert.equal(await readFile(previous, "utf8"), "first");
+});
 
 test("npm selects one matching optional binary pinned to the CLI version", () => {
   const root = releaseManifest();

@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"kind":"full","items":[{"code":"MYL2004","severity":1,"range":{"start":{"line":3,"character":6},"end":{"line":3,"character":27}},"message":"Property 'appendChildUNEXISTANT' does not exist on type 'HTMLElement'","source":"vexa-sema"},{"code":"MYL2004","severity":1,"range":{"start":{"line":4,"character":14},"end":{"line":4,"character":21}},"message":"Property 'missing' does not exist on type 'HTMLElement'","source":"vexa-sema"}],"resultId":"1"}}
+{"id":3,"result":{"kind":"full","items":[],"resultId":"2"}}
+{"id":4,"result":null}

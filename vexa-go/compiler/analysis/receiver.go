@@ -45,6 +45,7 @@ func (r *Result) receiverLambda(arrow *syntax.Arrow, receiver, label string, vis
 	local.synchronous = arrow.Sync
 	local.control.async = arrow.Async || arrow.Sync
 	r.ReceiverLambdas[arrow] = ReceiverLambda{Label: label, ImplicitAlias: implicit}
+	r.trackScope(arrow.Body, local)
 	if block, ok := arrow.Body.(*syntax.Block); ok {
 		r.statements(block.Body, local)
 	} else {

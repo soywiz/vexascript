@@ -252,7 +252,7 @@ func (r *Result) runtimeReceiver(receiver syntax.Node) (string, []string) {
 			}
 		}
 	}
-	name, arguments := typeReference(assertedNonNullType(textualType))
+	name, arguments := typeReference(strings.TrimSuffix(assertedNonNullType(textualType), globalThisIntersection))
 	if typeIdentifier(name) && r.typeMembers[receiver].shadowsRuntimeInterface() {
 		return "", nil
 	}
@@ -300,10 +300,13 @@ func runtimeMembers(name string, arguments []string, class bool) []RuntimeMember
 	return result
 }
 
-func walkRuntimeMembers(name string, arguments []string, visit func(syntax.Node, map[string]string) bool) {
+// A negative lookup is conclusive only after visiting the complete hierarchy.
+// Keep visiting other bases even when a declaration could not be loaded.
+func walkRuntimeMembers(name string, arguments []string, visit func(syntax.Node, map[string]string) bool) bool {
 	if !typeIdentifier(name) {
-		return
+		return false
 	}
+	complete := true
 	seen := make(map[string]bool)
 	var walk func(string, []string) bool
 	walk = func(name string, arguments []string) bool {
@@ -311,7 +314,11 @@ func walkRuntimeMembers(name string, arguments []string, visit func(syntax.Node,
 			return true
 		}
 		seen[name] = true
-		for _, declaration := range runtimeInterfaceDeclarations(name) {
+		declarations := runtimeInterfaceDeclarations(name)
+		if len(declarations) == 0 {
+			complete = false
+		}
+		for _, declaration := range declarations {
 			replacements := make(map[string]string)
 			for index, parameter := range declaration.TypeParameters {
 				if index < len(arguments) {
@@ -332,5 +339,5 @@ func walkRuntimeMembers(name string, arguments []string, visit func(syntax.Node,
 		}
 		return true
 	}
-	walk(name, arguments)
+	return walk(name, arguments) && complete
 }

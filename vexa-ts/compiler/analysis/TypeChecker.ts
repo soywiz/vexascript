@@ -85,7 +85,8 @@ import {
   stripEnclosingTypeParens
 } from "./typeNames";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
-import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
+import { getEcmaScriptRuntimeProgram, isEcmaScriptRuntimeNode } from "compiler/runtime/ecmascriptDeclarations.shared";
+import { isDomRuntimeNode } from "compiler/runtime/domDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
 import { declarationIndexForStatements, ExternalDeclarationIndex, type ExternalDeclarationPath } from "./declarationIndex";
 import { childNodes, walkAst } from "compiler/syntax/traversal";
@@ -16937,6 +16938,7 @@ export class TypeChecker {
     }
 
     if (this.memberTypeFromObjectType(resolvedObjectType, propertyName) !== null ||
+        this.domObjectMemberType(resolvedObjectType, propertyName) !== null ||
         this.unresolvedExtensionPropertyImports.has(propertyName)) {
       return;
     }
@@ -17338,7 +17340,19 @@ export class TypeChecker {
     if (!classMembers) {
       return fallbackExtensionType();
     }
-    return this.memberTypeFromProperties(classMembers, memberName) ?? fallbackExtensionType();
+    return this.memberTypeFromProperties(classMembers, memberName) ?? fallbackExtensionType()
+      ?? this.domObjectMemberType(resolvedObjectType, memberName);
+  }
+
+  // DOM interfaces inherit Object methods without declaring them in extends.
+  // Look up a single missing name so prototype members do not enter keyof.
+  private domObjectMemberType(type: AnalysisType, name: string): AnalysisType | null {
+    if (!(type instanceof NamedType) || this.classStatementsByName.has(type.name)) return null;
+    const declaration = type.interfaceDeclaration ?? this.interfaceStatementsByName.get(type.name);
+    if (!declaration || !isDomRuntimeNode(declaration)) return null;
+    const object = this.interfaceStatementsByName.get("Object");
+    if (!object || !isEcmaScriptRuntimeNode(object)) return null;
+    return this.resolveNamedTypeMembers(namedType("Object"), name)?.get(name) ?? null;
   }
 
   private enumValueMemberAccessType(member: MemberExpression, objectType: AnalysisType): AnalysisType | null {

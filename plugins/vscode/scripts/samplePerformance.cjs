@@ -171,8 +171,40 @@ async function measure(root, [sample, text, member]) {
   assert.deepEqual(errors(document).map((d) => d.message), []);
   const local = await diagnostic(new vscode.Range(eof, eof), '\nconst __vexaCheck: number = "wrong"\n', eof.line + 1, /number/);
   const typo = await diagnostic(new vscode.Range(cursor, end), "vexaMissingMember", cursor.line, /vexaMissingMember/);
+  const receiver = {};
+  if (sample === "pixi/html") {
+    function afterLine(fragment) {
+      const offset = source.indexOf(fragment);
+      assert.ok(offset >= 0, `Missing ${fragment} in ${sample}`);
+      const end = document.lineAt(document.positionAt(offset)).range.end;
+      return new vscode.Range(end, end);
+    }
+    // Keep the preceding call in place. Replacing a complete identifier can
+    // hide failures when typing a new statement or a new cascade operation.
+    for (const [anchor, prefix, name, detail] of [
+      ["roundRect(", "roundRec", "roundRect", "In-scope method:"],
+      ["..addTo(stage)", "..addT", "addTo", "Extension method: Container"]
+    ]) {
+      const range = afterLine(anchor);
+      const text = "\n    " + prefix;
+      receiver[name] = await withEdit(range, text, async () => {
+        const at = document.positionAt(document.offsetAt(range.start) + text.length);
+        const result = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", document.uri, at);
+        const matches = result.items.filter(item => (item.label.label ?? item.label) === name);
+        assert.equal(matches.length, 1, `Expected one ${name} completion`);
+        const [item] = matches;
+        assert.ok(item.detail?.startsWith(detail), item.detail);
+        assert.equal(item.insertText.value, name + "($1)");
+        assert.equal(item.additionalTextEdits?.length ?? 0, 0);
+        return { detail: item.detail, snippet: item.insertText.value };
+      });
+    }
+    const body = afterLine("..appendChild(app.canvas)");
+    receiver.missing = await diagnostic(body, "\n    ..appendChildUNEXISTANT()", body.end.line + 1,
+      /Property 'appendChildUNEXISTANT' does not exist on type 'HTMLElement'/);
+  }
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-  return { sample, ready, repeated, typed, afterEdit, local, typo };
+  return { sample, ready, repeated, typed, afterEdit, local, typo, ...(receiver.missing && { receiver }) };
 }
 
 exports.run = async function run() {

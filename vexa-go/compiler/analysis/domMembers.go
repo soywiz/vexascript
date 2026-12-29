@@ -9,6 +9,8 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+const globalThisIntersection = " & typeof globalThis"
+
 var domGlobals = sync.OnceValue(func() *scope {
 	globals := standardGlobals().child()
 	bindings := globals.names
@@ -49,40 +51,51 @@ var domGlobals = sync.OnceValue(func() *scope {
 		}
 		binding, annotation, typed := strings.Cut(declaration, ":")
 		annotation = strings.TrimSuffix(strings.TrimSpace(annotation), ";")
-		annotation = strings.TrimSuffix(annotation, " & typeof globalThis")
+		runtimeType := strings.TrimSuffix(annotation, globalThisIntersection)
 		if !typed || !typeIdentifier(binding) {
 			continue
 		}
 		if annotation == "{" {
 			name = binding
-		} else if typeIdentifier(annotation) {
-			bindings[binding] = &Binding{Type: annotation, runtimeType: annotation, Kind: "var"}
+		} else if typeIdentifier(runtimeType) {
+			bindings[binding] = &Binding{Type: annotation, runtimeType: runtimeType, Kind: "var"}
 		}
 	}
 	return globals
 })
 
-func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, caller *scope) (typeMember, bool) {
-	name, arguments := typeReference(assertedNonNullType(r.receiverTypeWithArguments(receiver)))
+// Return the closed DOM type on a definite miss. Extensions still get a
+// chance to resolve the name before the checker reports a missing member.
+func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, caller *scope) (typeMember, string) {
+	// A global also exposes declarations outside the DOM interface. Keep
+	// this information through aliases and only strip it for member lookup.
+	annotation, global := strings.CutSuffix(assertedNonNullType(r.receiverTypeWithArguments(receiver)), globalThisIntersection)
+	name, arguments := typeReference(annotation)
+	dom := false
 	switch name {
 	case "Map", "ReadonlyMap", "Set", "ReadonlySet", "WeakMap", "WeakSet":
 		if class, _ := caller.classType(name); class != nil || r.Interface(name) != nil || caller.importedType(name).Declaration != nil {
-			return typeMember{}, false
+			return typeMember{}, ""
 		}
 	default:
 		constructor := caller.lookup(name)
 		if constructor == nil || !constructor.runtimeInstance {
 			if !r.domLibrary || !domTypeNames()[name] {
-				return typeMember{}, false
+				return typeMember{}, ""
 			}
+			dom = true
 		} else if class, _ := caller.classType(name); class != nil || r.Interface(name) != nil || caller.importedType(name).Declaration != nil {
-			return typeMember{}, false
+			return typeMember{}, ""
 		}
 	}
 	var result typeMember
-	walkRuntimeMembers(name, arguments, func(node syntax.Node, replacements map[string]string) bool {
+	open := global
+	complete := walkRuntimeMembers(name, arguments, func(node syntax.Node, replacements map[string]string) bool {
 		switch declaration := node.(type) {
 		case *syntax.InterfaceProperty:
+			if declaration.Name.Name == "[string]" {
+				open = true
+			}
 			if declaration.Name.Name != property {
 				return true
 			}
@@ -116,7 +129,27 @@ func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, ca
 		}
 		return true
 	})
-	return result, result.scope != nil
+	if !dom || !complete || open || result.scope != nil {
+		return result, ""
+	}
+	// Instance declarations cannot establish the absence of a static member
+	// or a member of an unrelated project type with the same name.
+	if id, ok := receiver.(*syntax.Identifier); ok {
+		if binding := r.Bindings[id]; binding != nil && binding.Kind == "class" {
+			return result, ""
+		}
+	}
+	origin := r.expressionType(receiver, caller).scope
+	if class, _ := origin.classType(name); origin == nil || class != nil || r.Interface(name) != nil || origin.importedType(name).Declaration != nil {
+		return result, ""
+	}
+	if inherited, ok := boxedMembers()["Object"][property]; ok {
+		if inherited.method != nil {
+			result = typeMember{name: "function", scope: caller, method: inherited.method}
+		}
+		return result, ""
+	}
+	return result, name
 }
 
 // domIndexedReturn resolves DOM overloads whose return type is indexed by a

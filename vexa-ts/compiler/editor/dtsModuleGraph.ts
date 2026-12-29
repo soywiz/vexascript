@@ -12,59 +12,63 @@ import type { Program } from "compiler/syntax/ast";
 import { parseSource } from "compiler/parse";
 import type { ModuleResolutionOptions } from "compiler/modulegraph/moduleResolution";
 import { dirname, extname, resolve } from "compiler/utils/path";
-import { vfs } from "compiler/vfs";
+import { vfs, type Vfs, type VfsStat } from "compiler/vfs";
 
-interface SourceCacheEntry {
-  mtimeMs: number;
-  result: string | null;
+export interface DtsModuleOptions extends ModuleResolutionOptions {
+  // Confine failed probes to a single traversal. A later graph may have new files.
+  fileStats?: Map<string, Promise<VfsStat>>;
 }
 
-interface ProgramCacheEntry {
-  mtimeMs: number;
-  result: Program | null;
+interface DtsFile {
+  ast: Program | null;
+  references: string[];
 }
 
-const sourceCache = new Map<string, SourceCacheEntry>();
-const programCache = new Map<string, ProgramCacheEntry>();
+interface CacheEntry {
+  mtimeMs: number;
+  result: Promise<DtsFile>;
+}
 
-/** Clears the shared per-file `.d.ts` source and program caches. */
+let files = new WeakMap<Vfs, Map<string, CacheEntry>>();
+
 export function clearDtsModuleGraphCache(): void {
-  sourceCache.clear();
-  programCache.clear();
+  files = new WeakMap();
 }
 
-/** Reads a `.d.ts` source, cached by path + mtime. */
-export async function readDtsSource(filePath: string, options: ModuleResolutionOptions = {}): Promise<string | null> {
-  const activeVfs = options.vfs ?? vfs();
-  const stat = await activeVfs.stat(filePath);
-  const mtimeMs = stat?.mtimeMs ?? -1;
-  const cached = sourceCache.get(filePath);
-  if (cached && cached.mtimeMs === mtimeMs) {
-    return cached.result;
-  }
-  const result = await activeVfs.readFile(filePath);
-  sourceCache.set(filePath, { mtimeMs, result });
-  return result;
+function declarationStat(path: string, options: DtsModuleOptions): Promise<VfsStat> {
+  const cached = options.fileStats?.get(path);
+  if (cached) return cached;
+  const pending = (options.vfs ?? vfs()).stat(path);
+  options.fileStats?.set(path, pending);
+  return pending;
 }
 
-/** Parses a `.d.ts` file into a Program, cached by path + mtime. */
-export async function parseDtsProgram(filePath: string, options: ModuleResolutionOptions = {}): Promise<Program | null> {
+/** References and declarations must come from the same source revision. */
+export async function loadDtsFile(filePath: string, options: DtsModuleOptions = {}): Promise<DtsFile> {
   const activeVfs = options.vfs ?? vfs();
-  const stat = await activeVfs.stat(filePath);
+  let cache = files.get(activeVfs);
+  if (!cache) {
+    cache = new Map<string, CacheEntry>();
+    files.set(activeVfs, cache);
+  }
+  const stat = await declarationStat(filePath, options);
   const mtimeMs = stat?.mtimeMs ?? -1;
-  const cached = programCache.get(filePath);
-  if (cached && cached.mtimeMs === mtimeMs) {
-    return cached.result;
+  const cached = cache.get(filePath);
+  if (cached && cached.mtimeMs === mtimeMs) return cached.result;
+  const result = activeVfs.readFile(filePath).then((source): DtsFile => {
+    if (source === null) return { ast: null, references: [] };
+    return {
+      ast: parseSource(source, { language: "typescript" }).ast ?? null,
+      references: extractTripleSlashReferencePaths(source)
+    };
+  });
+  cache.set(filePath, { mtimeMs, result });
+  try {
+    return await result;
+  } catch (error) {
+    if (cache.get(filePath)?.result === result) cache.delete(filePath);
+    throw error;
   }
-  const source = await readDtsSource(filePath, options);
-  if (source === null) {
-    programCache.set(filePath, { mtimeMs, result: null });
-    return null;
-  }
-  const parsed = parseSource(source, { language: "typescript" });
-  const result = parsed.ast ?? null;
-  programCache.set(filePath, { mtimeMs, result });
-  return result;
 }
 
 /**
@@ -77,7 +81,7 @@ export async function parseDtsProgram(filePath: string, options: ModuleResolutio
 export async function resolveRelativeDtsPath(
   importerFilePath: string,
   specifier: string,
-  options: ModuleResolutionOptions = {}
+  options: DtsModuleOptions = {}
 ): Promise<string | null> {
   if (!specifier.startsWith(".")) {
     return null;
@@ -111,11 +115,11 @@ export async function resolveRelativeDtsPath(
   ].filter(Boolean);
 
   for (const candidate of candidates) {
-    const stat = await activeVfs.stat(candidate).catch(() => null);
-    if (stat?.isDirectory) {
+    const stat = await declarationStat(candidate, options).catch(() => null);
+    if (!stat || stat.isDirectory) {
       continue;
     }
-    if (stat?.isFile || await activeVfs.fileExists(candidate)) {
+    if (stat.isFile || await activeVfs.fileExists(candidate)) {
       return candidate;
     }
   }

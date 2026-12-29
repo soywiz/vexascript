@@ -390,20 +390,22 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 func (r *Result) ExtensionFilter(receiver syntax.Node) func(Extension) bool {
 	name := extensionReceiverBase(r.receiverTypeWithArguments(receiver))
 	box := primitiveBox(name)
+	var receivers map[string]bool
 	return func(extension Extension) bool {
 		if name == "" || extension.Declaration == nil || extension.Instance || strings.HasPrefix(extension.Name, "operator") {
 			return false
 		}
-		if extension.Generic || box != "" && primitiveBox(extension.Receiver) == box {
+		if name == extension.Receiver || extension.Generic || box != "" && primitiveBox(extension.Receiver) == box {
 			return true
 		}
-		for checked, current := 0, name; current != "" && checked <= len(r.classes); checked++ {
-			if current == extension.Receiver {
-				return true
+		if receivers == nil {
+			origin := r.expressionType(receiver, r.lexicalScope(receiver.Location().Start.Offset)).scope
+			receivers = make(map[string]bool)
+			for candidate := range r.extensionReceiverNames(name, origin) {
+				receivers[candidate] = true
 			}
-			current = r.classes[current].Parent
 		}
-		return false
+		return receivers[extension.Receiver]
 	}
 }
 

@@ -1,0 +1,8 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"sourceFixture":"game-dom/cascade.vx"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":2},"contentChanges":[{"text":"document.body\n    ..setAttribute(\"role\", \"main\")\n    ..appendChild(document.createElement(\"span\"))\n    ..focus()\ndocument.body.click()\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"id":3}
+{"jsonrpc":"2.0","method":"shutdown","id":4}
+{"jsonrpc":"2.0","method":"exit"}

@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"cursorFixture":"extension-precedence/inherited/cascade.input"}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}},"useFixtureCursor":true,"id":2}
+{"jsonrpc":"2.0","method":"shutdown","id":3}
+{"jsonrpc":"2.0","method":"exit"}

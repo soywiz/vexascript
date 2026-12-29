@@ -59,7 +59,7 @@ func nullishUnion(name string) bool {
 	return false
 }
 
-func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.Identifier, receiver string, scope *scope) bool {
+func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.Identifier, receiver string, scope *scope, missingOn string) bool {
 	if r.skipTypeChecks {
 		return false
 	}
@@ -107,7 +107,10 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		return false
 	}
 	metadata, isMember := expression.Object.(*syntax.Member)
-	if missingPrimitiveMember(receiver, property.Name) || isMember && metadata.ImportMetadata() {
+	if missingOn != "" {
+		receiver = missingOn
+	}
+	if missingOn != "" || missingPrimitiveMember(receiver, property.Name) || isMember && metadata.ImportMetadata() {
 		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}

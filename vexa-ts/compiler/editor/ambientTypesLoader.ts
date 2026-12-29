@@ -4,9 +4,7 @@ import { setAmbientClassImports, type AmbientClassImport } from "compiler/module
 
 import {
   clearDtsModuleGraphCache,
-  extractTripleSlashReferencePaths,
-  parseDtsProgram,
-  readDtsSource
+  loadDtsFile
 } from "./dtsModuleGraph";
 import { resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
 import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "./crossFileContext";
@@ -56,14 +54,11 @@ async function parseAndCollect(
   }
   visited.add(filePath);
 
-  const source = await readDtsSource(filePath, { vfs });
-  if (source === null) {
-    return;
-  }
+  const { ast, references } = await loadDtsFile(filePath, { vfs });
 
   // Follow /// <reference path="..."> directives before adding statements from this file
   const dir = dirname(filePath);
-  for (const refPath of extractTripleSlashReferencePaths(source)) {
+  for (const refPath of references) {
     await parseAndCollect(
       resolve(dir, refPath),
       visited,
@@ -76,7 +71,6 @@ async function parseAndCollect(
     );
   }
 
-  const ast = await parseDtsProgram(filePath, { vfs });
   if (!ast) {
     return;
   }

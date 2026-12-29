@@ -115,23 +115,35 @@ func (r *Result) receiverExtension(receiver, name string, origin *scope) (Extens
 	if len(r.extensions) == 0 {
 		return Extension{}, false
 	}
-	if extension, ok := r.lookupExtension(receiver, name, "any"); ok {
-		return extension, true
-	}
-	base := extensionReceiverBase(receiver)
-	for info := range r.classHierarchy(base, origin) {
-		if extension, ok := r.lookupExtension(info.Declaration.Name.Name, name, "any"); ok {
+	for candidate := range r.extensionReceiverNames(receiver, origin) {
+		if extension, ok := r.lookupExtension(candidate, name, "any"); ok {
 			return extension, true
 		}
 	}
-	if r.domLibrary && domTypeNames()[base] {
-		for parent := range r.interfaceHierarchy(base) {
-			if extension, ok := r.lookupExtension(parent, name, "any"); ok {
-				return extension, true
+	return Extension{}, false
+}
+
+// Keep the full receiver for specialization. Follow each base in the scope
+// that declares it, even when the caller imported only the leaf class.
+func (r *Result) extensionReceiverNames(receiver string, origin *scope) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		if !yield(receiver) {
+			return
+		}
+		base := extensionReceiverBase(receiver)
+		for info := range r.classHierarchy(base, origin) {
+			if name := info.Declaration.Name.Name; name != base && !yield(name) {
+				return
+			}
+		}
+		if r.domLibrary && domTypeNames()[base] {
+			for parent := range r.interfaceHierarchy(base) {
+				if parent != base && !yield(parent) {
+					return
+				}
 			}
 		}
 	}
-	return Extension{}, false
 }
 
 func (r *Result) installExtension(ext Extension, exported bool) {

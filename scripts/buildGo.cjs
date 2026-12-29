@@ -1,5 +1,5 @@
 const { execFile } = require("node:child_process");
-const { chmod, copyFile, mkdir } = require("node:fs/promises");
+const { chmod, copyFile, mkdir, mkdtemp, rename, rm } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 const { promisify } = require("node:util");
 const root = resolve(__dirname, "..");
@@ -57,10 +57,19 @@ async function build(target) {
   await chmod(target.binary, 0o755);
 }
 
-async function bundle(target) {
-  const dir = join(root, "plugins/vscode/dist/native", target.id);
+async function bundle(target, output = join(root, "plugins/vscode/dist/native")) {
+  const dir = join(output, target.id);
   await mkdir(dir, { recursive: true });
-  await copyFile(target.binary, join(dir, target.executable));
+  // macOS can retain the previous code signature when an executable is
+  // overwritten in place. Publish a complete new file on the same volume.
+  const stage = await mkdtemp(join(dir, ".bundle-"));
+  try {
+    const binary = join(stage, target.executable);
+    await copyFile(target.binary, binary);
+    await rename(binary, join(dir, target.executable));
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
 }
 
 async function main(args) {

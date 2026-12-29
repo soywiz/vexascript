@@ -1,0 +1,5 @@
+import { Child } from "shapes-pkg"
+import { touch } from "./ext.vx"
+val child = Child()
+    ..touch()
+    ..tou^^^

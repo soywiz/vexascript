@@ -16,7 +16,7 @@ import {
   type ResolveContext
 } from "./crossFileContext";
 import { topLevelDeclarationNames } from "./declarationResolver";
-import { parseDtsProgram, resolveRelativeDtsPath } from "./dtsModuleGraph";
+import { loadDtsFile, resolveRelativeDtsPath } from "./dtsModuleGraph";
 
 function identifierLocation(filePath: string, identifier: Identifier): Location | null {
   const range = nodeRange(identifier);
@@ -43,7 +43,7 @@ async function navigationProgram(filePath: string, context: ResolveContext): Pro
   if (session?.ast) {
     return session.ast;
   }
-  return parseDtsProgram(filePath, { vfs: context.vfs });
+  return (await loadDtsFile(filePath, { vfs: context.vfs })).ast;
 }
 
 function directDeclarationLocation(

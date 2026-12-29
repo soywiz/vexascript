@@ -31,6 +31,10 @@ func (r *Result) lexicalScope(offset int) *scope {
 	return selected
 }
 
+func (b *Binding) ImplicitReceiver() bool {
+	return b.Kind == "extensionMember" || b.Kind == "implicitExtension"
+}
+
 // LexicalBindings returns each enclosing scope's symbols in declaration order,
 // starting with the innermost scope and ending with the source file.
 func (r *Result) LexicalBindings(offset int) [][]Binding {
@@ -38,12 +42,24 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 	var result [][]Binding
 	for current := selected; current != nil; current = current.parent {
 		var bindings []Binding
-		for _, binding := range current.names {
-			if binding.Name != nil {
-				copy := *binding
+		for name, binding := range current.names {
+			copy := *binding
+			if binding.ImplicitReceiver() {
+				access, _ := classMemberAccess(binding.Declaration)
+				if name == "constructor" || !selected.canAccessClassMember(binding.methodOwner, access) {
+					continue
+				}
+				if copy.Name == nil {
+					copy.Name = &syntax.Identifier{Name: name}
+				}
+			}
+			if copy.Name != nil {
 				copy.Type = selected.bindingType(binding)
 				if method, ok := binding.Declaration.(*syntax.Method); ok && r.methodResults[method] != "" {
 					copy.Type = r.methodResults[method]
+				}
+				if receiver := current.names["this"]; receiver != nil && copy.Type == "this" && binding.ImplicitReceiver() {
+					copy.Type = receiver.Type
 				}
 				bindings = append(bindings, copy)
 			}
@@ -60,8 +76,10 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 				bindings = append(bindings, Binding{Name: identifier, Declaration: alias.definition, Type: name, Kind: "class"})
 			}
 		}
-		slices.SortFunc(bindings, func(a, b Binding) int { return cmp.Compare(a.Name.Range.Start.Offset, b.Name.Range.Start.Offset) })
-		if receiver := current.names["this"]; receiver != nil && receiver.Name == nil && current.enclosingClass != nil {
+		slices.SortFunc(bindings, func(a, b Binding) int {
+			return cmp.Or(cmp.Compare(a.Name.Range.Start.Offset, b.Name.Range.Start.Offset), cmp.Compare(a.Name.Name, b.Name.Name))
+		})
+		if receiver := current.names["this"]; receiver != nil && receiver.Name == nil && (current.enclosingClass != nil || receiver.Kind == "extensionReceiver") {
 			bindings = append([]Binding{{Name: &syntax.Identifier{Name: "this"}, Kind: "variable", Type: receiver.Type}}, bindings...)
 		}
 		result = append(result, bindings)

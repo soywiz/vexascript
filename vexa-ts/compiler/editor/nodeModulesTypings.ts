@@ -10,9 +10,8 @@ import { vfs, type Vfs } from "compiler/vfs";
 import { nodeRange, offsetToPosition, positionToOffset } from "./ranges";
 import {
   clearDtsModuleGraphCache,
-  extractTripleSlashReferencePaths,
-  parseDtsProgram,
-  readDtsSource,
+  loadDtsFile,
+  type DtsModuleOptions,
   resolveRelativeDtsPath
 } from "./dtsModuleGraph";
 import type { Range } from "vscode-languageserver";
@@ -154,7 +153,7 @@ export function clearNodeModuleTypingsCache(): void {
 async function resolveReexportedTypingsPath(
   importerTypingsPath: string,
   specifier: string,
-  options: ModuleResolutionOptions
+  options: DtsModuleOptions
 ): Promise<string | null> {
   if (specifier.startsWith(".")) {
     return resolveRelativeDtsPath(importerTypingsPath, specifier, options);
@@ -164,7 +163,7 @@ async function resolveReexportedTypingsPath(
 
 async function getTypingsFileIndex(
   typingsPath: string,
-  options: ModuleResolutionOptions,
+  options: DtsModuleOptions,
   workCounters?: NodeModuleTypingsWorkCounters
 ): Promise<TypingsFileIndex | null> {
   const cached = typingsFileIndexCache.get(typingsPath);
@@ -178,11 +177,10 @@ async function getTypingsFileIndex(
     workCounters.typingsFileIndexBuilds = (workCounters.typingsFileIndexBuilds ?? 0) + 1;
   }
   const pending = (async (): Promise<TypingsFileIndex | null> => {
-    const ast = await parseDtsProgram(typingsPath, options);
+    const { ast, references } = await loadDtsFile(typingsPath, options);
     if (!ast) return null;
-    const source = await readDtsSource(typingsPath, options);
     const supportSpecifiers = [...new Set<string>([
-      ...(source ? extractTripleSlashReferencePaths(source) : []),
+      ...references,
       ...extractImportedTypingsSpecifiers(ast)
     ])];
     const edgeSpecifiers = [...new Set<string>([
@@ -504,7 +502,7 @@ async function collectSupportImports(
 
 async function collectTypingsDeclarations(
   typingsPath: string,
-  options: ModuleResolutionOptions,
+  options: DtsModuleOptions,
   visited: Set<string>,
   workCounters?: NodeModuleTypingsWorkCounters
 ): Promise<NodeModuleDeclarationEntry[]> {
@@ -582,7 +580,7 @@ async function collectTypingsDeclarations(
 async function collectSelectiveTypingsDeclarations(
   typingsPath: string,
   exportedNamesWanted: ReadonlySet<string>,
-  options: ModuleResolutionOptions,
+  options: DtsModuleOptions,
   visited: Set<string>,
   includeAllTopLevel = false,
   workCounters?: NodeModuleTypingsWorkCounters
@@ -801,7 +799,7 @@ async function collectNodeModulePublicExports(
   visiting.add(typingsPath);
   if (workCounters) workCounters.publicExportFilesVisited += 1;
 
-  const ast = await parseDtsProgram(typingsPath, options);
+  const { ast } = await loadDtsFile(typingsPath, options);
   if (!ast) {
     visiting.delete(typingsPath);
     collectedByPath.set(typingsPath, []);
@@ -982,30 +980,8 @@ export async function getNodeModuleTypings(
     return cached.result;
   }
 
-  const rootIndex = await getTypingsFileIndex(typingsPath, { vfs: activeVfs }, workCounters);
-  if (!rootIndex) {
-    return null;
-  }
-  const declarationEntries = await collectTypingsDeclarations(
-    typingsPath,
-    { vfs: activeVfs },
-    new Set<string>(),
-    workCounters
-  );
-  const declarations = declarationEntries.map((entry) => entry.statement);
-
-  const defaultExportName =
-    detectExportEqualsName(rootIndex.ast) ??
-    detectNamespaceName(rootIndex.ast) ??
-    packageName;
-
-  const result: NodeModuleTypings = {
-    typingsPath,
-    declarations,
-    declarationEntries,
-    defaultExportName,
-  };
-
+  const result = await collectModuleTypings(typingsPath, packageName, activeVfs, workCounters);
+  if (!result) return null;
   cache.set(typingsPath, { typingsPath, mtimeMs, result });
   return result;
 }
@@ -1063,29 +1039,8 @@ export async function getNodeModuleTypingsForImportNames(
     workCounters.selectiveTypingsBuilds = (workCounters.selectiveTypingsBuilds ?? 0) + 1;
   }
 
-  const rootIndex = await getTypingsFileIndex(typingsPath, { vfs: activeVfs }, workCounters);
-  if (!rootIndex) {
-    return null;
-  }
-  const declarationEntries = await collectSelectiveTypingsDeclarations(
-    typingsPath,
-    accumulatedWantedNames,
-    { vfs: activeVfs },
-    new Set<string>(),
-    false,
-    workCounters
-  );
-  const declarations = declarationEntries.map((entry) => entry.statement);
-  const defaultExportName =
-    detectExportEqualsName(rootIndex.ast) ??
-    detectNamespaceName(rootIndex.ast) ??
-    packageName;
-  const result: NodeModuleTypings = {
-    typingsPath,
-    declarations,
-    declarationEntries,
-    defaultExportName
-  };
+  const result = await collectModuleTypings(typingsPath, packageName, activeVfs, workCounters, accumulatedWantedNames);
+  if (!result) return null;
   selectiveCache.set(selectiveKey, { typingsPath, mtimeMs, cacheKey, result });
   selectiveSupersetCache.set(typingsPath, {
     mtimeMs,
@@ -1093,6 +1048,27 @@ export async function getNodeModuleTypingsForImportNames(
     result
   });
   return result;
+}
+
+async function collectModuleTypings(
+  typingsPath: string,
+  packageName: string,
+  vfs: Vfs,
+  workCounters?: NodeModuleTypingsWorkCounters,
+  wantedNames?: ReadonlySet<string>
+): Promise<NodeModuleTypings | null> {
+  const options: DtsModuleOptions = { vfs, fileStats: new Map() };
+  const root = await getTypingsFileIndex(typingsPath, options, workCounters);
+  if (!root) return null;
+  const declarationEntries = wantedNames
+    ? await collectSelectiveTypingsDeclarations(typingsPath, wantedNames, options, new Set<string>(), false, workCounters)
+    : await collectTypingsDeclarations(typingsPath, options, new Set<string>(), workCounters);
+  return {
+    typingsPath,
+    declarations: declarationEntries.map((entry) => entry.statement),
+    declarationEntries,
+    defaultExportName: detectExportEqualsName(root.ast) ?? detectNamespaceName(root.ast) ?? packageName
+  };
 }
 
 export interface NodeModuleMemberLocation {

@@ -1,0 +1,12 @@
+document.body
+    ..setAttribute("role", "main")
+    ..appendChild(document.createElement("span"))
+    ..appendChildUNEXISTANT()
+document.body.missing()
+document.body.dataset.customName = "text"
+document.body..focus()..toString()
+URL.createObjectURL(new Blob())
+val AudioContextClass = window.AudioContext
+val globalWindow = window
+val Context = globalWindow.AudioContext
+val density: number = globalWindow.devicePixelRatio

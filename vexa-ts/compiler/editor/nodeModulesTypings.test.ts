@@ -18,6 +18,7 @@ import { sourceWithCursor } from "../test/sourceWithCursor";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 import { collectCrossFileTypeDiagnostics } from "./crossFileTypeDiagnostics";
 import { collectCrossFileMemberDiagnostics } from "./memberDiagnostics";
+import { LocalVfs } from "../../cli/localVfs";
 
 const MINI_DTS = dedent`
   declare function pkg(x: string): pkg.Result;
@@ -44,6 +45,41 @@ async function makePackageWithTypings(root: string, pkgName: string, dts: string
 }
 
 describe("node_modules typings resolution", () => {
+  it("probes a shared declaration once per graph, including misses, and reloads after invalidation", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-shared-dts-"));
+    const importer = join(root, "main.vx");
+    const dir = join(root, "node_modules", "pkg");
+    const shared = join(dir, "shared.d.ts");
+    await makePackageWithTypings(root, "pkg", 'export * from "./left"; export * from "./right";');
+    for (const name of ["left", "right"]) {
+      await writeFile(join(dir, name + ".d.ts"), 'export * from "./shared";', "utf8");
+    }
+    await writeFile(shared, "export interface Before {}", "utf8");
+    const probes = new Map<string, number>();
+    class CountingVfs extends LocalVfs {
+      override async stat(path: string) {
+        probes.set(path, (probes.get(path) ?? 0) + 1);
+        return super.stat(path);
+      }
+    }
+    const vfs = new CountingVfs();
+    const load = () => getNodeModuleTypings(importer, "pkg", { vfs });
+    const [first, concurrent] = await Promise.all([load(), load()]);
+    const declaration = (typings: typeof first) => typings?.declarationEntries.find(entry => entry.typingsPath === shared);
+    expect(declaration(first)?.statement).toBeDefined();
+    expect(declaration(concurrent)?.statement).toBe(declaration(first)?.statement);
+    expect(probes.get(join(dir, "shared"))).toBe(1);
+    expect(probes.get(shared)).toBe(1);
+    probes.clear();
+    await load();
+    expect(probes.has(shared)).toBe(false);
+    await writeFile(shared, "export interface After {}", "utf8");
+    clearNodeModuleTypingsCache();
+    const updated = await load();
+    expect(declaration(updated)?.statement).not.toBe(declaration(first)?.statement);
+    expect(probes.get(shared)).toBe(1);
+  });
+
   it("resolves typings from node_modules package.json typings field", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-nm-typings-"));
     await makePackageWithTypings(root, "pkg", MINI_DTS);

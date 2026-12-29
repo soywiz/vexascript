@@ -298,6 +298,9 @@
   ]},
   {"name": "lsp-call-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-call-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "call-navigation/GameObject.vx", "destination": "base/GameObject.vx"}, {"source": "call-navigation/geometry.vx", "destination": "function/geometry.vx"}]},
   {"name": "lsp-builtin-module-diagnostics", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-builtin-module-diagnostics.input", "capabilities": ["diagnosticProvider"], "setup": []},
+  {"name": "lsp-dom-cascade-diagnostics", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-dom-cascade-diagnostics.input", "setup": [
+    {"source": "game-dom/vexascript.json", "destination": "vexascript.json"}
+  ]},
   {"name": "lsp-local-diagnostic-corpus", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-local-diagnostic-corpus.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "member-completions/project/merge-ambient-import/tsconfig.json", "destination": "unused/tsconfig.json"}, {"source": "member-completions/project/merge-ambient-import/packages/@types/fixture/index.d.ts", "destination": "unused/node_modules/@types/fixture/index.d.ts"}, {"source": "member-completions/project/merge-ambient-import/packages/@types/fixture/package.json", "destination": "unused/node_modules/@types/fixture/package.json"}]},
   {"name": "lsp-dependency-diagnostic-corpus", "args": ["lsp", "--stdio"], "input": "lsp-dependency-diagnostic-corpus.input", "protocol": "lsp", "setup": [
     {"source": "diagnostic-projects/dependencies/type-collision/GameScene.vx","destination": "type-collision/GameScene.vx"},
@@ -726,6 +729,11 @@
   ]},
   {"name": "lsp-imported-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-imported-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/imported-extension/duration.ts", "destination": "imported-extension/duration.ts"}
+  ]},
+  {"name": "lsp-inherited-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-inherited-extension-completions.input", "protocol": "lsp", "setup": [
+    {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},
+    {"source": "extension-precedence/inherited/nested.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"},
+    {"source": "extension-precedence/property.vx", "destination": "ext.vx"}
   ]},
   {"name": "lsp-import-order", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-import-order.input", "setup": [
     {"source": "import-order/api.ts", "destination": "api.ts"},

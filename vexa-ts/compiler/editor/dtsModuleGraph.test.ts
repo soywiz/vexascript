@@ -2,7 +2,36 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "../test/expect";
-import { extractTripleSlashReferencePaths, resolveRelativeDtsPath } from "./dtsModuleGraph";
+import { Vfs, VfsStat } from "../vfs";
+import { extractTripleSlashReferencePaths, loadDtsFile, resolveRelativeDtsPath } from "./dtsModuleGraph";
+
+describe("loadDtsFile", () => {
+  it("shares a revision across simultaneous readers and keeps virtual workspaces separate", async () => {
+    class Declarations extends Vfs {
+      revision = 1;
+      reads = 0;
+      override async stat() { return new VfsStat(this.revision, true); }
+      override async readFile() {
+        this.reads++;
+        return `/// <reference path="./v${this.revision}.d.ts" />\ninterface Shape {}`;
+      }
+    }
+    const vfs = new Declarations();
+    const read = () => loadDtsFile("/shared.d.ts", { vfs });
+    const [first, concurrent] = await Promise.all([read(), read()]);
+    expect(first.ast).not.toBeNull();
+    expect(concurrent.ast).toBe(first.ast);
+    expect(first.references).toEqual(["./v1.d.ts"]);
+    expect(vfs.reads).toBe(1);
+    const other = await loadDtsFile("/shared.d.ts", { vfs: new Declarations() });
+    expect(other.ast).not.toBe(first.ast);
+    vfs.revision++;
+    const updated = await read();
+    expect(updated.references).toEqual(["./v2.d.ts"]);
+    expect(updated.ast).not.toBe(first.ast);
+    expect(vfs.reads).toBe(2);
+  });
+});
 
 describe("extractTripleSlashReferencePaths", () => {
   it("extracts double-quoted reference paths", () => {
