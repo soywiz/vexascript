@@ -1,0 +1,7 @@
+enum context { req }
+interface RequestInfo { path: string }
+interface HandlerContext { req: RequestInfo }
+function run(value: HandlerContext) {
+  const context = value
+  return context.req.^^^path
+}

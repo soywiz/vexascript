@@ -1,0 +1,6 @@
+namespace context { export namespace req { export const wrong = 0 } }
+interface RequestInfo { path: string }
+interface HandlerContext { req: RequestInfo }
+function run(context: HandlerContext) {
+  return context.req.^^^path
+}

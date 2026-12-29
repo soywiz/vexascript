@@ -184,6 +184,8 @@ export async function collectCrossFileTypeDiagnostics(
     sourceRoots: params.sourceRoots,
     ...(params.importMappings ? { importMappings: params.importMappings } : {}),
     ...(params.baseUrl ? { baseUrl: params.baseUrl } : {}),
+    externalDeclarations: session.externalDeclarations,
+    externalDeclarationLocations: session.externalDeclarationLocations,
     classResolverCache: createClassResolverCache(),
     ...(params.getSessionForFilePath
       ? { getSessionForFilePath: params.getSessionForFilePath }

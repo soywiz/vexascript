@@ -1,0 +1,2 @@
+class RouterRequest { wrong: string = "" }
+interface RouterRequest { invalid: number }

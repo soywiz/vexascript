@@ -768,6 +768,9 @@
     {"source": "member-completions/project/imported-static-inheritance/Box3.vx", "destination": "imported-static-inheritance/Box3.vx"},
     {"source": "member-completions/project/imported-is-guard/ast.vx", "destination": "imported-instanceof-guard/ast.vx"},
     {"source": "member-completions/project/imported-is-guard/ast.vx", "destination": "imported-incomplete-member/ast.vx"},
+    {"source": "member-completions/project/package-receiver/packages/test-router/index.d.ts", "destination": "package-receiver/node_modules/test-router/index.d.ts"},
+    {"source": "member-completions/project/package-receiver/packages/test-router/package.json", "destination": "package-receiver/node_modules/test-router/package.json"},
+    {"source": "member-completions/project/package-receiver/other.vx", "destination": "package-receiver/other.vx"},
     {"source": "member-completions/project/alias-source/scenarios.vx", "destination": "imported-structural-member/scenarios.vx"}
   ]},
   {"name": "lsp-base-factory", "args": ["lsp", "--stdio"], "input": "lsp-base-factory.input", "protocol": "lsp", "setup": []},

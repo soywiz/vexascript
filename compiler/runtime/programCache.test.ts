@@ -77,6 +77,25 @@ describe("runtime program cache", () => {
     }
   });
 
+  it("retains a Node declaration tree without serializing it and replaces it on a hash change", async () => {
+    let serialized = 0;
+    const source = "/runtime/identity.d.ts";
+    const original = Object.assign(new Program([]), {
+      toJSON() {
+        serialized++;
+        return {};
+      }
+    });
+    const load = () => Promise.resolve(new Program([]));
+    const first = await cacheProgram(source, "v1", async () => original);
+    const same = await cacheProgram(source, "v1", load);
+    const changed = await cacheProgram(source, "v2", load);
+    expect(serialized).toBe(0);
+    expect(same).toBe(first);
+    expect(changed === first).toBe(false);
+    expect(await cacheProgram(source, "v2", load)).toBe(changed);
+  });
+
   it("keeps Node programs in memory without touching VFS or localStorage", async () => {
     const previousDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const previousBuiltinModule = process.getBuiltinModule;

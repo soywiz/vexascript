@@ -7,7 +7,7 @@ import { compileParsedSource } from "compiler/pipeline/compile";
 import { parseSource } from "compiler/pipeline/parse";
 import { resolveImportTargetFilePath } from "compiler/moduleResolution";
 import { dirname, extname, relative, resolve } from "compiler/utils/path";
-import { vfs, type Vfs } from "compiler/vfs";
+import { vfs, type Vfs, type VfsDirEntry } from "compiler/vfs";
 
 export interface ProjectSessionLike {
   source?: string;
@@ -321,6 +321,8 @@ function rootsKey(
   return `${vfsKey(vfsValue)}:${roots}:${importMappingsKey(importMappings)}`;
 }
 
+const WORKSPACE_BATCH_SIZE = 16;
+
 export class ProjectIndex {
   private readonly sourceRoots: string[];
   private readonly vfs: Vfs;
@@ -419,27 +421,35 @@ export class ProjectIndex {
 
   private async readWorkspaceFiles(): Promise<string[]> {
     const files: string[] = [];
-    const stack = [...this.sourceRoots];
+    const stack: Array<{ path: string; entries?: VfsDirEntry[] }> =
+      this.sourceRoots.map(path => ({ path }));
 
     while (stack.length > 0) {
-      const current = stack.pop();
-      if (!current) {
-        continue;
+      // Prefetch siblings together, but visit them in the original depth-first
+      // order. Discovery order can break ties between auto-import providers.
+      if (!stack[stack.length - 1]!.entries) {
+        const batch = [];
+        for (let i = stack.length - 1; i >= 0 && batch.length < WORKSPACE_BATCH_SIZE; i--) {
+          const directory = stack[i]!;
+          if (directory.entries) break;
+          batch.push(directory);
+        }
+        await Promise.all(batch.map(async directory => {
+          try {
+            directory.entries = await this.vfs.readDir(directory.path);
+          } catch {
+            directory.entries = [];
+          }
+        }));
       }
-      let entries;
-      try {
-        entries = await this.vfs.readDir(current);
-      } catch {
-        continue;
-      }
-
-      for (const entry of entries) {
+      const current = stack.pop()!;
+      for (const entry of current.entries!) {
         if (entry.name === "node_modules" || entry.name.startsWith(".")) {
           continue;
         }
-        const fullPath = resolve(current, entry.name);
+        const fullPath = resolve(current.path, entry.name);
         if (entry.isDirectory) {
-          stack.push(fullPath);
+          stack.push({ path: fullPath });
         } else if (entry.isFile && extname(entry.name) === ".vx") {
           files.push(fullPath);
         }
@@ -516,16 +526,17 @@ export class ProjectIndex {
     this.pendingDiskSessions.delete(normalized);
   }
 
-  private async loadDiskSession(normalized: string): Promise<CachedDiskSession | null> {
-    let fileStats;
-    try {
-      this.metrics.diskStatCalls += 1;
-      fileStats = await this.vfs.stat(normalized);
-    } catch {
-      return null;
-    }
-    if (!fileStats || fileStats.isFile === false) {
-      return null;
+  private async loadDiskSession(normalized: string, listedFile: boolean): Promise<CachedDiskSession | null> {
+    // A directory listing already established the file kind. The read still
+    // handles entries removed between discovery and indexing.
+    if (!listedFile) {
+      try {
+        this.metrics.diskStatCalls += 1;
+        const stats = await this.vfs.stat(normalized);
+        if (!stats || stats.isFile === false) return null;
+      } catch {
+        return null;
+      }
     }
     let source;
     try {
@@ -549,7 +560,7 @@ export class ProjectIndex {
     return session;
   }
 
-  private async getDiskSession(filePath: string): Promise<CachedDiskSession | null> {
+  private async getDiskSession(filePath: string, listedFile = false): Promise<CachedDiskSession | null> {
     const normalized = resolve(filePath);
     this.metrics.diskSessionRequests += 1;
     if (this.diskSessions.has(normalized)) {
@@ -564,7 +575,7 @@ export class ProjectIndex {
 
     this.metrics.diskSessionCacheMisses += 1;
     let promise: Promise<CachedDiskSession | null>;
-    promise = this.loadDiskSession(normalized).then((loaded) => {
+    promise = this.loadDiskSession(normalized, listedFile).then((loaded) => {
       if (this.pendingDiskSessions.get(normalized) === promise) {
         this.diskSessions.set(normalized, loaded);
       }
@@ -592,7 +603,7 @@ export class ProjectIndex {
     return disk && mayContainName(disk.source, requiredName) ? this.diskSession(disk) : null;
   }
 
-  async getIndexedFileData(filePath: string, requiredName?: string): Promise<IndexedFileData | null> {
+  async getIndexedFileData(filePath: string, requiredName?: string, listedFile = false): Promise<IndexedFileData | null> {
     this.metrics.indexedDataRequests += 1;
     const normalized = resolve(filePath);
     // A newer change or undo may supersede the index while we wait.
@@ -606,7 +617,7 @@ export class ProjectIndex {
       this.metrics.openOverrideHits += 1;
       return open.indexed;
     }
-    const disk = await this.getDiskSession(normalized);
+    const disk = await this.getDiskSession(normalized, listedFile);
     if (!disk || !mayContainName(disk.source, requiredName)) return null;
     const indexed = disk.indexed ?? indexFileData(this.diskSession(disk).ast, normalized, this.vfs, this.importMappings);
     disk.indexed = indexed;
@@ -663,11 +674,10 @@ export class ProjectIndex {
       declaration: ProjectTopLevelDeclaration;
     }> = [];
 
-    const paths = await this.scanMyFiles();
-    const batchSize = 16;
-    for (let start = 0; start < paths.length; start += batchSize) {
-      const batch = paths.slice(start, start + batchSize);
-      const indexed = await Promise.all(batch.map(path => this.getIndexedFileData(path, receiverType)));
+    const paths = await this.scanMyFiles(receiverType);
+    for (let start = 0; start < paths.length; start += WORKSPACE_BATCH_SIZE) {
+      const batch = paths.slice(start, start + WORKSPACE_BATCH_SIZE);
+      const indexed = await Promise.all(batch.map(path => this.getIndexedFileData(path, receiverType, true)));
       for (let i = 0; i < batch.length; i++) {
         for (const declaration of indexed[i]?.declarations ?? []) {
           if (normalizedQuery && !declaration.name.toLowerCase().includes(normalizedQuery)) continue;

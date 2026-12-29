@@ -139,6 +139,32 @@ describe("cross-file type diagnostics", () => {
     expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
   });
 
+  it("uses the imported package class without probing unrelated files for a matching interface", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-package-receiver-"));
+    const pkg = join(root, "node_modules", "test-router");
+    await mkdir(pkg, { recursive: true });
+    await writeFile(join(pkg, "package.json"), '{"name":"test-router","types":"index.d.ts"}');
+    await writeFile(join(pkg, "index.d.ts"), 'export { RouterRequest } from "./request"');
+    await writeFile(join(pkg, "request.d.ts"), "export declare class RouterRequest<T> { path: T }");
+    const unrelated = join(root, "other.vx");
+    await writeFile(unrelated, "interface RouterRequest { unrelated: string }");
+    const uri = pathToFileURL(join(root, "main.vx")).href;
+    const source = 'import { RouterRequest } from "test-router"\nconst req = new RouterRequest<string>()';
+    const imported = await collectAllImportedDeclarations(createAnalysisSession(source).ast!, { uri, sourceRoots: [root] });
+    const session = createAnalysisSession(source, imported);
+    let probes = 0;
+    const diagnostics = await collectCrossFileTypeDiagnostics({
+      uri, session, sourceRoots: [root],
+      getSessionForFilePath(file) {
+        if (file === unrelated) probes++;
+        return null;
+      }
+    });
+    expect(session.semanticIssues).toEqual([]);
+    expect(diagnostics).toEqual([]);
+    expect(probes).toBe(0);
+  });
+
   it("does not let a transitive dependency alias shadow a project class", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-cross-type-collision-"));
     const packageDir = join(root, "node_modules", "color-like");

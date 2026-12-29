@@ -17,6 +17,7 @@ import {
   scanProjectMyFiles,
   type ProjectContext
 } from "./projectAnalysis";
+import type { DeclarationLocation } from "./analysisSession";
 import { getNodeModuleTypings } from "./nodeModulesTypings";
 
 export type NamedTopLevelDeclaration =
@@ -40,6 +41,7 @@ export interface ResolveTopLevelDeclarationOptions<T extends Statement> extends 
   currentFilePath: string | null;
   predicate: TopLevelDeclarationPredicate<T>;
   externalDeclarations?: readonly Statement[] | undefined;
+  externalDeclarationLocations?: ReadonlyMap<Statement, DeclarationLocation> | undefined;
   includeRuntime?: boolean;
   sourceRoots?: string[];
 }
@@ -393,6 +395,20 @@ export async function resolveTopLevelDeclarationAcrossFiles<T extends Statement>
     }
   }
 
+  // A package can supply the type of a callback parameter or return value
+  // without a named import of that class. Keep its original declaration path.
+  let externalClass = false;
+  for (const statement of options.externalDeclarations ?? []) {
+    const declaration = unwrapExportedDeclaration(statement);
+    if (!(declaration instanceof ClassStatement) || declaration.name.name !== options.name) continue;
+    externalClass = true;
+    const origin = options.externalDeclarationLocations?.get(declaration)
+      ?? options.externalDeclarationLocations?.get(statement);
+    if (origin && options.predicate(declaration)) {
+      return { declaration, filePath: origin.filePath };
+    }
+  }
+
   if (options.includeRuntime) {
     for (const runtime of await runtimeDeclarationsForCurrentFile(options.currentFilePath)) {
       const runtimeDeclaration = findTopLevelDeclarationInProgram(
@@ -409,9 +425,10 @@ export async function resolveTopLevelDeclarationAcrossFiles<T extends Statement>
     }
   }
 
-  // Once an interface is in scope, an unrelated workspace declaration
-  // with the same spelling cannot supply its class or enum members.
-  if (options.name.startsWith("{") ||
+  // Unrelated workspace declarations cannot supply members for an in-scope
+  // class or interface. In particular they cannot augment a package class.
+  if (externalClass || options.name.startsWith("{") ||
+      findTopLevelDeclarationInProgram(options.ast, options.name, isClassStatement) ||
       findTopLevelDeclarationInProgram(options.ast, options.name, isInterfaceStatement) ||
       options.externalDeclarations?.some(item => {
         const declaration = unwrapExportedDeclaration(item);

@@ -611,6 +611,7 @@ export async function resolveClassStatementAcrossFiles(
     predicate: isClassStatement,
     includeRuntime: true,
     sourceRoots: options.sourceRoots ?? [],
+    externalDeclarationLocations: options.externalDeclarationLocations,
     externalDeclarations: options.externalDeclarations,
     ...(options.getSessionForFilePath
       ? { getSessionForFilePath: options.getSessionForFilePath }
@@ -689,6 +690,7 @@ export async function resolveInterfaceStatementAcrossFiles(
     currentFilePath: options.uri ? uriToFilePath(options.uri) : null,
     predicate: isInterfaceStatement,
     includeRuntime: true,
+    externalDeclarations: options.externalDeclarations,
     sourceRoots: options.sourceRoots ?? [],
     ...(options.getSessionForFilePath
       ? { getSessionForFilePath: options.getSessionForFilePath }

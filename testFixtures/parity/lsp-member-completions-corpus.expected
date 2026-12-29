@@ -28,4 +28,7 @@
 {"id":114,"result":[{"detail":"Class property: Function","kind":5,"label":"constructor","sortText":"2-constructor"},{"detail":"Class property: string","kind":5,"label":"value","sortText":"2-value"},{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: () => string","insertText":"getValue($1)","insertTextFormat":2,"kind":2,"label":"getValue","sortText":"2-getValue"}]}
 {"id":115,"result":[{"command":{"command":"editor.action.triggerParameterHints","title":"Trigger parameter hints"},"detail":"Class method: (width: number) => void","insertText":"resize($1)","insertTextFormat":2,"kind":2,"label":"resize","sortText":"2-resize"}]}
 {"id":116,"result":[{"detail":"Type alias property: string","kind":5,"label":"meta","sortText":"2-meta"},{"detail":"Type alias property: { name: \"id\", value: number }","kind":5,"label":"id","sortText":"2-id"},{"detail":"Type alias property: { name: \"title\", value: string }","kind":5,"label":"title","sortText":"2-title"}]}
+{"id":117,"result":[{"detail":"Interface property: string","kind":5,"label":"path","sortText":"2-path"}]}
+{"id":118,"result":[{"detail":"Interface property: string","kind":5,"label":"path","sortText":"2-path"}]}
+{"id":119,"result":[{"detail":"Interface property: string","kind":5,"label":"path","sortText":"2-path"}]}
 {"id":1000,"result":null}

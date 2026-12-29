@@ -1,4 +1,5 @@
 import { describe, expect, it, join, mkdtemp, tmpdir, writeFile } from "../test/expect";
+import { Vfs, VfsDirEntry } from "../vfs";
 import { getProjectIndex } from "./projectIndex";
 
 describe("ProjectIndex", () => {
@@ -43,6 +44,55 @@ describe("ProjectIndex", () => {
     expect(index.getMetrics().analysisBuilds).toBe(1);
   });
 
+
+  it("reads sibling directories in bounded batches without changing depth-first order", async () => {
+    let active = 0;
+    let peak = 0;
+    const directories = Array.from({ length: 40 }, (_, i) => new VfsDirEntry(String(i), false, true));
+    const file = new VfsDirEntry("item.vx", true, false);
+    class Tree extends Vfs {
+      override async readDir(path: string): Promise<VfsDirEntry[]> {
+        active++;
+        peak = Math.max(peak, active);
+        await Promise.resolve();
+        active--;
+        if (path === "/root") return [file, ...directories];
+        if (path === "/root/38") throw new Error("unreadable");
+        if (path === "/root/39") return [file, new VfsDirEntry("child", false, true)];
+        return [file];
+      }
+    }
+    const index = getProjectIndex(["/root"], new Tree());
+    const files = await index.scanMyFiles();
+    expect(files).toEqual([
+      "/root/item.vx", "/root/39/item.vx", "/root/39/child/item.vx",
+      ...directories.slice(0, 38).reverse().map(entry => "/root/" + entry.name + "/item.vx")
+    ]);
+    expect(peak > 1).toBe(true);
+    expect(peak).toBeLessThanOrEqual(16);
+  });
+
+  it("uses the workspace listing for file kinds and filters repeat searches before indexing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-index-exports-"));
+    const index = getProjectIndex([root]);
+    index.enableFileWatching();
+    const provider = join(root, "store.vx");
+    const other = join(root, "other.vx");
+    await writeFile(provider, "export fun Store.read(): int { return 1 }");
+    await writeFile(other, "export class Other {}");
+    const collect = () => index.collectWorkspaceTopLevelDeclarations("", "Store");
+    const [first, concurrent] = await Promise.all([collect(), collect()]);
+    expect(first.map(item => item.declaration.name)).toEqual(["read"]);
+    expect(concurrent).toEqual(first);
+    expect(index.getMetrics()).toMatchObject({ diskStatCalls: 0, diskReadCalls: 2, diskSessionBuilds: 1 });
+    index.resetMetrics();
+    expect(await collect()).toEqual(first);
+    expect(index.getMetrics()).toMatchObject({ indexedDataRequests: 1, diskReadCalls: 0 });
+    await writeFile(other, "export fun Store.write(): int { return 2 }");
+    index.invalidateFile(other);
+    expect((await collect()).map(item => item.declaration.name).sort()).toEqual(["read", "write"]);
+    expect(index.getMetrics()).toMatchObject({ diskReadCalls: 1, diskStatCalls: 0 });
+  });
 
   it("reuses watched workspace listings and invalidates on file or root changes", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-watch-index-"));

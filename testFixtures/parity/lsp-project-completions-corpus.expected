@@ -19,4 +19,5 @@
 {"id":19,"result":[{"detail":"Class property: string","kind":5,"label":"operator","sortText":"0-operator"},{"detail":"Class property: any","kind":5,"label":"operand","sortText":"0-operand"}]}
 {"id":20,"result":[{"detail":"Class property: string","kind":5,"label":"operator","sortText":"0-operator"}]}
 {"id":21,"result":[{"detail":"Type alias property: string","kind":5,"label":"label","sortText":"2-label"}]}
+{"id":22,"result":[{"detail":"Class property: Function","kind":5,"label":"constructor","sortText":"2-constructor"},{"detail":"Class property: string","kind":5,"label":"path","sortText":"1-path"}]}
 {"id":100,"result":null}

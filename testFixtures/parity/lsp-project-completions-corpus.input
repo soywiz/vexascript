@@ -60,5 +60,8 @@
 {"method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imported-structural-member/main.vx","languageId":"vexa","version":1}},"jsonrpc":"2.0","cursorFixture":"member-completions/project/imported-structural-member.input"}
 {"method":"textDocument/completion","id":21,"params":{"textDocument":{"uri":"@ROOT_URI@/imported-structural-member/main.vx"}},"jsonrpc":"2.0","useFixtureCursor":true}
 {"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/imported-structural-member/main.vx"}},"jsonrpc":"2.0"}
+{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/package-receiver/main.vx","languageId":"vexa","version":1}},"jsonrpc":"2.0","cursorFixture":"member-completions/project/package-receiver.input"}
+{"method":"textDocument/completion","id":22,"params":{"textDocument":{"uri":"@ROOT_URI@/package-receiver/main.vx"}},"jsonrpc":"2.0","useFixtureCursor":true}
+{"method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/package-receiver/main.vx"}},"jsonrpc":"2.0"}
 {"method":"shutdown","jsonrpc":"2.0","id":100}
 {"method":"exit","jsonrpc":"2.0"}

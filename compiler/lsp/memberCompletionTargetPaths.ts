@@ -53,7 +53,16 @@ export async function buildTargetPathMemberAccessCompletions(
 ): Promise<TargetPathCompletionResult | null> {
   const pathSegments = target.objectPath.split(".");
 
-  if (pathSegments.length > 1 && pathSegments[0]) {
+  const root = analysis.getSymbolAt(line, target.objectStartCharacter)?.symbol;
+  const binding = pathSegments[0] && root?.kind !== "parameter"
+    ? findImportBindingByLocalName(ast.body, pathSegments[0])
+    : null;
+  // Imported enums may be bound as variables. A local value, however, shadows
+  // any enum or namespace with the same spelling, including workspace exports.
+  const localValue = root && root.name === pathSegments[0] &&
+    (root.kind === "parameter" || (root.kind === "variable" && root.node !== binding?.localNode));
+
+  if (!localValue && pathSegments.length > 1 && pathSegments[0]) {
     const firstSegmentEnum = (await resolveTopLevelDeclarationAcrossFiles({
       ast,
       name: pathSegments[0],
@@ -75,22 +84,17 @@ export async function buildTargetPathMemberAccessCompletions(
   }
 
   const importerFilePath = options.uri ? fileURLToPath(options.uri) : null;
-  if (importerFilePath && pathSegments.length === 1 && pathSegments[0]) {
-    const binding = findImportBindingByLocalName(ast.body, pathSegments[0]);
-    if (binding?.kind === "named" && !binding.from.startsWith(".")) {
-      const symbol = analysis.getSymbolAt(line, target.objectStartCharacter)?.symbol;
-      if (symbol?.node === binding.localNode) {
-        const namespace = await findPackageNamespaceReexport(importerFilePath, binding.from, binding.importedName, options);
-        if (namespace) {
-          return {
-            items: buildNamespaceMemberCompletionItems(namespace, target.prefix),
-            shouldRecoverOnEmpty: false
-          };
-        }
-      }
+  if (importerFilePath && pathSegments.length === 1 && binding?.kind === "named" &&
+      root?.node === binding.localNode && !binding.from.startsWith(".")) {
+    const namespace = await findPackageNamespaceReexport(importerFilePath, binding.from, binding.importedName, options);
+    if (namespace) {
+      return {
+        items: buildNamespaceMemberCompletionItems(namespace, target.prefix),
+        shouldRecoverOnEmpty: false
+      };
     }
   }
-  const namespaceStatement =
+  const namespaceStatement = localValue ? null :
     findNamespaceByPath(ast, pathSegments) ??
     (importerFilePath && pathSegments.length === 1 && pathSegments[0]
       ? await findNodeModuleNamespaceForTypeName(ast, pathSegments[0], importerFilePath, options)
@@ -117,7 +121,7 @@ export async function buildTargetPathMemberAccessCompletions(
   }
 
   const rootSymbol = pathSegments.length === 1
-    ? analysis.getSymbolAt(line, target.objectStartCharacter)?.symbol
+    ? root
       ?? analysis.getVisibleSymbolsAt(line, target.objectStartCharacter)
         .find((symbol) => symbol.name === pathSegments[0])
     : null;

@@ -6,7 +6,7 @@ import type { Vfs } from "compiler/vfs";
 const PROGRAM_CACHE_VERSION = 4;
 const STORAGE_KEY_PREFIX = `vexa.runtime.program-cache.v${PROGRAM_CACHE_VERSION}.`;
 const VFS_CACHE_FILE_PATH = `/vexa-runtime-program-cache-v${PROGRAM_CACHE_VERSION}.json`;
-const memoryStorage = new Map<string, string>();
+const memoryPrograms = new Map<string, { hash: string; program: Program }>();
 
 interface CacheStorageLike {
   getItem(key: string): Promise<string | null>;
@@ -51,18 +51,8 @@ function getBrowserStorage(): CacheStorageLike | null {
   return null;
 }
 
-function getMemoryStorage(): CacheStorageLike {
-  return {
-    async getItem(key: string): Promise<string | null> {
-      return memoryStorage.get(key) ?? null;
-    },
-    async setItem(key: string, value: string): Promise<void> {
-      memoryStorage.set(key, value);
-    },
-  };
-}
-
 async function createVfsStorage(boundVfs: Vfs): Promise<CacheStorageLike> {
+  const memoryStorage = new Map<string, string>();
   try {
     const content = await boundVfs.readFile(VFS_CACHE_FILE_PATH);
     const parsed = JSON.parse(content) as Record<string, string>;
@@ -84,12 +74,12 @@ async function createVfsStorage(boundVfs: Vfs): Promise<CacheStorageLike> {
   };
 }
 
-async function getStorage(activeVfs?: Vfs): Promise<CacheStorageLike> {
+async function getStorage(activeVfs?: Vfs): Promise<CacheStorageLike | null> {
   // A Node process already keeps this module and its declaration programs alive.
   // Persisting the same AST under a PID only creates stale-schema collisions when
   // the operating system reuses that PID, so Node deliberately stays in memory.
   if (isNodeRuntime() && !isBrowserRuntime()) {
-    return getMemoryStorage();
+    return null;
   }
 
   if (activeVfs) {
@@ -101,11 +91,7 @@ async function getStorage(activeVfs?: Vfs): Promise<CacheStorageLike> {
     return await storage;
   }
 
-  const browserStorage = getBrowserStorage();
-  if (browserStorage) {
-    return browserStorage;
-  }
-  return getMemoryStorage();
+  return getBrowserStorage();
 }
 
 function programKey(sourceFilePath: string): string {
@@ -177,9 +163,19 @@ export async function cacheProgram(
   activeVfs?: Vfs
 ): Promise<Program> {
   const storage = await getStorage(activeVfs);
+  const expectedHash = await hashText(`${PROGRAM_CACHE_VERSION}\0${hash}`);
+  if (!storage) {
+    // A process-local declaration tree keeps its prototypes and node identity.
+    // Only persistent stores need the serialized representation.
+    const cached = memoryPrograms.get(sourceFilePath);
+    if (cached?.hash === expectedHash) return cached.program;
+    const program = await generate();
+    memoryPrograms.set(sourceFilePath, { hash: expectedHash, program });
+    return program;
+  }
+
   const cachedProgramKey = programKey(sourceFilePath);
   const cachedHashKey = hashKey(sourceFilePath);
-  const expectedHash = await hashText(`${PROGRAM_CACHE_VERSION}\0${hash}`);
   const cachedHash = await storage.getItem(cachedHashKey);
   const cachedProgram = cachedHash === expectedHash ? await storage.getItem(cachedProgramKey) : null;
   if (cachedProgram === null) {

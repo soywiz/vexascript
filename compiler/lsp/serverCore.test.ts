@@ -553,11 +553,33 @@ describe("LSP server core", () => {
     assert.ok(!items.some(item => item.label === "wrong"));
     assert.ok(items.some(item => item.label === "inspect" && item.additionalTextEdits?.length));
     const first = index.getMetrics();
+    assert.ok(first.diskStatCalls <= 1, "only the explicit import needs a file probe");
     assert.equal(first.diskSessionBuilds, 4);
     const all = await index.collectWorkspaceTopLevelDeclarations("Other");
     assert.equal(all.length, 6);
     assert.equal(index.getMetrics().diskReadCalls, first.diskReadCalls);
     assert.equal(index.getMetrics().diskSessionBuilds, 10);
+  });
+
+  it("uses the bound receiver before looking for unrelated workspace enums", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-bound-receiver-"));
+    await writeFile(join(root, "unrelated.vx"), "enum context { req }");
+    await writeFile(join(root, "extensions.vx"), "export fun RequestInfo.inspect(): string { return this.path }");
+    const server = await startWorkspaceBackedServer(root);
+    const index = getProjectIndex([root]);
+    const { source, line, character } = sourceWithCursor([
+      "interface RequestInfo { path: string }",
+      "interface HandlerContext { req: RequestInfo }",
+      "function run(context: HandlerContext) { return context.req.^^^path }"
+    ].join("\n"));
+    const doc = openedDocument(server, source, pathToFileURL(join(root, "main.vx")).toString());
+    const items = await server.fakeConnection.handlers.get("completion")!({
+      textDocument: { uri: doc.uri }, position: { line, character }
+    }) as Array<{ label: string; additionalTextEdits?: unknown[] }>;
+    assert.ok(items.some(item => item.label === "path"));
+    assert.ok(items.some(item => item.label === "inspect" && item.additionalTextEdits?.length));
+    assert.equal(index.getMetrics().diskSessionBuilds, 1);
+    assert.equal(index.getMetrics().diskStatCalls, 0);
   });
 
   it("answers direct imported member requests while diagnostics are still resolving", async () => {
