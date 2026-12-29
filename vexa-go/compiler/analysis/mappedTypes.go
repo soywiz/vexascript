@@ -56,7 +56,7 @@ func (member typeMember) recordShape(seen map[aliasReference]bool, mode recordMo
 	if argument := member.scope.scopedArgument(member.name, seen); argument != member {
 		return argument.recordShape(seen, mode)
 	}
-	if branch, ok := member.literalBranch(seen); ok {
+	if branch, ok := member.projectedBranch(seen); ok {
 		return branch.recordShape(seen, mode)
 	}
 	if parts := splitTypeList(member.name, '&'); len(parts) > 1 {
@@ -296,12 +296,10 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 	var stringKeys bool
 	if homomorphic {
 		source, stringKeys = strings.CutSuffix(source, " & string")
-		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
 		if remapping == "" && modifier == "" && value == source+"["+parameter+"]" {
 			shape.projectionSource = source
-			// Project a single identity-mapped class member in the source
-			// scope, even when the class has no structural record shape.
-			if index != "" && sourceShape == nil && typeIdentifier(source) {
+			// Project an identity mapping directly before enumerating its keys.
+			if index != "" && typeIdentifier(source) && !stringKeys {
 				original, found := (typeMember{name: source, scope: s}).at(index, seen)
 				if found {
 					shape.fields = []typeField{{name: propertyKey(index), member: original, readonly: readonly}}
@@ -309,6 +307,7 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 				}
 			}
 		}
+		sourceShape, _ = (typeMember{name: source, scope: s}).record(seen)
 	}
 	var keys []string
 	if sourceShape != nil {
@@ -342,11 +341,18 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 	instances := s.mappedConstructorInstances(value, parameter, seen)
 	indexedSource, indices := indexedType(value)
 	directIndex := len(indices) == 1 && indices[0] == parameter
+	// A conditional filter either retains the original key or drops it.
+	// Only a genuine rename can contribute other keys to this index.
+	filter := remapping == ""
+	if index != "" && !filter {
+		_, _, yes, no, conditional := conditionalParts(remapping)
+		filter = conditional && (yes == parameter && no == "never" || yes == "never" && no == parameter)
+	}
 	for _, key := range keys {
 		if !literalMappedKey(key) {
 			return nil, false
 		}
-		if index != "" && remapping == "" && propertyKey(key) != propertyKey(index) {
+		if index != "" && filter && propertyKey(key) != propertyKey(index) {
 			continue
 		}
 		origin := s.child()

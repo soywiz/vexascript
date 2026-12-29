@@ -1,11 +1,11 @@
 {"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
-{"id":2,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":1,"character":4},"end":{"line":1,"character":7}}}}
-{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nfit: (width: number, height?: number) => void\n```"},"range":{"start":{"line":5,"character":14},"end":{"line":5,"character":17}}}}
-{"id":4,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"fit(width: number, height?: number): void","parameters":[{"label":"width: number"},{"label":"height?: number"}]}]}}
-{"id":5,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":8,"character":4},"end":{"line":8,"character":8}}}}
-{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod draw: (style?: number) => Panel\n```"},"range":{"start":{"line":2,"character":4},"end":{"line":2,"character":8}}}}
-{"id":7,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"draw(style?: number): Panel","parameters":[{"label":"style?: number"}]},{"label":"draw(color: number, alpha?: number): Panel","parameters":[{"label":"color: number"},{"label":"alpha?: number"}]}]}}
-{"id":8,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":9,"character":4},"end":{"line":9,"character":8}}}}
-{"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod draw: (color: number, alpha?: number) => Panel\n```"},"range":{"start":{"line":3,"character":4},"end":{"line":3,"character":8}}}}
-{"id":10,"result":{"activeParameter":0,"activeSignature":1,"signatures":[{"label":"draw(style?: number): Panel","parameters":[{"label":"style?: number"}]},{"label":"draw(color: number, alpha?: number): Panel","parameters":[{"label":"color: number"},{"label":"alpha?: number"}]}]}}
+{"id":2,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":7,"character":4},"end":{"line":7,"character":7}}}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nfit: (width: number, height?: number) => void\n```\n\nFit to the available space.\n@example\npanel.surface\n    .fit(32)"},"range":{"start":{"line":5,"character":14},"end":{"line":5,"character":17}}}}
+{"id":4,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"fit(width: number, height?: number): void","parameters":[{"label":"width: number"},{"label":"height?: number"}],"documentation":"Fit to the available space.\n@example\npanel.surface\n    .fit(32)"}]}}
+{"id":5,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":15,"character":4},"end":{"line":15,"character":8}}}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod draw: (style?: Paint) => Panel\n```\n\nDraw with the current brush."},"range":{"start":{"line":2,"character":4},"end":{"line":2,"character":8}}}}
+{"id":7,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"draw(style?: Paint): Panel","parameters":[{"label":"style?: Paint"}],"documentation":"Draw with the current brush."},{"label":"draw(color: number, alpha?: number): Panel","parameters":[{"label":"color: number"},{"label":"alpha?: number"}],"documentation":"Draw with a color and opacity."}]}}
+{"id":8,"result":{"uri":"file://@WORK@/node_modules/shapes-pkg/index.d.ts","range":{"start":{"line":17,"character":4},"end":{"line":17,"character":8}}}}
+{"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod draw: (color: number, alpha?: number) => Panel\n```\n\nDraw with a color and opacity."},"range":{"start":{"line":3,"character":4},"end":{"line":3,"character":8}}}}
+{"id":10,"result":{"activeParameter":0,"activeSignature":1,"signatures":[{"label":"draw(style?: Paint): Panel","parameters":[{"label":"style?: Paint"}],"documentation":"Draw with the current brush."},{"label":"draw(color: number, alpha?: number): Panel","parameters":[{"label":"color: number"},{"label":"alpha?: number"}],"documentation":"Draw with a color and opacity."}]}}
 {"id":11,"result":null}

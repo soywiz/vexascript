@@ -18449,7 +18449,7 @@ export class TypeChecker {
         this.addResolvedMemberType(
           members,
           methodMember.name.name,
-          this.specializeMethod(methodType, substitutions)
+          this.specializeMethod(methodType, substitutions, methodMember, availableTypeParameterNames)
         );
       }
     }
@@ -18684,7 +18684,7 @@ export class TypeChecker {
         this.addResolvedMemberType(
           members,
           methodMember.name.name,
-          this.specializeMethod(methodType, substitutions)
+          this.specializeMethod(methodType, substitutions, methodMember, availableTypeParameterNames)
         );
       }
 
@@ -20440,14 +20440,22 @@ export class TypeChecker {
     return expanded ?? source;
   }
 
-  private specializeMethod(method: FunctionType, substitutions: Map<string, AnalysisType>): AnalysisType {
+  private specializeMethod(
+    method: FunctionType,
+    substitutions: Map<string, AnalysisType>,
+    declaration: ClassMethodMember | InterfaceMethodMember,
+    typeParameters: readonly string[]
+  ): AnalysisType {
     // Method type parameters bind inside the class or interface scope.
-    if (!method.typeParameters?.some((name) => substitutions.has(name))) {
-      return this.substituteTypeParameters(method, substitutions);
+    if (method.typeParameters?.some((name) => substitutions.has(name))) {
+      substitutions = new Map(substitutions);
+      for (const name of method.typeParameters) substitutions.delete(name);
     }
-    const outer = new Map(substitutions);
-    for (const name of method.typeParameters) outer.delete(name);
-    return this.substituteTypeParameters(method, outer);
+    const specialized = this.substituteTypeParameters(method, substitutions);
+    if (specialized instanceof FunctionType) {
+      specialized.methodOrigin = { declaration, typeParameters };
+    }
+    return specialized;
   }
 
   private typeParameterSubstitutions(

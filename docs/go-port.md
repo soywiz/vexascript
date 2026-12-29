@@ -14,7 +14,7 @@ Use the [paired source paths](file.structure.md#comparing-the-two-implementation
 | JavaScript self-hosting | The TypeScript implementation, native Go CLI and independent esbuild seed reach the same byte-stable JavaScript fixed point |
 | Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
 | Checked compiler builds | Both checkers compile the full compiler source graph without diagnostics and emit the same bundle as the unchecked build |
-| Remaining parity | Additional editor and CLI scenarios, including mapped column details and completion order in Drizzle |
+| Completion parity | The eight sample positions in the VS Code harness have matching LSP items, including Drizzle column details and order |
 
 The Go CLI can format programs supported by its parser, including nested template literals, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and forty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
@@ -38,7 +38,9 @@ Projects that load the DOM library share typed completions for `document`, optio
 
 The project completion fixtures also verify package auto-imports, local extension imports and suggestions, and JSX event parameter types derived from installed declarations. Constructor arguments can suggest string literal values from contextual object fields reached through package re-exports.
 
-Shared package fixtures check inherited `this`, generic call signatures with optional trailing parameters, mapped properties, and completion order across multiple bases. A watched Go language server reuses the latest member list while editing only its identifier. It resolves diagnostics on the current document and invalidates the list on dependency edits and workspace refreshes. The Drizzle sample still differs in mapped column type details and ordering.
+Shared package fixtures check inherited `this`, generic call signatures with optional trailing parameters, mapped properties, and completion order across multiple bases. A watched Go language server reuses the latest member list while editing only its identifier. It resolves diagnostics on the current document and invalidates the list on dependency edits and workspace refreshes. The two servers return the same nine completion items at `users.` in `samples/drizzle/main.vx`.
+
+The `lsp-receiver-calls` transcript checks that hover and signature help retain the selected method's parameter alias, optional markers and documentation. It also checks a method inherited through two different specializations of the same generic base class. The [editor measurements](journal/2026-12-29-receiver-display-and-projection.md) describe the tested positions and the cost of Zod edits.
 
 Contextual object fixtures compare property suggestions, string and numeric literals, enum members and mixed unions. They cover local and ambient parameter declarations, mapped object types, narrowed comparisons and member assignments. Ambient import fixtures compare optional parameters and documentation in callable suggestions.
 

@@ -284,7 +284,7 @@ func (member typeMember) comparisonType() typeMember {
 		}
 		if origin, valid := alias.specialize(member.scope, arguments, seen); valid {
 			target := typeMember{name: alias.target, scope: origin}
-			if branch, ok := target.literalBranch(seen); ok {
+			if branch, ok := target.projectedBranch(seen); ok {
 				return branch
 			}
 			return typeMember{name: origin.resolveAlias(alias.target, seen), scope: origin}

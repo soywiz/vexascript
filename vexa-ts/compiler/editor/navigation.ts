@@ -6,7 +6,7 @@ import type { Analysis } from "compiler/analysis/Analysis";
 import { formatCallType } from "compiler/analysis/types";
 import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { documentationIdentifier, findDocumentationParameterReference } from "./documentationNavigation";
-import { readDocumentationForSymbol } from "./documentation";
+import { readDocumentationForSymbol, readDocumentationFromNamedNode } from "./documentation";
 import { annotationReferenceAt, annotationHoverValue } from "./annotationNavigation";
 
 function parameterHoverValue(parameter: FunctionParameter, referenceName: string): string {
@@ -359,8 +359,10 @@ export function createHover(
     const symbol = target.symbolAt.symbol;
     const selected = analysis.getSelectedCallResolutionAt(line, character);
     if (selected && selected.callee instanceof Identifier && selected.callee.name === symbol.name) {
+      const declaration = selected.overload.methodOrigin?.declaration;
+      const methodDocumentation = declaration ? readDocumentationFromNamedNode(declaration) : documentation;
       return {
-        contents: createTypedHoverContents(`method ${symbol.name}`, formatCallType(selected.resolvedOverload), documentation),
+        contents: createTypedHoverContents(`method ${symbol.name}`, formatCallType(selected.resolvedOverload), methodDocumentation),
         range: target.hover.range
       };
     }

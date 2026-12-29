@@ -203,7 +203,7 @@ async function measure(root, [sample, text, member]) {
       /^roundRect\(x: number, y: number, w: number, h: number, radius\?: number\): Graphics$/);
     receiver.resizeSignature = await checkCall("app.renderer.resize(", "resize", "AbstractRenderer.d.ts",
       /^resize\(desiredScreenWidth: number, desiredScreenHeight: number, resolution\?: number\): void$/);
-    await checkCall("fill(0xff6b35)", "fill", "Graphics.d.ts", /^fill\(style\?: .+\): Graphics$/);
+    receiver.fillSignature = await checkCall("fill(0xff6b35)", "fill", "Graphics.d.ts", /^fill\(style\?: FillInput\): Graphics$/);
     const extension = /^addTo\(other: Container\): (void|Container)$/;
     receiver.addToSignature = await checkCall("    addTo(stage)", "addTo", "utils.vx", extension);
     assert.equal(await checkCall("..addTo(stage)", "addTo", "utils.vx", extension), receiver.addToSignature);

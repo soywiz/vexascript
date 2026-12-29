@@ -470,7 +470,7 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 			declarationPath: locationPath, declaration: location,
 		}, true
 	}
-	if branch, ok := member.literalBranch(seen); ok {
+	if branch, ok := member.projectedBranch(seen); ok {
 		return branch.at(index, seen)
 	}
 	if parts := splitTypeList(unparenthesizedType(member.name), '&'); len(parts) > 1 {
@@ -847,9 +847,9 @@ func conditionalParts(name string) (left, constraint, positive, negative string,
 	return left, constraint, positive, negative, true
 }
 
-// Select a concrete discriminant without rendering the chosen branch into
-// a different scope. Nested indexes must still see the original arguments.
-func (member typeMember) literalBranch(seen map[aliasReference]bool) (typeMember, bool) {
+// Keep a selected branch in the declaration scope so nested projections
+// only visit the requested fields. Distributive unions need the full resolver.
+func (member typeMember) projectedBranch(seen map[aliasReference]bool) (typeMember, bool) {
 	if !strings.Contains(member.name, " extends ") {
 		return member, false
 	}
@@ -857,41 +857,30 @@ func (member typeMember) literalBranch(seen map[aliasReference]bool) (typeMember
 	if !ok {
 		return member, false
 	}
-	// A boolean callback without a type predicate follows the negative
-	// branch of a predicate test. Preserve the receiver's declaration scope.
+	argument := member.scope.scopedArgument(left, seen)
+	// A boolean callback without a type predicate follows the negative branch.
 	if _, result, callable := functionTypeParts(target); callable && predicateResult(result) != "" {
-		if argument, bound := member.scope.typeParameter(left); bound {
-			if _, actual, known := functionTypeParts(argument.name); known && actual == "boolean" {
-				member.name = no
-				return member, true
-			}
+		if _, actual, known := functionTypeParts(argument.name); known && actual == "boolean" {
+			member.name = no
+			return member, true
 		}
 	}
-	_, literalTarget := literalPrimitive(target)
-	if !literalTarget && !strings.HasPrefix(target, "keyof ") {
+	if strings.Contains(target, "infer ") || strings.HasPrefix(target, "`") {
 		return member, false
 	}
-	argument, bound := member.scope.typeParameter(left)
-	if !bound {
+	if _, named := member.scope.typeParameter(left); named && len(argument.unionAlternatives(seen)) > 1 {
 		return member, false
 	}
-	actual := argument.resolvedName(seen)
-	if _, literal := literalPrimitive(actual); !literal {
-		return member, false
-	}
-	matches := actual == target
-	if !literalTarget {
-		var known bool
-		matches, known = member.scope.extendsType(argument, member.scope.conditionalConstraint(target, seen), seen, make(map[typeComparison]bool))
-		if !known {
-			return member, false
-		}
-	}
-	member.name = no
+	member.name, ok = member.scope.constrainedBranch(argument, target, yes, no, seen)
+	return member, ok
+}
+
+func (s *scope) constrainedBranch(source typeMember, constraint, positive, negative string, seen map[aliasReference]bool) (string, bool) {
+	matches, known := s.extendsType(source, s.conditionalConstraint(constraint, seen), seen, make(map[typeComparison]bool))
 	if matches {
-		member.name = yes
+		return positive, known
 	}
-	return member, true
+	return negative, known
 }
 
 func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (string, bool) {
@@ -955,11 +944,8 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 			return s.resolveAlias(substituteTypeNames(positive, bindings), seen), true
 		}
 	}
-	if matches, known := s.extendsType(source, s.conditionalConstraint(constraint, seen), seen, make(map[typeComparison]bool)); known {
-		if matches {
-			return s.resolveAlias(positive, seen), true
-		}
-		return s.resolveAlias(negative, seen), true
+	if branch, known := s.constrainedBranch(source, constraint, positive, negative, seen); known {
+		return s.resolveAlias(branch, seen), true
 	}
 	return s.substituteArguments(name, seen), true
 }

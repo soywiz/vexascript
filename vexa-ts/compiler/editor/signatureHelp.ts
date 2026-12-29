@@ -2,7 +2,7 @@ import { ArrowFunctionExpression, CallExpression, ExportStatement, FunctionExpre
 import type { AnnotationApplication, AnnotationStatement, Expr, FunctionStatement, Node, Program, Statement } from "compiler/syntax/ast";
 import { TokenType } from "compiler/lexer/tokenizer";
 import type { Analysis } from "compiler/analysis/Analysis";
-import { type AnalysisType, FunctionType, typeToString, UnionType } from "compiler/analysis/types";
+import { type AnalysisType, declaredParameterType, FunctionType, typeToString, UnionType } from "compiler/analysis/types";
 
 import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { programAnnotationApplications } from "compiler/syntax/annotations";
@@ -213,16 +213,18 @@ function signatureInfosFromAnalysisType(
   }
 
   if (type instanceof FunctionType) {
+    const declaration = type.methodOrigin?.declaration;
+    const methodDocumentation = declaration ? readDocumentationFromNamedNode(declaration) : documentation;
     return [signatureInfoFromResolved({
       name,
-      parameters: type.parameters.map((parameter) => ({
+      parameters: type.parameters.map((parameter, index) => ({
         name: parameter.name,
-        typeName: typeToString(parameter.type),
+        typeName: declaredParameterType(type, index) ?? typeToString(parameter.type),
         optional: parameter.optional === true,
         rest: parameter.rest === true
       })),
       returnTypeName: typeToString(type.returnType),
-      ...(documentation ? { documentation } : {})
+      ...(methodDocumentation ? { documentation: methodDocumentation } : {})
     })];
   }
 

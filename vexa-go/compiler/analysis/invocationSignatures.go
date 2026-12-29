@@ -61,12 +61,17 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 		}
 	case *syntax.Member:
 		name, _ = callee.Property.(*syntax.Identifier)
-		if binding := r.Bindings[name]; binding != nil {
-			if method, ok := binding.Declaration.(*syntax.Method); ok {
-				comments = method.Comments
-				if signature.returnType == nil {
-					signature, origin = genericSignatureOf(method), binding.declaredIn
-				}
+		resolved := r.typeMembers[callee]
+		method, _ := resolved.method.(*syntax.Method)
+		declaredIn := resolved.scope
+		if binding := r.Bindings[name]; method == nil && binding != nil {
+			method, _ = binding.Declaration.(*syntax.Method)
+			declaredIn = binding.declaredIn
+		}
+		if method != nil {
+			comments = method.Comments
+			if signature.returnType == nil {
+				signature, origin = genericSignatureOf(method), declaredIn
 			}
 		}
 		if name != nil && origin == standardGlobals() && signature.returnType != nil {
@@ -179,7 +184,8 @@ func invocationSignature(name string, signature genericSignature, origin *scope,
 		label := parameterLabel(parameter)
 		annotation := typeName(parameter.TypeAnnotation, "unknown")
 		if origin != nil {
-			annotation = origin.resolveType(annotation)
+			// Substitute type parameters without expanding declaration aliases.
+			annotation = origin.substituteArguments(annotation, make(map[aliasReference]bool))
 		}
 		result.Parameters = append(result.Parameters, label+": "+annotation)
 	}

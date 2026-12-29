@@ -1,5 +1,5 @@
 import { parseTupleElements, type ReadonlyContainerTypeText } from "./typeNames";
-import type { InterfaceStatement } from "compiler/syntax/ast";
+import type { CallableMember, InterfaceStatement } from "compiler/syntax/ast";
 
 export type BuiltinTypeName =
   | "int"
@@ -129,6 +129,8 @@ export class FunctionTypeParameter {
 
 export class FunctionType extends AnalysisType {
   declare kind: AnalysisTypeKind.Function;
+  /** Source of this overload, kept separate from its instantiated types. */
+  declare methodOrigin?: { declaration: CallableMember; typeParameters: readonly string[] };
 
   constructor(
     public parameters: FunctionTypeParameter[],
@@ -378,6 +380,16 @@ interface TypeRenderState {
   call?: FunctionType;
 }
 
+// Match the checker's parameter list, which omits an explicit this parameter.
+export function declaredParameterType(call: FunctionType, index: number): string | undefined {
+  const origin = call.methodOrigin;
+  if (!origin) return undefined;
+  const parameters = origin.declaration.parameters;
+  const annotation = parameters[parameters[0]?.thisParameter ? index + 1 : index]?.typeAnnotation?.name;
+  if (!annotation || annotation === "this" || origin.typeParameters.includes(annotation)) return undefined;
+  return /^[A-Za-z_$][\w$]*$/.test(annotation) ? annotation : undefined;
+}
+
 // Show optional parameters on the selected call without changing the
 // canonical type strings used by the checker or nested function types.
 export function formatCallType(call: FunctionType): string {
@@ -434,9 +446,10 @@ function typeToStringInternal(type: AnalysisType, state: TypeRenderState, asType
     const renderedParameters: string[] = [];
     for (const functionParameter of type.parameters) {
       if (functionParameter.receiver) continue;
+      const declared = state.call === type ? declaredParameterType(type, renderedParameters.length) : undefined;
       const optional = state.call === type && functionParameter.optional && !functionParameter.rest;
       renderedParameters.push(
-        `${functionParameter.rest ? "..." : ""}${functionParameter.name}${optional ? "?" : ""}: ${typeToStringInternal(functionParameter.type, state)}`
+        `${functionParameter.rest ? "..." : ""}${functionParameter.name}${optional ? "?" : ""}: ${declared ?? typeToStringInternal(functionParameter.type, state)}`
       );
     }
     const receiver = type.parameters.find((parameter) => parameter.receiver);

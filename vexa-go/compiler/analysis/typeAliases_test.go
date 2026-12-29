@@ -24,6 +24,47 @@ func TestIndexedTypeRequiresAnOuterIndex(t *testing.T) {
 	}
 }
 
+func TestConditionalProjectionKeepsTheSelectedFieldScope(t *testing.T) {
+	source := standardGlobals().child()
+	reads := 0
+	source.lookupImport = func(name string) TypeImport {
+		if name == "Unrelated" {
+			reads++
+		}
+		return TypeImport{}
+	}
+	fields := &typeShape{fields: []typeField{
+		{name: "id", member: typeMember{name: "number", scope: source}},
+		{name: "other", member: typeMember{name: "Unrelated", scope: source}},
+	}}
+	container := &typeShape{fields: []typeField{
+		{name: "payload", member: typeMember{scope: source, shape: fields}},
+	}}
+	caller := standardGlobals().child()
+	caller.arguments = map[string]typeMember{"T": {scope: source, shape: container}}
+	value := typeMember{name: `T extends { payload: any } ? T["payload"] : never`, scope: caller}
+	field, ok := value.at(`"id"`, make(map[aliasReference]bool))
+	if !ok || field.name != "number" || field.scope != source || reads != 0 {
+		t.Fatalf("field = %q, original scope = %v, unrelated imports = %d", field.name, field.scope == source, reads)
+	}
+	caller.arguments["Fields"] = typeMember{scope: source, shape: fields}
+	caller.arguments["Selected"] = typeMember{
+		scope: caller,
+		name:  `{ [K in keyof Fields as Fields[K] extends number ? K : never]: Fields[K] }`,
+	}
+	view := typeMember{name: `{ [K in keyof Selected]: Selected[K] }`, scope: caller}
+	field, ok = view.at(`"id"`, make(map[aliasReference]bool))
+	if !ok || field.name != "number" || field.scope != source || reads != 0 {
+		t.Fatalf("mapped field = %q, original scope = %v, unrelated imports = %d", field.name, field.scope == source, reads)
+	}
+	// Renaming can map a different source key onto the requested key.
+	renamed := typeMember{name: `{ [K in keyof Fields as K extends "id" ? "key" : never]: Fields[K] }`, scope: caller}
+	field, ok = renamed.at(`"key"`, make(map[aliasReference]bool))
+	if !ok || field.name != "number" || field.scope != source {
+		t.Fatalf("renamed field = %q, original scope = %v", field.name, field.scope == source)
+	}
+}
+
 func TestSharedMethodRequiresCompatibleSpecializations(t *testing.T) {
 	owner := &syntax.Class{TypeParameters: []*syntax.TypeParameter{{Name: &syntax.Identifier{Name: "T"}}}}
 	method := &syntax.Method{ReturnType: &syntax.Identifier{Name: "T"}}

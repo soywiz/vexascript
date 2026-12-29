@@ -178,6 +178,8 @@ export async function resolveMemberHoverAcrossFiles(
   const objectTypeName = objectType instanceof ArrayType
     ? `Array<${typeToString(objectType.elementType)}>`
     : typeToString(objectType);
+  const selectedMethod = selectedCall?.overload.methodOrigin?.declaration;
+  const methodDocumentation = selectedMethod ? readDocumentationFromNamedNode(selectedMethod) : undefined;
   const primaryResolution = resolvedClassName
     ? await resolveTypeDefinitionAcrossFiles(context, resolvedClassName)
     : null;
@@ -191,7 +193,7 @@ export async function resolveMemberHoverAcrossFiles(
     const memberRange = nodeRange(memberExpression.property) ?? nodeRange(memberExpression);
     const typeLabel = structuralMember?.typeLabel ?? inferredMemberTypeLabel;
     return {
-      contents: createTypedHoverContents(memberName, typeLabel!),
+      contents: createTypedHoverContents(memberName, typeLabel!, methodDocumentation),
       ...(memberRange ? { range: memberRange } : {})
     };
   }
@@ -303,7 +305,7 @@ export async function resolveMemberHoverAcrossFiles(
   const typeLabel = shouldPreferInferredType
     ? inferredMemberTypeLabel!
     : resolvedTypeLabel ?? fallbackTypeLabel ?? structuralMember?.typeLabel ?? inferredMemberTypeLabel!;
-  const documentation = resolvedMember?.documentation;
+  const documentation = methodDocumentation ?? resolvedMember?.documentation;
   return {
     contents: createTypedHoverContents(memberName, typeLabel, documentation),
     ...(memberRange ? { range: memberRange } : {})

@@ -568,7 +568,7 @@ func (r *Result) RecordCompletionMembers(receiver syntax.Node) ([]RuntimeMember,
 	}
 	if value.shape == nil && r.projectedReceiver(receiver) {
 		seen := make(map[aliasReference]bool)
-		if branch, ok := value.literalBranch(seen); ok {
+		if branch, ok := value.projectedBranch(seen); ok {
 			value = branch
 		}
 		projected := value.scope.scopedArgument(value.name, seen)
@@ -686,7 +686,7 @@ func (member typeMember) projectedLabel(seen map[aliasReference]bool, depth int)
 		if argument := member.scope.scopedArgument(member.name, seen); argument != member {
 			return nested(argument)
 		}
-		if branch, ok := member.literalBranch(seen); ok {
+		if branch, ok := member.projectedBranch(seen); ok {
 			return nested(branch)
 		}
 		if alias := member.declarationAlias(); alias.object != nil && alias.scope.isPackageDependency() {
