@@ -1,6 +1,6 @@
-import { describe, expect, it, readFile, readdir, resolve } from "../compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../cli/cliShared";
-import { fileExists, isDirectory } from "../compiler/utils/fs";
+import { describe, expect, it, readFile, readdir, resolve } from "../vexa-ts/compiler/test/expect";
+import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { fileExists, isDirectory } from "../vexa-ts/compiler/utils/fs";
 import { openEntrypointInLspSession } from "./lspOpenSession";
 
 interface SampleEntrypoint {

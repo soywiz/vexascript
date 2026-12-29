@@ -1,6 +1,6 @@
-import { describe, expect, it, readFile, resolve } from "../compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../cli/cliShared";
-import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../compiler/lsp/semanticTokens";
+import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
+import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../vexa-ts/compiler/lsp/semanticTokens";
 import { openEntrypointInLspSession, type LspPositionProbe } from "./lspOpenSession";
 
 function positionInside(source: string, text: string): LspPositionProbe {

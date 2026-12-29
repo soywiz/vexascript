@@ -106,6 +106,12 @@
           "default": true,
           "description": "Show inferred type hints for variables, function parameters, and return types."
         },
+        "vexa.lsp.backend": {
+          "type": "string",
+          "enum": ["go", "typescript"],
+          "default": "go",
+          "description": "Choose the bundled language server. The extension restarts the server when this changes and uses TypeScript if Go cannot be launched."
+        },
         "vexa.lsp.timings.enabled": {
           "type": "boolean",
           "default": false,
@@ -132,7 +138,8 @@
     "bundle-server": "pnpm --dir ../.. exec node --import tsx scripts/buildVscodeServer.ts",
     "stage-server-deps": "node scripts/stageServerDeps.mjs",
     "bundle-client": "pnpm exec esbuild extension.js --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js",
-    "bundle-extension": "pnpm run bundle-server && pnpm run stage-server-deps && pnpm run bundle-client",
+    "bundle-js": "pnpm run bundle-server && pnpm run stage-server-deps && pnpm run bundle-client",
+    "bundle-extension": "pnpm run bundle-js && node ../../scripts/buildGo.cjs --vscode",
     "package": "pnpm run bundle-extension && pnpm dlx @vscode/vsce package --no-dependencies --out vexascript.vsix",
     "launch": "pnpm run bundle-extension && code --extensionDevelopmentPath=$(pwd)",
     "install": "pnpm package && (NODE_OPTIONS=--disable-warning=DEP0169 code --uninstall-extension soywiz.vexascript-vscodeext || true) && NODE_OPTIONS=--disable-warning=DEP0169 code --install-extension vexascript.vsix --force",

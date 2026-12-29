@@ -21,22 +21,22 @@ func readVersion() string {
 	return pkg.Version
 }
 
-//go:embed cli/help.txt
+//go:embed vexa-ts/cli/help.txt
 var Help string
 
-//go:embed cli/bundle-runtime.txt
+//go:embed vexa-ts/cli/bundle-runtime.txt
 var BundleRuntime string
 
-//go:embed compiler/runtime/legacy-decorator-runtime.txt
+//go:embed vexa-ts/compiler/runtime/legacy-decorator-runtime.txt
 var LegacyDecoratorRuntime string
 
-//go:embed compiler/runtime/decorator-runtime.txt
+//go:embed vexa-ts/compiler/runtime/decorator-runtime.txt
 var DecoratorRuntime string
 
-//go:embed compiler/runtime/foreign-library-runtime.txt
+//go:embed vexa-ts/compiler/runtime/foreign-library-runtime.txt
 var ForeignLibraryRuntime string
 
-//go:embed compiler/runtime/host-intrinsics.json
+//go:embed vexa-ts/compiler/runtime/host-intrinsics.json
 var hostIntrinsicsText []byte
 
 var HostIntrinsics = readHostIntrinsics()
@@ -49,43 +49,43 @@ func readHostIntrinsics() map[string]string {
 	return names
 }
 
-//go:embed cli/mcp-tools.json
+//go:embed vexa-ts/cli/mcp-tools.json
 var MCPTools []byte
 
-//go:embed compiler/lsp/keyword-completions.json
+//go:embed vexa-ts/compiler/lsp/keyword-completions.json
 var KeywordCompletions []byte
 
-//go:embed compiler/lsp/jsx-block-completions.json
+//go:embed vexa-ts/compiler/lsp/jsx-block-completions.json
 var JSXBlockCompletions []byte
 
-//go:embed compiler/lsp/standard-symbols.json
+//go:embed vexa-ts/compiler/lsp/standard-symbols.json
 var StandardCompletionSymbols []byte
 
-//go:embed compiler/runtime/vexascript.d.vx
+//go:embed vexa-ts/compiler/runtime/vexascript.d.vx
 var RuntimeDeclarations string
 
-//go:embed cli/test-declarations.txt
+//go:embed vexa-ts/cli/test-declarations.txt
 var TestDeclarations string
 
-//go:embed compiler/node-builtins.json
+//go:embed vexa-ts/compiler/node-builtins.json
 var NodeBuiltins []byte
 
-//go:embed compiler/operator-names.json
+//go:embed vexa-ts/compiler/operator-names.json
 var OperatorNames []byte
 
-//go:embed compiler/runtime/es2025.d.ts
+//go:embed vexa-ts/compiler/runtime/es2025.d.ts
 var ECMAScriptDeclarations string
 
-//go:embed compiler/runtime/dom.d.ts
+//go:embed vexa-ts/compiler/runtime/dom.d.ts
 var DOMDeclarations string
 
-//go:embed cli/help-all.txt
+//go:embed vexa-ts/cli/help-all.txt
 var FullHelp string
 
-//go:embed cli/command-help/*.txt
+//go:embed vexa-ts/cli/command-help/*.txt
 var commandHelp embed.FS
 
 func CommandHelp(name string) ([]byte, bool) {
-	content, err := commandHelp.ReadFile("cli/command-help/" + name + ".txt")
+	content, err := commandHelp.ReadFile("vexa-ts/cli/command-help/" + name + ".txt")
 	return content, err == nil
 }

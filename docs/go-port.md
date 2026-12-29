@@ -1,6 +1,6 @@
 # Go port
 
-VexaScript has a TypeScript implementation and a native Go implementation in development. The TypeScript implementation powers the production CLI and browser integrations.
+The TypeScript implementation in `vexa-ts/` powers the `vexa` CLI and browser integrations. The native implementation in `vexa-go/` powers the `vexa-go` CLI and the default VS Code language server. Set `vexa.lsp.backend` to `typescript` to switch the editor to the TypeScript server.
 
 | Area | Go support in this checkpoint |
 | --- | --- |
@@ -11,7 +11,8 @@ VexaScript has a TypeScript implementation and a native Go implementation in dev
 | MCP | Shared transcripts exercise all seven tools, including project analysis, cross-file references and applied rename edits |
 | JavaScript self-hosting | The TypeScript implementation, native Go CLI and independent esbuild seed reach the same byte-stable JavaScript fixed point |
 | Native Go bootstrap of the TypeScript compiler sources | The first Go bundle is byte-identical to the TypeScript bundle. Go builds an executable compiler that can rebuild itself, compile the smoke sample and generate Monaco syntax |
-| Remaining parity | Additional editor and CLI project scenarios, and unresolved differences in checked builds of the compiler sources |
+| Checked compiler builds | Both checkers compile the full compiler source graph without diagnostics and emit the same bundle as the unchecked build |
+| Remaining parity | Additional editor and CLI scenarios, including mapped column details and completion order in Drizzle |
 
 The Go CLI can format programs supported by its parser, including nested template literals, run simple VexaScript test files through Node, and serve a local-module project with static assets and dependency-aware live reload. The runtime corpus has 33 portable cases. Both compilers pass all 33 runtime cases, and both CLIs run the repository smoke sample and forty-two additional console samples. The runtime corpus covers comprehensions, destructuring, constructors, enums, bigint arithmetic, optional-chain assignments, extensions, operator overloads, receiver lambdas and structural match patterns.
 
@@ -67,13 +68,13 @@ The Go parser accepts type aliases, interfaces, generic calls and asynchronous a
 
 The Go CLI handles C-style loops, typed brace lambdas, exceptions, and deferred expressions. Shared fixtures compare the syntax tree, generated JavaScript, source map and execution order.
 
-Both implementations use the ECMAScript declarations in `compiler/runtime/es2025.d.ts`. Go uses these declarations to recognize runtime globals and lower constructor-only calls with `new`.
+Both implementations use the ECMAScript declarations in `vexa-ts/compiler/runtime/es2025.d.ts`. Go uses these declarations to recognize runtime globals and lower constructor-only calls with `new`.
 
 Go reads the shared definitions of `Partial`, `Required` and `Readonly`. The mapped-type fixtures cover inherited property modifiers, modifier removal, and diagnostic ranges for writes to readonly properties.
 
 Class analysis resolves unqualified static references and accepts getters and ambient class declarations. Ambient declarations make external constructors visible to analysis and emit no runtime class. The Go emitter also handles method declarations in object literals.
 
-Command help is recorded in `cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
+Command help is recorded in `vexa-ts/cli/command-help/` and verified against both CLIs, including the `help <command>` and `-h` forms.
 
 Both emitters expand the runtime and platform detection functions with shared JavaScript expressions. The shared fixtures also exercise overloaded compound assignments, implicit extension calls, renamed exports, delegated object shorthand, and warnings from integer literal division.
 
@@ -81,13 +82,42 @@ Both compilers emit Deno FFI wrappers for `@FFILibrary` and `@FFIStruct` declara
 
 The Go compiler emits `sync` callables as asynchronous JavaScript, inserts `await` for known Promise-producing expressions and preserves Promises passed through `go`. The analyzer uses annotated and asynchronous local imports and recognizes Promise signatures in installed Node declarations.
 
+## Native distribution
+
+`pnpm build:go` builds the host CLI in `vexa-go/dist/<platform>-<arch>/vexa`
+(`vexa.exe` on Windows). The target identifiers use Node platform and CPU
+names. `pnpm build:go:all` cross-compiles all the targets below with cgo
+disabled. The Linux binaries work with both glibc and musl.
+
+| Platform | npm | Universal VSIX |
+| --- | --- | --- |
+| macOS | x64, arm64 | x64, arm64 |
+| Windows | x64, arm64, ia32 | x64, arm64 |
+| Linux | x64, arm64, armv7, ia32 | x64, arm64, armv7 |
+| FreeBSD | x64, arm64 | TypeScript fallback |
+
+Run `pnpm run package` to build the release archives under `packages/`.
+The root tarball keeps `vexa` and the Vite entry point. Its `vexa-go` launcher
+checks the name and version of `@soywiz/vexascript-<platform>-<arch>`.
+The release manifest pins these optional packages to the root version.
+Generating it at packaging time lets developers use the frozen lockfile
+before the next version exists on npm. A plain `pnpm pack` builds the
+TypeScript development package.
+
+Use the staging workflow for releases. It tests the packed CLI and the
+universal extension before attaching the archives and checksums to the draft.
+The npm job publishes the platform packages first. For initial publication,
+the npm account needs permission to create public packages in the `@soywiz`
+scope. Configure trusted publishing per package or provide a suitable
+`NPM_TOKEN`. Retries accept an existing version only if its integrity matches.
+
 ## Local verification
 
 ```sh
 pnpm install --frozen-lockfile
 go test ./...
-go build -o dist/vexa-go ./cmd/vexa
-go build -o dist/vexa-esbuild-bootstrap ./cmd/vexa-esbuild-bootstrap
+go build -o dist/vexa-go ./vexa-go/cmd/vexa
+go build -o dist/vexa-esbuild-bootstrap ./vexa-go/cmd/vexa-esbuild-bootstrap
 VEXA_GO=dist/vexa-go pnpm parity
 VEXA_GO=dist/vexa-go pnpm test
 pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --require-native-bootstrap --report /tmp/vexa-timings.md

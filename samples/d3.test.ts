@@ -1,6 +1,6 @@
-import { describe, expect, it, readFile, resolve } from "../compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../cli/cliShared";
-import { sourceWithCursor } from "../compiler/test/sourceWithCursor";
+import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
+import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { sourceWithCursor } from "../vexa-ts/compiler/test/sourceWithCursor";
 import { openEntrypointInLspSession } from "./lspOpenSession";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 

@@ -1,5 +1,5 @@
 const { describe, it } = require("node:test");
-const { expect } = require("../../compiler/test/expect");
+const { expect } = require("../../vexa-ts/compiler/test/expect");
 const {
   shouldRetriggerParameterHints,
   shouldRetriggerParameterHintsForSelectionChange

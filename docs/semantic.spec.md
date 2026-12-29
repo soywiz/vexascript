@@ -4,7 +4,7 @@ This document describes the current semantic behavior implemented by VexaScript 
 
 Scope:
 
-- It reflects the behavior of `compiler/analysis/*` as of this revision.
+- It reflects the behavior of `vexa-ts/compiler/analysis/*` as of this revision.
 - It is intentionally implementation-oriented and may evolve with future type-system work.
 
 ## Type Model

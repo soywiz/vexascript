@@ -7,6 +7,8 @@ const vscode = require("vscode");
 
 const { selectSamples } = require("./sampleComparison.cjs");
 const compare = process.env.VEXA_COMPARE;
+const hintsOnly = process.env.VEXA_HINTS_ONLY === "1";
+assert.ok(!compare || !hintsOnly, "Use VEXA_HINTS_ONLY with the repository samples");
 assert.ok(!compare || compare === "vx" || compare === "ts", "Use VEXA_COMPARE=vx or ts");
 const provider = compare === "ts" ? "vscode.typescript-language-features" : "soywiz.vexascript-vscodeext";
 
@@ -33,6 +35,48 @@ function errors(document) {
   return vscode.languages.getDiagnostics(document.uri).filter((d) => d.severity === vscode.DiagnosticSeverity.Error);
 }
 
+// Exercise the real hint provider without introducing any of the benchmark's
+// intentional errors. Catch transient diagnostics as well as the final state.
+async function checkHints(document, sample) {
+  const version = document.version;
+  const messages = new Set();
+  function collect() {
+    for (const error of errors(document)) messages.add(`${error.range.start.line + 1} ${error.message}`);
+  }
+  const listener = vscode.languages.onDidChangeDiagnostics(collect);
+  try {
+    collect();
+    const start = now();
+    const range = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
+    // A valid document can have no inferred labels. Wait for the provider
+    // using declarations that are present in every file in this corpus.
+    while (!(await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri))?.length) {
+      assert.ok(elapsed(start) < 15000, `Missing document symbols in ${sample}`);
+      await delay(100);
+    }
+    // Symbols can arrive before semantic analysis. The first request can
+    // return an empty array while the server is still computing hints.
+    const request = () => vscode.commands.executeCommand("vscode.executeInlayHintProvider", document.uri, range);
+    let hints = await request();
+    const required = samples.some(([name]) => name === sample);
+    const budget = required ? 15000 : 3000;
+    while (!hints?.length && elapsed(start) < budget) {
+      await delay(150);
+      hints = await request();
+    }
+    assert.ok(Array.isArray(hints) && (!required || hints.length), `Missing inlay response in ${sample}`);
+    await delay(800);
+    collect();
+    assert.equal(document.version, version, `Document changed during the read-only check of ${sample}`);
+    assert.deepEqual([...messages], [], sample);
+    assert.equal(document.isDirty, false);
+    return { sample, hints: hints.length };
+  } finally {
+    listener.dispose();
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+  }
+}
+
 async function waitForDiagnostic(document, predicate, start) {
   while (elapsed(start) < 12000) {
     if (predicate(errors(document))) return elapsed(start);
@@ -47,6 +91,7 @@ async function measure(root, [sample, text, member]) {
   const editor = await vscode.window.showTextDocument(document, { preview: false });
   assert.equal(document.languageId, compare === "ts" ? "typescript" : "vexa");
   assert.equal(document.isDirty, false);
+  if (hintsOnly) return checkHints(document, sample);
   assert.equal(vscode.workspace.getConfiguration("files", document.uri).get("autoSave"), "off");
   const source = document.getText();
   const offset = source.indexOf(text);
@@ -72,12 +117,20 @@ async function measure(root, [sample, text, member]) {
   assert.deepEqual(errors(document).map((d) => d.message), []);
 
   async function withEdit(range, replacement, run) {
+    assert.equal(document.getText(), source, `Unexpected changes before editing ${sample}`);
     const changed = now();
     assert.ok(await editor.edit((builder) => builder.replace(range, replacement)));
+    const editedVersion = document.version;
     try {
       return await run(changed);
     } finally {
+      // On macOS the command can finish before the extension host sees the undo.
+      await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+      assert.equal(vscode.window.activeTextEditor?.document, document);
+      assert.equal(document.version, editedVersion, `Unexpected changes while editing ${sample}`);
       await vscode.commands.executeCommand("undo");
+      const undo = now();
+      while ((document.isDirty || document.getText() !== source) && elapsed(undo) < 2000) await delay(15);
       assert.equal(document.getText(), source);
       assert.equal(document.isDirty, false);
     }
@@ -125,11 +178,17 @@ async function measure(root, [sample, text, member]) {
 exports.run = async function run() {
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const report = { vscode: vscode.version, provider, results: [] };
-  const selected = selectSamples(samples, compare, process.env.VEXA_SAMPLE);
+  const cases = hintsOnly ? [...samples, ["preact/html"], ["trpc/main"],
+    ["question-kingdom/src/game/scripts/PlayerController"], ["question-kingdom/src/game/scripts/WaterSurfaceAnimation"]] : samples;
+  const selected = selectSamples(cases, compare, process.env.VEXA_SAMPLE);
   for (const sample of selected) {
     const result = await measure(root, sample);
+    if (compare !== "ts") {
+      report.backend = vscode.extensions.getExtension(provider).exports.backend;
+      if (process.env.VEXA_EXPECT_BACKEND) assert.equal(report.backend, process.env.VEXA_EXPECT_BACKEND);
+    }
     report.results.push(result);
-    console.log(result.sample, { ready: result.ready, repeated: median(result.repeated),
+    console.log(result.sample, hintsOnly ? { hints: result.hints } : { ready: result.ready, repeated: median(result.repeated),
       typed: median(result.typed), afterEdit: result.afterEdit, local: result.local, typo: result.typo });
     if (process.env.VEXA_EDITOR_REPORT) {
       await fs.writeFile(process.env.VEXA_EDITOR_REPORT, JSON.stringify(report, null, 2) + "\n");

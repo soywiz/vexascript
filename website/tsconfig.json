@@ -1,7 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "baseUrl": "..",
     "allowImportingTsExtensions": true,
     "moduleResolution": "Bundler",
     "types": ["node"],
@@ -15,6 +14,6 @@
     "src/**/*.mts",
     "scripts/**/*.ts",
     "test/**/*.ts",
-    "../compiler/textModules.d.ts"
+    "../vexa-ts/compiler/textModules.d.ts"
   ]
 }

@@ -8,8 +8,12 @@ This extension wires VS Code `.vx` files to the VexaScript language server.
 - Adds syntax highlighting for `.vx` via TextMate grammar (`source.vexa`).
 - Adds a custom language icon for `.vx` without replacing the active file icon theme.
 - Provides schema-backed completion, hover descriptions, validation, and go-to-definition from configuration keys to their `vexascript.json` schema entries.
-- Starts the bundled server using:
-  - `node ./dist/vexa.mjs --lsp`
+- Starts the bundled Go language server by default on Linux, macOS and Windows.
+- Set `"vexa.lsp.backend": "typescript"` in VS Code settings to switch servers
+  without reloading the window. Set it back to `"go"` to use the native server.
+- If the native executable is unavailable or cannot launch, the extension uses
+  the bundled TypeScript server with VS Code's Node runtime. Check **Output →
+  VexaScript LSP** for the selected server and any launch error.
 - Uses stdio transport via `vscode-languageclient`.
 - Exposes LSP editor features including:
   - diagnostics
@@ -20,6 +24,10 @@ This extension wires VS Code `.vx` files to the VexaScript language server.
   - formatting, including selected ranges
 
 ## Local development
+
+Build from a checkout with Go 1.24 or newer and the root pnpm dependencies installed.
+Local bundles include the host binary. Use `pnpm run bundle-js` for a TypeScript-only
+development bundle. CI includes all supported VS Code targets in the release VSIX.
 
 1. From `plugins/vscode`, install extension dependencies:
 
@@ -80,12 +88,17 @@ extension host on Linux or macOS.
 pnpm --dir plugins/vscode install --frozen-lockfile --ignore-scripts
 PATH="$PWD/node_modules/.bin:$PATH" pnpm --dir plugins/vscode bundle-extension
 profile=$(mktemp -d)
-VEXA_EDITOR_REPORT="$profile/measurements.json" code --new-window --wait \
+VEXA_EXPECT_BACKEND=go VEXA_EDITOR_REPORT="$profile/measurements.json" code --new-window --wait \
   --user-data-dir="$profile/user" --extensions-dir="$profile/extensions" \
   --disable-extensions --skip-welcome --skip-release-notes \
   --extensionDevelopmentPath="$PWD/plugins/vscode" \
   --extensionTestsPath="$PWD/plugins/vscode/scripts/samplePerformance.cjs" "$PWD"
 ```
+
+The report records the running backend. Set `VEXA_EXPECT_BACKEND` to make a
+fallback fail the test. For a TypeScript run, use a second clean profile with
+`"vexa.lsp.backend": "typescript"` in `User/settings.json` and set
+`VEXA_EXPECT_BACKEND=typescript`.
 
 The test opens eight files across Hono, Drizzle, Kysely, Effect, Zod, PixiJS
 and Three.js. It checks the expected suggestion, repeats the request six times,
@@ -93,6 +106,11 @@ and tries up to three distinct prefixes of the member name (e.g. `p`, `pa`,
 `par` for `parse`). It also introduces a type mismatch
 and an invalid member access separately, checks each diagnostic, undoes the
 edit and waits for diagnostics to clear. It never saves the edits.
+
+Set `VEXA_HINTS_ONLY=1` on the same command to request annotations without
+editing. This also covers Preact, tRPC and two Question Kingdom scripts.
+The test records hint counts and fails on any error diagnostic observed
+while hints load. Use `VEXA_SAMPLE=preact/html` to check one file.
 
 The JSON report records milliseconds as observed by the extension host.
 `ready` includes opening the file and waiting for the first correct suggestion.
@@ -102,6 +120,21 @@ completion after appending an unrelated comment to the file, so a cached
 list for that member cannot answer it. `local` and `typo` record time
 to show and clear diagnostics. Compare runs with the same sample order,
 workspace root, extension settings and machine load.
+
+To check switching without reloading the window, copy the shared quoted-field
+fixture into a fresh workspace. This test changes only that copy's settings.
+It checks definition, hover, completion, symbols, formatting and all seven
+reference and rename locations on Go, TypeScript and Go again.
+
+```sh
+profile=$(mktemp -d)
+cp -R testFixtures/parity/quoted-fields "$profile/fields"
+VEXA_SWITCH_WORKSPACE="$profile/fields" VEXA_EDITOR_REPORT="$profile/switch.json" code --new-window --wait \
+  --user-data-dir="$profile/user" --extensions-dir="$profile/extensions" \
+  --disable-extensions --skip-welcome --skip-release-notes \
+  --extensionDevelopmentPath="$PWD/plugins/vscode" \
+  --extensionTestsPath="$PWD/plugins/vscode/scripts/backendSwitch.cjs" "$profile/fields"
+```
 
 ### Compare with VS Code's built-in TypeScript extension
 

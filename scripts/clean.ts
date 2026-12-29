@@ -9,6 +9,7 @@ const projectRoot = resolve(scriptDirectory, "..");
 
 const pathsToRemove = [
   resolve(projectRoot, "dist"),
+  resolve(projectRoot, "vexa-go/dist"),
   resolve(projectRoot, "plugins/vscode/dist"),
   resolve(projectRoot, "website/_site"),
   resolve(projectRoot, "website/src/generated"),

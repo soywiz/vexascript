@@ -5,8 +5,8 @@
 VexaScript is a language derived from TypeScript with some features and ideas from Swift, Kotlin, C# and other languages.
 
 - Monaco editor theme configuration for the website embeds, including editor token colors for VexaScript-specific comment styling, lives in `website/src/assets/monaco/theme.ts`.
-- Shared LSP declaration-documentation extraction for `///` and block doc comments lives in `compiler/lsp/documentation.ts`.
-- Instance-member `this.` add/remove quick fixes live in `compiler/lsp/thisFixes.ts`.
+- Shared LSP declaration-documentation extraction for `///` and block doc comments lives in `vexa-ts/compiler/lsp/documentation.ts`.
+- Instance-member `this.` add/remove quick fixes live in `vexa-ts/compiler/lsp/thisFixes.ts`.
 - For VexaScript website changes, use `.codex/skills/deploy-vexascript-website/SKILL.md` to validate, commit, and push the changes. Honor requests for local-only work.
 
 ## Important
@@ -30,12 +30,14 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 
 ## TypeScript and Go implementations
 
+- The TypeScript compiler and CLI live in `vexa-ts/compiler/` and `vexa-ts/cli/`. The native implementation lives in `vexa-go/`. Run project commands from the repository root.
+
 - Maintain TypeScript and Go as independent implementations of VexaScript. TypeScript also runs in browsers. Keep its browser compatibility rules and use native Go packages for the Go CLI.
 - Apply behavior changes to both implementations when they share the feature. Run the same fixtures through both executables and compare exit codes, diagnostics, output files, stdout, stderr, and protocol responses.
 - Keep portable cases under `testFixtures/parity/`. Use input and expected files for source text, generated artifacts, and protocol transcripts. Keep tests of private implementation details with their implementation.
 - The Go port is in progress. `docs/go-port.md` tracks current support. Keep the tests explicit about which contracts they exercise.
-- When CLI options or help change, update the corresponding command help under `cli/command-help/` and verify the shared CLI fixtures.
-- Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `compiler/syntax.ts`.
+- When CLI options or help change, update the corresponding command help under `vexa-ts/cli/command-help/` and verify the shared CLI fixtures.
+- Keep tool metadata, syntax assets, and the JavaScript bundle runtime shared. Regenerate the embedded syntax assets with `pnpm syntax:assets` after updating `vexa-ts/compiler/syntax.ts`.
 - On each commit, CI requires the TypeScript implementation, the native Go implementation, and the independent esbuild seed to reach the same compiler fixed point. The first native Go bundle must match the TypeScript bundle byte for byte. CI also requires both VexaScript checkers to compile the entire compiler source graph with zero diagnostics and emit the same bundle as `--transpile-only`. CI checks the executable compiler on a VexaScript sample and on editor syntax output.
 
 ## Commands
@@ -43,21 +45,22 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Run tests once: `pnpm test`
 - Validate compiler CLI is working: `pnpm cli vexa testFixtures/sample.vx`
 - Validate the bundled-JavaScript compiler bootstrap and byte-stable fixed point: `pnpm self-host:ci`
-- Build the Go CLI with `go build -o dist/vexa-go ./cmd/vexa` and run `go test ./...`.
+- The Go sources live under `vexa-go/`. Keep `go.mod` and `version.go` at the repository root for the shared embedded resources. Build the host CLI with `pnpm build:go`, cross-compile with `pnpm build:go:all` and run `pnpm test:go`. Use `go build -o dist/vexa-go ./vexa-go/cmd/vexa` for the custom path below.
+- Test both `vexa.lsp.backend` values when changing the extension. The default is `go`. Stage releases using `pnpm run package` and the native package workflow so published versions match the CLI.
 - Compare both CLIs with `VEXA_GO=dist/vexa-go pnpm parity`.
-- Build the independent esbuild seed tool with `go build -o dist/vexa-esbuild-bootstrap ./cmd/vexa-esbuild-bootstrap`.
+- Build the independent esbuild seed tool with `go build -o dist/vexa-esbuild-bootstrap ./vexa-go/cmd/vexa-esbuild-bootstrap`.
 - Compare the bootstrap routes and benchmark compilation with `pnpm self-host:ci --go dist/vexa-go --esbuild-bootstrap dist/vexa-esbuild-bootstrap --report /tmp/vexa-timings.md`. Pass `--require-native-bootstrap` to require byte equality for the first native Go bundle.
 - Keep the `test` script as `tsc --noEmit && node --import tsx --test --test-reporter spec`. Do not add explicit test-file globs or `rg`/`find` enumeration to it unless the current autodiscovery behavior actually breaks. In this repository, Node's test runner with `--import tsx` already discovers and runs the `.test.ts` suite correctly.
 - Run tests with coverage: `pnpm coverage`
 - Run vscode with the plugin+lsp: `pnpm code`
-- Print embedded editor syntax bundles: `pnpm tsx cli/cli.ts syntax --monaco|--vscode-grammar|--vscode-configuration|--codemirror`
+- Print embedded editor syntax bundles: `pnpm tsx vexa-ts/cli/cli.ts syntax --monaco|--vscode-grammar|--vscode-configuration|--codemirror`
 
 ## File Structure & Maintenance Rule
 
 - In docs/file.structure.md there is a explanation of the file structure of the repository. Keep it updated.
 - If a new architectural piece/module is added (new compiler phase, new service, new plugin integration, new docs surface, etc.), this Architecture Map in `docs/file.structure.md` must be updated in the same change so future agents can understand the repository quickly.
 - The Monaco editor support for the website embeds lives in `website/src/assets/monaco/` (browser-only virtual workspace in `workspace.ts`, Monaco/LSP conversions in `providerConversions.ts`, theme in `theme.ts`); the embed shell itself is `website/src/assets/vexa-embed.ts`.
-- Shared async file helpers live in `compiler/utils/fs.ts`, and CLI-only async process helpers live in `cli/io.ts`. Reuse them instead of duplicating `fileExists`, directory probes, or child-process wrappers.
+- Shared async file helpers live in `vexa-ts/compiler/utils/fs.ts`, and CLI-only async process helpers live in `vexa-ts/cli/io.ts`. Reuse them instead of duplicating `fileExists`, directory probes, or child-process wrappers.
 - Repository samples live under `samples/<name>/`. The sample test harness runs directories that contain expected.txt, installs package.json dependencies with pnpm install when node_modules is absent, and lets each sample provide its own VexaScript config file for compiler options such as JSX factories or DOM libraries.
 
 ## Testing policy
@@ -75,11 +78,11 @@ VexaScript is a language derived from TypeScript with some features and ideas fr
 - Do not rerun the self-hosted fixed point after every intermediate edit. When `pnpm self-host:ci` is required, use focused tests while iterating and run the fixed point once after the final working-tree state is ready for handoff.
 - Focused or partial test runs are useful during development, but they never replace the final full-suite run.
 - Do not finish a task, report success, commit, or hand off work until `pnpm test` has been run successfully in the current state of the branch.
-- In LSP/editor tests, prefer the `^^^` cursor-marker style with the shared helper in `compiler/test/sourceWithCursor.ts` instead of hardcoded line/column coordinates whenever practical.
+- In LSP/editor tests, prefer the `^^^` cursor-marker style with the shared helper in `vexa-ts/compiler/test/sourceWithCursor.ts` instead of hardcoded line/column coordinates whenever practical.
 - For UI-facing changes outside the website content/style exception (Monaco plugin, browser flows, visual interactions), validate the final behavior in a real browser before handing off. Use Playwright or another browser automation path when available, and treat that browser check as part of completion rather than an optional extra.
 - If tests fail, they must be fixed before finishing the task.
 - If requirements change, update tests to match the new expected behavior instead of preserving outdated assertions.
-- For editor/LSP cursor-position tests, prefer the shared `^^^` marker helper in `compiler/test/sourceWithCursor.ts` over hardcoded line/column pairs.
+- For editor/LSP cursor-position tests, prefer the shared `^^^` marker helper in `vexa-ts/compiler/test/sourceWithCursor.ts` over hardcoded line/column pairs.
 - We also validate CLI is working with `pnpm cli vexa testFixtures/sample.vx`
 
 ## Language policy

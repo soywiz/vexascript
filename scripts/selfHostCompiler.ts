@@ -1,5 +1,5 @@
-import { resolve } from "../compiler/utils/path";
-import { selfHostCompiler } from "../cli/selfHost";
+import { resolve } from "../vexa-ts/compiler/utils/path";
+import { selfHostCompiler } from "../vexa-ts/cli/selfHost";
 
 async function main(): Promise<void> {
   const outputDir = resolve(process.cwd(), process.argv[2] ?? ".self-host");

@@ -1,22 +1,22 @@
-import "../cli/localVfs";
+import "../vexa-ts/cli/localVfs";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { CompletionItem, Connection, Diagnostic, DocumentHighlight, Hover, Location, Range, SemanticTokens, TextDocuments } from "vscode-languageserver/node.js";
 import {
   AnalysisSessionCache,
   createAnalysisSession,
   type AnalysisSessionCacheMetrics
-} from "../compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "../compiler/lsp/importedDeclarations";
-import { ensureDomProgram, getDomDeclarationFilePath } from "../compiler/runtime/domDeclarations";
-import { loadAmbientTypesForProject } from "../compiler/lsp/ambientTypesLoader";
-import { getProjectIndex, type ProjectIndex } from "../compiler/lsp/projectAnalysis";
-import type { ProjectIndexMetrics } from "../compiler/analysis/projectIndex";
-import { uriToFilePath } from "../compiler/lsp/importFixes";
-import { startLspServer, type LspServerEnvironment } from "../compiler/lsp/serverCore";
-import { resolve as resolvePath } from "../compiler/utils/path";
-import { loadProject } from "../compiler/project";
-import { vfs } from "../compiler/vfs";
-import { recoverSourceForJsxTagCompletion } from "../compiler/lsp/completion";
+} from "../vexa-ts/compiler/lsp/analysisSession";
+import { collectAllImportedDeclarations } from "../vexa-ts/compiler/lsp/importedDeclarations";
+import { ensureDomProgram, getDomDeclarationFilePath } from "../vexa-ts/compiler/runtime/domDeclarations";
+import { loadAmbientTypesForProject } from "../vexa-ts/compiler/lsp/ambientTypesLoader";
+import { getProjectIndex, type ProjectIndex } from "../vexa-ts/compiler/lsp/projectAnalysis";
+import type { ProjectIndexMetrics } from "../vexa-ts/compiler/analysis/projectIndex";
+import { uriToFilePath } from "../vexa-ts/compiler/lsp/importFixes";
+import { startLspServer, type LspServerEnvironment } from "../vexa-ts/compiler/lsp/serverCore";
+import { resolve as resolvePath } from "../vexa-ts/compiler/utils/path";
+import { loadProject } from "../vexa-ts/compiler/project";
+import { vfs } from "../vexa-ts/compiler/vfs";
+import { recoverSourceForJsxTagCompletion } from "../vexa-ts/compiler/lsp/completion";
 
 type Handler = (...args: unknown[]) => unknown;
 

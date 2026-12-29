@@ -27,9 +27,12 @@
     "bump": "tsx scripts/bumpVersion.ts",
     "prepack": "pnpm build",
     "cli": "pnpm --silent build && node dist/vexa.js",
+    "build:go": "node scripts/buildGo.cjs",
+    "build:go:all": "node scripts/buildGo.cjs --all",
+    "test:go": "go test ./...",
     "build": "node --import tsx scripts/build.ts",
     "test": "tsc --noEmit && node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test --test-reporter spec",
-    "parity": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test cli/parity.test.ts compiler/analysis/semanticFixtures.test.ts compiler/lsp/autoAwaitDecorations.test.ts compiler/lsp/matchConditionalFixes.test.ts compiler/parser/fixtures.test.ts compiler/parser/tokenizer.test.ts compiler/runtime/formatter.test.ts compiler/runtime/runtime.integration.test.ts",
+    "parity": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test vexa-ts/cli/parity.test.ts vexa-ts/compiler/analysis/semanticFixtures.test.ts vexa-ts/compiler/lsp/autoAwaitDecorations.test.ts vexa-ts/compiler/lsp/matchConditionalFixes.test.ts vexa-ts/compiler/parser/fixtures.test.ts vexa-ts/compiler/parser/tokenizer.test.ts vexa-ts/compiler/runtime/formatter.test.ts vexa-ts/compiler/runtime/runtime.integration.test.ts",
     "syntax:assets": "node --import tsx scripts/generateSyntaxAssets.ts",
     "self-host": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs scripts/selfHostCompiler.ts",
     "self-host:ci": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs scripts/selfHostCi.ts",
@@ -46,7 +49,7 @@
     "website:build": "pnpm --dir website build",
     "website": "pnpm --dir website dev",
     "website:deploy": "git push origin HEAD:web",
-    "package": "pnpm clean && pnpm build && pnpm pack"
+    "package": "pnpm build && pnpm build:go:all && node scripts/packageGo.cjs"
   },
   "dependencies": {
     "commander": "^13.1.0",

@@ -1,5 +1,5 @@
-import { describe, expect, it, readFile, resolve } from "../compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../cli/cliShared";
+import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
+import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
 import { openEntrypointInLspSession, type LspPositionProbe } from "./lspOpenSession";
 
 function positionInside(source: string, text: string): LspPositionProbe {

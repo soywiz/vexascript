@@ -35,6 +35,8 @@ export default function eleventyConfig(config) {
   config.addCollection("blog", function(collectionApi) {
     return collectionApi.getFilteredByTag("blog").sort((a, b) => a.date - b.date);
   });
+  // Avoid copying a partial bundle when esbuild starts its first watch build.
+  config.setServerPassthroughCopyBehavior("passthrough");
   config.addPassthroughCopy({ "src/assets/generated": "assets/generated" });
   config.addPassthroughCopy({ "src/assets/site.css": "assets/site.css" });
   config.addPassthroughCopy({ "src/public": "." });

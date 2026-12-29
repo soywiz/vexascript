@@ -5,6 +5,9 @@ on:
   pull_request:
 
 jobs:
+  native-packages:
+    uses: ./.github/workflows/package.yml
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -78,7 +81,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Build Go CLI for integration tests
-        run: go build -o "${RUNNER_TEMP}/vexa-go" ./cmd/vexa
+        run: go build -o "${RUNNER_TEMP}/vexa-go" ./vexa-go/cmd/vexa
 
       - name: Run test suite with coverage
         env:
@@ -142,8 +145,8 @@ jobs:
         id: build-go
         run: |
           go test ./...
-          go build -o "${RUNNER_TEMP}/vexa-go" ./cmd/vexa
-          go build -o "${RUNNER_TEMP}/vexa-esbuild-bootstrap" ./cmd/vexa-esbuild-bootstrap
+          go build -o "${RUNNER_TEMP}/vexa-go" ./vexa-go/cmd/vexa
+          go build -o "${RUNNER_TEMP}/vexa-esbuild-bootstrap" ./vexa-go/cmd/vexa-esbuild-bootstrap
 
       - name: Install official TypeScript benchmark compilers
         run: >-

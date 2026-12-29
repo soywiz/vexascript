@@ -98,7 +98,7 @@ node --import tsx --import ./scripts/registerTextModuleLoader.cjs \
 Omit `<sample-name>` to profile Pixi. The entry file defaults to `html.vx` and
 can be overridden for samples with another editor entrypoint, such as
 `hono newline server.vx`. The script builds the current `AnalysisSessionCache`
-contract used by `compiler/lsp/server.ts`, opens the selected entry file,
+contract used by `vexa-ts/compiler/lsp/server.ts`, opens the selected entry file,
 mirrors it into the project index, and measures
 the same cold-path ingredients that feed:
 
@@ -195,7 +195,7 @@ runtime declarations and require `scripts/registerTextModuleLoader.cjs`.
 Use the narrowest relevant tests first:
 
 ```bash
-pnpm test -- compiler/lsp/crossFileNavigation.test.ts compiler/lsp/crossFileTypeDiagnostics.test.ts samples/pixi.test.ts
+pnpm test -- vexa-ts/compiler/lsp/crossFileNavigation.test.ts vexa-ts/compiler/lsp/crossFileTypeDiagnostics.test.ts samples/pixi.test.ts
 ```
 
 Then run the required project checks before finishing:

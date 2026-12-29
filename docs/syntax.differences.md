@@ -2,6 +2,10 @@
 
 This document summarises the syntax additions and differences that VexaScript introduces on top of TypeScript. Everything valid in TypeScript that is not overridden here continues to work the same way.
 
+## Built-in declarations
+
+VexaScript makes ECMAScript globals such as `Array`, `Map` and `Promise` available automatically. Both compiler implementations use the same bundled declarations from `vexa-ts/compiler/runtime/es2025.d.ts`. Changing the VS Code backend keeps those declarations available.
+
 ## Character and string literals
 
 As in TypeScript, single and double quotes both denote strings. VexaScript adds

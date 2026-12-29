@@ -3,11 +3,11 @@ import { arch, cpus, platform, release } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import "../cli/localVfs";
-import { createBundledModuleArtifacts, usesExternalTypeScriptCheck } from "../cli/cliShared";
-import { runCommandCapture } from "../cli/io";
-import { selfHostCompiler, type CompilerSeed } from "../cli/selfHost";
-import { loadProject } from "../compiler/project";
+import "../vexa-ts/cli/localVfs";
+import { createBundledModuleArtifacts, usesExternalTypeScriptCheck } from "../vexa-ts/cli/cliShared";
+import { runCommandCapture } from "../vexa-ts/cli/io";
+import { selfHostCompiler, type CompilerSeed } from "../vexa-ts/cli/selfHost";
+import { loadProject } from "../vexa-ts/compiler/project";
 
 export interface SelfHostCiStage {
   name: string;
@@ -154,14 +154,14 @@ async function verifySample(compiler: string, cwd: string): Promise<void> {
 
 async function verifySyntax(compiler: string, cwd: string): Promise<void> {
   const syntax = await runCommandCapture(process.execPath, [compiler, "syntax", "--monaco"], { cwd });
-  const expected = await readFile(resolve("compiler", "syntax-assets", "monaco.txt"), "utf8");
+  const expected = await readFile(resolve("vexa-ts", "compiler", "syntax-assets", "monaco.txt"), "utf8");
   if (syntax.code !== 0 || syntax.stderr || syntax.stdout !== expected) {
     throw new Error("Generated compiler produced unexpected Monaco syntax\n" + syntax.stderr);
   }
 }
 
 async function compilerBenchmarkSources(): Promise<string[]> {
-  const compiler = resolve("cli", "cli-bin.ts");
+  const compiler = resolve("vexa-ts", "cli", "cli-bin.ts");
   const bundle = await createBundledModuleArtifacts(compiler, "optimized", await loadProject(compiler), {}, {
     typeCheck: false, externalDependencyStrategy: "node-require",
   });
@@ -170,7 +170,7 @@ async function compilerBenchmarkSources(): Promise<string[]> {
   }
   const sources = [...new Set(bundle.watchedFiles)].filter((file) => {
     const repositoryPath = relative(process.cwd(), file).split(sep).join("/");
-    return /^(cli|compiler)\/.+\.tsx?$/.test(repositoryPath);
+    return /^vexa-ts\/(cli|compiler)\/.+\.tsx?$/.test(repositoryPath);
   }).sort();
   if (!sources.includes(compiler)) {
     throw new Error("The compiler bundle did not report its entrypoint as a source file");
@@ -179,7 +179,7 @@ async function compilerBenchmarkSources(): Promise<string[]> {
 }
 
 async function writeCheckedCompilerEntry(directory: string, sources: readonly string[]): Promise<string> {
-  const bootstrap = resolve("cli", "cli-bin.ts");
+  const bootstrap = resolve("vexa-ts", "cli", "cli-bin.ts");
   const sourceSpecifier = (file: string): string => JSON.stringify(relative(directory, file).split(sep).join("/"));
   // Include all compiler sources in semantic analysis without starting their
   // modules early. In particular, cli.ts must run through cli-bin.ts.
@@ -200,12 +200,12 @@ async function writeOfficialCompilerProject(directory: string, sources: readonly
   const path = join(directory, "tsconfig.typescript-benchmark.json");
   await writeFile(path, JSON.stringify({
     extends: resolve("tsconfig.json"),
-    files: [...sources, resolve("compiler/textModules.d.ts")],
+    files: [...sources, resolve("vexa-ts", "compiler/textModules.d.ts")],
     include: [],
     compilerOptions: {
       // TypeScript 7 removes baseUrl. Both reference compilers can use paths.
       baseUrl: null,
-      paths: { "compiler/*": [resolve("compiler", "*")] },
+      paths: { "compiler/*": [resolve("vexa-ts", "compiler", "*")] },
       rootDir: process.cwd(),
       rewriteRelativeImportExtensions: true,
       noEmitOnError: true,
@@ -228,7 +228,7 @@ async function benchmarkOfficialTypeScript(
   if (result.code !== 0) {
     throw new Error(result.stderr || result.stdout || "The official TypeScript compiler failed");
   }
-  await access(join(outDir, "cli", "cli-bin.js"));
+  await access(join(outDir, "vexa-ts", "cli", "cli-bin.js"));
   return { milliseconds };
 }
 
@@ -287,7 +287,7 @@ async function main(): Promise<void> {
   try {
     const typeScriptSeed = {
       command: process.execPath,
-      args: ["--import", "tsx", "--import", "./scripts/registerTextModuleLoader.cjs", "./cli/cli.ts"],
+      args: ["--import", "tsx", "--import", "./scripts/registerTextModuleLoader.cjs", "./vexa-ts/cli/cli.ts"],
     };
     const seeds: Array<{ name: string; backend: string; seed: CompilerSeed }> = [
       { name: "typescript", backend: "TypeScript", seed: typeScriptSeed },

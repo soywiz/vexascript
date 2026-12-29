@@ -19,7 +19,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "baseUrl": "."
+    "baseUrl": "./vexa-ts"
   },
-  "include": ["compiler", "cli", "validation"]
+  "include": ["vexa-ts", "validation"]
 }

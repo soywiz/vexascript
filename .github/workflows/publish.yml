@@ -29,16 +29,32 @@ jobs:
           version="$GITHUB_REF_NAME"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release download "$version" --repo "$GITHUB_REPOSITORY" \
-            -p "vexascript-$version.tgz" -p "vexascript-vscodeext-$version.vsix" -p publish.sha256
+            -p "vexascript-$version.tgz" -p "soywiz-vexascript-*-$version.tgz" -p "vexascript-vscodeext-$version.vsix" -p publish.sha256
 
       - name: Verify checksums, identities and versions
         run: |
           version="$GITHUB_REF_NAME"
           tgz="vexascript-$version.tgz"
           vsix="vexascript-vscodeext-$version.vsix"
-          sha256sum "$tgz" "$vsix" | diff -u publish.sha256 -
-          tar -xOf "$tgz" package/package.json |
-            jq -e --arg v "$version" '.name == "vexascript" and .version == $v'
+          sha256sum *.tgz *.vsix | diff -u publish.sha256 -
+          manifest=$(tar -xOf "$tgz" package/package.json)
+          jq -e --arg v "$version" '
+            .name == "vexascript" and .version == $v and
+            (.optionalDependencies | length > 0) and
+            (.optionalDependencies | to_entries | all(
+              (.key | test("^@soywiz/vexascript-(darwin|linux|win32|freebsd)-(arm|arm64|ia32|x64)$")) and .value == $v
+            ))' <<< "$manifest"
+          jq -r --arg v "$version" '.optionalDependencies | keys[] | ltrimstr("@") | sub("/"; "-") + "-" + $v + ".tgz"' \
+            <<< "$manifest" | sort > expected.txt
+          printf '%s\n' soywiz-vexascript-*.tgz | sort | diff -u expected.txt -
+          while read -r archive; do
+            target=${archive#soywiz-vexascript-}
+            target=${target%-$version.tgz}
+            tar -xOf "$archive" package/package.json |
+              jq -e --arg v "$version" --arg target "$target" '
+                .name == ("@soywiz/vexascript-" + $target) and .version == $v and
+                .os == [($target | split("-")[0])] and .cpu == [($target | split("-")[1])]'
+          done < expected.txt
           unzip -p "$vsix" extension/package.json |
             jq -e --arg v "$version" '.publisher == "soywiz" and .name == "vexascript-vscodeext" and .version == $v'
 
@@ -55,7 +71,14 @@ jobs:
           if [[ -n "$NODE_AUTH_TOKEN" ]]; then
             echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
           fi
-          npm publish "./vexascript-$GITHUB_REF_NAME.tgz" --access public --ignore-scripts
+          # Publish the root last. A retry can only skip byte-identical releases.
+          for archive in soywiz-vexascript-*.tgz "vexascript-$GITHUB_REF_NAME.tgz"; do
+            if ! npm publish "./$archive" --access public --ignore-scripts; then
+              name=$(tar -xOf "$archive" package/package.json | jq -r .name)
+              actual=$(npm view "$name@$GITHUB_REF_NAME" dist.integrity)
+              [[ "$actual" == "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" ]]
+            fi
+          done
 
       - name: Install vsce
         if: matrix.registry == 'marketplace'

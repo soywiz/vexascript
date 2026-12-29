@@ -1,19 +1,19 @@
-import "../../../../cli/localVfs";
+import "../../../../vexa-ts/cli/localVfs";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Connection, Diagnostic, Range, TextDocuments } from "vscode-languageserver/node.js";
-import { AnalysisSessionCache } from "../../../../compiler/lsp/analysisSession";
-import { collectAllImportedDeclarations } from "../../../../compiler/lsp/importedDeclarations";
-import { ensureDomProgram, getDomDeclarationFilePath } from "../../../../compiler/runtime/domDeclarations";
-import { loadAmbientTypesForProject } from "../../../../compiler/lsp/ambientTypesLoader";
-import { getProjectIndex, type ProjectIndex } from "../../../../compiler/lsp/projectAnalysis";
-import { uriToFilePath } from "../../../../compiler/lsp/importFixes";
-import { startLspServer, type LspServerEnvironment } from "../../../../compiler/lsp/serverCore";
-import { resolve as resolvePath } from "../../../../compiler/utils/path";
-import { loadProject } from "../../../../compiler/project";
-import { vfs } from "../../../../compiler/vfs";
-import { collectDiagnosticsFromSession } from "../../../../compiler/lsp/diagnostics";
-import { collectModuleNotFoundDiagnostics, collectCrossFileTypeDiagnostics } from "../../../../compiler/lsp/crossFileTypeDiagnostics";
-import { createInlayHints } from "../../../../compiler/lsp/inlayHints";
+import { AnalysisSessionCache } from "../../../../vexa-ts/compiler/lsp/analysisSession";
+import { collectAllImportedDeclarations } from "../../../../vexa-ts/compiler/lsp/importedDeclarations";
+import { ensureDomProgram, getDomDeclarationFilePath } from "../../../../vexa-ts/compiler/runtime/domDeclarations";
+import { loadAmbientTypesForProject } from "../../../../vexa-ts/compiler/lsp/ambientTypesLoader";
+import { getProjectIndex, type ProjectIndex } from "../../../../vexa-ts/compiler/lsp/projectAnalysis";
+import { uriToFilePath } from "../../../../vexa-ts/compiler/lsp/importFixes";
+import { startLspServer, type LspServerEnvironment } from "../../../../vexa-ts/compiler/lsp/serverCore";
+import { resolve as resolvePath } from "../../../../vexa-ts/compiler/utils/path";
+import { loadProject } from "../../../../vexa-ts/compiler/project";
+import { vfs } from "../../../../vexa-ts/compiler/vfs";
+import { collectDiagnosticsFromSession } from "../../../../vexa-ts/compiler/lsp/diagnostics";
+import { collectModuleNotFoundDiagnostics, collectCrossFileTypeDiagnostics } from "../../../../vexa-ts/compiler/lsp/crossFileTypeDiagnostics";
+import { createInlayHints } from "../../../../vexa-ts/compiler/lsp/inlayHints";
 
 type Handler = (...args: unknown[]) => unknown;
 

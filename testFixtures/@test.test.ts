@@ -1,8 +1,8 @@
-import { describe, expect, it, join, readFile, resolve } from "../compiler/test/expect";
-import { Analysis } from "../compiler/analysis/Analysis";
-import { Parser } from "../compiler/parser/parser";
-import { tokenizeReader } from "../compiler/parser/tokenizer";
-import { ExprStatement, FunctionStatement, NamespaceStatement, Program } from "../compiler/ast/ast";
+import { describe, expect, it, join, readFile, resolve } from "../vexa-ts/compiler/test/expect";
+import { Analysis } from "../vexa-ts/compiler/analysis/Analysis";
+import { Parser } from "../vexa-ts/compiler/parser/parser";
+import { tokenizeReader } from "../vexa-ts/compiler/parser/tokenizer";
+import { ExprStatement, FunctionStatement, NamespaceStatement, Program } from "../vexa-ts/compiler/ast/ast";
 
 async function collectDeclarationFiles(rootDir: string): Promise<string[]> {
     const { readdir } = await import("node:fs/promises");

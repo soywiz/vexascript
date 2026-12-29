@@ -4,15 +4,15 @@ This document captures the current bundling split so future refactors can simpli
 
 ## High-Level Flow
 
-The CLI bundle flow is currently a two-stage pipeline coordinated by `cli/cliShared.ts`.
+The CLI bundle flow is currently a two-stage pipeline coordinated by `vexa-ts/cli/cliShared.ts`.
 
-1. `createBundledModuleArtifacts(...)` in `cli/cliShared.ts` loads project/runtime context such as DOM ambient declarations and JSX settings.
-2. `bundleModuleGraphAsModules(...)` in `compiler/runtime/moduleGraph.ts` resolves and compiles the local source graph rooted at the entry file.
-3. `bundleNodeModuleGraph(...)` in `cli/nodeModuleBundle.ts` takes the already-emitted local entry source, local-module source map, and parsed TypeScript handed off from step 2, then resolves and wraps remaining package/runtime dependencies into one final ESM bundle.
+1. `createBundledModuleArtifacts(...)` in `vexa-ts/cli/cliShared.ts` loads project/runtime context such as DOM ambient declarations and JSX settings.
+2. `bundleModuleGraphAsModules(...)` in `vexa-ts/compiler/runtime/moduleGraph.ts` resolves and compiles the local source graph rooted at the entry file.
+3. `bundleNodeModuleGraph(...)` in `vexa-ts/cli/nodeModuleBundle.ts` takes the already-emitted local entry source, local-module source map, and parsed TypeScript handed off from step 2, then resolves and wraps remaining package/runtime dependencies into one final ESM bundle.
 
 ## Native Go bundle
 
-The Go bundle discovers modules and resolves their dependencies in `internal/modulegraph`. The compiler can parse resolved files ahead of traversal and prepare ambient and built-in declarations during discovery. `internal/jsemit` emits module bodies concurrently before assembling them in graph order.
+The Go bundle discovers modules and resolves their dependencies in `vexa-go/modulegraph`. The compiler can parse resolved files ahead of traversal and prepare ambient and built-in declarations during discovery. `vexa-go/jsemit` emits module bodies concurrently before assembling them in graph order.
 
 With `--transpile-only`, dynamically reached TypeScript modules that emit directly from syntax use callable signatures when the body contributes no inferred return type, shared declarations or lowering warnings. The export analysis still visits bodies that supply an inferred function return, getter type or generator type. VexaScript modules and checked bundles use the full analysis.
 
@@ -22,7 +22,7 @@ Checked bundles can run full semantic checks for these TypeScript modules in par
 
 ## Current Phase Ownership
 
-### `compiler/runtime/moduleGraph.ts`
+### `vexa-ts/compiler/runtime/moduleGraph.ts`
 
 Owns local graph preparation.
 
@@ -45,7 +45,7 @@ Responsibilities:
 
 It does **not** own final `node_modules` graph traversal or the final runtime wrapper that assembles the full executable bundle.
 
-### `cli/nodeModuleBundle.ts`
+### `vexa-ts/cli/nodeModuleBundle.ts`
 
 Owns package-module traversal and final assembly.
 
@@ -62,7 +62,7 @@ Responsibilities:
 
 It does **not** re-run semantic analysis for already-emitted local VexaScript modules.
 
-### `cli/cliShared.ts`
+### `vexa-ts/cli/cliShared.ts`
 
 Owns orchestration only.
 
@@ -80,7 +80,7 @@ It should stay thin and avoid accumulating conversion logic that belongs in eith
 
 The current pipeline still has intentional differences:
 
-- local source files go through the full VexaScript parser/compiler/emitter path first
+- local source files go through the full VexaScript parser/vexa-ts/compiler/emitter path first
 - already-emitted local modules are not reparsed later
 - true CommonJS `node_modules` sources are preserved when no conversion is needed
 - JavaScript ESM from `node_modules` goes through the shared parser/emitter path, while true CommonJS `node_modules` sources remain passthrough

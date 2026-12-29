@@ -1,4 +1,4 @@
-import { describe, expect, it } from "../../../../compiler/test/expect";
+import { describe, expect, it } from "../../../../vexa-ts/compiler/test/expect";
 import {
   createFileEntry,
   createFileInWorkspace,
@@ -17,7 +17,7 @@ import {
   WORKSPACE_STORAGE_KEY,
   type StorageLike,
 } from "./workspace";
-import { loadProject } from "../../../../compiler/project";
+import { loadProject } from "../../../../vexa-ts/compiler/project";
 import { WorkspaceVfs } from "./workspaceVfs";
 
 class MemoryStorage implements StorageLike {

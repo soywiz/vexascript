@@ -1,12 +1,12 @@
-import { assert, describe, expect, format, it, mkdtemp, readFile, readdir, rm, tmpdir } from "../compiler/test/expect";
-import { runCli, runFile } from "../cli/cli";
+import { assert, describe, expect, format, it, mkdtemp, readFile, readdir, rm, tmpdir } from "../vexa-ts/compiler/test/expect";
+import { runCli, runFile } from "../vexa-ts/cli/cli";
 import {
     createBundledModuleArtifacts,
     ensureRuntimeDependencies,
     resolveProjectForSource
-} from "../cli/cliShared";
-import { fileExists, isDirectory } from "../compiler/utils/fs";
-import { runCommand, runCommandCapture } from "../cli/io";
+} from "../vexa-ts/cli/cliShared";
+import { fileExists, isDirectory } from "../vexa-ts/compiler/utils/fs";
+import { runCommand, runCommandCapture } from "../vexa-ts/cli/io";
 import { resolve } from "node:path";
 
 async function hookOutput(callback: () => Promise<void>) {

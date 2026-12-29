@@ -1,9 +1,9 @@
-import { describe, expect, it, readFile, resolve } from "../compiler/test/expect";
+import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
 import {
   createBundledModuleArtifacts,
   ensureRuntimeDependencies,
   resolveProjectForSource
-} from "../cli/cliShared";
+} from "../vexa-ts/cli/cliShared";
 import { openEntrypointInLspSession } from "./lspOpenSession";
 
 describe("react sample", () => {

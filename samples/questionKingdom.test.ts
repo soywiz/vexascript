@@ -1,10 +1,10 @@
-import { describe, expect, it, resolve } from "../compiler/test/expect";
+import { describe, expect, it, resolve } from "../vexa-ts/compiler/test/expect";
 import {
   createBundledModuleArtifacts,
   ensureRuntimeDependencies,
   resolveProjectForSource
-} from "../cli/cliShared";
-import type { ModuleGraphProfileEvent } from "../compiler/runtime/moduleGraphModel";
+} from "../vexa-ts/cli/cliShared";
+import type { ModuleGraphProfileEvent } from "../vexa-ts/compiler/runtime/moduleGraphModel";
 
 describe("Question Kingdom sample", () => {
   it("bundles main.vx and its transitive game modules without diagnostics", async () => {

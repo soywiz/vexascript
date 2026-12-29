@@ -1,4 +1,4 @@
-import { describe, expect, it } from "../../../compiler/test/expect";
+import { describe, expect, it } from "../../../vexa-ts/compiler/test/expect";
 import { buildPreviewDocument } from "./previewDocument";
 
 describe("website preview document", () => {

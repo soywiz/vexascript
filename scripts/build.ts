@@ -61,11 +61,11 @@ export async function buildDistribution(paths: DistributionBuildPaths): Promise<
 async function main(): Promise<void> {
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   await buildDistribution({
-    entryPoint: join(rootDir, "cli", "cli-bin.ts"),
-    viteEntryPoint: join(rootDir, "cli", "vitePlugin.ts"),
-    viteTypesPath: join(rootDir, "cli", "vitePlugin.public.d.ts"),
+    entryPoint: join(rootDir, "vexa-ts", "cli", "cli-bin.ts"),
+    viteEntryPoint: join(rootDir, "vexa-ts", "cli", "vitePlugin.ts"),
+    viteTypesPath: join(rootDir, "vexa-ts", "cli", "vitePlugin.public.d.ts"),
     outputDir: join(rootDir, "dist"),
-    runtimeDir: join(rootDir, "compiler", "runtime"),
+    runtimeDir: join(rootDir, "vexa-ts", "compiler", "runtime"),
   });
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, join, mkdtemp, readFile, tmpdir, writeFile } from "../compiler/test/expect";
+import { describe, expect, it, join, mkdtemp, readFile, tmpdir, writeFile } from "../vexa-ts/compiler/test/expect";
 import {
   parseLcovTotals,
   renderCoverageSummary,

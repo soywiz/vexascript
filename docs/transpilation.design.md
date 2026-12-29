@@ -4,10 +4,10 @@ This document captures the current transpilation design and emitter invariants u
 
 Scope:
 
-- Orchestration: `compiler/runtime/transpile.ts`
-- Emission: `compiler/runtime/emitter.ts`
-- Upstream parse artifacts: `compiler/pipeline/parse.ts`
-- Upstream compile artifacts: `compiler/pipeline/compile.ts`
+- Orchestration: `vexa-ts/compiler/runtime/transpile.ts`
+- Emission: `vexa-ts/compiler/runtime/emitter.ts`
+- Upstream parse artifacts: `vexa-ts/compiler/pipeline/parse.ts`
+- Upstream compile artifacts: `vexa-ts/compiler/pipeline/compile.ts`
 
 ## Pipeline Contract
 
@@ -26,8 +26,8 @@ Scope:
 
 The phase boundary is exposed independently:
 
-- `parseSource(source, parserOptions)` in `compiler/pipeline/parse.ts` is the reusable tokenizer + parser entrypoint for consumers that do not need semantic analysis.
-- `compileSource(source, parserOptions)` in `compiler/pipeline/compile.ts` composes the parse phase with semantic analysis.
+- `parseSource(source, parserOptions)` in `vexa-ts/compiler/pipeline/parse.ts` is the reusable tokenizer + parser entrypoint for consumers that do not need semantic analysis.
+- `compileSource(source, parserOptions)` in `vexa-ts/compiler/pipeline/compile.ts` composes the parse phase with semantic analysis.
 - Low-level consumers must use the parse phase instead of rebuilding tokenizer/parser orchestration, which keeps parser mode selection and error artifacts consistent without introducing a dependency on semantic analysis.
 
 Current contract:
@@ -113,8 +113,8 @@ This approach is intentionally simple and robust:
 
 The transpile pipeline now has an explicit lowering boundary:
 
-- `compiler/runtime/lowering.ts` performs non-trivial AST rewrites (for example, range-loop lowering).
-- `compiler/runtime/emitter.ts` focuses on JavaScript syntax emission.
+- `vexa-ts/compiler/runtime/lowering.ts` performs non-trivial AST rewrites (for example, range-loop lowering).
+- `vexa-ts/compiler/runtime/emitter.ts` focuses on JavaScript syntax emission.
 
 Target mode controls whether lowering runs (`optimized`) or is skipped (`conservative`).
 
@@ -129,5 +129,5 @@ When adding transpilation features:
 
 Related tests:
 
-- `compiler/runtime/emitter.test.ts`
-- `compiler/runtime/transpile.test.ts`
+- `vexa-ts/compiler/runtime/emitter.test.ts`
+- `vexa-ts/compiler/runtime/transpile.test.ts`

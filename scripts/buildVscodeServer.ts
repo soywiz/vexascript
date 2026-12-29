@@ -7,11 +7,11 @@ import { textModulePlugin } from "./textModulePlugin";
 export async function buildVscodeServer(projectRoot: string): Promise<void> {
   const outputDirectory = resolve(projectRoot, "plugins/vscode/dist");
   const outputFile = resolve(outputDirectory, "vexa.mjs");
-  const runtimeDirectory = resolve(projectRoot, "compiler/runtime");
+  const runtimeDirectory = resolve(projectRoot, "vexa-ts", "compiler/runtime");
   await rm(outputDirectory, { recursive: true, force: true });
   await mkdir(outputDirectory, { recursive: true });
   await build({
-    entryPoints: [resolve(projectRoot, "compiler/lsp/server.ts")],
+    entryPoints: [resolve(projectRoot, "vexa-ts", "compiler/lsp/server.ts")],
     bundle: true,
     platform: "node",
     format: "esm",

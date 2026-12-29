@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "../compiler/test/expect";
+import { afterEach, describe, expect, it } from "../vexa-ts/compiler/test/expect";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

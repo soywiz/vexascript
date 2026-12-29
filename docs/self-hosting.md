@@ -19,7 +19,7 @@ pnpm self-host /tmp/vexa-self-host
 The command emits `vexa-self-host-1.js` through `vexa-self-host-3.js`, verifies
 that all three files are byte-identical, executes the last compiler's version
 path, and prints the common SHA-256 digest. The automated regression in
-`cli/selfHost.test.ts` additionally uses the third compiler to bundle and run a
+`vexa-ts/cli/selfHost.test.ts` additionally uses the third compiler to bundle and run a
 normal VexaScript fixture.
 
 ## Bootstrap Contract
@@ -32,7 +32,7 @@ self-hosting failure.
 The compiler entrypoint is bundled with:
 
 ```sh
-vexa bundle cli/cli-bin.ts --transpile-only --platform node
+vexa bundle vexa-ts/cli/cli-bin.ts --transpile-only --platform node
 ```
 
 `--transpile-only` still parses and analyzes every TypeScript source file so

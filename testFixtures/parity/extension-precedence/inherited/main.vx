@@ -1,0 +1,6 @@
+import { Child } from "shapes-pkg"
+import { position, touch } from "./ext.vx"
+val child = Child()
+  ..position = 42
+  ..touch()
+console.log(child.position)

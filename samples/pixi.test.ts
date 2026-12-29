@@ -1,11 +1,11 @@
-import { describe, expect, it, readFile, resolve } from "../compiler/test/expect";
+import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
 import {
   createBundledModuleArtifacts,
   ensureRuntimeDependencies,
   resolveProjectForSource
-} from "../cli/cliShared";
+} from "../vexa-ts/cli/cliShared";
 import { openEntrypointInLspSession } from "./lspOpenSession";
-import { sourceWithCursor } from "../compiler/test/sourceWithCursor";
+import { sourceWithCursor } from "../vexa-ts/compiler/test/sourceWithCursor";
 
 describe("pixi sample", () => {
   it("bundles the browser entry without diagnostics", async () => {

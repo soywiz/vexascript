@@ -1,9 +1,7 @@
 const path = require("node:path");
 const { commands, languages, Location, Position, Range, Selection, Uri, workspace, window } = require("vscode");
-const {
-  LanguageClient,
-  TransportKind
-} = require("vscode-languageclient/node");
+const { LanguageClient } = require("vscode-languageclient/node");
+const { startServer } = require("./server.js");
 
 const SELECT_CODE_ACTION_RANGE_COMMAND = "vexa.selectCodeActionRange";
 const REFRESH_DIAGNOSTICS_COMMAND = "vexa.refreshDiagnostics";
@@ -80,23 +78,15 @@ function activate(context) {
     })
   );
 
-  const serverModule = path.resolve(
-    context.extensionPath,
-    "dist",
-    "vexa.mjs"
-  );
-
-  const serverOptions = {
-    run: {
-      command: "node",
-      args: [serverModule, "--lsp", "--stdio"],
-      transport: TransportKind.stdio
-    },
-    debug: {
-      command: "node",
-      args: [serverModule, "--lsp", "--stdio"],
-      transport: TransportKind.stdio
-    }
+  let activeBackend;
+  const serverOptions = async () => {
+    const { child, backend } = await startServer({
+      extensionPath: context.extensionPath,
+      backend: workspace.getConfiguration("vexa").get("lsp.backend", "go"),
+      log: (message) => outputChannel.appendLine(message)
+    });
+    activeBackend = backend;
+    return child;
   };
 
   const vexaConfig = workspace.getConfiguration("vexa");
@@ -109,7 +99,7 @@ function activate(context) {
     traceOutputChannel: outputChannel,
     synchronize: {
       fileEvents: [
-        workspace.createFileSystemWatcher("**/*.vx"),
+        workspace.createFileSystemWatcher("**/*.{vx,ts,tsx,mts,cts,json}"),
         workspace.createFileSystemWatcher("**/{package.json,package-lock.json,pnpm-lock.yaml,yarn.lock,bun.lock,bun.lockb}")
       ],
       configurationSection: "vexa"
@@ -132,6 +122,14 @@ function activate(context) {
   );
 
   const ready = client.start();
+  let switching = ready;
+  context.subscriptions.push(workspace.onDidChangeConfiguration((event) => {
+    if (event.affectsConfiguration("vexa.lsp.backend")) {
+      switching = switching.then(() => client.restart()).catch((error) => {
+        outputChannel.appendLine("Could not switch language servers. " + error.message);
+      });
+    }
+  }));
 
   context.subscriptions.push(
     registerDependencyRefreshOnFocus(window, client, ready, REFRESH_DIAGNOSTICS_COMMAND)
@@ -139,6 +137,7 @@ function activate(context) {
   registerVexaTagAutoClosing(context, client, ready);
   registerAutoAwaitGutterIcons(context, client, ready);
   registerDeprecatedDiagnosticDecorations(context);
+  return { get backend() { return activeBackend; } };
 }
 
 /**

@@ -20,9 +20,9 @@ const generatedSourceRoot = resolve(websiteRoot, "src/generated");
 const generatedEcmaDeclarationsBrowserModulePath = resolve(generatedSourceRoot, "ecmascriptDeclarations.browser.ts");
 const generatedDomDeclarationsBrowserModulePath = resolve(generatedSourceRoot, "domDeclarations.browser.ts");
 
-const bundledRuntimeSourcePath = resolve(projectRoot, "compiler/runtime/es2025.d.ts");
-const bundledVexaRuntimeSourcePath = resolve(projectRoot, "compiler/runtime/vexascript.d.vx");
-const bundledDomRuntimeSourcePath = resolve(projectRoot, "compiler/runtime/dom.d.ts");
+const bundledRuntimeSourcePath = resolve(projectRoot, "vexa-ts/compiler/runtime/es2025.d.ts");
+const bundledVexaRuntimeSourcePath = resolve(projectRoot, "vexa-ts/compiler/runtime/vexascript.d.vx");
+const bundledDomRuntimeSourcePath = resolve(projectRoot, "vexa-ts/compiler/runtime/dom.d.ts");
 const bundledRuntimeOutputPath = resolve(generatedRuntimeRoot, "es2025.d.ts");
 const bundledVexaRuntimeOutputPath = resolve(generatedRuntimeRoot, "vexascript.d.vx");
 const bundledDomRuntimeOutputPath = resolve(generatedRuntimeRoot, "dom.d.ts");
@@ -132,7 +132,7 @@ function aliasPlugin(): Plugin {
         return replacement ? { path: replacement } : null;
       });
       buildContext.onResolve({ filter: /^compiler\/.+/ }, async (args) => {
-        const basePath = resolve(projectRoot, args.path);
+        const basePath = resolve(projectRoot, "vexa-ts", args.path);
         const candidates = [
           basePath,
           `${basePath}.ts`,

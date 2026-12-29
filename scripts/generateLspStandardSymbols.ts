@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
-import { createAnalysisSession } from "../compiler/lsp/analysisSession";
-import { symbolDetail, symbolKindToCompletionKind } from "../compiler/lsp/completionModel";
+import { createAnalysisSession } from "../vexa-ts/compiler/lsp/analysisSession";
+import { symbolDetail, symbolKindToCompletionKind } from "../vexa-ts/compiler/lsp/completionModel";
 
 async function main(): Promise<void> {
   const { analysis } = createAnalysisSession("0");
@@ -11,7 +11,7 @@ async function main(): Promise<void> {
     detail: symbolDetail(symbol),
     type: symbol.valueType
   }));
-  const output = new URL("../compiler/lsp/standard-symbols.json", import.meta.url);
+  const output = new URL("../vexa-ts/compiler/lsp/standard-symbols.json", import.meta.url);
   await writeFile(output, "[\n" + symbols.map((symbol) => "  " + JSON.stringify(symbol)).join(",\n") + "\n]\n");
 }
 

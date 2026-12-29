@@ -4,7 +4,7 @@ This document maps the resolution paths that existed before the shared cursor-ta
 
 ## Request dispatch
 
-`compiler/lsp/serverCore.ts` is the request fan-out point. It builds a per-document analysis session, constructs the cross-file feature context, and then calls feature-specific helpers.
+`vexa-ts/compiler/lsp/serverCore.ts` is the request fan-out point. It builds a per-document analysis session, constructs the cross-file feature context, and then calls feature-specific helpers.
 
 | LSP feature | Server entry point | Primary resolver path | Local fallback path |
 | --- | --- | --- | --- |

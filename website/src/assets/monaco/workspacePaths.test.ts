@@ -1,4 +1,4 @@
-import { describe, expect, it } from "../../../../compiler/test/expect";
+import { describe, expect, it } from "../../../../vexa-ts/compiler/test/expect";
 import {
   normalizeWorkspacePath,
   workspacePathBasename,

@@ -1,0 +1,68 @@
+name: Build and verify native packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Require a numeric tag
+        if: ${{ inputs.version != '' }}
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.version && format('refs/tags/{0}', inputs.version) || github.sha }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.25.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Use the checkout version for CI
+        if: inputs.version == ''
+        run: echo "VERSION=$(jq -r .version package.json)" >> "$GITHUB_ENV"
+
+      - name: Build release packages from both lockfiles
+        run: |
+          jq -e --arg v "$VERSION" '.version == $v' package.json
+          jq -e --arg v "$VERSION" '.version == $v' plugins/vscode/package.json
+          pnpm install --frozen-lockfile
+          # The extension's install script targets a developer's local VS Code.
+          pnpm --dir plugins/vscode install --frozen-lockfile --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund @vscode/vsce@4.1.1
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          pnpm --dir plugins/vscode bundle-js
+          pnpm run package --vscode
+          (cd plugins/vscode && "$RUNNER_TEMP/tools/node_modules/.bin/vsce" package --no-dependencies \
+            --out "../../packages/vexascript-vscodeext-$VERSION.vsix")
+          bash scripts/checkPackages.sh
+          cd packages
+          sha256sum *.tgz *.vsix > publish.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archives
+          path: packages/
+          if-no-files-found: error
+          retention-days: 7

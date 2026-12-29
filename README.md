@@ -24,6 +24,11 @@ It is designed to be concise for humans and efficient for AI: less syntactic noi
 npm install -g vexascript
 ```
 
+The `vexa` command runs the TypeScript CLI. Release packages also provide
+`vexa-go`, which runs the native CLI with the same arguments. npm selects a
+version-matched optional package for the host OS and CPU. With optional
+dependencies disabled, use `vexa`. See the [supported targets](docs/go-port.md#native-distribution).
+
 ## Quick start
 
 ```bash
@@ -43,6 +48,9 @@ vexa test
 ## VS Code extension
 
 Install the [VexaScript VS Code extension](https://marketplace.visualstudio.com/items?itemName=soywiz.vexascript-vscodeext) for diagnostics, quick fixes, go-to-definition, hover docs, and completions.
+
+The extension starts its bundled Go server by default. Set `"vexa.lsp.backend": "typescript"`
+in VS Code to switch to the bundled TypeScript server. Neither backend needs a global CLI install.
 
 ## Vite
 
@@ -119,12 +127,20 @@ count++
 
 ## Development
 
+The TypeScript compiler and CLI live in `vexa-ts/compiler/` and `vexa-ts/cli/`.
+The native compiler and CLI live in `vexa-go/`. Run the following commands
+from the repository root, which also holds the shared fixtures and build scripts.
+
 ```bash
 # Install dependencies
 pnpm install
 
 # Build the CLI and package integrations (dist/vexa.js and dist/vite.js)
 pnpm build
+
+# Build the native CLI in vexa-go/dist/<platform>-<arch>/ and run Go tests
+pnpm build:go
+pnpm test:go
 
 # Run the full test suite
 pnpm test

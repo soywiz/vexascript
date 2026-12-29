@@ -14,6 +14,7 @@ package-lock.json
 **/*.cpuprofile
 website/_site
 website/src/assets/generated
+/packages/
 *.tgz
 /temp
 /lcov.info
@@ -21,8 +22,8 @@ website/src/assets/generated
 /.codegraph
 /samples/**/*.js
 /samples/**/*.map
-/cli/cli.js
-/cli/cli.js.map
-/cli/cli.ts.build/*
+/vexa-ts/cli/cli.js
+/vexa-ts/cli/cli.js.map
+/vexa-ts/cli/cli.ts.build/*
 /.playwright-cli/
 /output/playwright/

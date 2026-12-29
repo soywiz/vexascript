@@ -7,11 +7,11 @@ import { expect } from "compiler/test/expect";
 // without `vscode-languageserver`), so editors, the CLI, and browser bundles
 // can consume them independently.
 const CORE_LAYER_DIRECTORIES = [
-  "compiler/parser",
-  "compiler/ast",
-  "compiler/analysis",
-  "compiler/runtime",
-  "compiler/pipeline"
+  "vexa-ts/compiler/parser",
+  "vexa-ts/compiler/ast",
+  "vexa-ts/compiler/analysis",
+  "vexa-ts/compiler/runtime",
+  "vexa-ts/compiler/pipeline"
 ];
 
 const LSP_IMPORT_PATTERN = /from\s+["'](?:compiler\/lsp\/|(?:\.\.\/)+lsp\/)/;
@@ -38,20 +38,20 @@ function isInsideDirectory(rootDir: string, targetPath: string): boolean {
 
 function isRelativeImportInsideCompiler(filePath: string, specifier: string): boolean {
   const resolvedTarget = resolveRelativeImport(filePath, specifier);
-  const compilerRoot = resolve(process.cwd(), "compiler");
+  const compilerRoot = resolve(process.cwd(), "vexa-ts/compiler");
   return isInsideDirectory(compilerRoot, resolvedTarget);
 }
 
 function resolvesIntoForbiddenAppFolder(filePath: string, specifier: string): boolean {
   const resolvedTarget = resolveRelativeImport(filePath, specifier);
   return FORBIDDEN_COMPILER_IMPORT_ROOTS.some((root) =>
-    isInsideDirectory(resolve(process.cwd(), root), resolvedTarget)
+    isInsideDirectory(resolve(process.cwd(), root === "cli" ? "vexa-ts/cli" : root), resolvedTarget)
   );
 }
 
 function shouldCheckCompilerFile(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, "/");
-  return !normalized.endsWith(".test.ts") && !normalized.includes("compiler/test/");
+  return !normalized.endsWith(".test.ts") && !normalized.includes("vexa-ts/compiler/test/");
 }
 
 function collectImportSpecifiers(source: string): string[] {
@@ -132,7 +132,7 @@ describe("layering", () => {
 
   it("keeps compiler source imports inside compiler or external packages", async () => {
     const violations: string[] = [];
-    for (const filePath of await collectSourceFiles("compiler")) {
+    for (const filePath of await collectSourceFiles("vexa-ts/compiler")) {
       if (!shouldCheckCompilerFile(filePath)) {
         continue;
       }
@@ -150,7 +150,7 @@ describe("layering", () => {
 
   it("keeps non-test compiler source free of node:* imports", async () => {
     const violations: string[] = [];
-    for (const filePath of await collectSourceFiles("compiler")) {
+    for (const filePath of await collectSourceFiles("vexa-ts/compiler")) {
       if (!shouldCheckCompilerFile(filePath)) {
         continue;
       }

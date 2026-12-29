@@ -42,6 +42,8 @@ Contextual names are valid on class and interface members. Both modes accept
 `<T,>(x: T) => x`, `type Id = <T>(x: T) => T`, and `const`, `in` or `out`
 modifiers in type parameter lists.
 
+Use built-in globals without imports. Both compilers read the shared
+ECMAScript declarations in `vexa-ts/compiler/runtime/es2025.d.ts`.
 Package declarations can reopen global interfaces through
 `/// <reference path="..." />`. For a constructor array `T`, use
 `T[number]["info"]["tag"]` to select static tag literals and

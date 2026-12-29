@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it } from "../compiler/test/expect";
+import { afterEach, describe, expect, it } from "../vexa-ts/compiler/test/expect";
 import { buildDistribution } from "./build";
 
 const temporaryDirectories: string[] = [];
