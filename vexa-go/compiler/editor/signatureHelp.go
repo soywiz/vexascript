@@ -65,7 +65,7 @@ func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
 	switch node := binding.Declaration.(type) {
 	case *syntax.Function:
 		name = node.Name.Name
-		labels = d.signatureParameterLabels(node.Parameters)
+		labels = d.parameterLabels(node.Parameters, signatureParameters)
 		if node.ReturnType != nil {
 			result = ": " + node.ReturnType.Name
 		}
@@ -75,7 +75,7 @@ func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
 			return help
 		}
 		name = node.Name.Name
-		labels = d.signatureParameterLabels(node.Parameters)
+		labels = d.parameterLabels(node.Parameters, signatureParameters)
 		if node.ReturnType != nil {
 			result = ": " + node.ReturnType.Name
 		}
@@ -92,21 +92,6 @@ func (w Workspace) SignatureHelp(d *Document, p Position) *SignatureHelp {
 	}
 
 	return buildSignatureHelp(name, labels, result, documentation, d.activeArgument(selected.Args, p))
-}
-
-func (d *Document) signatureParameterLabels(parameters []*syntax.Parameter) []string {
-	labels := d.parameterLabels(parameters)
-	for index, parameter := range parameters {
-		if name, annotation, typed := strings.Cut(labels[index], ":"); typed {
-			if parameter.Rest {
-				name = "..." + name
-			} else if parameter.Optional || parameter.DefaultValue != nil {
-				name += "?"
-			}
-			labels[index] = name + ":" + annotation
-		}
-	}
-	return labels
 }
 
 func (d *Document) callableSignatureHelp(call *syntax.Call, p Position) *SignatureHelp {
@@ -209,20 +194,6 @@ func constructorParameterLabels(class *syntax.Class) []string {
 		}
 	}
 	return labels
-}
-
-func constructorParameterLabel(name string, annotation *syntax.Identifier, optional, rest bool) string {
-	if rest {
-		name = "..." + name
-	}
-	if optional {
-		name += "?"
-	}
-	typeName := "unknown"
-	if annotation != nil {
-		typeName = annotation.Name
-	}
-	return name + ": " + typeName
 }
 
 func (d *Document) callAt(p Position) (*syntax.Call, *analysis.Binding) {

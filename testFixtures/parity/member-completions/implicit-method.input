@@ -1,0 +1,13 @@
+type Paint = number | string
+declare class Brush {
+    drawLine(x: number, width?: number): this
+    drawFill(style?: Paint): this
+    drawFill(color: number, alpha?: number): this
+    private drawSecret(): void
+}
+fun Brush.drawArc(width: number = 1): void {}
+Brush(). {
+    drawLine(0)
+    drawFill(0, 0.5)
+    dra^^^
+}

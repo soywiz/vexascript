@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"strings"
-
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -57,7 +55,7 @@ func (d *Document) operatorHover(target *operatorTarget) *Hover {
 		kind = "function"
 		documentation = readDocumentation(function.Comments)
 	}
-	label := kind + " " + target.name.Name + ": (" + strings.Join(d.parameterLabels(target.parameters), ", ") + ") => " + target.result
+	label := kind + " " + target.name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(target.parameters, inferredParameters), target.result)
 	return markdownHover(label, documentation, target.location)
 }
 

@@ -6,6 +6,7 @@
 import type { ClassResolverCache, ClassResolverOptions } from "./classResolver";
 import type { SymbolExportProvider } from "./importFixes";
 import { Analysis } from "compiler/analysis/Analysis";
+import { formatCallType, FunctionType, UnionType } from "compiler/analysis/types";
 import type { AnalysisSymbol } from "compiler/analysis/Analysis";
 import type { Program, Statement } from "compiler/syntax/ast";
 import type { Vfs } from "compiler/vfs";
@@ -79,6 +80,12 @@ export function symbolKindToCompletionKind(symbol: AnalysisSymbol): CompletionIt
 }
 
 export function symbolDetail(symbol: AnalysisSymbol): string {
+  if (symbol.implicitReceiver) {
+    const type = symbol.type;
+    const method = type instanceof UnionType && type.types.every(item => item instanceof FunctionType && item.methodOrigin)
+      ? type.types[0] : type;
+    if (method instanceof FunctionType) return `In-scope method: ${formatCallType(method)}`;
+  }
   if (symbol.valueType) {
     return `In-scope ${symbol.kind}: ${symbol.valueType}`;
   }

@@ -15454,7 +15454,9 @@ export class TypeChecker {
       for (const [name, type] of members) {
         // The binder has already recorded block locals. An implicit receiver
         // supplies fallback names only when the block has no such declaration.
-        if (declarations.has(name)) continue;
+        if (declarations.has(name) || name === "constructor") continue;
+        const member = this.findClassMember(receiverName, name, new Set<string>(), false, true);
+        if (member && !this.canAccessClassMember(scope, member.declaringClassName, classMemberAccess(name, member.member.accessModifier))) continue;
         const extensionReceiver = this.extensionMethodsByReceiver.get(receiverName)?.has(name) === true
           ? receiverName
           : undefined;

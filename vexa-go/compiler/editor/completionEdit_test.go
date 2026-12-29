@@ -8,34 +8,35 @@ import (
 )
 
 func TestImplicitReceiverCompletions(t *testing.T) {
-	const source = `class Brush {
-    fun drawLine(x: number): void {}
-    private fun drawSecret(): void {}
-}
-fun Brush.drawArc(): void {}
-Brush(). {
-    drawLine(0)
-    dra^^^
-}`
-	before, after, _ := strings.Cut(source, "^^^")
+	source, err := os.ReadFile("../../../testFixtures/parity/member-completions/implicit-method.input")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, after, _ := strings.Cut(string(source), "^^^")
 	doc := Open(URI(filepath.Join(t.TempDir(), "main.vx")), before+after)
 	position := Position{Line: strings.Count(before, "\n"), Character: len(before) - strings.LastIndex(before, "\n") - 1}
 	items := (Workspace{}).Completions(doc, position, "")
+	expected := map[string]string{
+		"drawLine": "(x: number, width?: number) => Brush",
+		"drawFill": "(style?: Paint) => Brush",
+		"drawArc":  "(width?: number) => void",
+	}
 	seen := map[string]int{}
 	for _, item := range items {
-		switch item.Label {
-		case "drawLine", "drawArc":
+		if signature, ok := expected[item.Label]; ok {
 			seen[item.Label]++
 			if item.Kind != 3 || item.InsertText != item.Label+"($1)" || len(item.AdditionalTextEdits) != 0 ||
-				!strings.HasPrefix(item.Detail, "In-scope method: ") {
+				item.Detail != "In-scope method: "+signature {
 				t.Errorf("expected a callable in-scope method, got %+v", item)
 			}
-		case "drawSecret":
+		} else if item.Label == "drawSecret" {
 			t.Errorf("inaccessible method offered: %+v", item)
 		}
 	}
-	if seen["drawLine"] != 1 || seen["drawArc"] != 1 {
-		t.Errorf("expected one completion per receiver method, got %v", seen)
+	for name := range expected {
+		if seen[name] != 1 {
+			t.Errorf("expected one completion for %s, got %d", name, seen[name])
+		}
 	}
 }
 

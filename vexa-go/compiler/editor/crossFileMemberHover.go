@@ -109,7 +109,7 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 }
 
 func invocationHover(prefix string, signature *analysis.InvocationSignature, location Range) *Hover {
-	label := prefix + signature.Name + ": (" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
+	label := prefix + signature.Name + ": " + formatFunctionTypeLabel(signature.Parameters, signature.ReturnType)
 	return markdownHover(label, readDocumentation(signature.Comments), location)
 }
 

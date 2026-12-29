@@ -167,39 +167,30 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 	implicitReceiver := binding.ImplicitReceiver()
 	itemKind := 6
 	var documentation string
+	method := func(parameters []*syntax.Parameter) {
+		kind, itemKind = "method", 3
+		valueType = formatFunctionTypeLabel(d.parameterLabels(parameters, signatureParameters), completionType(valueType))
+	}
 	switch declaration := binding.Declaration.(type) {
 	case *syntax.Function:
+		documentation = readDocumentation(declaration.Comments)
 		if implicitReceiver {
-			kind = "method"
+			method(declaration.Parameters)
+			break
 		}
 		if declaration.ReturnType == nil && valueType == "any" {
 			valueType = "unknown"
 		}
-		labels := d.parameterLabels(declaration.Parameters)
-		for i, label := range labels {
-			if name, ok := declaration.Parameters[i].Name.(*syntax.Identifier); ok {
-				if parameter := d.Analysis.Bindings[name]; parameter != nil && declaration.Parameters[i].TypeAnnotation != nil {
-					labels[i] = name.Name + ": " + parameter.CompletionParameterType()
-				}
-			}
-			if declaration.Parameters[i].TypeAnnotation == nil && strings.HasSuffix(label, ": any") {
-				labels[i] = strings.TrimSuffix(label, "any") + "unknown"
-			}
-		}
-		valueType = "(" + strings.Join(labels, ", ") + ") => " + valueType
+		valueType = formatFunctionTypeLabel(d.parameterLabels(declaration.Parameters, completionParameters), valueType)
 		itemKind = 3
-		documentation = readDocumentation(declaration.Comments)
 	case *syntax.Method:
 		if declaration.Accessor == "" {
-			kind = "method"
-			valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + completionType(valueType)
-			itemKind = 3
+			method(declaration.Parameters)
 		} else {
 			kind = "variable"
 		}
 	case *syntax.InterfaceMethod:
-		kind, itemKind = "method", 3
-		valueType = "(" + strings.Join(d.parameterLabels(declaration.Parameters), ", ") + ") => " + completionType(valueType)
+		method(declaration.Parameters)
 	case *syntax.Parameter:
 		if declaration.TypeAnnotation != nil {
 			valueType = binding.CompletionParameterType()
@@ -228,7 +219,7 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 	case *syntax.Import:
 		if signature := binding.ImportedFunctionSignature(); signature != nil {
 			kind, itemKind = "function", 3
-			valueType = "(" + strings.Join(signature.Parameters, ", ") + ") => " + signature.ReturnType
+			valueType = formatFunctionTypeLabel(signature.Parameters, signature.ReturnType)
 			documentation = readDocumentation(signature.Comments)
 		} else {
 			kind = "variable"
@@ -299,9 +290,9 @@ func (w Workspace) argumentCompletions(d *Document, position Position) ([]Comple
 		if binding != nil {
 			switch declaration := binding.Declaration.(type) {
 			case *syntax.Function:
-				labels = d.signatureParameterLabels(declaration.Parameters)
+				labels = d.parameterLabels(declaration.Parameters, signatureParameters)
 			case *syntax.Method:
-				labels = d.signatureParameterLabels(declaration.Parameters)
+				labels = d.parameterLabels(declaration.Parameters, signatureParameters)
 			case *syntax.Class:
 				labels = constructorParameterLabels(declaration)
 			}

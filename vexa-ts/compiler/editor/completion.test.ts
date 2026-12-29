@@ -45,6 +45,25 @@ function recoverSessionFrom(source: string, session: ReturnType<typeof createAna
 }
 
 describe("createCompletionItemsForPosition", () => {
+  it("uses the first declared receiver signature while completing a fresh call", async () => {
+    const { source, line, character } = sourceWithCursor(await readMemberCompletionFixture("implicit-method"));
+    const session = createAnalysisSession(source);
+    const items = await createCompletionItemsForPosition(
+      session.ast, line, character, session.analysis, [], { text: source }
+    );
+    for (const [label, signature] of [
+      ["drawLine", "(x: number, width?: number) => Brush"],
+      ["drawFill", "(style?: Paint) => Brush"],
+      ["drawArc", "(width?: number) => void"]
+    ]) {
+      const matches = items.filter(item => item.label === label);
+      expect(matches.length).toBe(1);
+      expect(matches[0]?.detail).toBe(`In-scope method: ${signature}`);
+      expect(matches[0]?.insertText).toBe(label + "($1)");
+    }
+    expect(items.some(item => item.label === "drawSecret")).toBe(false);
+  });
+
   it("offers external schema methods through a factory result", async () => {
     const { source, line, character } = sourceWithCursor(dedent`
       import { Factory } from "schema-lib"

@@ -210,7 +210,8 @@ async function measure(root, [sample, text, member]) {
     // Keep the preceding call in place. Replacing a complete identifier can
     // hide failures when typing a new statement or a new cascade operation.
     for (const [anchor, prefix, name, detail] of [
-      ["roundRect(", "roundRec", "roundRect", "In-scope method:"],
+      ["roundRect(", "roundRec", "roundRect", "In-scope method: (x: number, y: number, w: number, h: number, radius?: number) => Graphics"],
+      ["fill(0xff6b35)", "fil", "fill", "In-scope method: (style?: FillInput) => Graphics"],
       ["..addTo(stage)", "..addT", "addTo", "Extension method: Container"]
     ]) {
       const range = afterLine(anchor);
@@ -221,7 +222,7 @@ async function measure(root, [sample, text, member]) {
         const matches = result.items.filter(item => (item.label.label ?? item.label) === name);
         assert.equal(matches.length, 1, `Expected one ${name} completion`);
         const [item] = matches;
-        assert.ok(item.detail?.startsWith(detail), item.detail);
+        assert.equal(item.detail, detail);
         assert.equal(item.insertText.value, name + "($1)");
         assert.equal(item.additionalTextEdits?.length ?? 0, 0);
         return { detail: item.detail, snippet: item.insertText.value };

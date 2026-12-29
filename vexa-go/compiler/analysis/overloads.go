@@ -224,6 +224,14 @@ func (r *Result) overloadedReceiver(callee syntax.Node) (*Binding, *syntax.Metho
 	return binding, method
 }
 
+func (binding *Binding) bindReceiverMethod(method *syntax.Method, receiver *Binding) {
+	binding.Name, binding.Declaration = method.Name, method
+	binding.Type = typeName(method.ReturnType, "any")
+	if binding.Type == "this" && receiver != nil {
+		binding.Type = receiver.Type
+	}
+}
+
 // Keep the block's shared binding intact when adjacent calls select
 // different declarations. Navigation and hover read the use-site binding.
 func (r *Result) selectReceiverOverload(call *syntax.Call, caller *scope) *Binding {
@@ -237,11 +245,7 @@ func (r *Result) selectReceiverOverload(call *syntax.Call, caller *scope) *Bindi
 		return binding
 	}
 	resolved := *binding
-	resolved.Name, resolved.Declaration = selected.Name, selected
-	resolved.Type = typeName(selected.ReturnType, "any")
-	if receiver := caller.lookup("this"); resolved.Type == "this" && receiver != nil {
-		resolved.Type = receiver.Type
-	}
+	resolved.bindReceiverMethod(selected, caller.lookup("this"))
 	if lambda := r.ReceiverBindings[binding]; lambda != nil {
 		r.ReceiverBindings[&resolved] = lambda
 	}

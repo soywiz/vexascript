@@ -84,7 +84,7 @@ func (d *Document) Hover(p Position) *Hover {
 	if imported, ok := binding.Declaration.(*syntax.Import); ok {
 		if signatures := d.Analysis.ImportedFunctionSignatures(id); len(signatures) > 0 {
 			selected := signatures[0]
-			label := "function " + binding.Name.Name + ": (" + strings.Join(selected.Parameters, ", ") + ") => " + selected.ReturnType
+			label := "function " + binding.Name.Name + ": " + formatFunctionTypeLabel(selected.Parameters, selected.ReturnType)
 			return markdownHover(label, readDocumentation(selected.Comments), LSPRange(id))
 		}
 		if binding.Type == "any" && modulegraph.IsNodeBuiltin(imported.Path()) {
@@ -110,7 +110,7 @@ func (d *Document) Hover(p Position) *Hover {
 	documentation := ""
 	switch node := binding.Declaration.(type) {
 	case *syntax.Function:
-		text = "function " + node.Name.Name + ": (" + strings.Join(d.parameterLabels(node.Parameters), ", ") + ") => " + binding.Type
+		text = "function " + node.Name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(node.Parameters, inferredParameters), binding.Type)
 		documentation = readDocumentation(node.Comments)
 	case *syntax.Method:
 		text = d.methodHoverLabel(node, binding.Type)
@@ -138,7 +138,7 @@ func (d *Document) methodHoverLabel(method *syntax.Method, valueType string) str
 	if method.Accessor == "get" {
 		return method.Name.Name + ": " + valueType
 	}
-	return method.Name.Name + ": (" + strings.Join(d.signatureParameterLabels(method.Parameters), ", ") + ") => " + valueType
+	return method.Name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(method.Parameters, signatureParameters), valueType)
 }
 
 func (d *Document) expressionHover(p Position) *Hover {
@@ -156,24 +156,4 @@ func (d *Document) expressionHover(p Position) *Hover {
 		}
 	})
 	return result
-}
-
-func (d *Document) parameterLabels(parameters []*syntax.Parameter) []string {
-	labels := make([]string, len(parameters))
-	for i, parameter := range parameters {
-		if name, ok := parameter.Name.(*syntax.Identifier); ok {
-			valueType := "any"
-			if binding := d.Analysis.Bindings[name]; binding != nil {
-				valueType = binding.Type
-			} else if parameter.TypeAnnotation != nil {
-				valueType = parameter.TypeAnnotation.Name
-			}
-			labels[i] = name.Name + ": " + valueType
-		} else {
-			span := LSPRange(parameter.Name)
-			label := d.Source[byteOffset(d.Source, span.Start):byteOffset(d.Source, span.End)]
-			labels[i] = label + ": any"
-		}
-	}
-	return labels
 }

@@ -407,6 +407,13 @@ func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 			if _, static := classMemberAccess(binding.Declaration); !static && local.names[key] == nil {
 				copy := *binding
 				copy.Kind = "extensionMember"
+				// Until a call supplies arguments, present the first overload.
+				if method, ok := copy.Declaration.(*syntax.Method); ok && copy.overloaded {
+					for first := range classOverloads(copy.methodOwner, method) {
+						copy.bindReceiverMethod(first, local.names["this"])
+						break
+					}
+				}
 				if copy.Type == "this" {
 					copy.Type = local.names["this"].Type
 				}
