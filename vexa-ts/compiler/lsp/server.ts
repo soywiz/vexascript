@@ -28,9 +28,9 @@ import { pathToUri, uriToFilePath } from "../editor/importFixes";
 import { startLspServer } from "./serverCore";
 import type { LspServerEnvironment } from "./serverCore";
 import { recoverSourceForJsxTagCompletion } from "../editor/jsxOpening";
-import { relative, resolve as resolvePath } from "compiler/utils/path";
-import { fileWriteData, setVfs, vfs, Vfs, type VfsDirEntry, type VfsStat } from "compiler/vfs";
-import { packageJsonDeclaresDependency, type DependencyInstallTarget } from "../editor/installDependencyFixes";
+import { resolve as resolvePath } from "compiler/utils/path";
+import { fileWriteData, setVfs, Vfs, type VfsDirEntry, type VfsStat } from "compiler/vfs";
+import { installDependencies } from "./dependencyCommands";
 
 interface NodeDirentLike {
   name: string;
@@ -183,39 +183,6 @@ async function runNpmInstall(packageRoot: string): Promise<{ code: number | null
     child.on("error", reject);
     child.on("close", (code) => resolvePromise({ code, stdout, stderr }));
   });
-}
-
-async function installDependencies(target: DependencyInstallTarget): Promise<void> {
-  const packageRoot = resolvePath(target.packageRoot);
-  const belongsToWorkspace = sourceRoots.some((root) => {
-    const relativePath = relative(resolvePath(root), packageRoot);
-    return relativePath === "" || (relativePath !== ".." && !relativePath.startsWith("../"));
-  });
-  if (!belongsToWorkspace) {
-    throw new Error(`Refusing to install dependencies outside the workspace: ${packageRoot}`);
-  }
-
-  let packageJson: unknown;
-  try {
-    packageJson = JSON.parse(await vfs().readFile(resolvePath(packageRoot, "package.json"))) as unknown;
-  } catch {
-    throw new Error(`Cannot read package.json in '${packageRoot}'`);
-  }
-  if (!packageJsonDeclaresDependency(packageJson, target.packageName)) {
-    throw new Error(`Dependency '${target.packageName}' is not declared in '${packageRoot}/package.json'`);
-  }
-
-  connection.console.info(`Running npm install in ${packageRoot}`);
-  const result = await runNpmInstall(packageRoot);
-  if (result.stdout.trim().length > 0) {
-    connection.console.info(result.stdout.trim());
-  }
-  if (result.stderr.trim().length > 0) {
-    connection.console.info(result.stderr.trim());
-  }
-  if (result.code !== 0) {
-    throw new Error(`npm install failed with exit code ${result.code ?? "unknown"}`);
-  }
 }
 
 async function getSessionForFilePathFromOpenDocuments(filePath: string, requiredName?: string) {
@@ -373,7 +340,7 @@ const environment: LspServerEnvironment = {
     },
     refreshDiagnosticsCommand: REFRESH_DIAGNOSTICS_COMMAND,
     installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
-    installDependencies,
+    installDependencies: target => installDependencies(target, sourceRoots, runNpmInstall, message => connection.console.info(message)),
     onWatchedFileChanged: (filePath, listingChanged) => {
       for (const index of workspaceIndexes) index.invalidateFile(filePath, listingChanged);
     }

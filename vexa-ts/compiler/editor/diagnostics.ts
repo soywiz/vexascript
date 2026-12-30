@@ -3,6 +3,8 @@ import {
   type DocumentDiagnosticReport,
   type Position
 } from "vscode-languageserver/node.js";
+import { TokenType, tokenize } from "compiler/lexer/tokenizer";
+import { visitTypeAnnotations } from "./typeReferences";
 import type { AnalysisSession } from "./analysisSession";
 import { createAnalysisSession } from "./analysisSession";
 import {
@@ -167,17 +169,25 @@ export function collectDiagnosticsFromSession(
     });
   }
 
-  const anyIndex = text.indexOf("any");
-  if (anyIndex >= 0) {
-    pushDiagnostic({
-      code: VEXA_DIAGNOSTIC_CODES.STYLE_AVOID_ANY,
-      severity: DiagnosticSeverity.Warning,
-      range: {
-        start: positionAt(anyIndex),
-        end: positionAt(anyIndex + 3)
-      },
-      message: "VexaScript: avoid 'any' when possible.",
-      source: "vexa-ls"
+  if (session.ast && text.includes("any")) {
+    visitTypeAnnotations(session.ast, annotation => {
+      if (!annotation.name.includes("any") || !annotation.firstToken || !annotation.lastToken) return;
+      const start = annotation.firstToken.range.start.offset;
+      const tokens = tokenize(text.slice(start, annotation.lastToken.range.end.offset), { jsx: false });
+      for (const [index, token] of tokens.entries()) {
+        if (token.type !== TokenType.IDENTIFIER || token.value !== "any") continue;
+        const previous = tokens[index - 1]?.value;
+        const next = tokens[index + 1]?.value;
+        if (previous === "." || previous === "typeof" || next === ":" ||
+            (next === "?" && tokens[index + 2]?.value === ":")) continue;
+        pushDiagnostic({
+          code: VEXA_DIAGNOSTIC_CODES.STYLE_AVOID_ANY,
+          severity: DiagnosticSeverity.Warning,
+          range: { start: positionAt(start + token.range.start.offset), end: positionAt(start + token.range.end.offset) },
+          message: "VexaScript: avoid 'any' when possible.",
+          source: "vexa-ls"
+        });
+      }
     });
   }
 

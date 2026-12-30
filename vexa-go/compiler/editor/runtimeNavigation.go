@@ -82,39 +82,6 @@ func (d *Document) runtimeTypeDefinition(pos Position) *Location {
 	return result
 }
 
-func typeAnnotations(node syntax.Node) []*syntax.Identifier {
-	switch node := node.(type) {
-	case *syntax.Variable:
-		return []*syntax.Identifier{node.TypeAnnotation, node.ReceiverType}
-	case *syntax.Parameter:
-		return []*syntax.Identifier{node.TypeAnnotation}
-	case *syntax.PrimaryParameter:
-		return []*syntax.Identifier{node.TypeAnnotation}
-	case *syntax.Field:
-		return []*syntax.Identifier{node.TypeAnnotation}
-	case *syntax.InterfaceProperty:
-		return []*syntax.Identifier{node.TypeAnnotation}
-	case *syntax.Function:
-		return []*syntax.Identifier{node.ReturnType, node.ReceiverType}
-	case *syntax.Method:
-		return []*syntax.Identifier{node.ReturnType}
-	case *syntax.InterfaceMethod:
-		return []*syntax.Identifier{node.ReturnType}
-	case *syntax.Class:
-		return append([]*syntax.Identifier{node.ExtendsType}, node.ImplementsTypes...)
-	case *syntax.Interface:
-		return node.ExtendsTypes
-	case *syntax.TypeParameter:
-		return []*syntax.Identifier{node.Constraint, node.DefaultType}
-	case *syntax.TypeAlias:
-		return []*syntax.Identifier{node.TargetType}
-	case *syntax.Assertion:
-		return []*syntax.Identifier{node.TypeAnnotation}
-	default:
-		return nil
-	}
-}
-
 func (d *Document) runtimeMemberDefinition(pos Position) *Location {
 	if d.Analysis == nil {
 		return nil

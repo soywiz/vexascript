@@ -119,14 +119,15 @@ describe("layering", () => {
 
   it("exposes the same compiler and server entry points in both source trees", async () => {
     const entryPoints = [
-      "cli/cli", "cli/devserver/server", "cli/mcp/server",
+      "cli/cli", "cli/devserver/server", "cli/mcp/server", "cli/mcp/workspaceEdit",
       "compiler/parse", "compiler/compile", "compiler/syntax/highlighting", "compiler/syntax/syntaxTargets",
       "compiler/lexer/tokenizer", "compiler/syntax/ast", "compiler/syntax/parser",
       "compiler/analysis/Analysis", "compiler/analysis/Binder", "compiler/analysis/TypeChecker",
       "compiler/formatting/formatter", "compiler/modulegraph/moduleGraph", "compiler/project/project",
       "compiler/runtime/jsemit/emitter", "compiler/runtime/jsmodule/commonJsEmitter",
       "compiler/editor/analysisSession", "compiler/editor/completion", "compiler/editor/navigation",
-      "compiler/editor/codeActionsAggregate", "compiler/lsp/server", "compiler/lsp/serverCore"
+      "compiler/editor/codeActionsAggregate", "compiler/editor/codeActions", "compiler/editor/diagnostics",
+      "compiler/editor/typeReferences", "compiler/lsp/server", "compiler/lsp/serverCore"
     ];
     for (const stem of entryPoints) {
       for (const backend of ["ts", "go"]) {
@@ -134,6 +135,18 @@ describe("layering", () => {
         expect(await fileExists(path), path).toBe(true);
       }
     }
+  });
+
+  it("pairs every shared LSP module across backends", async () => {
+    // The browser worker uses the language-server library for framing.
+    // The native stdio server implements framing itself.
+    const modules = async (backend: string, transport: string) =>
+      (await readdir(`vexa-${backend}/compiler/lsp`))
+        .filter(name => name.endsWith("." + backend) && !name.endsWith(".test.ts") && !name.endsWith("_test.go"))
+        .filter(name => name !== transport)
+        .map(name => name.slice(0, -backend.length - 1))
+        .sort();
+    expect(await modules("ts", "server-browser.ts")).toEqual(await modules("go", "framing.go"));
   });
 
   it("keeps core compiler layers free of static editor and LSP imports", async () => {

@@ -14,6 +14,16 @@ function diagnosticsFor(source: string) {
 }
 
 describe("lsp diagnostics", () => {
+  it("only flags explicit any types, including nested type arguments", async () => {
+    const source = await readParitySource("unused-imports/any-types.input");
+    const doc = TextDocument.create("file:///demo.vx", "vexa", 1, source);
+    const warnings = diagnosticsFor(source).filter(item => item.code === VEXA_DIAGNOSTIC_CODES.STYLE_AVOID_ANY);
+    expect(warnings.map(item => doc.offsetAt(item.range.start))).toEqual([
+      source.indexOf("any = 1"), source.indexOf("any>")
+    ]);
+    expect(warnings.map(item => doc.getText(item.range))).toEqual(["any", "any"]);
+  });
+
   it("keeps semantic analysis enabled after recoverable parser errors", async () => {
     const source = await readParitySource("local-diagnostics/keeps-semantic-analysis-enabled-after-recoverable-parser-errors.input");
 

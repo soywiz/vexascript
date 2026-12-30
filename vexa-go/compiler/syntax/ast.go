@@ -290,7 +290,8 @@ func (p *Program) typeTokenBounds(span lexer.Range) (*lexer.TokenBuffer, int, in
 	return allTokens, start, end
 }
 
-func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
+// TypeTokens returns the lexical tokens covered by a parsed type annotation.
+func (p *Program) TypeTokens(span lexer.Range) []lexer.Token {
 	allTokens, start, end := p.typeTokenBounds(span)
 	return allTokens.Slice(start, end)
 }
@@ -298,7 +299,7 @@ func (p *Program) typeTokens(span lexer.Range) []lexer.Token {
 // TypeIdentifiers returns the identifier tokens in a type annotation.
 func (p *Program) TypeIdentifiers(span lexer.Range) []lexer.Token {
 	var identifiers []lexer.Token
-	for _, token := range p.typeTokens(span) {
+	for _, token := range p.TypeTokens(span) {
 		if token.Kind == lexer.Identifier {
 			identifiers = append(identifiers, token)
 		}
@@ -314,7 +315,7 @@ func typeTokenContains(token lexer.Token, line, column int) bool {
 
 // TypeIdentifierAt returns the name token at a position inside a type annotation.
 func (p *Program) TypeIdentifierAt(span lexer.Range, line, column int) (lexer.Token, bool) {
-	for _, token := range p.typeTokens(span) {
+	for _, token := range p.TypeTokens(span) {
 		if typeTokenContains(token, line, column) {
 			return token, true
 		}
@@ -324,7 +325,7 @@ func (p *Program) TypeIdentifierAt(span lexer.Range, line, column int) (lexer.To
 
 // TypeReferenceAt includes the qualifier before the selected type or value name.
 func (p *Program) TypeReferenceAt(span lexer.Range, line, column int) (lexer.Token, string, bool) {
-	tokens := p.typeTokens(span)
+	tokens := p.TypeTokens(span)
 	for i, token := range tokens {
 		if !typeTokenContains(token, line, column) || token.Value.String() == "typeof" {
 			continue

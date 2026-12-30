@@ -1,0 +1,6 @@
+// any
+val company = "any"
+val any = 42
+val status = { any: "any" }
+type Flags = { any: string }
+type Choice = "any" | "none"

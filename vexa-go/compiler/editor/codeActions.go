@@ -57,3 +57,34 @@ func sourceOffsetRange(source []uint16, start, end int) Range {
 	}
 	return Range{from, position}
 }
+
+// ResolveDeferredCodeAction materializes the edit only when the client needs it.
+func ResolveDeferredCodeAction(params json.RawMessage) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(params, &fields); err != nil {
+		return params
+	}
+	var edit struct {
+		Changes         map[string]json.RawMessage
+		DocumentChanges []json.RawMessage
+	}
+	if err := json.Unmarshal(fields["edit"], &edit); err == nil && (len(edit.Changes) > 0 || len(edit.DocumentChanges) > 0) {
+		return params
+	}
+	var data struct {
+		Kind      string
+		Edit      json.RawMessage
+		PriorData json.RawMessage
+	}
+	if err := json.Unmarshal(fields["data"], &data); err != nil || data.Kind != "vexa.deferredEdit" || len(data.Edit) == 0 || string(data.Edit) == "null" {
+		return params
+	}
+	fields["edit"] = data.Edit
+	if data.PriorData == nil {
+		delete(fields, "data")
+	} else {
+		fields["data"] = data.PriorData
+	}
+	resolved, _ := json.Marshal(fields)
+	return resolved
+}

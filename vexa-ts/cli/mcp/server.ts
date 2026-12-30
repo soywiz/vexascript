@@ -2,11 +2,11 @@ import type { JsonRpcRequest } from "../../compiler/utils/jsonrpc/message";
 import toolDefinitions from "./mcp-tools.json";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import type { WorkspaceEdit } from "vscode-languageserver/node.js";
+import { applyWorkspaceEdit } from "./workspaceEdit";
 import { createAnalysisSession, type AnalysisSession } from "../../compiler/editor/analysisSession";
 import { collectAllImportedDeclarations } from "../../compiler/editor/importedDeclarations";
 import { createDefinitionLocation, createHover } from "../../compiler/editor/navigation";
-import { pathToUri, uriToFilePath } from "../../compiler/editor/importFixes";
+import { pathToUri } from "../../compiler/editor/importFixes";
 import { resolveDefinitionAcrossFiles, resolveReferencesAcrossFiles, resolveRenameAcrossFiles } from "../../compiler/editor/crossFileNavigation";
 import { createSignatureHelp } from "../../compiler/editor/signatureHelp";
 import { createDocumentSymbols, createWorkspaceSymbols } from "../../compiler/editor/symbols";
@@ -77,56 +77,13 @@ function fileFromArgs(args: ToolArguments, cwd: string): string {
   return resolve(cwd, requiredString(args, "file"));
 }
 
-function editStartOffset(source: string, line: number, character: number): number {
-  let offset = 0;
-  let currentLine = 0;
-  while (currentLine < line) {
-    const next = source.indexOf("\n", offset);
-    if (next < 0) {
-      return source.length;
-    }
-    offset = next + 1;
-    currentLine += 1;
-  }
-  return Math.min(source.length, offset + character);
-}
-
-async function applyWorkspaceEdit(edit: WorkspaceEdit): Promise<string[]> {
-  const changedFiles: string[] = [];
-  for (const [uri, edits] of Object.entries(edit.changes ?? {})) {
-    const filePath = uriToFilePath(uri);
-    if (!filePath || edits.length === 0) {
-      continue;
-    }
-    const source = await vfs().readFile(filePath);
-    const ordered = [...edits].sort((a, b) => {
-      const lineDelta = b.range.start.line - a.range.start.line;
-      return lineDelta !== 0 ? lineDelta : b.range.start.character - a.range.start.character;
-    });
-    let updated = source;
-    for (const editItem of ordered) {
-      const start = editStartOffset(updated, editItem.range.start.line, editItem.range.start.character);
-      const end = editStartOffset(updated, editItem.range.end.line, editItem.range.end.character);
-      updated = `${updated.slice(0, start)}${editItem.newText}${updated.slice(end)}`;
-    }
-    await vfs().writeFile(filePath, updated);
-    changedFiles.push(filePath);
-  }
-  return changedFiles;
-}
-
-export class VexaMcpCodebaseServer {
-  private readonly sessionCache = new Map<string, Promise<AnalysisSession>>();
-
-  constructor(private readonly cwd: string = process.cwd()) {}
-
-  tools(): ToolDefinition[] {
-    return TOOL_DEFINITIONS;
-  }
-
-  private async sessionForFile(filePath: string, sourceRoots: string[]): Promise<AnalysisSession> {
+// MCP has no open-document change notifications. Reuse sessions only within
+// one tool call, including its recursive imports.
+function createSessionResolver(sourceRoots: string[]) {
+  const sessionCache = new Map<string, Promise<AnalysisSession>>();
+  async function sessionForFile(filePath: string): Promise<AnalysisSession> {
     const resolvedPath = resolve(filePath);
-    const cached = this.sessionCache.get(resolvedPath);
+    const cached = sessionCache.get(resolvedPath);
     if (cached) {
       return cached;
     }
@@ -141,29 +98,39 @@ export class VexaMcpCodebaseServer {
       const context = {
         uri,
         sourceRoots,
-        getSessionForFilePath: async (nextPath: string) => this.sessionForFile(nextPath, sourceRoots)
+        getSessionForFilePath: sessionForFile
       };
       const { externalDeclarations, importedSymbols } = await collectAllImportedDeclarations(baseSession.ast, context);
       return externalDeclarations.length > 0 || importedSymbols.size > 0
         ? createAnalysisSession(source, { externalDeclarations, importedSymbols })
         : baseSession;
     })();
-    this.sessionCache.set(resolvedPath, promise);
+    sessionCache.set(resolvedPath, promise);
     return promise;
+  }
+  return sessionForFile;
+}
+
+export class VexaMcpCodebaseServer {
+  constructor(private readonly cwd: string = process.cwd()) {}
+
+  tools(): ToolDefinition[] {
+    return TOOL_DEFINITIONS;
   }
 
   private async navigationContext(args: ToolArguments) {
     const filePath = fileFromArgs(args, this.cwd);
     const root = rootFromArgs(args, this.cwd);
     const sourceRoots = [root];
-    const session = await this.sessionForFile(filePath, sourceRoots);
+    const getSessionForFilePath = createSessionResolver(sourceRoots);
+    const session = await getSessionForFilePath(filePath);
     return {
       uri: pathToUri(filePath),
       line: requiredNumber(args, "line"),
       character: requiredNumber(args, "character"),
       session,
       sourceRoots,
-      getSessionForFilePath: async (nextPath: string) => this.sessionForFile(nextPath, sourceRoots)
+      getSessionForFilePath
     };
   }
 
@@ -176,7 +143,8 @@ export class VexaMcpCodebaseServer {
           query: optionalString(args, "query") ?? ""
         }));
       case "vexa_document_symbols": {
-        const session = await this.sessionForFile(fileFromArgs(args, this.cwd), [dirname(fileFromArgs(args, this.cwd))]);
+        const file = fileFromArgs(args, this.cwd);
+        const session = await createSessionResolver([dirname(file)])(file);
         return textResult(session.ast ? createDocumentSymbols(session.ast) : []);
       }
       case "vexa_hover": {
@@ -212,7 +180,6 @@ export class VexaMcpCodebaseServer {
           return textResult({ edit });
         }
         const changedFiles = await applyWorkspaceEdit(edit);
-        this.sessionCache.clear();
         return textResult({ edit, changedFiles });
       }
       default:

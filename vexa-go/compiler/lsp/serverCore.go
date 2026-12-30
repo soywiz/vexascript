@@ -189,14 +189,7 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		RootURI               string
 		RootPath              string
 		WorkspaceFolders      []textDocument
-		InitializationOptions struct {
-			WorkspaceFileWatcher       bool
-			EnableLspTimings           bool
-			EnableLspTimingCacheEvents bool
-			EnableReferenceCodeLens    bool
-			EnableInlayHintsParameters *bool
-			EnableInlayHintsTypes      *bool
-		}
+		InitializationOptions initializationOptions
 	}
 	if err := json.Unmarshal(request.Params, &params); err != nil && len(request.Params) != 0 {
 		return request.Fail(-32602, err.Error())
@@ -218,15 +211,8 @@ func (s *server) initialize(request jsonrpc.Request) jsonrpc.Response {
 		s.memberSession = new(editor.MemberSession)
 		s.imports.Watched = true
 	}
-	s.timings = params.InitializationOptions.EnableLspTimings
-	s.timingCacheEvents = s.timings && params.InitializationOptions.EnableLspTimingCacheEvents
+	s.clientSettings.apply(params.InitializationOptions)
 	defer s.logOperationTiming("initialize", started)
-
-	s.referenceCodeLens = params.InitializationOptions.EnableReferenceCodeLens
-	s.inlayParameters = params.InitializationOptions.EnableInlayHintsParameters == nil ||
-		*params.InitializationOptions.EnableInlayHintsParameters
-	s.inlayTypes = params.InitializationOptions.EnableInlayHintsTypes == nil ||
-		*params.InitializationOptions.EnableInlayHintsTypes
 
 	capabilities := map[string]any{
 		"textDocumentSync":           2,
@@ -286,7 +272,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	case "workspace/executeCommand":
 		return s.executeCommand(request)
 	case "codeAction/resolve":
-		return request.Reply(resolveCodeAction(request.Params))
+		return request.Reply(editor.ResolveDeferredCodeAction(request.Params))
 	case "vexa/autoAwaitDecorations":
 		var params struct {
 			TextDocument textDocument
@@ -452,4 +438,21 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 	default:
 		return request.Fail(-32601, "Method not found")
 	}
+}
+
+func (s *server) refreshDocuments() error {
+	s.imports.Clear()
+	return s.reanalyzeDocuments()
+}
+
+func (s *server) reanalyzeDocuments() error {
+	s.memberSession.Clear()
+	clear(s.artifacts)
+	for _, uri := range s.documentURIs {
+		doc := s.docs[uri]
+		doc.declarations = nil
+		s.docs[uri] = doc
+		s.docs[uri] = s.analyzeDocument(uri, doc.Source, doc.version)
+	}
+	return s.sendClientRequest("workspace/diagnostic/refresh", nil)
 }

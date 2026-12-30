@@ -12,21 +12,17 @@ import (
 )
 
 type server struct {
-	out               io.Writer
-	docs              map[string]openDocument
-	documentURIs      []string
-	roots             []string
-	shutdown          bool
-	referenceCodeLens bool
-	inlayParameters   bool
-	inlayTypes        bool
-	nextRequest       uint64
-	configurationID   uint64
-	timings           bool
-	timingCacheEvents bool
-	memberSession     *editor.MemberSession
-	imports           editor.ImportIndex
-	artifacts         map[string]*documentArtifacts
+	out          io.Writer
+	docs         map[string]openDocument
+	documentURIs []string
+	roots        []string
+	shutdown     bool
+	clientSettings
+	nextRequest     uint64
+	configurationID uint64
+	memberSession   *editor.MemberSession
+	imports         editor.ImportIndex
+	artifacts       map[string]*documentArtifacts
 }
 
 type openDocument struct {
@@ -96,4 +92,13 @@ func Serve(in io.Reader, out io.Writer) error {
 
 func (s *server) send(method string, params any) error {
 	return writeMessage(s.out, map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
+}
+
+func (s *server) sendClientRequest(method string, params any) error {
+	s.nextRequest++
+	message := map[string]any{"jsonrpc": "2.0", "id": s.nextRequest, "method": method}
+	if params != nil {
+		message["params"] = params
+	}
+	return writeMessage(s.out, message)
 }

@@ -1,10 +1,12 @@
 package mcp
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/editor"
@@ -66,7 +68,10 @@ func applyWorkspaceEdit(edit *editor.WorkspaceEdit) ([]string, error) {
 		}
 		original := string(contents)
 		updated := original
-		edits := edit.Changes[uri]
+		edits := slices.Clone(edit.Changes[uri])
+		slices.SortStableFunc(edits, func(a, b editor.Edit) int {
+			return cmp.Or(cmp.Compare(a.Range.Start.Line, b.Range.Start.Line), cmp.Compare(a.Range.Start.Character, b.Range.Start.Character))
+		})
 		for i := len(edits) - 1; i >= 0; i-- {
 			updated = editor.Apply(updated, edits[i])
 		}

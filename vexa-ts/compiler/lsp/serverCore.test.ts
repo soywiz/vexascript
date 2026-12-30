@@ -32,10 +32,10 @@ import { getProjectIndex, type ProjectIndex } from "../editor/projectAnalysis";
 import { resolve as resolvePath } from "compiler/utils/path";
 import {
   candidateCharacters,
-  slowLspTimingWarning,
   startLspServer,
   type LspServerEnvironment
 } from "./serverCore";
+import { slowLspTimingWarning } from "./timings";
 
 type Handler = (...args: unknown[]) => unknown;
 
@@ -1870,6 +1870,18 @@ describe("LSP server core", () => {
     assert.equal(server.fakeConnection.diagnosticsRefreshes() > refreshesAfterOpen, true);
   });
 
+  it("rejects empty installation targets before calling the workspace installer", async () => {
+    const server = startServer(true);
+    for (const target of [{ packageRoot: "", packageName: "three" }, { packageRoot: "/workspace", packageName: "" }]) {
+      await assert.rejects(async () => {
+        await server.fakeConnection.handlers.get("executeCommand")!({
+          command: "vexa.installDependencies", arguments: [target]
+        });
+      }, /Invalid dependency installation target/);
+    }
+    assert.deepEqual(server.environmentEvents, []);
+  });
+
   it("refreshes diagnostics through the workspace execute command and watched files", async () => {
     const server = startServer(true);
     const before = server.fakeConnection.diagnosticsRefreshes();
@@ -2042,6 +2054,25 @@ describe("LSP server core", () => {
         { position: { line: 3, character: 15 }, kind: 1, label: ": number" },
         { position: { line: 4, character: 22 }, kind: 2, label: "value: " }
       ]);
+    }
+  });
+
+  it("ignores an older configuration reply after a newer one has applied", async () => {
+    for (const withWorkspace of [true, false]) {
+      const { fakeConnection } = startServer(withWorkspace);
+      const change = fakeConnection.handlers.get("didChangeConfiguration")!;
+      let finish: ((settings: unknown) => void) | undefined;
+      fakeConnection.setConfiguration(new Promise((resolve) => { finish = resolve; }));
+      const older = change({});
+      fakeConnection.setConfiguration({
+        inlayHints: { types: true, parameters: true },
+        referenceCodeLens: { enabled: true }
+      });
+      await change({});
+      finish!({ inlayHints: { types: false, parameters: false }, referenceCodeLens: { enabled: false } });
+      await older;
+      assert.equal(fakeConnection.inlayHintRefreshes(), 1);
+      assert.deepEqual(fakeConnection.sentRequests, ["workspace/codeLens/refresh"]);
     }
   });
 

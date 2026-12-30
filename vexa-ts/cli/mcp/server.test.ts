@@ -1,6 +1,7 @@
-import { describe, expect, it, join, mkdtemp, readFile, tmpdir, writeFile } from "../../compiler/test/expect";
+import { assert, describe, expect, it, join, mkdtemp, pathToFileURL, readFile, rm, tmpdir, writeFile } from "../../compiler/test/expect";
 import { sourceWithCursor } from "../../compiler/test/sourceWithCursor";
 import { VexaMcpCodebaseServer } from "./server";
+import { applyWorkspaceEdit } from "./workspaceEdit";
 import { COMPILER_VERSION } from "../../compiler/compilerVersion";
 
 const mcpFixtures = new URL("../../../testFixtures/parity/", import.meta.url);
@@ -55,6 +56,59 @@ describe("MCP codebase navigation server", () => {
     expect(symbols.some((symbol) => symbol.name === "add")).toBe(true);
     expect(signature.signatures[0]?.label).toBe("add(left: int, right: int): int");
     expect(signature.activeParameter).toBe(1);
+  });
+
+  it("uses the current file when an external edit changes a symbol between requests", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vexa-mcp-session-"));
+    try {
+      const file = join(dir, "rename.vx");
+      const source = await readFile(new URL("mcp-project/rename.vx", mcpFixtures), "utf8");
+      const server = new VexaMcpCodebaseServer(dir);
+      await writeFile(file, source);
+      await server.callTool("vexa_document_symbols", { file });
+      const { source: edited, line, character } = sourceWithCursor(
+        source.replace(/greet/g, "salutation").replace('salutation("Ada")', 'sa^^^lutation("Ada")')
+      );
+      await writeFile(file, edited);
+      await server.callTool("vexa_rename", { file, line, character, newName: "welcome", apply: true });
+      expect(await readFile(file, "utf8")).toBe(source.replace(/greet/g, "welcome"));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("retries a missing file on the next request", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vexa-mcp-missing-"));
+    try {
+      const file = join(dir, "created.vx");
+      const server = new VexaMcpCodebaseServer(dir);
+      await assert.rejects(server.callTool("vexa_document_symbols", { file }), /ENOENT/);
+      await writeFile(file, "val created = 42");
+      const symbols = textPayload(await server.callTool("vexa_document_symbols", { file }));
+      expect(symbols).toMatchObject([{ name: "created" }]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("orders same-line edits by UTF-16 position and rolls back a conflicting second write", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vexa-mcp-edits-"));
+    try {
+      const file = join(dir, "rename.vx");
+      const uri = pathToFileURL(file).href;
+      const alias = uri.replace("/rename.vx", "/%72ename.vx");
+      const original = await readFile(new URL("mcp-project/unordered.vx", mcpFixtures), "utf8");
+      const edits = [original.lastIndexOf("x"), original.indexOf("x")].map(character => ({
+        range: { start: { line: 0, character }, end: { line: 0, character: character + 1 } }, newText: "value"
+      }));
+      await writeFile(file, original);
+      await assert.rejects(applyWorkspaceEdit({ changes: { [uri]: edits, [alias]: edits } }), /changed while applying/);
+      expect(await readFile(file, "utf8")).toBe(original);
+      await applyWorkspaceEdit({ changes: { [uri]: edits } });
+      expect(await readFile(file, "utf8")).toBe(await readFile(new URL("mcp-project/renamed-unordered.expected", mcpFixtures), "utf8"));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("returns and applies rename edits", async () => {

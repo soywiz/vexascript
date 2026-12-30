@@ -14,12 +14,9 @@
  * loadable from both Node and browser bundles.
  */
 import type {
-  CodeAction,
   Connection,
-  Diagnostic,
   InitializeParams,
   Range,
-  SemanticTokens,
   TextDocuments,
   TextEdit
 } from "vscode-languageserver/node.js";
@@ -39,12 +36,6 @@ import { MemberCompletionCache } from "../editor/memberCompletionCache";
 import { collectCodeActions } from "../editor/codeActionsAggregate";
 import { resolveDeferredCodeAction } from "../editor/codeActions";
 import { createFullDocumentFormatEdit, createRangeFormatEdit } from "../editor/formatting";
-import { collectDiagnosticsFromSession } from "../editor/diagnostics";
-import {
-  collectCrossFileMemberDiagnostics,
-  getCrossFileMemberDiagnosticWorkMetrics
-} from "../editor/memberDiagnostics";
-import { collectCrossFileTypeDiagnostics, collectModuleNotFoundDiagnostics } from "../editor/crossFileTypeDiagnostics";
 import { buildAmbientModuleSymbolExports, buildSymbolExports, uriToFilePath, type SymbolExport } from "../editor/importFixes";
 import { completionSessionOptions, createCompletionItemsForPosition, createKeywordOnlyCompletionItems } from "../editor/completion";
 import { isContextualSpaceCompletionPosition } from "../editor/jsxAttributes";
@@ -64,17 +55,15 @@ import { clearAmbientTypesCache } from "../editor/ambientTypesLoader";
 import { createAutoAwaitDecorations, type AutoAwaitDecoration } from "../editor/autoAwaitDecorations";
 import { createDocumentSymbols, createWorkspaceSymbols } from "../editor/symbols";
 export { candidateCharacters } from "../editor/navigation";
-import {
-  createDocumentSemanticTokens,
-  sliceSemanticTokensByRange,
-  VEXA_SEMANTIC_TOKENS_LEGEND
-} from "../editor/semanticTokens";
-import {
-  collectDeprecatedSemanticTokenModifiers,
-  getDeprecatedSemanticTokenWorkMetrics
-} from "../editor/deprecatedSemanticTokens";
+import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../editor/semanticTokens";
 import { clearNodeModuleTypingsCache } from "../editor/nodeModulesTypings";
-import type { DependencyInstallTarget } from "../editor/installDependencyFixes";
+import { monotonicNow } from "compiler/utils/time";
+import { ClientSettings } from "./clientSettings";
+import { type DependencyCommands, executeCommand } from "./dependencyCommands";
+import { documentReport, workspaceDiagnostics } from "./diagnostics";
+import { documentArtifacts, type DocumentArtifacts, type DocumentRequests, type FeatureContext } from "./documentArtifacts";
+import { semanticTokens } from "./semanticTokens";
+import { Timings } from "./timings";
 import { createDocumentHighlights, createFoldingRanges, createLinkedEditingRanges, createSelectionRanges } from "../editor/documentFeatures";
 import { createOnTypeFormattingEdits } from "../editor/onTypeFormatting";
 import { createReferenceCodeLenses } from "../editor/codeLens";
@@ -83,7 +72,6 @@ import { prepareCallHierarchy, createIncomingCalls, createOutgoingCalls } from "
 // Inlined protocol constants so this module never needs runtime imports from
 // the environment-specific vscode-languageserver entrypoints.
 const TextDocumentSyncKind = { Incremental: 2 } as const;
-const DocumentDiagnosticReportKind = { Full: "full" } as const;
 
 export type GetSessionForFilePath = (
   filePath: string,
@@ -91,13 +79,8 @@ export type GetSessionForFilePath = (
 ) => ProjectSessionLike | null | Promise<ProjectSessionLike | null>;
 
 /** Workspace-wide capabilities only available when a file-system workspace exists. */
-export interface LspWorkspaceFeatures {
+export interface LspWorkspaceFeatures extends DependencyCommands {
   prepareSharedImports?: (isIdle: () => boolean) => Promise<void>;
-  /** Command id advertised via executeCommandProvider that re-publishes diagnostics. */
-  refreshDiagnosticsCommand: string;
-  /** Command id and Node-only callback used by missing dependency quick fixes. */
-  installDependenciesCommand?: string;
-  installDependencies?: (target: DependencyInstallTarget) => Promise<void>;
   /** Invalidates a changed/removed on-disk file in the workspace index. */
   onWatchedFileChanged: (filePath: string, listingChanged: boolean) => void;
 }
@@ -131,113 +114,24 @@ export interface LspServerOptions {
   waitForDocumentDiagnosticIdle?: (remainingMs: number) => Promise<void>;
 }
 
-const SLOW_LSP_OPERATION_MS = 250;
-const SUPER_SLOW_LSP_OPERATION_MS = 750;
 const DOCUMENT_DIAGNOSTIC_IDLE_MS = 225;
 
 function waitForDefaultDocumentDiagnosticIdle(remainingMs: number): Promise<void> {
   return new Promise((resolve) => globalThis.setTimeout(resolve, remainingMs));
 }
-
-export function slowLspTimingWarning(operationName: string, durationMs: number): string | null {
-  const label = durationMs >= SUPER_SLOW_LSP_OPERATION_MS
-    ? "🚨 SUPER SLOW"
-    : durationMs >= SLOW_LSP_OPERATION_MS
-      ? "⚠️ SLOW"
-      : null;
-  return label
-    ? `${label} ${operationName} took ${durationMs >= 10 ? durationMs.toFixed(1) : durationMs.toFixed(2)}ms`
-    : null;
-}
-
 export function startLspServer(options: LspServerOptions): void {
   const { connection, documents, analysisSessions, environment } = options;
   const waitForDocumentDiagnosticIdle =
     options.waitForDocumentDiagnosticIdle ?? waitForDefaultDocumentDiagnosticIdle;
   const workspace = environment.workspace;
-  let inlayHintsParameters = false;
-  let inlayHintsTypes = false;
-  let referenceCodeLensEnabled = false;
-  let lspTimingsEnabled = false;
-  let lspTimingCacheEventsEnabled = false;
-  const documentDiagnosticCache = new Map<string, { version: number; promise: Promise<{ items: Diagnostic[]; resultId: string }> }>();
-  const workspaceDiagnosticCache = new Map<string, { version: number; promise: Promise<Diagnostic[]> }>();
-  const crossFileTypeDiagnosticsCache = new Map<string, { version: number; promise: Promise<Diagnostic[]> }>();
-  const deprecatedSemanticTokenModifiersCache = new Map<string, { version: number; promise: Promise<Map<string, number>> }>();
-  const workspaceMemberDiagnosticsCache = new Map<string, { version: number; promise: Promise<Diagnostic[]> }>();
-  const semanticTokensCache = new Map<string, { version: number; promise: Promise<SemanticTokens> }>();
-  const codeActionCache = new Map<string, { version: number; promise: Promise<CodeAction[]> }>();
+  const settings = new ClientSettings();
+  const timings = new Timings(connection, settings);
+  const artifacts = new Map<string, DocumentArtifacts>();
+  const requests: DocumentRequests = { artifacts, timings, analysisSessions, featureContext, getAnalysisSessionForRequest };
   const memberCompletions = new MemberCompletionCache();
   const documentSources = new Map<string, string>();
   const diagnosticIdleUntil = new Map<string, number>();
   let workspaceSymbolExports: { uri: string; exports: ReturnType<typeof buildSymbolExports> } | null = null;
-
-  function nowMs(): number {
-    return typeof performance !== "undefined" && typeof performance.now === "function"
-      ? performance.now()
-      : Date.now();
-  }
-
-  function formatDurationMs(durationMs: number): string {
-    return durationMs >= 10 ? durationMs.toFixed(1) : durationMs.toFixed(2);
-  }
-
-  function logTimingMessage(message: string): void {
-    if (lspTimingsEnabled) {
-      connection.console.info(`[Timing] ${message}`);
-    }
-  }
-
-  function logSlowTimingWarning(operationName: string, durationMs: number): void {
-    const warning = slowLspTimingWarning(operationName, durationMs);
-    if (warning) {
-      logTimingMessage(warning);
-    }
-  }
-
-  async function logTimedOperation<T>(name: string, run: () => Promise<T> | T): Promise<T> {
-    const startedAt = nowMs();
-    let result: Promise<T> | T;
-    try {
-      result = run();
-    } finally {
-      const selfDurationMs = nowMs() - startedAt;
-      logTimingMessage(`${name} self ${formatDurationMs(selfDurationMs)}ms`);
-      logSlowTimingWarning(`${name} self`, selfDurationMs);
-    }
-    return await result;
-  }
-
-  function logTimedOperationSync<T>(name: string, run: () => T): T {
-    const startedAt = nowMs();
-    try {
-      return run();
-    } finally {
-      const durationMs = nowMs() - startedAt;
-      logTimingMessage(`${name} self ${formatDurationMs(durationMs)}ms`);
-      logSlowTimingWarning(`${name} self`, durationMs);
-    }
-  }
-
-  async function logTimedPhase<T>(operationName: string, phaseName: string, run: () => Promise<T> | T): Promise<T> {
-    const startedAt = nowMs();
-    const name = `${operationName}::${phaseName}`;
-    let result: Promise<T> | T;
-    try {
-      result = run();
-    } finally {
-      const selfDurationMs = nowMs() - startedAt;
-      logTimingMessage(`${name} self ${formatDurationMs(selfDurationMs)}ms`);
-      logSlowTimingWarning(`${name} self`, selfDurationMs);
-    }
-    return await result;
-  }
-
-  function logCacheState(operationName: string, state: "hit" | "miss", version: number): void {
-    if (lspTimingCacheEventsEnabled) {
-      logTimingMessage(`${operationName} cache ${state} v${version}`);
-    }
-  }
 
   async function currentDocumentAfterPendingChanges(document: TextDocument): Promise<TextDocument | null> {
     const version = document.version;
@@ -253,7 +147,7 @@ export function startLspServer(options: LspServerOptions): void {
     let observedSource = document.getText();
     let coalescedVersions = 0;
     while (true) {
-      const remaining = (diagnosticIdleUntil.get(document.uri) ?? 0) - nowMs();
+      const remaining = (diagnosticIdleUntil.get(document.uri) ?? 0) - monotonicNow();
       if (remaining > 0) await waitForDocumentDiagnosticIdle(remaining);
       const current = documents.get(document.uri);
       if (!current) {
@@ -261,7 +155,7 @@ export function startLspServer(options: LspServerOptions): void {
       }
       if (current.getText() === observedSource) {
         if (coalescedVersions > 0) {
-          logTimingMessage(
+          timings.logTiming(
             `textDocument/diagnostic work requestedVersion=${requestedVersion} `
             + `analyzedVersion=${current.version} coalescedVersions=${coalescedVersions}`
           );
@@ -275,7 +169,7 @@ export function startLspServer(options: LspServerOptions): void {
 
   function logStaleDocumentRequest(operationName: string, document: TextDocument): void {
     const currentVersion = documents.get(document.uri)?.version;
-    logTimingMessage(
+    timings.logTiming(
       `${operationName} work requestedVersion=${document.version} currentVersion=${currentVersion ?? "closed"} `
       + "staleVersionSkips=1 analysisSessionRequests=0"
     );
@@ -283,12 +177,12 @@ export function startLspServer(options: LspServerOptions): void {
 
   function getAnalysisSessionForRequest(operationName: string, document: TextDocument): Promise<AnalysisSession> {
     const before = analysisSessions.getMetrics();
-    const startedAt = nowMs();
+    const startedAt = monotonicNow();
     const promise = analysisSessions.getForDocumentAsync(document);
-    const selfDurationMs = nowMs() - startedAt;
+    const selfDurationMs = monotonicNow() - startedAt;
     const after = analysisSessions.getMetrics();
-    logTimingMessage([
-      `${operationName}::analysisSession self ${formatDurationMs(selfDurationMs)}ms work`,
+    timings.logElapsedTiming(`${operationName}::analysisSession`, selfDurationMs, [
+      " work",
       `cacheHits=${after.sessionCacheHits - before.sessionCacheHits}`,
       `cacheMisses=${after.sessionCacheMisses - before.sessionCacheMisses}`,
       `pendingReuses=${after.pendingSessionReuses - before.pendingSessionReuses}`,
@@ -297,7 +191,6 @@ export function startLspServer(options: LspServerOptions): void {
       `baseBuilds=${after.baseSessionBuilds - before.baseSessionBuilds}`,
       `resolvedBuilds=${after.resolvedSessionBuilds - before.resolvedSessionBuilds}`
     ].join(" "));
-    logSlowTimingWarning(`${operationName}::analysisSession self`, selfDurationMs);
     const pending = analysisSessions.pendingImports(document);
     if (!pending) return promise;
     // The consumer can still be on the same version when an unsaved
@@ -310,9 +203,7 @@ export function startLspServer(options: LspServerOptions): void {
   }
 
   analysisSessions.setProfileObserver((event) => {
-    const name = `analysisSession v${event.version} ${event.build}::${event.phase} self`;
-    logTimingMessage(`${name} ${formatDurationMs(event.elapsedMs)}ms`);
-    logSlowTimingWarning(name, event.elapsedMs);
+    timings.logElapsedTiming(`analysisSession v${event.version} ${event.build}::${event.phase}`, event.elapsedMs);
   });
 
   function refreshDiagnostics(): void {
@@ -343,21 +234,7 @@ export function startLspServer(options: LspServerOptions): void {
   function invalidateDocumentCaches(uri: string): void {
     // Other documents can suggest auto-imports from this buffer before it is saved.
     workspaceSymbolExports = null;
-    documentDiagnosticCache.delete(uri);
-    workspaceDiagnosticCache.delete(uri);
-    crossFileTypeDiagnosticsCache.delete(uri);
-    deprecatedSemanticTokenModifiersCache.delete(uri);
-    workspaceMemberDiagnosticsCache.delete(uri);
-    for (const key of codeActionCache.keys()) {
-      if (key.startsWith(`${uri}|`)) {
-        codeActionCache.delete(key);
-      }
-    }
-    for (const key of semanticTokensCache.keys()) {
-      if (key.startsWith(`${uri}|`)) {
-        semanticTokensCache.delete(key);
-      }
-    }
+    artifacts.delete(uri);
   }
 
   function invalidateImporters(uri: string): void {
@@ -370,13 +247,7 @@ export function startLspServer(options: LspServerOptions): void {
 
   function invalidateAllCaches(): void {
     memberCompletions.invalidate();
-    documentDiagnosticCache.clear();
-    workspaceDiagnosticCache.clear();
-    crossFileTypeDiagnosticsCache.clear();
-    deprecatedSemanticTokenModifiersCache.clear();
-    workspaceMemberDiagnosticsCache.clear();
-    semanticTokensCache.clear();
-    codeActionCache.clear();
+    artifacts.clear();
     workspaceSymbolExports = null;
   }
 
@@ -387,7 +258,7 @@ export function startLspServer(options: LspServerOptions): void {
     clearAmbientTypesCache();
   }
 
-  function featureContext(uri: string) {
+  function featureContext(uri: string): FeatureContext {
     const canonicalSyntax = environment.getCanonicalSyntax?.(uri);
     const baseUrl = environment.getBaseUrl?.(uri);
     return {
@@ -431,186 +302,10 @@ export function startLspServer(options: LspServerOptions): void {
     ];
   }
 
-  async function collectWorkspaceDiagnosticsForDocument(doc: TextDocument): Promise<Diagnostic[]> {
-    const session = await getAnalysisSessionForRequest("workspace/diagnostic", doc);
-    const [crossFileDiagnostics, crossFileTypeDiagnostics] = await Promise.all([
-      getWorkspaceMemberDiagnosticsForDocument(doc, session),
-      getCrossFileTypeDiagnosticsForDocument(doc, session)
-    ]);
-    const sameFileKeys = new Set(
-      session.semanticIssues.map((issue) => {
-        const token = issue.node.firstToken;
-        if (!token) {
-          return issue.message;
-        }
-        return `${token.range.start.line}:${token.range.start.column}:${issue.message}`;
-      })
-    );
-    return [...crossFileDiagnostics, ...crossFileTypeDiagnostics].filter((diagnostic) => {
-      const key = `${diagnostic.range.start.line}:${diagnostic.range.start.character}:${diagnostic.message}`;
-      return !sameFileKeys.has(key);
-    });
-  }
-
-  async function getCrossFileTypeDiagnosticsForDocument(
-    doc: TextDocument,
-    session?: AnalysisSession
-  ): Promise<Diagnostic[]> {
-    const cached = crossFileTypeDiagnosticsCache.get(doc.uri);
-    if (cached && cached.version === doc.version) {
-      logCacheState("crossFileTypeDiagnostics", "hit", doc.version);
-      return cached.promise;
-    }
-    logCacheState("crossFileTypeDiagnostics", "miss", doc.version);
-    const promise = (async () => {
-      const resolvedSession = session ?? await logTimedPhase("crossFileTypeDiagnostics", "analysisSession", () =>
-        getAnalysisSessionForRequest("crossFileTypeDiagnostics", doc)
-      );
-      return logTimedPhase("crossFileTypeDiagnostics", "collect", () =>
-        collectCrossFileTypeDiagnostics({
-          ...featureContext(doc.uri),
-          session: resolvedSession
-        })
-      );
-    })();
-    crossFileTypeDiagnosticsCache.set(doc.uri, { version: doc.version, promise });
-    return promise;
-  }
-
-  async function getWorkspaceMemberDiagnosticsForDocument(
-    doc: TextDocument,
-    session?: AnalysisSession
-  ): Promise<Diagnostic[]> {
-    const cached = workspaceMemberDiagnosticsCache.get(doc.uri);
-    if (cached && cached.version === doc.version) {
-      logCacheState("workspaceMemberDiagnostics", "hit", doc.version);
-      return cached.promise;
-    }
-    logCacheState("workspaceMemberDiagnostics", "miss", doc.version);
-    const promise = (async () => {
-      const resolvedSession = session ?? await logTimedPhase("workspaceMemberDiagnostics", "analysisSession", () =>
-        getAnalysisSessionForRequest("workspaceMemberDiagnostics", doc)
-      );
-      const before = getCrossFileMemberDiagnosticWorkMetrics();
-      const diagnostics = await logTimedPhase("workspaceMemberDiagnostics", "collect", () =>
-        collectCrossFileMemberDiagnostics({
-          ...featureContext(doc.uri),
-          session: resolvedSession
-        })
-      );
-      const after = getCrossFileMemberDiagnosticWorkMetrics();
-      logTimingMessage([
-        "workspaceMemberDiagnostics work",
-        `members=${after.memberExpressionsVisited - before.memberExpressionsVisited}`,
-        `analysisSkips=${after.analyzedMemberSkips - before.analyzedMemberSkips}`,
-        `unsupportedReceiverSkips=${after.unsupportedReceiverSkips - before.unsupportedReceiverSkips}`,
-        `unknownReceiverSkips=${after.unknownReceiverSkips - before.unknownReceiverSkips}`,
-        `unsupportedReceiverChainSkips=${after.unsupportedReceiverChainSkips - before.unsupportedReceiverChainSkips}`,
-        `objectTypes=${after.objectTypeResolutions - before.objectTypeResolutions}`,
-        `unresolvedObjectTypeSkips=${after.unresolvedObjectTypeSkips - before.unresolvedObjectTypeSkips}`,
-        `classes=${after.classResolutions - before.classResolutions}`,
-        `membersResolved=${after.memberResolutions - before.memberResolutions}`,
-        `extensions=${after.extensionResolutions - before.extensionResolutions}`,
-        `diagnostics=${after.diagnostics - before.diagnostics}`
-      ].join(" "));
-      return diagnostics;
-    })();
-    workspaceMemberDiagnosticsCache.set(doc.uri, { version: doc.version, promise });
-    return promise;
-  }
-
-  async function getDeprecatedSemanticTokenModifiers(
-    doc: TextDocument,
-    session?: AnalysisSession
-  ): Promise<Map<string, number>> {
-    const cached = deprecatedSemanticTokenModifiersCache.get(doc.uri);
-    if (cached && cached.version === doc.version) {
-      logCacheState("deprecatedSemanticTokenModifiers", "hit", doc.version);
-      return cached.promise;
-    }
-    logCacheState("deprecatedSemanticTokenModifiers", "miss", doc.version);
-    const promise = (async () => {
-      const resolvedSession = session ?? await logTimedPhase("deprecatedSemanticTokenModifiers", "analysisSession", () =>
-        getAnalysisSessionForRequest("deprecatedSemanticTokenModifiers", doc)
-      );
-      const before = getDeprecatedSemanticTokenWorkMetrics();
-      const modifiers = await logTimedPhase("deprecatedSemanticTokenModifiers", "collect", () =>
-        collectDeprecatedSemanticTokenModifiers({
-          ...featureContext(doc.uri),
-          session: resolvedSession
-        })
-      );
-      const after = getDeprecatedSemanticTokenWorkMetrics();
-      logTimingMessage([
-        "deprecatedSemanticTokenModifiers work",
-        `members=${after.memberExpressionsVisited - before.memberExpressionsVisited}`,
-        `candidates=${after.candidateMemberExpressions - before.candidateMemberExpressions}`,
-        `resolutions=${after.uniqueMemberResolutions - before.uniqueMemberResolutions}`,
-        `resolutionCacheHits=${after.memberResolutionCacheHits - before.memberResolutionCacheHits}`,
-        `declarationNodes=${after.candidateDeclarationNodesVisited - before.candidateDeclarationNodesVisited}`,
-        `declarationRootCacheHits=${after.candidateIndexRootCacheHits - before.candidateIndexRootCacheHits}`
-      ].join(" "));
-      return modifiers;
-    })();
-    deprecatedSemanticTokenModifiersCache.set(doc.uri, { version: doc.version, promise });
-    return promise;
-  }
-
-  async function getDocumentDiagnosticArtifacts(doc: TextDocument): Promise<{ items: Diagnostic[]; resultId: string }> {
-    const cached = documentDiagnosticCache.get(doc.uri);
-    if (cached && cached.version === doc.version) {
-      logCacheState("textDocument/diagnostic", "hit", doc.version);
-      return cached.promise;
-    }
-    logCacheState("textDocument/diagnostic", "miss", doc.version);
-    const promise = logTimedOperation("textDocument/diagnostic", async () => {
-      const session = await logTimedPhase("textDocument/diagnostic", "analysisSession", () =>
-        getAnalysisSessionForRequest("textDocument/diagnostic", doc)
-      );
-      const [moduleNotFoundDiagnostics, crossFileTypeDiagnostics] = await Promise.all([
-        logTimedPhase("textDocument/diagnostic", "moduleNotFoundDiagnostics", () =>
-          collectModuleNotFoundDiagnostics({
-            ...featureContext(doc.uri),
-            session
-          })
-        ),
-        logTimedPhase("textDocument/diagnostic", "crossFileTypeDiagnostics", () =>
-          getCrossFileTypeDiagnosticsForDocument(doc, session)
-        )
-      ]);
-      const syncDiagnostics = await logTimedPhase("textDocument/diagnostic", "localDiagnostics", () =>
-        collectDiagnosticsFromSession(session, doc.getText(), (offset) => doc.positionAt(offset))
-      );
-      return {
-        items: [...syncDiagnostics, ...moduleNotFoundDiagnostics, ...crossFileTypeDiagnostics],
-        resultId: String(doc.version)
-      };
-    });
-    documentDiagnosticCache.set(doc.uri, { version: doc.version, promise });
-    return promise;
-  }
-
-  async function getWorkspaceDiagnosticsForDocument(doc: TextDocument): Promise<Diagnostic[]> {
-    const cached = workspaceDiagnosticCache.get(doc.uri);
-    if (cached && cached.version === doc.version) {
-      logCacheState("workspace/diagnostic", "hit", doc.version);
-      return cached.promise;
-    }
-    logCacheState("workspace/diagnostic", "miss", doc.version);
-    const promise = collectWorkspaceDiagnosticsForDocument(doc);
-    workspaceDiagnosticCache.set(doc.uri, { version: doc.version, promise });
-    return promise;
-  }
-
   connection.onInitialize((params) => {
-    const result = logTimedOperationSync("initialize", () => {
+    const result = timings.logOperationTiming("initialize", () => {
       environment.onInitialize?.(params);
-      referenceCodeLensEnabled = params.initializationOptions?.enableReferenceCodeLens === true;
-      inlayHintsParameters = params.initializationOptions?.enableInlayHintsParameters !== false;
-      inlayHintsTypes = params.initializationOptions?.enableInlayHintsTypes !== false;
-      lspTimingsEnabled = params.initializationOptions?.enableLspTimings === true;
-      lspTimingCacheEventsEnabled =
-        lspTimingsEnabled && params.initializationOptions?.enableLspTimingCacheEvents === true;
+      settings.apply(params.initializationOptions);
       return {
         serverInfo: {
           name: "VexaScript",
@@ -644,7 +339,7 @@ export function startLspServer(options: LspServerOptions): void {
           typeDefinitionProvider: true,
           implementationProvider: true,
           documentHighlightProvider: true,
-          ...(referenceCodeLensEnabled ? { codeLensProvider: { resolveProvider: false } } : {}),
+          ...(settings.referenceCodeLens ? { codeLensProvider: { resolveProvider: false } } : {}),
           foldingRangeProvider: true,
           selectionRangeProvider: true,
           linkedEditingRangeProvider: true,
@@ -685,7 +380,7 @@ export function startLspServer(options: LspServerOptions): void {
   });
 
   documents.onDidOpen((event) => {
-    logTimedOperationSync("textDocument/didOpen", () => {
+    timings.logOperationTiming("textDocument/didOpen", () => {
       memberCompletions.invalidate();
       invalidateImporters(event.document.uri);
       const path = uriToFilePath(event.document.uri);
@@ -699,14 +394,14 @@ export function startLspServer(options: LspServerOptions): void {
     });
   });
   documents.onDidChangeContent((event) => {
-    logTimedOperationSync("textDocument/didChange", () => {
+    timings.logOperationTiming("textDocument/didChange", () => {
       memberCompletions.invalidate(event.document.uri);
       const source = event.document.getText();
       if (documentSources.get(event.document.uri) === source) {
         diagnosticIdleUntil.delete(event.document.uri);
       } else {
         invalidateImporters(event.document.uri);
-        diagnosticIdleUntil.set(event.document.uri, nowMs() + DOCUMENT_DIAGNOSTIC_IDLE_MS);
+        diagnosticIdleUntil.set(event.document.uri, monotonicNow() + DOCUMENT_DIAGNOSTIC_IDLE_MS);
       }
       documentSources.set(event.document.uri, source);
       invalidateDocumentCaches(event.document.uri);
@@ -715,7 +410,7 @@ export function startLspServer(options: LspServerOptions): void {
     });
   });
   documents.onDidClose((event) => {
-    logTimedOperationSync("textDocument/didClose", () => {
+    timings.logOperationTiming("textDocument/didClose", () => {
       memberCompletions.invalidate();
       invalidateImporters(event.document.uri);
       documentSources.delete(event.document.uri);
@@ -728,7 +423,7 @@ export function startLspServer(options: LspServerOptions): void {
     });
   });
 
-  connection.onCompletion((params) => logTimedOperation("textDocument/completion", async () => {
+  connection.onCompletion((params) => timings.logOperationTiming("textDocument/completion", async () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return createKeywordOnlyCompletionItems();
@@ -801,11 +496,10 @@ export function startLspServer(options: LspServerOptions): void {
     }
     const currentSession = analysisSessions.peekForDocument(doc);
     if (!currentSession) {
-      logTimingMessage("textDocument/codeAction work cachedSessionMisses=1 analysisSessionRequests=0");
+      timings.logTiming("textDocument/codeAction work cachedSessionMisses=1 analysisSessionRequests=0");
       return [];
     }
     const key = [
-      doc.uri,
       params.range.start.line,
       params.range.start.character,
       params.range.end.line,
@@ -819,19 +513,17 @@ export function startLspServer(options: LspServerOptions): void {
         diagnostic.range.end.character
       ].join(":"))
     ].join("|");
-    const cached = codeActionCache.get(key);
-    if (cached && cached.version === doc.version) {
-      logCacheState("textDocument/codeAction", "hit", doc.version);
-      return cached.promise;
-    }
-    logCacheState("textDocument/codeAction", "miss", doc.version);
-    const promise = logTimedOperation("textDocument/codeAction", async () => {
+    const { codeActions } = documentArtifacts(requests, doc);
+    const cached = codeActions.get(key);
+    timings.logCacheTiming("textDocument/codeAction", cached ? "hit" : "miss", doc.version);
+    if (cached) return cached;
+    const promise = timings.logOperationTiming("textDocument/codeAction", async () => {
       const session = currentSession;
       if (!session.ast) {
         return [];
       }
 
-      const actions = await logTimedPhase("textDocument/codeAction", "collect", () =>
+      const actions = await timings.logOperationTiming("textDocument/codeAction::collect", () =>
         collectCodeActions({
           ...featureContext(params.textDocument.uri),
           text: doc.getText(),
@@ -852,42 +544,24 @@ export function startLspServer(options: LspServerOptions): void {
       // reliable resolve/apply round trip when the user selects one.
       return actions;
     });
-    codeActionCache.set(key, { version: doc.version, promise });
+    codeActions.set(key, promise);
     return promise;
   });
 
   connection.onCodeActionResolve((action) =>
-    logTimedOperationSync("codeAction/resolve", () => resolveDeferredCodeAction(action))
+    timings.logOperationTiming("codeAction/resolve", () => resolveDeferredCodeAction(action))
   );
 
   if (workspace) {
-    connection.onExecuteCommand((params) => {
-      return logTimedOperation("workspace/executeCommand", async () => {
-        if (params.command === workspace.refreshDiagnosticsCommand) {
-          invalidateWorkspaceCaches();
-          refreshDiagnostics();
-          return;
-        }
-        if (
-          params.command === workspace.installDependenciesCommand
-          && workspace.installDependencies
-        ) {
-          const target = params.arguments?.[0] as Partial<DependencyInstallTarget> | undefined;
-          if (typeof target?.packageRoot !== "string" || typeof target.packageName !== "string") {
-            throw new Error("Invalid dependency installation target");
-          }
-          await workspace.installDependencies({
-            packageRoot: target.packageRoot,
-            packageName: target.packageName
-          });
-          invalidateWorkspaceCaches();
-          refreshDiagnostics();
-        }
-      });
-    });
+    connection.onExecuteCommand(params => timings.logOperationTiming("workspace/executeCommand", () =>
+      executeCommand(workspace, params, () => {
+        invalidateWorkspaceCaches();
+        refreshDiagnostics();
+      })
+    ));
   }
 
-  connection.onDocumentFormatting((params): TextEdit[] => logTimedOperationSync("textDocument/formatting", () => {
+  connection.onDocumentFormatting((params): TextEdit[] => timings.logOperationTiming("textDocument/formatting", () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return [];
@@ -896,7 +570,7 @@ export function startLspServer(options: LspServerOptions): void {
     return [createFullDocumentFormatEdit(doc.getText())];
   }));
 
-  connection.onDocumentRangeFormatting((params): TextEdit[] => logTimedOperationSync("textDocument/rangeFormatting", () => {
+  connection.onDocumentRangeFormatting((params): TextEdit[] => timings.logOperationTiming("textDocument/rangeFormatting", () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return [];
@@ -919,7 +593,7 @@ export function startLspServer(options: LspServerOptions): void {
   }
 
   connection.onDefinition((params) =>
-    logTimedOperation("textDocument/definition", async () => {
+    timings.logOperationTiming("textDocument/definition", async () => {
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return null;
       const session = await getAnalysisSessionForRequest("textDocument/navigation", doc);
@@ -933,13 +607,13 @@ export function startLspServer(options: LspServerOptions): void {
     })
   );
   connection.onDeclaration((params) =>
-    logTimedOperation("textDocument/declaration", () => resolveDefinition(params.textDocument.uri, params.position.line, params.position.character))
+    timings.logOperationTiming("textDocument/declaration", () => resolveDefinition(params.textDocument.uri, params.position.line, params.position.character))
   );
   connection.onTypeDefinition((params) =>
-    logTimedOperation("textDocument/typeDefinition", () => resolveDefinition(params.textDocument.uri, params.position.line, params.position.character))
+    timings.logOperationTiming("textDocument/typeDefinition", () => resolveDefinition(params.textDocument.uri, params.position.line, params.position.character))
   );
   connection.onImplementation((params) =>
-    logTimedOperation("textDocument/implementation", async () => {
+    timings.logOperationTiming("textDocument/implementation", async () => {
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
       const session = await getAnalysisSessionForRequest("textDocument/navigation", doc);
@@ -964,25 +638,25 @@ export function startLspServer(options: LspServerOptions): void {
       const session = await pending;
       return documents.get(uri) === doc && doc.version === version ? session : undefined;
     }
-    logTimingMessage(method + " work localAnalysisFastPaths=1 analysisSessionRequests=0");
+    timings.logTiming(method + " work localAnalysisFastPaths=1 analysisSessionRequests=0");
     return createAnalysisSession(doc.getText(), { parserOptions: editorParserOptions(uri) });
   }
 
-  connection.onDocumentHighlight((params) => logTimedOperation("textDocument/documentHighlight", async () => {
+  connection.onDocumentHighlight((params) => timings.logOperationTiming("textDocument/documentHighlight", async () => {
     const session = await occurrenceSession(params.textDocument.uri, "textDocument/documentHighlight");
     return session?.analysis
       ? createDocumentHighlights(session.analysis, params.position.line, params.position.character, session.ast ?? undefined)
       : [];
   }));
 
-  connection.languages.onLinkedEditingRange((params) => logTimedOperation("textDocument/linkedEditingRange", async () => {
+  connection.languages.onLinkedEditingRange((params) => timings.logOperationTiming("textDocument/linkedEditingRange", async () => {
     const session = await occurrenceSession(params.textDocument.uri, "textDocument/linkedEditingRange");
     return session?.analysis
       ? createLinkedEditingRanges(session.analysis, params.position.line, params.position.character, session.ast ?? undefined)
       : null;
   }));
 
-  connection.onHover((params) => logTimedOperation("textDocument/hover", async () => {
+  connection.onHover((params) => timings.logOperationTiming("textDocument/hover", async () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return null;
@@ -1001,7 +675,7 @@ export function startLspServer(options: LspServerOptions): void {
     });
   }));
 
-  connection.onPrepareRename((params) => logTimedOperation("textDocument/prepareRename", async () => {
+  connection.onPrepareRename((params) => timings.logOperationTiming("textDocument/prepareRename", async () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return null;
@@ -1020,7 +694,7 @@ export function startLspServer(options: LspServerOptions): void {
     });
   }));
 
-  connection.onRenameRequest((params) => logTimedOperation("textDocument/rename", async () => {
+  connection.onRenameRequest((params) => timings.logOperationTiming("textDocument/rename", async () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return null;
@@ -1049,59 +723,20 @@ export function startLspServer(options: LspServerOptions): void {
   }));
 
   connection.languages.diagnostics.on(async (params) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) {
-      return {
-        kind: DocumentDiagnosticReportKind.Full,
-        items: [] as Diagnostic[]
-      };
+    let doc = documents.get(params.textDocument.uri);
+    if (doc && diagnosticIdleUntil.has(doc.uri) && !documentArtifacts(requests, doc).diagnostics) {
+      doc = await currentDocumentAfterDiagnosticIdle(doc) ?? undefined;
     }
-    const cached = documentDiagnosticCache.get(doc.uri);
-    const currentDoc = cached?.version === doc.version
-      ? doc
-      : diagnosticIdleUntil.has(doc.uri)
-        ? await currentDocumentAfterDiagnosticIdle(doc)
-        : doc;
-    if (!currentDoc) {
-      return {
-        kind: DocumentDiagnosticReportKind.Full,
-        items: [] as Diagnostic[]
-      };
-    }
-    diagnosticIdleUntil.delete(currentDoc.uri);
-    const { items, resultId } = await getDocumentDiagnosticArtifacts(currentDoc);
-    return {
-      kind: DocumentDiagnosticReportKind.Full,
-      items,
-      resultId
-    };
+    if (!doc) return { kind: "full", items: [] };
+    diagnosticIdleUntil.delete(doc.uri);
+    return documentReport(requests, doc);
   });
 
   if (workspace) {
-    connection.languages.diagnostics.onWorkspace(async () => {
-      const docs = documents.all();
-      const staleDocs = docs.filter((doc) => {
-        const cached = workspaceDiagnosticCache.get(doc.uri);
-        return !cached || cached.version !== doc.version;
-      });
-      if (staleDocs.length > 0) {
-        await logTimedOperation("workspace/diagnostic", async () => {
-          await Promise.all(staleDocs.map((doc) => getWorkspaceDiagnosticsForDocument(doc)));
-        });
-      }
-      const items = await Promise.all(docs.map(async (doc) => ({
-        kind: DocumentDiagnosticReportKind.Full,
-        items: await getWorkspaceDiagnosticsForDocument(doc),
-        uri: doc.uri,
-        version: doc.version,
-        resultId: String(doc.version)
-      })));
-
-      return { items };
-    });
+    connection.languages.diagnostics.onWorkspace(() => workspaceDiagnostics(requests, documents.all()));
   }
 
-  connection.onReferences((params) => logTimedOperation("textDocument/references", async () => {
+  connection.onReferences((params) => timings.logOperationTiming("textDocument/references", async () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return [];
@@ -1122,7 +757,7 @@ export function startLspServer(options: LspServerOptions): void {
     );
   }));
 
-  connection.onSignatureHelp((params) => logTimedOperation("textDocument/signatureHelp", async () => {
+  connection.onSignatureHelp((params) => timings.logOperationTiming("textDocument/signatureHelp", async () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return null;
@@ -1156,7 +791,7 @@ export function startLspServer(options: LspServerOptions): void {
     );
   }));
 
-  connection.onDocumentSymbol((params) => logTimedOperationSync("textDocument/documentSymbol", () => {
+  connection.onDocumentSymbol((params) => timings.logOperationTiming("textDocument/documentSymbol", () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
       return [];
@@ -1171,7 +806,7 @@ export function startLspServer(options: LspServerOptions): void {
   }));
 
   if (workspace) {
-    connection.onWorkspaceSymbol((params) => logTimedOperation("workspace/symbol", () => {
+    connection.onWorkspaceSymbol((params) => timings.logOperationTiming("workspace/symbol", () => {
       return createWorkspaceSymbols({
         sourceRoots: environment.getSourceRoots(),
         query: params.query ?? ""
@@ -1179,8 +814,8 @@ export function startLspServer(options: LspServerOptions): void {
     }));
   }
 
-  connection.languages.inlayHint.on((params) => logTimedOperation("textDocument/inlayHint", async () => {
-    if (!inlayHintsParameters && !inlayHintsTypes) return [];
+  connection.languages.inlayHint.on((params) => timings.logOperationTiming("textDocument/inlayHint", async () => {
+    if (!settings.inlayParameters && !settings.inlayTypes) return [];
 
     const doc = documents.get(params.textDocument.uri);
     if (!doc) {
@@ -1198,13 +833,13 @@ export function startLspServer(options: LspServerOptions): void {
       session.analysis,
       params.range,
       featureContext(params.textDocument.uri),
-      { parameters: inlayHintsParameters, types: inlayHintsTypes }
+      { parameters: settings.inlayParameters, types: settings.inlayTypes }
     );
     return documents.get(doc.uri) === doc && doc.version === version ? hints : [];
   }));
 
-  connection.onCodeLens((params) => logTimedOperationSync("textDocument/codeLens", () => {
-    if (!referenceCodeLensEnabled) return [];
+  connection.onCodeLens((params) => timings.logOperationTiming("textDocument/codeLens", () => {
+    if (!settings.referenceCodeLens) return [];
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
     const session = analysisSessions.peekForDocument(doc);
@@ -1215,7 +850,7 @@ export function startLspServer(options: LspServerOptions): void {
   // Custom request: the editor asks for the lines that receive an implicit `await` so it can render
   // gutter icons (similar to Kotlin's suspend-call markers). Not part of the standard LSP protocol.
   connection.onRequest<AutoAwaitDecoration[] | null, void>(LANGUAGE_AUTO_AWAIT_REQUEST, (params: { textDocument: { uri: string }; range?: Range }) =>
-    logTimedOperationSync("vexa/autoAwaitDecorations", () => {
+    timings.logOperationTiming("vexa/autoAwaitDecorations", () => {
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
       const session = analysisSessions.peekForDocument(doc);
@@ -1225,14 +860,14 @@ export function startLspServer(options: LspServerOptions): void {
     })
   );
 
-  connection.onFoldingRanges((params) => logTimedOperationSync("textDocument/foldingRange", () => {
+  connection.onFoldingRanges((params) => timings.logOperationTiming("textDocument/foldingRange", () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
     const ast = parseSource(doc.getText()).ast;
     return ast ? createFoldingRanges(ast) : [];
   }));
 
-  connection.onSelectionRanges((params) => logTimedOperationSync("textDocument/selectionRange", () => {
+  connection.onSelectionRanges((params) => timings.logOperationTiming("textDocument/selectionRange", () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
     const ast = parseSource(doc.getText()).ast;
@@ -1240,7 +875,7 @@ export function startLspServer(options: LspServerOptions): void {
   }));
 
   connection.onDocumentOnTypeFormatting((params) =>
-    logTimedOperationSync("textDocument/onTypeFormatting", () => {
+    timings.logOperationTiming("textDocument/onTypeFormatting", () => {
       const doc = documents.get(params.textDocument.uri);
       return doc ? createOnTypeFormattingEdits(doc.getText(), params.position, params.ch) : [];
     })
@@ -1251,32 +886,18 @@ export function startLspServer(options: LspServerOptions): void {
     position: { line: number; character: number };
     ch: string;
     text?: string;
-  }) => logTimedOperationSync("vexa/onTypeFormatting", () => {
+  }) => timings.logOperationTiming("vexa/onTypeFormatting", () => {
     const text = params.text ?? documents.get(params.textDocument.uri)?.getText();
     return text === undefined ? [] : createOnTypeFormattingEdits(text, params.position, params.ch);
   }));
 
-  connection.onDidChangeConfiguration((() => logTimedOperation("workspace/didChangeConfiguration", async () => {
-    const config = await connection.workspace.getConfiguration("vexa");
-    const newParameters = config?.inlayHints?.parameters !== false;
-    const newTypes = config?.inlayHints?.types !== false;
-    if (newParameters !== inlayHintsParameters || newTypes !== inlayHintsTypes) {
-      inlayHintsParameters = newParameters;
-      inlayHintsTypes = newTypes;
-      connection.languages.inlayHint.refresh();
-    }
-    const newCodeLensEnabled = config?.referenceCodeLens?.enabled === true;
-    if (newCodeLensEnabled !== referenceCodeLensEnabled) {
-      referenceCodeLensEnabled = newCodeLensEnabled;
-      connection.sendRequest("workspace/codeLens/refresh");
-    }
-    lspTimingsEnabled = config?.lsp?.timings?.enabled === true;
-    lspTimingCacheEventsEnabled = lspTimingsEnabled && config?.lsp?.timings?.cacheEvents?.enabled === true;
-  })) as () => void);
+  connection.onDidChangeConfiguration(() =>
+    timings.logOperationTiming("workspace/didChangeConfiguration", () => settings.requestConfiguration(connection))
+  );
 
   if (workspace) {
     connection.onDidChangeWatchedFiles((params) => {
-      return logTimedOperationSync("workspace/didChangeWatchedFiles", () => {
+      return timings.logOperationTiming("workspace/didChangeWatchedFiles", () => {
         invalidateWorkspaceCaches();
         for (const change of params.changes) {
           const filePath = uriToFilePath(change.uri);
@@ -1287,121 +908,40 @@ export function startLspServer(options: LspServerOptions): void {
     });
   }
 
-  connection.languages.callHierarchy.onPrepare((params) => logTimedOperationSync("textDocument/prepareCallHierarchy", () => {
+  connection.languages.callHierarchy.onPrepare((params) => timings.logOperationTiming("textDocument/prepareCallHierarchy", () => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return null;
     const ast = parseSource(doc.getText()).ast;
     return ast ? prepareCallHierarchy(ast, doc.uri, params.position) : null;
   }));
 
-  connection.languages.callHierarchy.onIncomingCalls((params) => logTimedOperationSync("callHierarchy/incomingCalls", () => {
+  connection.languages.callHierarchy.onIncomingCalls((params) => timings.logOperationTiming("callHierarchy/incomingCalls", () => {
     const doc = documents.get(params.item.uri);
     if (!doc) return [];
     const ast = parseSource(doc.getText()).ast;
     return ast ? createIncomingCalls(ast, doc.uri, params.item) : [];
   }));
 
-  connection.languages.callHierarchy.onOutgoingCalls((params) => logTimedOperationSync("callHierarchy/outgoingCalls", () => {
+  connection.languages.callHierarchy.onOutgoingCalls((params) => timings.logOperationTiming("callHierarchy/outgoingCalls", () => {
     const doc = documents.get(params.item.uri);
     if (!doc) return [];
     const ast = parseSource(doc.getText()).ast;
     return ast ? createOutgoingCalls(ast, doc.uri, params.item) : [];
   }));
 
-  connection.languages.semanticTokens.on(async (params) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) {
+  async function requestTokens(uri: string, range?: Range) {
+    const doc = documents.get(uri);
+    if (!doc) return { data: [] };
+    const current = await currentDocumentAfterPendingChanges(doc);
+    if (!current) {
+      logStaleDocumentRequest(range ? "textDocument/semanticTokens/range" : "textDocument/semanticTokens/full", doc);
       return { data: [] };
     }
-    const currentDoc = await currentDocumentAfterPendingChanges(doc);
-    if (!currentDoc) {
-      logStaleDocumentRequest("textDocument/semanticTokens/full", doc);
-      return { data: [] };
-    }
-    const resolvedSession = analysisSessions.peekForDocument(currentDoc);
-    if (!resolvedSession) {
-      logTimingMessage(
-        "textDocument/semanticTokens/full work localSyntaxFastPaths=1 analysisSessionRequests=0"
-      );
-      return createDocumentSemanticTokens(currentDoc);
-    }
-    const cacheKey = `${currentDoc.uri}|full`;
-    const cached = semanticTokensCache.get(cacheKey);
-    if (cached && cached.version === currentDoc.version) {
-      logCacheState("textDocument/semanticTokens/full", "hit", currentDoc.version);
-      return cached.promise;
-    }
-    logCacheState("textDocument/semanticTokens/full", "miss", currentDoc.version);
-    const promise = logTimedOperation("textDocument/semanticTokens/full", async () => {
-      const session = await logTimedPhase("textDocument/semanticTokens/full", "analysisSession", () =>
-        getAnalysisSessionForRequest("textDocument/semanticTokens/full", currentDoc)
-      );
-      const tokenModifiersByRangeKey = await logTimedPhase("textDocument/semanticTokens/full", "deprecatedSemanticTokenModifiers", () =>
-        getDeprecatedSemanticTokenModifiers(currentDoc, session)
-      );
-      return logTimedPhase("textDocument/semanticTokens/full", "buildTokens", () =>
-        createDocumentSemanticTokens(currentDoc, {
-          ast: session.ast,
-          analysis: session.analysis,
-          tokenModifiersByRangeKey
-        })
-      );
-    });
-    semanticTokensCache.set(cacheKey, { version: currentDoc.version, promise });
-    return promise;
-  });
+    return semanticTokens(requests, current, range);
+  }
 
-  connection.languages.semanticTokens.onRange(async (params) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) {
-      return { data: [] };
-    }
-    const currentDoc = await currentDocumentAfterPendingChanges(doc);
-    if (!currentDoc) {
-      logStaleDocumentRequest("textDocument/semanticTokens/range", doc);
-      return { data: [] };
-    }
-    const resolvedSession = analysisSessions.peekForDocument(currentDoc);
-    if (!resolvedSession) {
-      logTimingMessage(
-        "textDocument/semanticTokens/range work localSyntaxFastPaths=1 analysisSessionRequests=0"
-      );
-      return createDocumentSemanticTokens(currentDoc, { range: params.range });
-    }
-    const cacheKey = `${currentDoc.uri}|range:${params.range.start.line}:${params.range.start.character}:${params.range.end.line}:${params.range.end.character}`;
-    const cached = semanticTokensCache.get(cacheKey);
-    if (cached && cached.version === currentDoc.version) {
-      logCacheState("textDocument/semanticTokens/range", "hit", currentDoc.version);
-      return cached.promise;
-    }
-    const fullCacheKey = `${currentDoc.uri}|full`;
-    const cachedFull = semanticTokensCache.get(fullCacheKey);
-    if (cachedFull && cachedFull.version === currentDoc.version) {
-      logCacheState("textDocument/semanticTokens/range", "hit", currentDoc.version);
-      const promise = cachedFull.promise.then((tokens) => sliceSemanticTokensByRange(tokens, params.range));
-      semanticTokensCache.set(cacheKey, { version: currentDoc.version, promise });
-      return promise;
-    }
-    logCacheState("textDocument/semanticTokens/range", "miss", currentDoc.version);
-    const promise = logTimedOperation("textDocument/semanticTokens/range", async () => {
-      const session = await logTimedPhase("textDocument/semanticTokens/range", "analysisSession", () =>
-        getAnalysisSessionForRequest("textDocument/semanticTokens/range", currentDoc)
-      );
-      const tokenModifiersByRangeKey = await logTimedPhase("textDocument/semanticTokens/range", "deprecatedSemanticTokenModifiers", () =>
-        getDeprecatedSemanticTokenModifiers(currentDoc, session)
-      );
-      return logTimedPhase("textDocument/semanticTokens/range", "buildTokens", () =>
-        createDocumentSemanticTokens(currentDoc, {
-          ast: session.ast,
-          analysis: session.analysis,
-          range: params.range,
-          tokenModifiersByRangeKey
-        })
-      );
-    });
-    semanticTokensCache.set(cacheKey, { version: currentDoc.version, promise });
-    return promise;
-  });
+  connection.languages.semanticTokens.on(params => requestTokens(params.textDocument.uri));
+  connection.languages.semanticTokens.onRange(params => requestTokens(params.textDocument.uri, params.range));
 
   documents.listen(connection);
   connection.listen();

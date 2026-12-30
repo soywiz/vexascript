@@ -1,31 +1,17 @@
 package lsp
 
 import (
-	"fmt"
 	"strconv"
-	"strings"
-	"unicode/utf16"
+	"time"
 
-	"github.com/soywiz/vexascript/vexa-go/compiler"
-	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/editor"
 	"github.com/soywiz/vexascript/vexa-go/compiler/modulegraph"
 )
 
-type diagnostic struct {
-	Range    editor.Range `json:"range"`
-	Severity int          `json:"severity"`
-	Source   string       `json:"source"`
-	Code     string       `json:"code"`
-	Message  string       `json:"message"`
-	Data     any          `json:"data,omitempty"`
-	Tags     []int        `json:"tags,omitempty"`
-}
-
 type documentDiagnosticReport struct {
-	Kind     string       `json:"kind"`
-	Items    []diagnostic `json:"items"`
-	ResultID string       `json:"resultId,omitempty"`
+	Kind     string              `json:"kind"`
+	Items    []editor.Diagnostic `json:"items"`
+	ResultID string              `json:"resultId,omitempty"`
 }
 
 type workspaceDocumentDiagnosticReport struct {
@@ -38,57 +24,24 @@ type workspaceDiagnosticReport struct {
 	Items []workspaceDocumentDiagnosticReport `json:"items"`
 }
 
-func issueDiagnostics(items []diagnostic, issues []analysis.Issue) []diagnostic {
-	for _, issue := range issues {
-		severity := 1
-		if issue.Warning {
-			severity = 2
-		}
-		span := issue.Range
-		if issue.EditorRange != nil {
-			span = *issue.EditorRange
-		}
-		items = append(items, diagnostic{
-			Range: editor.FromSourceRange(span), Severity: severity, Source: "vexa-sema",
-			Code: issue.Code, Message: issue.Message, Data: issue.Data,
-		})
+func (s *server) documentReport(uri string, open openDocument) documentDiagnosticReport {
+	if open.Document == nil {
+		return documentDiagnosticReport{Kind: "full", Items: []editor.Diagnostic{}}
 	}
-	return items
-}
-
-func diagnostics(doc *editor.Document) []diagnostic {
-	items := make([]diagnostic, 0)
-	if doc != nil {
-		if doc.Program != nil {
-			for _, recovered := range doc.Program.RecoveredErrors {
-				items = append(items, diagnostic{Range: editor.FromSourceRange(recovered.Token.Range), Severity: 1, Source: "vexa-ls",
-					Code: "MYL1000", Message: recovered.Message})
-			}
-		}
-		if doc.Analysis != nil {
-			items = issueDiagnostics(items, doc.Analysis.Issues)
-			for _, identifier := range doc.Analysis.UnusedImports() {
-				items = append(items, diagnostic{
-					Range: editor.LSPRange(identifier), Severity: 4, Source: "vexa-ls", Code: "MYL3002",
-					Message: fmt.Sprintf("Imported symbol '%s' is never used.", identifier.Name), Tags: []int{1},
-				})
-			}
-		} else if issue, ok := compiler.ParseIssue(doc.ParseError); ok {
-			items = append(items, diagnostic{Range: editor.FromSourceRange(issue.Range), Severity: 1, Source: "vexa-ls",
-				Code: issue.Code, Message: issue.Message})
-		}
-		if index := strings.Index(doc.Source, "any"); index >= 0 {
-			prefix := doc.Source[:index]
-			line := strings.Count(prefix, "\n")
-			linePrefix := prefix[strings.LastIndex(prefix, "\n")+1:]
-			column := len(utf16.Encode([]rune(linePrefix)))
-			items = append(items, diagnostic{
-				Range:    editor.Range{Start: editor.Position{Line: line, Character: column}, End: editor.Position{Line: line, Character: column + 3}},
-				Severity: 2, Source: "vexa-ls", Code: "MYL3001", Message: "VexaScript: avoid 'any' when possible.",
-			})
-		}
+	cached := s.documentArtifacts(uri)
+	if cached.diagnostics != nil {
+		s.logCacheTiming("textDocument/diagnostic", "hit", open.version)
+		return *cached.diagnostics
 	}
-	return items
+	s.logCacheTiming("textDocument/diagnostic", "miss", open.version)
+	started := time.Now()
+	report := documentDiagnosticReport{
+		Kind: "full", Items: s.documentDiagnostics(open.Document), ResultID: strconv.Itoa(open.version),
+	}
+	s.logElapsedTiming("textDocument/diagnostic::localDiagnostics", started)
+	s.logElapsedTiming("textDocument/diagnostic", started)
+	cached.diagnostics = &report
+	return report
 }
 
 func (s *server) importDiagnostics(doc *editor.Document) modulegraph.ImportDiagnostics {
@@ -102,12 +55,12 @@ func (s *server) importDiagnostics(doc *editor.Document) modulegraph.ImportDiagn
 	return s.docs[doc.URI].declarations.DiagnoseImports(path, doc.Program, s.openProgram)
 }
 
-func (s *server) documentDiagnostics(doc *editor.Document) []diagnostic {
+func (s *server) documentDiagnostics(doc *editor.Document) []editor.Diagnostic {
 	imports := s.importDiagnostics(doc)
-	items := issueDiagnostics(diagnostics(doc), imports.MissingModules)
-	items = issueDiagnostics(items, imports.MissingExports)
+	items := editor.IssueDiagnostics(editor.CollectDiagnosticsFromSession(doc), imports.MissingModules)
+	items = editor.IssueDiagnostics(items, imports.MissingExports)
 	if doc != nil && doc.Analysis != nil {
-		items = issueDiagnostics(items, doc.Analysis.CrossFileIssues)
+		items = editor.IssueDiagnostics(items, doc.Analysis.CrossFileIssues)
 	}
 	return items
 }
@@ -117,7 +70,7 @@ func (s *server) workspaceDiagnostics() workspaceDiagnosticReport {
 	for _, uri := range s.documentURIs {
 		open := s.currentDocument(uri)
 		s.documentArtifacts(uri).analysisResolved = true
-		items := issueDiagnostics([]diagnostic{}, s.importDiagnostics(open.Document).MissingExports)
+		items := editor.IssueDiagnostics([]editor.Diagnostic{}, s.importDiagnostics(open.Document).MissingExports)
 		report.Items = append(report.Items, workspaceDocumentDiagnosticReport{
 			documentDiagnosticReport: documentDiagnosticReport{Kind: "full", Items: items, ResultID: strconv.Itoa(open.version)},
 			URI:                      uri, Version: open.version,

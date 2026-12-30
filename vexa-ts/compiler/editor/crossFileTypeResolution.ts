@@ -9,8 +9,9 @@ import {
   UnionType,
   type AnalysisType
 } from "../analysis/types";
-import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
-import type { NodeKind, Program, Statement } from "compiler/syntax/ast";
+import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
+import { visitTypeAnnotations } from "./typeReferences";
+import type { Program, Statement } from "compiler/syntax/ast";
 import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compiler/lexer/tokenizer";
 /**
  * Shared cross-file member/type resolution helpers: class/interface/type-alias
@@ -118,19 +119,6 @@ export interface ObjectTypeMemberInfo {
   typeLabel: string;
   kind: "field" | "method";
 }
-
-export const TYPE_ANNOTATION_KEYS = new Set([
-  "typeAnnotation",
-  "targetType",
-  "returnType",
-  "extendsType",
-  "extendsTypes",
-  "implementsTypes",
-  "receiverType",
-  "typeArguments",
-  "constraint",
-  "defaultType"
-]);
 
 export function classMemberDeclarationRangeByName(
   classStatement: TypeLikeDeclaration,
@@ -729,10 +717,6 @@ export async function resolveTypeAliasDefinitionAcrossFiles(
   };
 }
 
-export function isAstNode(value: unknown): value is { kind: NodeKind } {
-  return typeof value === "object" && value !== null && isNodeKind((value as { kind?: unknown }).kind);
-}
-
 function typeTextOffsetAtPosition(
   text: string,
   range: { start: { line: number; character: number }; end: { line: number; character: number } },
@@ -1134,7 +1118,7 @@ function nestedTypeIdentifierAtOffset(
 }
 
 export function findTypeIdentifierAtPosition(
-  value: unknown,
+  value: Program | null,
   line: number,
   character: number
 ): Identifier | null {
@@ -1167,50 +1151,7 @@ export function findTypeIdentifierAtPosition(
     }
   };
 
-  const visitTypeValue = (entry: unknown): void => {
-    if (Array.isArray(entry)) {
-      for (const item of entry) {
-        visitTypeValue(item);
-      }
-      return;
-    }
-    if (!isAstNode(entry)) {
-      return;
-    }
-    if (entry instanceof Identifier) {
-      considerIdentifier(entry as Identifier);
-    }
-    for (const [key, child] of Object.entries(entry)) {
-      if (key === "kind" || key === "range" || key === "firstToken" || key === "lastToken") {
-        continue;
-      }
-      visitTypeValue(child);
-    }
-  };
-
-  const visitNode = (entry: unknown): void => {
-    if (Array.isArray(entry)) {
-      for (const item of entry) {
-        visitNode(item);
-      }
-      return;
-    }
-    if (!isAstNode(entry)) {
-      return;
-    }
-    for (const [key, child] of Object.entries(entry)) {
-      if (TYPE_ANNOTATION_KEYS.has(key)) {
-        visitTypeValue(child);
-        continue;
-      }
-      if (key === "kind" || key === "range" || key === "firstToken" || key === "lastToken") {
-        continue;
-      }
-      visitNode(child);
-    }
-  };
-
-  visitNode(value);
+  if (value) visitTypeAnnotations(value, considerIdentifier);
   return best;
 }
 

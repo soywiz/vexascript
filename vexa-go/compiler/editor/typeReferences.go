@@ -9,6 +9,64 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+func typeAnnotations(node syntax.Node) []*syntax.Identifier {
+	switch node := node.(type) {
+	case *syntax.Variable:
+		return []*syntax.Identifier{node.TypeAnnotation, node.ReceiverType}
+	case *syntax.Call:
+		return node.TypeArguments
+	case *syntax.New:
+		return node.TypeArguments
+	case *syntax.AnnotationApplication:
+		return node.TypeArguments
+	case *syntax.Arrow:
+		return []*syntax.Identifier{node.ReturnType}
+	case *syntax.BindingItem:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.CatchClause:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.ClassDelegate:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.Parameter:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.PrimaryParameter:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.Field:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.InterfaceProperty:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	case *syntax.Function:
+		return []*syntax.Identifier{node.ReturnType, node.ReceiverType}
+	case *syntax.Method:
+		return []*syntax.Identifier{node.ReturnType}
+	case *syntax.InterfaceMethod:
+		return []*syntax.Identifier{node.ReturnType}
+	case *syntax.Class:
+		return append([]*syntax.Identifier{node.ExtendsType}, node.ImplementsTypes...)
+	case *syntax.Interface:
+		return node.ExtendsTypes
+	case *syntax.TypeParameter:
+		return []*syntax.Identifier{node.Constraint, node.DefaultType}
+	case *syntax.TypeAlias:
+		return []*syntax.Identifier{node.TargetType}
+	case *syntax.Assertion:
+		return []*syntax.Identifier{node.TypeAnnotation}
+	default:
+		return nil
+	}
+}
+
+func visitTypeAnnotations(program *syntax.Program, visit func(*syntax.Identifier)) {
+	syntax.WalkNodes(program, func(node syntax.Node) bool {
+		for _, annotation := range typeAnnotations(node) {
+			if annotation != nil {
+				visit(annotation)
+			}
+		}
+		return true
+	}, nil)
+}
+
 func (target *typeNavigation) renameable() bool {
 	path, file := FilePath(target.location.URI)
 	return !file || filepath.Ext(path) == ".vx"
@@ -91,21 +149,18 @@ func (d *Document) typedReferences(id *syntax.Identifier, declaration Location, 
 	} else if includeDeclaration && declaration.URI == d.URI {
 		locations = append(locations, declaration)
 	}
-	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
-		for _, annotation := range typeAnnotations(node) {
-			if annotation == nil || !analysis.HasNamedTypeReference(annotation, id.Name) {
-				continue
-			}
-			for _, token := range d.Program.TypeIdentifiers(annotation.Range) {
-				if token.Value.String() == id.Name {
-					if origin := d.typeNavigationFor(id.Name, token.Range, false); origin != nil && origin.location == declaration {
-						locations = append(locations, Location{d.URI, origin.span})
-					}
+	visitTypeAnnotations(d.Program, func(annotation *syntax.Identifier) {
+		if !analysis.HasNamedTypeReference(annotation, id.Name) {
+			return
+		}
+		for _, token := range d.Program.TypeIdentifiers(annotation.Range) {
+			if token.Value.String() == id.Name {
+				if origin := d.typeNavigationFor(id.Name, token.Range, false); origin != nil && origin.location == declaration {
+					locations = append(locations, Location{d.URI, origin.span})
 				}
 			}
 		}
-		return true
-	}, nil)
+	})
 	slices.SortFunc(locations, func(a, b Location) int { return compare(a.Range.Start, b.Range.Start) })
 	return slices.Compact(locations)
 }

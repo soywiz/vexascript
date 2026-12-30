@@ -9,6 +9,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Command dispatch | `vexa-ts/cli/cli.ts` | `vexa-go/cli/cli.go` |
 | Development server | `vexa-ts/cli/devserver/server.ts` | `vexa-go/cli/devserver/server.go` |
 | MCP | `vexa-ts/cli/mcp/server.ts` | `vexa-go/cli/mcp/server.go` |
+| MCP workspace edits | `vexa-ts/cli/mcp/workspaceEdit.ts` | `vexa-go/cli/mcp/workspaceEdit.go` |
 | Source parsing and recovery | `vexa-ts/compiler/parse.ts` | `vexa-go/compiler/parse.go` |
 | Compilation of a parsed program | `vexa-ts/compiler/compile.ts` | `vexa-go/compiler/compile.go` |
 | Tokenization | `vexa-ts/compiler/lexer/tokenizer.ts` | `vexa-go/compiler/lexer/tokenizer.go` |
@@ -23,6 +24,14 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Import formatting | `vexa-ts/compiler/formatting/imports.ts` | `vexa-go/compiler/formatting/imports.go` |
 | Call hierarchy | `vexa-ts/compiler/editor/callHierarchy.ts` | `vexa-go/compiler/editor/callHierarchy.go` |
 | LSP requests | `vexa-ts/compiler/lsp/serverCore.ts` | `vexa-go/compiler/lsp/serverCore.go` |
+| Type annotation references | `vexa-ts/compiler/editor/typeReferences.ts` | `vexa-go/compiler/editor/typeReferences.go` |
+| Local diagnostics | `vexa-ts/compiler/editor/diagnostics.ts` | `vexa-go/compiler/editor/diagnostics.go` |
+| LSP client settings | `vexa-ts/compiler/lsp/clientSettings.ts` | `vexa-go/compiler/lsp/clientSettings.go` |
+| Dependency commands | `vexa-ts/compiler/lsp/dependencyCommands.ts` | `vexa-go/compiler/lsp/dependencyCommands.go` |
+| Document artifacts | `vexa-ts/compiler/lsp/documentArtifacts.ts` | `vexa-go/compiler/lsp/documentArtifacts.go` |
+| Diagnostic reports | `vexa-ts/compiler/lsp/diagnostics.ts` | `vexa-go/compiler/lsp/diagnostics.go` |
+| Full and range tokens | `vexa-ts/compiler/lsp/semanticTokens.ts` | `vexa-go/compiler/lsp/semanticTokens.go` |
+| Request timings | `vexa-ts/compiler/lsp/timings.ts` | `vexa-go/compiler/lsp/timings.go` |
 | Protocol messages | `vexa-ts/compiler/utils/jsonrpc/message.ts` | `vexa-go/compiler/utils/jsonrpc/message.go` |
 
 The browser worker and Node LSP use the same TypeScript editor providers. The native CLI uses Go packages. A TypeScript class can span several Go files because Go methods can live anywhere in their package. Browser adapters, declaration loaders, the independent esbuild seed and private tests also have language-specific files. Generated binaries live in `vexa-go/dist/` and JavaScript bundles in the root `dist/`.
@@ -171,7 +180,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 - Configured ambient type packages, their external modules, and their triple-slash declaration references are resolved in `vexa-go/compiler/modulegraph/ambientTypes.go`.
 - Go resolves installed package exports and their declaration provenance in `vexa-go/compiler/modulegraph/packageTypes.go`. Package aliases, interfaces and constructor declarations share that resolver.
 - Go import diagnostics use the module graph's declaration resolver in `vexa-go/compiler/modulegraph/importDiagnostics.go`. `vexa-go/compiler/lsp/diagnostics.go` publishes document and workspace reports with open editor snapshots.
-- Go LSP handles workspace settings changes, file watchers and client responses in `vexa-go/compiler/lsp/clientSettings.go`.
+- Both LSP servers keep the most recent configuration request in `clientSettings` and refresh the affected features only when the corresponding values change. File events and document invalidation run in `serverCore`.
 - Go LSP dependency installation actions live in `vexa-go/compiler/editor/installDependencyFixes.go` and execute from `vexa-go/compiler/lsp/dependencyCommands.go`.
 - Go LSP code action types live in `vexa-go/compiler/editor/codeActions.go`. The selection logic in `vexa-go/compiler/editor/codeActionsAggregate.go` calls the individual fixes.
 - Call signature fixes live in `vexa-go/compiler/editor/callFixes.go`. JSX prop fixes use the analyzer's component declarations and live in `vexa-go/compiler/editor/jsxActions.go`. Missing-member fixes use workspace class resolution in `vexa-go/compiler/editor/memberFixes.go`.
@@ -234,13 +243,13 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 - Inlay hints live in `vexa-ts/compiler/editor/inlayHints.ts` and `vexa-go/compiler/editor/inlayHints.go`. Both visit declarations before their children and annotate call arguments afterwards. Go resolves checked values and callable signatures in `vexa-go/compiler/analysis/invocationSignatures.go` and shares declared parameter names with call emission in `vexa-go/compiler/analysis/callParameters.go`. The two servers use the same request and response fixtures in `testFixtures/parity/lsp-inlay-corpus.input` and `testFixtures/parity/lsp-inlay-corpus.expected`.
 - Await decorations use the same Promise and iteration metadata as JavaScript emission. The editor implementations live in `vexa-ts/compiler/editor/autoAwaitDecorations.ts` and `vexa-go/compiler/editor/autoAwaitDecorations.go` and share the fixtures in `testFixtures/parity/auto-await/`.
 - Editor keyword completions use `vexa-ts/compiler/editor/keyword-completions.json`. After `@`, `vexa-ts/compiler/editor/completionContext.ts` and `vexa-go/compiler/editor/annotationCompletion.go` combine annotation declarations with visible decorators and factories selected by their signatures.
-- Go LSP request timings and versioned diagnostic and semantic token results live in `vexa-go/compiler/lsp/timings.go`.
+- Each LSP stores reports and tokens together per open document. Import changes invalidate the whole entry, including outstanding TypeScript promises. The browser worker uses `vexa-ts/compiler/lsp/server-browser.ts` and Go handles stdio framing in `vexa-go/compiler/lsp/framing.go`.
 - Go semantic token classification, deprecation modifiers, and range slicing live in `vexa-go/compiler/editor/semanticTokens.go`. JSX recovery for highlighting uses `vexa-go/compiler/syntax/jsx.go`. Shared highlighting inputs live in `testFixtures/parity/semantic-tokens/`.
 - Go local call hierarchy and reference code lenses live in `vexa-go/compiler/editor/callHierarchy.go` and `vexa-go/compiler/editor/codeLens.go`.
 - Method implementation and override navigation are handled by `vexa-ts/compiler/editor/memberHierarchyNavigation.ts` and `vexa-go/compiler/editor/memberHierarchyNavigation.go`. Both are exercised with shared LSP transcripts for local and imported methods.
 - Go on-type indentation and JSX tag closing live in `vexa-go/compiler/editor/onTypeFormatting.go`. The Go LSP serves the standard request and the custom form that accepts unsaved source text.
 - Go LSP and MCP navigate import specifiers through `vexa-go/compiler/editor/importPathNavigation.go` and the export graph in `vexa-go/compiler/modulegraph/navigation.go`. `vexa-go/compiler/editor/callNavigation.go` resolves named arguments and base constructors. `vexa-go/compiler/editor/runtimeNavigation.go` locates embedded runtime declarations for standard constructors, members and types.
-- Go LSP and MCP share cross-file reference and rename resolution in `vexa-go/compiler/editor/crossFileReferences.go`. The workspace file list includes unsaved buffers. Field references use declaration locations and the contextual property sources from `vexa-go/compiler/analysis/literalCompletions.go` for typed object keys. The shared cases live in `testFixtures/parity/field-references/` and the `lsp-field-references` and `lsp-exported-fields` transcripts. `vexa-go/compiler/editor/typeReferences.go` tracks local aliases in annotations and value expressions. MCP writes the requested edits through `vexa-go/cli/mcp/workspaceEdit.go`.
+- Go LSP and MCP share cross-file reference and rename resolution in `vexa-go/compiler/editor/crossFileReferences.go`. The workspace file list includes unsaved buffers. Field references use declaration locations and the contextual property sources from `vexa-go/compiler/analysis/literalCompletions.go` for typed object keys. The shared cases live in `testFixtures/parity/field-references/` and the `lsp-field-references` and `lsp-exported-fields` transcripts. `vexa-go/compiler/editor/typeReferences.go` tracks local aliases in annotations and value expressions. MCP orders edits by their original UTF-16 positions. Both backends prepare the files before writing, check for changes before replacing a target, and attempt to restore earlier writes on failure.
 - Go named import formatting uses declaration spans in `vexa-go/compiler/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
 - Go uses parsed expression spans to choose spacing in `vexa-go/compiler/formatting/spacing.go`, including ranges, comprehensions and match arms.
 - The Go formatter uses token-based layout for source that the parser cannot complete. Its parser entrypoint also recovers a generic type closer joined to an assignment operator.
@@ -272,6 +281,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Node-only static dev server for the CLI `serve` command, including HTML bundle injection, project-config `serveMappings` file/directory aliases, SSE live reload, and dependency-aware rebundling watch: `vexa-ts/cli/devserver/server.ts`
   - VexaScript test-file discovery/orchestration and inline test helpers used by the CLI test command: `vexa-ts/cli/testRunner.ts`
   - Shared root-package compiler version loader used by the CLI and MCP server so `package.json` stays the source of truth: `vexa-ts/compiler/compilerVersion.ts`
+  - MCP analysis sessions are scoped to a single tool request so external changes and newly created files are visible to the next request.
   - MCP codebase navigation server and tests exposing symbols, hover/definition/references/signature help, rename operations, and package-version metadata to MCP clients: `vexa-ts/cli/mcp/server.ts`, `vexa-ts/cli/mcp/server.test.ts`
   - CLI tests: `vexa-ts/cli/cli.test.ts`
   - `test` command delegates test-file discovery and helper injection to `vexa-ts/cli/testRunner.ts`, keeping CLI command parsing separate from test orchestration.
