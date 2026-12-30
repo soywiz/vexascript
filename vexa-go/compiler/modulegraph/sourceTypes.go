@@ -32,6 +32,7 @@ type declarationSources struct {
 	lookupTypes       map[lookupTypeCacheKey]map[string]analysis.TypeImport
 	siblings          map[*syntax.Program][]syntax.Node
 	paths             map[string]project.ImportPaths
+	projectFiles      project.ProjectFiles
 	ambient           map[string]ambientDeclarations
 	references        map[*syntax.Program][]string
 	projectTypes      map[string]ambientDeclarations
@@ -241,7 +242,7 @@ func (sources *declarationSources) importPaths(path string) project.ImportPaths 
 	if paths, found := sources.paths[directory]; found {
 		return paths
 	}
-	paths := project.ResolveImportPaths(directory)
+	paths := sources.projectFiles.ResolveImportPaths(directory)
 	sources.paths[directory] = paths
 	return paths
 }

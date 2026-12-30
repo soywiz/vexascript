@@ -212,10 +212,54 @@ func (d *Document) extensionAt(pos Position, binding *analysis.Binding) (*Locati
 	return nil, ""
 }
 
+const closedAnalysisLimit = 4
+
+type closedReference struct {
+	path string
+	doc  *Document
+}
+
+func (index *ImportIndex) invalidateReferences(path string, checkListing bool, closed *Document) {
+	if len(index.closedReferences) > 0 {
+		affected := index.references.Reachable(path)
+		index.closedReferences = slices.DeleteFunc(index.closedReferences, func(entry closedReference) bool {
+			return affected[entry.path]
+		})
+	}
+	if closed != nil {
+		index.rememberReference(path, closed)
+	}
+	index.references.Invalidate(path, checkListing)
+}
+
+func (index *ImportIndex) rememberReference(path string, doc *Document) {
+	if doc.Analysis == nil || !index.references.CanReuseAnalysis(path) {
+		return
+	}
+	if len(index.closedReferences) == closedAnalysisLimit {
+		index.closedReferences = slices.Delete(index.closedReferences, 0, 1)
+	}
+	index.closedReferences = append(index.closedReferences, closedReference{path, doc})
+}
+
+func (w Workspace) watchedReferences() bool {
+	return w.Imports != nil && w.Imports.Watched && len(w.Roots) > 0 && (w.OpenURIs != nil || w.OpenDocument == nil)
+}
+
 func (d *Document) analyzedForReferences(w Workspace) *Document {
 	// A pending completion may still own the parse-only snapshot.
 	candidate := &Document{URI: d.URI, Source: d.Source, Program: d.Program, ParseError: d.ParseError}
 	candidate.AnalyzeWithDeclarations(nil, w.openProgram)
+	if w.watchedReferences() {
+		index := w.Imports
+		index.referenceAnalysisBuilds++
+		path, ok := FilePath(d.URI)
+		if ok && w.openReference(nil, path) == nil {
+			if file := index.referenceSources[path]; file != nil && string(file.source) == d.Source {
+				index.rememberReference(path, candidate)
+			}
+		}
+	}
 	return candidate
 }
 
@@ -227,20 +271,54 @@ type referenceFile struct {
 // Watched clients enumerate open buffers. Ad hoc callers with only a lookup
 // callback cannot report which snapshots changed, so use a request-local graph.
 func (w Workspace) referenceIndex() *analysis.ReferenceIndex {
-	index := w.Imports
-	if index == nil || !index.Watched || len(w.Roots) == 0 || w.OpenURIs == nil && w.OpenDocument != nil {
+	if !w.watchedReferences() {
 		return &analysis.ReferenceIndex{}
 	}
-	return &index.references
+	return &w.Imports.references
 }
 
-// Only disk reads and parsing run in parallel. Workspace callbacks, the shared
+type referenceInput struct {
+	source  string
+	imports []string
+}
+
+// Existing buffers already have syntax. On disk, collect possible static
+// imports and re-exports from the same tokens the parser would consume.
+func referenceImports(source string, program *syntax.Program) []string {
+	var imports []string
+	if program != nil {
+		for _, node := range program.Body {
+			switch decl := node.(type) {
+			case *syntax.Import:
+				imports = append(imports, decl.Path())
+			case *syntax.Export:
+				if decl.From != nil {
+					imports = append(imports, decl.Path())
+				}
+			}
+		}
+	} else if strings.Contains(source, "import") || strings.Contains(source, "export") && strings.Contains(source, "from") {
+		tokens, _ := lexer.TokenizeBuffer(source, lexer.Options{JSX: true})
+		for i := 1; i < tokens.Len(); i++ {
+			if tokens.KindAt(i) == lexer.String && tokens.KindAt(i-1) == lexer.Identifier {
+				if word := tokens.TextAt(i - 1).String(); word == "from" || word == "import" {
+					imports = append(imports, tokens.TextAt(i).String())
+				}
+			}
+		}
+	}
+	return imports
+}
+
+// Only disk reads and tokenization run in parallel. Workspace callbacks, the shared
 // resolver and publication of index entries stay on the request goroutine.
-func (w Workspace) referenceBatch(doc *Document, paths []string) []*Document {
-	docs := make([]*Document, len(paths))
+func (w Workspace) referenceBatch(doc *Document, paths []string) []*referenceInput {
+	docs := make([]*referenceInput, len(paths))
 	files := make([]*referenceFile, len(paths))
 	for i, path := range paths {
-		docs[i] = w.openReference(doc, path)
+		if open := w.openReference(doc, path); open != nil {
+			docs[i] = &referenceInput{open.Source, referenceImports(open.Source, open.Program)}
+		}
 	}
 	readWorkspaceBatch(len(paths), func(i int) {
 		if docs[i] != nil {
@@ -253,11 +331,7 @@ func (w Workspace) referenceBatch(doc *Document, paths []string) []*Document {
 		}
 		files[i] = file
 		source := string(file.source)
-		if strings.Contains(source, "import") || strings.Contains(source, "export") && strings.Contains(source, "from") {
-			docs[i] = ParseDocument(URI(path), source)
-		} else {
-			docs[i] = &Document{Source: source}
-		}
+		docs[i] = &referenceInput{source, referenceImports(source, nil)}
 	})
 	for i, file := range files {
 		w.cacheReference(paths[i], file)
@@ -282,25 +356,12 @@ func (w Workspace) refreshReferences(doc *Document, index *analysis.ReferenceInd
 			}
 			path := batch[i]
 			imports = make(map[string]bool)
-			if d.Program != nil {
-				for _, node := range d.Program.Body {
-					var from string
-					switch decl := node.(type) {
-					case *syntax.Import:
-						from = decl.Path()
-					case *syntax.Export:
-						if decl.From != nil {
-							from = decl.Path()
-						}
-					}
-					if from != "" {
-						if target := resolve(path, from); filepath.Ext(target) == ".vx" {
-							imports[target] = true
-						}
-					}
+			for _, from := range d.imports {
+				if target := resolve(path, from); filepath.Ext(target) == ".vx" {
+					imports[target] = true
 				}
 			}
-			index.Replace(path, d.Source, imports)
+			index.Replace(path, d.source, imports)
 		}
 	}
 }
@@ -482,6 +543,20 @@ func (w Workspace) referenceDocument(doc *Document, path, name string) *Document
 	file, err := w.referenceSource(path)
 	if err != nil || name != "" && !bytes.Contains(file.source, []byte(name)) && !bytes.Contains(file.source, []byte("\\u")) {
 		return nil
+	}
+	if w.watchedReferences() {
+		entries := w.Imports.closedReferences
+		for i, entry := range entries {
+			if entry.path == path {
+				if entry.doc.Source != string(file.source) || !w.Imports.references.CanReuseAnalysis(path) {
+					w.Imports.closedReferences = slices.Delete(entries, i, i+1)
+					break
+				}
+				copy(entries[i:], entries[i+1:])
+				entries[len(entries)-1] = entry
+				return entry.doc
+			}
+		}
 	}
 	return ParseDocument(URI(path), string(file.source))
 }

@@ -3,6 +3,50 @@ import { Vfs, VfsDirEntry } from "../vfs";
 import { getProjectIndex } from "./projectIndex";
 
 describe("ProjectIndex", () => {
+  it("evicts pending analyses through re-exports and retries after a failure", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-reference-pending-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const owner = join(root, "point.vx");
+    const client = join(root, "client.vx");
+    await writeFile(owner, "class Point(val x: number)");
+    await writeFile(join(root, "bridge.vx"), 'export * from "./point"');
+    await writeFile(client, 'import { Point } from "./bridge"\nval n = Point(1).x');
+    const index = getProjectIndex([root]);
+    index.enableFileWatching();
+    await index.referenceCandidates(owner, "x");
+    const session = (await index.getSessionForFilePath(client))!;
+    const analyze = (build: () => Promise<typeof session>) => index.referenceAnalysis(client, session, build);
+    const failed = async () => { throw new Error("cancelled"); };
+    const cancelled = await analyze(failed).catch(() => null);
+    expect(cancelled).toBeNull();
+    let finish: ((value: typeof session) => void) | undefined;
+    const pending = analyze(() => new Promise(resolve => { finish = resolve; }));
+    index.invalidateFile(owner, false);
+    await index.referenceCandidates(owner, "x");
+    const current = { ...session };
+    expect(await analyze(async () => current)).toBe(current);
+    finish!(session);
+    await pending;
+    expect(await analyze(failed)).toBe(current);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(3);
+  });
+
+  it("indexes disk edges from tokens without parsing unrelated files", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-reference-tokens-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const owner = join(root, "point.vx");
+    const client = join(root, "client.vx");
+    await writeFile(owner, "class Point(val x: number)");
+    await writeFile(join(root, "bridge.vx"), 'export * from /* comment */ "./po\\u0069nt"');
+    await writeFile(client, 'import { Point } from\n "./bridge"\nval n = Point(1).x');
+    await writeFile(join(root, "other.vx"), '// import { Point } from "./point"\nval x = 1');
+    const index = getProjectIndex([root]);
+    index.enableFileWatching();
+    // Escapes also disable the name filter for the barrel itself.
+    expect((await index.referenceCandidates(owner, "x")).sort()).toEqual([join(root, "bridge.vx"), client, owner]);
+    expect(index.getMetrics().diskSessionBuilds).toBe(0);
+  });
+
   it("drains edits arriving during a shared cold scan before returning candidates", async t => {
     const root = await mkdtemp(join(tmpdir(), "vexa-reference-edit-"));
     t.after(() => rm(root, { recursive: true, force: true }));
@@ -202,6 +246,29 @@ describe("ProjectIndex", () => {
     expect(await index.scanMyFiles("balance")).toEqual([file]);
     expect((await index.getSessionForFilePath(file, "balance"))?.ast).toBeTruthy();
     expect(index.getMetrics()).toMatchObject({ diskReadCalls: 2, diskSessionBuilds: 1 });
+  });
+
+  it("reloads the closed file without enumerating watched directories again", async () => {
+    const root = join(tmpdir(), "vexa-watched-close");
+    const path = join(root, "point.vx");
+    let reads = 0;
+    let source = "class Point";
+    class Files extends Vfs {
+      override async readDir() {
+        reads++;
+        return [new VfsDirEntry("point.vx", true, false)];
+      }
+      override async readFile() { return source; }
+    }
+    const index = getProjectIndex([root], new Files());
+    index.enableFileWatching();
+    await index.referenceCandidates(path, "Point");
+    await index.upsertOpenDocument(path, "class Draft");
+    source = "class Saved";
+    index.clearOpenDocument(path, { reloadDisk: true });
+    await index.referenceCandidates(path, "Saved");
+    expect((await index.getSessionForFilePath(path))?.source).toBe(source);
+    expect(reads).toBe(1);
   });
 
   it("includes unsaved workspace files while keeping the watched disk listing separate", async () => {

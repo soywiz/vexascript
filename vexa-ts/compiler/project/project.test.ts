@@ -1,8 +1,24 @@
 import { describe, expect, it, join, mkdir, mkdtemp, tmpdir, writeFile } from "../test/expect";
-import { loadProject } from "./project";
+import { loadProject, type ProjectFiles } from "./project";
+import { vfs } from "../vfs";
 import { resolveServeBundleInput } from "../../cli/cliShared";
 
 describe("project configuration", () => {
+  it("shares parent config probes only within the current workspace scan", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-project-files-"));
+    const left = join(root, "left");
+    const right = join(root, "right");
+    await mkdir(left);
+    await mkdir(right);
+    const config = join(root, "vexascript.json");
+    const files: ProjectFiles = new Map();
+    await loadProject(left, vfs(), files);
+    expect(files.has(config)).toBe(true);
+    await writeFile(config, JSON.stringify({ compilerOptions: { baseUrl: "./src" } }));
+    expect((await loadProject(right, vfs(), files))?.baseUrl).toBeUndefined();
+    expect((await loadProject(right, vfs(), new Map()))?.baseUrl).toBe(join(root, "src"));
+  });
+
   it("loads canonical syntax preferences from vexascript.json", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vexa-project-canonical-syntax-"));
     const input = join(dir, "main.vx");

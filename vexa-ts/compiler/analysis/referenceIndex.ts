@@ -1,4 +1,6 @@
 import { ExportStatement, ImportStatement, type Program } from "compiler/syntax/ast";
+import { TokenType, TokenizeError, visitTokens } from "compiler/lexer/tokenizer";
+import type { ProjectSessionLike } from "./projectIndex";
 import { resolveImportTargetFilePath, type ModuleResolutionOptions } from "compiler/modulegraph/moduleResolution";
 
 interface ReferenceFile {
@@ -6,12 +8,36 @@ interface ReferenceFile {
   imports: Set<string>;
 }
 
-type ReferenceLoader = (path: string) => Promise<{ source?: string; ast: Program | null } | null>;
+type ReferenceLoader = (path: string) => Promise<{ source?: string; ast?: Program | null } | null>;
 export type ReferenceProject = (path: string, from: string) => Promise<ModuleResolutionOptions>;
 
 // A dependency outside the watched roots can re-export any local module.
 // Include its consumers conservatively without retaining unwatched sources.
 const outsideWorkspace = "";
+const closedAnalysisLimit = 4;
+
+// Reuse existing syntax. For unparsed files the lexer alone identifies
+// possible static imports, including side effects and re-exports. The
+// semantic pass checks each surviving candidate against the declaration.
+function referenceImports(source?: string, ast?: Program | null): string[] {
+  const paths: string[] = [];
+  if (ast) {
+    for (const node of ast.body) {
+      if ((node instanceof ImportStatement || node instanceof ExportStatement) && node.from) paths.push(node.from.value);
+    }
+  } else if (source && (source.includes("import") || source.includes("export") && source.includes("from"))) {
+    let afterKeyword = false;
+    try {
+      visitTokens(source, { jsx: true }, token => {
+        if (afterKeyword && token.type === TokenType.STRING) paths.push(token.value);
+        afterKeyword = token.type === TokenType.IDENTIFIER && (token.value === "from" || token.value === "import");
+      });
+    } catch (error) {
+      if (!(error instanceof TokenizeError)) throw error;
+    }
+  }
+  return paths;
+}
 
 // This is a conservative filter, never the source of a reference. Include
 // quoted keys and template expressions. Escapes may spell a name indirectly.
@@ -24,13 +50,63 @@ export class ReferenceIndex {
   private readonly files = new Map<string, ReferenceFile>();
   private readonly importers = new Map<string, Set<string>>();
   private readonly dirty = new Set<string>();
+  private readonly closed = new Map<string, { source: string; result: Promise<ProjectSessionLike> }>();
   private order = new Map<string, number>();
   private listChanged = true;
   private pending: Promise<void> | undefined;
 
-  invalidate(path: string, checkListing = false): void {
+  invalidate(path: string, checkListing = false, session?: ProjectSessionLike): void {
+    if (this.closed.size) {
+      for (const importer of this.reachable(path)) this.closed.delete(importer);
+    }
+    // On close, keep a resolved snapshot only if its imports were indexed.
+    // Its source must still match the disk text on the next search.
+    const source = session?.source;
+    if (session && typeof source === "string" && session.analysis && this.canReuseAnalysis(path)) {
+      this.remember(path, source, Promise.resolve(session));
+    }
     this.dirty.add(path);
     if (checkListing || !this.order.has(path)) this.listChanged = true;
+  }
+
+  private reachable(target: string): Set<string> {
+    const paths = new Set<string>([target]);
+    for (const path of paths) {
+      const users = this.importers.get(path);
+      if (users) for (const importer of users) paths.add(importer);
+    }
+    return paths;
+  }
+
+  private canReuseAnalysis(path: string): boolean {
+    return !this.pending && !this.dirty.size && this.files.has(path) &&
+      (!this.importers.has(outsideWorkspace) || !this.reachable(outsideWorkspace).has(path));
+  }
+
+  private remember(path: string, source: string, result: Promise<ProjectSessionLike>): void {
+    this.closed.delete(path);
+    this.closed.set(path, { source, result });
+    if (this.closed.size > closedAnalysisLimit) {
+      const oldest = this.closed.keys().next().value;
+      if (typeof oldest === "string") this.closed.delete(oldest);
+    }
+  }
+
+  // Publish the promise before awaiting it so a concurrent search shares
+  // the build and an edit can evict it.
+  closedAnalysis(path: string, source: string, build: () => Promise<ProjectSessionLike>): Promise<ProjectSessionLike> {
+    if (!this.canReuseAnalysis(path)) return build();
+    const hit = this.closed.get(path);
+    if (hit && hit.source === source) {
+      this.remember(path, source, hit.result);
+      return hit.result;
+    }
+    const result = build();
+    result.catch(() => {
+      if (this.closed.get(path)?.result === result) this.closed.delete(path);
+    });
+    this.remember(path, source, result);
+    return result;
   }
 
   private replace(path: string, file: ReferenceFile | null): void {
@@ -43,7 +119,10 @@ export class ReferenceIndex {
       }
       this.files.delete(path);
     }
-    if (!file) return;
+    if (!file) {
+      this.closed.delete(path);
+      return;
+    }
     this.files.set(path, file);
     for (const target of file.imports) {
       const users = this.importers.get(target);
@@ -63,18 +142,19 @@ export class ReferenceIndex {
     }
     const work = [...this.dirty];
     this.dirty.clear();
-    for (let i = 0; i < work.length; i += 16) {
-      await Promise.all(work.slice(i, i + 16).map(async path => {
+    const fileExistsCache = new Map<string, Promise<boolean>>();
+    for (let i = 0; i < work.length; i += 64) {
+      await Promise.all(work.slice(i, i + 64).map(async path => {
         if (!this.order.has(path)) return;
         const session = await load(path);
         if (!session) return this.replace(path, null);
         const imports = new Set<string>();
-        for (const node of session.ast?.body ?? []) {
-          if (!(node instanceof ImportStatement || node instanceof ExportStatement) || !node.from) continue;
-          const from = node.from.value;
+        for (const from of referenceImports(session.source, session.ast)) {
           // Keep the failed .vx probes too. Opening a missing module then
           // connects its existing importers without visiting them again.
-          const target = await resolveImportTargetFilePath(path, from, { ...await project(path, from), dependencies: imports });
+          const target = await resolveImportTargetFilePath(path, from, {
+            ...await project(path, from), dependencies: imports, fileExistsCache
+          });
           if (target?.endsWith(".vx") && !this.order.has(target)) imports.add(outsideWorkspace);
         }
         for (const target of imports) if (target && !target.endsWith(".vx")) imports.delete(target);
@@ -95,16 +175,9 @@ export class ReferenceIndex {
       }).finally(() => { this.pending = undefined; });
       await this.pending;
     }
-    const paths = new Set<string>();
-    if (target.endsWith(".vx")) {
-      paths.add(target);
-      paths.add(outsideWorkspace);
-      for (const path of paths) {
-        const users = this.importers.get(path);
-        if (users) for (const importer of users) paths.add(importer);
-      }
-    } else {
-      for (const path of this.order.keys()) paths.add(path);
+    const paths = target.endsWith(".vx") ? this.reachable(target) : new Set<string>(this.order.keys());
+    if (this.importers.has(outsideWorkspace)) {
+      for (const path of this.reachable(outsideWorkspace)) paths.add(path);
     }
     const identifier = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
     return [...paths].filter(path => this.order.has(path) &&

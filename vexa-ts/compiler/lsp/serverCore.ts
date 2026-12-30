@@ -714,8 +714,9 @@ export function startLspServer(options: LspServerOptions): void {
       documentSources.delete(event.document.uri);
       diagnosticIdleUntil.delete(event.document.uri);
       invalidateDocumentCaches(event.document.uri);
-      analysisSessions.delete(event.document.uri);
+      // The workspace can retain the resolved snapshot before we release it.
       environment.onDocumentClosed?.(event.document);
+      analysisSessions.delete(event.document.uri);
       refreshDiagnostics();
     });
   });

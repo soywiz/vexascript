@@ -11,7 +11,7 @@ import { removeNullishFromType } from "../analysis/typeOperations";
 
 import type { Location } from "vscode-languageserver/node.js";
 import { dirname, resolve } from "compiler/utils/path";
-import { loadProject } from "compiler/project/project";
+import { loadProject, type ProjectFiles } from "compiler/project/project";
 import type { ImportBinding, ResolveContext } from "./crossFileContext";
 import {
   declarationRangeForName,
@@ -74,6 +74,7 @@ export async function* referenceSessions(context: ResolveContext, roots: string[
 // Resolve from the importing file, sharing directory lookups within this request.
 function referenceProjects(context: ResolveContext) {
   const projects = new Map<string, ReturnType<typeof loadProject>>();
+  const files: ProjectFiles = new Map<string, Promise<unknown>>();
   return async (path: string, from?: string): Promise<ResolveContext> => {
     if (from?.startsWith(".")) return context;
     const uri = pathToUri(path);
@@ -81,7 +82,7 @@ function referenceProjects(context: ResolveContext) {
     const dir = dirname(path);
     let pending = projects.get(dir);
     if (!pending) {
-      pending = loadProject(dir, context.vfs);
+      pending = loadProject(dir, context.vfs, files);
       projects.set(dir, pending);
     }
     const project = await pending;
@@ -122,7 +123,10 @@ async function analyzedForReferences(
   }
   const open = await importer.getOpenAnalysis?.(importer.uri);
   if (open?.source === session.source && open.analysis) return open;
-  return createAnalysisSession(session.source, await collectAllImportedDeclarations(ast, importer));
+  const source = session.source;
+  const build = async () => createAnalysisSession(source, await collectAllImportedDeclarations(ast, importer));
+  const path = uriToFilePath(importer.uri);
+  return path && importer.referenceIndex ? importer.referenceIndex.referenceAnalysis(path, session, build) : build();
 }
 
 function referencePrograms(

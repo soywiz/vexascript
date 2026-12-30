@@ -60,6 +60,54 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 const methodFixtures = new URL("../../../testFixtures/parity/", import.meta.url);
 
 describe("cross-file navigation", () => {
+  it("shares closed consumer analysis until the consumer or its imports change", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-closed-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const owner = join(root, "point.vx");
+    const client = join(root, "client.vx");
+    const marked = sourceWithCursor("class Point(val ^^^x: number)");
+    const source = 'import { Point } from /* module */ "./point"\nval n = Point(1).x';
+    await writeFile(owner, marked.source);
+    await writeFile(client, source);
+    const index = new ProjectIndex([root]);
+    index.enableFileWatching();
+    const search = async () => (await resolveReferencesAcrossFiles({
+      uri: pathToUri(owner), line: marked.line, character: marked.character, session: createAnalysisSession(marked.source),
+      sourceRoots: [root], referenceIndex: index
+    }, true)).length;
+    expect(await Promise.all([search(), search()])).toEqual([2, 2]);
+    index.invalidateFile(join(root, "unrelated.vx"));
+    expect(await search()).toBe(2);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(1);
+    index.invalidateFile(owner, false);
+    expect(await search()).toBe(2);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(2);
+    await index.upsertOpenDocument(client, "val x = 1");
+    expect(await search()).toBe(1);
+    index.clearOpenDocument(client);
+    expect(await search()).toBe(2);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(3);
+    await index.upsertOpenDocument(client, source);
+    await index.referenceCandidates(owner, "x");
+    const ast = parseSource(source).ast!;
+    const closed = createAnalysisSession(source, await collectAllImportedDeclarations(ast, {
+      uri: pathToUri(client), sourceRoots: [root]
+    }));
+    index.clearOpenDocument(client, { reloadDisk: true, session: closed });
+    expect(await search()).toBe(2);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(3);
+    await index.upsertOpenDocument(client, source);
+    await index.referenceCandidates(owner, "x");
+    await writeFile(client, source.replace("Point(1).x", "0 // x"));
+    index.clearOpenDocument(client, { reloadDisk: true, session: closed });
+    expect(await search()).toBe(1);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(4);
+    await writeFile(client, source);
+    index.invalidateFile(client, false);
+    expect(await search()).toBe(2);
+    expect(index.getMetrics().referenceAnalysisBuilds).toBe(5);
+  });
+
   it("requests open analysis only for reachable field consumers and rejects stale text", async t => {
     const root = await mkdtemp(join(tmpdir(), "vexa-field-importer-"));
     t.after(() => rm(root, { recursive: true, force: true }));

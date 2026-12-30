@@ -130,20 +130,40 @@ func (index *ReferenceIndex) Replace(path, source string, imports map[string]boo
 	}
 }
 
+// Reachable includes the changed file and all its transitive importers.
+func (index *ReferenceIndex) Reachable(target string) map[string]bool {
+	paths := []string{target}
+	seen := map[string]bool{target: true}
+	for i := 0; i < len(paths); i++ {
+		for importer := range index.importers[paths[i]] {
+			if !seen[importer] {
+				seen[importer] = true
+				paths = append(paths, importer)
+			}
+		}
+	}
+	return seen
+}
+
+// CanReuseAnalysis excludes untracked inputs and their consumers.
+func (index *ReferenceIndex) CanReuseAnalysis(path string) bool {
+	_, indexed := index.files[path]
+	return indexed && len(index.dirty) == 0 && (len(index.importers[outsideWorkspace]) == 0 || !index.Reachable(outsideWorkspace)[path])
+}
+
 // Candidates traverses importers before filtering names so a re-export that
 // never spells the field can still lead to a consumer of that field.
 func (index *ReferenceIndex) Candidates(target, name string) []string {
 	var paths []string
 	if filepath.Ext(target) == ".vx" {
-		paths = append(paths, target, outsideWorkspace)
-		seen := map[string]bool{target: true}
-		for i := 0; i < len(paths); i++ {
-			for importer := range index.importers[paths[i]] {
-				if !seen[importer] {
-					seen[importer] = true
-					paths = append(paths, importer)
-				}
+		seen := index.Reachable(target)
+		if len(index.importers[outsideWorkspace]) > 0 {
+			for path := range index.Reachable(outsideWorkspace) {
+				seen[path] = true
 			}
+		}
+		for path := range seen {
+			paths = append(paths, path)
 		}
 	} else {
 		for path := range index.order {

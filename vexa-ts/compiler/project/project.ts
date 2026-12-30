@@ -87,7 +87,19 @@ function jsonFileCache(activeVfs: Vfs): Map<string, CachedJsonFile> {
   return cache;
 }
 
-async function readJsonFile<T>(path: string, activeVfs: Vfs): Promise<T | null> {
+// A single workspace scan can visit the same ancestor from many projects.
+// Share its probes, including misses, for the duration of that scan only.
+export type ProjectFiles = Map<string, Promise<unknown>>;
+
+function readJsonFile<T>(path: string, activeVfs: Vfs, files?: ProjectFiles): Promise<T | null> {
+  const hit = files?.get(path);
+  if (hit) return hit as Promise<T | null>;
+  const result = loadJsonFile<T>(path, activeVfs);
+  files?.set(path, result);
+  return result;
+}
+
+async function loadJsonFile<T>(path: string, activeVfs: Vfs): Promise<T | null> {
   let mtimeMs: number = -1;
   try {
     mtimeMs = (await activeVfs.stat(path)).mtimeMs;
@@ -277,7 +289,7 @@ function globalSymbolsFromConfig(configDir: string, config: VexaScriptConfigJson
   return { paths, emit };
 }
 
-export async function loadProject(startPath: string, activeVfs: Vfs = vfs()): Promise<VexaProject | null> {
+export async function loadProject(startPath: string, activeVfs: Vfs = vfs(), files?: ProjectFiles): Promise<VexaProject | null> {
   let startPathIsFile = false;
   try {
     startPathIsFile = (await activeVfs.stat(startPath)).isFile;
@@ -297,7 +309,7 @@ export async function loadProject(startPath: string, activeVfs: Vfs = vfs()): Pr
   while (true) {
     if (!packageDir) {
       const packageJsonPath = resolve(dir, "package.json");
-      const pkg = await readJsonFile<PackageJsonConfig>(packageJsonPath, activeVfs);
+      const pkg = await readJsonFile<PackageJsonConfig>(packageJsonPath, activeVfs, files);
       if (pkg) {
         packageDir = dir;
         dependencies = mergeDependencies(pkg);
@@ -305,14 +317,14 @@ export async function loadProject(startPath: string, activeVfs: Vfs = vfs()): Pr
     }
 
     if (!tsconfig) {
-      tsconfig = await readJsonFile<TsConfigJson>(resolve(dir, "tsconfig.json"), activeVfs);
+      tsconfig = await readJsonFile<TsConfigJson>(resolve(dir, "tsconfig.json"), activeVfs, files);
       if (tsconfig) {
         tsconfigDir = dir;
       }
     }
 
     if (!vexaConfig) {
-      const candidate = await readJsonFile<VexaScriptConfigJson>(resolve(dir, "vexascript.json"), activeVfs);
+      const candidate = await readJsonFile<VexaScriptConfigJson>(resolve(dir, "vexascript.json"), activeVfs, files);
       if (candidate) {
         vexaConfig = candidate;
         vexaConfigDir = dir;

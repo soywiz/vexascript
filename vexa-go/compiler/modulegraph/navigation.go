@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/project"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -19,6 +20,7 @@ func ModuleSource(importer, specifier string, openProgram func(string) (*syntax.
 // source cannot be reached through a package's external declaration entry.
 func LocalModuleResolver(openProgram func(string) (*syntax.Program, bool)) func(string, string) string {
 	sources := newDeclarationSources()
+	sources.projectFiles = make(project.ProjectFiles)
 	sources.openProgram = openProgram
 	return func(importer, specifier string) string {
 		return sources.resolveModuleSource(importer, specifier, false)

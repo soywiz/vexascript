@@ -1,5 +1,6 @@
 // node scripts/benchmarkReferences.cjs <native executable or vexa.mjs> [...]
 // Set VEXA_RUNS to repeat, alternating order between fresh processes.
+// Set VEXA_CLOSED=1 to keep the importing document closed through the burst.
 // Every measurement includes JSON-RPC transport. Document analysis is fenced
 // with a definition request so we can time the first search after each edit.
 const assert = require("node:assert/strict");
@@ -48,9 +49,12 @@ async function benchmark(server) {
       capabilities: {}, initializationOptions: { workspaceFileWatcher: true }
     });
     await rpc.sendNotification("initialized", {});
-    for (const [doc, text] of [[utils, source], [html, consumer]]) {
-      await rpc.sendNotification("textDocument/didOpen", { textDocument: { ...doc, version: 1, languageId: "vexa", text } });
-    }
+    const closed = process.env.VEXA_CLOSED === "1";
+    const open = (doc, text) => rpc.sendNotification("textDocument/didOpen", {
+      textDocument: { ...doc, version: 1, languageId: "vexa", text }
+    });
+    await open(utils, source);
+    if (!closed) await open(html, consumer);
     await definition();
     await search("cold x", "x: number", 10);
     for (let i = 0; i < 7; i++) {
@@ -58,6 +62,8 @@ async function benchmark(server) {
       await search("operator+", "operator+", 3);
       await search("addTo", "addTo", 5);
     }
+    await Promise.all(Array.from({ length: 4 }, () => search("burst x", "x: number", 10)));
+    if (closed) await open(html, consumer);
     let version = 1;
     for (const [label, text, count] of [
       ["edited", consumer.replace("center.x, height", "0, height"), 9],
@@ -68,7 +74,9 @@ async function benchmark(server) {
       await definition();
       await search(label, "x: number", count);
     }
-    await Promise.all(Array.from({ length: 4 }, () => search("burst x", "x: number", 10)));
+    await rpc.sendNotification("textDocument/didClose", { textDocument: html });
+    await definition();
+    await search("closed again", "x: number", 10);
     await rpc.sendRequest("shutdown");
     await rpc.sendNotification("exit");
     return { server, results, locations: Object.fromEntries(expected) };

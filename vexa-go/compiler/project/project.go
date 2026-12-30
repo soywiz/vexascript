@@ -103,19 +103,39 @@ type projectOptions struct {
 	GlobalSymbols   any
 }
 
-func nearestOptions(root, filename string) (projectOptions, string) {
+// ProjectFiles shares parent configuration probes, including misses, for
+// one workspace scan. A nil map keeps individual lookups independent.
+type ProjectFiles map[string]*projectOptions
+
+func (files ProjectFiles) read(path string) *projectOptions {
+	if cached, ok := files[path]; ok {
+		return cached
+	}
+	var config *projectOptions
+	if data, err := os.ReadFile(path); err == nil {
+		if json.Unmarshal(data, &config) != nil {
+			config = nil
+		}
+	}
+	if files != nil {
+		files[path] = config
+	}
+	return config
+}
+
+func (files ProjectFiles) nearestOptions(root, filename string) (projectOptions, string) {
 	for directory := root; ; directory = filepath.Dir(directory) {
-		data, err := os.ReadFile(filepath.Join(directory, filename))
-		if err == nil {
-			var config *projectOptions
-			if json.Unmarshal(data, &config) == nil && config != nil {
-				return *config, directory
-			}
+		if config := files.read(filepath.Join(directory, filename)); config != nil {
+			return *config, directory
 		}
 		if directory == filepath.Dir(directory) {
 			return projectOptions{}, ""
 		}
 	}
+}
+
+func nearestOptions(root, filename string) (projectOptions, string) {
+	return ProjectFiles(nil).nearestOptions(root, filename)
 }
 
 func NearestCompilerOptions(root, filename string) (Options, string) {
@@ -150,7 +170,11 @@ type ImportPaths struct {
 }
 
 func ResolveImportPaths(root string) ImportPaths {
-	vexa, vexaDir := nearestOptions(root, "vexascript.json")
+	return ProjectFiles(nil).ResolveImportPaths(root)
+}
+
+func (files ProjectFiles) ResolveImportPaths(root string) ImportPaths {
+	vexa, vexaDir := files.nearestOptions(root, "vexascript.json")
 	rawMappings := vexa.ImportMappings
 	if rawMappings == nil {
 		rawMappings = vexa.Imports
@@ -166,7 +190,8 @@ func ResolveImportPaths(root string) ImportPaths {
 	}
 	options, directory := vexa.CompilerOptions, vexaDir
 	if options.BaseURL == nil {
-		options, directory = NearestCompilerOptions(root, "tsconfig.json")
+		ts, tsDir := files.nearestOptions(root, "tsconfig.json")
+		options, directory = ts.CompilerOptions, tsDir
 	}
 	if options.BaseURL != nil && *options.BaseURL != "" {
 		result.BaseURL = absolutePath(directory, *options.BaseURL)

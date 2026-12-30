@@ -88,12 +88,14 @@ func (d *Document) importedNamesAndPaths() (map[string]bool, map[string]bool) {
 // ImportIndex belongs to one language server. Only the request goroutine
 // publishes entries. Open buffers always take precedence over disk snapshots.
 type ImportIndex struct {
-	Watched          bool
-	paths            []string
-	entries          map[string]*importSummary
-	referenceSources map[string]*referenceFile
-	referenceBytes   int
-	references       analysis.ReferenceIndex
+	Watched                 bool
+	paths                   []string
+	entries                 map[string]*importSummary
+	referenceSources        map[string]*referenceFile
+	referenceBytes          int
+	references              analysis.ReferenceIndex
+	closedReferences        []closedReference
+	referenceAnalysisBuilds int
 }
 
 func (index *ImportIndex) Clear() {
@@ -102,13 +104,23 @@ func (index *ImportIndex) Clear() {
 	index.referenceSources = nil
 	index.referenceBytes = 0
 	index.references = analysis.ReferenceIndex{}
+	index.closedReferences = nil
 }
 
 // BufferChanged updates the graph without evicting the disk version behind
 // an editor overlay. Closing an unsaved file can remove it from the listing.
-func (index *ImportIndex) BufferChanged(uri string, closed bool) {
+func (index *ImportIndex) BufferChanged(uri string) {
 	if path, ok := FilePath(uri); ok && filepath.Ext(path) == ".vx" {
-		index.references.Invalidate(path, closed)
+		index.invalidateReferences(path, false, nil)
+	}
+}
+
+// A close discards any draft. Compare the last resolved snapshot against
+// fresh disk text on demand, even if a save notification hasn't arrived yet.
+func (index *ImportIndex) BufferClosed(uri string, doc *Document) {
+	if path, ok := FilePath(uri); ok && filepath.Ext(path) == ".vx" {
+		index.forgetReferenceSource(path)
+		index.invalidateReferences(path, true, doc)
 	}
 }
 
@@ -123,11 +135,15 @@ func (index *ImportIndex) InvalidateFile(path string, listingChanged bool) {
 		index.paths = nil
 	}
 	delete(index.entries, path)
+	index.forgetReferenceSource(path)
+	index.invalidateReferences(path, listingChanged, nil)
+}
+
+func (index *ImportIndex) forgetReferenceSource(path string) {
 	if file := index.referenceSources[path]; file != nil {
 		index.referenceBytes -= cap(file.source)
 		delete(index.referenceSources, path)
 	}
-	index.references.Invalidate(path, listingChanged)
 }
 
 type importSymbol struct {

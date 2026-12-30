@@ -350,9 +350,9 @@ const environment: LspServerEnvironment = {
     const filePath = uriToFilePath(document.uri);
     projectByUri.delete(document.uri);
     if (!filePath) return;
+    const session = analysisSessions.peekForDocument(document);
     for (const index of workspaceIndexes) {
-      index.clearOpenDocument(filePath);
-      index.invalidateFile(filePath);
+      index.clearOpenDocument(filePath, { reloadDisk: true, session });
     }
   },
   workspace: {

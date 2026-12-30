@@ -88,7 +88,11 @@ func (s *server) notify(request jsonrpc.Request) error {
 		}
 	case "textDocument/didClose":
 		s.memberSession.Clear()
-		s.imports.BufferChanged(uri, true)
+		closed := s.docs[uri]
+		if closed.dirty {
+			closed.Document = nil
+		}
+		s.imports.BufferClosed(uri, closed.Document)
 		delete(s.docs, uri)
 		s.invalidateImporters(uri)
 		s.documentURIs = slices.DeleteFunc(s.documentURIs, func(openURI string) bool { return openURI == uri })
@@ -167,7 +171,7 @@ func (s *server) currentDocument(uri string) openDocument {
 
 func (s *server) updateOpenDocument(uri string, doc openDocument) error {
 	if previous, found := s.docs[uri]; !found || previous.Source != doc.Source {
-		s.imports.BufferChanged(uri, false)
+		s.imports.BufferChanged(uri)
 		s.invalidateImporters(uri)
 	} else {
 		delete(s.artifacts, uri)

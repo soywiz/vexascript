@@ -39,6 +39,7 @@ export interface ProjectIndexMetrics {
   diskSessionBuilds: number;
   analysisBuilds: number;
   referenceBuilds: number;
+  referenceAnalysisBuilds: number;
 }
 
 function emptyProjectIndexMetrics(): ProjectIndexMetrics {
@@ -56,7 +57,8 @@ function emptyProjectIndexMetrics(): ProjectIndexMetrics {
     diskReadCalls: 0,
     diskSessionBuilds: 0,
     analysisBuilds: 0,
-    referenceBuilds: 0
+    referenceBuilds: 0,
+    referenceAnalysisBuilds: 0
   };
 }
 
@@ -519,9 +521,18 @@ export class ProjectIndex {
     return pending.result;
   }
 
-  clearOpenDocument(filePath: string): void {
+  clearOpenDocument(filePath: string, options?: { reloadDisk: boolean; session?: ProjectSessionLike | undefined }): void {
     const normalized = resolve(filePath);
-    this.references?.invalidate(normalized, true);
+    const open = this.pendingOpenOverrides.get(normalized) ?? this.openOverrides.get(normalized);
+    const session = options?.session;
+    if (normalized.endsWith(".vx")) {
+      this.references?.invalidate(normalized, true, session?.source === open?.source ? session : undefined);
+    } else {
+      this.references = undefined;
+    }
+    // Closing an overlay changes the visible text. The watcher reports
+    // physical creates and deletes independently of the editor lifecycle.
+    if (options?.reloadDisk) this.forgetDisk(normalized);
     this.openOverrides.delete(normalized);
     this.pendingOpenOverrides.delete(normalized);
   }
@@ -531,6 +542,10 @@ export class ProjectIndex {
     const normalized = resolve(filePath);
     if (normalized.endsWith(".vx")) this.references?.invalidate(normalized, listingChanged);
     else this.references = undefined;
+    this.forgetDisk(normalized);
+  }
+
+  private forgetDisk(normalized: string): void {
     this.diskSessions.delete(normalized);
     this.pendingDiskSessions.delete(normalized);
   }
@@ -543,12 +558,18 @@ export class ProjectIndex {
       const open = this.pendingOpenOverrides.get(path) ?? this.openOverrides.get(path);
       if (open) return open.session;
       const disk = await this.getDiskSession(path, true);
-      if (!disk) return null;
-      if (!disk.source.includes("import") && !disk.source.includes("export")) {
-        return { source: disk.source, ast: null };
-      }
-      return this.diskSession(disk);
+      return disk?.session ?? disk;
     }, project);
+  }
+
+  referenceAnalysis(path: string, session: ProjectSessionLike, build: () => Promise<ProjectSessionLike>): Promise<ProjectSessionLike> {
+    const analyze = () => {
+      this.metrics.referenceAnalysisBuilds++;
+      return build();
+    };
+    if (!this.references || session.source === undefined || this.pendingOpenOverrides.has(path) || this.openOverrides.has(path) ||
+      this.diskSessions.get(path)?.session !== session) return analyze();
+    return this.references.closedAnalysis(path, session.source, analyze);
   }
 
   private async loadDiskSession(normalized: string, listedFile: boolean): Promise<CachedDiskSession | null> {
