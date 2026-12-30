@@ -1,9 +1,9 @@
 import { ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingHole, BlockStatement, BooleanLiteral, CallExpression, ChainExpression, CharacterLiteral, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, DoWhileStatement, EnumStatement, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMember, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxAttributeLike, JsxChild, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, JsxText, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, NonNullExpression, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/syntax/ast";
 import type { BindingElement, BindingName, Node } from "compiler/syntax/ast";
 import { ClassInitBlock } from "compiler/syntax/ast";
-import { ArrayComprehension } from "compiler/syntax/ast";
-
-
+import type { ArrayComprehension } from "compiler/syntax/ast";
+import { array, comprehension } from "./comprehension";
+import { lowerControlInitializer } from "./lowering";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import {
@@ -1280,6 +1280,10 @@ function wrapLongExpressionIfNeeded(expression: Expr, text: string): string {
   return `BigInt.asIntN(64, ${text})`;
 }
 
+function emitControlInitializer(expression: Expr): string {
+  return `(() => ${emitScopedBlock(lowerControlInitializer(expression))})()`;
+}
+
 function emitListElement(expression: Expr): string {
   if (expression instanceof ArrayHole) {
     return "";
@@ -1986,13 +1990,13 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         // Reached only when a named argument is emitted outside a call's
         // argument list; emit its value so the output stays valid.
         return emitExpression((expression as NamedArgument).value, parentPrecedence, side);
-      case NodeKind.ArrayLiteral: {
-        const elements = (expression as ArrayLiteral).elements;
-        const trailingHole = elements[elements.length - 1] instanceof ArrayHole;
-        return `[${elements.map(emitListElement).join(", ")}${trailingHole ? "," : ""}]`;
-      }
+      case NodeKind.ArrayLiteral:
+        return array(expression as ArrayLiteral, emitListElement, emitControlInitializer);
+      case NodeKind.IfStatement:
+        return emitControlInitializer(expression);
       case NodeKind.ArrayComprehension:
-        return emitArrayComprehension(expression as ArrayComprehension);
+        return comprehension(expression as ArrayComprehension, nextGeneratedSymbol("$$comprehension"),
+          activeState.autoAwaitExpressions, emitListElement, emitForStatement);
       case NodeKind.ObjectLiteral: {
         const objectLiteral = expression as ObjectLiteral;
         return `{${objectLiteral.properties
@@ -2743,39 +2747,6 @@ function isAsyncFor(statement: ForStatement): boolean {
     if ((node as { firstToken?: unknown }).firstToken === statement.firstToken) return true;
   }
   return false;
-}
-
-function containsAwait(root: Node): boolean {
-  return someInFunction(root, (node) =>
-    node instanceof UnaryExpression && node.operator === "await" || activeState.autoAwaitExpressions.has(node)
-  );
-}
-
-function emitArrayComprehension(comprehension: ArrayComprehension): string {
-  const resultName = unusedIdentifierName(comprehension, nextGeneratedSymbol("$$comprehension"));
-  const sourceName = unusedIdentifierName(comprehension, "$$items");
-  const source = emitListElement(comprehension.iterable);
-  const asynchronous = containsAwait(comprehension.body);
-  const filter = comprehension.body instanceof IfStatement && !comprehension.body.elseBranch
-    ? comprehension.body
-    : undefined;
-  const resultExpression = filter?.thenBranch instanceof ExprStatement
-    ? filter.thenBranch.expression
-    : comprehension.body;
-  const append = new ExprStatement(new CallExpression(
-    new MemberExpression(new Identifier(resultName), new Identifier("push"), false),
-    [resultExpression]
-  ));
-  const loop = new ForStatement(
-    filter ? new IfStatement(filter.condition, append) : append,
-    undefined,
-    "of",
-    comprehension.iterator,
-    new Identifier(sourceName)
-  );
-  // Evaluate the source outside the iterator's scope, including any await.
-  const call = `(${asynchronous ? "async " : ""}(${sourceName}) => { const ${resultName} = []; ${emitForStatement(loop)} return ${resultName}; })(${source})`;
-  return asynchronous ? `(await ${call})` : call;
 }
 
 function emitForStatement(statement: ForStatement): string {

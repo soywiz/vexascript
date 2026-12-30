@@ -93,7 +93,7 @@ func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 			suffix := ""
 			if member.AutoAccessor {
 				name := declaration
-				declaration = unusedIdentifierName(node, "#$$accessor"+strconv.Itoa(memberIndex))
+				declaration = syntax.UnusedIdentifierName(node, "#$$accessor"+strconv.Itoa(memberIndex))
 				hidden := decorated && strings.HasPrefix(name, "#")
 				key := name
 				if hidden {

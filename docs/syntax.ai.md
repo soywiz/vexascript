@@ -591,8 +591,10 @@ object-key behavior separate from this `for-of` validation.
 
 Evaluate range endpoints once, left to right. Fresh implicit iterators are
 read-only. Changing a `let` iterator does not change range progression.
-In comprehensions evaluate the source outside the iterator scope. In an async
-function the source, filter and result can use `await` and run in order.
+In comprehensions evaluate the selected source once outside the iterator
+scope. Evaluate only the chosen result branch for each item. A braced branch
+yields its final expression. In an async function the source, filter and
+result can use `await` and run in order.
 
 Array-comprehension grammar: `[` `for` `(` iterator (`of` | `in`) iterable
 `)` result-expression `]`. It supports one loop header and one expression;

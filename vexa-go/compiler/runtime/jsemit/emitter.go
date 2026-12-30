@@ -84,7 +84,7 @@ func Emit(program *syntax.Program, result *analysis.Result, options Options) (Ou
 	e := newEmitter(result, options).withOptionalAssignmentScope()
 	e.decorators.root = program
 	e.prepareForeignStructs(program)
-	e.prepareControlFlow(program)
+	e.lowerControlExpressions(program)
 	var segments []string
 	var lines []int
 	for _, statement := range program.Body {
@@ -133,6 +133,10 @@ func emitLiteral(literal *syntax.Literal) string {
 	return string(serialized)
 }
 
+func (e emitter) emitControlInitializer(node syntax.Node) string {
+	return "(() => " + e.lowerControlInitializer(node) + ")()"
+}
+
 func (e emitter) arguments(args []syntax.Node) string {
 	parts := make([]string, len(args))
 	for i, arg := range args {
@@ -161,7 +165,7 @@ func (e emitter) pipeline(pipe *syntax.Binary) string {
 	input := e.expression(pipe.Left, 1)
 	// Keep suspension points in their original function. Otherwise a parameter
 	// gives closures a fresh, immutable topic for every evaluation.
-	suspends := someInFunction(pipe.Right, func(n syntax.Node) bool {
+	suspends := syntax.SomeInFunction(pipe.Right, func(n syntax.Node) bool {
 		unary, ok := n.(*syntax.Unary)
 		return e.isAwait(n) || ok && (unary.Operator == "yield" || unary.Operator == "yield*")
 	})
@@ -169,7 +173,7 @@ func (e emitter) pipeline(pipe *syntax.Binary) string {
 	if suspends && e.decorators.root != nil {
 		root = e.decorators.root
 	}
-	e.pipeTopic = unusedIdentifierName(root, fmt.Sprintf("$$topic_%d", *e.generated))
+	e.pipeTopic = syntax.UnusedIdentifierName(root, fmt.Sprintf("$$topic_%d", *e.generated))
 	*e.generated++
 	if suspends && e.optionalAssignmentTemps != nil {
 		*e.optionalAssignmentTemps = append(*e.optionalAssignmentTemps, e.pipeTopic)
@@ -226,14 +230,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 	case *syntax.Comprehension:
 		return e.comprehension(n)
 	case *syntax.If:
-		text := e.expression(n.Condition, 1) + " ? " + e.expression(n.ThenBranch.(*syntax.Expression).Expression, 1) + " : "
-		if branch, ok := n.ElseBranch.(*syntax.Expression); ok {
-			text += e.expression(branch.Expression, 1)
-		} else {
-			text += "undefined"
-		}
-		return wrap(text, 1, parent)
-
+		return e.emitControlInitializer(n)
 	case *syntax.Is:
 		precedence := syntax.Precedence("instanceof")
 		if n.Right.Kind == syntax.PatternExpression {
@@ -812,7 +809,7 @@ func (e emitter) parameters(parameters []*syntax.Parameter) string {
 }
 
 func (e emitter) statement(node syntax.Node) string {
-	if code, lowered := e.controlStatement(node); lowered {
+	if code, lowered := e.lowerControlStatement(node); lowered {
 		return code
 	}
 	switch n := node.(type) {
@@ -943,7 +940,7 @@ func (e emitter) statement(node syntax.Node) string {
 			initializer := iterator + " = " + e.expression(interval.Start, 0)
 			end := e.expression(interval.End, 0)
 			if _, literal := interval.End.(*syntax.Literal); !literal {
-				bound := unusedIdentifierName(n, "$$rangeEnd")
+				bound := syntax.UnusedIdentifierName(n, "$$rangeEnd")
 				initializer += ", " + bound + " = " + end
 				end = bound
 			}
@@ -962,8 +959,8 @@ func (e emitter) statement(node syntax.Node) string {
 		source := e.expression(n.Iterable, 0)
 		if _, interval := n.Iterable.(*syntax.Range); interval {
 			if variable, ok := n.Iterator.(*syntax.Variable); ok {
-				if id, ok := variable.Name.(*syntax.Identifier); ok && containsIdentifier(n.Iterable, id.Name) {
-					item := unusedIdentifierName(n, "$$rangeItem")
+				if id, ok := variable.Name.(*syntax.Identifier); ok && syntax.ContainsIdentifier(n.Iterable, id.Name) {
+					item := syntax.UnusedIdentifierName(n, "$$rangeItem")
 					return prefix + "(const " + item + " of " + source + ") { " + iterator + " = " + item + "; " + body + " }"
 				}
 			}

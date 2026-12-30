@@ -215,7 +215,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	implicitExports := strings.EqualFold(filepath.Ext(module.Path), ".vx")
 	e.compactEnumWrapper = !entry && (implicitExports || module.Static && typeScript)
 	if implicitExports {
-		e.prepareControlFlow(module.Program)
+		e.lowerControlExpressions(module.Program)
 	}
 	var assets, body, exported []string
 	var prelude, functions, implicit moduleSection

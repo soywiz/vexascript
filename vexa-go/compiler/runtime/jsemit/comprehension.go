@@ -7,34 +7,17 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-func containsIdentifier(root syntax.Node, name string) bool {
-	found := false
-	syntax.WalkNodes(root, func(node syntax.Node) bool {
-		if id, ok := node.(*syntax.Identifier); ok && id.Name == name {
-			found = true
-		}
-		return !found
-	}, nil)
-	return found
-}
-
-func unusedIdentifierName(root syntax.Node, base string) string {
-	name := base
-	for index := 0; containsIdentifier(root, name); index++ {
-		name = fmt.Sprintf("%s_%d", base, index)
-	}
-	return name
-}
-
 func (e emitter) array(node *syntax.Array) string {
+	for _, child := range node.Elements {
+		if _, conditional := child.(*syntax.If); conditional {
+			if _, lowered := e.controlValues[child]; !lowered {
+				return e.emitControlInitializer(node)
+			}
+		}
+	}
 	elements := make([]string, len(node.Elements))
 	for i, child := range node.Elements {
-		if conditional, ok := child.(*syntax.If); ok && conditional.ElseBranch == nil {
-			then := conditional.ThenBranch.(*syntax.Expression)
-			elements[i] = "...(" + e.expression(conditional.Condition, 0) + " ? [" + e.expression(then.Expression, 0) + "] : [])"
-		} else {
-			elements[i] = e.expression(child, 0)
-		}
+		elements[i] = e.expression(child, 0)
 	}
 	trailingComma := ""
 	if len(node.Elements) > 0 {
@@ -45,42 +28,22 @@ func (e emitter) array(node *syntax.Array) string {
 	return "[" + strings.Join(elements, ", ") + trailingComma + "]"
 }
 
-func someInFunction(root syntax.Node, predicate func(syntax.Node) bool) bool {
-	found := false
-	syntax.WalkNodes(root, func(node syntax.Node) bool {
-		if found || predicate(node) {
-			found = true
-			return false
-		}
-		switch node.(type) {
-		case *syntax.Function, *syntax.FunctionValue, *syntax.Arrow, *syntax.Method:
-			return false
-		}
-		return true
-	}, nil)
-	return found
-}
-
 func (e emitter) isAwait(node syntax.Node) bool {
 	unary, ok := node.(*syntax.Unary)
 	return ok && unary.Operator == "await" || e.autoAwaited[node]
 }
 
 func (e emitter) comprehension(node *syntax.Comprehension) string {
-	name := unusedIdentifierName(node, fmt.Sprintf("$$comprehension_%d", *e.generated))
+	name := syntax.UnusedIdentifierName(node, fmt.Sprintf("$$comprehension_%d", *e.generated))
 	*e.generated++
-	items := unusedIdentifierName(node, "$$items")
+	items := syntax.UnusedIdentifierName(node, "$$items")
 	source := e.expression(node.Iterable, 0)
-	expression := node.Body
-	prefix := ""
-	if conditional, ok := node.Body.(*syntax.If); ok && conditional.ElseBranch == nil {
-		prefix = "if (" + e.expression(conditional.Condition, 0) + ") "
-		expression = conditional.ThenBranch.(*syntax.Expression).Expression
+	appendValue := func(value controlValue) []string {
+		return []string{name + ".push(" + value.code + ");"}
 	}
-	push := prefix + name + ".push(" + e.expression(expression, 0) + ");"
-	loop := "for (" + e.iterator(node.Iterator) + " of " + items + ") " + push
+	loop := "for (" + e.iterator(node.Iterator) + " of " + items + ") " + e.lowerComprehensionBody(node, appendValue)
 	body := "(" + items + ") => { const " + name + " = []; " + loop + " return " + name + "; })(" + source + ")"
-	if someInFunction(node.Body, e.isAwait) {
+	if syntax.SomeInFunction(node.Body, e.isAwait) {
 		return "(await (async " + body + ")"
 	}
 	return "(" + body

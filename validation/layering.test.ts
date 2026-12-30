@@ -125,6 +125,7 @@ describe("layering", () => {
       "compiler/analysis/Analysis", "compiler/analysis/Binder", "compiler/analysis/TypeChecker",
       "compiler/formatting/formatter", "compiler/modulegraph/moduleGraph", "compiler/project/project",
       "compiler/runtime/jsemit/emitter", "compiler/runtime/jsmodule/commonJsEmitter",
+      "compiler/runtime/jsemit/lowering", "compiler/runtime/jsemit/comprehension",
       "compiler/editor/analysisSession", "compiler/editor/completion", "compiler/editor/navigation",
       "compiler/editor/codeActionsAggregate", "compiler/editor/codeActions", "compiler/editor/diagnostics",
       "compiler/editor/typeReferences", "compiler/lsp/server", "compiler/lsp/serverCore"

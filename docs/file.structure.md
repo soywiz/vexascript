@@ -125,7 +125,8 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - DOM declaration-cache concurrency tests (single in-flight load shared across concurrent callers): `vexa-ts/compiler/runtime/declarationsConcurrency.test.ts`
 - Canonical source spelling configuration and defaults shared by project loading and editor quick fixes: `vexa-ts/compiler/project/canonicalSyntax.ts`
 - Emitter / transpilation:
-  - Shared lowering pass boundary, including evaluation-order-preserving CPS lowering of VexaScript control-flow expressions (`if`, `return`, `throw`, `break`, and `continue`) before JavaScript emission: `vexa-ts/compiler/runtime/jsemit/lowering.ts`
+  - `vexa-ts/compiler/runtime/jsemit/lowering.ts` and `vexa-go/compiler/runtime/jsemit/lowering.go` preserve evaluation order when converting branching expressions to statements. The continuation determines whether each branch assigns, returns or appends a value.
+  - `vexa-ts/compiler/runtime/jsemit/comprehension.ts` and `vexa-go/compiler/runtime/jsemit/comprehension.go` emit arrays and comprehension loops. Both use the traversal helpers in their respective syntax trees to reserve names and detect suspension within the current function.
   - Lowering tests: `vexa-ts/compiler/runtime/jsemit/lowering.test.ts`
   - JavaScript emission: `vexa-ts/compiler/runtime/jsemit/emitter.ts`
   - JavaScript FFI dynamic-library and ABI layout metadata: `vexa-ts/compiler/runtime/jsemit/foreignLibrary.ts`, `vexa-ts/compiler/runtime/jsemit/foreignStruct.ts`
@@ -279,7 +280,6 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 - Go named import formatting uses declaration spans in `vexa-go/compiler/formatting/imports.go`. Both formatters read the same input and expected files in `testFixtures/parity/formatter/`.
 - Go uses parsed expression spans to choose spacing in `vexa-go/compiler/formatting/spacing.go`, including ranges, comprehensions and match arms.
 - The Go formatter uses token-based layout for source that the parser cannot complete. Its parser entrypoint also recovers a generic type closer joined to an assignment operator.
-- Go emits statements for value-producing `if` branches and early exits in `vexa-go/compiler/runtime/jsemit/controlExpressions.go`.
 - Shared parser inputs and AST snapshots live in `testFixtures/parity/parser/`. The TypeScript and Go parser tests infer the parser mode from each fixture's source extension.
 - Native export parsing lives in `vexa-go/compiler/syntax/export.go`. JavaScript export emission for ES modules and bundles lives in `vexa-go/compiler/runtime/jsemit/export.go`.
 - Native module resolution uses `vexa-go/compiler/modulegraph/nodeModuleImportResolution.go` for installed packages and the pnpm virtual store, and `vexa-go/compiler/modulegraph/nodeBuiltins.go` for Node built-in modules. The TypeScript resolver and Go module graph read the same list from `vexa-ts/compiler/modulegraph/node-builtins.json`.

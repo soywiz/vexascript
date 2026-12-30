@@ -1,0 +1,4 @@
+var hits = 0
+val items = [1, if (false) { hits++; 123 }, if (true) { hits++; 42 }, 3]
+val nested = [if (true) if (false) 3 else 4, if (false) if (true) 6 else 7]
+console.log(items.join(","), nested.join(","), hits)

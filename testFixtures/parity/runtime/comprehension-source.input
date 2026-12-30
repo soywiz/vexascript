@@ -1,0 +1,9 @@
+var visits = 0
+fun select(first: boolean) {
+  visits++
+  return first
+}
+fun values(first: boolean) {
+  return [for (x of (if (select(first)) [1, 2, 3] else [4])) if (x != 1) x]
+}
+console.log(values(true).join(","), values(false).join(","), visits)

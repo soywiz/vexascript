@@ -1,0 +1,2 @@
+val items = [, if (true) 42, , if (false) 8, if (true) 4, ,]
+console.log(items.length, items.join(","))

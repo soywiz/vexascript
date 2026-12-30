@@ -1031,8 +1031,10 @@ element type. Separating and trailing commas work normally when comprehensions
 are array elements, even when the array begins with a conditional
 comprehension.
 
-VexaScript also allows an unbraced `if` without `else` as an element of an
-ordinary array literal. It conditionally contributes one element, equivalent to
+VexaScript also allows an `if` without `else` as an element of an ordinary
+array literal. For example, `[if (ready) { read() }]` calls `read` only when
+`ready` is true. When false, the array is empty. This also applies to field
+initializers and default arguments. The single-value form is equivalent to
 `...(if (condition) [value] else [])`. The comma after the branch separates
 array elements; an intentional comma expression must be parenthesized, such as
 `[(a, b)]`.

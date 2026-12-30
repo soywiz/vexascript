@@ -1,0 +1,6 @@
+val source = [1, 2, 3]
+val blocks = [for (x of source) if (x != 1) { x * 2 } else { 42 }]
+val filtered = [for (x of source) if (x != 1) { x * 2 }]
+val nested = [for (x of source) if (x != 1) if (x > 2) x else -x]
+val chain = [for (x of source) if (x != 1) x * 2 else if (x == 1) 3 else 4]
+console.log(blocks.join(","), filtered.join(","), nested.join(","), chain.join(","))

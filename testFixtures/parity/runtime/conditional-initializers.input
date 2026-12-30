@@ -1,0 +1,8 @@
+var calls = 0
+class List {
+  val count = if (true) { 123 } else { 42 }
+  val items = [if (false) { 123 }, if (true) { calls++; 42 }]
+}
+fun get(items: number[] = [if (false) { 123 }, if (true) { calls++; 42 }]) => items
+val list = List()
+console.log(list.count, list.items.join(","), get().join(","), get([3]).join(","), calls)

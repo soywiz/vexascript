@@ -11,17 +11,17 @@ import (
 func (e emitter) match(node *syntax.Match) string {
 	parameter, argument := "", ""
 	if node.Subject != nil {
-		parameter, argument = unusedIdentifierName(node, "__vexa_match_subject"), e.expression(node.Subject, syntax.Precedence("="))
+		parameter, argument = syntax.UnusedIdentifierName(node, "__vexa_match_subject"), e.expression(node.Subject, syntax.Precedence("="))
 	}
 	body := e.matchChain(node, parameter, func(branch syntax.Node) string {
-		return controlBody(e.matchValueBranch(branch, returning))
+		return statementsAsBody(e.matchValueBranch(branch, returning))
 	})
 	return "((" + parameter + ") => " + controlBlock([]string{body}) + ")(" + argument + ")"
 }
 
 func (e emitter) matchNeedsOuterScope(match *syntax.Match) bool {
 	for _, arm := range match.Arms {
-		if someInFunction(arm.Body, func(part syntax.Node) bool {
+		if syntax.SomeInFunction(arm.Body, func(part syntax.Node) bool {
 			switch n := part.(type) {
 			case *syntax.BranchStatement:
 				return true
@@ -61,9 +61,9 @@ func (e emitter) matchStatement(body syntax.Node) string {
 
 func (e emitter) matchValueBranch(body syntax.Node, continuation continueExpression) []string {
 	if _, block := body.(*syntax.Block); block {
-		return e.controlBranch(body, continuation)
+		return e.lowerValueBranch(body, continuation)
 	}
-	return e.controlValue(body, continuation)
+	return e.lowerControlExpression(body, continuation)
 }
 
 func (e emitter) matchChain(node *syntax.Match, subject string, emitBranch func(syntax.Node) string) string {

@@ -1,0 +1,10 @@
+let items;
+let __vexa_control_0;
+if (true) __vexa_control_0 = [42]; else __vexa_control_0 = [];
+let __vexa_control_1;
+if (false) __vexa_control_1 = [8]; else __vexa_control_1 = [];
+let __vexa_control_2;
+if (true) __vexa_control_2 = [4]; else __vexa_control_2 = [];
+items = [, ...__vexa_control_0, , ...__vexa_control_1, ...__vexa_control_2, ,];
+console.log(items.length, items.join(","));
+//# sourceMappingURL=main.js.map

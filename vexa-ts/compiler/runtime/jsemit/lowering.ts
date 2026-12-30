@@ -1,5 +1,6 @@
 import {
   AsExpression,
+  ArrayHole,
   ArrayLiteral,
   ArrowFunctionExpression,
   AssignmentExpression,
@@ -308,16 +309,18 @@ function lowerValueBranch(
 function lowerIfExpression(
   expression: IfStatement,
   state: ControlExpressionLoweringState,
-  continuation: ExpressionContinuation
+  continuation: ExpressionContinuation,
+  onMissing?: () => Statement[]
 ): Statement[] {
   return lowerControlExpression(expression.condition, state, (condition) => {
     const thenBranch = statementsAsBody(
       lowerValueBranch(expression.thenBranch, state, continuation),
       expression.thenBranch
     );
-    const elseBranch = expression.elseBranch
-      ? statementsAsBody(lowerValueBranch(expression.elseBranch, state, continuation), expression.elseBranch)
-      : statementsAsBody(continuation(new UndefinedLiteral()), expression);
+    const otherwise = expression.elseBranch
+      ? lowerValueBranch(expression.elseBranch, state, continuation)
+      : onMissing ? onMissing() : continuation(new UndefinedLiteral());
+    const elseBranch = otherwise.length ? statementsAsBody(otherwise, expression.elseBranch ?? expression) : undefined;
     return [copyNodeBounds(new IfStatement(condition, thenBranch, elseBranch), expression)];
   });
 }
@@ -348,20 +351,18 @@ function lowerExpressionSequence(
   state: ControlExpressionLoweringState,
   build: (values: Expr[]) => Expr,
   continuation: ExpressionContinuation,
+  arrayElements = false,
   index = 0,
   values: Expr[] = []
 ): Statement[] {
   if (index >= expressions.length) return continuation(build(values));
   const expression = expressions[index]!;
+  const next = (saved: Expr) => lowerExpressionSequence(
+    expressions, state, build, continuation, arrayElements, index + 1, [...values, saved]
+  );
+  if (expression instanceof ArrayHole) return next(expression);
+  if (arrayElements && expression instanceof IfStatement) return lowerArrayElement(expression, state, next);
   return lowerControlExpression(expression, state, (value) => {
-    const next = (saved: Expr) => lowerExpressionSequence(
-      expressions,
-      state,
-      build,
-      continuation,
-      index + 1,
-      [...values, saved]
-    );
     const laterContainsControl = expressions.slice(index + 1).some(containsControlExpression);
     if (!laterContainsControl) return next(value);
     if (value instanceof SpreadExpression) {
@@ -374,74 +375,33 @@ function lowerExpressionSequence(
   });
 }
 
-function conditionalArrayElement(expression: IfStatement): Expr {
-  const branch = expression.thenBranch;
-  const value = branch instanceof ExprStatement
-    ? branch.expression
-    : branch instanceof BlockStatement && branch.body.length === 1 && branch.body[0] instanceof ExprStatement
-      ? (branch.body[0] as ExprStatement).expression
-      : undefined;
-  if (value === undefined) {
-    return expression;
-  }
-
-  const thenArray = copyNodeBounds(new ArrayLiteral([value]), branch);
-  const elseArray = copyNodeBounds(new ArrayLiteral([]), expression);
-  const conditional = copyNodeBounds(new IfStatement(
-    expression.condition,
-    copyNodeBounds(new ExprStatement(thenArray), branch),
-    copyNodeBounds(new ExprStatement(elseArray), expression)
-  ), expression);
-  return copyNodeBounds(new SpreadExpression(conditional), expression);
+// Join before lowering the next element so each condition emits the suffix only once.
+function lowerArrayElement(element: IfStatement, state: ControlExpressionLoweringState, next: ExpressionContinuation): Statement[] {
+  const name = temporaryIdentifier(state);
+  const assign = (value: Expr) => [assignmentTo(name, value)];
+  const lines = element.elseBranch
+    ? lowerIfExpression(element, state, assign)
+    : lowerIfExpression(element, state, value => assign(new ArrayLiteral([value])), () => assign(new ArrayLiteral([])));
+  const result = new Identifier(name.name);
+  return [new VarStatement("let", name), ...lines, ...next(element.elseBranch ? result : new SpreadExpression(result))];
 }
 
-function lowerScopedControlExpression(
-  expression: Expr,
-  state: ControlExpressionLoweringState
-): Expr {
-  if (!containsControlExpression(expression)) return expression;
-  const body = copyNodeBounds(new BlockStatement(
-    lowerControlExpression(expression, state, (value) => [new ReturnStatement(value)])
-  ), expression);
-  const inferredTypeName = state.expressionTypeName?.(expression);
-  const callable = copyNodeBounds(new ArrowFunctionExpression(
-    body,
-    [],
-    undefined,
-    undefined,
-    undefined,
-    inferredTypeName ? new Identifier(inferredTypeName) : undefined
-  ), expression);
-  return copyNodeBounds(new CallExpression(callable, []), expression);
+// Field and parameter initializers have no enclosing statement to hold the branches.
+export function lowerControlInitializer(expression: Expr): BlockStatement {
+  const state = controlExpressionState(expression);
+  return new BlockStatement(lowerControlExpression(expression, state, value => [new ReturnStatement(value)]));
 }
 
-function lowerComprehensionFilter(
-  expression: IfStatement,
-  state: ControlExpressionLoweringState
-): IfStatement {
-  const condition = lowerScopedControlExpression(expression.condition, state);
-  let result: Expr;
-  if (expression.thenBranch instanceof ExprStatement) {
-    result = lowerScopedControlExpression(expression.thenBranch.expression, state);
-  } else {
-    const body = copyNodeBounds(new BlockStatement(
-      lowerValueBranch(expression.thenBranch, state, (value) => [new ReturnStatement(value)])
-    ), expression.thenBranch);
-    const inferredTypeName = state.expressionTypeName?.(expression);
-    const callable = copyNodeBounds(new ArrowFunctionExpression(
-      body,
-      [],
-      undefined,
-      undefined,
-      undefined,
-      inferredTypeName ? new Identifier(inferredTypeName) : undefined
-    ), expression.thenBranch);
-    result = copyNodeBounds(new CallExpression(callable, []), expression.thenBranch);
-  }
-  return copyNodeBounds(new IfStatement(
-    condition,
-    copyNodeBounds(new ExprStatement(result), expression.thenBranch)
-  ), expression);
+// The iterator and its append operation share a scope, including any suspension points.
+export function lowerComprehensionBody(node: ArrayComprehension, append: (value: Expr) => Statement): Statement {
+  const body = node.body;
+  if (!containsControlExpression(body)) return append(body);
+  const state = controlExpressionState(node);
+  const push = (value: Expr) => [append(value)];
+  const lines = body instanceof IfStatement
+    ? lowerIfExpression(body, state, push, () => [])
+    : lowerControlExpression(body, state, push);
+  return statementsAsBody(lines, body);
 }
 
 function lowerAssignmentTarget(
@@ -675,31 +635,20 @@ function lowerControlExpression(
     }
     case NodeKind.ArrayLiteral: {
       const array = expression as ArrayLiteral;
-      const elements = array.elements.map((element) =>
-        element instanceof IfStatement && !element.elseBranch
-          ? conditionalArrayElement(element)
-          : element
-      );
       return lowerExpressionSequence(
-        elements,
+        array.elements,
         state,
         (elements) => copyNodeBounds(new ArrayLiteral(elements), array),
-        continuation
+        continuation,
+        true
       );
     }
     case NodeKind.ArrayComprehension: {
-      const comprehension = expression as ArrayComprehension;
-      return lowerControlExpression(
-        comprehension.iterable,
-        state,
-        (iterable) => {
-          comprehension.iterable = iterable;
-          comprehension.body = comprehension.body instanceof IfStatement && !comprehension.body.elseBranch
-            ? lowerComprehensionFilter(comprehension.body, state)
-            : lowerScopedControlExpression(comprehension.body, state);
-          return continuation(comprehension);
-        }
-      );
+      const node = expression as ArrayComprehension;
+      // Each continuation owns its source. Its body runs later, inside the loop.
+      return lowerControlExpression(node.iterable, state, iterable => continuation(copyNodeBounds(
+        new ArrayComprehension(node.iterator, iterable, node.body, node.iterationKind), node
+      )));
     }
     case NodeKind.ObjectLiteral: {
       const object = expression as ObjectLiteral;
@@ -981,16 +930,20 @@ function lowerNestedFunctionBodies(root: Node, state: ControlExpressionLoweringS
   }
 }
 
-function lowerControlExpressions(program: Program, options: LoweringOptions): Program {
+function controlExpressionState(root: Node, options: LoweringOptions = {}): ControlExpressionLoweringState {
   const usedNames = new Set<string>();
-  walkAst(program, (node) => {
+  walkAst(root, (node) => {
     if (node instanceof Identifier) usedNames.add(node.name);
   });
-  const state: ControlExpressionLoweringState = {
+  return {
     nextTemporary: 0,
     usedNames,
     ...(options.expressionTypeName ? { expressionTypeName: options.expressionTypeName } : {})
   };
+}
+
+function lowerControlExpressions(program: Program, options: LoweringOptions): Program {
+  const state = controlExpressionState(program, options);
   lowerNestedFunctionBodies(program, state, options);
   return copyNodeBounds(new Program(
     program.body.flatMap((statement) => lowerControlStatement(statement, state)),

@@ -2362,7 +2362,17 @@ A final comma after a value is a separator. Each additional comma creates
 an empty slot. For example, `[1,]` has length 1 and `[1,,]` has length 2.
 In the latter array, `1 in array` is false.
 
-Array literals preserve TypeScript/JavaScript sparse holes during emission and runtime execution. A hole contributes `undefined` to semantic element inference, so `[1, , 3]` is compatible with an `(int | undefined)[]` expectation and emits as a sparse JavaScript array. VexaScript also supports an unbraced `if` without `else` as a conditional element: the element is included only when the condition is true, equivalent to spreading `if (condition) [value] else []`. The comma after its branch is the array separator, not part of a comma expression; use parentheses for an intentional comma expression such as `[(a, b)]`. TypeScript-style tuple type annotations use square brackets, including labeled tuple elements such as `[value: T, setter: (newValue: T) => void]`.
+Array literals preserve sparse holes during emission and execution. A hole
+contributes `undefined` to semantic element inference, so `[1, , 3]` is
+compatible with `(int | undefined)[]` and emits a sparse JavaScript array.
+A conditional element such as `if (ready) { read() }` contributes its result
+only when the condition is true. When false it creates no slot. The same
+rules apply in field initializers and default arguments.
+
+The comma after an unbraced branch separates elements. Parenthesize an
+intentional comma expression as in `[(a, b)]`. TypeScript-style tuple type
+annotations use square brackets, including labeled tuple elements such as
+`[value: T, setter: (newValue: T) => void]`.
 
 ```vexa
 let values: (int | undefined)[] = [1, , 3]
@@ -2661,8 +2671,16 @@ keyword, or it may use a normal declaration and binding pattern:
 val labels = [for (val [name, score] of entries) "$name:$score"]
 ```
 
-The iterable is evaluated once before the iterator enters scope. Each item
-passes through the filter once. Matching results are appended in order to a
+The iterable is evaluated once before the iterator enters scope. A conditional
+source evaluates only the selected branch. A braced result branch contributes
+the value of its last expression. A false filter skips the branch entirely.
+
+```vexa
+val selected = [for (n of (if (enabled) [1, 2] else [3])) if (n > 1) { n * 2 }]
+// [4] when enabled, [6] otherwise
+```
+
+Each item passes through the filter once. Matching results are appended in order to a
 fresh array. In an async function, `await` in the source, filter or result
 preserves this order.
 The array element type is inferred from the result expression. Because `if` is

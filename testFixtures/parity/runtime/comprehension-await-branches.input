@@ -1,0 +1,6 @@
+async fun collect() {
+  val results = [for (x of [1, 2, 3]) if (x != 1) { await Promise.resolve(x * 2) } else 17]
+  val filtered = [for (x of results) if (x < 10) { await Promise.resolve(x + 1) }]
+  console.log(results.join(","), filtered.join(","))
+}
+collect()

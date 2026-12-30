@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, assert, describe, it } from "../compiler/test/expect";
+import { afterAll, assert, beforeAll, describe, it } from "../compiler/test/expect";
 import { sourceWithCursor } from "../compiler/test/sourceWithCursor";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
 import { runtimeFixtures, runJavaScriptFixture } from "../compiler/test/runtimeFixtures";
@@ -408,30 +408,29 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
 
 describe("shared CLI fixtures", async () => {
   const cases = JSON.parse(await readFile(resolve(fixtures, "cases.json"), "utf8")) as Fixture[];
-  const distribution = await mkdtemp(join(root, ".vexa-parity-cli-"));
-  afterAll(() => rm(distribution, { recursive: true, force: true }));
-  await buildDistribution({
-    entryPoint: resolve(root, "vexa-ts", "cli", "cli-bin.ts"),
-    viteEntryPoint: resolve(root, "vexa-ts", "cli", "vitePlugin.ts"),
-    viteTypesPath: resolve(root, "vexa-ts", "cli", "vitePlugin.public.d.ts"),
-    outputDir: distribution,
-    runtimeDir: resolve(root, "vexa-ts", "compiler", "runtime"),
+  // A filtered-out suite never runs its teardown. Only build when a case runs.
+  let distribution: string | undefined;
+  let cli: Command;
+  beforeAll(async () => {
+    distribution = await mkdtemp(join(root, ".vexa-parity-cli-"));
+    await buildDistribution({
+      entryPoint: resolve(root, "vexa-ts", "cli", "cli-bin.ts"),
+      viteEntryPoint: resolve(root, "vexa-ts", "cli", "vitePlugin.ts"),
+      viteTypesPath: resolve(root, "vexa-ts", "cli", "vitePlugin.public.d.ts"),
+      outputDir: distribution,
+      runtimeDir: resolve(root, "vexa-ts", "compiler", "runtime"),
+    });
+    cli = { executable: process.execPath, args: [join(distribution, "vexa.js")], runtimeDeclarations: distribution };
   });
-  const backends = new Map<string, Command>([
-    ["TypeScript", {
-      executable: process.execPath,
-      args: [join(distribution, "vexa.js")],
-      runtimeDeclarations: distribution,
-    }],
-  ]);
-  if (process.env["VEXA_GO"]) {
-    backends.set("Go", { executable: resolve(process.env["VEXA_GO"]), args: [] });
-  }
+  afterAll(async () => {
+    if (distribution) await rm(distribution, { recursive: true, force: true });
+  });
 
-  for (const [backend, command] of backends) {
-    for (const fixture of cases) {
-      it(backend + " " + fixture.name, () => checkFixture(command, fixture));
-    }
+  for (const fixture of cases) it("TypeScript " + fixture.name, () => checkFixture(cli, fixture));
+  const binary = process.env["VEXA_GO"];
+  if (binary) {
+    const native = { executable: resolve(binary), args: [] };
+    for (const fixture of cases) it("Go " + fixture.name, () => checkFixture(native, fixture));
   }
 });
 

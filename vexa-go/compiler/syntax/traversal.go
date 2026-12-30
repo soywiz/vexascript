@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"reflect"
+	"strconv"
 	"sync"
 )
 
@@ -95,4 +96,41 @@ func walkChildren(value reflect.Value, enter func(Node) bool, leave func(Node)) 
 	for _, index := range cached.([]int) {
 		walkValue(value.Field(index), enter, leave)
 	}
+}
+
+// SomeInFunction searches the current function without entering nested callables.
+func SomeInFunction(root Node, predicate func(Node) bool) bool {
+	found := false
+	WalkNodes(root, func(node Node) bool {
+		if found || predicate(node) {
+			found = true
+			return false
+		}
+		switch node.(type) {
+		case *Function, *FunctionValue, *Arrow, *Method:
+			return false
+		}
+		return true
+	}, nil)
+	return found
+}
+
+// ContainsIdentifier includes references inside closures that could capture a generated name.
+func ContainsIdentifier(root Node, name string) bool {
+	found := false
+	WalkNodes(root, func(node Node) bool {
+		if id, ok := node.(*Identifier); ok && id.Name == name {
+			found = true
+		}
+		return !found
+	}, nil)
+	return found
+}
+
+func UnusedIdentifierName(root Node, base string) string {
+	name := base
+	for index := 0; ContainsIdentifier(root, name); index++ {
+		name = base + "_" + strconv.Itoa(index)
+	}
+	return name
 }

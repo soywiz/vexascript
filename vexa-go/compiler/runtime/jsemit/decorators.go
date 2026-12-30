@@ -57,7 +57,7 @@ func (e emitter) decoratorValues(base *syntax.Base) []string {
 func replacedClassBinding(node *syntax.Class) string {
 	if node.Name != nil {
 		for _, member := range node.Members {
-			if containsIdentifier(member, node.Name.Name) {
+			if syntax.ContainsIdentifier(member, node.Name.Name) {
 				return annotatedName(node, node.Name.Name)
 			}
 		}
@@ -180,11 +180,11 @@ func (e emitter) classDecorators(node *syntax.Class, inferredName, base string) 
 		return classDecorators{}
 	}
 	if e.decorators.helper == "" {
-		e.decorators.helper = unusedIdentifierName(e.decorators.root, "$$vexaDecorate")
+		e.decorators.helper = syntax.UnusedIdentifierName(e.decorators.root, "$$vexaDecorate")
 	}
-	state := unusedIdentifierName(node, "$$dec")
+	state := syntax.UnusedIdentifierName(node, "$$dec")
 	for privatePrefixUsed(node, state) {
-		state = unusedIdentifierName(node, state+"_")
+		state = syntax.UnusedIdentifierName(node, state+"_")
 	}
 	plan.state = state
 	privateAccess := ""
@@ -223,7 +223,7 @@ func (e emitter) decoratedInitialValue(state, index string, field *syntax.Field)
 
 func (e emitter) legacyHelper() string {
 	if e.decorators.helper == "" {
-		e.decorators.helper = unusedIdentifierName(e.decorators.root, "__decorate")
+		e.decorators.helper = syntax.UnusedIdentifierName(e.decorators.root, "__decorate")
 	}
 	return e.decorators.helper
 }
@@ -263,7 +263,7 @@ func (e emitter) legacyDecorators(node *syntax.Class, inferredName string) class
 		if inferredName != "default" {
 			return plan
 		}
-		name = unusedIdentifierName(node, "default_1")
+		name = syntax.UnusedIdentifierName(node, "default_1")
 		plan.classicDefault = name
 	} else {
 		name = annotatedName(node, node.Name.Name)
