@@ -25,9 +25,67 @@ func IsIdentifierPart(c int) bool {
 
 // Classify a complete code point while retaining UTF-16 offsets for the LSP.
 func (r *reader) identifierCode() int {
-	c := r.peek()
+	return r.identifierCodeAt(r.pos.Offset)
+}
+
+func (r *reader) identifierCodeAt(offset int) int {
+	c := r.at(offset)
 	if c >= 0xd800 && c <= 0xdbff {
-		return int(utf16.DecodeRune(rune(c), rune(r.next())))
+		return int(utf16.DecodeRune(rune(c), rune(r.at(offset+1))))
 	}
 	return c
+}
+
+func (r *reader) readName(jsx bool) {
+	for {
+		c := r.identifierCode()
+		if !IsIdentifierPart(c) && !(jsx && c == '-') {
+			return
+		}
+		r.read()
+		if c > 0xffff {
+			r.read()
+		}
+	}
+}
+
+func (r *reader) comment(shebang, lookahead bool) (Comment, bool) {
+	start := r.pos
+	kind := 0
+	switch {
+	case shebang && r.pos.Offset == 0 && r.peek() == '#' && r.next() == '!',
+		r.peek() == '/' && r.next() == '/':
+		r.readWhile(func(c int) bool { return c != '\n' && c != eof })
+	case r.peek() == '/' && r.next() == '*':
+		kind = 1
+		r.read()
+		r.read()
+		for r.peek() != eof && !(r.peek() == '*' && r.next() == '/') {
+			r.read()
+		}
+		if r.peek() == eof {
+			if lookahead {
+				// In JSX text this may be a literal slash and star.
+				return Comment{}, false
+			}
+			r.fail(start, "Unterminated block comment")
+		}
+		r.read()
+		r.read()
+	default:
+		return Comment{}, false
+	}
+	return Comment{kind, r.span(start), Range{start, r.pos}}, true
+}
+
+func (r *reader) skipTrivia(pending *[]Comment, shebang bool) bool {
+	if whitespace(r.peek()) {
+		r.readWhile(whitespace)
+		return true
+	}
+	if comment, ok := r.comment(shebang, false); ok {
+		*pending = append(*pending, comment)
+		return true
+	}
+	return false
 }

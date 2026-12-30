@@ -2,6 +2,8 @@ package syntax
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 )
@@ -36,6 +38,11 @@ type JSXText struct {
 	Value string `json:"value"`
 }
 
+func isJSXComponent(tag string) bool {
+	first, _ := utf8.DecodeRuneInString(tag)
+	return unicode.IsUpper(first) || strings.Contains(tag, ".")
+}
+
 func (p *parser) jsx(start lexer.Position) Node {
 	p.enter()
 	defer func() { p.depth-- }()
@@ -47,7 +54,7 @@ func (p *parser) jsx(start lexer.Position) Node {
 		return &Fragment{p.location(JSXFragment, start), children}
 	}
 	tag, reference := p.jsxName()
-	if !(tag[0] >= 'A' && tag[0] <= 'Z') && !strings.Contains(tag, ".") {
+	if !isJSXComponent(tag) {
 		reference = nil
 	}
 	attributes := make([]Node, 0)

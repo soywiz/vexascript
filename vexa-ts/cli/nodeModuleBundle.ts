@@ -4,7 +4,7 @@ import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarS
 import type { Program, Statement } from "../compiler/syntax/ast";
 import { bindingIdentifiers } from "../compiler/syntax/bindingPatterns";
 import { parseSource, type ParseArtifacts, type ParsedSource } from "../compiler/parse";
-import { tokenize, TokenType, visitTokens, type ScannedToken, type Token } from "../compiler/lexer/tokenizer";
+import { tokenize, TokenType, visitTokens, type Token } from "../compiler/lexer/tokenizer";
 import { emitProgram } from "../compiler/runtime/jsemit/emitter";
 import {
   asTextModulePath,
@@ -644,9 +644,9 @@ function rewriteDynamicImportOccurrences(source: string, occurrences: readonly S
 
 function collectStaticModuleCalls(source: string): StaticModuleCalls {
   const calls: StaticModuleCalls = { requires: new Set<string>(), dynamicImports: [] };
-  let callee: ScannedToken | undefined;
-  let open: ScannedToken | undefined;
-  let specifier: ScannedToken | undefined;
+  let callee: Token | undefined;
+  let open: Token | undefined;
+  let specifier: Token | undefined;
   try {
     visitTokens(source, { language: "typescript" }, (close) => {
       if (

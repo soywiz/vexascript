@@ -1,0 +1,3 @@
+const 𝒜 = () => "component"
+const React = { createElement: (tag: any, props: any) => tag === 𝒜 }
+console.log(<𝒜/>, <𝒶/>)

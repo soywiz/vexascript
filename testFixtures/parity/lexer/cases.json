@@ -1,4 +1,10 @@
 [
+  {"slug":"template-regexp-assignment","title":"recognizes a regexp starting with equals inside interpolation"},
+  {"slug":"template-brace-division","title":"uses the closing brace before a division in interpolation"},
+  {"slug":"jsx-regexp-block","title":"distinguishes a regexp from a JSX block closing marker","options":{"jsx":true}},
+  {"slug":"jsx-unicode-tags","title":"preserves supplementary identifier characters in JSX names","options":{"jsx":true}},
+  {"slug":"jsx-empty-name","title":"rejects a missing nested JSX name before parsing","options":{"jsx":true}},
+  {"slug":"jsx-empty-member","title":"rejects a missing JSX name after a dot","options":{"jsx":true}},
   {"slug":"skips-an-initial-shebang-line-as-trivia","title":"skips an initial shebang line as trivia"},
   {"slug":"tokenize-expression","title":"tokenize expression"},
   {"slug":"tokenizes-expression-without-spaces","title":"tokenizes expression without spaces"},

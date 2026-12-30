@@ -10,6 +10,8 @@ characters and the joiners U+200C and U+200D. Write the characters
 directly, as in `const π = 3.14` or `const 𝒜 = { 日本語: π }`.
 Spelling is preserved, including combining marks. Source positions use
 UTF-16 code units, so `𝒜` occupies two units.
+JSX tag names and attribute names also accept supplementary identifier
+characters, as in `<𝒜 𝒳-y="label"/>`. A hyphen can continue a JSX name.
 
 ## String templates
 
@@ -2164,6 +2166,12 @@ declare class RegExp {}
 let matcher: RegExp = /a[0-9]+/gi
 ```
 
+Expression positions include braced template substitutions and JSX containers.
+For example, `` `${/=/.test(text)}` `` starts with a regular expression,
+while the slash in `` `${count / 2}` `` divides the preceding value.
+In JSX, `{/if/.test(text)}` evaluates a regular expression and `{/if}`
+closes a conditional block.
+
 A regular-expression literal is also a built-in matcher pattern for `is` and
 subject `match`. It only matches string subjects, uses search semantics, and
 narrows a successful `unknown`, `any`, or union subject to its string portion.
@@ -2207,7 +2215,7 @@ val fragment = <><Header/><Body {...props}/></>
 
 Supported features mirror JSX/TSX:
 
-- Intrinsic elements with a lowercase tag name (`<div>`) and component/dotted tags (`<Foo>`, `<Foo.Bar>`).
+- A name beginning with a Unicode uppercase letter (`<Foo>`, `<𝒜>`) or containing a dot (`<ui.Button>`) refers to a component. Other names such as `<div>` are intrinsic tags. Each segment needs a name. Use `<>...</>` for a fragment.
 - Self-closing elements (`<input/>`), fragments (`<>...</>`), and nested elements.
 - Attributes: string values (`class="x"`), expression containers (`value={expr}`), boolean shorthand (`disabled`), and spread attributes (`{...props}`).
 - Children: text (with JSX whitespace normalization), expression containers (`{expr}`), nested elements, and Svelte-style `{#for}` / `{#if}` blocks.

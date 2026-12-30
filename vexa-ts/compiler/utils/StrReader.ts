@@ -40,17 +40,9 @@ export class StrReader {
 
     skip(count: number = 1): number {
         const initial = this._offset
-        let remaining = count
-        while (remaining > 0 && this._offset < this.length) {
-            const code = this.str.charCodeAt(this._offset)
-            this._offset += 1
-            if (code === 10) {
-                this._line += 1
-                this._column = 0
-            } else {
-                this._column += 1
-            }
-            remaining -= 1
+        while (count > 0 && this.hasMore) {
+            this.readCode()
+            count--
         }
         return initial
     }
@@ -60,12 +52,30 @@ export class StrReader {
     }
 
     readCode(): number {
-        return this.str.charCodeAt(this.skip(1))
+        const code = this.str.charCodeAt(this._offset)
+        if (this._offset < this.str.length) {
+            this._offset++
+            if (code === 10) {
+                this._line++
+                this._column = 0
+            } else {
+                this._column++
+            }
+        }
+        return code
     }
 
     readCount(count: number): string {
         const result = this.str.substring(this.offset, this.offset + count)
         this.skip(result.length)
         return result
+    }
+
+    /** Consume a span already scanned up to a known in-bounds end without line breaks. */
+    readInlineTo(end: number): string {
+        const start = this._offset
+        this._offset = end
+        this._column += end - start
+        return this.str.slice(start, end)
     }
 }

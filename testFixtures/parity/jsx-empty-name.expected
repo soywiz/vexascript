@@ -1,0 +1,4 @@
+@WORK@/incomplete.vx:1:5 - error MYL1001: Expected JSX tag name
+1 <p>< /></p>
+      ~
+Compilation failed for @WORK@/incomplete.vx

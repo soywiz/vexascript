@@ -2,6 +2,16 @@ import { describe, expect, it } from "../test/expect";
 import { StrReader } from "./StrReader";
 
 describe("StrReader", () => {
+    it("advances once over an already scanned single-line token in UTF-16 units", () => {
+        const reader = new StrReader("\n𝒜bc+1");
+        reader.read();
+        expect(reader.readInlineTo(5)).toBe("𝒜bc");
+        expect(reader.offset).toBe(5);
+        expect(reader.line).toBe(1);
+        expect(reader.column).toBe(4);
+        expect(reader.peek()).toBe("+");
+    });
+
     it("reads characters in order", () => {
         const reader = new StrReader("abc");
 

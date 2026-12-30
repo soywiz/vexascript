@@ -1,6 +1,25 @@
 package lexer
 
-import "unicode/utf16"
+import (
+	"encoding/json"
+	"slices"
+	"unicode/utf16"
+
+	"github.com/soywiz/vexascript"
+)
+
+// Longest operators precede their prefixes in the shared lexer vocabulary.
+type tokenVocabulary struct {
+	Operators, ExpressionKeywords, ExpressionSymbols []string
+}
+
+var vocabulary = func() tokenVocabulary {
+	var words tokenVocabulary
+	if err := json.Unmarshal(vexascript.LexerTokens, &words); err != nil {
+		panic(err)
+	}
+	return words
+}()
 
 func hexValue(c int) int {
 	switch {
@@ -41,7 +60,7 @@ func numberSuffix(c int) bool {
 	return c == 'n' || c == 'N' || c == 'L' || c == 'i'
 }
 
-func (r *reader) number(start Position) Text {
+func (r *reader) readNumber(start Position) Text {
 	first := r.read()
 	baseName := ""
 	var valid func(int) bool
@@ -63,7 +82,7 @@ func (r *reader) number(start Position) Text {
 		r.read()
 		message := "Invalid " + baseName + " number literal"
 		r.digits(start, valid, message, false, true)
-		if IsIdentifierPart(r.peek()) && !numberSuffix(r.peek()) {
+		if IsIdentifierPart(r.identifierCode()) && !numberSuffix(r.peek()) {
 			r.fail(start, message)
 		}
 	} else {
@@ -75,7 +94,7 @@ func (r *reader) number(start Position) Text {
 		if digit(next) {
 			r.read()
 			r.digits(start, digit, invalid, false, true)
-		} else if !identifierStart(next) && next != '.' {
+		} else if !identifierStart(r.identifierCodeAt(r.pos.Offset+1)) && next != '.' {
 			r.read()
 		}
 	}
@@ -93,7 +112,7 @@ func (r *reader) number(start Position) Text {
 }
 
 func (r *reader) appendEscape(value Text, start Position, template bool) Text {
-	code := r.escape(start, template)
+	code := r.readEscape(start, template)
 	// Preserve individual UTF-16 code units, including escaped surrogates.
 	if code <= 0xffff {
 		return append(value, uint16(code))
@@ -101,7 +120,7 @@ func (r *reader) appendEscape(value Text, start Position, template bool) Text {
 	return utf16.AppendRune(value, rune(code))
 }
 
-func (r *reader) escape(start Position, template bool) int {
+func (r *reader) readEscape(start Position, template bool) int {
 	context := "string literal"
 	if template {
 		context = "template literal"
@@ -146,7 +165,7 @@ func (r *reader) escape(start Position, template bool) int {
 			}
 		}
 	}
-	if escaped >= 33 && escaped <= 126 {
+	if escaped >= 33 && escaped <= 126 || identifierStart(escaped) {
 		return escaped
 	}
 	if template {
@@ -204,28 +223,21 @@ func allowsRegExp(previous *Token) bool {
 	}
 	switch previous.Kind {
 	case Identifier:
-		switch previous.Value.String() {
-		case "return", "throw", "case", "delete", "void", "typeof", "await", "yield",
-			"in", "instanceof", "is", "new", "default", "else", "do", "when":
-			return true
-		}
+		return slices.Contains(vocabulary.ExpressionKeywords, previous.Value.String())
 	case Symbol:
-		switch previous.Value.String() {
-		case "(", "{", "[", ",", ";", ":", "=", "+=", "-=", "*=", "**=", "/=", "%=", "<<=", ">>=", ">>>=",
-			"&=", "|=", "^=", "&&=", "||=", "??=", "?", "=>", "->", "|>", "||", "&&", "??", "|", "^", "&",
-			"==", "!=", "===", "!==", "<", ">", "<=", ">=", "<=>", "+", "-", "*", "/", "\\", "%", "**", "!", "~", "...":
-			return true
-		}
+		return slices.Contains(vocabulary.ExpressionSymbols, previous.Value.String())
 	}
 	return false
 }
 
-func (r *reader) regexpMatchArm() bool {
+// Both the match-arm lookahead and the actual scan stop on the same
+// closing slash, line break or EOF. Only the actual scan reports errors.
+func (r *reader) regexpEnd() int {
 	escaped, inClass := false, false
 	for index := r.pos.Offset + 1; index < len(r.source); index++ {
 		c := r.source[index]
 		if c == '\n' || c == '\r' {
-			return false
+			return index
 		}
 		switch {
 		case escaped:
@@ -237,55 +249,41 @@ func (r *reader) regexpMatchArm() bool {
 		case c == ']':
 			inClass = false
 		case c == '/' && !inClass:
-			index++
-			for IsIdentifierPart(r.at(index)) {
-				index++
-			}
-			for whitespace(r.at(index)) {
-				index++
-			}
-			return matchesASCII(r.source[index:], "->")
+			return index
 		}
 	}
-	return false
+	return len(r.source)
+}
+
+func (r *reader) looksLikeRegularExpressionMatchArm() bool {
+	end := r.regexpEnd()
+	if r.at(end) != '/' {
+		return false
+	}
+	probe := *r
+	probe.pos.Offset = end + 1
+	probe.readName(false)
+	probe.readWhile(whitespace)
+	return matchesASCII(r.source[probe.pos.Offset:], "->")
 }
 
 func (r *reader) regexp(start Position) Text {
-	r.read()
-	escaped, inClass := false, false
-	for r.peek() != eof {
-		c := r.read()
-		if c == '\n' || c == '\r' {
-			break
-		}
-		switch {
-		case escaped:
-			escaped = false
-		case c == '\\':
-			escaped = true
-		case c == '[':
-			inClass = true
-		case c == ']':
-			inClass = false
-		case c == '/' && !inClass:
-			if r.pos.Offset == start.Offset+2 {
-				r.fail(start, "Empty regular expression literal")
-			}
-			r.readWhile(IsIdentifierPart)
-			return r.span(start)
-		}
+	end := r.regexpEnd()
+	r.pos.Column += end - r.pos.Offset
+	r.pos.Offset = end
+	if r.read() != '/' {
+		r.fail(start, "Unterminated regular expression literal")
 	}
-	r.fail(start, "Unterminated regular expression literal")
-	return nil
+	r.readName(false)
+	return r.span(start)
 }
 
-func (l *lexer) codeToken(previous *Token, interpolation bool) Token {
+func (l *lexer) codeToken(previous *Token) Token {
 	start := l.pos
 	c, next := l.peek(), l.next()
 	switch {
 	case c == '/' && next != '/' && next != '*' &&
-		(!interpolation || next != '=' && next != eof) &&
-		(allowsRegExp(previous) || !interpolation && l.regexpMatchArm()):
+		(allowsRegExp(previous) || l.looksLikeRegularExpressionMatchArm()):
 		return l.fragment(start, RegExp, l.regexp(start))
 	case c == '"' || c == '\'':
 		return l.quoted(start, String)
@@ -293,10 +291,10 @@ func (l *lexer) codeToken(previous *Token, interpolation bool) Token {
 		l.read()
 		return l.quoted(start, Character)
 	case identifierStart(l.identifierCode()):
-		l.readIdentifier()
+		l.readName(false)
 		return l.fragment(start, Identifier, l.span(start))
 	case digit(c) || c == '.' && digit(next):
-		return l.fragment(start, Number, l.number(start))
+		return l.fragment(start, Number, l.readNumber(start))
 	default:
 		// A topic ends an operand, so the slash following it starts division.
 		symbol := l.symbol()
@@ -305,4 +303,39 @@ func (l *lexer) codeToken(previous *Token, interpolation bool) Token {
 		}
 		return l.fragment(start, Symbol, symbol)
 	}
+}
+
+func matchesASCII(text Text, word string) bool {
+	if len(text) < len(word) {
+		return false
+	}
+	for i := range word {
+		if text[i] != uint16(word[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+var operatorPrefixes = func() map[uint16][]string {
+	prefixes := make(map[uint16][]string)
+	for _, operator := range vocabulary.Operators {
+		first := uint16(operator[0])
+		prefixes[first] = append(prefixes[first], operator)
+	}
+	return prefixes
+}()
+
+func (r *reader) symbol() Text {
+	start := r.pos
+	next := r.source[r.pos.Offset:]
+	words := operatorPrefixes[next[0]]
+	if index := slices.IndexFunc(words, func(word string) bool { return matchesASCII(next, word) }); index >= 0 {
+		for range len(words[index]) {
+			r.read()
+		}
+	} else {
+		r.read()
+	}
+	return r.span(start)
 }

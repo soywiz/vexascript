@@ -73,6 +73,9 @@ var NodeBuiltins []byte
 //go:embed vexa-ts/compiler/operator-names.json
 var OperatorNames []byte
 
+//go:embed vexa-ts/compiler/lexer/tokens.json
+var LexerTokens []byte
+
 //go:embed vexa-ts/compiler/runtime/es2025.d.ts
 var ECMAScriptDeclarations string
 

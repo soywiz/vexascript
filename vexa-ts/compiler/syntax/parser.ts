@@ -2,6 +2,7 @@ import { AnnotationApplication, AnnotationStatement, ArrayBindingPattern, ArrayH
 import { ListReader } from "compiler/utils/ListReader";
 import { ArrayComprehension } from "compiler/syntax/ast";
 import { containsIdentifier } from "compiler/syntax/traversal";
+import { isJsxComponent, normalizeJsxText } from "./jsx";
 import { ClassInitBlock } from "compiler/syntax/ast";
 import { SourcePosition, SourceRange, Token, TokenType, type TokenizeLanguage } from "../lexer/tokenizer";
 import { hasLineBreakBetween, isClassMemberModifier, isEofToken, isLikelyStatementStart, typeTokenText } from "../lexer/tokenHelpers";
@@ -51,30 +52,6 @@ const BINARY_OPERATOR_INFO: Record<InfixOperator, { precedence: number; assoc: B
     "%": { precedence: 11, assoc: "left" },
     "**": { precedence: 12, assoc: "right" }
 };
-
-/**
- * Applies JSX whitespace normalization to raw element text: whitespace runs that
- * span a line break collapse, leading/trailing blank lines are removed, and the
- * surviving lines are joined with single spaces. Text without a line break keeps
- * its inner spacing intact (matching JSX/TSX semantics).
- */
-export function normalizeJsxText(raw: string): string {
-    const lines = raw.split(/\r\n|\n|\r/);
-    const pieces: string[] = [];
-    for (let i = 0; i < lines.length; i += 1) {
-        let line = lines[i] ?? "";
-        if (i !== 0) {
-            line = line.replace(/^[ \t]+/, "");
-        }
-        if (i !== lines.length - 1) {
-            line = line.replace(/[ \t]+$/, "");
-        }
-        if (line.length > 0) {
-            pieces.push(line);
-        }
-    }
-    return pieces.join(" ");
-}
 
 function appendCompactTypeToken(text: string, token: Token): string {
     const tokenText = typeTokenText(token);
@@ -4503,7 +4480,6 @@ export class Parser {
         if (first?.type !== TokenType.IDENTIFIER) {
             this.fail("Expected JSX tag name", this.tokenAt(first));
         }
-        const segments = [first.value];
         let text = first.value;
         let reference: Expr = this.buildIdentifierFromToken(first);
         while (this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === ".") {
@@ -4512,7 +4488,6 @@ export class Parser {
             if (part?.type !== TokenType.IDENTIFIER) {
                 this.fail("Expected identifier after '.' in JSX tag name", this.tokenAt(part));
             }
-            segments.push(part.value);
             text += "." + part.value;
             const property = this.buildIdentifierFromToken(part);
             reference = this.attachNodeBounds(
@@ -4521,8 +4496,7 @@ export class Parser {
                 part
             );
         }
-        const isComponent = /^[A-Z]/.test(first.value) || segments.length > 1;
-        return isComponent ? { text, reference } : { text };
+        return isJsxComponent(text) ? { text, reference } : { text };
     }
 
     private parseJsxAttributes(): JsxAttributeLike[] {

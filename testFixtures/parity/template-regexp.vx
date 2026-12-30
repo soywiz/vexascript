@@ -1,0 +1,2 @@
+const value = "a=b"
+console.log(`${/=/.test(value)} ${8 / 2}`)

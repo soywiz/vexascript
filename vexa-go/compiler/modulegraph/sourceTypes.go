@@ -353,26 +353,30 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	for _, name := range decl.Specifiers {
 		found := sources.exportedDeclaration(entry, name.Imported.Name, make(map[declarationKey]bool))
 		sources.installTypeImport(types, name.BoundName().Name, found)
-		if !vexa {
+		if decl.TypeOnly || name.TypeOnly || found.typeOnly {
 			continue
 		}
-		if !packageImport && !decl.TypeOnly && !name.TypeOnly && !found.typeOnly {
+		if !packageImport {
 			// A barrel can forward a value under another name. Use the same
 			// provider that supplied the type, including through export *.
 			path, sourceName := entry, name.Imported.Name
 			if id := declarationIdentifier(found.node); id != nil && found.path != "" {
 				path, sourceName = found.path, id.Name
 			}
-			if strings.EqualFold(filepath.Ext(path), ".vx") {
+			// Reuse the provider's prepared exports even when the immediate
+			// dependency is a TypeScript barrel with no local value binding.
+			provider := sources.values[found.program]
+			if vexa && strings.EqualFold(filepath.Ext(path), ".vx") {
 				if program := sources.program(path); program != nil {
-					if imported, known := sources.valueTypes(path, program).local[sourceName]; known {
-						values[name.BoundName().Name] = imported
-					}
+					provider = sources.valueTypes(path, program)
 				}
 			}
+			if imported, known := provider.local[sourceName]; known {
+				values[name.BoundName().Name] = imported
+			}
 		}
-		if node, ok := found.node.(*syntax.Class); ok && packageImport {
-			if !decl.TypeOnly && !name.TypeOnly && !found.typeOnly && isPublicClass(node) &&
+		if node, ok := found.node.(*syntax.Class); ok && vexa && packageImport {
+			if isPublicClass(node) &&
 				node.Name.Name == name.Imported.Name && node.Name.Name == name.BoundName().Name {
 				values[node.Name.Name] = analysis.ImportedType{Class: true, Type: node.Name.Name}
 			}

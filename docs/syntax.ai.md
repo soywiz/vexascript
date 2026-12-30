@@ -31,6 +31,12 @@ match (str.codePointAt(0)) {
 Backtick templates accept both `${expression}` and `$identifier`; use `\$` for
 a literal dollar sign.
 
+Use `${/=/.test(text)}` for a regular expression inside a template.
+In JSX, `{/if/.test(text)}` is an expression and `{/if}` ends a block.
+Use uppercase Unicode or dotted JSX names for component references
+(`<𝒜/>`, `<ui.Button/>`). Use `<>...</>` for a fragment. Empty name
+segments such as `<Box./>` are invalid.
+
 Use `${value}` in tagged templates in both languages. A tag receives raw
 segments and substitutions. `$value` inside a tagged template is literal.
 Use ``fn(`hello $value`)`` to pass one interpolated VexaScript string.

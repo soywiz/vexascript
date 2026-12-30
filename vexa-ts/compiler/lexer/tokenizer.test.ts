@@ -1,5 +1,5 @@
 import { assert, describe, it, readFile } from "../test/expect";
-import { TokenizeError, TokenType, tokenize, type TokenizeOptions } from "./tokenizer";
+import { TokenizeError, TokenType, tokenize, visitTokens, type Token, type TokenizeOptions } from "./tokenizer";
 
 const fixtures = new URL("../../../testFixtures/parity/lexer/", import.meta.url);
 
@@ -28,6 +28,12 @@ describe("shared tokenizer fixtures", async () => {
       ]);
       const tokens = tokenizeFixture(input, options);
       assert.equal(JSON.stringify(tokens), JSON.stringify(JSON.parse(expected)));
+      if (Array.isArray(tokens)) {
+        const visited: Token[] = [];
+        visitTokens(input, options ?? {}, token => visited.push(token));
+        assert.deepEqual(visited, tokens);
+        assert.deepEqual(visited.map(token => token.template), tokens.map(token => token.template));
+      }
     });
   }
 });

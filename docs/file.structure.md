@@ -63,11 +63,12 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 
 - Parser:
   - Main parser implementation: `vexa-ts/compiler/syntax/parser.ts`
+  - Both `compiler/syntax/jsx` modules classify component references and normalize JSX text. The TypeScript parser still owns the token-consuming JSX productions.
   - Pure token classification helpers (isEofToken, hasLineBreakBetween, typeTokenText, isLikelyStatementStart, isClassMemberModifier) extracted from the parser: `vexa-ts/compiler/lexer/tokenHelpers.ts`, tests: `vexa-ts/compiler/lexer/tokenHelpers.test.ts`
   - Parser tests: `vexa-ts/compiler/syntax/parser.expression.test.ts`, `vexa-ts/compiler/syntax/parser.statement.test.ts`, `vexa-ts/compiler/syntax/parser.program.test.ts`, and `vexa-ts/compiler/syntax/parser.file-recovery.test.ts`
 - Tokenizer:
-  - Tokenization and lexical errors: `vexa-ts/compiler/lexer/tokenizer.ts`
-  - Tokenizer tests: `vexa-ts/compiler/lexer/tokenizer.test.ts`
+  - Both `compiler/lexer/` trees use `tokenizer` for dispatch, `tokenHelpers` for identifiers and trivia, `tokenBuffer` for tokens, positions and errors, `literals` for ordinary code tokens and escapes, `template` for interpolations, and `jsx` for elements and expression containers. The TypeScript buffer can stream the same tokens to the reference index. The Go buffer can store packed positions for the parser.
+  - `vexa-ts/compiler/lexer/tokens.json` supplies compound operators in longest-match order and the preceding keywords and symbols that allow a regular expression. TypeScript imports it directly and Go embeds it via `version.go`. The two tokenizer tests read the same transcripts in `testFixtures/parity/lexer/`.
 - AST:
   - AST node definitions: `vexa-ts/compiler/syntax/ast.ts`
   - Binding-pattern traversal helpers: `vexa-ts/compiler/syntax/bindingPatterns.ts`

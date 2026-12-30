@@ -1,9 +1,13 @@
 package lexer
 
+func syntheticSymbol(value string, at Position) Token {
+	return Token{Kind: Symbol, Value: ascii(value), Range: Range{at, at}}
+}
+
 // Template contents become concatenations with synthetic punctuation, which
 // preserves the source ranges used by the parser, diagnostics and editor.
 func (l *lexer) template(previous *Token) []Token {
-	allowShorthand := !l.options.TypeScript && (allowsRegExp(previous) || previous.Value.String() == "yield")
+	allowShorthand := !l.options.TypeScript && allowsRegExp(previous)
 	start := l.pos
 	l.read()
 	literalStart := l.pos
@@ -12,7 +16,6 @@ func (l *lexer) template(previous *Token) []Token {
 	rawStart := l.pos.Offset
 	var fragments []Token
 	var value Text
-	hadInterpolation := false
 	template := &Template{Start: start}
 
 	pushPlus := func(at Position) {
@@ -26,7 +29,7 @@ func (l *lexer) template(previous *Token) []Token {
 		switch char := l.read(); char {
 		case '`':
 			template.Parts = append(template.Parts, l.source[rawStart:charStart.Offset])
-			if !hadInterpolation && len(value) == 0 {
+			if len(fragments) == 0 && len(value) == 0 {
 				fragments = []Token{l.fragment(start, String, nil)}
 			} else {
 				pushPlus(charStart)
@@ -43,7 +46,6 @@ func (l *lexer) template(previous *Token) []Token {
 				value = append(value, '$')
 				continue
 			}
-			hadInterpolation = true
 			if len(value) > 0 || len(fragments) == 0 {
 				pushPlus(charStart)
 				fragments = append(fragments, Token{Kind: String, Value: value, Range: Range{literalStart, charStart}})
@@ -59,7 +61,7 @@ func (l *lexer) template(previous *Token) []Token {
 				rawStart = l.pos.Offset
 			} else {
 				identifierStart := l.pos
-				l.readIdentifier()
+				l.readName(false)
 				pushPlus(charStart)
 				fragments = append(fragments,
 					syntheticSymbol("(", charStart),
@@ -77,49 +79,33 @@ func (l *lexer) template(previous *Token) []Token {
 }
 
 func (l *lexer) templateExpression(fragments []Token, templateStart Position) []Token {
-	previous := fragments[len(fragments)-1]
 	depth := 1
 	var comments []Comment
 	for l.peek() != eof {
-		if whitespace(l.peek()) {
-			l.readWhile(whitespace)
-			continue
-		}
-		if comment, ok := l.comment(false, false); ok {
-			comments = append(comments, comment)
+		if l.skipTrivia(&comments, false) {
 			continue
 		}
 
-		start := l.pos
+		previous := &fragments[len(fragments)-1]
 		switch l.peek() {
-		case '{', '}':
-			char := l.read()
-			if char == '{' {
-				depth++
-			} else {
-				depth--
-				if depth == 0 {
-					return fragments
-				}
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				l.read()
+				return fragments
 			}
-			token := l.fragment(start, Symbol, l.span(start))
-			token.setLeadingComments(comments)
-			fragments = append(fragments, token)
 		case '`':
-			for _, token := range l.template(&previous) {
-				if len(comments) > 0 {
-					token.setLeadingComments(comments)
-					comments = nil
-				}
-				fragments = append(fragments, token)
-				previous = token
-			}
-		default:
-			token := l.codeToken(&previous, true)
-			token.setLeadingComments(comments)
-			fragments = append(fragments, token)
-			previous = token
+			nested := l.template(previous)
+			nested[0].setLeadingComments(comments)
+			fragments = append(fragments, nested...)
+			comments = nil
+			continue
 		}
+		token := l.codeToken(previous)
+		token.setLeadingComments(comments)
+		fragments = append(fragments, token)
 		comments = nil
 	}
 	l.fail(templateStart, "Unterminated template interpolation")

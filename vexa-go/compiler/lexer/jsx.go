@@ -72,7 +72,17 @@ func (l *lexer) startsGenericSignature(previous *Token) bool {
 	return false
 }
 
-func jsxNamePart(c int) bool { return IsIdentifierPart(c) || c == '-' }
+// A leading slash can also start a regular expression such as /if/.
+func (l *lexer) jsxBlockEnd() bool {
+	probe := l.reader
+	probe.read()
+	if !identifierStart(probe.identifierCode()) {
+		return false
+	}
+	probe.readName(false)
+	probe.readWhile(whitespace)
+	return probe.peek() == '}'
+}
 
 func (l *lexer) punctuation() {
 	start := l.pos
@@ -82,7 +92,10 @@ func (l *lexer) punctuation() {
 
 func (l *lexer) jsxName() string {
 	start := l.pos
-	l.readWhile(jsxNamePart)
+	if !identifierStart(l.identifierCode()) {
+		l.fail(start, "Expected JSX tag name")
+	}
+	l.readName(true)
 	value := l.span(start)
 	l.push(l.fragment(start, Identifier, value))
 	return value.String()
@@ -134,7 +147,7 @@ func (l *lexer) jsxAttributes() {
 			l.jsxExpression()
 			continue
 		}
-		if !identifierStart(l.peek()) {
+		if !identifierStart(l.identifierCode()) {
 			l.fail(l.pos, "Unexpected character in JSX opening tag")
 		}
 		l.jsxName()
@@ -160,7 +173,7 @@ func (l *lexer) jsxExpression() {
 	l.punctuation() // {
 	depth, first := 1, true
 	for l.peek() != eof {
-		if l.skipTrivia(false) {
+		if l.skipTrivia(&l.pending, false) {
 			continue
 		}
 		switch {
@@ -174,7 +187,7 @@ func (l *lexer) jsxExpression() {
 				return
 			}
 			continue
-		case first && l.peek() == '/' && identifierStart(l.next()):
+		case first && l.peek() == '/' && l.jsxBlockEnd():
 			// JSX block closing markers such as {/if} use a punctuation slash.
 			l.punctuation()
 		default:
@@ -186,27 +199,22 @@ func (l *lexer) jsxExpression() {
 }
 
 func (l *lexer) peekClosingTag() (string, bool) {
-	index := l.pos.Offset + 2
-	for whitespace(l.at(index)) {
-		index++
-	}
-	if l.at(index) == '>' {
+	probe := l.reader
+	probe.read()
+	probe.read()
+	probe.readWhile(whitespace)
+	if probe.peek() == '>' {
 		return "", true
 	}
-
-	start := index
-	for identifierStart(l.at(index)) {
-		for jsxNamePart(l.at(index)) {
-			index++
+	start := probe.pos
+	for identifierStart(probe.identifierCode()) {
+		probe.readName(true)
+		if probe.peek() != '.' {
+			tag := probe.span(start)
+			probe.readWhile(whitespace)
+			return tag.String(), probe.peek() == '>'
 		}
-		if l.at(index) != '.' {
-			end := index
-			for whitespace(l.at(index)) {
-				index++
-			}
-			return l.source[start:end].String(), l.at(index) == '>'
-		}
-		index++
+		probe.read()
 	}
 	return "", false
 }

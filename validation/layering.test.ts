@@ -148,16 +148,22 @@ describe("layering", () => {
     }
   });
 
+  async function modules(backend: string, directory: string, transport?: string) {
+    return (await readdir(`vexa-${backend}/compiler/${directory}`))
+      .filter(name => name.endsWith("." + backend) && !name.endsWith(".test.ts") && !name.endsWith("_test.go"))
+      .filter(name => name !== transport)
+      .map(name => name.slice(0, -backend.length - 1))
+      .sort();
+  }
+
+  it("pairs every lexer module across backends", async () => {
+    expect(await modules("ts", "lexer")).toEqual(await modules("go", "lexer"));
+  });
+
   it("pairs every shared LSP module across backends", async () => {
     // The browser worker uses the language-server library for framing.
     // The native stdio server implements framing itself.
-    const modules = async (backend: string, transport: string) =>
-      (await readdir(`vexa-${backend}/compiler/lsp`))
-        .filter(name => name.endsWith("." + backend) && !name.endsWith(".test.ts") && !name.endsWith("_test.go"))
-        .filter(name => name !== transport)
-        .map(name => name.slice(0, -backend.length - 1))
-        .sort();
-    expect(await modules("ts", "server-browser.ts")).toEqual(await modules("go", "framing.go"));
+    expect(await modules("ts", "lsp", "server-browser.ts")).toEqual(await modules("go", "lsp", "framing.go"));
   });
 
   it("keeps core compiler layers free of static editor and LSP imports", async () => {

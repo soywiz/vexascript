@@ -45,6 +45,11 @@ val greeting = `Hello $name; next year you are ${age + 1}`
 
 TypeScript requires `${name}` for the first interpolation.
 
+Both modes recognize regular expressions at the start of a braced substitution,
+including patterns such as `/=/`. JSX expression containers follow the same
+rule. In VexaScript, `{/if}` also has a specific meaning as a block terminator,
+distinct from the expression `{/if/.test(text)}`.
+
 Both modes use JavaScript tagged templates. Tags receive raw strings and
 separate substitutions. To migrate a VexaScript function that expects one
 string, replace `` dedent`hello $name` `` with ``dedent(`hello $name`)``.
@@ -53,6 +58,8 @@ An unbraced `$name` in a tagged template is literal text.
 ## Shared identifier and call signature syntax
 
 Both modes accept literal Unicode names such as `π`, `𝒜` and `ಠ_ಠ`.
+When JSX is enabled, uppercase Unicode names such as `<𝒜/>` refer to
+components in both modes. Lowercase `<𝒶/>` passes a string to the factory.
 VexaScript also accepts those names in shorthand string interpolation.
 TypeScript requires braces for interpolation.
 
