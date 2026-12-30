@@ -1,0 +1,10 @@
+interface State { entry: string }
+val item: State = { entry: "x" }
+val entry = "literal"
+val other: State = { entry }
+function show(s: State) { console.log(s.entry) }
+show({ entry: "x" })
+interface Score { entry: number }
+val score: Score = { entry: 45 }
+console.log(item.entry, other.entry, score.entry)
+show({ entry })

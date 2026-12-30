@@ -1,0 +1,20 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nentry: string\n```"},"range":{"start":{"line":1,"character":20},"end":{"line":1,"character":25}}}}
+{"id":4,"result":{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":23}}}}
+{"id":5,"result":[{"label":"entry","kind":5,"detail":"Object property: string","sortText":"0-0000-entry","insertText":"entry: ","command":{"title":"Trigger suggest","command":"editor.action.triggerSuggest"}}]}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nentry: string\n```"},"range":{"start":{"line":5,"character":7},"end":{"line":5,"character":12}}}}
+{"id":7,"result":{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":23}}}}
+{"id":8,"result":{"contents":{"kind":"markdown","value":"```typescript\nentry: number\n```"},"range":{"start":{"line":7,"character":21},"end":{"line":7,"character":26}}}}
+{"id":9,"result":{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":6,"character":18},"end":{"line":6,"character":23}}}}
+{"id":10,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst entry: string\n```"},"range":{"start":{"line":3,"character":21},"end":{"line":3,"character":26}}}}
+{"id":11,"result":{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":2,"character":4},"end":{"line":2,"character":9}}}}
+{"id":12,"result":{"contents":{"kind":"markdown","value":"```typescript\nconst entry: string\n```"},"range":{"start":{"line":9,"character":7},"end":{"line":9,"character":12}}}}
+{"id":13,"result":{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":2,"character":4},"end":{"line":2,"character":9}}}}
+{"id":14,"result":[{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":2,"character":4},"end":{"line":2,"character":9}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":3,"character":21},"end":{"line":3,"character":26}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":9,"character":7},"end":{"line":9,"character":12}}}]}
+{"id":15,"result":[{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":0,"character":18},"end":{"line":0,"character":23}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":1,"character":20},"end":{"line":1,"character":25}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":4,"character":40},"end":{"line":4,"character":45}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":5,"character":7},"end":{"line":5,"character":12}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":8,"character":17},"end":{"line":8,"character":22}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":8,"character":30},"end":{"line":8,"character":35}}}]}
+{"id":16,"result":[{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":6,"character":18},"end":{"line":6,"character":23}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":7,"character":21},"end":{"line":7,"character":26}}},{"uri":"file://@WORK@/local-object-fields.vx","range":{"start":{"line":8,"character":43},"end":{"line":8,"character":48}}}]}
+{"id":17,"result":[{"label":"entry","kind":5,"detail":"Object property: string","sortText":"0-0000-entry","insertText":"entry: ","command":{"title":"Trigger suggest","command":"editor.action.triggerSuggest"}}]}
+{"id":18,"result":[{"label":"entry","kind":5,"detail":"Object property: number","sortText":"0-0000-entry","insertText":"entry: ","command":{"title":"Trigger suggest","command":"editor.action.triggerSuggest"}}]}
+{"id":19,"result":[{"label":"entry","kind":5,"detail":"Object property: number","sortText":"0-0000-entry","insertText":"entry: ","command":{"title":"Trigger suggest","command":"editor.action.triggerSuggest"}}]}
+{"id":20,"result":null}

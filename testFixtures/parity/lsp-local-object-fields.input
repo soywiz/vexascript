@@ -1,0 +1,26 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"local-object-fields.vx","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":21}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":21}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":21}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":5,"character":8}},"id":6}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":5,"character":8}},"id":7}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":7,"character":22}},"id":8}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":7,"character":22}},"id":9}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":3,"character":22}},"id":10}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":3,"character":22}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":9,"character":8}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":9,"character":8}},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":3,"character":22},"context":{"includeDeclaration":true}},"id":14}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":21},"context":{"includeDeclaration":true}},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":7,"character":22},"context":{"includeDeclaration":true}},"id":16}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":2},"contentChanges":[{"text":"interface State { entry: string }\nval item: State = { en }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":22}},"id":17}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":3},"contentChanges":[{"text":"interface State { entry: number }\nval item: State = {  }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":20}},"id":18}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":4},"contentChanges":[{"text":"interface State { entry: number }\nval item: State = { en }\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"},"position":{"line":1,"character":22}},"id":19}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":20}
+{"jsonrpc":"2.0","method":"exit","params":{}}

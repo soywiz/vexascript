@@ -130,7 +130,7 @@ func (d *Document) contextualObjectProperty(position Position) (*Hover, *Locatio
 		if object, ok := node.(*syntax.Object); ok {
 			for _, property := range object.Properties {
 				entry, ok := property.(*syntax.ObjectEntry)
-				if !ok || !LSPRange(entry.Key).contains(position) {
+				if !ok || entry.Shorthand || !LSPRange(entry.Key).contains(position) {
 					continue
 				}
 				if entry.Computed {
@@ -145,10 +145,8 @@ func (d *Document) contextualObjectProperty(position Position) (*Hover, *Locatio
 				}
 				if source != "" && declaration != nil {
 					target = &Location{URI(source), LSPRange(declaration)}
-				} else if !entry.Shorthand {
-					if field, _ := d.localFieldAt(position); field != nil {
-						target = &Location{d.URI, field.declaration}
-					}
+				} else if field, _ := d.localFieldAt(position); field != nil {
+					target = &Location{d.URI, field.declaration}
 				}
 				return false
 			}

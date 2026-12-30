@@ -58,6 +58,25 @@ The two local hover routes in TypeScript now match the bound declaration by
 identity. The shared `lsp-local-function-hover` transcript checks 15 locations,
 including a shadowing parameter, generic declarations, arrays and calls.
 
+## Explicit object keys and shorthand reads
+
+Probing every column of a small program found that TypeScript showed the
+whole object over an explicit key in a typed variable initializer. A missing
+declaration was an early suspect, but definition and references were already
+correct. Inspecting the checked literal showed the expected field map. The
+editor only consulted that map inside JSX. Elsewhere the completion list
+fell back to unrelated names such as `eval`. The same contextual fields now
+supply key suggestions and hover for a typed initializer. The TypeScript
+lookup keeps the exact property under the cursor for both keys and values.
+
+In shorthand syntax the key also reads a binding. The Go hover and definition
+providers chose the interface member while references chose the variable.
+The same discrepancy appeared in TypeScript for a call argument. Both
+editors now leave shorthand navigation to the identifier resolver, while
+completion still offers fields during partial edits. The shared
+`lsp-local-object-fields` transcript tests two owners with the same field
+name, a local of that name, calls and a type change with the document open.
+
 ## Execution metadata
 
 - Provider — OpenAI

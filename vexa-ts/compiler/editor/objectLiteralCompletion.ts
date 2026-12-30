@@ -48,22 +48,21 @@ import { createTypedHoverContents } from "./navigation";
 
 type ObjectLiteralExpectedTypeSource =
   | { kind: "call" | "new" | "base"; callee: Expr; argumentIndex: number }
-  | { kind: "jsx-attribute"; expectedType: AnalysisType };
+  | { kind: "contextual"; expectedType: AnalysisType | null; properties: ReadonlyMap<string, AnalysisType> | null };
 
-interface ObjectLiteralCompletionContext {
+interface ObjectLiteralContext {
   expectedTypeSource: ObjectLiteralExpectedTypeSource;
   objectLiteral: ObjectLiteral;
+}
+
+interface ObjectLiteralCompletionContext extends ObjectLiteralContext {
   usedPropertyNames: Set<string>;
 }
 
-interface ObjectLiteralPropertyDefinitionContext {
-  completionContext: ObjectLiteralCompletionContext;
+interface ObjectLiteralPropertyContext {
+  completionContext: ObjectLiteralContext;
   propertyName: string;
-}
-
-interface ObjectLiteralPropertyValueContext {
-  completionContext: ObjectLiteralCompletionContext;
-  propertyName: string;
+  property: ObjectProperty;
 }
 
 interface ObjectLiteralMemberInfo {
@@ -151,7 +150,8 @@ function findObjectLiteralCompletionContext(
     return null;
   }
 
-  const { objectLiteral, position } = baseContext;
+  const { objectLiteral } = baseContext;
+  const position = { line, character };
   const usedPropertyNames = new Set<string>();
   let activePropertyName: string | null = null;
   for (const property of objectLiteral.properties) {
@@ -191,11 +191,7 @@ function findInnermostObjectLiteralCompletionContext(
   analysis: Analysis,
   line: number,
   character: number
-): {
-  expectedTypeSource: ObjectLiteralExpectedTypeSource;
-  objectLiteral: ObjectLiteral;
-  position: { line: number; character: number };
-} | null {
+): ObjectLiteralContext | null {
   const position = { line, character };
   let best: ObjectLiteral | null = null;
   let bestSize = Number.POSITIVE_INFINITY;
@@ -227,48 +223,14 @@ function findInnermostObjectLiteralCompletionContext(
         callee: argumentContext.callee,
         argumentIndex: argumentContext.argumentIndex
       },
-      objectLiteral,
-      position
+      objectLiteral
     };
   }
-  const jsxAttributeType = analysis.getJsxAttributeExpectedTypeAt(line, character);
-  return jsxAttributeType
-    ? {
-        expectedTypeSource: { kind: "jsx-attribute", expectedType: jsxAttributeType },
-        objectLiteral,
-        position
-      }
+  const properties = analysis.getContextualObjectLiteralProperties(objectLiteral);
+  const expectedType = analysis.getJsxAttributeExpectedTypeAt(line, character);
+  return properties || expectedType
+    ? { expectedTypeSource: { kind: "contextual", properties, expectedType }, objectLiteral }
     : null;
-}
-
-function findContextualObjectLiteralPropertyDefinitionContext(
-  ast: Program,
-  analysis: Analysis,
-  line: number,
-  character: number
-): ObjectLiteralPropertyDefinitionContext | null {
-  const completionContext = findObjectLiteralCompletionContext(ast, analysis, line, character);
-  if (!completionContext) {
-    return null;
-  }
-
-  const position = { line, character };
-  for (const property of completionContext.objectLiteral.properties) {
-    if (!(property instanceof ObjectProperty)) {
-      continue;
-    }
-    const objectProperty = property as ObjectProperty;
-    const propertyName = staticObjectPropertyName(objectProperty);
-    const keyRange = nodeRange(objectProperty.key);
-    if (propertyName && keyRange && containsPosition(keyRange, position)) {
-      return {
-        completionContext,
-        propertyName
-      };
-    }
-  }
-
-  return null;
 }
 
 function positionToOffset(text: string, line: number, character: number): number {
@@ -311,49 +273,42 @@ function cursorLooksLikeMissingObjectPropertyValue(
   return betweenKeyAndCursor.includes(":") && /^[\s:]*$/u.test(betweenKeyAndCursor);
 }
 
-function findContextualObjectLiteralPropertyValueContext(
+function contextualObjectProperty(
   ast: Program,
   analysis: Analysis,
   line: number,
   character: number,
-  text: string | undefined
-): ObjectLiteralPropertyValueContext | null {
+  target: "key" | "value" = "key",
+  text?: string
+): ObjectLiteralPropertyContext | null {
   const position = { line, character };
-  const baseContext = findInnermostObjectLiteralCompletionContext(ast, analysis, line, character)
-    ?? findInnermostObjectLiteralCompletionContext(ast, analysis, line, Math.max(0, character - 1));
-  if (!baseContext) {
-    return null;
-  }
-  const completionContext: ObjectLiteralCompletionContext = {
-    expectedTypeSource: baseContext.expectedTypeSource,
-    objectLiteral: baseContext.objectLiteral,
-    usedPropertyNames: new Set<string>()
-  };
+  const completionContext = findInnermostObjectLiteralCompletionContext(ast, analysis, line, character)
+    ?? (target === "value" && character > 0
+      ? findInnermostObjectLiteralCompletionContext(ast, analysis, line, character - 1)
+      : null);
+  if (!completionContext) return null;
 
-  for (const property of completionContext.objectLiteral.properties) {
-    if (!(property instanceof ObjectProperty)) {
-      continue;
+  for (const candidate of completionContext.objectLiteral.properties) {
+    if (!(candidate instanceof ObjectProperty)) continue;
+    const property = candidate as ObjectProperty;
+    // A shorthand identifier is a read of the local value.
+    if (property.shorthand) continue;
+    const propertyName = staticObjectPropertyName(property);
+    if (!propertyName) continue;
+    const keyRange = nodeRange(property.key);
+    const inKey = keyRange && containsPosition(keyRange, position);
+    if (target === "key") {
+      if (!inKey) continue;
+    } else {
+      if (inKey) continue;
+      const valueRange = nodeRange(property.value);
+      const inValue = valueRange && containsPosition(valueRange, position);
+      if (!inValue && !(text && cursorLooksLikeMissingObjectPropertyValue(text, property, line, character))) {
+        continue;
+      }
     }
-    const objectProperty = property as ObjectProperty;
-    const propertyName = staticObjectPropertyName(objectProperty);
-    const keyRange = nodeRange(objectProperty.key);
-    const valueRange = nodeRange(objectProperty.value);
-    const cursorInKey = keyRange ? containsPosition(keyRange, position) : false;
-    const cursorInValue = valueRange ? containsPosition(valueRange, position) : false;
-    if (propertyName && cursorInValue && !cursorInKey) {
-      return {
-        completionContext,
-        propertyName
-      };
-    }
-    if (propertyName && text && cursorLooksLikeMissingObjectPropertyValue(text, objectProperty, line, character)) {
-      return {
-        completionContext,
-        propertyName
-      };
-    }
+    return { completionContext, propertyName, property };
   }
-
   return null;
 }
 
@@ -584,13 +539,13 @@ async function resolveObjectLiteralShape(
 async function resolveExpectedArgumentTypeName(
   ast: Program,
   analysis: Analysis,
-  context: ObjectLiteralCompletionContext,
+  context: ObjectLiteralContext,
   options: CompletionRequestOptions,
   preferSelectedResolution = true
 ): Promise<string | null> {
   const source = context.expectedTypeSource;
-  if (source.kind === "jsx-attribute") {
-    return typeToString(source.expectedType);
+  if (source.kind === "contextual") {
+    return source.expectedType ? typeToString(source.expectedType) : null;
   }
   const calleeRange = nodeRange(source.callee);
   if (preferSelectedResolution && calleeRange) {
@@ -833,13 +788,12 @@ function substituteTypeAliasArguments(declaration: TypeAliasStatement, arguments
 async function resolveObjectLiteralPropertyTypeName(
   ast: Program,
   analysis: Analysis,
-  context: ObjectLiteralCompletionContext,
+  context: ObjectLiteralContext,
   propertyName: string,
   options: CompletionRequestOptions
 ): Promise<ObjectLiteralMemberInfo | null> {
-  const contextualProperties = context.expectedTypeSource.kind === "jsx-attribute"
-    ? analysis.getContextualObjectLiteralProperties(context.objectLiteral)
-    : null;
+  const source = context.expectedTypeSource;
+  const contextualProperties = source.kind === "contextual" ? source.properties : null;
   const contextualPropertyType = contextualProperties?.get(propertyName);
   if (contextualPropertyType) {
     return {
@@ -861,10 +815,10 @@ async function resolveObjectLiteralPropertyTypeName(
 
 function resolveExpectedArgumentType(
   analysis: Analysis,
-  context: ObjectLiteralCompletionContext
+  context: ObjectLiteralContext
 ) {
   const source = context.expectedTypeSource;
-  if (source.kind === "jsx-attribute") {
+  if (source.kind === "contextual") {
     return source.expectedType;
   }
   const calleeRange = nodeRange(source.callee);
@@ -1130,7 +1084,7 @@ export async function resolveContextualObjectLiteralPropertyDefinition(
     return null;
   }
 
-  const propertyContext = findContextualObjectLiteralPropertyDefinitionContext(
+  const propertyContext = contextualObjectProperty(
     context.session.ast,
     context.session.analysis,
     context.line,
@@ -1210,7 +1164,7 @@ export async function resolveContextualObjectLiteralPropertyHover(
     return null;
   }
 
-  const propertyContext = findContextualObjectLiteralPropertyDefinitionContext(
+  const propertyContext = contextualObjectProperty(
     context.session.ast,
     context.session.analysis,
     context.line,
@@ -1237,12 +1191,7 @@ export async function resolveContextualObjectLiteralPropertyHover(
     return null;
   }
 
-  const property = propertyContext.completionContext.objectLiteral.properties.find((candidate) =>
-    candidate instanceof ObjectProperty
-    && staticObjectPropertyName(candidate as ObjectProperty) === propertyContext.propertyName
-  ) as ObjectProperty | undefined;
-  const keyRange = property ? nodeRange(property.key) : null;
-
+  const keyRange = nodeRange(propertyContext.property.key);
   return {
     contents: createTypedHoverContents(propertyContext.propertyName, propertyInfo.typeName),
     ...(keyRange ? { range: keyRange } : {})
@@ -1261,9 +1210,8 @@ export async function buildContextualObjectLiteralCompletionItems(
     return null;
   }
 
-  const contextualProperties = context.expectedTypeSource.kind === "jsx-attribute"
-    ? analysis.getContextualObjectLiteralProperties(context.objectLiteral)
-    : null;
+  const source = context.expectedTypeSource;
+  const contextualProperties = source.kind === "contextual" ? source.properties : null;
   let shape = contextualProperties ? shapeFromContextualProperties(contextualProperties) : null;
   if (!shape) {
     const expectedType = resolveExpectedArgumentType(analysis, context);
@@ -1305,11 +1253,12 @@ export async function buildContextualObjectLiteralValueCompletionItems(
   character: number,
   options: CompletionRequestOptions
 ): Promise<CompletionItem[] | null> {
-  let propertyContext = findContextualObjectLiteralPropertyValueContext(
+  let propertyContext = contextualObjectProperty(
     ast,
     analysis,
     line,
     character,
+    "value",
     options.text
   );
   let resolvedAst = ast;
@@ -1320,11 +1269,12 @@ export async function buildContextualObjectLiteralValueCompletionItems(
     const recoveredText = `${options.text.slice(0, offset)}null${options.text.slice(offset)}`;
     const recoveredSession = await options.recoverAnalysisSession(recoveredText);
     if (recoveredSession.ast && recoveredSession.analysis) {
-      const recoveredContext = findContextualObjectLiteralPropertyValueContext(
+      const recoveredContext = contextualObjectProperty(
         recoveredSession.ast,
         recoveredSession.analysis,
         line,
         character,
+        "value",
         recoveredText
       );
       if (recoveredContext) {
@@ -1361,13 +1311,8 @@ export async function buildContextualObjectLiteralValueCompletionItems(
     property.declarationFilePath ?? (options.uri ? uriToFilePath(options.uri) : null)
   );
 
-  const objectProperty = propertyContext.completionContext.objectLiteral.properties.find((candidate) =>
-    candidate instanceof ObjectProperty
-    && staticObjectPropertyName(candidate as ObjectProperty) === propertyContext.propertyName
-  ) as ObjectProperty | undefined;
-  const stringRange = objectProperty?.value instanceof StringLiteral
-    ? nodeRange(objectProperty.value)
-    : null;
+  const value = propertyContext.property.value;
+  const stringRange = value instanceof StringLiteral ? nodeRange(value) : null;
   const stringContentRange = stringRange
     ? {
         start: { line: stringRange.start.line, character: stringRange.start.character + 1 },
