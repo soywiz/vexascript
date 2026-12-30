@@ -54,6 +54,18 @@ func (s *scope) setNarrowedType(reference flowReference, narrowed typeMember) {
 	s.narrowed[reference] = narrowed
 }
 
+// An empty entry masks an inherited fact without changing a sibling branch.
+func (s *scope) invalidateMemberNarrowings(reference flowReference) {
+	prefix := reference.path + "."
+	for current := s; current != nil; current = current.parent {
+		for name := range current.narrowed {
+			if name.binding == reference.binding && (strings.HasPrefix(name.path, prefix) || name.path != "" && name.path == reference.path) {
+				s.setNarrowedType(name, typeMember{})
+			}
+		}
+	}
+}
+
 func (s *scope) bindingType(binding *Binding) string {
 	if narrowed := s.narrowedType(flowReference{binding: binding}); narrowed.name != "" {
 		return narrowed.name
@@ -515,12 +527,12 @@ func (r *Result) narrowOptionalReceivers(expression syntax.Node, target *scope) 
 	}
 }
 
-func (r *Result) narrowAfterGuardInitialization(statement *syntax.If, target *scope) {
-	statements := []syntax.Node{statement.ThenBranch}
-	if block, ok := statement.ThenBranch.(*syntax.Block); ok {
+func (r *Result) narrowAfterGuardInitialization(branch syntax.Node, target, bypass *scope) {
+	statements := []syntax.Node{branch}
+	if block, ok := branch.(*syntax.Block); ok {
 		statements = block.Body
 	}
-	r.narrowAfterInitializations(statements, target, r.conditionScope(statement.Condition, target, false))
+	r.narrowAfterInitializations(statements, target, bypass)
 }
 
 // The successful try path is the only one reaching the next statement
@@ -546,8 +558,9 @@ func (r *Result) narrowAfterInitializations(statements []syntax.Node, target, by
 		var alternate typeMember
 		if bypass != nil {
 			alternate = bypass.narrowedType(r.flowReference(assignment.Left))
+			// An unknown bypass can cancel a previous fact but cannot establish a new one.
 			if alternate.name == "" {
-				continue
+				alternate.name = "unknown"
 			}
 		}
 		r.narrowAfterInitialization(assignment, target, alternate)
@@ -555,24 +568,40 @@ func (r *Result) narrowAfterInitializations(statements []syntax.Node, target, by
 }
 
 func (r *Result) narrowAfterInitialization(assignment *syntax.Binary, target *scope, alternate typeMember) {
-	identifier, ok := assignment.Left.(*syntax.Identifier)
-	if !ok {
+	reference := r.flowReference(assignment.Left)
+	binding := reference.binding
+	if binding == nil || binding.Name == nil || target.lookup(binding.Name.Name) != binding {
 		return
 	}
-	binding := r.Bindings[identifier]
-	if binding == nil || binding.Kind != "let" && binding.Kind != "var" || !nullishUnion(binding.Type) || target.lookup(identifier.Name) != binding {
-		return
-	}
+	target.invalidateMemberNarrowings(reference)
 	assigned := r.Types[assignment.Right]
 	knownValue := func(name string) bool {
 		return name != "" && name != "any" && name != "unknown" && keepsNonNullish(name) && !nullishUnion(name)
 	}
+	if alternate.name != "" && !knownValue(alternate.name) {
+		return
+	}
+	if reference.path != "" {
+		// Keep the declared field shape and its origin, even for an object literal.
+		declared := r.Types[assignment.Left]
+		if nullishUnion(declared) && knownValue(assigned) {
+			member := r.expressionType(assignment.Left, target)
+			if r.expressionAssignableIn(assignment.Right, assigned, declared, target, member.scope) {
+				member.name = assertedNonNullType(member.name)
+				target.setNarrowedType(reference, member)
+			}
+		}
+		return
+	}
+	if binding.Kind != "let" && binding.Kind != "var" || !nullishUnion(binding.Type) {
+		return
+	}
 	// A write invalidates an exact nullish guard. Retain the nullish part
 	// of the new union so an unguarded member access is still diagnosed.
 	replacesNullish := alternate.name == "" && assignment.Operator == "=" &&
-		isNullishType(target.narrowedType(flowReference{binding: binding}).name) && nullishUnion(assigned)
-	if !replacesNullish && !knownValue(assigned) || alternate.name != "" && !knownValue(alternate.name) ||
-		!r.expressionAssignableIn(assignment.Right, assigned, binding.Type, target, binding.declaredIn) || !r.hasSingleAssignment(identifier.Name) {
+		isNullishType(target.narrowedType(reference).name) && nullishUnion(assigned)
+	if !replacesNullish && !knownValue(assigned) ||
+		!r.expressionAssignableIn(assignment.Right, assigned, binding.Type, target, binding.declaredIn) || !r.hasSingleAssignment(binding.Name.Name) {
 		return
 	}
 	if alternate.name == "" {
@@ -580,7 +609,7 @@ func (r *Result) narrowAfterInitialization(assignment *syntax.Binary, target *sc
 	} else if !r.expressionAssignableIn(assignment.Right, assigned, alternate.name, target, alternate.scope) {
 		alternate = typeMember{name: joinedTypeUnion([]string{alternate.name, assigned}), scope: target}
 	}
-	target.setNarrowedType(flowReference{binding: binding}, alternate)
+	target.setNarrowedType(reference, alternate)
 }
 
 func (r *Result) hasSingleAssignment(name string) bool {
@@ -628,11 +657,14 @@ func (r *Result) narrowFlowReference(expression syntax.Node, reference flowRefer
 		target.narrowBinding(reference.binding, keep)
 		return
 	}
-	prior := target.narrowedType(reference).name
-	if prior == "" {
-		prior = r.Types[expression]
+	member := target.narrowedType(reference)
+	if member.name == "" {
+		member = r.expressionType(expression, target)
 	}
-	if selected := flowSelection(prior, keep); selected != "" {
+	if selected := flowSelection(member.name, keep); selected != "" {
+		member.name = selected
+		target.setNarrowedType(reference, member)
+	} else if selected := flowSelection(r.Types[expression], keep); selected != "" {
 		target.setNarrowedType(reference, typeMember{name: selected})
 	}
 }

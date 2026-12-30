@@ -231,8 +231,19 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		thenExits, elseExits := r.statementStopsFlow(node.ThenBranch), r.statementStopsFlow(node.ElseBranch)
 		if thenExits != elseExits {
 			r.narrowCondition(node.Condition, s, elseExits)
-		} else if node.ElseBranch == nil {
-			r.narrowAfterGuardInitialization(node, s)
+		}
+		// Only an absent else guarantees that the false path contains no writes.
+		var bypass *scope
+		if node.ElseBranch == nil && !thenExits {
+			bypass = r.conditionScope(node.Condition, s, false)
+		} else if !thenExits && !elseExits {
+			bypass = s
+		}
+		if !thenExits {
+			r.narrowAfterGuardInitialization(node.ThenBranch, s, bypass)
+		}
+		if node.ElseBranch != nil && !elseExits {
+			r.narrowAfterGuardInitialization(node.ElseBranch, s, bypass)
 		}
 	case *syntax.While:
 		r.expression(node.Condition, s)

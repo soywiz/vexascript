@@ -1,0 +1,28 @@
+@WORK@/member-invalid.vx:6:26 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+6   console.log(state.entry.name)
+                           ~
+@WORK@/member-invalid.vx:10:26 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+10   console.log(state.entry.name)
+                            ~
+@WORK@/member-invalid.vx:15:30 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+15   console.log(box.state.entry.name)
+                                ~
+@WORK@/member-invalid.vx:22:26 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+22   console.log(state.entry.name)
+                            ~
+@WORK@/member-invalid.vx:27:26 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+27   console.log(state.entry.name)
+                            ~
+@WORK@/member-invalid.vx:32:26 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+32   console.log(state.entry.name)
+                            ~
+@WORK@/member-invalid.vx:38:28 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+38     console.log(state.entry.name)
+                              ~
+@WORK@/member-invalid.vx:45:26 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+45   console.log(state.entry.name)
+                            ~
+@WORK@/member-invalid.vx:51:24 - error MYL2019: Object is possibly 'null' or 'undefined'. Use optional access '?.' or a non-null assertion '!'
+51   console.log(obj.entry.name)
+                          ~
+Compilation failed for @WORK@/member-invalid.vx

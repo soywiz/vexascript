@@ -303,6 +303,8 @@ Shared JSX editor requests compare intrinsic tag and attribute navigation, event
 
 The shared control-flow fixtures compare type narrowing after calls that return never, required return paths and nested switch statements. A guard that calls a regular function still leaves the nullable branch reachable.
 
+The `guarded-initialization/member` cases check optional property writes, resets, shadowed receivers and parent replacement. The `lsp-guarded-nullable-write` transcript also checks definition and hover on the declared interface field after a guard, a direct write and a coalescing assignment.
+
 Shared compiler and LSP fixtures verify transitive declaration lookup through the project base URL. Both implementations also check forward calls with readonly array parameters, nested array dimensions and parenthesized optional annotations.
 
 Shared checked bundles verify lexical captures of later declarations in imported TypeScript files and array assignment when a package augments the global array interfaces. VexaScript fixtures retain the local declaration order checks.

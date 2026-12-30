@@ -2671,6 +2671,12 @@
   {"name": "guarded-initialization-nullable-write-invalid", "args": ["bundle", "flow-invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "guarded-initialization/flow-invalid.expected", "setup": [
     {"source": "guarded-initialization/flow-invalid.vx", "destination": "flow-invalid.vx"}
   ]},
+  {"name": "guarded-initialization-member-write", "args": ["run", "member.vx"], "expected": "guarded-initialization/member.expected", "setup": [
+    {"source": "guarded-initialization/member.vx", "destination": "member.vx"}
+  ]},
+  {"name": "guarded-initialization-member-write-invalid", "args": ["bundle", "member-invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "exitCode": 1, "expected": "guarded-initialization/member-invalid.expected", "setup": [
+    {"source": "guarded-initialization/member-invalid.vx", "destination": "member-invalid.vx"}
+  ]},
   {"name": "guarded-initialization-try", "args": ["run", "try.vx"], "expected": "guarded-initialization/try.expected", "setup": [
     {"source": "guarded-initialization/try.vx", "destination": "try.vx"}
   ]},

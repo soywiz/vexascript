@@ -594,6 +594,8 @@ For `"key" in value`, narrow a union by the presence of the literal property. Ke
 
 A single nullable local initialization with `if (!x) { x = fallback }` or `x ??= fallback` narrows `x` when `fallback` is non-nullish. Use the initialized type within the assigning block. Narrow after the `if` only when both paths establish a non-nullish value. A write to a shadowing binding does not narrow the outer binding.
 
+For a stable member path, use the declared non-nullish field type after a standalone `=` or `??=` with a known non-nullish value. Invalidate checks on replaced paths and their children. A conditional write alone cannot prove initialization.
+
 `for-of` statement sources must be iterable. Accept synchronous
 `[Symbol.iterator]()` and asynchronous `[Symbol.asyncIterator]()` protocols;
 for an asynchronous source, emit `for await...of` automatically. If neither

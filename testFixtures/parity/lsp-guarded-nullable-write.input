@@ -11,5 +11,15 @@
 {"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx","version":2},"contentChanges":[{"text":"interface Entry { nested: {\n  other?: { kind: number };\n  /* kind: boolean */ kind: string\n} }\nfunction lookup(): Entry | null { return { nested: { kind: \"ok\" } } }\nfunction run() {\n  let match: Entry | null | undefined\n  if (match === undefined) {\n    match = lookup()\n    console.log(match?.nested.kind)\n  }\n}\nrun()\n"}]}}
 {"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":9,"character":30}},"id":9}
 {"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/flow.vx"},"position":{"line":9,"character":23}},"id":10}
-{"jsonrpc":"2.0","method":"shutdown","params":{},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"guarded-initialization/member.vx","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"}},"id":11}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":6,"character":22}},"id":12}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":6,"character":22}},"id":13}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":3,"character":39}},"id":14}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":3,"character":39}},"id":15}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":13,"character":22}},"id":16}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":13,"character":22}},"id":17}
+{"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":17,"character":22}},"id":18}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/member.vx"},"position":{"line":17,"character":22}},"id":19}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":20}
 {"jsonrpc":"2.0","method":"exit","params":{}}

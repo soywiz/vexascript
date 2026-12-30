@@ -1,0 +1,20 @@
+interface Entry { name: string }
+interface State { entry?: Entry }
+function create(state: State): string {
+  if (state.entry) return state.entry.name
+  state.entry = { name: "ok" }
+  state.entry.name = "saved"
+  return state.entry.name
+}
+function guarded(state: State) {
+  if (state.entry === undefined) {
+    state.entry = { name: "new" }
+    console.log(state.entry.name)
+  }
+  return state.entry.name
+}
+function coalesce(state: State) {
+  state.entry ??= { name: "fallback" }
+  return state.entry.name
+}
+console.log(create({}), guarded({}), coalesce({}), coalesce({ entry: { name: "given" } }))

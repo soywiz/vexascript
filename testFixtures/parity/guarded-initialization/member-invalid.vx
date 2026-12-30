@@ -1,0 +1,52 @@
+interface Entry { name: string }
+interface State { entry?: Entry }
+function clear(state: State) {
+  if (!state.entry) return
+  state.entry = undefined
+  console.log(state.entry.name)
+}
+function conditional(state: State, flag: boolean) {
+  if (flag) state.entry = { name: "new" }
+  console.log(state.entry.name)
+}
+function replace(box: { state: State }) {
+  if (!box.state.entry) return
+  box.state = {}
+  console.log(box.state.entry.name)
+}
+function shadow(state: State, other: State) {
+  if (!state.entry) {
+    let state: State = other
+    state.entry = { name: "inner" }
+  }
+  console.log(state.entry.name)
+}
+function maybe(state: State, next: Entry | undefined) {
+  if (!state.entry) return
+  state.entry = next
+  console.log(state.entry.name)
+}
+function sometimes(state: State, flag: boolean) {
+  state.entry = { name: "ok" }
+  if (flag) { state.entry = undefined }
+  console.log(state.entry.name)
+}
+function inner(state: State, other: State, flag: boolean) {
+  state.entry = { name: "ok" }
+  if (flag) {
+    let state: State = other
+    console.log(state.entry.name)
+  }
+  console.log(state.entry.name)
+}
+function branch(state: State, flag: boolean) {
+  state.entry = { name: "ok" }
+  if (flag) { state.entry = undefined } else { console.log(state.entry.name) }
+  console.log(state.entry.name)
+}
+function root(state: State, other: State) {
+  let obj: State = state
+  obj.entry = { name: "ok" }
+  obj = other
+  console.log(obj.entry.name)
+}

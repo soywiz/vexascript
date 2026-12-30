@@ -150,8 +150,9 @@ import {
   extensionReceiverTypeArguments
 } from "./receiver";
 import {
-  singleNarrowing, unionSharedNarrowings, primitiveTypeofCheck, stableFlowReference, narrowedType,
-  resolveOptionalAccessType
+  singleNarrowing, unionSharedNarrowings, primitiveTypeofCheck, stableFlowReference, narrowedType, setNarrowedType,
+  resolveOptionalAccessType, narrowAfterInitialization, narrowAfterInitializations,
+  narrowAfterGuardInitialization, tryWritesReachContinuation
 } from "./flow";
 import { callNarrowingTarget } from "./assertionFlow";
 import {
@@ -788,7 +789,7 @@ export class TypeChecker {
     };
   }
 
-  private scopeFor(node: Node, fallback: Scope): Scope {
+  scopeFor(node: Node, fallback: Scope): Scope {
     if (fallback.node === node) return fallback;
     const boundScope = this.bound.scopeByNode.get(node);
     if (!boundScope) return fallback;
@@ -819,8 +820,18 @@ export class TypeChecker {
         ));
       });
       const mergedNarrowedExpressionTypes = fallback.narrowedExpressionTypes
-        ? new Map<string, AnalysisType>(fallback.narrowedExpressionTypes)
+        ? new Map(fallback.narrowedExpressionTypes)
         : scope.narrowedExpressionTypes;
+      // A local binding can have the same spelling as a narrowed outer receiver.
+      if (mergedNarrowedExpressionTypes && fallback.narrowedExpressionTypes && scope.symbols.size) {
+        for (const key of mergedNarrowedExpressionTypes.keys()) {
+          const root = key.split(".", 1)[0]!;
+          const local = scope.symbols.get(root);
+          if (local && this.resolve(root, fallback, undefined)?.node !== local.node) {
+            mergedNarrowedExpressionTypes.set(key, null);
+          }
+        }
+      }
       return new Scope(
         scope.node,
         mergedSymbols,
@@ -1096,10 +1107,10 @@ export class TypeChecker {
     if (statement.expression instanceof AssignmentExpression) {
       const assignment = statement.expression;
       if (assignment.operator === "=") {
-        this.narrowAfterInitialization(assignment, scope);
+        narrowAfterInitialization(this, assignment, scope);
       } else if (assignment.operator === "??=") {
         const left = this.expressionTypes.get(assignment.left) ?? UNKNOWN_TYPE;
-        this.narrowAfterInitialization(assignment, scope, removeNullishFromType(left));
+        narrowAfterInitialization(this, assignment, scope, removeNullishFromType(left));
       }
     }
     if (!(statement.expression instanceof CallExpression)) {
@@ -2309,79 +2320,24 @@ export class TypeChecker {
 
     const falsyNarrowings = this.conditionNarrowings(statement.condition, scope, false);
     const falsyExpressionNarrowings = this.conditionExpressionNarrowings(statement.condition, scope, false);
-    if (statement.elseBranch) {
-      const elseScope = this.scopeForConditionalBranch(statement.condition, statement.elseBranch, scope, false);
-      this.visitStatement(statement.elseBranch, elseScope, flow);
-      if (statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn) && !statementPreventsSwitchFallthrough(statement.elseBranch, this.callDoesNotReturn)) {
-        this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
-      } else if (!statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn) && statementPreventsSwitchFallthrough(statement.elseBranch, this.callDoesNotReturn)) {
-        this.applyFlowNarrowings(scope, truthyNarrowings, truthyExpressionNarrowings);
-      }
-      return;
+    const elseScope = statement.elseBranch
+      ? this.scopeForConditionalBranch(statement.condition, statement.elseBranch, scope, false) : undefined;
+    if (statement.elseBranch && elseScope) this.visitStatement(statement.elseBranch, elseScope, flow);
+
+    const thenExits = statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn);
+    const elseExits = !!statement.elseBranch && statementPreventsSwitchFallthrough(statement.elseBranch, this.callDoesNotReturn);
+    if (thenExits !== elseExits) {
+      this.applyFlowNarrowings(scope, thenExits ? falsyNarrowings : truthyNarrowings,
+        thenExits ? falsyExpressionNarrowings : truthyExpressionNarrowings);
     }
-
-    if (statementPreventsSwitchFallthrough(statement.thenBranch, this.callDoesNotReturn)) {
-      this.applyFlowNarrowings(scope, falsyNarrowings, falsyExpressionNarrowings);
-    } else {
-      const thenStatements = statement.thenBranch instanceof BlockStatement ? statement.thenBranch.body : [statement.thenBranch];
-      this.narrowAfterInitializations(thenStatements, scope, thenScope,
-        name => falsyNarrowings.get(name) ?? falsyExpressionNarrowings.get(name));
+    // Only an absent else guarantees that the false path contains no writes.
+    const bypass = (key: string) => elseScope ? undefined : falsyNarrowings.get(key) ?? falsyExpressionNarrowings.get(key);
+    if (!thenExits) {
+      narrowAfterGuardInitialization(this, statement.thenBranch, scope, thenScope, elseExits ? undefined : bypass);
     }
-  }
-
-  // A catch that leaves this path cannot bypass a write on the way to
-  // the next statement. Keep the write's scope to reject shadowed names.
-  private tryWritesReachContinuation(statement: TryStatement): boolean {
-    return !statement.catchClause || statementPreventsSwitchFallthrough(statement.catchClause.body, this.callDoesNotReturn);
-  }
-
-  private narrowAfterInitializations(
-    statements: Statement[], scope: Scope, assignmentScope: Scope,
-    alternateFor?: (name: string) => AnalysisType | undefined
-  ): void {
-    for (const child of statements) {
-      if (child instanceof TryStatement && this.tryWritesReachContinuation(child)) {
-        this.narrowAfterInitializations(child.tryBlock.body, scope, this.scopeFor(child.tryBlock, assignmentScope), alternateFor);
-        continue;
-      }
-      if (!(child instanceof ExprStatement) || !(child.expression instanceof AssignmentExpression) ||
-        child.expression.operator !== "=" || !(child.expression.left instanceof Identifier)) continue;
-      const alternate = alternateFor?.(child.expression.left.name);
-      if (!alternateFor || alternate) this.narrowAfterInitialization(child.expression, scope, alternate, assignmentScope);
+    if (statement.elseBranch && elseScope && !elseExits) {
+      narrowAfterGuardInitialization(this, statement.elseBranch, scope, elseScope, thenExits ? undefined : bypass);
     }
-  }
-
-  private narrowAfterInitialization(
-    assignment: AssignmentExpression,
-    scope: Scope,
-    alternate?: AnalysisType,
-    assignmentScope = scope
-  ): void {
-    const identifier = assignment.left;
-    if (!(identifier instanceof Identifier)) return;
-    const symbol = this.resolve(identifier.name, scope, nodeStartOffset(identifier));
-    if (!symbol || symbol.kind !== "variable" || symbol.isReadonly || symbol.implicitReceiver ||
-      this.resolve(identifier.name, assignmentScope, nodeStartOffset(identifier))?.node !== symbol.node) return;
-    const declared = this.declaredIdentifierAssignmentType(identifier, scope);
-    const assigned = this.expressionTypes.get(assignment.right);
-    const isKnownValue = (type: AnalysisType): boolean =>
-      !isUnknownType(type) && !(type instanceof BuiltinType && type.name === "any") && !this.typeIncludesNullish(type);
-    if (!declared || !this.typeIncludesNullish(declared) || !assigned) return;
-    // A guard may have narrowed the old value to just null or undefined.
-    // Replace that fact after a write even when the new value is nullable.
-    const replacesNullish = !alternate && assignment.operator === "=" &&
-      isNullishType(symbol.type) && hasNullishUnionMember(assigned);
-    if ((!replacesNullish && !isKnownValue(assigned)) || (alternate && !isKnownValue(alternate)) ||
-      !this.isTypeAssignable(assigned, declared) || !this.hasSingleAssignment(identifier.name)) {
-      return;
-    }
-    const type = !alternate ? assigned : this.isTypeAssignable(assigned, alternate)
-      ? alternate : this.combineReachableTypes([alternate, assigned]);
-    this.applyFlowNarrowings(scope, singleNarrowing(identifier.name, type), singleNarrowing(identifier.name, type));
-  }
-
-  private hasSingleAssignment(name: string): boolean {
-    return this.bound.assignmentCounts.get(name) === 1;
   }
 
   activeFlowContext(): FlowContext {
@@ -2457,7 +2413,7 @@ export class TypeChecker {
     return combineTypes([thenType, elseType]);
   }
 
-  private applyFlowNarrowings(
+  applyFlowNarrowings(
     scope: Scope,
     narrowings: Map<string, AnalysisType>,
     expressionNarrowings: Map<string, AnalysisType>
@@ -2530,13 +2486,7 @@ export class TypeChecker {
         ));
       }
     }
-    if (expressionNarrowings.size > 0) {
-      const narrowedExpressionTypes = narrowedScope.narrowedExpressionTypes ?? new Map<string, AnalysisType>();
-      for (const [key, type] of expressionNarrowings) {
-        narrowedExpressionTypes.set(key, type);
-      }
-      narrowedScope.narrowedExpressionTypes = narrowedExpressionTypes;
-    }
+    for (const [key, type] of expressionNarrowings) setNarrowedType(narrowedScope, key, type);
     return narrowedScope;
   }
 
@@ -2894,7 +2844,7 @@ export class TypeChecker {
     return result;
   }
 
-  private typeIncludesNullish(type: AnalysisType): boolean {
+  typeIncludesNullish(type: AnalysisType): boolean {
     const expanded = type instanceof NamedType ? this.expandTypeAliases(type) : type;
     return isNullishType(expanded) || hasNullishUnionMember(expanded);
   }
@@ -3059,7 +3009,7 @@ export class TypeChecker {
     return memberIsNullish === nullish ? type : builtinType("never");
   }
 
-  private combineReachableTypes(types: AnalysisType[]): AnalysisType {
+  combineReachableTypes(types: AnalysisType[]): AnalysisType {
     const flattened: AnalysisType[] = [];
     const pending: AnalysisType[] = [...types].reverse();
     while (pending.length > 0) {
@@ -3122,8 +3072,8 @@ export class TypeChecker {
       if (!narrowedExpressionTypes) {
         continue;
       }
-      for (const [key, narrowedType] of narrowedExpressionTypes) {
-        if (!key.startsWith(prefix)) {
+      for (const [key, selected] of narrowedExpressionTypes) {
+        if (!selected || !key.startsWith(prefix) || narrowedType(scope, key) !== selected) {
           continue;
         }
         const propertyName = key.slice(prefix.length);
@@ -3138,7 +3088,7 @@ export class TypeChecker {
             hasInvalidDiscriminant = true;
             break;
           }
-          if (this.isTypeAssignable(narrowedType, propertyType)) {
+          if (this.isTypeAssignable(selected, propertyType)) {
             matchingMembers.push(member);
           }
         }
@@ -3331,8 +3281,8 @@ export class TypeChecker {
         this.visitStatement(child, finallyScope, flow);
       }
     }
-    if (this.tryWritesReachContinuation(statement)) {
-      this.narrowAfterInitializations(statement.tryBlock.body, scope, tryScope);
+    if (tryWritesReachContinuation(this, statement)) {
+      narrowAfterInitializations(this, statement.tryBlock.body, scope, tryScope);
     }
   }
 
@@ -11470,7 +11420,7 @@ export class TypeChecker {
     return isUnknownType(fallback) ? null : fallback;
   }
 
-  private declaredIdentifierAssignmentType(identifier: Identifier, scope: Scope): AnalysisType | null {
+  declaredIdentifierAssignmentType(identifier: Identifier, scope: Scope): AnalysisType | null {
     const usageOffset = nodeStartOffset(identifier);
     const resolved = this.resolve(identifier.name, scope, usageOffset);
     if (!resolved) {

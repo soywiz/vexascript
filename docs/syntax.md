@@ -2502,6 +2502,8 @@ The object property check `"body" in value` narrows a union on both branches. A 
 
 A local nullable variable can narrow after a single guarded initialization such as `if (!value) { value = fallback }` or `value ??= fallback`. Statements directly after the initialization in the same block can use the initialized type. The check after the whole `if` requires both continuing paths to establish a non-nullish value for the same binding.
 
+A standalone write to a stable property such as `state.entry` replaces its previous null check. After `state.entry = { name: "ok" }` or `state.entry ??= fallback` with a known non-nullish value, a read in the same block can use the declared non-nullish field type. A guard such as `if (!state.entry) state.entry = fallback` also establishes that type on continuation. A write of a possibly missing value makes the next read require a check again. Replacing `state` invalidates previous checks on `state.entry`. A write through an optional chain can be skipped, so it cannot establish unconditional initialization.
+
 Comparisons of `typeof value` with `"string"`, `"number"`, `"bigint"`,
 `"boolean"`, `"symbol"`, or `"undefined"` narrow the value on each branch.
 These comparisons preserve narrower numeric types such as `int` and work

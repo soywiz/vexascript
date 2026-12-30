@@ -43,7 +43,7 @@ export class Scope {
     public symbols: Map<string, AnalysisSymbol>,
     public children: Scope[],
     public parent?: Scope,
-    public narrowedExpressionTypes?: Map<string, AnalysisType>
+    public narrowedExpressionTypes?: Map<string, AnalysisType | null>
   ) {}
 }
 
