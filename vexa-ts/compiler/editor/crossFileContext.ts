@@ -79,6 +79,7 @@ export const VIRTUAL_VEXA_DECLARATION_FILE_PATH = "/runtime/vexascript.d.vx";
 export interface CanonicalSymbol {
   name: string;
   filePath: string;
+  publicAlias?: boolean;
   range: {
     start: { line: number; character: number };
     end: { line: number; character: number };
@@ -431,7 +432,7 @@ export async function resolveExternalDeclarationLocation(
   return null;
 }
 
-export async function resolveCanonicalSymbol(context: ResolveContext): Promise<CanonicalSymbol | null> {
+export async function resolveCanonicalSymbol(context: ResolveContext, preserveAliases = false): Promise<CanonicalSymbol | null> {
   const currentFilePath: string | null = uriToFilePath(context.uri);
   if (!currentFilePath || !context.session.analysis || !context.session.ast) {
     return null;
@@ -540,43 +541,59 @@ export async function resolveCanonicalSymbol(context: ResolveContext): Promise<C
     };
   }
 
-  return await resolveExportedSymbol(context, targetFilePath, importBinding.name) ?? {
+  return await resolveExportedSymbol(context, targetFilePath, importBinding.name, preserveAliases) ?? {
     name: symbolAt.symbol.name,
     filePath: currentFilePath,
     range: definition.range
   };
 }
 
-async function resolveExportedSymbol(context: ResolveContext, path: string, imported: string): Promise<CanonicalSymbol | null> {
+async function resolveExportedSymbol(context: ResolveContext, path: string, imported: string, preserveAliases: boolean): Promise<CanonicalSymbol | null> {
   const session = await getSessionForFilePath(path, context);
   if (!session?.ast) return null;
-  const origin = await projectExportResolver(context)(session.ast, path, imported);
+  const origin = await projectExportResolver(context)(session.ast, path, imported, preserveAliases);
+  if (origin && origin.alias) {
+    const range = nodeRange(origin.alias);
+    return range ? { name: origin.name, filePath: origin.filePath, range, publicAlias: true } : null;
+  }
   const name = origin?.name ?? imported;
   const declaration = findTopLevelDeclarationByName(origin?.ast ?? session.ast, name);
   const range = declaration && declarationRangeForName(declaration, name);
   return range ? { name, filePath: origin?.filePath ?? path, range } : null;
 }
 
-export function* namedReexports(statements: readonly Statement[], runtimeOnly = false): Generator<{ from: string; local: Identifier }> {
+export interface ReexportBinding {
+  from: string;
+  local: Identifier;
+  exported: Identifier;
+}
+
+export function* namedReexports(statements: readonly Statement[], runtimeOnly = false): Generator<ReexportBinding> {
   for (const statement of statements) {
     if (!(statement instanceof ExportStatement) || !statement.from || runtimeOnly && statement.typeOnly) continue;
     for (const specifier of statement.specifiers ?? []) {
       if (runtimeOnly && specifier.typeOnly) continue;
-      yield { from: statement.from.value, local: specifier.local ?? specifier.exported };
+      yield { from: statement.from.value, local: specifier.local ?? specifier.exported, exported: specifier.exported };
     }
   }
 }
 
 // The source side of a re-export has no binding in the forwarding file.
-export async function resolveReexportAt(context: ResolveContext): Promise<{ target: CanonicalSymbol; range: Range } | null> {
-  for (const { from, local } of namedReexports(context.session.ast?.body ?? [])) {
-    const range = nodeRange(local);
+export async function resolveReexportAt(context: ResolveContext, preserveAliases = false): Promise<{ target: CanonicalSymbol; range: Range } | null> {
+  for (const { from, local, exported } of namedReexports(context.session.ast?.body ?? [])) {
+    const alias = local !== exported && nodeRange(exported);
+    const onAlias = alias && containsPosition(alias, context);
+    const range = onAlias ? alias : nodeRange(local);
     if (!range || !containsPosition(range, context)) continue;
-    const path = uriToFilePath(context.uri);
-    const source = path && await resolveImportTargetInContext(path, from, context);
+    const path: string | null = uriToFilePath(context.uri);
+    if (!path) return null;
+    if (preserveAliases && onAlias && path.endsWith(".vx")) {
+      return { target: { name: exported.name, filePath: path, range, publicAlias: true }, range };
+    }
+    const source = await resolveImportTargetInContext(path, from, context);
     if (!source || !source.endsWith(".vx")) return null;
-    const target = await resolveExportedSymbol(context, source, local.name);
-    if (!target || target.name !== local.name || !target.filePath.endsWith(".vx")) return null;
+    const target = await resolveExportedSymbol(context, source, local.name, preserveAliases);
+    if (!target || !target.filePath.endsWith(".vx")) return null;
     return { target, range };
   }
   return null;

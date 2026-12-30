@@ -1,0 +1,2 @@
+import { doubleIt } from "./other"
+console.log(doubleIt(1))

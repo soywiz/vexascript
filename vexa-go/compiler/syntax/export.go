@@ -10,10 +10,14 @@ type ExportBinding struct {
 }
 
 func (binding *ExportBinding) LocalName() string {
+	return binding.LocalIdentifier().Name
+}
+
+func (binding *ExportBinding) LocalIdentifier() *Identifier {
 	if binding.Local != nil {
-		return binding.Local.Name
+		return binding.Local
 	}
-	return binding.Exported.Name
+	return binding.Exported
 }
 
 func (e *Export) Path() string {

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
+	"github.com/soywiz/vexascript/vexa-go/compiler/modulegraph"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -13,114 +14,91 @@ func (target *typeNavigation) renameable() bool {
 	return !file || filepath.Ext(path) == ".vx"
 }
 
-// A type import has two possible targets. The exported spelling follows
-// the declaration. Its local name owns both value uses and type annotations.
-func (d *Document) referenceTypeAt(pos Position, binding *analysis.Binding) (*typeNavigation, bool) {
+// An annotation has no value binding. Match it to the local name of the
+// import. For an explicit import token use its own specifier, since two
+// modules may export the same name under different local aliases.
+func (d *Document) typeImportAt(pos Position, binding *analysis.Binding) (*typeNavigation, *syntax.Import, *syntax.ImportBinding) {
 	if d.Analysis == nil {
-		return nil, false
+		return nil, nil, nil
 	}
+	decl, spec := namedImport(binding)
 	if public := importedAliasAt(d, pos); public != nil {
-		target := d.typeNavigationFor(public.Local.Name, public.Local.Range, false)
-		if target != nil {
-			target.name = public.Imported.Name
-		}
-		return target, false
+		decl, spec = importAt(d, pos), public
 	}
-	if _, spec := namedImport(binding); spec != nil && spec.Local != nil {
-		return d.typeNavigationFor(spec.Local.Name, spec.Local.Range, false), true
+	if spec != nil {
+		name := spec.BoundName()
+		return d.typeNavigationFor(name.Name, name.Range, false), decl, spec
 	}
 	target := d.typeSymbolAt(pos, binding)
 	if target != nil && target.location.URI != d.URI {
 		for _, statement := range d.Program.Body {
 			if decl, ok := statement.(*syntax.Import); ok {
 				for _, spec := range decl.Specifiers {
-					if spec.Local != nil && spec.Local.Name == target.name {
-						return target, true
+					if spec.BoundName().Name == target.name {
+						return target, decl, spec
 					}
 				}
 			}
 		}
 	}
-	return target, false
+	return target, nil, nil
 }
 
-type typeReferenceQuery struct {
-	*typeNavigation
-	includeDeclaration bool
-	rename             bool
-	localAlias         bool
-}
-
-func (w Workspace) typeReferences(doc *Document, target typeReferenceQuery) []Location {
+func (w Workspace) typeReferencesAt(doc *Document, pos Position, binding *analysis.Binding, includeDeclaration, rename bool) ([]Location, bool) {
+	target, decl, spec := doc.typeImportAt(pos, binding)
+	if target == nil {
+		return nil, false
+	}
+	if spec != nil && spec.Local != nil && !LSPRange(spec.Imported).contains(pos) {
+		return doc.typedReferences(spec.Local, target.location, includeDeclaration), true
+	}
+	if spec != nil {
+		current, _ := FilePath(doc.URI)
+		source := modulegraph.LocalExportSource(current, decl.Path(), spec.Imported.Name, true, w.openProgram)
+		if source.PublicAlias {
+			entry := referenceTarget{path: source.Path, alias: source.Name}
+			return w.referencesTo(doc, nil, entry, includeDeclaration, rename), true
+		}
+	}
+	if rename && !target.renameable() {
+		return nil, false
+	}
 	path, file := FilePath(target.location.URI)
 	_, parameter := target.declaration.(*syntax.TypeParameter)
-	if target.localAlias || !file || parameter {
-		return doc.typeReferences(target)
+	if dir := filepath.Dir(path); !file || parameter || len(w.Roots) == 0 && dir == filepath.Dir(dir) {
+		return doc.typedReferences(typeDeclarationName(target.declaration), target.location, includeDeclaration), true
 	}
-	if dir := filepath.Dir(path); len(w.Roots) == 0 && dir == filepath.Dir(dir) {
-		return doc.typeReferences(target)
-	}
-	locations := make([]Location, 0)
-	for candidatePath, candidate := range w.referencePrograms(doc, path, target.name) {
-		locations = append(locations, w.matchingReexports(candidate, candidatePath, path, target.name, false)...)
-		if candidate.Analysis == nil {
-			candidate = candidate.analyzedForReferences(w, doc)
-		}
-		locations = append(locations, candidate.typeReferences(target)...)
-	}
-	return locations
+	entry := referenceTarget{path: path, typ: target}
+	return w.referencesTo(doc, nil, entry, includeDeclaration, rename), true
 }
 
-func (d *Document) typeReferences(target typeReferenceQuery) []Location {
-	locations := make([]Location, 0)
-	if d.Analysis == nil || d.Program == nil {
-		return locations
+func (d *Document) importReferences(name *syntax.Identifier, includeDeclaration bool) []Location {
+	if origin := d.typeNavigationFor(name.Name, name.Range, false); origin != nil {
+		return d.typedReferences(name, origin.location, includeDeclaration)
 	}
-	if target.location.URI == d.URI {
-		binding, _ := d.bindingAt(target.location.Range.Start)
-		if binding != nil && LSPRange(binding.Name) == target.location.Range {
-			locations = append(locations, d.referencesTo(binding, target.includeDeclaration)...)
-		} else if target.includeDeclaration {
-			locations = append(locations, target.location)
-		}
+	return d.referencesTo(d.Analysis.Bindings[name], includeDeclaration)
+}
+
+func (d *Document) typedReferences(id *syntax.Identifier, declaration Location, includeDeclaration bool) []Location {
+	if d.Analysis == nil || d.Program == nil || id == nil {
+		return nil
 	}
-	names := []string{target.name}
-	for _, statement := range d.Program.Body {
-		imported, ok := statement.(*syntax.Import)
-		if !ok {
-			continue
-		}
-		for _, spec := range imported.Specifiers {
-			name := spec.BoundName()
-			if target.localAlias {
-				if spec.Local == nil || name.Name != target.name {
-					continue
-				}
-			} else if spec.Imported.Name != target.name {
-				continue
-			}
-			origin := d.typeNavigationFor(name.Name, name.Range, false)
-			if origin == nil || origin.location != target.location {
-				continue
-			}
-			if spec.Local != nil && !target.localAlias {
-				locations = append(locations, Location{d.URI, LSPRange(spec.Imported)})
-				if target.rename {
-					continue
-				}
-				names = append(names, name.Name)
-			}
-			locations = append(locations, d.referencesTo(d.Analysis.Bindings[name], target.includeDeclaration)...)
-		}
+	span := LSPRange(id)
+	binding, _ := d.bindingAt(span.Start)
+	var locations []Location
+	if binding != nil && LSPRange(binding.Name) == span {
+		locations = d.referencesTo(binding, includeDeclaration)
+	} else if includeDeclaration && declaration.URI == d.URI {
+		locations = append(locations, declaration)
 	}
 	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
 		for _, annotation := range typeAnnotations(node) {
-			if annotation == nil || !slices.ContainsFunc(names, func(name string) bool { return analysis.HasNamedTypeReference(annotation, name) }) {
+			if annotation == nil || !analysis.HasNamedTypeReference(annotation, id.Name) {
 				continue
 			}
 			for _, token := range d.Program.TypeIdentifiers(annotation.Range) {
-				if name := token.Value.String(); slices.Contains(names, name) {
-					if origin := d.typeNavigationFor(name, token.Range, false); origin != nil && origin.location == target.location {
+				if token.Value.String() == id.Name {
+					if origin := d.typeNavigationFor(id.Name, token.Range, false); origin != nil && origin.location == declaration {
 						locations = append(locations, Location{d.URI, origin.span})
 					}
 				}

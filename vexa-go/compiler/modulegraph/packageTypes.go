@@ -258,7 +258,7 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 						local = exportedDeclaration{node: statement, location: identifier, program: program, path: path}
 					}
 				} else {
-					return exportedDeclaration{node: statement, program: program, path: path}
+					return exportedDeclaration{node: statement, location: identifier, program: program, path: path}
 				}
 			}
 			continue
@@ -315,6 +315,9 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 			if binding.Exported.Name != name {
 				continue
 			}
+			if sources.preserveAliases && implicitExports && source != "" && binding.Local != nil {
+				return exportedDeclaration{node: binding, location: binding.Exported, program: program, path: path, typeOnly: decl.TypeOnly || binding.TypeOnly}
+			}
 			var found exportedDeclaration
 			if source != "" {
 				found = sources.exportedDeclaration(sources.declarationEntry(path, source), binding.LocalName(), visiting)
@@ -322,11 +325,7 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 				found = sources.localDeclaration(path, program, binding.LocalName(), visiting)
 			}
 			if sources.navigation && !found.exists() && found.location == nil {
-				identifier := binding.Local
-				if identifier == nil {
-					identifier = binding.Exported
-				}
-				return exportedDeclaration{location: identifier, path: path}
+				return exportedDeclaration{location: binding.LocalIdentifier(), path: path}
 			}
 			found.typeOnly = found.typeOnly || decl.TypeOnly || binding.TypeOnly
 			return found

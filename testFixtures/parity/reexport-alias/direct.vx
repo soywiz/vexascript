@@ -1,0 +1,2 @@
+import { twice } from "./api"
+console.log(twice(3))

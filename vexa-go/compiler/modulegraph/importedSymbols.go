@@ -11,6 +11,22 @@ type moduleImport struct {
 	err       error
 }
 
+// Preparation and bundling must agree on every static dependency, including
+// modules reached only through a named or star re-export.
+func staticModuleImport(node syntax.Node) (moduleImport, bool) {
+	switch statement := node.(type) {
+	case *syntax.Import:
+		if statement.Runtime() {
+			return moduleImport{statement: statement, specifier: statement.Path()}, true
+		}
+	case *syntax.Export:
+		if statement.From != nil && !statement.TypeOnly {
+			return moduleImport{specifier: statement.Path()}, true
+		}
+	}
+	return moduleImport{}, false
+}
+
 func (m *Module) imports(jsxRuntime string) []moduleImport {
 	var imports []moduleImport
 	if m.JavaScript != nil {
@@ -19,15 +35,8 @@ func (m *Module) imports(jsxRuntime string) []moduleImport {
 		}
 	} else {
 		for _, node := range m.Program.Body {
-			switch statement := node.(type) {
-			case *syntax.Import:
-				if statement.Runtime() {
-					imports = append(imports, moduleImport{statement: statement, specifier: statement.Path()})
-				}
-			case *syntax.Export:
-				if statement.From != nil && !statement.TypeOnly {
-					imports = append(imports, moduleImport{specifier: statement.Path()})
-				}
+			if dependency, ok := staticModuleImport(node); ok {
+				imports = append(imports, dependency)
 			}
 		}
 		if m.Program.MayContainDynamicImports() || (m.Static && jsxRuntime != "") {

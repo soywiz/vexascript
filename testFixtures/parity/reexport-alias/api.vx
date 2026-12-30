@@ -1,0 +1,2 @@
+fun twice(x: number) => x * 2
+class Point(val x: number) {}

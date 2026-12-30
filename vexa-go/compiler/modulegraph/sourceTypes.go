@@ -26,6 +26,7 @@ type declarationSources struct {
 	values            map[*syntax.Program]declarationValues
 	openProgram       func(string) (*syntax.Program, bool)
 	navigation        bool
+	preserveAliases   bool
 	identities        map[string]string
 	entries           map[declarationKey]string
 	importEntries     map[declarationKey]declarationImport

@@ -28,6 +28,18 @@ type referenceTarget struct {
 	doc     *Document
 	path    string
 	binding *analysis.Binding
+	alias   *syntax.Identifier
+	typ     *typeNavigation
+}
+
+func (t referenceTarget) identifier() *syntax.Identifier {
+	if t.binding != nil {
+		return t.binding.Name
+	}
+	if t.typ != nil {
+		return typeDeclarationName(t.typ.declaration)
+	}
+	return t.alias
 }
 
 func (w Workspace) document(path string) *Document {
@@ -91,16 +103,20 @@ func (w Workspace) referenceTarget(doc *Document, binding *analysis.Binding, pos
 		return referenceTarget{}
 	}
 	if decl != nil {
-		if target, id := modulegraph.LocalExportSource(path, decl.Path(), specifier.Imported.Name, w.openProgram); id != nil {
-			owner := w.document(target)
-			if definition := owner.topLevelBinding(specifier.Imported.Name); definition != nil {
-				return referenceTarget{owner, target, definition}
+		source := modulegraph.LocalExportSource(path, decl.Path(), specifier.Imported.Name, true, w.openProgram)
+		if source.Name != nil {
+			if source.PublicAlias {
+				return referenceTarget{path: source.Path, alias: source.Name}
+			}
+			owner := w.document(source.Path)
+			if definition := owner.topLevelBinding(source.Name.Name); definition != nil {
+				return referenceTarget{doc: owner, path: source.Path, binding: definition}
 			}
 		}
 		return referenceTarget{}
 	}
 	if doc.topLevelBinding(binding.Name.Name) == binding {
-		return referenceTarget{doc, path, binding}
+		return referenceTarget{doc: doc, path: path, binding: binding}
 	}
 	return referenceTarget{}
 }
@@ -122,7 +138,7 @@ func (w Workspace) memberReferenceTarget(doc *Document, binding *analysis.Bindin
 	owner := w.document(path)
 	if owner != nil {
 		if definition, _ := owner.bindingAt(LSPRange(binding.Name).Start); definition != nil {
-			return referenceTarget{owner, path, definition}
+			return referenceTarget{doc: owner, path: path, binding: definition}
 		}
 	}
 	return referenceTarget{}
@@ -417,7 +433,9 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 	for path, candidate := range w.referencePrograms(doc, targetPath, name) {
 		var references []Location
 		if extension && path != targetPath {
-			locations = append(locations, w.matchingReexports(candidate, path, targetPath, name, true)...)
+			for _, spec := range w.matchingReexports(candidate, path, targetPath, name, true) {
+				locations = append(locations, Location{candidate.URI, LSPRange(spec.LocalIdentifier())})
+			}
 			// Only importers of this extension need a full semantic session.
 			imports := w.matchingImports(candidate, path, targetPath, name, true)
 			if len(imports) == 0 {
@@ -491,12 +509,11 @@ func (w Workspace) matchesExport(path, from, targetPath, name string) bool {
 	if modulegraph.ModuleSource(path, from, w.openProgram) == targetPath {
 		return true
 	}
-	source, _ := modulegraph.LocalExportSource(path, from, name, w.openProgram)
-	return source == targetPath
+	return modulegraph.LocalExportSource(path, from, name, true, w.openProgram).Path == targetPath
 }
 
-func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.Identifier] {
-	return func(yield func(string, *syntax.Identifier) bool) {
+func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.ExportBinding] {
+	return func(yield func(string, *syntax.ExportBinding) bool) {
 		if doc == nil || doc.Program == nil {
 			return
 		}
@@ -509,11 +526,7 @@ func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.
 				if runtimeOnly && spec.TypeOnly {
 					continue
 				}
-				local := spec.Local
-				if local == nil {
-					local = spec.Exported
-				}
-				if !yield(decl.Path(), local) {
+				if !yield(decl.Path(), spec) {
 					return
 				}
 			}
@@ -521,11 +534,11 @@ func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.
 	}
 }
 
-func (w Workspace) matchingReexports(doc *Document, path, targetPath, name string, runtimeOnly bool) []Location {
-	var matches []Location
-	for from, local := range doc.namedReexports(runtimeOnly) {
-		if local.Name == name && w.matchesExport(path, from, targetPath, name) {
-			matches = append(matches, Location{doc.URI, LSPRange(local)})
+func (w Workspace) matchingReexports(doc *Document, path, targetPath, name string, runtimeOnly bool) []*syntax.ExportBinding {
+	var matches []*syntax.ExportBinding
+	for from, spec := range doc.namedReexports(runtimeOnly) {
+		if spec.LocalName() == name && w.matchesExport(path, from, targetPath, name) {
+			matches = append(matches, spec)
 		}
 	}
 	return matches
@@ -821,12 +834,16 @@ func (w Workspace) References(doc *Document, position Position, includeDeclarati
 }
 
 func (w Workspace) resolveReferencesAcrossFiles(doc *Document, position Position, includeDeclaration, rename bool) ([]Location, error) {
-	if target, _ := w.reexportAt(doc, position); target != nil {
-		path, _ := FilePath(target.URI)
-		doc, position = w.document(path), target.Range.Start
+	if source, _ := w.reexportAt(doc, position, true); source.Name != nil {
+		if source.PublicAlias {
+			target := referenceTarget{path: source.Path, alias: source.Name}
+			return w.referencesTo(doc, nil, target, includeDeclaration, rename), nil
+		}
+		doc = w.document(source.Path)
 		if doc == nil {
 			return nil, nil
 		}
+		position = LSPRange(source.Name).Start
 	}
 	binding, identifier := doc.bindingAt(position)
 	if references, found := doc.specialReferences(position, binding, includeDeclaration, &w); found {
@@ -853,25 +870,25 @@ func (w Workspace) resolveReferencesAcrossFiles(doc *Document, position Position
 		_, extension := doc.Analysis.MemberExtension(member)
 		return w.memberReferences(doc, *target, property.name, includeDeclaration, extension), nil
 	}
-	if target, local := doc.referenceTypeAt(position, binding); target != nil && (!rename || local || target.renameable()) {
-		query := typeReferenceQuery{typeNavigation: target, includeDeclaration: includeDeclaration, rename: rename, localAlias: local}
-		return w.typeReferences(doc, query), nil
+	if locations, found := w.typeReferencesAt(doc, position, binding, includeDeclaration, rename); found {
+		return locations, nil
 	}
 	target := w.referenceTarget(doc, binding, position)
-	if rename && target.binding == nil {
+	id := target.identifier()
+	if rename && id == nil {
 		if _, specifier := namedImport(binding); specifier != nil && specifier.Local == nil {
 			return nil, fmt.Errorf("Cannot rename %q without its source declaration", specifier.Imported.Name)
 		}
 	}
 	locations := w.referencesTo(doc, binding, target, includeDeclaration, rename)
-	if rename && target.binding != nil && !slices.Contains(locations, Location{target.doc.URI, LSPRange(target.binding.Name)}) {
+	if rename && id != nil && !slices.Contains(locations, Location{URI(target.path), LSPRange(id)}) {
 		return nil, nil
 	}
 	return locations, nil
 }
 
 func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target referenceTarget, includeDeclaration, rename bool) []Location {
-	if target.binding == nil {
+	if target.identifier() == nil {
 		return doc.referencesTo(binding, includeDeclaration)
 	}
 	if dir := filepath.Dir(target.path); len(w.Roots) == 0 && dir == filepath.Dir(dir) {
@@ -879,28 +896,55 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 	}
 	locations := make([]Location, 0)
 	found := false
-	for path, candidate := range w.referencePrograms(doc, target.path, target.binding.Name.Name) {
-		if path == target.path {
-			found = true
-			locations = append(locations, target.doc.referencesTo(target.binding, includeDeclaration)...)
+	// A rename stops at "as". Find References also visits consumers under
+	// each public name. A cycle can revisit the same binding.
+	targets := []referenceTarget{target}
+	visited := make(map[Location]bool)
+	for len(targets) > 0 {
+		entry := targets[0]
+		targets = targets[1:]
+		id := entry.identifier()
+		declaration := Location{URI(entry.path), LSPRange(id)}
+		if visited[declaration] {
 			continue
 		}
-		locations = append(locations, w.matchingReexports(candidate, path, target.path, target.binding.Name.Name, false)...)
-		for _, specifier := range w.matchingImports(candidate, path, target.path, target.binding.Name.Name, false) {
-			if candidate.Analysis == nil {
-				candidate = candidate.analyzedForReferences(w, doc)
+		visited[declaration] = true
+		for path, candidate := range w.referencePrograms(doc, entry.path, id.Name) {
+			if path == entry.path {
+				found = true
+				if entry.typ != nil {
+					if candidate.Analysis == nil {
+						candidate = candidate.analyzedForReferences(w, doc)
+					}
+					locations = append(locations, candidate.typedReferences(id, entry.typ.location, includeDeclaration)...)
+				} else if entry.alias == nil {
+					locations = append(locations, entry.doc.referencesTo(entry.binding, includeDeclaration)...)
+				} else if includeDeclaration {
+					locations = append(locations, declaration)
+				}
+				continue
+			}
+			for _, spec := range w.matchingReexports(candidate, path, entry.path, id.Name, false) {
+				locations = append(locations, Location{candidate.URI, LSPRange(spec.LocalIdentifier())})
+				if !rename && spec.Local != nil {
+					targets = append(targets, referenceTarget{path: path, alias: spec.Exported})
+				}
+			}
+			for _, specifier := range w.matchingImports(candidate, path, entry.path, id.Name, false) {
 				if candidate.Analysis == nil {
-					break
+					candidate = candidate.analyzedForReferences(w, doc)
+					if candidate.Analysis == nil {
+						break
+					}
 				}
-			}
-			if specifier.Local != nil {
-				locations = append(locations, Location{candidate.URI, LSPRange(specifier.Imported)})
-				if rename {
-					continue
+				if specifier.Local != nil {
+					locations = append(locations, Location{candidate.URI, LSPRange(specifier.Imported)})
+					if rename {
+						continue
+					}
 				}
+				locations = append(locations, candidate.importReferences(specifier.BoundName(), includeDeclaration)...)
 			}
-			bound := candidate.Analysis.Bindings[specifier.BoundName()]
-			locations = append(locations, candidate.referencesTo(bound, includeDeclaration)...)
 		}
 	}
 	if !found && len(locations) == 0 {

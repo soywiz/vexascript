@@ -1,0 +1,2 @@
+fun doubleIt(x: number) => x + x
+class Vertex(val y: number) {}

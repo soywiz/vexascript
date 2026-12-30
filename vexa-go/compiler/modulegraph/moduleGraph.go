@@ -235,16 +235,22 @@ func prepareStaticModules(entry string, paths project.ImportPaths, identity func
 		prepared[key] = true
 		var dependencies []string
 		for _, node := range program.Body {
-			statement, ok := node.(*syntax.Import)
-			if !ok || !statement.Runtime() || strings.HasSuffix(statement.Path(), "?text") {
+			reference, ok := staticModuleImport(node)
+			if !ok || strings.HasSuffix(reference.specifier, "?text") {
 				continue
 			}
-			dependency, err := resolve(path, statement.Path(), paths, true)
-			if err == nil && parsesSourceModule(dependency) {
-				dependencies = append(dependencies, dependency)
-				if prefetch != nil {
-					prefetch(dependency)
-				}
+			dependency, err := resolve(path, reference.specifier, paths, true)
+			if err != nil || !parsesSourceModule(dependency) {
+				continue
+			}
+			// The bundler emits TypeScript reached only through re-exports
+			// directly from syntax. VexaScript still needs the static lowering pass.
+			if reference.statement == nil && !strings.EqualFold(filepath.Ext(dependency), ".vx") {
+				continue
+			}
+			dependencies = append(dependencies, dependency)
+			if prefetch != nil {
+				prefetch(dependency)
 			}
 		}
 		for _, dependency := range dependencies {

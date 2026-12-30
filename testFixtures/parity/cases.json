@@ -532,6 +532,10 @@
   ]},
   {"name": "run-reexport-navigation-overlap", "args": ["run", "use.vx"], "setup": [{"source": "reexport-overlap", "destination": "."}, {"source": "reexport-navigation/api.vx", "destination": "api.vx"}]},
   {"name": "lsp-reexport-navigation", "args": ["lsp", "--stdio"], "input": "lsp-reexport-navigation.input", "protocol": "lsp", "setup": [{"source": "reexport-navigation", "destination": "."}]},
+  {"name": "lsp-reexport-alias", "args": ["lsp", "--stdio"], "input": "lsp-reexport-alias.input", "protocol": "lsp", "setup": [{"source": "reexport-alias", "destination": "."}]},
+  {"name": "run-reexport-alias", "args": ["run", "use.vx"], "setup": [{"source": "reexport-alias", "destination": "."}]},
+  {"name": "run-reexport-alias-local", "args": ["run", "local.vx"], "setup": [{"source": "reexport-alias", "destination": "."}]},
+  {"name": "bundle-reexport-alias", "args": ["bundle", "use.vx", "--platform", "node", "--out", "unchecked.mjs", "--transpile-only"], "setup": [{"source": "reexport-alias", "destination": "."}], "files": {"unchecked.mjs": "bundle-reexport-alias.mjs.expected"}, "execute": {"file": "unchecked.mjs", "expected": "run-reexport-alias.expected"}},
   {"name": "lsp-class-field-navigation", "args": ["lsp", "--stdio"], "input": "lsp-class-field-navigation.input", "protocol": "lsp", "setup": [{"source": "class-field-navigation", "destination": "."}],
     "updateFilesAfterResponse": {
       "8": [{"source": "class-field-navigation/unrelated.vx", "destination": "main.vx"}],

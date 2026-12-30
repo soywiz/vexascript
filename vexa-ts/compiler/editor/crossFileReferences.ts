@@ -12,7 +12,7 @@ import { removeNullishFromType } from "../analysis/typeOperations";
 import type { Location } from "vscode-languageserver/node.js";
 import { dirname, resolve } from "compiler/utils/path";
 import { loadProject, type ProjectFiles } from "compiler/project/project";
-import type { ImportBinding, ResolveContext } from "./crossFileContext";
+import type { CanonicalSymbol, ImportBinding, ReexportBinding, ResolveContext } from "./crossFileContext";
 import {
   declarationRangeForName,
   effectiveSourceRoots,
@@ -101,9 +101,9 @@ function referenceProjects(context: ResolveContext) {
 async function matchingImports(
   ast: Program, filePath: string, targetPath: string, name: string,
   projectFor: ReturnType<typeof referenceProjects>, runtimeOnly = false
-): Promise<{ imports: ImportBinding[]; exports: Identifier[] }> {
+): Promise<{ imports: ImportBinding[]; exports: ReexportBinding[] }> {
   const imports: ImportBinding[] = [];
-  const exports: Identifier[] = [];
+  const exports: ReexportBinding[] = [];
   const resolved = new Map<string, boolean>();
   async function matches(from: string): Promise<boolean> {
     const cached = resolved.get(from);
@@ -113,7 +113,7 @@ async function matchingImports(
     let found = !!path && resolve(path) === resolve(targetPath);
     if (!found && path?.endsWith(".vx")) {
       const session = await getProjectSessionForFilePath(path, importer);
-      const origin = session?.ast ? await projectExportResolver(importer)(session.ast, path, name) : null;
+      const origin = session?.ast ? await projectExportResolver(importer)(session.ast, path, name, true) : null;
       found = !!origin && origin.name === name && resolve(origin.filePath) === resolve(targetPath);
     }
     resolved.set(from, found);
@@ -122,8 +122,8 @@ async function matchingImports(
   for (const binding of importBindings(ast.body, runtimeOnly)) {
     if (binding.kind === "named" && binding.importedName === name && await matches(binding.from)) imports.push(binding);
   }
-  for (const { from, local } of namedReexports(ast.body, runtimeOnly)) {
-    if (local.name === name && await matches(from)) exports.push(local);
+  for (const binding of namedReexports(ast.body, runtimeOnly)) {
+    if (binding.local.name === name && await matches(binding.from)) exports.push(binding);
   }
   return { imports, exports };
 }
@@ -214,7 +214,7 @@ export async function resolveMemberReferencesAcrossFiles(
       if (resolve(filePath) !== resolve(memberSymbol.filePath)) {
         const { imports, exports } = await matchingImports(ast, filePath, memberSymbol.filePath, memberSymbol.memberName, projectFor, true);
         for (const exported of exports) {
-          const range = nodeRange(exported);
+          const range = nodeRange(exported.local);
           if (range) addLocation(uri, range);
         }
         if (!imports.length) continue;
@@ -516,8 +516,9 @@ export async function resolveReferencesAcrossFiles(
   includeDeclaration: boolean,
   rename = false
 ): Promise<Location[]> {
-  const forwarded = await resolveReexportAt(context);
+  const forwarded = await resolveReexportAt(context, true);
   if (forwarded) {
+    if (forwarded.target.publicAlias) return exportReferences(context, forwarded.target, includeDeclaration, rename, []);
     const { filePath, range } = forwarded.target;
     const session = await getProjectSessionForFilePath(filePath, context);
     if (!session?.ast) return [];
@@ -559,7 +560,7 @@ export async function resolveReferencesAcrossFiles(
   }
 
   const localFallbackReferences = localReferencesFromContext(context, includeDeclaration);
-  const symbol = await resolveCanonicalSymbol(context);
+  const symbol = await resolveCanonicalSymbol(context, true);
   if (!symbol) {
     return localFallbackReferences;
   }
@@ -573,6 +574,12 @@ export async function resolveReferencesAcrossFiles(
     if (!topLevel || !rangesEqual(topLevel, symbol.range)) return localFallbackReferences;
   }
 
+  return exportReferences(context, symbol, includeDeclaration, rename, localFallbackReferences);
+}
+
+async function exportReferences(
+  context: ResolveContext, root: CanonicalSymbol, includeDeclaration: boolean, rename: boolean, localFallbackReferences: Location[]
+): Promise<Location[]> {
   const projectFor = referenceProjects(context);
   const locations: Location[] = [];
   const seen = new Set<string>();
@@ -586,52 +593,68 @@ export async function resolveReferencesAcrossFiles(
     locations.push({ uri, range });
   };
 
-  for await (const { filePath, session, ast } of referencePrograms(context, symbol.filePath, symbol.name, projectFor)) {
-    const uri = pathToUri(filePath);
+  // A rename stops at "as". Find References also visits consumers under
+  // each public name. A cycle can revisit the same binding.
+  const targets = [root];
+  const visited = new Set<string>();
+  for (const symbol of targets) {
+    const key = symbol.filePath + "\0" + symbol.name;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    for await (const { filePath, session, ast } of referencePrograms(context, symbol.filePath, symbol.name, projectFor)) {
+      const uri = pathToUri(filePath);
 
-    if (resolve(filePath) === resolve(symbol.filePath)) {
-      const declaration = findTopLevelDeclarationByName(ast, symbol.name);
-      const declarationRange = declaration ? declarationRangeForName(declaration, symbol.name) : null;
-      if (!declarationRange || !session.analysis) {
-        for (const location of localFallbackReferences) {
-          addLocation(location.uri, location.range);
+      if (resolve(filePath) === resolve(symbol.filePath)) {
+        if (symbol.publicAlias) {
+          if (includeDeclaration) addLocation(uri, symbol.range);
+          continue;
+        }
+        const declaration = findTopLevelDeclarationByName(ast, symbol.name);
+        const declarationRange = declaration ? declarationRangeForName(declaration, symbol.name) : null;
+        if (!declarationRange || !session.analysis) {
+          for (const location of localFallbackReferences) {
+            addLocation(location.uri, location.range);
+          }
+          continue;
+        }
+
+        const references = session.analysis.getReferenceRangesAt(
+          declarationRange.start.line,
+          declarationRange.start.character,
+          includeDeclaration
+        );
+        for (const range of references) {
+          addLocation(uri, range);
         }
         continue;
       }
 
-      const references = session.analysis.getReferenceRangesAt(
-        declarationRange.start.line,
-        declarationRange.start.character,
-        includeDeclaration
-      );
-      for (const range of references) {
-        addLocation(uri, range);
+      const { imports, exports } = await matchingImports(ast, filePath, symbol.filePath, symbol.name, projectFor);
+      for (const { local, exported } of exports) {
+        const range = nodeRange(local);
+        if (range) addLocation(uri, range);
+        if (rename || local === exported) continue;
+        const alias = nodeRange(exported);
+        if (alias) targets.push({ name: exported.name, range: alias, filePath, publicAlias: true });
       }
-      continue;
-    }
-
-    const { imports, exports } = await matchingImports(ast, filePath, symbol.filePath, symbol.name, projectFor);
-    for (const exported of exports) {
-      const range = nodeRange(exported);
-      if (range) addLocation(uri, range);
-    }
-    for (const binding of imports) {
-      if (binding.importedNode !== binding.localNode) {
-        const exported = nodeRange(binding.importedNode);
-        if (exported) addLocation(uri, exported);
-        if (rename) continue;
-      }
-      const position = nodeRange(binding.localNode)?.start;
-      if (!position || !session.analysis) continue;
-      for (const range of session.analysis.getReferenceRangesAt(position.line, position.character, includeDeclaration)) {
-        addLocation(uri, range);
+      for (const binding of imports) {
+        if (binding.importedNode !== binding.localNode) {
+          const exported = nodeRange(binding.importedNode);
+          if (exported) addLocation(uri, exported);
+          if (rename) continue;
+        }
+        const position = nodeRange(binding.localNode)?.start;
+        if (!position || !session.analysis) continue;
+        for (const range of session.analysis.getReferenceRangesAt(position.line, position.character, includeDeclaration)) {
+          addLocation(uri, range);
+        }
       }
     }
   }
 
   if (!includeDeclaration) {
     return locations.filter((location) => !(
-      location.uri === pathToUri(symbol.filePath) && rangesEqual(location.range, symbol.range)
+      location.uri === pathToUri(root.filePath) && rangesEqual(location.range, root.range)
     ));
   }
 

@@ -1,0 +1,6 @@
+import { doubleIt as scale, Vertex as Local } from "./bridge"
+console.log(scale(5))
+val p: Local = Local(5)
+import { Vertex as Other } from "./other"
+val q: Other = Other(6)
+console.log(p.x, q.y)

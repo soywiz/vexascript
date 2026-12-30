@@ -1,27 +1,35 @@
 package editor
 
 import (
+	"path/filepath"
+
 	"github.com/soywiz/vexascript/vexa-go/compiler/modulegraph"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
 // The source side of a re-export has no binding in the forwarding file.
-func (w Workspace) reexportAt(doc *Document, pos Position) (*Location, *syntax.Identifier) {
-	for from, local := range doc.namedReexports(false) {
-		if !LSPRange(local).contains(pos) {
+func (w Workspace) reexportAt(doc *Document, pos Position, preserveAliases bool) (modulegraph.LocalExport, *syntax.Identifier) {
+	for from, spec := range doc.namedReexports(false) {
+		selected := spec.LocalIdentifier()
+		if LSPRange(spec.Exported).contains(pos) {
+			selected = spec.Exported
+		} else if !LSPRange(selected).contains(pos) {
 			continue
 		}
 		path, ok := FilePath(doc.URI)
 		if !ok {
-			return nil, nil
+			break
 		}
-		source, id := modulegraph.LocalExportSource(path, from, local.Name, w.openProgram)
-		if id == nil {
-			return nil, nil
+		if preserveAliases && spec.Local != nil && selected == spec.Exported && filepath.Ext(path) == ".vx" {
+			return modulegraph.LocalExport{Path: path, Name: selected, PublicAlias: true}, selected
 		}
-		return &Location{URI(source), LSPRange(id)}, local
+		source := modulegraph.LocalExportSource(path, from, spec.LocalName(), preserveAliases, w.openProgram)
+		if source.Name != nil {
+			return source, selected
+		}
+		break
 	}
-	return nil, nil
+	return modulegraph.LocalExport{}, nil
 }
 
 // SymbolDefinition resolves both import specifiers and usages of local bindings.
@@ -29,8 +37,8 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	if doc == nil {
 		return nil
 	}
-	if target, _ := w.reexportAt(doc, pos); target != nil {
-		return target
+	if target, _ := w.reexportAt(doc, pos, false); target.Name != nil {
+		return &Location{URI(target.Path), LSPRange(target.Name)}
 	}
 	if parameter, _ := doc.documentationParameterAt(pos); parameter != nil {
 		return &Location{doc.URI, LSPRange(parameter)}

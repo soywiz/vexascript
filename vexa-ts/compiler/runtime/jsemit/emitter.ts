@@ -3740,8 +3740,9 @@ function collectEmitProgramRuntimeContext(
       }
       for (const specifier of importStatement.specifiers) {
         const localName = (specifier.local ?? specifier.imported).name;
-        importedOverloadAliases.push({ importedName: specifier.imported.name, localName });
         const origin = options.importedSymbols?.get(localName)?.declarationOrigin;
+        // A forwarding module may rename the class before the local import.
+        importedOverloadAliases.push({ importedName: origin?.exportedName ?? specifier.imported.name, localName });
         if (origin && localName !== origin.exportedName) {
           const declaration = unwrapExportedDeclaration(origin.statement);
           if (declaration instanceof EnumStatement) enumInfos.set(localName, runtimeEnumInfo(declaration));

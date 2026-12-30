@@ -8,7 +8,7 @@ import (
 )
 
 func (w Workspace) PrepareRename(doc *Document, position Position) *RenamePreparation {
-	if _, local := w.reexportAt(doc, position); local != nil {
+	if _, local := w.reexportAt(doc, position, true); local != nil {
 		return &RenamePreparation{Range: LSPRange(local), Placeholder: local.Name}
 	}
 	return doc.PrepareRename(position)

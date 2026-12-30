@@ -171,10 +171,11 @@ interface ProjectExportSource {
   ast: Program;
   filePath: string;
   name: string;
+  alias?: Identifier;
 }
 
 interface ProjectReexports {
-  named: Map<string, { local: Identifier; from: StringLiteral | undefined }>;
+  named: Map<string, { local: Identifier; exported: Identifier; from: StringLiteral | undefined }>;
   stars: string[];
 }
 
@@ -192,7 +193,7 @@ export function projectReexports(ast: Program): ProjectReexports {
     if (statement.exportAll && statement.from) stars.push(statement.from.value);
     for (const specifier of statement.specifiers ?? []) {
       if (!named.has(specifier.exported.name)) {
-        named.set(specifier.exported.name, { local: specifier.local ?? specifier.exported, from: statement.from });
+        named.set(specifier.exported.name, { local: specifier.local ?? specifier.exported, exported: specifier.exported, from: statement.from });
       }
     }
   }
@@ -220,7 +221,7 @@ export function projectExportResolver(context: ProjectContext & { dependencies?:
   }
 
   const direct = new Map<Program, Set<string>>();
-  async function lookup(ast: Program, filePath: string, name: string): Promise<ProjectExportSource | null> {
+  async function lookup(ast: Program, filePath: string, name: string, preserveAliases = false): Promise<ProjectExportSource | null> {
     const pending = [{ ast, filePath, name }];
     const visited = new Set<string>();
     let match: ProjectExportSource | null = null;
@@ -231,12 +232,19 @@ export function projectExportResolver(context: ProjectContext & { dependencies?:
       visited.add(key);
       const { named, stars } = projectReexports(current.ast);
       const binding = named.get(current.name);
-      if (binding?.from) {
-        const next = await target(current.filePath, binding.from.value);
-        if (next) pending.push({ ...next, name: binding.local.name });
-        continue;
-      }
-      if (!binding) {
+      // References belong to the nearest explicit public spelling. Definitions
+      // and type information continue through it to the original declaration.
+      let source: ProjectExportSource = current;
+      if (binding && binding.from) {
+        if (!preserveAliases || binding.local === binding.exported || !current.filePath.endsWith(".vx")) {
+          const next = await target(current.filePath, binding.from.value);
+          if (next) pending.push({ ...next, name: binding.local.name });
+          continue;
+        }
+        source = { ...current, alias: binding.exported };
+      } else if (binding) {
+        source = { ...current, name: binding.local.name };
+      } else {
         let names = direct.get(current.ast);
         if (!names) {
           names = new Set(current.ast.body.flatMap(item => importableTopLevelDeclarationNames(item, current.filePath)));
@@ -252,7 +260,6 @@ export function projectExportResolver(context: ProjectContext & { dependencies?:
           continue;
         }
       }
-      const source = binding ? { ...current, name: binding.local.name } : current;
       if (match && (source.filePath !== match.filePath || source.name !== match.name)) return null;
       match = source;
     }

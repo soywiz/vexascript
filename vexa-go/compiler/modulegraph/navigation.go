@@ -27,21 +27,34 @@ func LocalModuleResolver(openProgram func(string) (*syntax.Program, bool)) func(
 	}
 }
 
-// LocalExportSource follows unambiguous project re-exports. A public alias
-// has a separate spelling and must survive a rename of the original.
-func LocalExportSource(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, *syntax.Identifier) {
+type LocalExport struct {
+	Path        string
+	Name        *syntax.Identifier
+	PublicAlias bool
+}
+
+// LocalExportSource follows unambiguous project re-exports. Definitions
+// follow aliases to the original, references stop at the public spelling.
+func LocalExportSource(importer, specifier, name string, preserveAliases bool, openProgram func(string) (*syntax.Program, bool)) LocalExport {
 	sources := newDeclarationSources()
 	sources.openProgram = openProgram
+	sources.preserveAliases = preserveAliases
 	entry := sources.resolveModuleSource(importer, specifier, false)
 	if filepath.Ext(entry) != ".vx" {
-		return "", nil
+		return LocalExport{}
 	}
 	found := sources.exportedDeclaration(entry, name, make(map[declarationKey]bool))
-	id := declaredIdentifier(found.node, name)
-	if id == nil || filepath.Ext(found.path) != ".vx" {
-		return "", nil
+	if filepath.Ext(found.path) != ".vx" {
+		return LocalExport{}
 	}
-	return found.path, id
+	if binding, ok := found.node.(*syntax.ExportBinding); ok {
+		return LocalExport{Path: found.path, Name: binding.Exported, PublicAlias: true}
+	}
+	id, _ := found.location.(*syntax.Identifier)
+	if id == nil {
+		return LocalExport{}
+	}
+	return LocalExport{Path: found.path, Name: id}
 }
 
 // ImportedDefinition follows the project declaration graph to the defining name.

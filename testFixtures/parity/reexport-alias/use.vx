@@ -1,0 +1,4 @@
+import { doubleIt, Vertex } from "./barrel"
+console.log(doubleIt(4))
+val p: Vertex = Vertex(4)
+console.log(p.x)

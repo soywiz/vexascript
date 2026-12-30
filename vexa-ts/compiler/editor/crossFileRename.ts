@@ -66,7 +66,7 @@ export function isNonRenameableSymbol(context: ResolveContext, symbol: { filePat
 export async function resolvePrepareRenameAcrossFiles(
   context: ResolveContext
 ): Promise<PrepareRenameResult | null> {
-  const forwarded = await resolveReexportAt(context);
+  const forwarded = await resolveReexportAt(context, true);
   if (forwarded) return { range: forwarded.range, placeholder: forwarded.target.name };
   const symbol = await resolveCanonicalSymbol(context);
   if (isNonRenameableSymbol(context, symbol)) {
