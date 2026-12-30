@@ -1,0 +1,7 @@
+type Unwrap<T> = Awaited<T>
+type Value = Promise<number> | PromiseLike<string>
+val text: Unwrap<Promise<string> | Promise<number>> = "ok"
+val count: Unwrap<Value> = 42
+val nested: Unwrap<Promise<Value>> = "nested"
+val wrong: Unwrap<Value> = false
+val repeated: Unwrap<Promise<number> | PromiseLike<number>> = "bad"

@@ -160,6 +160,10 @@ func (r *Result) expressionAssignableGuarded(expression syntax.Node, from, to st
 			return true
 		}
 	}
+	// The empty structural type accepts non-nullish primitives as well as objects.
+	if to == "{}" {
+		return keepsNonNullish(from) && from != "unknown"
+	}
 	if assignable(from, to) || r.sameImportedNominal(from, to) || r.inheritsClass(from, to) || source != nil && target != nil && classAssignable(from, source, to, target) {
 		return true
 	}

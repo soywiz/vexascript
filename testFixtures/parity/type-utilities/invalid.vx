@@ -8,3 +8,7 @@ val argumentsList: ConstructorArgs = ["wrong"]
 val instance: Instance = "wrong"
 val receiver: Receiver = "wrong"
 val label: Label = "straße"
+type Clean<T> = NonNullable<T>
+val empty: NonNullable<null | undefined> = "wrong"
+val alias: Clean<null | undefined> = 1
+val present: Clean<string | null | undefined> = "valid"

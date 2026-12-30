@@ -19,12 +19,7 @@ const (
 )
 
 func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right string, scope *scope) {
-	if r.skipTypeChecks {
-		return
-	}
-	switch binary.Operator {
-	case "<", ">", "<=", ">=", "<=>":
-	default:
+	if r.skipTypeChecks || !isOrderingComparisonOperator(binary.Operator) {
 		return
 	}
 	leftScope, rightScope := r.expressionScope(binary.Left, scope), r.expressionScope(binary.Right, scope)
@@ -35,6 +30,10 @@ func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right stri
 	}
 	r.addIssue(r.binaryOperatorNode(binary), "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'",
 		binary.Operator, optionalTypeLabel(left), optionalTypeLabel(right))
+}
+
+func isOrderingComparisonOperator(operator string) bool {
+	return operator == "<" || operator == ">" || operator == "<=" || operator == ">=" || operator == "<=>"
 }
 
 func (r *Result) binaryOperatorNode(binary *syntax.Binary) syntax.Node {
@@ -90,7 +89,7 @@ func (r *Result) orderingCategory(name string, scope *scope) orderingCategory {
 	}
 	if enumeration := r.Enums[name]; enumeration != nil {
 		for index, member := range enumeration.Members {
-			if !numeric(r.Types[member.Initializer]) && !r.enumConstant(enumeration, index).constant {
+			if !isNumberType(r.Types[member.Initializer]) && !r.enumConstant(enumeration, index).constant {
 				return unordered
 			}
 		}

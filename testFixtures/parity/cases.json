@@ -1591,12 +1591,18 @@
   {"name": "type-utilities-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "type-utilities/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "type-utilities-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "type-utilities-bundle.run.expected"}},
+  {"name": "type-utilities-non-nullish", "args": ["build", "non-nullish.vx", "--out", "output.js"], "setup": [
+    {"source": "type-utilities/non-nullish.vx", "destination": "non-nullish.vx"}
+  ], "exitCode": 1},
   {"name": "type-utilities-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "type-utilities/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
   {"name": "promise-types-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "promise-types/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "promise-types-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "promise-types-bundle.run.expected"}},
+  {"name": "promise-types-awaited", "args": ["build", "awaited.vx", "--out", "awaited.js"], "setup": [
+    {"source": "promise-types/awaited.vx", "destination": "awaited.vx"}
+  ], "exitCode": 1},
   {"name": "promise-types-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "promise-types/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
@@ -1615,6 +1621,9 @@
   {"name": "generator-semantics-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "generator-semantics/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "generator-semantics-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "generator-semantics-bundle.run.expected"}},
+  {"name": "generator-iterator-result", "args": ["build", "generator.vx", "--out", "generator.js"], "setup": [
+    {"source": "generator-semantics/iterator.vx", "destination": "generator.vx"}
+  ], "exitCode": 1},
   {"name": "generator-semantics-error", "args": ["build", "invalid.vx", "--out", "invalid.js"], "setup": [
     {"source": "generator-semantics/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},

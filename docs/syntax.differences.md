@@ -189,8 +189,12 @@ VexaScript follows TypeScript for several call inference details. Class construc
 - class values satisfy constructor-signature parameters and infer their
   instance type;
 - optional parameters accept an explicit `T | undefined` argument;
-- generators declared as `Iterable<T>` yield values of type `T`. Arrays with
+- generators declared as `Iterable<T>` yield values of type `T`. Async
+  generators can likewise declare `AsyncIterableIterator<T>`. Arrays with
   compatible elements satisfy `Iterable<T>` parameters.
+- as in TypeScript, `Awaited<T>` unwraps each member of a union of promises.
+  `NonNullable<T>` uses `T & {}`, so `NonNullable<unknown>` still permits
+  strings and numbers and `NonNullable<null | undefined>` reduces to `never`.
 - mapped types with constant numeric enum keys can be satisfied by tuples with
   a compatible element at every required index.
 - `typeof value === "object"` narrows `unknown` to `object | null`, reflecting

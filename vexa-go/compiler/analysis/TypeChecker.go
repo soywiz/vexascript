@@ -510,7 +510,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			rightScope = r.conditionScope(node.Left, s, node.Operator == "&&")
 		} else if node.Operator == "??" {
 			rightScope = s.child()
-			r.narrowReference(node.Left, rightScope, func(member string) bool { return !keepsNonNullish(member) })
+			r.narrowReference(node.Left, rightScope, isNullishType)
 		}
 		var target typeMember
 		if assignment && node.Operator == "=" {
@@ -564,7 +564,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		}
 		r.recordIntegerDivisionWarning(node, valueType)
 	case *syntax.Update:
-		if !isAssignmentTarget(node.Argument) || syntax.IsOptionalChain(node.Argument) {
+		if !isLValueExpression(node.Argument) {
 			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
 		}
 		valueType = r.expression(node.Argument, s)

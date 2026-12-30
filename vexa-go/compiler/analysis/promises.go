@@ -15,16 +15,11 @@ func callableResult(result string, async, generator bool) string {
 	}
 	if generator {
 		name, _ := typeReference(result)
-		if async {
-			switch name {
-			case "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator", "AsyncIterator", "AsyncIteratorObject":
-				return result
-			}
-			return "AsyncGenerator<" + result + ">"
-		}
-		switch name {
-		case "Generator", "Iterable", "Iterator", "IteratorObject", "IterableIterator":
+		if isGeneratorTypeName(name, async) {
 			return result
+		}
+		if async {
+			return "AsyncGenerator<" + result + ">"
 		}
 		return "Generator<" + result + ">"
 	}
@@ -64,7 +59,7 @@ func assertedNonNullType(value string) string {
 	}
 	value = strings.TrimSuffix(value, "?")
 	if members := splitTypeList(value, '|'); len(members) > 1 {
-		members = slices.DeleteFunc(members, func(member string) bool { return !keepsNonNullish(member) })
+		members = slices.DeleteFunc(members, isNullishType)
 		if len(members) == 0 {
 			return "never"
 		}

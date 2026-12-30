@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -432,46 +431,6 @@ func expectedArrayElement(expected typeMember, index int) typeMember {
 		return typeMember{name: elements[index], scope: expected.scope}
 	}
 	return typeMember{}
-}
-
-func computedObjectKey(key syntax.Node, caller *scope) string {
-	if comma, ok := key.(*syntax.Comma); ok && len(comma.Expressions) > 0 {
-		return computedObjectKey(comma.Expressions[len(comma.Expressions)-1], caller)
-	}
-	if id, ok := key.(*syntax.Identifier); ok {
-		binding := caller.lookup(id.Name)
-		if binding == nil {
-			return ""
-		}
-		decl, ok := binding.Declaration.(*syntax.Variable)
-		if !ok || decl.Name != binding.Name || (decl.DeclarationKind != "const" && decl.DeclarationKind != "val") {
-			return ""
-		}
-		key = decl.Initializer
-	}
-	if assertion, ok := key.(*syntax.Assertion); ok && typeName(assertion.TypeAnnotation, "") == "const" {
-		key = assertion.Expression
-	}
-	if number, ok := numberLiteralValue(key); ok {
-		return strconv.FormatFloat(number, 'f', -1, 64)
-	}
-	if literal, ok := key.(*syntax.Literal); ok {
-		return objectPropertyName(literal)
-	}
-	return ""
-}
-
-func objectPropertyName(key syntax.Node) string {
-	switch name := key.(type) {
-	case *syntax.Identifier:
-		return name.Name
-	case *syntax.Literal:
-		if text, ok := name.Value.(lexer.Text); ok {
-			quoted, _ := text.MarshalJSON()
-			return string(quoted)
-		}
-	}
-	return ""
 }
 
 func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {

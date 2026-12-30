@@ -18,6 +18,27 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Editor syntax output | `vexa-ts/compiler/syntax/highlighting.ts` | `vexa-go/compiler/syntax/highlighting.go` |
 | Binding | `vexa-ts/compiler/analysis/Binder.ts` | `vexa-go/compiler/analysis/Binder.go` |
 | Checking | `vexa-ts/compiler/analysis/TypeChecker.ts` | `vexa-go/compiler/analysis/TypeChecker.go` |
+| Assertion call narrowing | `vexa-ts/compiler/analysis/assertionFlow.ts` | `vexa-go/compiler/analysis/assertionFlow.go` |
+| Call parameters and optional arguments | `vexa-ts/compiler/analysis/callParameters.ts` | `vexa-go/compiler/analysis/callParameters.go` |
+| Class member lookup | `vexa-ts/compiler/analysis/class.ts` | `vexa-go/compiler/analysis/class.go` |
+| Integer enum folding | `vexa-ts/compiler/analysis/enum.ts` | `vexa-go/compiler/analysis/enum.go` |
+| Stable references and narrowing | `vexa-ts/compiler/analysis/flow.ts` | `vexa-go/compiler/analysis/flow.go` |
+| Generic call inference | `vexa-ts/compiler/analysis/genericCalls.ts` | `vexa-go/compiler/analysis/genericCalls.go` |
+| Iterable elements and generator annotations | `vexa-ts/compiler/analysis/iteration.ts` | `vexa-go/compiler/analysis/iteration.go` |
+| Mapped properties and modifiers | `vexa-ts/compiler/analysis/mappedTypes.ts` | `vexa-go/compiler/analysis/mappedTypes.go` |
+| Operator checks | `vexa-ts/compiler/analysis/ordering.ts` | `vexa-go/compiler/analysis/ordering.go` |
+| Async results | `vexa-ts/compiler/analysis/promises.ts` | `vexa-go/compiler/analysis/promises.go` |
+| Property keys and names | `vexa-ts/compiler/analysis/propertyNames.ts` | `vexa-go/compiler/analysis/propertyNames.go` |
+| Receiver arguments | `vexa-ts/compiler/analysis/receiver.ts` | `vexa-go/compiler/analysis/receiver.go` |
+| Bindings and destructuring | `vexa-ts/compiler/analysis/scopeBindings.ts` | `vexa-go/compiler/analysis/scopeBindings.go` |
+| Template literal types | `vexa-ts/compiler/analysis/templateTypes.ts` | `vexa-go/compiler/analysis/templateTypes.go` |
+| Alias resolution and substitution | `vexa-ts/compiler/analysis/typeAliases.ts` | `vexa-go/compiler/analysis/typeAliases.go` |
+| Type classification | `vexa-ts/compiler/analysis/typeClassifiers.ts` | `vexa-go/compiler/analysis/typeClassifiers.go` |
+| Generic constraints | `vexa-ts/compiler/analysis/typeConstraints.ts` | `vexa-go/compiler/analysis/typeConstraints.go` |
+| Indexed access and type queries | `vexa-ts/compiler/analysis/typeQueries.ts` | `vexa-go/compiler/analysis/typeQueries.go` |
+| Type annotation diagnostics | `vexa-ts/compiler/analysis/typeUseDiagnostics.ts` | `vexa-go/compiler/analysis/typeUseDiagnostics.go` |
+| Utility types | `vexa-ts/compiler/analysis/typeUtilities.ts` | `vexa-go/compiler/analysis/typeUtilities.go` |
+| Assignment targets | `vexa-ts/compiler/analysis/writeTargets.ts` | `vexa-go/compiler/analysis/writeTargets.go` |
 | Project options | `vexa-ts/compiler/project/project.ts` | `vexa-go/compiler/project/project.go` |
 | Import resolution | `vexa-ts/compiler/modulegraph/moduleResolution.ts` | `vexa-go/compiler/modulegraph/moduleResolution.go` |
 | Emission | `vexa-ts/compiler/runtime/jsemit/emitter.ts` | `vexa-go/compiler/runtime/jsemit/emitter.go` |
@@ -80,7 +101,8 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Pure property-name normalization, matching, and property type lookup helpers (normalizePropertyName, isDynamicPropertyName, propertyNamesMatch, propertyTypeFrom, propertyTypeAllowsUndefined, propertyTypeWithoutUndefined) extracted from TypeChecker: `vexa-ts/compiler/analysis/propertyNames.ts`, tests: `vexa-ts/compiler/analysis/propertyNames.test.ts`
   - Pure type-predicate classifiers (isIntType, isStringLikeType, isBigIntType, isLongType, isNumberType, isNumericType, isNumericFamilyType, isNullishType, isPrimitiveLikeOperatorType) extracted from TypeChecker: `vexa-ts/compiler/analysis/typeClassifiers.ts`, tests: `vexa-ts/compiler/analysis/typeClassifiers.test.ts`
   - Pure control-flow predicates (isAsyncLike, statementAllowsLabeledContinue, statementPreventsSwitchFallthrough, statementAlwaysExits, statementListAlwaysExits) extracted from TypeChecker: `vexa-ts/compiler/analysis/controlFlow.ts`, tests: `vexa-ts/compiler/analysis/controlFlow.test.ts`
-  - Pure stateless type-manipulation helpers (combineTypes, unwrapPromiseType, hasNullishUnionMember, removeNullishFromType, spreadArgumentElementType, elementTypeFromIterable, isAsyncIteratorType, resolveLiteralTypeName) extracted from TypeChecker: `vexa-ts/compiler/analysis/typeOperations.ts`, tests: `vexa-ts/compiler/analysis/typeOperations.test.ts`
+  - Type manipulation and literal parsing live in `vexa-ts/compiler/analysis/typeOperations.ts`. Spreads, loops and generator results use `iterableElement` in `vexa-ts/compiler/analysis/iteration.ts`. Both modules have coverage in `vexa-ts/compiler/analysis/typeOperations.test.ts`.
+  - The checker owns scopes, caches and issue collection. The paired modules above operate on parsed declarations, resolved types and arguments. Both implementations use `awaitedUtilityType` for recursive promise unwrapping and `nonNullableType` for intersections with the empty structural type. Recursive graph tests live in `vexa-ts/compiler/analysis/typeUtilities.test.ts`.
   - Shared structural type-text parsing/splitting and substitution helpers (includes tupleElementTypeText, parseFunctionTypeAnnotation, parseObjectTypeAnnotation, splitArraySuffixTypeName, splitIndexedAccessTypeName extracted from TypeChecker): `vexa-ts/compiler/analysis/typeNames.ts`, tests: `vexa-ts/compiler/analysis/typeNames.test.ts`
   - Declaration-index tests: `vexa-ts/compiler/analysis/declarationIndex.test.ts`
   - `vexa-ts/compiler/analysis/projectIndex.ts` indexes top-level declarations and extension members. Project scans combine the disk listing with open VexaScript buffers, including files awaiting their first save. It owns the TypeScript reference index and invalidates affected entries when disk files, editor buffers or project roots change. Open and pending buffers take precedence over disk contents.

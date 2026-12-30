@@ -6,8 +6,6 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-func numeric(t string) bool { return t == "int" || t == "number" }
-
 func assignable(from, to string) bool {
 	if required, optional := strings.CutSuffix(to, "?"); optional && from != to {
 		return from == "undefined" || assignable(from, required)
@@ -95,7 +93,7 @@ func binaryType(node *syntax.Binary, left, right string) string {
 	if left == right {
 		return left
 	}
-	if numeric(left) && numeric(right) {
+	if isNumberType(left) && isNumberType(right) {
 		return "number"
 	}
 	return "any"

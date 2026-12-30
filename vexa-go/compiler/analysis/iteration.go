@@ -7,6 +7,16 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+func isGeneratorTypeName(name string, async bool) bool {
+	switch name {
+	case "AsyncIterable", "AsyncIterator", "AsyncIterableIterator", "AsyncGenerator", "AsyncIteratorObject":
+		return async
+	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable":
+		return !async
+	}
+	return false
+}
+
 func iterableElement(name string) (string, bool) {
 	if members := splitTypeList(name, '|'); len(members) > 1 {
 		async := false
@@ -31,17 +41,18 @@ func iterableElement(name string) (string, bool) {
 		return "string", false
 	}
 	base, arguments := typeReference(name)
+	if isGeneratorTypeName(base, true) {
+		if len(arguments) > 0 {
+			return arguments[0], true
+		}
+		return "unknown", true
+	}
 	switch base {
 	case "string", "String":
 		return "string", false
 	case "any":
 		return "any", false
-	case "AsyncIterable", "AsyncIterator", "AsyncIterableIterator", "AsyncGenerator", "AsyncIteratorObject":
-		if len(arguments) > 0 {
-			return arguments[0], true
-		}
-		return "unknown", true
-	case "Generator", "Iterator", "IteratorObject", "IterableIterator", "Iterable", "Array", "ReadonlyArray", "Set", "ReadonlySet",
+	case "Array", "ReadonlyArray", "Set", "ReadonlySet",
 		"ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator":
 		if len(arguments) > 0 {
 			return arguments[0], false
@@ -54,6 +65,10 @@ func iterableElement(name string) (string, bool) {
 		return "number", false
 	case "BigInt64Array", "BigUint64Array":
 		return "bigint", false
+	default:
+		if len(arguments) > 0 && isGeneratorTypeName(base, false) {
+			return arguments[0], false
+		}
 	}
 	return "", false
 }

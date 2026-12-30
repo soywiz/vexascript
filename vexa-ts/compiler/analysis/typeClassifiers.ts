@@ -1,10 +1,8 @@
-import { BuiltinType, LiteralType } from "./types";
-/**
- * Pure type-predicate helpers that classify AnalysisType values by their
- * built-in name or literal base. These functions have no dependency on
- * checker state and can be used by any analysis pass.
- */
-import type { AnalysisType } from "./types";
+import { ArrowFunctionExpression, Expr, FunctionExpression } from "compiler/syntax/ast";
+import {
+  type AnalysisType, ArrayType, BuiltinType, FunctionType, IntersectionType, LiteralType, NamedType,
+  ObjectType, RangeType, TupleType, UnionType, isUnknownType
+} from "./types";
 
 export function isIntType(type: AnalysisType | null | undefined): boolean {
   if (!type) return false;
@@ -59,6 +57,14 @@ export function isNullishType(type: AnalysisType | null | undefined): boolean {
   return type instanceof BuiltinType && (type.name === "null" || type.name === "undefined");
 }
 
+export function keepsNonNullish(type: AnalysisType): boolean {
+  return !isNullishType(type) && !isBuiltinTypeNamed(type, "void");
+}
+
+export function isEmptyObjectType(type: AnalysisType): boolean {
+  return type instanceof ObjectType && type.properties.size === 0;
+}
+
 export function isPrimitiveLikeOperatorType(type: AnalysisType | null | undefined): boolean {
   if (!type) return false;
   if (type instanceof BuiltinType) {
@@ -79,4 +85,71 @@ export function isPrimitiveLikeOperatorType(type: AnalysisType | null | undefine
     return true;
   }
   return false;
+}
+
+export function typeContainsNever(type: AnalysisType): boolean {
+  if (type instanceof BuiltinType) {
+    return type.name === "never";
+  }
+  if (type instanceof UnionType || type instanceof IntersectionType) {
+    return type.types.some((member) => typeContainsNever(member));
+  }
+  if (type instanceof ObjectType) {
+    return [...type.properties.values()].some((propertyType) => typeContainsNever(propertyType));
+  }
+  return false;
+}
+
+export function typeContainsUnknown(type: AnalysisType): boolean {
+  if (isUnknownType(type)) {
+    return true;
+  }
+  if (type instanceof BuiltinType && (type.name === "unknown" || type.name === "any")) {
+    return true;
+  }
+  if (type instanceof NamedType) {
+    return (type.typeArguments ?? []).some((argument) => typeContainsUnknown(argument));
+  }
+  if (type instanceof ArrayType || type instanceof RangeType) {
+    return typeContainsUnknown(type.elementType);
+  }
+  if (type instanceof TupleType) {
+    return type.elements.some((element) => typeContainsUnknown(element));
+  }
+  if (type instanceof UnionType || type instanceof IntersectionType) {
+    return type.types.some((member) => typeContainsUnknown(member));
+  }
+  if (type instanceof FunctionType) {
+    return type.parameters.some((parameter) => typeContainsUnknown(parameter.type)) ||
+      typeContainsUnknown(type.returnType);
+  }
+  if (type instanceof ObjectType) {
+    return [...type.properties.values()].some((property) => typeContainsUnknown(property));
+  }
+  return false;
+}
+
+export function typeContainsLiteral(type: AnalysisType): boolean {
+  if (type instanceof LiteralType) return true;
+  if (type instanceof UnionType || type instanceof IntersectionType) {
+    return type.types.some((member) => typeContainsLiteral(member));
+  }
+  if (type instanceof ArrayType) return typeContainsLiteral(type.elementType);
+  if (type instanceof TupleType) return type.elements.some((member) => typeContainsLiteral(member));
+  if (type instanceof NamedType) return (type.typeArguments ?? []).some((member) => typeContainsLiteral(member));
+  if (type instanceof ObjectType) return [...type.properties.values()].some((member) => typeContainsLiteral(member));
+  return false;
+}
+
+export function isBuiltinTypeNamed(
+  type: AnalysisType | null | undefined,
+  name: BuiltinType["name"]
+): boolean {
+  return Boolean(type && type instanceof BuiltinType && type.name === name);
+}
+
+export function isFunctionLikeExpression(
+  expression: Expr
+): expression is ArrowFunctionExpression | FunctionExpression {
+  return expression instanceof ArrowFunctionExpression || expression instanceof FunctionExpression;
 }

@@ -1,0 +1,10 @@
+type Present<T> = T & {}
+val allowed: {} = 4
+val alsoAllowed: NonNullable<unknown> = "text"
+val present: Present<number | null> = 4
+val none: Present<null | undefined> = "invalid"
+val missing: Present<string | null> = null
+val absent: NonNullable<unknown> = undefined
+val empty: {} = null
+val nothing: NonNullable<void> = false
+val narrow: NonNullable<string | void> = 4

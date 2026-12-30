@@ -4,8 +4,9 @@
  * `[K: string]` are normalized to a canonical `[type]` form so they can be
  * compared regardless of spacing or the bound variable name.
  */
-import { type AnalysisType, BuiltinType, NamedType, UnionType } from "./types";
-import { unionType } from "./types";
+import { Expr, Identifier, StringLiteral } from "compiler/syntax/ast";
+import { splitTopLevelDelimitedTypeText, stripEnclosingTypeParens } from "./typeNames";
+import { type AnalysisType, BuiltinType, NamedType, UnionType, builtinType, unionType } from "./types";
 
 // ECMAScript private names carry their visibility in the identifier. Keep
 // the declared modifier intact for formatting and emission.
@@ -153,4 +154,42 @@ export function propertyTypeWithoutUndefined(type: AnalysisType): AnalysisType |
     return null;
   }
   return definedMembers.length === 1 ? definedMembers[0]! : unionType(definedMembers);
+}
+
+export function objectTypeTextHasDynamicProperties(typeName: string): boolean {
+  const trimmed = stripEnclosingTypeParens(typeName);
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
+    return false;
+  }
+  const body = trimmed.slice(1, -1).trim();
+  if (body.length === 0) {
+    return false;
+  }
+  return splitTopLevelDelimitedTypeText(body, new Set([",", ";"])).some((part) => {
+    const member = part.trim();
+    return member.startsWith("[") || member.startsWith("readonly [");
+  });
+}
+
+export function objectPropertiesHaveDynamicKeys(
+  properties: Record<string, AnalysisType> | ReadonlyMap<string, AnalysisType>
+): boolean {
+  return propertyEntries(properties).some(([propertyName]) => {
+    const trimmed = propertyName.trim();
+    return trimmed.startsWith("[") || trimmed.startsWith("readonly [");
+  });
+}
+
+export function staticComputedPropertyName(propertyExpression: Expr): string | null {
+  if (propertyExpression instanceof StringLiteral) {
+    return (propertyExpression as StringLiteral).value;
+  }
+  if (propertyExpression instanceof Identifier) {
+    return (propertyExpression as Identifier).name;
+  }
+  return null;
+}
+
+export function propertyTypeWithUndefined(type: AnalysisType): AnalysisType {
+  return propertyTypeAllowsUndefined(type) ? type : unionType([type, builtinType("undefined")]);
 }

@@ -1,8 +1,7 @@
 import { Identifier, nodeKindName } from "compiler/syntax/ast";
 import type { Node } from "compiler/syntax/ast";
-import { type AnalysisType, FunctionType, BuiltinType, LiteralType } from "./types";
-import { typeToString } from "./types";
-
+import { type AnalysisType, FunctionType, BuiltinType, LiteralType, typeToString } from "./types";
+import { isEmptyObjectType } from "./typeClassifiers";
 
 export function isNumberLikeType(type: AnalysisType): boolean {
   return (
@@ -11,11 +10,6 @@ export function isNumberLikeType(type: AnalysisType): boolean {
   );
 }
 
-/**
- * Formats an AnalysisType as a human-readable label for diagnostic messages.
- * Unlike typeToString, this renders function types in the `(p: T) => R` form
- * instead of a compact single-word representation.
- */
 /**
  * Maps a VexaScript built-in primitive type name to the corresponding boxed
  * interface name (`Number`, `String`, `Boolean`, `BigInt`). Returns null for
@@ -53,6 +47,7 @@ export function expressionSnippet(expression: Node): string | null {
 }
 
 export function typeToDiagnosticLabel(type: AnalysisType): string {
+  if (isEmptyObjectType(type)) return "{}";
   if (!(type instanceof FunctionType)) {
     return typeToString(type);
   }

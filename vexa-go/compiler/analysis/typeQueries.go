@@ -745,13 +745,6 @@ func indexedMember(source, index string) (string, bool) {
 	return member, exists
 }
 
-func propertyKey(text string) string {
-	if key, err := strconv.Unquote(text); err == nil {
-		return key
-	}
-	return text
-}
-
 func objectShape(name string, origin *scope) (*typeShape, bool) {
 	if !strings.HasPrefix(name, "{") || !strings.HasSuffix(name, "}") || topLevelTypeIndex(name[1:], "}") != len(name)-2 {
 		return nil, false
@@ -1161,26 +1154,4 @@ func (member typeMember) knownStructure(seen map[aliasReference]bool) bool {
 	}
 	_, shape := objectTypeFields(member.scope.resolveAlias(member.name, seen))
 	return shape
-}
-
-func primitiveType(name string) string {
-	switch name {
-	case "int", "number", "long", "bigint", "string", "boolean", "void", "null", "undefined", "unknown", "never":
-		return name
-	}
-	value, _ := literalPrimitive(name)
-	return value
-}
-
-func literalPrimitive(name string) (string, bool) {
-	if _, err := strconv.Unquote(name); err == nil {
-		return "string", true
-	}
-	if name == "true" || name == "false" {
-		return "boolean", true
-	}
-	if _, err := strconv.ParseFloat(name, 64); err == nil {
-		return "number", true
-	}
-	return "", false
 }

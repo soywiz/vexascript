@@ -462,10 +462,6 @@ func (r *Result) switchClauseScope(discriminant syntax.Node, clause *syntax.Swit
 	return scope
 }
 
-func keepsNonNullish(member string) bool {
-	return member != "null" && member != "undefined" && member != "void"
-}
-
 func (r *Result) comparedFlowType(expression syntax.Node) string {
 	actual := r.Types[expression]
 	if literal, ok := expression.(*syntax.Literal); ok && actual == "" {
@@ -574,7 +570,7 @@ func (r *Result) narrowAfterInitialization(assignment *syntax.Binary, target *sc
 	// A write invalidates an exact nullish guard. Retain the nullish part
 	// of the new union so an unguarded member access is still diagnosed.
 	replacesNullish := alternate.name == "" && assignment.Operator == "=" &&
-		!keepsNonNullish(target.narrowedType(flowReference{binding: binding}).name) && nullishUnion(assigned)
+		isNullishType(target.narrowedType(flowReference{binding: binding}).name) && nullishUnion(assigned)
 	if !replacesNullish && !knownValue(assigned) || alternate.name != "" && !knownValue(alternate.name) ||
 		!r.expressionAssignableIn(assignment.Right, assigned, binding.Type, target, binding.declaredIn) || !r.hasSingleAssignment(identifier.Name) {
 		return
@@ -732,7 +728,7 @@ func flowSelection(prior string, keep func(string) bool) string {
 		members = []string{member, "undefined"}
 	}
 	if len(members) < 2 {
-		if !keepsNonNullish(prior) && !keep(prior) {
+		if isNullishType(prior) && !keep(prior) {
 			return "never"
 		}
 		return ""

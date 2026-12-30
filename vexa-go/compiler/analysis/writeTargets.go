@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -63,7 +62,7 @@ func (r *Result) destructuringWrite(target syntax.Node, source typeMember, s *sc
 			return
 		}
 	}
-	if !isAssignmentTarget(target) || syntax.IsOptionalChain(target) {
+	if !isLValueExpression(target) {
 		r.addIssue(target, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
 		return
 	}
@@ -78,6 +77,10 @@ func (r *Result) destructuringWrite(target syntax.Node, source typeMember, s *sc
 	if expected.scope != nil && !r.knownContractAssignable(source, expected) {
 		r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", source.comparisonType().name, expected.comparisonType().name)
 	}
+}
+
+func isLValueExpression(node syntax.Node) bool {
+	return isAssignmentTarget(node) && !syntax.IsOptionalChain(node)
 }
 
 func isAssignmentTarget(node syntax.Node) bool {
@@ -148,18 +151,6 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 		}
 	}
 	return false
-}
-
-func writePropertyName(target *syntax.Member) string {
-	if !target.Computed {
-		if name, ok := target.Property.(*syntax.Identifier); ok {
-			return name.Name
-		}
-	}
-	if name, ok := target.Property.(*syntax.Literal); ok && name.Kind == syntax.StringLiteral {
-		return name.Value.(lexer.Text).String()
-	}
-	return ""
 }
 
 func readonlyClassProperty(target *syntax.Member, receiver typeMember, property string, scope *scope) bool {

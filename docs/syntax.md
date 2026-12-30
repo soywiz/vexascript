@@ -226,7 +226,9 @@ flows into consumers such as `for-of`.
 
 When a generator return type is explicit, every yielded value must be
 assignable to its element type. Both `Generator<T>`/`AsyncGenerator<T>` wrapper
-annotations and the shorthand element annotation `(): T` are supported. A
+annotations and the shorthand element annotation `(): T` are supported.
+An async generator annotated `AsyncIterableIterator<T>` retains that return
+type and checks each yielded value against `T`. A
 `yield*` expression is checked using the delegated iterable's element type. A
 mismatch is reported on the expression after `yield` or `yield*`.
 Delegation to another inferred generator contributes that generator's yielded
@@ -1873,6 +1875,16 @@ let boxed: Boxed<Text> = new Box<string>()
 ```
 
 `type` declarations are type-only and are omitted from emitted JavaScript output. Mapped and conditional types are preserved structurally by the parser; semantic analysis resolves the portions it understands and otherwise treats them conservatively as `unknown`. Template literal types are also resolved when their interpolated members reduce to literal or union-of-literal values; when an interpolation stays wide (for example `${string}`), the result degrades conservatively to `string` instead of `unknown`. Top-level conditional aliases also resolve a practical subset of common `infer` patterns such as array element extraction, `Promise<infer T>`, function return types, constrained forms like `infer U extends string`, and nested conditional branches; naked-type-parameter conditionals also distribute over unions in common cases. TypeScript readonly container shorthand such as `readonly string[]` and `readonly [string, int]` is also resolved semantically, including readonly-aware assignability and write/mutation diagnostics for readonly index access. Homomorphic mapped aliases also support practical key-remapping forms such as `as K`, `as Exclude<K, ...>`, and template-literal remaps like `` as `label_${K}` ``, plus `readonly`/`-readonly` and `?`/`-?` modifiers when the remapped keys reduce to string literals. `unique symbol` currently resolves conservatively as `symbol`, and TypeScript assertion signatures such as `(value: unknown) => asserts value is T` or `(value: T) => asserts value` are preserved as assertion-aware function types that participate in flow-sensitive narrowing for direct call-site checks. Constructor-signature type forms such as `new (...) => T` and `abstract new (...) => T` are also understood well enough for utility aliases like `ConstructorParameters` and `InstanceType`. Common TypeScript utility aliases such as `Partial`, `Required`, `Readonly`, `Pick`, `Omit`, `Exclude`, `Extract`, `NonNullable`, `Record`, `Awaited`, `ReturnType`, `Parameters`, `ConstructorParameters`, `InstanceType`, `ThisParameterType`, `OmitThisParameter`, `NoInfer`, `ThisType`, `Uppercase`, `Lowercase`, `Capitalize`, and `Uncapitalize` are also resolved when their inputs fit the currently supported type forms.
+
+`Awaited<T>` recursively unwraps `Promise` and `PromiseLike` in each union
+member, including unions introduced by substituting a generic alias. For
+example, `Awaited<Promise<number> | PromiseLike<string>>` is `number | string`.
+
+`NonNullable<T>` uses the structural intersection `T & {}`. The empty
+structural type accepts numbers, strings and other non-nullish values.
+It excludes `null`, `undefined` and `void`. If no union members remain the
+result is `never`. With `unknown` the result is `{}`. Generic aliases retain
+the intersection until the type parameter is bound.
 
 Indexed access may follow a type query, including chained forms such as
 `typeof DIRECTIONS[number][2]`. Generic aliases apply omitted default type

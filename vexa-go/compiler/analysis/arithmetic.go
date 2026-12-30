@@ -28,10 +28,10 @@ func (r *Result) checkArithmetic(binary *syntax.Binary, left, right string, orig
 		return false
 	}
 	if binary.Operator == "\\" {
-		if numeric(a) && numeric(b) {
+		if isNumberType(a) && isNumberType(b) {
 			return false
 		}
-	} else if numeric(a) || numeric(b) || a == b && (a == "bigint" || a == "long") {
+	} else if isNumberType(a) || isNumberType(b) || a == b && (a == "bigint" || a == "long") {
 		return false
 	}
 	if a == "" || b == "" {

@@ -506,36 +506,6 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 	return s.substituteArguments(name, seen)
 }
 
-func awaitedUtilityType(name string) string {
-	if members := splitTypeList(name, '|'); len(members) > 1 {
-		for i, member := range members {
-			members[i] = awaitedUtilityType(member)
-		}
-		return joinedTypeUnion(members)
-	}
-	base, arguments := typeReference(name)
-	if len(arguments) == 1 && (base == "Promise" || base == "PromiseLike") {
-		return awaitedUtilityType(arguments[0])
-	}
-	return name
-}
-
-func nonNullableType(name string) string {
-	if name == "unknown" {
-		return "{}"
-	}
-	var retained []string
-	for _, member := range splitTypeList(strings.TrimSuffix(name, "?"), '|') {
-		if member != "null" && member != "undefined" && member != "void" {
-			retained = append(retained, member)
-		}
-	}
-	if len(retained) == 0 {
-		return "never"
-	}
-	return strings.Join(retained, " | ")
-}
-
 func typeReference(name string) (string, []string) {
 	base, args, generic := strings.Cut(name, "<")
 	if generic && strings.HasSuffix(args, ">") {

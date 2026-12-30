@@ -1,0 +1,13 @@
+@WORK@/awaited.vx:6:5 - error MYL2002: Type 'boolean' is not assignable to type 'number | string'
+6 val wrong: Unwrap<Value> = false
+      ~~~~~
+@WORK@/awaited.vx:6:28 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'number | string'
+6 val wrong: Unwrap<Value> = false
+                             ~~~~~
+@WORK@/awaited.vx:7:5 - error MYL2002: Type 'string' is not assignable to type 'number'
+7 val repeated: Unwrap<Promise<number> | PromiseLike<number>> = "bad"
+      ~~~~~~~~
+@WORK@/awaited.vx:7:63 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'number'
+7 val repeated: Unwrap<Promise<number> | PromiseLike<number>> = "bad"
+                                                                ~~~~~
+Compilation failed for @WORK@/awaited.vx

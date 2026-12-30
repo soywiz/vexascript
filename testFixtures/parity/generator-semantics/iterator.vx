@@ -1,0 +1,7 @@
+async fun* values(): AsyncIterableIterator<number> {
+  yield 42
+}
+val items: AsyncIterableIterator<number> = values()
+async fun* wrong(): AsyncIterableIterator<string> {
+  yield 42
+}

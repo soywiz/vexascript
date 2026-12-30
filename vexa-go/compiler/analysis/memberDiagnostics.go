@@ -43,26 +43,6 @@ func (r *Result) optionalExpressionType(node syntax.Node, valueType string) stri
 	return joinedTypeUnion([]string{valueType, "undefined"})
 }
 
-func isNullishType(name string) bool {
-	return name == "null" || name == "undefined" || name == "void"
-}
-
-func nullishUnion(name string) bool {
-	if strings.HasSuffix(name, "?") && !strings.ContainsRune(name, '|') {
-		return true
-	}
-	options := splitTypeList(name, '|')
-	if len(options) < 2 {
-		return false
-	}
-	for _, option := range options {
-		if isNullishType(option) {
-			return true
-		}
-	}
-	return false
-}
-
 func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.Identifier, receiver string, scope *scope, missingOn string) bool {
 	if r.skipTypeChecks {
 		return false

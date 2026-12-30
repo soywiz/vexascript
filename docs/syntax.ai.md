@@ -50,6 +50,11 @@ Package declarations can reopen global interfaces through
 `InstanceType<Extract<T[number], { info: { tag: K } }>>` to obtain the
 instance for tag `K`. A union exposes the members common to its branches.
 
+Apply `Awaited<T>` recursively to each union member through `Promise` and
+`PromiseLike`. Resolve `T & {}` after substitution as `NonNullable<T>`.
+Remove `null`, `undefined` and `void`. An empty result is `never`.
+`NonNullable<unknown>` is `{}` and accepts non-nullish primitives.
+
 ## Variables
 
 | VexaScript | TypeScript | Notes |
@@ -495,6 +500,7 @@ for (key in map) { }
 for (n of 0 ..< 10) { }           // exclusive range → for (let n = 0; n < 10; n++)
 for (n of 0 ... 10) { }           // inclusive range (0 through 10)
 
+// AsyncIterableIterator<T> on an async generator checks each yield against T.
 // A source with [Symbol.asyncIterator](): AsyncIterator<T> or AsyncGenerator<T>
 // makes the ordinary loop emit `for await...of`; item is inferred as T.
 for (item of asyncSource) { }

@@ -137,6 +137,17 @@ describe("layering", () => {
     }
   });
 
+  it("pairs the shared analysis modules across backends", async () => {
+    // The TypeScript type model, issue codes and declaration indexes still have
+    // package-level counterparts spread over several Go files.
+    const separate = new Set(["types.ts", "issueCodes.ts", "declarationIndex.ts", "projectIndex.ts"]);
+    for (const name of await readdir("vexa-ts/compiler/analysis")) {
+      if (!name.endsWith(".ts") || name.endsWith(".test.ts") || separate.has(name)) continue;
+      const path = "vexa-go/compiler/analysis/" + name.slice(0, -3) + ".go";
+      expect(await fileExists(path), path).toBe(true);
+    }
+  });
+
   it("pairs every shared LSP module across backends", async () => {
     // The browser worker uses the language-server library for framing.
     // The native stdio server implements framing itself.

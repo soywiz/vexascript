@@ -15,14 +15,12 @@ import {
 } from "./types";
 import {
   combineTypes,
-  elementTypeFromIterable,
   hasNullishUnionMember,
-  isAsyncIteratorType,
   removeNullishFromType,
   resolveLiteralTypeName,
-  spreadArgumentElementType,
   unwrapPromiseType,
 } from "./typeOperations";
+import { isAsyncIteratorType, iterableElement } from "./iteration";
 
 function builtin(name: string): AnalysisType {
   return builtinType(name as BuiltinTypeName);
@@ -154,84 +152,84 @@ describe("removeNullishFromType", () => {
   });
 });
 
-describe("spreadArgumentElementType", () => {
+describe("iterableElement for spread arguments", () => {
   it("returns element type for array types", () => {
     const inner = builtin("int");
-    assert.equal(spreadArgumentElementType(array(inner)), inner);
+    assert.equal(iterableElement(array(inner)), inner);
   });
 
   it("returns element for single-element tuples", () => {
     const inner = builtin("string");
-    assert.equal(spreadArgumentElementType(tuple(inner)), inner);
+    assert.equal(iterableElement(tuple(inner)), inner);
   });
 
   it("returns a union for multi-element tuples", () => {
-    const result = spreadArgumentElementType(tuple(builtin("int"), builtin("string")));
+    const result = iterableElement(tuple(builtin("int"), builtin("string")));
     assert.equal(result.kind, AnalysisTypeKind.Union);
   });
 
   it("returns T from Array<T> named type", () => {
     const inner = builtin("number");
-    const result = spreadArgumentElementType(namedType("Array", [inner]));
+    const result = iterableElement(namedType("Array", [inner]));
     assert.equal(result, inner);
   });
 
   it("returns T from Set<T> named type", () => {
     const inner = builtin("int");
-    assert.equal(spreadArgumentElementType(namedType("Set", [inner])), inner);
+    assert.equal(iterableElement(namedType("Set", [inner])), inner);
   });
 
   it("returns unknown for unrecognized types", () => {
-    const result = spreadArgumentElementType(builtin("int"));
+    const result = iterableElement(builtin("int"));
     assert.equal(result.kind, AnalysisTypeKind.Unknown);
   });
 });
 
-describe("elementTypeFromIterable", () => {
+describe("iterableElement", () => {
   it("returns a union from tuple elements", () => {
-    const result = elementTypeFromIterable(tuple(builtin("int"), builtin("string")));
+    const result = iterableElement(tuple(builtin("int"), builtin("string")));
     assert.equal(result.kind, AnalysisTypeKind.Union);
   });
 
   it("returns element type from array types", () => {
     const inner = builtin("int");
-    assert.equal(elementTypeFromIterable(array(inner)), inner);
+    assert.equal(iterableElement(array(inner)), inner);
   });
 
   it("returns element type from range types", () => {
     const inner = builtin("int");
-    assert.equal(elementTypeFromIterable(range(inner)), inner);
+    assert.equal(iterableElement(range(inner)), inner);
   });
 
   it("returns first type argument from Iterator<T>", () => {
     const inner = builtin("string");
-    const result = elementTypeFromIterable(namedType("Iterator", [inner]));
+    const result = iterableElement(namedType("Iterator", [inner]));
     assert.equal(result, inner);
   });
 
   it("returns first type argument from Iterable<T>", () => {
     const inner = builtin("int");
-    const result = elementTypeFromIterable(namedType("Iterable", [inner]));
+    const result = iterableElement(namedType("Iterable", [inner]));
     assert.equal(result, inner);
   });
 
   it("returns entry tuples from Map<K, V>", () => {
     assert.deepEqual(
-      elementTypeFromIterable(namedType("Map", [builtin("string"), builtin("int")])),
+      iterableElement(namedType("Map", [builtin("string"), builtin("int")])),
       tuple(builtin("string"), builtin("int"))
     );
   });
 
   it("returns string elements from strings", () => {
-    assert.equal(elementTypeFromIterable(builtin("string")), builtin("string"));
+    assert.equal(iterableElement(builtin("string")), builtin("string"));
   });
 
   it("returns numeric elements from typed arrays", () => {
-    assert.equal(elementTypeFromIterable(namedType("Uint8Array")), builtin("number"));
+    assert.equal(iterableElement(namedType("Uint8Array")), builtin("number"));
   });
 
   it("returns unknown for non-iterable types", () => {
-    const result = elementTypeFromIterable(builtin("int"));
+    const result = iterableElement(builtin("int"));
     assert.equal(result.kind, AnalysisTypeKind.Unknown);
   });
 });

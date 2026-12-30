@@ -1127,3 +1127,7 @@ export function splitIndexedAccessTypeName(typeName: string): { objectTypeName: 
   }
   return null;
 }
+
+export function escapeRegexText(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
