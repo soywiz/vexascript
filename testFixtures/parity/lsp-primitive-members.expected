@@ -1,0 +1,18 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":[{"label":"description","kind":5,"detail":"Interface property: string | undefined","sortText":"2-description"}]}
+{"id":4,"result":{"uri":"@RUNTIME_URI@/es2025.d.ts","range":{"start":{"line":7660,"character":13},"end":{"line":7660,"character":24}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\ndescription: string | undefined\n```\n\nExpose the [[Description]] internal slot of a symbol directly."},"range":{"start":{"line":1,"character":17},"end":{"line":1,"character":28}}}}
+{"id":6,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":7,"result":[{"label":"valueOf","kind":2,"detail":"Interface method: () => symbol","sortText":"2-valueOf","insertText":"valueOf($1)","insertTextFormat":2,"command":{"title":"Trigger parameter hints","command":"editor.action.triggerParameterHints"}}]}
+{"id":8,"result":{"uri":"@RUNTIME_URI@/es2025.d.ts","range":{"start":{"line":474,"character":4},"end":{"line":474,"character":11}}}}
+{"id":9,"result":{"contents":{"kind":"markdown","value":"```typescript\nvalueOf: () => symbol\n```\n\nReturns the primitive value of the specified object."},"range":{"start":{"line":1,"character":14},"end":{"line":1,"character":21}}}}
+{"id":10,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":11,"result":[{"label":"toUpperCase","kind":2,"detail":"Interface method: () => string","sortText":"2-toUpperCase","insertText":"toUpperCase($1)","insertTextFormat":2,"command":{"title":"Trigger parameter hints","command":"editor.action.triggerParameterHints"}}]}
+{"id":12,"result":{"uri":"@RUNTIME_URI@/es2025.d.ts","range":{"start":{"line":877,"character":4},"end":{"line":877,"character":15}}}}
+{"id":13,"result":{"contents":{"kind":"markdown","value":"```typescript\ntoUpperCase: () => string\n```\n\nConverts all the alphabetic characters in a string to uppercase."},"range":{"start":{"line":1,"character":14},"end":{"line":1,"character":25}}}}
+{"id":14,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":15,"result":[{"label":"toFixed","kind":2,"detail":"Interface method: (fractionDigits?: number) => string","sortText":"2-toFixed","insertText":"toFixed($1)","insertTextFormat":2,"command":{"title":"Trigger parameter hints","command":"editor.action.triggerParameterHints"}}]}
+{"id":16,"result":{"uri":"@RUNTIME_URI@/es2025.d.ts","range":{"start":{"line":939,"character":4},"end":{"line":939,"character":11}}}}
+{"id":17,"result":{"contents":{"kind":"markdown","value":"```typescript\ntoFixed: (fractionDigits?: number) => string\n```\n\nReturns a string representing a number in fixed-point notation.\n@param fractionDigits Number of digits after the decimal point. Must be in the range 0 - 100, inclusive."},"range":{"start":{"line":1,"character":14},"end":{"line":1,"character":21}}}}
+{"id":18,"result":null}

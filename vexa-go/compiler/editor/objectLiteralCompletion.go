@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -60,11 +61,9 @@ func (w Workspace) buildContextualObjectLiteralCompletionItems(d *Document, posi
 }
 
 func (d *Document) buildContextualObjectLiteralValueCompletionItems(entry *syntax.ObjectEntry, name string, position Position) []CompletionItem {
-	choices, known := d.Analysis.ObjectValueChoices(entry)
-	if !known {
-		return []CompletionItem{}
-	}
-	quoted := d.cursorIsInsideQuotedLiteral(position)
+	choices := d.Analysis.ObjectValueChoices(entry)
+	quote := d.literalQuoteAt(entry.Value, position)
+	quoted := quote != lexer.NoQuote
 	items := make([]CompletionItem, 0)
 	add := func(label, insert, detail string, kind int) {
 		item := CompletionItem{Label: label, Kind: kind, Detail: detail + " for " + name,
@@ -73,7 +72,7 @@ func (d *Document) buildContextualObjectLiteralValueCompletionItems(entry *synta
 			span := LSPRange(entry.Value)
 			span.Start.Character++
 			span.End.Character--
-			item.TextEdit = &Edit{Range: span, NewText: label}
+			item.TextEdit = &Edit{Range: span, NewText: quotedLiteralContent(insert, quote)}
 		}
 		items = append(items, item)
 	}
@@ -88,7 +87,7 @@ func (d *Document) buildContextualObjectLiteralValueCompletionItems(entry *synta
 		switch {
 		case choice.Enum != nil:
 			for _, member := range choice.Enum.Members {
-				item := choice.Enum.Name.Name + "." + member.Name.Name
+				item := choice.Type + "." + member.Name.Name
 				add(member.Name.Name, item, "Enum value: "+item, 20)
 			}
 		case choice.Type == "true" || choice.Type == "false":

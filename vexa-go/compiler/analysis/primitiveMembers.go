@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
@@ -9,6 +10,7 @@ import (
 type boxedMember struct {
 	method     *syntax.InterfaceMethod
 	returnType *syntax.Identifier
+	property   *syntax.InterfaceProperty
 }
 
 var boxedMembers = sync.OnceValue(func() map[string]map[string]boxedMember {
@@ -29,6 +31,7 @@ var boxedMembers = sync.OnceValue(func() map[string]map[string]boxedMember {
 					}
 				case *syntax.InterfaceProperty:
 					name = candidate.Name.Name
+					member.property = candidate
 				}
 				if !typeIdentifier(name) {
 					continue
@@ -47,6 +50,19 @@ var boxedMembers = sync.OnceValue(func() map[string]map[string]boxedMember {
 })
 
 func primitiveBox(name string) string {
+	// A union can share one runtime declaration only when every branch
+	// has the same boxed interface. Keep mixed receivers distinct.
+	if strings.Contains(name, "|") {
+		if parts := splitTypeList(name, '|'); len(parts) > 1 {
+			box := primitiveBox(parts[0])
+			for _, part := range parts[1:] {
+				if box == "" || primitiveBox(part) != box {
+					return ""
+				}
+			}
+			return box
+		}
+	}
 	switch primitiveType(name) {
 	case "int", "number":
 		return "Number"

@@ -1,17 +1,18 @@
-import { EnumStatement, FloatLiteral, Identifier, ImportStatement, InterfaceStatement, IntLiteral, ObjectLiteral, ObjectProperty, StringLiteral, TypeAliasStatement } from "compiler/syntax/ast";
-import type { Program, Statement } from "compiler/syntax/ast";
+import { FloatLiteral, Identifier, ImportStatement, InterfaceStatement, IntLiteral, ObjectLiteral, ObjectProperty, StringLiteral } from "compiler/syntax/ast";
+import type { Program } from "compiler/syntax/ast";
 import type {
   CompletionItem
 } from "vscode-languageserver/node.js";
 import type { Hover } from "vscode-languageserver/node.js";
 import type { Location } from "vscode-languageserver/node.js";
 
-import { BUILTIN_TYPE_NAMES, NamedType, namedType, typeToString, type AnalysisType } from "compiler/analysis/types";
+import { LiteralType, NamedType, namedType, typeToString, type AnalysisType } from "compiler/analysis/types";
 import { isDynamicPropertyName, propertyTypeWithoutUndefined } from "compiler/analysis/propertyNames";
-import { baseTypeName, findMatchingTypeDelimiter, findTopLevelTypeCharacter, parseTypeNameShape, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens, substituteTypeNameText } from "compiler/analysis/typeNames";
+import { baseTypeName, findMatchingTypeDelimiter, findTopLevelTypeCharacter, parseTypeNameShape, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
 import { Analysis } from "compiler/analysis/Analysis";
-import { getProjectSessionForFilePath } from "compiler/analysis/projectIndex";
-import { unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
+import { objectValueChoices } from "compiler/analysis/literalCompletions";
+import { literalQuoteAt, quotedLiteralContent } from "./literalCompletion";
+import { walkAst } from "compiler/syntax/traversal";
 import {
   createClassResolverCache,
   type ResolvedFunctionSignature,
@@ -30,7 +31,6 @@ import type { CompletionRequestOptions } from "./completionModel";
 import { CompletionCommand, CompletionItemKind, classResolverOptionsFromCompletionOptions } from "./completionModel";
 import type { ResolveContext } from "./crossFileContext";
 import { resolveDeclaredMemberDefinitionAcrossFiles } from "./crossFileDeclaredMemberDefinition";
-import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
 import { findArgumentCompletionContext, type ArgumentCompletionContext } from "./argumentCompletion";
 import { pathToUri, uriToFilePath } from "./importFixes";
 import {
@@ -41,9 +41,7 @@ import {
 } from "./crossFileTypeResolution";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { containsPosition, nodeRange } from "./ranges";
-import { fileURLToPath } from "compiler/utils/path";
 import { findNodeModuleMemberLocation, findNodeModuleStructuralMemberLocation } from "./nodeModulesTypings";
-import { getNodeModuleTypings } from "compiler/modulegraph/packageTypes";
 import { createTypedHoverContents } from "./navigation";
 
 interface ObjectLiteralContext {
@@ -66,7 +64,6 @@ interface ObjectLiteralPropertyContext {
 interface ObjectLiteralMemberInfo {
   name: string;
   typeName: string;
-  declarationFilePath?: string;
 }
 
 interface ResolvedObjectLiteralShape {
@@ -87,34 +84,6 @@ function shapeFromContextualProperties(
       .sort((left, right) => left.name.localeCompare(right.name)),
     allowsAdditionalProperties: [...properties.keys()].some(isDynamicPropertyName)
   };
-}
-
-interface ObjectLiteralValueCandidate {
-  label: string;
-  insertText: string;
-  detail: string;
-  kind: CompletionItemKind;
-}
-
-function nodeModulePackageNameForFilePath(filePath: string): string | null {
-  const marker = "/node_modules/";
-  const markerIndex = filePath.lastIndexOf(marker);
-  if (markerIndex < 0) {
-    return null;
-  }
-  const remainder = filePath.slice(markerIndex + marker.length);
-  const segments = remainder.split("/").filter((segment) => segment.length > 0);
-  if (segments.length === 0) {
-    return null;
-  }
-  if (segments[0]!.startsWith("@")) {
-    return segments.length >= 2 ? `${segments[0]!}/${segments[1]!}` : null;
-  }
-  return segments[0] ?? null;
-}
-
-function isTypeAliasStatement(statement: Statement | undefined | null): statement is TypeAliasStatement {
-  return statement instanceof TypeAliasStatement;
 }
 
 function formatResolvedFunctionSignature(signature: ResolvedFunctionSignature): string {
@@ -444,12 +413,6 @@ async function resolveObjectLiteralShape(
     cache
   );
   if (interfaceResolution) {
-    const resolverContext = {
-      ast,
-      analysis,
-      options: resolverOptions,
-      cache
-    };
     const names = await resolveInterfaceMemberNames(interfaceResolution.interfaceStatement, trimmed, {
       ast,
       analysis,
@@ -464,15 +427,8 @@ async function resolveObjectLiteralShape(
         options: resolverOptions,
         cache
       });
-      const memberDeclaration = await resolveInterfaceMemberDeclaration(
-        interfaceResolution,
-        name,
-        trimmed,
-        resolverContext
-      );
       members.push({
         name,
-        declarationFilePath: memberDeclaration?.filePath ?? interfaceResolution.filePath,
         typeName: member?.signature
           ? formatResolvedFunctionSignature(member.signature)
           : member?.typeName ?? "unknown"
@@ -488,12 +444,6 @@ async function resolveObjectLiteralShape(
     cache
   );
   if (classResolution) {
-    const resolverContext = {
-      ast,
-      analysis,
-      options: resolverOptions,
-      cache
-    };
     const names = await resolveClassMemberNames(classResolution.classStatement, trimmed, {
       ast,
       analysis,
@@ -508,15 +458,8 @@ async function resolveObjectLiteralShape(
         options: resolverOptions,
         cache
       });
-      const memberDeclaration = await resolveClassMemberDeclaration(
-        classResolution,
-        name,
-        trimmed,
-        resolverContext
-      );
       members.push({
         name,
-        declarationFilePath: memberDeclaration?.filePath ?? classResolution.filePath,
         typeName: member?.signature
           ? formatResolvedFunctionSignature(member.signature)
           : member?.typeName ?? "unknown"
@@ -559,211 +502,6 @@ function unwrapOptionalTypeText(typeName: string): string {
     return trimmed;
   }
   return stripEnclosingTypeParens(trimmed.slice(0, -1).trim());
-}
-
-function numericLiteralInsertText(value: string): string {
-  return /^-?\d+$/u.test(value) ? value : String(Number(value));
-}
-
-function literalCandidateFromTypeText(typeName: string): ObjectLiteralValueCandidate | null {
-  const trimmed = stripEnclosingTypeParens(typeName.trim());
-  if ((trimmed.startsWith("\"") && trimmed.endsWith("\"")) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    const value = trimmed.slice(1, -1);
-    return {
-      label: value,
-      insertText: JSON.stringify(value),
-      detail: "String literal value",
-      kind: CompletionItemKind.Value
-    };
-  }
-  if (trimmed === "true" || trimmed === "false") {
-    return {
-      label: trimmed,
-      insertText: trimmed,
-      detail: "Boolean literal value",
-      kind: CompletionItemKind.Value
-    };
-  }
-  if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/u.test(trimmed)) {
-    return {
-      label: trimmed,
-      insertText: numericLiteralInsertText(trimmed),
-      detail: "Numeric literal value",
-      kind: CompletionItemKind.Value
-    };
-  }
-  return null;
-}
-
-async function enumValueCandidatesFromTypeText(
-  typeName: string,
-  ast: Program,
-  options: CompletionRequestOptions
-): Promise<ObjectLiteralValueCandidate[]> {
-  const enumStatement = (await resolveTopLevelDeclarationAcrossFiles({
-    ast,
-    name: baseTypeName(typeName),
-    currentFilePath: options.uri ? fileURLToPath(options.uri) : null,
-    predicate: (statement): statement is EnumStatement => statement instanceof EnumStatement,
-    includeRuntime: true,
-    sourceRoots: options.sourceRoots ?? [],
-    ...(options.vfs ? { vfs: options.vfs } : {}),
-    ...(options.getSessionForFilePath ? { getSessionForFilePath: options.getSessionForFilePath } : {})
-  }))?.declaration;
-  if (!enumStatement) {
-    return [];
-  }
-
-  return enumStatement.members.map((member) => ({
-    label: member.name.name,
-    insertText: `${enumStatement.name.name}.${member.name.name}`,
-    detail: `Enum value: ${enumStatement.name.name}.${member.name.name}`,
-    kind: CompletionItemKind.EnumMember
-  }));
-}
-
-async function collectObjectLiteralValueCandidates(
-  typeName: string,
-  ast: Program,
-  options: CompletionRequestOptions,
-  visitedAliases = new Set<string>(),
-  currentFilePath = options.uri ? uriToFilePath(options.uri) : null
-): Promise<ObjectLiteralValueCandidate[]> {
-  const members = splitTopLevelTypeText(unwrapOptionalTypeText(typeName), "|");
-  const seen = new Set<string>();
-  const candidates: ObjectLiteralValueCandidate[] = [];
-
-  for (const member of members) {
-    const trimmed = stripEnclosingTypeParens(member.trim());
-    if (trimmed.length === 0 || trimmed === "undefined" || trimmed === "null") {
-      continue;
-    }
-    const literalCandidate = literalCandidateFromTypeText(trimmed);
-    if (literalCandidate) {
-      const key = `${literalCandidate.kind}:${literalCandidate.insertText}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        candidates.push(literalCandidate);
-      }
-      continue;
-    }
-    if (BUILTIN_TYPE_NAMES.has(trimmed)) {
-      continue;
-    }
-    for (const enumCandidate of await enumValueCandidatesFromTypeText(trimmed, ast, options)) {
-      const key = `${enumCandidate.kind}:${enumCandidate.insertText}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        candidates.push(enumCandidate);
-      }
-    }
-    if (candidates.length > 0) {
-      continue;
-    }
-    const aliasTargetTypeText = await resolveTypeAliasTargetTypeText(
-      trimmed,
-      ast,
-      options,
-      visitedAliases,
-      currentFilePath
-    );
-    if (!aliasTargetTypeText) {
-      continue;
-    }
-    for (const aliasCandidate of await collectObjectLiteralValueCandidates(
-      aliasTargetTypeText,
-      ast,
-      options,
-      visitedAliases,
-      currentFilePath
-    )) {
-      const key = `${aliasCandidate.kind}:${aliasCandidate.insertText}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        candidates.push(aliasCandidate);
-      }
-    }
-  }
-
-  return candidates;
-}
-
-async function resolveTypeAliasTargetTypeText(
-  typeName: string,
-  ast: Program,
-  options: CompletionRequestOptions,
-  visitedAliases: Set<string>,
-  currentFilePath: string | null
-): Promise<string | null> {
-  const trimmed = stripEnclosingTypeParens(typeName);
-  if (trimmed.length === 0 || visitedAliases.has(trimmed)) {
-    return null;
-  }
-  if (!currentFilePath) {
-    return null;
-  }
-  visitedAliases.add(trimmed);
-  let resolutionAst = ast;
-  const documentFilePath = options.uri ? uriToFilePath(options.uri) : null;
-  if (documentFilePath !== currentFilePath) {
-    const session = await getProjectSessionForFilePath(currentFilePath, {
-      sourceRoots: options.sourceRoots ?? [],
-      ...(options.vfs ? { vfs: options.vfs } : {}),
-      ...(options.getSessionForFilePath ? { getSessionForFilePath: options.getSessionForFilePath } : {})
-    });
-    if (session?.ast) {
-      resolutionAst = session.ast;
-    }
-  }
-  const parsedType = parseTypeNameShape(trimmed);
-  const resolved = await resolveTopLevelDeclarationAcrossFiles<TypeAliasStatement>({
-    ast: resolutionAst,
-    name: parsedType.baseName,
-    currentFilePath,
-    predicate: (statement): statement is TypeAliasStatement => statement instanceof TypeAliasStatement,
-    includeRuntime: true,
-    ...(options.sourceRoots ? { sourceRoots: options.sourceRoots } : {}),
-    ...(options.vfs ? { vfs: options.vfs } : {}),
-    ...(options.getSessionForFilePath
-      ? { getSessionForFilePath: options.getSessionForFilePath }
-      : {})
-  });
-  if (resolved) {
-    return substituteTypeAliasArguments(resolved.declaration, parsedType.typeArguments);
-  }
-
-  const packageName = nodeModulePackageNameForFilePath(currentFilePath);
-  if (!packageName) {
-    return null;
-  }
-  const importerFilePath = documentFilePath ?? currentFilePath;
-  const typings = await getNodeModuleTypings(importerFilePath, packageName, {
-    ...(options.vfs ? { vfs: options.vfs } : {})
-  });
-  const declarationEntry = typings?.declarationEntries.find((entry) => {
-    const candidate = unwrapExportedDeclaration(entry.statement) ?? entry.statement;
-    return isTypeAliasStatement(candidate) && candidate.name.name === parsedType.baseName;
-  });
-  const declarationCandidate = declarationEntry
-    ? (unwrapExportedDeclaration(declarationEntry.statement) ?? declarationEntry.statement)
-    : null;
-  if (!isTypeAliasStatement(declarationCandidate)) {
-    return null;
-  }
-  return substituteTypeAliasArguments(declarationCandidate, parsedType.typeArguments);
-}
-
-function substituteTypeAliasArguments(declaration: TypeAliasStatement, argumentsByIndex: readonly string[]): string {
-  const substitutions = new Map<string, string>();
-  const parameters = declaration.typeParameters ?? [];
-  for (let index = 0; index < parameters.length; index += 1) {
-    const parameter = parameters[index]!;
-    const name = parameter.name.name;
-    if (name) {
-      substitutions.set(name, argumentsByIndex[index] ?? parameter.defaultType?.name ?? name);
-    }
-  }
-  return substituteTypeNameText(declaration.targetType.name, substitutions);
 }
 
 async function resolveObjectLiteralPropertyTypeName(
@@ -1213,9 +951,7 @@ export async function buildContextualObjectLiteralValueCompletionItems(
     "value",
     options.text
   );
-  let resolvedAst = ast;
   let resolvedAnalysis = analysis;
-  let resolvedText = options.text;
   if (!propertyContext && options.text && options.recoverAnalysisSession) {
     const offset = positionToOffset(options.text, line, character);
     const recoveredText = `${options.text.slice(0, offset)}null${options.text.slice(offset)}`;
@@ -1231,9 +967,7 @@ export async function buildContextualObjectLiteralValueCompletionItems(
       );
       if (recoveredContext) {
         propertyContext = recoveredContext;
-        resolvedAst = recoveredSession.ast;
         resolvedAnalysis = recoveredSession.analysis;
-        resolvedText = recoveredText;
       }
     }
   }
@@ -1241,48 +975,38 @@ export async function buildContextualObjectLiteralValueCompletionItems(
     return null;
   }
 
-  const property = await resolveObjectLiteralPropertyTypeName(
-    resolvedAst,
-    resolvedAnalysis,
-    propertyContext.completionContext,
-    propertyContext.propertyName,
-    {
-      ...options,
-      ...(resolvedText !== undefined ? { text: resolvedText } : {})
+  const { property, propertyName, completionContext } = propertyContext;
+  const choices = objectValueChoices(resolvedAnalysis, completionContext.objectLiteral, propertyName);
+  const quote = literalQuoteAt(property.value, { line, character });
+  const stringRange = quote ? nodeRange(property.value) : null;
+  const items: CompletionItem[] = [];
+  function add(label: string, insertText: string, detail: string, kind: CompletionItemKind): void {
+    const item: CompletionItem = {
+      label, kind, insertText, detail: detail + " for " + propertyName,
+      sortText: "0-" + String(items.length).padStart(4, "0") + "-" + label
+    };
+    if (stringRange && quote) {
+      item.textEdit = {
+        range: {
+          start: { ...stringRange.start, character: stringRange.start.character + 1 },
+          end: { ...stringRange.end, character: stringRange.end.character - 1 }
+        },
+        newText: quotedLiteralContent(insertText, quote)
+      };
     }
-  );
-  if (!property) {
-    return [];
+    items.push(item);
   }
-
-  const candidates = await collectObjectLiteralValueCandidates(
-    property.typeName,
-    resolvedAst,
-    options,
-    undefined,
-    property.declarationFilePath ?? (options.uri ? uriToFilePath(options.uri) : null)
-  );
-
-  const value = propertyContext.property.value;
-  const stringRange = value instanceof StringLiteral ? nodeRange(value) : null;
-  const stringContentRange = stringRange
-    ? {
-        start: { line: stringRange.start.line, character: stringRange.start.character + 1 },
-        end: { line: stringRange.end.line, character: Math.max(stringRange.start.character + 1, stringRange.end.character - 1) }
+  for (const choice of choices) {
+    if (choice instanceof LiteralType) {
+      if (quote && choice.base !== "string") continue;
+      const detail = choice.base === "string" ? "String" : choice.base === "number" ? "Numeric" : "Boolean";
+      add(String(choice.value), typeToString(choice), detail + " literal value", CompletionItemKind.Value);
+    } else if (!quote) {
+      for (const member of choice.declaration.members) {
+        const insert = choice.name + "." + member.name.name;
+        add(member.name.name, insert, "Enum value: " + insert, CompletionItemKind.EnumMember);
       }
-    : null;
-  const visibleCandidates = stringContentRange
-    ? candidates.filter((candidate) => candidate.detail === "String literal value")
-    : candidates;
-
-  return visibleCandidates.map((candidate, index) => ({
-    label: candidate.label,
-    kind: candidate.kind,
-    detail: `${candidate.detail} for ${propertyContext.propertyName}`,
-    insertText: candidate.insertText,
-    ...(stringContentRange
-      ? { textEdit: { range: stringContentRange, newText: candidate.label } }
-      : {}),
-    sortText: `0-${String(index).padStart(4, "0")}-${candidate.label}`
-  }));
+    }
+  }
+  return items;
 }

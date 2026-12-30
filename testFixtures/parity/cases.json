@@ -623,6 +623,8 @@
     {"source": "jsx-opening/tsconfig.json", "destination": "tsconfig.json"},
     {"source": "jsx-opening/fixture-jsx", "destination": "node_modules/fixture-jsx"}
   ]},
+  {"name": "lsp-primitive-members", "args": ["lsp", "--stdio"], "input": "lsp-primitive-members.input", "protocol": "lsp"},
+  {"name": "lsp-literal-contexts", "args": ["lsp", "--stdio"], "input": "lsp-literal-contexts.input", "protocol": "lsp"},
   {"name": "lsp-literal-completion", "args": ["lsp", "--stdio"], "input": "lsp-literal-completion.input", "protocol": "lsp", "setup": [
     {"source": "literal-completions/theme.vx", "destination": "theme.vx"}
   ]},

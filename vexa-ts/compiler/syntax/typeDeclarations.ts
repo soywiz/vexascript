@@ -179,6 +179,9 @@ export function interfaceStatement(p: Parser, declared: boolean = false): Interf
             continue;
         }
 
+        // Documentation belongs to the first modifier. Keep the name's
+        // own bounds separate for navigation and renaming.
+        const interfaceMemberStartToken = p.peek();
         if (
             p.is("readonly") &&
             p.peek(1) &&
@@ -206,7 +209,6 @@ export function interfaceStatement(p: Parser, declared: boolean = false): Interf
         let computedMemberKey: Expr | undefined;
         let computedMemberCloseBracket: Token | undefined;
         let interfaceIndexSignatureType: Identifier | undefined;
-        const interfaceMemberStartToken = memberNameToken;
         if (memberNameToken?.type === TokenType.SYMBOL && memberNameToken.value === "[") {
             const indexParameterToken = p.peek();
             const indexColonToken = p.peek(1);
@@ -307,7 +309,7 @@ export function interfaceStatement(p: Parser, declared: boolean = false): Interf
             }
             members.push(p.attachNodeBounds(
                 member,
-                functionDeclarationKeyword ?? memberNameToken,
+                interfaceMemberStartToken,
                 p.getLastReadToken() ?? memberNameToken
             ));
             p.endStatement("block", p.getLastReadToken());

@@ -399,7 +399,7 @@ function mergeInterfaceStatements(interfaceStatements: InterfaceStatement[]): In
   return merged;
 }
 
-function findMergedInterfaceStatementInProgram(ast: Program, interfaceName: string): InterfaceStatement | null {
+export function findMergedInterfaceStatementInProgram(ast: Program, interfaceName: string): InterfaceStatement | null {
   const matches: InterfaceStatement[] = [];
   for (const statement of ast.body) {
     const declaration = statement instanceof ExportStatement

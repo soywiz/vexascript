@@ -57,12 +57,16 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Operator checks | `vexa-ts/compiler/analysis/ordering.ts` | `vexa-go/compiler/analysis/ordering.go` |
 | Async results | `vexa-ts/compiler/analysis/promises.ts` | `vexa-go/compiler/analysis/promises.go` |
 | Property keys and names | `vexa-ts/compiler/analysis/propertyNames.ts` | `vexa-go/compiler/analysis/propertyNames.go` |
+| Primitive interface lookup | `vexa-ts/compiler/analysis/primitiveMembers.ts` | `vexa-go/compiler/analysis/primitiveMembers.go` |
+| Contextual literal choices | `vexa-ts/compiler/analysis/literalCompletions.ts` | `vexa-go/compiler/analysis/literalCompletions.go` |
+| Instantiated record members | `vexa-ts/compiler/analysis/memberCompletion.ts` | `vexa-go/compiler/analysis/memberCompletion.go` |
 | Receiver arguments | `vexa-ts/compiler/analysis/receiver.ts` | `vexa-go/compiler/analysis/receiver.go` |
 | Bindings and destructuring | `vexa-ts/compiler/analysis/scopeBindings.ts` | `vexa-go/compiler/analysis/scopeBindings.go` |
 | Template literal types | `vexa-ts/compiler/analysis/templateTypes.ts` | `vexa-go/compiler/analysis/templateTypes.go` |
 | Alias resolution and substitution | `vexa-ts/compiler/analysis/typeAliases.ts` | `vexa-go/compiler/analysis/typeAliases.go` |
 | Type classification | `vexa-ts/compiler/analysis/typeClassifiers.ts` | `vexa-go/compiler/analysis/typeClassifiers.go` |
 | Generic constraints | `vexa-ts/compiler/analysis/typeConstraints.ts` | `vexa-go/compiler/analysis/typeConstraints.go` |
+| Type representations and constructors | `vexa-ts/compiler/analysis/types.ts` | `vexa-go/compiler/analysis/types.go` |
 | Indexed access and type queries | `vexa-ts/compiler/analysis/typeQueries.ts` | `vexa-go/compiler/analysis/typeQueries.go` |
 | Type annotation diagnostics | `vexa-ts/compiler/analysis/typeUseDiagnostics.ts` | `vexa-go/compiler/analysis/typeUseDiagnostics.go` |
 | Utility types | `vexa-ts/compiler/analysis/typeUtilities.ts` | `vexa-go/compiler/analysis/typeUtilities.go` |
@@ -270,7 +274,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 - Go resolves signature-help call labels, generic substitutions and overloads from the standard library or project declarations in `vexa-go/compiler/analysis/invocationSignatures.go`. Its editor translates those signatures to protocol responses in `vexa-go/compiler/editor/navigation.go`. Portable signature-help sources use cursor markers in `testFixtures/parity/signature-help/`.
 - Go resolves member completions through `vexa-go/compiler/analysis/memberCompletion.go` and reads ECMAScript and DOM interface members from `vexa-go/compiler/analysis/runtimeMembers.go`. Configured DOM globals and expression types are resolved in `vexa-go/compiler/analysis/domMembers.go`. The editor formats completion items and edits in `vexa-go/compiler/editor/completion.go`. Shared member-completion inputs live in `testFixtures/parity/member-completions/`.
 - Go lists lexical symbols, named arguments and workspace imports in `vexa-go/compiler/editor/symbolCompletion.go`. It reads scope bindings from `vexa-go/compiler/analysis/scopeBindings.go` and standard symbols from `vexa-ts/compiler/editor/standard-symbols.json`. After changing the default libraries, regenerate the standard symbols by running `scripts/generateLspStandardSymbols.ts` with tsx and `scripts/registerTextModuleLoader.cjs`.
-- Go resolves literal unions for assignment and comparison completions in `vexa-go/compiler/analysis/literalCompletions.go` and inserts their values in `vexa-go/compiler/editor/literalCompletion.go`.
+- Both checkers record the contextual types of assignment and comparison operands. The paired `analysis/literalCompletions` modules read those types and contextual object fields. The paired `editor/literalCompletion` and `editor/objectLiteralCompletion` modules preserve the source delimiter when inserting a value. Shared editing examples live in `testFixtures/parity/literal-completions/`.
 - The LSP conversions between `if` chains and `match` live in `vexa-ts/compiler/editor/matchConditionalFixes.ts` and `vexa-go/compiler/editor/matchConditionalFixes.go`. Both read the cases under `testFixtures/parity/match-actions/`.
 - Go parses match patterns in `vexa-go/compiler/syntax/match.go`, projects their lowered AST in `vexa-go/compiler/syntax/matchPreview.go`, and emits the corresponding runtime tests and bindings in `vexa-go/compiler/runtime/jsemit/match.go`.
 - Standard and classic decorator lowering lives in `vexa-ts/compiler/runtime/jsemit/decorators.ts` and `vexa-go/compiler/runtime/jsemit/decorators.go`. The emitters include one shared JavaScript helper per decorated module from `vexa-ts/compiler/runtime/decorator-runtime.txt` or `vexa-ts/compiler/runtime/legacy-decorator-runtime.txt`. Shared TypeScript reference cases live in `testFixtures/parity/decorators/`.

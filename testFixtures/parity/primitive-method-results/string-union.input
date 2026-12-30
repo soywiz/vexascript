@@ -1,0 +1,2 @@
+declare var token: "a" | "b"
+val s = token.toU^^^pperCase()

@@ -70,6 +70,9 @@ func (r *Result) declaredRuntimeMember(receiver syntax.Node, property string, ca
 	// A global also exposes declarations outside the DOM interface. Keep
 	// this information through aliases and only strip it for member lookup.
 	annotation, global := strings.CutSuffix(assertedNonNullType(r.receiverTypeWithArguments(receiver)), globalThisIntersection)
+	if field := primitiveMember(annotation, property).property; field != nil && field.TypeAnnotation != nil {
+		return typeMember{name: field.TypeAnnotation.Name, scope: standardGlobals()}, ""
+	}
 	name, arguments := typeReference(annotation)
 	dom := false
 	switch name {

@@ -1,0 +1,2 @@
+declare var token: 1 | 2
+val s = token.toF^^^ixed()

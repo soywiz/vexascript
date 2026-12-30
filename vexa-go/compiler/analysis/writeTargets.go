@@ -227,7 +227,7 @@ func readonlySequence(receiver typeMember) bool {
 	return false
 }
 
-func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, origin *scope) {
+func (r *Result) assignmentType(assignment *syntax.Binary, origin *scope) typeMember {
 	expected := r.expressionType(assignment.Left, origin)
 	_, literal := literalPrimitive(expected.name)
 	if identifier, ok := assignment.Left.(*syntax.Identifier); ok && (assignment.Operator == "=" || literal) {
@@ -247,7 +247,7 @@ func (r *Result) checkAssignmentType(assignment *syntax.Binary, actual string, o
 			}
 		}
 	}
-	r.checkWriteType(assignment.Right, assignment.Right, actual, expected, origin)
+	return expected
 }
 
 func (r *Result) checkImportedReadonlyWriteType(assignment *syntax.Binary, actual string, origin *scope) {

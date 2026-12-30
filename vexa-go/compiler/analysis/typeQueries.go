@@ -193,58 +193,6 @@ func sharedMethod(branches []typeMember) bool {
 	return shared
 }
 
-type typeMember struct {
-	declaration     syntax.Node
-	declarationPath string
-	name            string
-	scope           *scope
-	method          syntax.Node
-	methodOwner     *syntax.Class
-	shape           *typeShape
-	instance        *scope
-	displayName     string
-	projection      *projectedUnion
-}
-
-type typeField struct {
-	name     string
-	member   typeMember
-	optional bool
-	readonly bool
-}
-
-type typeShape struct {
-	fields           []typeField
-	projectionSource string
-}
-
-func (shape *typeShape) render(renderMember func(typeMember) string) string {
-	if len(shape.fields) == 0 {
-		return "{}"
-	}
-	fields := make([]string, len(shape.fields))
-	for index, field := range shape.fields {
-		name := field.name
-		if strings.HasPrefix(name, "\"") {
-			if key := propertyKey(name); typeIdentifier(key) && (key[0] < '0' || key[0] > '9') {
-				name = key
-			}
-		}
-		if field.optional {
-			name += "?"
-		}
-		fields[index] = name + ": " + renderMember(field.member)
-	}
-	return "{ " + strings.Join(fields, ", ") + " }"
-}
-
-func (member typeMember) resolvedName(seen map[aliasReference]bool) string {
-	if member.shape != nil {
-		return member.shape.render(func(field typeMember) string { return field.resolvedName(seen) })
-	}
-	return member.scope.resolveAlias(member.name, seen)
-}
-
 func (r *Result) expressionMember(source syntax.Node, property string, s *scope, optional bool) (typeMember, bool) {
 	member := r.expressionType(source, s)
 	if member.scope == nil {
@@ -547,37 +495,6 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 		return (typeMember{name: normalized, scope: member.scope}).at(index, seen)
 	}
 	return typeMember{}, false
-}
-
-func (shape *typeShape) at(index string) (typeMember, bool) {
-	if field, found := shape.field(index); found {
-		return field.readType(), true
-	}
-	if _, err := strconv.Unquote(index); index == "string" || err == nil {
-		if field, found := shape.field("[string]"); found {
-			return field.readType(), true
-		}
-	}
-	return typeMember{}, false
-}
-
-func (shape *typeShape) field(index string) (typeField, bool) {
-	key := propertyKey(index)
-	for i := len(shape.fields) - 1; i >= 0; i-- {
-		field := shape.fields[i]
-		if propertyKey(field.name) == key {
-			return field, true
-		}
-	}
-	return typeField{}, false
-}
-
-func (field typeField) readType() typeMember {
-	member := field.member
-	if field.optional {
-		member.name += " | undefined"
-	}
-	return member
 }
 
 func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {

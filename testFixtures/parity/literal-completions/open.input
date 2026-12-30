@@ -1,0 +1,3 @@
+interface Options { mode: "auto" | string }
+declare function choose(o: Options): void
+choose({mode: "^^^"})

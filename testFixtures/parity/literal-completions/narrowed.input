@@ -1,0 +1,2 @@
+declare var mode: "light" | "dark"
+if (mode === "light") { mode = "^^^" }

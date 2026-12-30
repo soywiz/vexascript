@@ -21,7 +21,8 @@ import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compile
  * crossFileNavigation.ts.
  */
 import {
-  classPropertyParameters, createClassResolverCache, resolveClassStatementAcrossFiles, resolveInterfaceStatementAcrossFiles
+  classPropertyParameters, createClassResolverCache, findMergedInterfaceStatementInProgram,
+  resolveClassStatementAcrossFiles, resolveInterfaceStatementAcrossFiles
 } from "./classResolver";
 import {
   ambientDeclarationLocationForSymbol,
@@ -46,7 +47,7 @@ import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, splitOptionalType
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
 import { unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 import { getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { getEcmaScriptRuntimeDeclarationFilePath } from "compiler/runtime/ecmascriptDeclarations";
+import { getEcmaScriptRuntimeDeclarationFilePath, getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations";
 import { dirname } from "compiler/utils/path";
 
 
@@ -547,7 +548,9 @@ export async function resolveTypeDefinitionAcrossFiles(
     ? await getEcmaScriptRuntimeDeclarationFilePath()
     : resolved.filePath;
   return {
-    declaration: resolved.declaration,
+    declaration: resolved.filePath === "" && resolved.declaration instanceof InterfaceStatement
+      ? findMergedInterfaceStatementInProgram(getEcmaScriptRuntimeProgram(), typeName) ?? resolved.declaration
+      : resolved.declaration,
     filePath: await preferVirtualRuntimeDeclarationFilePath(resolvedFilePath, context)
   };
 }

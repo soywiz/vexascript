@@ -1,113 +1,56 @@
+import type { StringLiteralQuote } from "compiler/lexer/tokenizer";
 import type { CompletionItem } from "vscode-languageserver/node.js";
-import { AssignmentExpression, BinaryExpression, Identifier, MemberExpression, type Program } from "compiler/syntax/ast";
-import { Analysis } from "compiler/analysis/Analysis";
-import { LiteralType, NamedType, UnionType, isSameType, type AnalysisType, typeToString } from "compiler/analysis/types";
-import { walkAst } from "compiler/syntax/traversal";
+import { StringLiteral, type Node } from "compiler/syntax/ast";
+import type { Analysis } from "compiler/analysis/Analysis";
+import { type LiteralContext, literalTypes } from "compiler/analysis/literalCompletions";
+import { typeToString } from "compiler/analysis/types";
 import { CompletionItemKind } from "./completionModel";
-import { containsPosition, nodeRange, rangeSize } from "./ranges";
+import { containsPosition, nodeRange, rangeSize, type Position } from "./ranges";
 
-function literalValuesFromType(type: AnalysisType, analysis: Analysis): LiteralType[] {
-  if (type instanceof LiteralType) return [type];
-  if (type instanceof UnionType) return type.types.flatMap((member) => literalValuesFromType(member, analysis));
-  if (type instanceof NamedType) {
-    const resolved = analysis.getTopLevelSymbolType(type.name);
-    if (resolved && !isSameType(resolved, type)) return literalValuesFromType(resolved, analysis);
-  }
-  return [];
+export function literalQuoteAt(value: Node, position: Position): StringLiteralQuote | undefined {
+  if (!(value instanceof StringLiteral)) return undefined;
+  const range = nodeRange(value);
+  if (!range || !containsPosition(range, position)) return undefined;
+  if (position.line === range.start.line && position.character <= range.start.character) return undefined;
+  if (position.line === range.end.line && position.character >= range.end.character) return undefined;
+  return value.firstToken?.stringQuote;
 }
 
-export function cursorIsInsideQuotedLiteral(text: string | undefined, line: number, character: number): boolean {
-  const lineText = text?.split("\n")[line] ?? "";
-  const beforeCursor = lineText.slice(0, character);
-  const afterCursor = lineText.slice(character);
-  const openQuote = /(["'])[^"']*$/u.exec(beforeCursor)?.[1];
-  return Boolean(openQuote && afterCursor.includes(openQuote));
+export function quotedLiteralContent(insert: string, quote: StringLiteralQuote): string {
+  const content = insert.slice(1, -1);
+  return quote === "single" ? content.replace(/'/g, "\\'") : content;
 }
 
-function buildLiteralCompletionItems(
-  type: AnalysisType,
+export function buildLiteralCompletionItems(
   analysis: Analysis,
-  line: number,
-  character: number,
-  text?: string
-): CompletionItem[] {
-  const insideString = cursorIsInsideQuotedLiteral(text, line, character);
-  const seen = new Set<string>();
-  return literalValuesFromType(type, analysis).flatMap((literal) => {
-    const label = String(literal.value);
-    if (seen.has(label)) return [];
-    seen.add(label);
-    const insertText = literal.base === "string" && !insideString
-      ? JSON.stringify(literal.value)
-      : label;
-    return [{
-      label,
-      kind: CompletionItemKind.Value,
-      detail: `Allowed value: ${typeToString(literal)}`,
-      insertText,
-      sortText: `0-literal-${label}`
-    }];
-  });
-}
-
-export function buildAssignmentLiteralCompletionItems(
-  ast: Program,
-  analysis: Analysis,
-  line: number,
-  character: number,
-  text?: string
-): CompletionItem[] {
-  const position = { line, character };
-  let best: AssignmentExpression | null = null;
-  let bestSize = Number.POSITIVE_INFINITY;
-  walkAst(ast, (node) => {
-    if (!(node instanceof AssignmentExpression) || node.operator !== "=") return;
-    const range = nodeRange(node);
-    if (!range || !containsPosition(range, position)) return;
+  position: Position
+): { items: CompletionItem[]; quoted: boolean } {
+  let best: LiteralContext | undefined;
+  let bestSize = Infinity;
+  for (const context of analysis.literalContexts) {
+    const range = nodeRange(context.value);
+    if (!range || !containsPosition(range, position)) continue;
     const size = rangeSize(range);
     if (size <= bestSize) {
-      best = node;
+      best = context;
       bestSize = size;
     }
-  });
-  if (!best) return [];
+  }
 
-  const target = (best as AssignmentExpression).left;
-  const targetName = target instanceof Identifier
-    ? target.name
-    : target instanceof MemberExpression && target.computed !== true && target.property instanceof Identifier
-      ? target.property.name
-      : null;
-  if (!targetName) return [];
-  const targetType = analysis.getVisibleSymbolsAt(line, character)
-    .find((symbol) => symbol.name === targetName)?.type;
-  if (!targetType) return [];
-
-  return buildLiteralCompletionItems(targetType, analysis, line, character, text);
-}
-
-export function buildComparisonLiteralCompletionItems(
-  ast: Program,
-  analysis: Analysis,
-  line: number,
-  character: number,
-  text?: string
-): CompletionItem[] {
-  const position = { line, character };
-  let best: BinaryExpression | null = null;
-  let bestSize = Number.POSITIVE_INFINITY;
-  walkAst(ast, (node) => {
-    if (!(node instanceof BinaryExpression) || !["==", "!=", "===", "!=="].includes(node.operator)) return;
-    const rightRange = nodeRange(node.right);
-    if (!rightRange || !containsPosition(rightRange, position)) return;
-    const size = rangeSize(rightRange);
-    if (size <= bestSize) {
-      best = node;
-      bestSize = size;
-    }
-  });
-  if (!best) return [];
-  const targetType = analysis.getExpressionType((best as BinaryExpression).left);
-  if (!targetType) return [];
-  return buildLiteralCompletionItems(targetType, analysis, line, character, text);
+  const items: CompletionItem[] = [];
+  if (!best) return { items, quoted: false };
+  const quote = literalQuoteAt(best.value, position);
+  for (const literal of literalTypes(best.type)) {
+    if (quote && literal.base !== "string") continue;
+    const label = String(literal.value);
+    const insert = typeToString(literal);
+    items.push({
+      label,
+      kind: CompletionItemKind.Value,
+      detail: `Allowed value: ${insert}`,
+      insertText: quote ? quotedLiteralContent(insert, quote) : insert,
+      sortText: `0-literal-${label}`
+    });
+  }
+  return { items, quoted: !!quote };
 }

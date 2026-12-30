@@ -9,20 +9,9 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-func (r *Result) LiteralTypes(expression syntax.Node) []string {
-	member := r.typeMembers[expression]
-	if member.name == "" {
-		member.name = r.Types[expression]
-	}
-
-	var names []string
-	for _, alternative := range member.unionAlternatives(make(map[aliasReference]bool)) {
-		name := alternative.resolvedName(make(map[aliasReference]bool))
-		if _, ok := literalPrimitive(name); ok {
-			names = append(names, name)
-		}
-	}
-	return names
+type LiteralContext struct {
+	Value  syntax.Node
+	target typeMember
 }
 
 type ObjectValueChoice struct {
@@ -30,25 +19,51 @@ type ObjectValueChoice struct {
 	Enum *syntax.Enum
 }
 
-// ObjectValueChoices returns the finite values from a contextual field type.
-func (r *Result) ObjectValueChoices(entry *syntax.ObjectEntry) ([]ObjectValueChoice, bool) {
-	member := r.objectValueTypes[entry]
-	if member.scope == nil {
-		return nil, false
-	}
-	resolved := member.resolvedName(make(map[aliasReference]bool))
+// The checker has already selected the declaring module and specialized aliases.
+// Keep declaration order, even when a later branch opens a primitive domain.
+func valueChoices(member typeMember, includeEnums bool) []ObjectValueChoice {
 	var choices []ObjectValueChoice
-	for _, candidate := range splitTypeList(resolved, '|') {
-		if _, literal := literalPrimitive(candidate); literal {
-			choice := ObjectValueChoice{Type: candidate}
-			if !slices.Contains(choices, choice) {
-				choices = append(choices, choice)
+	seen := make(map[string]bool)
+	open := make(map[string]bool)
+	for _, branch := range member.unionAlternatives(make(map[aliasReference]bool)) {
+		resolved := branch.resolvedName(make(map[aliasReference]bool))
+		for _, name := range splitTypeList(resolved, '|') {
+			if seen[name] {
+				continue
 			}
-		} else if declaration := enumChoice(member.scope, candidate); declaration != nil {
-			choices = append(choices, ObjectValueChoice{Type: candidate, Enum: declaration})
+			seen[name] = true
+			switch name {
+			case "any", "unknown":
+				return nil
+			case "string", "number", "boolean":
+				open[name] = true
+				continue
+			}
+			if _, literal := literalPrimitive(name); literal {
+				choices = append(choices, ObjectValueChoice{Type: name})
+			} else if includeEnums {
+				if declaration := enumChoice(branch.scope, name); declaration != nil {
+					choices = append(choices, ObjectValueChoice{Type: name, Enum: declaration})
+				}
+			}
 		}
 	}
-	return choices, true
+	return slices.DeleteFunc(choices, func(choice ObjectValueChoice) bool {
+		primitive, _ := literalPrimitive(choice.Type)
+		return open[primitive]
+	})
+}
+
+func (context *LiteralContext) LiteralTypes() []ObjectValueChoice {
+	return valueChoices(context.target, false)
+}
+
+func (r *Result) ObjectValueChoices(entry *syntax.ObjectEntry) []ObjectValueChoice {
+	member := r.objectValueTypes[entry]
+	if member.scope == nil {
+		return nil
+	}
+	return valueChoices(member, true)
 }
 
 func enumChoice(origin *scope, name string) *syntax.Enum {

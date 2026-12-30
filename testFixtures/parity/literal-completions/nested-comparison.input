@@ -1,0 +1,3 @@
+declare var mode: "light" | "dark"
+declare var value: "bad" | boolean
+value = mode === "^^^"

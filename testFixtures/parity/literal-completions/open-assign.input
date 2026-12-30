@@ -1,0 +1,2 @@
+declare var mode: "light" | string
+mode = "^^^"

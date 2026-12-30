@@ -78,7 +78,7 @@ func (w Workspace) CompletionsWithSession(d *Document, position Position, trigge
 		}
 	}
 	literalItems, quoted := d.buildLiteralCompletionItems(position)
-	if quoted && len(literalItems) != 0 {
+	if quoted {
 		return literalItems
 	}
 	return w.buildVisibleSymbolCompletionItems(d, position, prefix, offset, literalItems)

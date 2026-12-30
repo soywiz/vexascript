@@ -140,10 +140,9 @@ describe("layering", () => {
 
   it("pairs the shared analysis modules across backends", async () => {
     // Shrink these lists as the remaining responsibilities move into paired modules.
-    const tsOnly = new Set(["types", "issueCodes", "declarationIndex", "projectIndex"]);
+    const tsOnly = new Set(["issueCodes", "declarationIndex", "projectIndex"]);
     const goOnly = new Set([
-      "exportComparison", "invocationSignatures", "literalCompletions", "memberCompletion",
-      "primitiveMembers", "recordAssignments", "runtime", "runtimeMembers", "typeNavigation"
+      "exportComparison", "invocationSignatures", "recordAssignments", "runtime", "runtimeMembers", "typeNavigation"
     ]);
     const ts = await modules("ts", "analysis");
     const go = await modules("go", "analysis");

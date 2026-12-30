@@ -1,0 +1,6 @@
+type Group<T> = T | "auto"
+type Tone = "light" | "dark"
+type Extra = "dim" | "dark"
+interface Options { mode: Group<Tone> | Extra }
+declare function choose(o: Options): void
+choose({mode: "^^^"})

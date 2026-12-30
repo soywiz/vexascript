@@ -1,0 +1,2 @@
+declare var mode: "can't" | "can"
+mode = '^^^'

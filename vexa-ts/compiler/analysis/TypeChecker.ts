@@ -1,3 +1,4 @@
+import { primitiveBox } from "./primitiveMembers";
 import {
   inferObjectLiteralType, staticObjectPropertyName, typeAllowsAdditionalObjectProperties,
   typeHasCompleteKnownObjectShape
@@ -44,6 +45,7 @@ import {
 import {
   bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText
 } from "compiler/syntax/bindingPatterns";
+import type { LiteralContext } from "./literalCompletions";
 import type { AnalysisIssue, BoundAnalysis, CheckedAnalysis } from "./model";
 import {
   AnalysisSymbol,
@@ -101,7 +103,7 @@ import {
 } from "./declarationIndex";
 import { unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 import {
-  boxedInterfaceNameForBuiltin, expressionSnippet, typeToDiagnosticLabel
+  expressionSnippet, typeToDiagnosticLabel
 } from "./typeDisplay";
 import { isStructuralMatcherPattern } from "./matcherPatterns";
 import {
@@ -269,6 +271,7 @@ export class TypeChecker {
   private readonly assertionCallEffects: WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }> = new WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }>();
   private readonly callTypePredicates = new WeakMap<CallExpression, { expression: Expr; type: AnalysisType }>();
   private readonly topLevelTypeAliases = new Map<string, AnalysisType>();
+  readonly literalContexts: LiteralContext[] = [];
   readonly expressionTypes: Map<Node, AnalysisType> = new Map();
   private readonly declaredIdentifierTypesByNode = new WeakMap<Node, AnalysisType>();
   readonly contextualObjectLiteralProperties: Map<ObjectLiteral, ReadonlyMap<string, AnalysisType>> = new Map();
@@ -701,7 +704,7 @@ export class TypeChecker {
     );
   }
 
-  private typeAliasForResolution(
+  typeAliasForResolution(
     name: string,
     node: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
   ): TypeAliasStatement | undefined {
@@ -3347,6 +3350,10 @@ export class TypeChecker {
           );
         }
         const rightType = this.visitExpression(binary.right, rightScope, rightExpectedType);
+        if (!this.diagnosticsOnly && ["==", "!=", "===", "!=="].includes(binary.operator)) {
+          this.literalContexts.push({ value: binary.right, type: leftType });
+          if (binary.left instanceof StringLiteral) this.literalContexts.push({ value: binary.left, type: rightType });
+        }
         const overload = this.resolveOperatorOverload(binary.operator, leftType, rightType, scope);
         if (overload) {
           this.operatorResolutions.push(new OperatorResolution(binary, overload.symbol));
@@ -3414,6 +3421,9 @@ export class TypeChecker {
           (assignment.operator === "=" || resolvedLeftType instanceof LiteralType)
           ? this.declaredIdentifierAssignmentType(assignment.left, scope) ?? resolvedLeftType
           : resolvedLeftType;
+        if (!this.diagnosticsOnly && assignment.operator === "=") {
+          this.literalContexts.push({ value: assignment.right, type: leftType });
+        }
         const rightType = this.visitExpression(assignment.right, scope, leftType);
         const compoundOperator = compoundAssignmentBinaryOperator(assignment.operator);
         const compoundOverload = compoundOperator
@@ -5947,7 +5957,7 @@ export class TypeChecker {
     return null;
   }
 
-  private publicInstanceProperties(
+  publicInstanceProperties(
     type: NamedType,
     members: ReadonlyMap<string, AnalysisType>
   ): ReadonlyMap<string, AnalysisType> {
@@ -9599,19 +9609,8 @@ export class TypeChecker {
     if (type instanceof TupleType && /^\d+$/.test(propertyName)) {
       return type.elements[Number(propertyName)] ?? null;
     }
-    if (type instanceof BuiltinType) {
-      const boxedName = boxedInterfaceNameForBuiltin(type.name);
-      if (boxedName) {
-        const members = this.resolveNamedTypeMembers(namedType(boxedName));
-        return members ? members.get(propertyName) ?? null : null;
-      }
-    }
-    if (type instanceof LiteralType) {
-      const boxedName = boxedInterfaceNameForBuiltin(type.base);
-      if (boxedName) {
-        const members = this.resolveNamedTypeMembers(namedType(boxedName));
-        return members ? members.get(propertyName) ?? null : null;
-      }
+    if (type instanceof BuiltinType || type instanceof LiteralType) {
+      return this.membersForType(type, propertyName)?.get(propertyName) ?? null;
     }
     return null;
   }
@@ -11823,68 +11822,6 @@ export class TypeChecker {
     return this.interfaceStatementsByName.has(name) && !this.classStatementsByName.has(name);
   }
 
-  // Use instantiated property types where a string-based declaration lookup
-  // loses mapped keys or the common members of a union.
-  completionMembers(type: AnalysisType): {
-    properties: ReadonlyMap<string, AnalysisType>;
-    isUnion: boolean;
-    branches: ReadonlyArray<ReadonlyMap<string, AnalysisType>>;
-    alias: TypeAliasStatement | undefined;
-  } | undefined {
-    const alias = type instanceof NamedType ? this.typeAliasForResolution(this.normalizeLooseNamedTypeReference(type.name)) : undefined;
-    if (type instanceof NamedType && !alias) {
-      return undefined;
-    }
-    if (!(type instanceof NamedType || type instanceof UnionType || type instanceof IntersectionType)) return undefined;
-    const expanded = this.expandTypeAliases(type);
-    const branches: ReadonlyMap<string, AnalysisType>[] = [];
-    const properties = this.completionProperties(expanded, branches);
-    return properties ? { properties, isUnion: expanded instanceof UnionType, branches, alias } : undefined;
-  }
-
-  private completionProperties(
-    type: AnalysisType,
-    branches?: ReadonlyMap<string, AnalysisType>[]
-  ): ReadonlyMap<string, AnalysisType> | undefined {
-    if (type instanceof UnionType) {
-      let common: Map<string, AnalysisType> | undefined;
-      for (const branch of type.types) {
-        if (isNullishType(branch)) continue;
-        const properties = this.completionProperties(branch);
-        if (!properties) return undefined;
-        branches?.push(properties);
-        if (!common) common = new Map(properties);
-        else {
-          for (const name of common.keys()) {
-            if (!properties.has(name)) common.delete(name);
-          }
-        }
-      }
-      return common;
-    }
-    if (type instanceof IntersectionType) {
-      const members = new Map<string, AnalysisType>();
-      for (const branch of type.types) {
-        const properties = this.completionProperties(branch);
-        branches?.push(properties ?? new Map());
-        if (!properties) continue;
-        for (const [name, value] of properties) {
-          const previous = members.get(name);
-          // A wider union in a later intersection cannot remove an
-          // earlier literal constraint on the same property.
-          if (previous && value instanceof UnionType && value.types.some((part) => isSameType(part, previous))) continue;
-          members.set(name, value);
-        }
-      }
-      return members;
-    }
-    if (type instanceof NamedType) {
-      const properties = this.resolveNamedTypeMembers(type);
-      return properties ? this.publicInstanceProperties(type, properties) : undefined;
-    }
-    return type instanceof ObjectType ? type.properties : undefined;
-  }
-
   private propagateIteratorType(
     iterator: ForStatement["iterator"],
     iteratorType: AnalysisType,
@@ -12652,35 +12589,9 @@ export class TypeChecker {
         memberName
       ) ?? fallbackExtensionType();
     }
-    if (resolvedObjectType instanceof ArrayType) {
-      const arrayMembers = this.membersForArrayAlias(resolvedObjectType, memberName);
-      if (!arrayMembers) {
-        return fallbackExtensionType();
-      }
-      return memberTypeFromProperties(arrayMembers, memberName) ?? fallbackExtensionType();
-    }
-    if (resolvedObjectType instanceof BuiltinType) {
-      const boxedName = boxedInterfaceNameForBuiltin(resolvedObjectType.name);
-      if (!boxedName) {
-        return fallbackExtensionType();
-      }
-      const boxedMembers = this.resolveNamedTypeMembers(namedType(boxedName), memberName);
-      return boxedMembers
-        ? memberTypeFromProperties(boxedMembers, memberName) ?? fallbackExtensionType()
-        : fallbackExtensionType();
-    }
-    if (resolvedObjectType instanceof LiteralType) {
-      const boxedName = boxedInterfaceNameForBuiltin(resolvedObjectType.base);
-      if (!boxedName) {
-        return fallbackExtensionType();
-      }
-      const boxedMembers = this.resolveNamedTypeMembers(namedType(boxedName), memberName);
-      return boxedMembers
-        ? memberTypeFromProperties(boxedMembers, memberName) ?? fallbackExtensionType()
-        : fallbackExtensionType();
-    }
     if (!(resolvedObjectType instanceof NamedType)) {
-      return fallbackExtensionType();
+      const members = this.membersForType(resolvedObjectType, memberName);
+      return (members && memberTypeFromProperties(members, memberName)) ?? fallbackExtensionType();
     }
 
     if (memberName === "constructor") {
@@ -12811,21 +12722,12 @@ export class TypeChecker {
     }
 
     if (!(resolvedObjectType instanceof NamedType)) {
-      if (resolvedObjectType instanceof BuiltinType) {
-        const boxedName = boxedInterfaceNameForBuiltin(resolvedObjectType.name);
+      if (resolvedObjectType instanceof BuiltinType || resolvedObjectType instanceof LiteralType) {
+        const boxedName = primitiveBox(resolvedObjectType instanceof LiteralType ? resolvedObjectType.base : resolvedObjectType.name);
         const symbol = boxedName ? this.findNamedTypeMemberSymbol(boxedName, memberName) : null;
         if (symbol || this.membersForType(resolvedObjectType, memberName)?.has(memberName)) {
           return symbol;
         }
-        return genericExtensionSymbol();
-      }
-      if (resolvedObjectType instanceof LiteralType) {
-        const boxedName = boxedInterfaceNameForBuiltin(resolvedObjectType.base);
-        const symbol = boxedName ? this.findNamedTypeMemberSymbol(boxedName, memberName) : null;
-        if (symbol || this.membersForType(resolvedObjectType, memberName)?.has(memberName)) {
-          return symbol;
-        }
-        return genericExtensionSymbol();
       }
       return genericExtensionSymbol();
     }
@@ -13278,8 +13180,8 @@ export class TypeChecker {
     if (type instanceof NamedType) {
       return this.resolveNamedTypeMembers(type, memberName);
     }
-    if (type instanceof BuiltinType && type.name !== "any" && type.name !== "unknown") {
-      const boxedName = boxedInterfaceNameForBuiltin(type.name);
+    if (type instanceof LiteralType || (type instanceof BuiltinType && type.name !== "any" && type.name !== "unknown")) {
+      const boxedName = primitiveBox(type instanceof LiteralType ? type.base : type.name);
       if (boxedName) {
         return this.resolveNamedTypeMembers(namedType(boxedName), memberName) ?? new Map();
       }
@@ -14384,7 +14286,7 @@ export class TypeChecker {
     return this.constructableTypeFrom(sourceType);
   }
 
-  private normalizeLooseNamedTypeReference(baseName: string): string {
+  normalizeLooseNamedTypeReference(baseName: string): string {
     const separator = baseName.lastIndexOf(".");
     if (separator < 0) {
       return baseName;

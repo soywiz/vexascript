@@ -494,12 +494,6 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			}
 			break
 		}
-		if r.scopedBindings != nil {
-			switch node.Operator {
-			case "=", "==", "!=", "===", "!==":
-				r.LiteralContexts = append(r.LiteralContexts, node)
-			}
-		}
 		assignment := node.Kind == syntax.AssignmentExpression
 		if assignment && node.Operator == "=" && isDestructuringTarget(node.Left) {
 			valueType = r.expressionInContext(node.Right, s, false, expected)
@@ -527,9 +521,20 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		}
 		var target typeMember
 		if assignment && node.Operator == "=" {
-			target = r.expressionType(node.Left, s)
+			target = r.assignmentType(node, s)
 		}
 		right := r.expressionInContext(node.Right, rightScope, false, target)
+		if r.scopedBindings != nil {
+			switch node.Operator {
+			case "=":
+				r.LiteralContexts = append(r.LiteralContexts, LiteralContext{node.Right, target})
+			case "==", "!=", "===", "!==":
+				r.LiteralContexts = append(r.LiteralContexts, LiteralContext{node.Right, r.expressionType(node.Left, s)})
+				if literal, ok := node.Left.(*syntax.Literal); ok && literal.Kind == syntax.StringLiteral {
+					r.LiteralContexts = append(r.LiteralContexts, LiteralContext{node.Left, r.expressionType(node.Right, s)})
+				}
+			}
+		}
 		missingSetter := false
 		if member, ok := node.Left.(*syntax.Member); ok && member.Computed && !member.Optional && node.Operator == "=" {
 			receiver := r.TextualType(member.Object)
@@ -545,7 +550,10 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 					r.checkImportedReadonlyWriteType(node, right, s)
 				}
 			} else {
-				r.checkAssignmentType(node, right, s)
+				if node.Operator != "=" {
+					target = r.assignmentType(node, s)
+				}
+				r.checkWriteType(node.Right, node.Right, right, target, s)
 			}
 		}
 		if operator, ok := r.operator(node, left, right); ok {

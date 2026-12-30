@@ -63,7 +63,7 @@ export async function buildMemberCompletionItemsForType(
   accessKind: ClassMemberAccessKind = "instance"
 ): Promise<CompletionItem[]> {
   // Array types (`T[]`) resolve their members from the declared `class Array<T>`.
-  const receiver = accessKind === "instance" && analysis.completionMembers
+  const receiver = accessKind === "instance" && analysis.recordCompletionMembers
     ? receiverFromContainingMemberAccess(analysis, line, prefixEndCharacter)
     : undefined;
   // Projecting a property shared by the branches can yield the same
@@ -76,7 +76,7 @@ export async function buildMemberCompletionItemsForType(
   const narrowedClassName = boxedPrimitiveTypeName(receiverName);
   const resolvedClassName = arrayTypeNameToArrayAlias(narrowedClassName) ?? narrowedClassName;
   const unionMembers = branches && branches.size > 1 && receiver
-    ? analysis.completionMembers?.(receiver.type)
+    ? analysis.recordCompletionMembers?.(receiver.type)
     : undefined;
   // A workspace scan can find an unrelated class that masks an in-scope
   // interface, including one supplied by ambient declarations.
@@ -120,8 +120,8 @@ export async function buildMemberCompletionItemsForType(
         resolverCache,
         { line, dotCharacter, prefixEndCharacter }
       );
-  if (!classStatement && receiver && analysis.completionMembers) {
-    const members = unionMembers ?? analysis.completionMembers(receiver.type);
+  if (!classStatement && receiver && analysis.recordCompletionMembers) {
+    const members = unionMembers ?? analysis.recordCompletionMembers(receiver.type);
     if (members) {
       const declared = members.isUnion && branches
         ? [...branches].map((branch) => declaredClassLabels(branch, analysis, members.properties))

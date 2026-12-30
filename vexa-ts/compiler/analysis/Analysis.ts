@@ -1,5 +1,7 @@
 import { BinaryExpression, Identifier, JsxAttribute, JsxElement, nodeStartOffset, UnaryExpression } from "compiler/syntax/ast";
-import type { ClassStatement, Node, ObjectLiteral, Program, Statement } from "compiler/syntax/ast";
+import { recordCompletionMembers } from "./memberCompletion";
+import type { LiteralContext } from "./literalCompletions";
+import type { ClassStatement, EnumStatement, Node, ObjectLiteral, Program, Statement } from "compiler/syntax/ast";
 
 import { childNodes } from "compiler/syntax/traversal";
 import { declaredBaseClass } from "./class";
@@ -158,11 +160,13 @@ export class Analysis {
   private extensionReceivers?: ReadonlyMap<Node, string>;
   private readonly extensionPropertyResolutions: ExtensionPropertyResolution[];
   readonly classBases?: ReadonlyMap<Identifier, ClassStatement>;
+  readonly literalContexts: readonly LiteralContext[] = [];
+  readonly enumDeclarations?: ReadonlyMap<string, EnumStatement>;
   readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
   readonly canAccessClassMemberAt?: (line: number, character: number, owner: string, access: string) => boolean;
   readonly isInterfaceOnly?: TypeChecker["isInterfaceOnly"];
-  readonly completionMembers?: TypeChecker["completionMembers"];
+  readonly recordCompletionMembers?: (type: AnalysisType) => ReturnType<typeof recordCompletionMembers>;
   private readonly contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, string>>;
   private readonly selectedCallResolutions: SelectedCallResolution[];
@@ -263,7 +267,7 @@ export class Analysis {
       this.canAccessClassMemberAt = (line, character, owner, access) =>
         canAccessClassMember(checker, this.findInnermostScope(this.rootScope, line, character) ?? this.rootScope, owner, access);
       this.isInterfaceOnly = (name) => checker.isInterfaceOnly(name);
-      this.completionMembers = (type) => checker.completionMembers(type);
+      this.recordCompletionMembers = (type) => recordCompletionMembers(checker, type);
     }
     options.profile?.({
       phase: validateTypes ? "type-checking" : "type-inference",
@@ -284,6 +288,8 @@ export class Analysis {
     this.extensionPropertyResolutions = checked.extensionPropertyResolutions;
     this.classDeclarations = checked.classDeclarations;
     this.classBases = checker.classBases;
+    this.literalContexts = checker.literalContexts;
+    this.enumDeclarations = checker.enumStatementsByName;
     this.expressionTypes = checked.expressionTypes;
     this.contextualObjectLiteralProperties = checked.contextualObjectLiteralProperties;
     this.contextualObjectLiteralPropertyOwnerTypeNames = checked.contextualObjectLiteralPropertyOwnerTypeNames;

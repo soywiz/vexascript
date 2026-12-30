@@ -1,0 +1,3 @@
+interface Config { mode: "can't" | "can" }
+declare function choose(c: Config): void
+choose({mode: '^^^'})

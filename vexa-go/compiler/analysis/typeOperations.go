@@ -20,30 +20,6 @@ func assignable(from, to string) bool {
 		to == "object" && strings.HasPrefix(from, "{") || to == "boolean" && (from == "true" || from == "false")
 }
 
-func literalType(node *syntax.Literal) string {
-	switch node.Kind {
-	case syntax.IntLiteral:
-		if node.ExplicitInt {
-			return "int"
-		}
-		return "number"
-	case syntax.FloatLiteral:
-		return "number"
-	case syntax.StringLiteral:
-		return "string"
-	case syntax.BooleanLiteral:
-		return "boolean"
-	case syntax.CharacterLiteral:
-		return "int"
-	case syntax.BigIntLiteral:
-		return "bigint"
-	case syntax.LongLiteral:
-		return "long"
-	default:
-		return "any"
-	}
-}
-
 func binaryType(node *syntax.Binary, left, right string) string {
 	switch node.Operator {
 	case "<", ">", "<=", ">=", "==", "!=", "===", "!==", "in", "is", "instanceof":

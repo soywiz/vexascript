@@ -1,0 +1,2 @@
+declare var token: symbol
+val s = token.val^^^ueOf()

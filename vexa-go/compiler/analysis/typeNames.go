@@ -21,33 +21,6 @@ func splitTypeList(text string, separator rune) []string {
 	return append(parts, strings.TrimSpace(text[start:]))
 }
 
-func arrayType(text string) (element string, readOnly, array bool) {
-	element, array = strings.CutSuffix(text, "[]")
-	if !array || arrayElementNeedsParens(element) {
-		return "", false, false
-	}
-	element, readOnly = strings.CutPrefix(element, "readonly ")
-	if element == "" {
-		return "", false, false
-	}
-	return unparenthesizedType(element), readOnly, true
-}
-
-func arrayElementNeedsParens(element string) bool {
-	return topLevelTypeIndex(element, "|") >= 0 || topLevelTypeIndex(element, "&") >= 0 ||
-		topLevelTypeIndex(element, "=>") >= 0 || topLevelTypeIndex(element, " extends ") >= 0
-}
-
-func arrayTypeName(element string, readOnly bool) string {
-	if arrayElementNeedsParens(element) {
-		element = "(" + element + ")"
-	}
-	if readOnly {
-		return "readonly " + element + "[]"
-	}
-	return element + "[]"
-}
-
 func walkTopLevelType(text string, visit func(int, rune) bool) {
 	depth := 0
 	var quote rune

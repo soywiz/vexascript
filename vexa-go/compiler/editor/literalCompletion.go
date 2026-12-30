@@ -1,63 +1,66 @@
 package editor
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
+	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-var literalOpeningQuote = regexp.MustCompile(`(["'])[^"']*$`)
-
-func (d *Document) buildLiteralCompletionItems(position Position) ([]CompletionItem, bool) {
-	var assignment, comparison *syntax.Binary
-	for _, binary := range d.Analysis.LiteralContexts {
-		if binary.Operator == "=" {
-			if LSPRange(binary.Right).contains(position) && (assignment == nil || rangeSize(LSPRange(binary)) <= rangeSize(LSPRange(assignment))) {
-				assignment = binary
-			}
-		} else if target := LSPRange(binary.Right); target.contains(position) &&
-			(comparison == nil || rangeSize(target) <= rangeSize(LSPRange(comparison.Right))) {
-			comparison = binary
-		}
+func (d *Document) literalQuoteAt(value syntax.Node, position Position) lexer.Quote {
+	literal, ok := value.(*syntax.Literal)
+	if !ok || literal.Kind != syntax.StringLiteral {
+		return lexer.NoQuote
 	}
-	if assignment == nil && comparison == nil {
-		return []CompletionItem{}, false
+	span := LSPRange(literal)
+	if compare(span.Start, position) >= 0 || compare(position, span.End) >= 0 {
+		return lexer.NoQuote
 	}
-	quoted := d.cursorIsInsideQuotedLiteral(position)
-	var items []CompletionItem
-	seen := make(map[string]bool)
-	for _, binary := range []*syntax.Binary{assignment, comparison} {
-		if binary == nil {
-			continue
-		}
-		for _, literal := range d.Analysis.LiteralTypes(binary.Left) {
-			label := literal
-			if value, err := strconv.Unquote(literal); err == nil {
-				label = value
-			}
-			if seen[label] {
-				continue
-			}
-			seen[label] = true
-			insert := literal
-			if quoted {
-				insert = label
-			}
-			items = append(items, CompletionItem{Label: label, Kind: 12, Detail: "Allowed value: " + literal, InsertText: insert, SortText: "0-literal-" + label})
-		}
-	}
-	return items, quoted
+	token, _, _ := d.Program.BoundaryTokens(value.Location())
+	return token.StringQuote
 }
 
-func (d *Document) cursorIsInsideQuotedLiteral(position Position) bool {
-	line := byteOffset(d.Source, Position{Line: position.Line})
-	offset := byteOffset(d.Source, position)
-	if offset < line {
-		return false
+func quotedLiteralContent(insert string, quote lexer.Quote) string {
+	content := insert[1 : len(insert)-1]
+	if quote == lexer.SingleQuote {
+		return strings.ReplaceAll(content, "'", "\\'")
 	}
-	match := literalOpeningQuote.FindStringSubmatch(d.Source[line:offset])
-	after, _, _ := strings.Cut(d.Source[offset:], "\n")
-	return match != nil && strings.Contains(after, match[1])
+	return content
+}
+
+func (d *Document) buildLiteralCompletionItems(position Position) ([]CompletionItem, bool) {
+	var best *analysis.LiteralContext
+	var bestSize int
+	for i := range d.Analysis.LiteralContexts {
+		context := &d.Analysis.LiteralContexts[i]
+		span := LSPRange(context.Value)
+		if !span.contains(position) {
+			continue
+		}
+		if size := rangeSize(span); best == nil || size <= bestSize {
+			best = context
+			bestSize = size
+		}
+	}
+	items := make([]CompletionItem, 0)
+	if best == nil {
+		return items, false
+	}
+	quote := d.literalQuoteAt(best.Value, position)
+	quoted := quote != lexer.NoQuote
+	for _, choice := range best.LiteralTypes() {
+		label, insert := choice.Type, choice.Type
+		if value, err := strconv.Unquote(insert); err == nil {
+			label = value
+			if quoted {
+				insert = quotedLiteralContent(insert, quote)
+			}
+		} else if quoted {
+			continue
+		}
+		items = append(items, CompletionItem{Label: label, Kind: 12, Detail: "Allowed value: " + choice.Type, InsertText: insert, SortText: "0-literal-" + label})
+	}
+	return items, quoted
 }

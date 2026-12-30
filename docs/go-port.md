@@ -67,6 +67,8 @@ Both language servers highlight JSX component names, recover highlighting after 
 
 Shared member completion requests cover ECMAScript interface members, arrays, enum members, namespace exports, and generic class members. They also compare callable snippets, extension shadowing, and edits that replace a member access with an operator.
 
+The `lsp-primitive-members` transcript checks diagnostics, completion snippets, hover documentation and declaration ranges for `symbol` properties and methods and for unions of literals sharing the same boxed interface.
+
 Shared contextual completion requests cover narrowed bindings, Promise executor parameters, named constructor arguments, template interpolation, DOM inheritance, and chained array callbacks. The editor preserves symbol ranking while recovering incomplete expressions and declaration names.
 
 Projects that load the DOM library share typed completions for `document`, optional and non-null query selector calls, and nullable DOM members. Project fixtures also compare namespace exports, structural aliases, class and interface merges, and inherited static members from local files and installed packages.
@@ -78,6 +80,8 @@ Shared package fixtures check inherited `this`, generic call signatures with opt
 The `lsp-receiver-calls` transcript checks that hover and signature help retain the selected method's parameter alias, optional markers and documentation. It also checks a method inherited through two different specializations of the same generic base class. The [editor measurements](journal/2026-12-29-receiver-display-and-projection.md) describe the tested positions and the cost of Zod edits.
 
 Contextual object fixtures compare property suggestions, string and numeric literals, enum members and mixed unions. They cover local and ambient parameter declarations, mapped object types, narrowed comparisons and member assignments. Ambient import fixtures compare optional parameters and documentation in callable suggestions.
+
+The `lsp-literal-contexts` transcript also covers same-name bindings, bracket access, reversed comparisons, writes to narrowed variables, generic aliases, open primitive domains and escaping inside both kinds of quotes.
 
 Auto-import fixtures cover configured ambient modules, merging named imports and inserting separate imports alongside a namespace import. The shared requests also verify member and property-reference completions on classes imported from workspace source files.
 

@@ -1,0 +1,3 @@
+interface Settings { mode: "light" | "dark" }
+declare var config: Settings
+config["mode"] = "^^^"

@@ -1,0 +1,3 @@
+interface Options { mode: "one\"two" | "tab\tkey" | "a\\b" | "normal" }
+declare function choose(o: Options): void
+choose({mode: "^^^"})

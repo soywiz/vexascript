@@ -1,43 +1,12 @@
 import { Identifier, NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it } from "../test/expect";
-import { boxedInterfaceNameForBuiltin, expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
+import { expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
 import { builtinType, functionType, literalType, namedType } from "./types";
 import type { Expr } from "compiler/syntax/ast";
 
 function expr(kind: NodeKind, extra?: object): Expr {
   return { kind, ...extra } as unknown as Expr;
 }
-
-describe("boxedInterfaceNameForBuiltin", () => {
-  it("maps int to Number", () => {
-    expect(boxedInterfaceNameForBuiltin("int")).toBe("Number");
-  });
-
-  it("maps number to Number", () => {
-    expect(boxedInterfaceNameForBuiltin("number")).toBe("Number");
-  });
-
-  it("maps string to String", () => {
-    expect(boxedInterfaceNameForBuiltin("string")).toBe("String");
-  });
-
-  it("maps boolean to Boolean", () => {
-    expect(boxedInterfaceNameForBuiltin("boolean")).toBe("Boolean");
-  });
-
-  it("maps bigint to BigInt", () => {
-    expect(boxedInterfaceNameForBuiltin("bigint")).toBe("BigInt");
-  });
-
-  it("maps long to BigInt", () => {
-    expect(boxedInterfaceNameForBuiltin("long")).toBe("BigInt");
-  });
-
-  it("returns null for unknown names", () => {
-    expect(boxedInterfaceNameForBuiltin("void")).toBeNull();
-    expect(boxedInterfaceNameForBuiltin("MyClass")).toBeNull();
-  });
-});
 
 describe("expressionSnippet", () => {
   it("returns null for identifiers", () => {

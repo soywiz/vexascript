@@ -1,0 +1,3 @@
+declare var token: symbol
+val desc = token.des^^^cription
+val value = token.valueOf()

@@ -23,7 +23,7 @@ import { buildContextualObjectLiteralCompletionItems, buildContextualObjectLiter
 import { buildVisibleSymbolCompletionItems } from "./symbolCompletion";
 import { annotationCompletionItems, annotationPrefixAtPosition } from "./annotationCompletion";
 import { jsxBlockCompletionItemsAtPosition, shouldSuppressExistingSymbolCompletions } from "./completionContext";
-import { cursorIsInsideQuotedLiteral, buildAssignmentLiteralCompletionItems, buildComparisonLiteralCompletionItems } from "./literalCompletion";
+import { buildLiteralCompletionItems } from "./literalCompletion";
 import { jsxTagPrefixAtPosition, recoverSourceForJsxTagCompletion, buildJsxTagCompletionItems } from "./jsxOpening";
 import { jsxClosingTagPrefixAtPosition, buildJsxClosingTagCompletionItems } from "./jsxCompletion";
 import { followsCommaAtPosition, jsxAttributeCompletionContextAtPosition, buildJsxAttributeCompletionItems } from "./jsxAttributes";
@@ -151,32 +151,9 @@ export async function createCompletionItemsForPosition(
     return [];
   }
 
-  const items: CompletionItem[] = [];
-  const seenLabels = new Set<string>();
-  for (const item of buildAssignmentLiteralCompletionItems(
-    ast,
-    resolvedAnalysis,
-    line,
-    character,
-    options.text
-  )) {
-    seenLabels.add(item.label);
-    items.push(item);
-  }
-  for (const item of buildComparisonLiteralCompletionItems(
-    ast,
-    resolvedAnalysis,
-    line,
-    character,
-    options.text
-  )) {
-    if (seenLabels.has(item.label)) continue;
-    seenLabels.add(item.label);
-    items.push(item);
-  }
-  if (items.length > 0 && cursorIsInsideQuotedLiteral(options.text, line, character)) {
-    return items;
-  }
+  const { items, quoted } = buildLiteralCompletionItems(resolvedAnalysis, { line, character });
+  if (quoted) return items;
+  const seenLabels = new Set(items.map(item => item.label));
   const suppressExistingSymbolCompletions = shouldSuppressExistingSymbolCompletions(
     ast,
     line,

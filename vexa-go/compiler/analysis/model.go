@@ -77,7 +77,7 @@ type Result struct {
 	jsxIntrinsicElements    []typeField
 	JSXElements             []*syntax.JSX
 	scopedBindings          []scopedBindings
-	LiteralContexts         []*syntax.Binary
+	LiteralContexts         []LiteralContext
 	objectValueTypes        map[*syntax.ObjectEntry]typeMember
 	objectTypes             map[*syntax.Object]typeMember
 	Types                   map[syntax.Node]string
