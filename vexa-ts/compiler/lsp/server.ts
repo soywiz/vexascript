@@ -369,8 +369,8 @@ const environment: LspServerEnvironment = {
     refreshDiagnosticsCommand: REFRESH_DIAGNOSTICS_COMMAND,
     installDependenciesCommand: INSTALL_DEPENDENCIES_COMMAND,
     installDependencies,
-    onWatchedFileChanged: (filePath) => {
-      for (const index of workspaceIndexes) index.invalidateFile(filePath);
+    onWatchedFileChanged: (filePath, listingChanged) => {
+      for (const index of workspaceIndexes) index.invalidateFile(filePath, listingChanged);
     }
   }
 };

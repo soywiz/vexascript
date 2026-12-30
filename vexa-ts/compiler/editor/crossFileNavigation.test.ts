@@ -60,6 +60,32 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 const methodFixtures = new URL("../../../testFixtures/parity/", import.meta.url);
 
 describe("cross-file navigation", () => {
+  it("requests open analysis only for reachable field consumers and rejects stale text", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-field-importer-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const owner = join(root, "point.vx");
+    const client = join(root, "main.vx");
+    const marked = sourceWithCursor("class Point(val ^^^x: number)");
+    const source = 'import { Point } from "./point"\nval n = Point(1).x';
+    await writeFile(owner, marked.source);
+    await writeFile(client, source);
+    await writeFile(join(root, "unrelated.vx"), 'import { Point } from "./point"\nval extra = Point(1)');
+    const index = new ProjectIndex([root]);
+    index.enableFileWatching();
+    const requested: string[] = [];
+    const context = {
+      uri: pathToUri(owner), line: marked.line, character: marked.character, session: createAnalysisSession(marked.source),
+      sourceRoots: [root], referenceIndex: index,
+      getOpenAnalysis: async (uri: string) => {
+        requested.push(uri);
+        return createAnalysisSession("val n = 0");
+      }
+    };
+    const refs = await resolveReferencesAcrossFiles(context, true);
+    expect(refs.map(ref => ref.uri).sort()).toEqual([pathToUri(client), pathToUri(owner)]);
+    expect(requested).toEqual([pathToUri(client)]);
+  });
+
   it("filters operator override candidates before building workspace sessions", async t => {
     const root = await mkdtemp(join(tmpdir(), "vexa-operator-hierarchy-"));
     t.after(() => rm(root, { recursive: true, force: true }));

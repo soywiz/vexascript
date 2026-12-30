@@ -4,6 +4,7 @@ import {
   InterfaceStatement, MemberExpression, ObjectLiteral, ObjectProperty, type Program, VarStatement
 } from "compiler/syntax/ast";
 import { parseTypeNameShape, splitOptionalTypeSuffix, splitTopLevelTypeText } from "../analysis/typeNames";
+import { ReferenceIndex } from "../analysis/referenceIndex";
 import type { Analysis } from "../analysis/Analysis";
 import { walkAst } from "compiler/syntax/traversal";
 import { removeNullishFromType } from "../analysis/typeOperations";
@@ -42,20 +43,26 @@ import { createAnalysisSession } from "./analysisSession";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { operatorLocation, operatorTargetAt } from "./operatorNavigation";
 
-export async function* referenceSessions(context: ResolveContext, roots: string[], name: string, extraFile?: string) {
+export async function* referenceSessions(context: ResolveContext, roots: string[], name: string, extraFile?: string,
+  target?: string, projectFor = referenceProjects(context)) {
   const index = context.sourceRoots.length ? context.referenceIndex : undefined;
-  const files = index ? await index.scanMyFiles(name) : await scanProjectMyFiles(roots, context.vfs, context.importMappings);
-  if (extraFile && !files.includes(extraFile)) files.push(extraFile);
   const current = uriToFilePath(context.uri);
   const currentFile = current && resolve(current);
   const fallback = index ?? getProjectIndex(context.sourceRoots, context.vfs, context.importMappings);
+  const required = target ? undefined : name;
+  const load = async (path: string) => path === currentFile ? context.session
+    : index ? index.getSessionForFilePath(path, required)
+    : getProjectSessionForFilePath(path, context, required, fallback);
+  const list = () => index ? index.scanMyFiles(name) : scanProjectMyFiles(roots, context.vfs, context.importMappings);
+  const files = !target ? await list() : index
+    ? await index.referenceCandidates(target, name, projectFor)
+    : await new ReferenceIndex().candidates(target, name, list, load, projectFor);
+  if (extraFile && !files.includes(extraFile)) files.push(extraFile);
   let currentSeen = false;
   for (const filePath of files) {
     const isCurrent = currentFile === filePath;
     if (isCurrent) currentSeen = true;
-    const session = isCurrent ? context.session
-      : index ? await index.getSessionForFilePath(filePath, name)
-      : await getProjectSessionForFilePath(filePath, context, name, fallback);
+    const session = await load(filePath);
     if (session?.ast) yield { filePath, session, ast: session.ast };
   }
   if (!currentSeen && currentFile && context.session.ast) {
@@ -113,42 +120,15 @@ async function analyzedForReferences(
   if (session.importedSymbols?.size || session.source === undefined || !ast.body.some(node => node instanceof ImportStatement)) {
     return session;
   }
+  const open = await importer.getOpenAnalysis?.(importer.uri);
+  if (open?.source === session.source && open.analysis) return open;
   return createAnalysisSession(session.source, await collectAllImportedDeclarations(ast, importer));
 }
 
-// Keep import edges local to the query. A common field or operator can occur
-// in every file, but only consumers of the declaration need semantic checks.
-async function* referencePrograms(
+function referencePrograms(
   context: ResolveContext, path: string, name: string, projectFor: ReturnType<typeof referenceProjects>
 ) {
-  const roots = effectiveSourceRoots(context.sourceRoots, path);
-  const edges = new Map<string, string[]>();
-  const reaches = async (file: string, program: Program): Promise<boolean> => {
-    if (!path.endsWith(".vx") || file === path) return true;
-    const pending = new Set([file]);
-    for (const current of pending) {
-      let imports = edges.get(current);
-      if (!imports) {
-        const ast = current === file ? program : (await getProjectSessionForFilePath(current, context))?.ast;
-        imports = [];
-        for (const node of ast?.body ?? []) {
-          if (!(node instanceof ImportStatement || node instanceof ExportStatement) || !node.from) continue;
-          const specifier = node.from.value;
-          const target = await resolveImportTargetInContext(current, specifier, await projectFor(current, specifier));
-          if (target?.endsWith(".vx")) imports.push(resolve(target));
-        }
-        edges.set(current, imports);
-      }
-      for (const target of imports) {
-        if (target === path) return true;
-        pending.add(target);
-      }
-    }
-    return false;
-  };
-  for await (const candidate of referenceSessions(context, roots, name)) {
-    if (await reaches(candidate.filePath, candidate.ast)) yield candidate;
-  }
+  return referenceSessions(context, effectiveSourceRoots(context.sourceRoots, path), name, undefined, path, projectFor);
 }
 
 async function operatorReferences(
@@ -563,7 +543,6 @@ export async function resolveReferencesAcrossFiles(
     if (!topLevel || !rangesEqual(topLevel, symbol.range)) return localFallbackReferences;
   }
 
-  const roots = effectiveSourceRoots(context.sourceRoots, symbol.filePath);
   const projectFor = referenceProjects(context);
   const locations: Location[] = [];
   const seen = new Set<string>();
@@ -577,7 +556,7 @@ export async function resolveReferencesAcrossFiles(
     locations.push({ uri, range });
   };
 
-  for await (const { filePath, session, ast } of referenceSessions(context, roots, symbol.name)) {
+  for await (const { filePath, session, ast } of referencePrograms(context, symbol.filePath, symbol.name, projectFor)) {
     const uri = pathToUri(filePath);
 
     if (resolve(filePath) === resolve(symbol.filePath)) {

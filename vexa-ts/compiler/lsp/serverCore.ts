@@ -99,7 +99,7 @@ export interface LspWorkspaceFeatures {
   installDependenciesCommand?: string;
   installDependencies?: (target: DependencyInstallTarget) => Promise<void>;
   /** Invalidates a changed/removed on-disk file in the workspace index. */
-  onWatchedFileChanged: (filePath: string) => void;
+  onWatchedFileChanged: (filePath: string, listingChanged: boolean) => void;
 }
 
 export interface LspServerEnvironment {
@@ -397,6 +397,10 @@ export function startLspServer(options: LspServerOptions): void {
       ...(baseUrl ? { baseUrl } : {}),
       ...(canonicalSyntax ? { canonicalSyntax } : {}),
       ...(environment.getReferenceIndex ? { referenceIndex: environment.getReferenceIndex() } : {}),
+      getOpenAnalysis: async (target: string) => {
+        const document = documents.get(target);
+        return document ? getAnalysisSessionForRequest("textDocument/references", document) : undefined;
+      },
       getSessionForFilePath: environment.getSessionForFilePath
     };
   }
@@ -1268,7 +1272,7 @@ export function startLspServer(options: LspServerOptions): void {
         invalidateWorkspaceCaches();
         for (const change of params.changes) {
           const filePath = uriToFilePath(change.uri);
-          if (filePath) workspace.onWatchedFileChanged(filePath);
+          if (filePath) workspace.onWatchedFileChanged(filePath, change.type !== 2); // LSP FileChangeType.Changed
         }
         refreshDiagnostics();
       });

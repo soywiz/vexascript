@@ -3,9 +3,71 @@ package editor
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestIncrementalReferenceIndex(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "point.vx")
+	point := Open(URI(path), "class Point(val x: number)")
+	bridge := filepath.Join(root, "bridge.vx")
+	client := filepath.Join(root, "client.vx")
+	const forward = "export * from './point'\nexport * from './client'"
+	write := func(name, source string) {
+		t.Helper()
+		if err := os.WriteFile(name, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(path, point.Source)
+	write(client, "import { Point } from './bridge'\nval n = Point(1)['x']")
+	write(filepath.Join(root, "other.vx"), "import { Point } from './point'\nexport val extra = Point(1)")
+	open := map[string]*Document{point.URI: point}
+	index := &ImportIndex{Watched: true}
+	w := Workspace{Roots: []string{root}, Imports: index, OpenURIs: []string{point.URI},
+		OpenDocument: func(uri string) *Document { return open[uri] }}
+	check := func(builds int, want ...string) {
+		t.Helper()
+		var got []string
+		for file := range w.referencePrograms(point, path, "x") {
+			got = append(got, file)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) || index.references.Builds != builds {
+			t.Fatalf("got %v in %d builds, want %v in %d", got, index.references.Builds, want, builds)
+		}
+	}
+	check(3, path)
+	w.OpenURIs = append(w.OpenURIs, URI(bridge))
+	open[URI(bridge)] = ParseDocument(URI(bridge), forward)
+	index.BufferChanged(URI(bridge), false)
+	check(4, client, path)
+	check(4, client, path)
+	open[URI(bridge)] = ParseDocument(URI(bridge), "export * from './client'")
+	index.BufferChanged(URI(bridge), false)
+	check(5, path)
+	open[URI(bridge)] = ParseDocument(URI(bridge), forward)
+	index.BufferChanged(URI(bridge), false)
+	check(6, client, path)
+	delete(open, URI(bridge))
+	w.OpenURIs = w.OpenURIs[:1]
+	index.BufferChanged(URI(bridge), true)
+	check(6, path)
+	write(bridge, forward)
+	index.InvalidateFile(bridge, true)
+	check(7, client, path)
+	write(client, "import { Point } from './bridge'\nval extra = Point(1)")
+	index.InvalidateFile(client, false)
+	check(8, path)
+	// A re-export can cross the boundary of the indexed workspace.
+	external := filepath.Join(t.TempDir(), "lib.vx")
+	write(external, "export * from '"+path+"'")
+	write(client, "import { Point } from '"+external+"'\nval n = Point(1).x")
+	index.InvalidateFile(client, false)
+	check(9, client, path)
+}
 
 func TestReferenceProgramsFollowWatchedAndUnsavedReexports(t *testing.T) {
 	root := t.TempDir()

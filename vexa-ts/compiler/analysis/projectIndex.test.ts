@@ -1,8 +1,75 @@
-import { describe, expect, it, join, mkdtemp, tmpdir, writeFile } from "../test/expect";
+import { describe, expect, it, join, mkdir, mkdtemp, rm, tmpdir, writeFile } from "../test/expect";
 import { Vfs, VfsDirEntry } from "../vfs";
 import { getProjectIndex } from "./projectIndex";
 
 describe("ProjectIndex", () => {
+  it("drains edits arriving during a shared cold scan before returning candidates", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-reference-edit-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const owner = join(root, "point.vx");
+    const client = join(root, "client.vx");
+    await writeFile(owner, "class Point(val x: number)");
+    await writeFile(client, 'import { Point } from "./point"\nval n = Point(1).x');
+    const index = getProjectIndex([root]);
+    index.enableFileWatching();
+    const search = () => index.referenceCandidates(owner, "x", async () => {
+      await index.upsertOpenDocument(client, "val x = 1");
+      return {};
+    });
+    expect(await Promise.all([search(), search()])).toEqual([[owner], [owner]]);
+    expect(index.getMetrics().referenceBuilds).toBe(3);
+  });
+
+  it("keeps a consumer behind a re-export outside the indexed roots", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-reference-boundary-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const src = join(root, "src");
+    await mkdir(src);
+    const owner = join(src, "owner.vx");
+    const client = join(src, "client.vx");
+    await writeFile(owner, "class Point(val x: number)");
+    await writeFile(join(root, "lib.vx"), 'export * from "./src/owner"');
+    await writeFile(client, 'import { Point } from "../lib"\nval n = Point(1).x');
+    const index = getProjectIndex([src]);
+    index.enableFileWatching();
+    expect((await index.referenceCandidates(owner, "x")).sort()).toEqual([client, owner]);
+  });
+
+  it("indexes complete names and reverse imports once, including cycles, drafts and watched replacements", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-references-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const owner = join(root, "point.vx");
+    const bridge = join(root, "bridge.vx");
+    const client = join(root, "client.vx");
+    const forward = 'export * from "./point"\nexport * from "./client"';
+    await writeFile(owner, "class Point(val x: number)");
+    await writeFile(client, 'import { Point } from "./bridge"\nval n = Point(1)["x"]');
+    await writeFile(join(root, "other.vx"), 'import { Point } from "./point"\nexport val extra = Point(1)');
+    const index = getProjectIndex([root]);
+    index.enableFileWatching();
+    const search = async () => (await index.referenceCandidates(owner, "x")).sort();
+    expect(await Promise.all([search(), search()])).toEqual([[owner], [owner]]);
+    expect(index.getMetrics().referenceBuilds).toBe(3);
+    await index.upsertOpenDocument(bridge, forward);
+    expect(await search()).toEqual([client, owner]);
+    expect(await search()).toEqual([client, owner]);
+    expect(index.getMetrics().referenceBuilds).toBe(4);
+    await index.upsertOpenDocument(bridge, 'export * from "./client"');
+    expect(await search()).toEqual([owner]);
+    await index.upsertOpenDocument(bridge, forward);
+    expect(await search()).toEqual([client, owner]);
+    index.clearOpenDocument(bridge);
+    expect(await search()).toEqual([owner]);
+    await writeFile(bridge, forward);
+    index.invalidateFile(bridge);
+    expect(await search()).toEqual([client, owner]);
+    await writeFile(client, 'import { Point } from "./bridge"\nval extra = Point(1)');
+    index.invalidateFile(client, false);
+    expect(await search()).toEqual([owner]);
+    expect(index.getMetrics().referenceBuilds).toBe(8);
+    expect(index.getMetrics().analysisBuilds).toBe(0);
+  });
+
   it("ranks shared package values across files using only indexed syntax", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-index-imports-"));
     const index = getProjectIndex([root]);

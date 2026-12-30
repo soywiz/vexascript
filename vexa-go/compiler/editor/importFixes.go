@@ -86,13 +86,14 @@ func (d *Document) importedNamesAndPaths() (map[string]bool, map[string]bool) {
 }
 
 // ImportIndex belongs to one language server. Only the request goroutine
-// publishes entries. Open buffers always take precedence and are never cached.
+// publishes entries. Open buffers always take precedence over disk snapshots.
 type ImportIndex struct {
 	Watched          bool
 	paths            []string
 	entries          map[string]*importSummary
 	referenceSources map[string]*referenceFile
 	referenceBytes   int
+	references       analysis.ReferenceIndex
 }
 
 func (index *ImportIndex) Clear() {
@@ -100,6 +101,33 @@ func (index *ImportIndex) Clear() {
 	index.entries = nil
 	index.referenceSources = nil
 	index.referenceBytes = 0
+	index.references = analysis.ReferenceIndex{}
+}
+
+// BufferChanged updates the graph without evicting the disk version behind
+// an editor overlay. Closing an unsaved file can remove it from the listing.
+func (index *ImportIndex) BufferChanged(uri string, closed bool) {
+	if path, ok := FilePath(uri); ok && filepath.Ext(path) == ".vx" {
+		index.references.Invalidate(path, closed)
+	}
+}
+
+// InvalidateFile evicts one watched source. Project configuration and
+// dependency changes still invalidate the whole resolution environment.
+func (index *ImportIndex) InvalidateFile(path string, listingChanged bool) {
+	if filepath.Ext(path) != ".vx" {
+		index.Clear()
+		return
+	}
+	if listingChanged {
+		index.paths = nil
+	}
+	delete(index.entries, path)
+	if file := index.referenceSources[path]; file != nil {
+		index.referenceBytes -= cap(file.source)
+		delete(index.referenceSources, path)
+	}
+	index.references.Invalidate(path, listingChanged)
 }
 
 type importSymbol struct {

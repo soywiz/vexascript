@@ -1,6 +1,7 @@
 import { ClassStatement, ExportStatement, FunctionStatement, ImportStatement, InterfaceStatement, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
 import type { Identifier, Program, Statement } from "compiler/syntax/ast";
 import type { Analysis } from "./Analysis";
+import { ReferenceIndex, type ReferenceProject } from "./referenceIndex";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { compileParsedSource } from "compiler/compile";
@@ -37,6 +38,7 @@ export interface ProjectIndexMetrics {
   diskReadCalls: number;
   diskSessionBuilds: number;
   analysisBuilds: number;
+  referenceBuilds: number;
 }
 
 function emptyProjectIndexMetrics(): ProjectIndexMetrics {
@@ -53,7 +55,8 @@ function emptyProjectIndexMetrics(): ProjectIndexMetrics {
     diskStatCalls: 0,
     diskReadCalls: 0,
     diskSessionBuilds: 0,
-    analysisBuilds: 0
+    analysisBuilds: 0,
+    referenceBuilds: 0
   };
 }
 
@@ -334,6 +337,7 @@ export class ProjectIndex {
   private metrics = emptyProjectIndexMetrics();
   private watchedFiles: Promise<string[]> | undefined;
   private watchingFiles = false;
+  private references: ReferenceIndex | undefined;
 
   /** Only clients reporting workspace file changes can reuse directory listings. */
   enableFileWatching(): void {
@@ -361,6 +365,7 @@ export class ProjectIndex {
     this.sourceRoots.push(...sourceRoots);
     this.importMappings = importMappings;
     if (configurationChanged) {
+      this.references = undefined;
       this.watchedFiles = undefined;
       this.diskSessions.clear();
       this.pendingDiskSessions.clear();
@@ -483,7 +488,7 @@ export class ProjectIndex {
     if (this.openOverrides.get(normalized)?.source === source) {
       // Undo can restore the indexed version while a later edit is still
       // resolving imports. Do not let that edit replace the restored index.
-      this.pendingOpenOverrides.delete(normalized);
+      if (this.pendingOpenOverrides.delete(normalized)) this.references?.invalidate(normalized);
       return;
     }
     const existingPending = this.pendingOpenOverrides.get(normalized);
@@ -491,6 +496,7 @@ export class ProjectIndex {
       this.metrics.pendingOpenSessionReuses += 1;
       return existingPending.result;
     }
+    this.references?.invalidate(normalized);
     this.metrics.openSessionBuilds += 1;
     const session = this.createSession(source);
     const pending: PendingOpenFileOverride = {
@@ -515,15 +521,34 @@ export class ProjectIndex {
 
   clearOpenDocument(filePath: string): void {
     const normalized = resolve(filePath);
+    this.references?.invalidate(normalized, true);
     this.openOverrides.delete(normalized);
     this.pendingOpenOverrides.delete(normalized);
   }
 
-  invalidateFile(filePath: string): void {
-    this.watchedFiles = undefined;
+  invalidateFile(filePath: string, listingChanged = true): void {
+    if (listingChanged) this.watchedFiles = undefined;
     const normalized = resolve(filePath);
+    if (normalized.endsWith(".vx")) this.references?.invalidate(normalized, listingChanged);
+    else this.references = undefined;
     this.diskSessions.delete(normalized);
     this.pendingDiskSessions.delete(normalized);
+  }
+
+  async referenceCandidates(target: string, name: string, project: ReferenceProject =
+    async () => ({ vfs: this.vfs, importMappings: this.importMappings })): Promise<string[]> {
+    const graph = this.watchingFiles ? (this.references ??= new ReferenceIndex()) : new ReferenceIndex();
+    return graph.candidates(target, name, () => this.scanMyFiles(), async path => {
+      this.metrics.referenceBuilds++;
+      const open = this.pendingOpenOverrides.get(path) ?? this.openOverrides.get(path);
+      if (open) return open.session;
+      const disk = await this.getDiskSession(path, true);
+      if (!disk) return null;
+      if (!disk.source.includes("import") && !disk.source.includes("export")) {
+        return { source: disk.source, ast: null };
+      }
+      return this.diskSession(disk);
+    }, project);
   }
 
   private async loadDiskSession(normalized: string, listedFile: boolean): Promise<CachedDiskSession | null> {

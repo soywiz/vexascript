@@ -26,7 +26,23 @@ func (s *server) notify(request jsonrpc.Request) error {
 	case "workspace/didChangeConfiguration":
 		return s.requestConfiguration()
 	case "workspace/didChangeWatchedFiles":
-		return s.refreshDocuments()
+		var changes struct {
+			Changes []struct {
+				URI  string
+				Type int
+			}
+		}
+		if json.Unmarshal(request.Params, &changes) != nil || len(changes.Changes) == 0 {
+			return s.refreshDocuments()
+		}
+		for _, change := range changes.Changes {
+			path, ok := editor.FilePath(change.URI)
+			if !ok {
+				return s.refreshDocuments()
+			}
+			s.imports.InvalidateFile(path, change.Type != 2) // LSP FileChangeType.Changed
+		}
+		return s.reanalyzeDocuments()
 	}
 
 	var params struct {
@@ -72,6 +88,7 @@ func (s *server) notify(request jsonrpc.Request) error {
 		}
 	case "textDocument/didClose":
 		s.memberSession.Clear()
+		s.imports.BufferChanged(uri, true)
 		delete(s.docs, uri)
 		s.invalidateImporters(uri)
 		s.documentURIs = slices.DeleteFunc(s.documentURIs, func(openURI string) bool { return openURI == uri })
@@ -150,6 +167,7 @@ func (s *server) currentDocument(uri string) openDocument {
 
 func (s *server) updateOpenDocument(uri string, doc openDocument) error {
 	if previous, found := s.docs[uri]; !found || previous.Source != doc.Source {
+		s.imports.BufferChanged(uri, false)
 		s.invalidateImporters(uri)
 	} else {
 		delete(s.artifacts, uri)

@@ -11,5 +11,9 @@
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}}}
 {"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/point.vx"},"position":{"line":0,"character":16},"context":{"includeDeclaration":true}},"id":7}
 {"jsonrpc":"2.0","method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT_URI@/point.vx"},"position":{"line":1,"character":45}},"id":8}
-{"jsonrpc":"2.0","method":"shutdown","params":{},"id":9}
+{"jsonrpc":"2.0","method":"workspace/didChangeWatchedFiles","params":{"changes":[{"uri":"@ROOT_URI@/main.vx","type":2}]}}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/point.vx"},"position":{"line":0,"character":16},"context":{"includeDeclaration":false}},"id":9}
+{"jsonrpc":"2.0","method":"workspace/didChangeWatchedFiles","params":{"changes":[{"uri":"@ROOT_URI@/main.vx","type":2}]}}
+{"jsonrpc":"2.0","method":"textDocument/references","params":{"textDocument":{"uri":"@ROOT_URI@/point.vx"},"position":{"line":0,"character":16},"context":{"includeDeclaration":true}},"id":10}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":11}
 {"jsonrpc":"2.0","method":"exit","params":{}}
