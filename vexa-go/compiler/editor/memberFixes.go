@@ -2,14 +2,11 @@ package editor
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
-
-var missingClassMemberMessage = regexp.MustCompile(`^Property '([A-Za-z_][A-Za-z0-9_]*)' does not exist on type '(.+)'$`)
 
 func (w Workspace) CreateMemberActions(document *Document, diagnostics []ActionDiagnostic) []CodeAction {
 	if document == nil || document.Program == nil || len(diagnostics) == 0 {

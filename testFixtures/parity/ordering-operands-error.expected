@@ -1,0 +1,52 @@
+@WORK@/operands.vx:2:46 - error MYL2017: Operator '<' is not defined for types 'Model' and 'Model'
+2 fun models(a: Model, b: Model): boolean => a < b
+                                               ~
+@WORK@/operands.vx:3:67 - error MYL2017: Operator '>=' is not defined for types '[string, string]' and '[string, string]'
+3 fun pairs(a: [string, string], b: [string, string]): boolean => a >= b
+                                                                    ~~
+@WORK@/operands.vx:4:63 - error MYL2017: Operator '>' is not defined for types '() => number' and '() => number'
+4 fun callbacks(a: () => number, b: () => number): boolean => a > b
+                                                                ~
+@WORK@/operands.vx:5:72 - error MYL2017: Operator '<=' is not defined for types 'Map<string, number>' and 'Map<string, number>'
+5 fun maps(a: Map<string, number>, b: Map<string, number>): boolean => a <= b
+                                                                         ~~
+@WORK@/operands.vx:6:50 - error MYL2017: Operator '<' is not defined for types 'RegExp' and 'RegExp'
+6 fun patterns(a: RegExp, b: RegExp): boolean => a < b
+                                                   ~
+@WORK@/operands.vx:7:45 - error MYL2017: Operator '<' is not defined for types 'Date?' and 'Date?'
+7 fun dates(a: Date?, b: Date?): boolean => a < b
+                                              ~
+@WORK@/operands.vx:8:52 - error MYL2017: Operator '>' is not defined for types 'unknown' and 'boolean'
+8 fun explicit(a: unknown, b: boolean): boolean => a > b
+                                                     ~
+@WORK@/operands.vx:9:61 - error MYL2017: Operator '>=' is not defined for types 'any | boolean' and 'boolean | any'
+9 fun mixed(a: any | boolean, b: boolean | any): boolean => a >= b
+                                                              ~~
+@WORK@/operands.vx:10:57 - error MYL2017: Operator '<=' is not defined for types 'T | number' and 'number'
+10 fun <T> partial(a: T | number, b: number): boolean => a <= b
+                                                           ~~
+@WORK@/operands.vx:11:23 - error MYL2000: Enum member 'One' initializer must be assignable to int or string
+11 enum Fraction { One = 0.1, Two = 1.5 }
+                         ~~~
+@WORK@/operands.vx:11:34 - error MYL2000: Enum member 'Two' initializer must be assignable to int or string
+11 enum Fraction { One = 0.1, Two = 1.5 }
+                                    ~~~
+@WORK@/operands.vx:12:55 - error MYL2017: Operator '<' is not defined for types 'Fraction' and 'Fraction'
+12 fun fractions(a: Fraction, b: Fraction): boolean => a < b
+                                                         ~
+@WORK@/operands.vx:17:61 - error MYL2017: Operator '<' is not defined for types 'unknown' and 'unknown'
+17 fun asserted(a: any, b: unknown): boolean => (a as unknown) < b
+                                                               ~
+@WORK@/operands.vx:18:27 - error MYL2000: Enum member 'B' initializer must be assignable to int or string
+18 enum Measurement { A, B = 1.5 }
+                             ~~~
+@WORK@/operands.vx:21:21 - error MYL2017: Operator '<' is not defined for types '{ x: number }' and '{ x: number }'
+21 val ordered = point < point
+                       ~
+@WORK@/operands.vx:22:13 - error MYL2003: Unknown type 'Missing'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter
+22 val absent: Missing = 7
+               ~~~~~~~
+@WORK@/operands.vx:25:21 - error MYL2004: Property 'nope' does not exist on type 'object'
+25 val missing = empty.nope < 7
+                       ~~~~
+Compilation failed for @WORK@/operands.vx

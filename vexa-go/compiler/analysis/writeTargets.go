@@ -63,7 +63,7 @@ func (r *Result) destructuringWrite(target syntax.Node, source typeMember, s *sc
 		}
 	}
 	if !isLValueExpression(target) {
-		r.addIssue(target, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
+		r.addIssue(target, CodeSemanticError, "Invalid assignment target: left side must be an identifier or member access")
 		return
 	}
 	previous := r.pureWriteTarget
@@ -75,7 +75,7 @@ func (r *Result) destructuringWrite(target syntax.Node, source typeMember, s *sc
 	}
 	expected := r.expressionType(target, s)
 	if expected.scope != nil && !r.knownContractAssignable(source, expected) {
-		r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", source.comparisonType().name, expected.comparisonType().name)
+		r.addIssue(target, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", source.comparisonType().name, expected.comparisonType().name)
 	}
 }
 
@@ -115,7 +115,7 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 	switch target := target.(type) {
 	case *syntax.Identifier:
 		if property, _, ok := r.ImplicitProperty(target); ok && property.Setter == "" {
-			r.addIssue(target, "MYL2000", "Cannot assign to readonly member '%s'", target.Name)
+			r.addIssue(target, CodeSemanticError, "Cannot assign to readonly member '%s'", target.Name)
 			return true
 		}
 		if binding := r.Bindings[target]; binding != nil {
@@ -123,7 +123,7 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 			_, iterator := binding.Declaration.(*syntax.Identifier)
 			_, loopVariable := binding.Declaration.(*syntax.LoopVariable)
 			if (variable || iterator || loopVariable) && (binding.Kind == "const" || binding.Kind == "val") {
-				r.addIssue(target, "MYL2009", "Cannot assign to '%s' because it is a constant", target.Name)
+				r.addIssue(target, CodeReadonlyReassignment, "Cannot assign to '%s' because it is a constant", target.Name)
 				return true
 			}
 		}
@@ -133,7 +133,7 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 				return false
 			}
 			if extension.Getter {
-				r.addIssue(target.Property, "MYL2000", "Cannot assign to readonly member '%s'", extension.Name)
+				r.addIssue(target.Property, CodeSemanticError, "Cannot assign to readonly member '%s'", extension.Name)
 				return true
 			}
 		}
@@ -142,11 +142,11 @@ func (r *Result) checkReadonlyWrite(target syntax.Node, scope *scope) bool {
 			receiver = typeMember{name: r.Types[target.Object], scope: scope}
 		}
 		if target.Computed && r.Types[target.Property] == "int" && readonlySequence(receiver) {
-			r.addIssue(target.Property, "MYL2000", "Cannot assign through readonly index access")
+			r.addIssue(target.Property, CodeSemanticError, "Cannot assign through readonly index access")
 			return true
 		}
 		if name := writePropertyName(target); name != "" && (readonlyClassProperty(target, receiver, name, scope) || readonlyTypeProperty(receiver, name)) {
-			r.addIssue(target.Property, "MYL2000", "Cannot assign to readonly member '%s'", name)
+			r.addIssue(target.Property, CodeSemanticError, "Cannot assign to readonly member '%s'", name)
 			return true
 		}
 	}
@@ -266,7 +266,7 @@ func (r *Result) checkImportedReadonlyWriteType(assignment *syntax.Binary, actua
 		return
 	}
 	r.CrossFileIssues = append(r.CrossFileIssues, Issue{
-		Code: "MYL2002", Range: assignment.Right.Location(),
+		Code: CodeTypeMismatch, Range: assignment.Right.Location(),
 		Message: fmt.Sprintf("Type '%s' is not assignable to type '%s'", optionalTypeLabel(actual), optionalTypeLabel(resolved)),
 	})
 }
@@ -277,7 +277,7 @@ func (r *Result) checkWriteType(target, expression syntax.Node, actual string, e
 		if compatible, checked := r.callableAssignments(source, expected); checked {
 			if !compatible {
 				actual, expected := callableAssignmentLabel(source), callableAssignmentLabel(expected)
-				r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, expected)
+				r.addIssue(target, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", actual, expected)
 				r.nestedTypeMismatch(expression, actual, expected)
 			}
 			return
@@ -289,7 +289,7 @@ func (r *Result) checkWriteType(target, expression syntax.Node, actual string, e
 			if label, named := expected.namespaceAliasLabel(); named {
 				actual, resolved = r.Types[array], label
 			}
-			r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, resolved)
+			r.addIssue(target, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", actual, resolved)
 			r.nestedTypeMismatch(expression, actual, resolved)
 		}
 		return
@@ -300,7 +300,7 @@ func (r *Result) checkWriteType(target, expression syntax.Node, actual string, e
 	}
 	actual = optionalTypeLabel(r.typeMembers[expression].diagnosticLabel(actual))
 	resolved = optionalTypeLabel(expected.diagnosticLabel(resolved))
-	r.addIssue(target, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, resolved)
+	r.addIssue(target, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", actual, resolved)
 	r.nestedTypeMismatch(expression, actual, resolved)
 }
 

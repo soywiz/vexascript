@@ -34,6 +34,7 @@
     "test": "tsc --noEmit && node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test --test-reporter spec",
     "parity": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test vexa-ts/cli/parity.test.ts vexa-ts/compiler/analysis/semanticFixtures.test.ts vexa-ts/compiler/editor/autoAwaitDecorations.test.ts vexa-ts/compiler/editor/matchConditionalFixes.test.ts vexa-ts/compiler/syntax/fixtures.test.ts vexa-ts/compiler/lexer/tokenizer.test.ts vexa-ts/compiler/formatting/formatter.test.ts vexa-ts/compiler/runtime/runtime.integration.test.ts",
     "syntax:assets": "node --import tsx scripts/generateSyntaxAssets.ts",
+    "diagnostics:assets": "node --import tsx scripts/generateIssueCodes.ts",
     "self-host": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs scripts/selfHostCompiler.ts",
     "self-host:ci": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs scripts/selfHostCi.ts",
     "coverage": "tsc --noEmit && node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination=lcov.info",

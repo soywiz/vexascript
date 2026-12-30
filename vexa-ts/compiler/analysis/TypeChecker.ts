@@ -131,7 +131,7 @@ import { parameterTypesTuple, awaitedUtilityType, stringLiteralKeysFromType, uti
 import { templateLiteralType, templateLiteralValues } from "./templateTypes";
 import {
   applyMappedUtilityOptionalModifier, applyMappedUtilityReadonlyModifier,
-  mappedUtilitySubstitutedPropertyText
+  mappedConstructorInstances, mappedUtilitySubstitutedPropertyText
 } from "./mappedTypes";
 import {
   typeContainsTypeParameterReference, canReliablyValidateTypeArgumentConstraint,
@@ -160,18 +160,18 @@ import {
   resolveOptionalAccessType, narrowAfterInitialization, narrowAfterInitializations,
   narrowAfterGuardInitialization, tryWritesReachContinuation
 } from "./flow";
-import { callNarrowingTarget } from "./assertionFlow";
+import { assertionTypesOverlap, callNarrowingTarget } from "./assertionFlow";
 import {
   isGoExpression, isPromiseMethodName, getAsyncReturnValueType, promiseLikeIterableValueTypeParameter
 } from "./promises";
 import {
-  checkOperatorArity, isOrderingComparisonOperator, binaryOperatorNode
+  checkOperatorArity, checkOrderingComparison, binaryOperatorNode
 } from "./ordering";
 import {
   foldEnumInteger, EnumResolvedValue, ConstantIntEnumResolvedValue, ConstantStringEnumResolvedValue,
   ComputedIntEnumResolvedValue, ComputedStringEnumResolvedValue, InvalidEnumResolvedValue
 } from "./enum";
-import { declaredBaseClass, enclosingMethodName, declarationMemberName, addResolvedMemberType } from "./class";
+import { sameImportedNominal, declaredBaseClass, enclosingMethodName, declarationMemberName, addResolvedMemberType } from "./class";
 import {
   isLValueExpression, isAssignmentTarget, isReadonlyExtension, isReadonlyIndexedAccess
 } from "./writeTargets";
@@ -287,7 +287,7 @@ export class TypeChecker {
   private readonly genericReceiverExtensionMethods: Map<string, Array<{ receiverTypeParameter: string; type: AnalysisType; declaration: FunctionStatement }>> = new Map();
   private readonly extensionPropertiesByReceiver: Map<string, Map<string, ExtensionPropertyInfo>> = new Map();
   readonly extensionReceiverNamesByNamedType: Map<string, string[]> = new Map();
-  private readonly importedBindingNames = new Map<string, string>();
+  readonly importedBindingNames = new Map<string, string>();
   private readonly externalNamedTypeNames: Set<string> = new Set();
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
   private readonly externalDeclarationPaths = new Map<Statement, ExternalDeclarationPath>();
@@ -3364,19 +3364,9 @@ export class TypeChecker {
             this.operatorResolutions.push(new OperatorResolution(binary, derivedOverload.symbol));
           }
           result = this.inferBinaryType(binary.operator, leftType, rightType);
-          if (checkArithmetic(binary.operator, leftType, rightType, result)) {
-            this.issues.push({
-              message: `Operator '${binary.operator}' is not defined for types '${typeToDiagnosticLabel(leftType)}' and '${typeToDiagnosticLabel(rightType)}'`,
-              node: binaryOperatorNode(binary),
-              code: ANALYSIS_ISSUE_CODES.OPERATOR_NOT_DEFINED
-            });
-          } else if (this.shouldReportUndefinedComparison(binary.operator, leftType, rightType, scope)) {
-            this.reportMissingOperatorOverload(
-              binary.operator,
-              binaryOperatorNode(binary),
-              leftType,
-              [rightType]
-            );
+          if (checkArithmetic(binary.operator, leftType, rightType, result) ||
+              (!derivedOverload && checkOrderingComparison(this, binary.operator, leftType, rightType))) {
+            this.reportMissingOperatorOverload(binary.operator, binaryOperatorNode(binary), leftType, [rightType]);
           }
         }
         break;
@@ -3485,7 +3475,7 @@ export class TypeChecker {
           this.validateTypes &&
           !isUnknownType(expressionType) &&
           !isUnknownType(assertedType) &&
-          !this.assertionTypesOverlap(expressionType, assertedType)
+          !assertionTypesOverlap(this, expressionType, assertedType)
         ) {
           this.issues.push({
             message: `Type assertion from '${typeToDiagnosticLabel(expressionType)}' to '${typeToDiagnosticLabel(assertedType)}' may be unsafe because neither type is assignable to the other`,
@@ -4886,12 +4876,12 @@ export class TypeChecker {
   }
 
   private reportMissingOperatorOverload(
-    operator: OverloadableOperator,
+    operator: OverloadableOperator | BinaryExpression["operator"],
     node: Node,
     leftType: AnalysisType,
     argumentTypes: readonly AnalysisType[]
   ): void {
-    if ([leftType, ...argumentTypes].some(isUnknownType)) {
+    if ((operator === "[]" || operator === "[]=") && [leftType, ...argumentTypes].some(isUnknownType)) {
       return;
     }
     const labels = [leftType, ...argumentTypes].map((type) => `'${typeToDiagnosticLabel(type)}'`);
@@ -4942,76 +4932,6 @@ export class TypeChecker {
       }
     }
     return null;
-  }
-
-  /**
-   * Operands whose comparison capabilities cannot (or should not) be policed:
-   * `any`, untyped (`unknown`) expressions, and bare generic type parameters
-   * (which may be instantiated with a comparable type). These never trigger an
-   * undefined-comparison diagnostic.
-   */
-  private isUncheckableComparisonOperand(type: AnalysisType): boolean {
-    if (isUnknownType(type) || (type instanceof BuiltinType && type.name === "any")) {
-      return true;
-    }
-    return type instanceof NamedType && this.isActiveTypeParameter(type.name);
-  }
-
-  /**
-   * Built-in ordering category of a type. Numbers (the whole numeric family plus
-   * int-backed enums), strings, and Date timestamps support
-   * `< > <= >= <=>` without an operator overload; both sides must share the
-   * same category. Returns null for anything else.
-   */
-  private orderingCategory(type: AnalysisType): "numeric" | "string" | "date" | null {
-    const expanded = this.expandTypeAliases(type);
-    if (expanded instanceof UnionType) {
-      const categories = expanded.types
-        .filter((member) => !(member instanceof BuiltinType && member.name === "never"))
-        .map((member) => this.orderingCategory(member));
-      const category = categories[0] ?? null;
-      return category !== null && categories.every((memberCategory) => memberCategory === category)
-        ? category
-        : null;
-    }
-    if (expanded instanceof NamedType && expanded.name === "Date") {
-      return "date";
-    }
-    if (isStringLikeType(expanded)) {
-      return "string";
-    }
-    if (isNumericFamilyType(expanded) || this.isIntEnumLikeType(expanded)) {
-      return "numeric";
-    }
-    return null;
-  }
-
-  /**
-   * Ordering comparisons (`< > <= >= <=>`) are only meaningful when an operator
-   * overload applies or the operands have built-in comparability. A direct overload
-   * has already been resolved (and consumed) by the caller, so this additionally
-   * honours `operator<=>` (which derives the four relational operators) and the
-   * built-in rule: number-with-number, string-with-string, or an
-   * `any`/untyped/generic operand. Comparing two unrelated class instances, or a
-   * `string` against a `number`, is reported as an undefined operator.
-   */
-  private shouldReportUndefinedComparison(
-    operator: BinaryExpression["operator"],
-    leftType: AnalysisType,
-    rightType: AnalysisType,
-    scope: Scope
-  ): boolean {
-    if (!isOrderingComparisonOperator(operator)) {
-      return false;
-    }
-    if (this.isUncheckableComparisonOperand(leftType) || this.isUncheckableComparisonOperand(rightType)) {
-      return false;
-    }
-    if (this.resolveDerivedComparisonOverload(operator, leftType, rightType, scope)) {
-      return false;
-    }
-    const leftCategory = this.orderingCategory(leftType);
-    return leftCategory === null || leftCategory !== this.orderingCategory(rightType);
   }
 
   private resolveDerivedComparisonOverload(
@@ -5354,12 +5274,6 @@ export class TypeChecker {
       sourceResults.delete(targetType);
       throw error;
     }
-  }
-
-  private sameImportedNominal(left: string, right: string): boolean {
-    if (!this.importedBindingNames.has(left) && !this.importedBindingNames.has(right)) return false;
-    const declaration = this.classStatementsByName.get(left) ?? this.enumStatementsByName.get(left);
-    return !!declaration && declaration === (this.classStatementsByName.get(right) ?? this.enumStatementsByName.get(right));
   }
 
   private computeTypeAssignable(sourceType: AnalysisType, targetType: AnalysisType): boolean {
@@ -5769,7 +5683,7 @@ export class TypeChecker {
           targetType.typeArguments?.[0] ?? UNKNOWN_TYPE
         );
       }
-      const sameName = sourceType.name === targetType.name || this.sameImportedNominal(sourceType.name, targetType.name);
+      const sameName = sourceType.name === targetType.name || sameImportedNominal(this, sourceType.name, targetType.name);
       if (sameName && sourceType.interfaceDeclaration === targetType.interfaceDeclaration) {
         const sourceTypeArguments = this.namedTypeArgumentsWithDefaults(sourceType);
         const targetTypeArguments = this.namedTypeArgumentsWithDefaults(targetType);
@@ -9106,17 +9020,9 @@ export class TypeChecker {
     return combineTypes(keyTypes);
   }
 
-  private assertionTypesOverlap(source: AnalysisType, target: AnalysisType): boolean {
-    // Assignment allows unresolved type parameters. Their bounds can still rule out an assertion.
-    const from = this.resolveConstrainedNamedExpressionType(null, source) ?? source;
-    const to = this.resolveConstrainedNamedExpressionType(null, target) ?? target;
-    return this.isTypeAssignable(from, to) || this.isTypeAssignable(to, from) ||
-      this.indexedTypeBoundIsAssignable(target, source);
-  }
-
   // Keep the symbolic path for substitution, but check nested indices
   // against the constraint of the root parameter while it is in scope.
-  private indexedTypeBound(name: string): AnalysisType | null {
+  indexedTypeBound(name: string): AnalysisType | null {
     const indices: string[] = [];
     let projection = splitIndexedAccessTypeName(name);
     while (projection) {
@@ -9131,12 +9037,6 @@ export class TypeChecker {
       bound = this.indexedAccessType(bound, this.typeFromTypeNameLoose(index));
     }
     return bound;
-  }
-
-  private indexedTypeBoundIsAssignable(projectedType: AnalysisType, targetType: AnalysisType): boolean {
-    if (!(projectedType instanceof NamedType)) return false;
-    const bound = this.indexedTypeBound(projectedType.name);
-    return bound !== null && !isUnknownType(bound) && this.isTypeAssignable(bound, targetType);
   }
 
   private indexedAccessType(objectType: AnalysisType, indexType: AnalysisType, node?: Node): AnalysisType {
@@ -10127,48 +10027,6 @@ export class TypeChecker {
     return null;
   }
 
-  // The discriminator is a static property. Index it once before projecting
-  // the instances, which no longer carry those static fields.
-  private mappedConstructorInstances(
-    text: string,
-    key: string,
-    substitutions: Map<string, AnalysisType>
-  ): Map<string, AnalysisType> | undefined {
-    if (!text.trimStart().startsWith("InstanceType<")) return undefined;
-    const utility = parseTypeNameShape(text.trim());
-    if (utility.baseName !== "InstanceType" || utility.arrayDepth || utility.typeArguments.length !== 1) return undefined;
-    const filter = parseTypeNameShape(utility.typeArguments[0]!);
-    if (filter.baseName !== "Extract" || filter.arrayDepth || filter.typeArguments.length !== 2) return undefined;
-    const path: string[] = [];
-    let pattern = filter.typeArguments[1]!.trim();
-    while (pattern !== key) {
-      const fields = parseObjectTypeAnnotation(pattern);
-      if (fields?.length !== 1 || fields[0]!.optional || fields[0]!.callSignature) return undefined;
-      path.push(normalizePropertyName(fields[0]!.name));
-      pattern = fields[0]!.typeName.trim();
-    }
-    if (path.length === 0) return undefined;
-
-    const constructors = this.typeFromTypeNameLooseWithSubstitutions(filter.typeArguments[0]!, substitutions);
-    const instances = new Map<string, AnalysisType>();
-    for (const constructor of constructors instanceof UnionType ? constructors.types : [constructors]) {
-      if (!(constructor instanceof NamedType)) return undefined;
-      const member = this.findClassMember(constructor.name, path[0]!)?.member;
-      if (!member || !("isStatic" in member) || !member.isStatic) return undefined;
-      let value: AnalysisType = constructor;
-      for (const name of path) {
-        const property = this.memberTypeFromObjectType(value, name);
-        if (!property) return undefined;
-        value = property;
-      }
-      if (!(value instanceof LiteralType) || (value.base !== "string" && value.base !== "number")) return undefined;
-      const tag = String(value.value);
-      const previous = instances.get(tag);
-      instances.set(tag, previous ? unionType([previous, constructor]) : constructor);
-    }
-    return instances;
-  }
-
   private resolveMappedUtilityTypeText(
     trimmedTarget: string,
     substitutions: Map<string, AnalysisType>
@@ -10216,7 +10074,7 @@ export class TypeChecker {
       } else {
         keyTypes.push(expandedKeySource);
       }
-      const instances = this.mappedConstructorInstances(valueTypeText, keyParameterName, substitutions);
+      const instances = mappedConstructorInstances(this, valueTypeText, keyParameterName, substitutions);
       const properties = new Map<string, AnalysisType>();
       for (const keyType of keyTypes) {
         let propertyName: string;
@@ -11082,7 +10940,7 @@ export class TypeChecker {
     return result;
   }
 
-  private isActiveTypeParameter(name: string): boolean {
+  isActiveTypeParameter(name: string): boolean {
     for (let i = this.activeTypeParameterScopes.length - 1; i >= 0; i -= 1) {
       const scope = this.activeTypeParameterScopes[i];
       if (scope?.has(name)) {
@@ -11674,13 +11532,6 @@ export class TypeChecker {
       return constraint ? this.isValidRestParameterType(constraint) : false;
     }
     return false;
-  }
-
-  isIntEnumLikeType(type: AnalysisType): boolean {
-    if (isIntType(type)) {
-      return true;
-    }
-    return type instanceof NamedType && this.enumUnderlyingValueTypeName(type.name) === "int";
   }
 
   /**
@@ -12945,7 +12796,7 @@ export class TypeChecker {
     return UNKNOWN_TYPE;
   }
 
-  private enumUnderlyingValueType(enumStatement: EnumStatement): AnalysisType {
+  enumUnderlyingValueType(enumStatement: EnumStatement): AnalysisType {
     const uniqueTypes: AnalysisType[] = [];
     for (const member of enumStatement.members) {
       const memberType = this.enumMemberValueType(member);
@@ -12960,21 +12811,6 @@ export class TypeChecker {
       return UNKNOWN_TYPE;
     }
     return uniqueTypes.length === 1 ? uniqueTypes[0]! : unionType(uniqueTypes);
-  }
-
-  private enumUnderlyingValueTypeName(enumName: string): "int" | "string" | "mixed" | "unknown" {
-    const enumStatement = this.enumStatementsByName.get(enumName);
-    if (!enumStatement) {
-      return "unknown";
-    }
-    const underlying = this.enumUnderlyingValueType(enumStatement);
-    if (isIntType(underlying)) {
-      return "int";
-    }
-    if (isStringLikeType(underlying)) {
-      return "string";
-    }
-    return underlying instanceof UnionType ? "mixed" : "unknown";
   }
 
   private enumMemberValueType(member: EnumMember): AnalysisType | null {

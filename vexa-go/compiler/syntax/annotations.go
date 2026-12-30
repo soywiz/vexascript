@@ -21,21 +21,6 @@ type AnnotationApplication struct {
 	Path          []*Identifier `json:"path,omitempty"`
 }
 
-func (a *AnnotationApplication) DecoratorExpression() Node {
-	if a.Expression != nil {
-		return a.Expression
-	}
-	var target Node = a.Name
-	for _, part := range a.Path {
-		target = &Member{Base: Base{Kind: MemberExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: part.Range.End}}, Object: target, Property: part}
-	}
-	// The range includes the closing parenthesis even for a zero-argument factory.
-	if target.Location().End.Offset == a.Range.End.Offset {
-		return target
-	}
-	return &Call{Base: Base{Kind: CallExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: a.Range.End}}, Callee: target, Args: a.Args, TypeArguments: a.TypeArguments}
-}
-
 func (p *parser) annotationStatement(start lexer.Position) *AnnotationStatement {
 	node := &AnnotationStatement{Name: p.identifier(), Parameters: make([]*Parameter, 0)}
 	if p.is("(") && p.tokenAfterIs("...") {

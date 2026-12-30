@@ -2,15 +2,13 @@ package editor
 
 import (
 	"fmt"
-	"regexp"
 	"unicode/utf16"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
 const RefreshDiagnosticsCommand = "vexa.refreshDiagnostics"
-
-var assignmentMismatchMessage = regexp.MustCompile(`^Type '(.+)' is not assignable to type '(.+)'$`)
 
 func (w Workspace) TypeActions(d *Document, diagnostics []ActionDiagnostic) []CodeAction {
 	if d == nil || d.Program == nil || d.Analysis == nil || len(diagnostics) == 0 {
@@ -24,7 +22,7 @@ func (w Workspace) TypeActions(d *Document, diagnostics []ActionDiagnostic) []Co
 			continue
 		}
 		var action CodeAction
-		if diagnostic.Code == "MYL2023" {
+		if diagnostic.Code == analysis.CodeMissingParameterType {
 			action = d.addParamAny(diagnostic.Range)
 		} else if mismatch := assignmentMismatchMessage.FindStringSubmatch(diagnostic.Message); mismatch != nil && mismatch[1] != "unknown" {
 			action = hierarchy.changeFieldType(d, diagnostic.Range, mismatch[1], mismatch[2])

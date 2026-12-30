@@ -28,7 +28,7 @@ func (r *Result) checkNullableMemberAccess(member *syntax.Member, receiver strin
 		return
 	}
 	r.Issues = append(r.Issues, Issue{
-		Code: "MYL2019", Range: span, Message: NullableAccessMessage,
+		Code: CodeNullableMemberAccess, Range: span, Message: NullableAccessMessage,
 	})
 }
 
@@ -84,7 +84,7 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		}
 	}
 	if missing {
-		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
+		r.addIssue(property, CodeMissingMember, "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
 	if r.imports == nil && unresolvedExtensionImport(scope.lookup(property.Name)) {
@@ -95,19 +95,19 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		receiver = missingOn
 	}
 	if missingOn != "" || missingPrimitiveMember(receiver, property.Name) || isMember && metadata.ImportMetadata() {
-		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, receiver)
+		r.addIssue(property, CodeMissingMember, "Property '%s' does not exist on type '%s'", property.Name, receiver)
 		return true
 	}
-	if member.shape != nil && len(member.shape.fields) != 0 {
-		actual := member.resolvedName(make(map[aliasReference]bool))
-		r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+	if member.shape != nil {
+		actual := structuralAssignmentDiagnostic(member)
+		r.addIssue(property, CodeMissingMember, "Property '%s' does not exist on type '%s'", property.Name, actual)
 		return true
 	}
 	if member.shape == nil && member.hasCheckableInterface() {
 		if record, known := member.record(make(map[aliasReference]bool)); known {
 			if _, exists := record.field(property.Name); !exists {
 				interfaceName, _ := typeReference(member.name)
-				r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, interfaceName)
+				r.addIssue(property, CodeMissingMember, "Property '%s' does not exist on type '%s'", property.Name, interfaceName)
 				return true
 			}
 		}
@@ -117,7 +117,7 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 	if !strings.Contains(narrowed, "|") && narrowed != actual {
 		base, _ := typeReference(narrowed)
 		if r.Interface(base) != nil {
-			r.addIssue(property, "MYL2004", "Property '%s' does not exist on type '%s'", property.Name, actual)
+			r.addIssue(property, CodeMissingMember, "Property '%s' does not exist on type '%s'", property.Name, actual)
 			return true
 		}
 	}
@@ -256,16 +256,16 @@ func (r *Result) checkClassMemberAccess(expression *syntax.Member, name *syntax.
 	}
 	access, static := classMemberAccess(declaration)
 	if staticAccess && !static {
-		r.addIssue(name, "MYL2000", "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
+		r.addIssue(name, CodeSemanticError, "Member '%s' is not static and cannot be accessed on class '%s'", name.Name, receiver)
 		return
 	}
 	if scope.canAccessClassMember(owner, access) {
 		return
 	}
 	if access == "private" {
-		r.addIssue(name, "MYL2000", "Member '%s' is private and can only be accessed within class '%s'", name.Name, owner.Name.Name)
+		r.addIssue(name, CodeSemanticError, "Member '%s' is private and can only be accessed within class '%s'", name.Name, owner.Name.Name)
 	} else {
-		r.addIssue(name, "MYL2000", "Member '%s' is protected and can only be accessed within class '%s' or its subclasses", name.Name, owner.Name.Name)
+		r.addIssue(name, CodeSemanticError, "Member '%s' is protected and can only be accessed within class '%s' or its subclasses", name.Name, owner.Name.Name)
 	}
 }
 
@@ -279,24 +279,6 @@ func (s *scope) canAccessClassMember(owner *syntax.Class, access string) bool {
 		}
 	}
 	return false
-}
-
-func classMemberAccess(declaration syntax.Node) (access string, static bool) {
-	var name string
-	switch declaration := declaration.(type) {
-	case *syntax.PrimaryParameter:
-		access = declaration.AccessModifier
-	case *syntax.Parameter:
-		access = declaration.AccessModifier
-	case *syntax.Field:
-		name, access, static = declaration.Name.Name, declaration.AccessModifier, declaration.Static
-	case *syntax.Method:
-		name, access, static = declaration.Name.Name, declaration.AccessModifier, declaration.Static
-	}
-	if strings.HasPrefix(name, "#") {
-		access = "private"
-	}
-	return access, static
 }
 
 func declaredClassMember(class *syntax.Class, origin *scope, name string) (syntax.Node, *syntax.Class) {

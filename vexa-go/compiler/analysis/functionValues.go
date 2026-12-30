@@ -101,5 +101,9 @@ func (r *Result) callableAssignments(source, target typeMember) (bool, bool) {
 			return false, true
 		}
 	}
-	return r.expressionAssignableIn(nil, supplied.returnType.Name, required.returnType.Name, source.scope, target.scope), true
+	// A signature can still contain a result alias such as ReturnType<typeof f>.
+	// Resolve each in its declaration scope before comparing the two results.
+	result := (typeMember{name: supplied.returnType.Name, scope: source.scope}).comparisonType()
+	expected := (typeMember{name: required.returnType.Name, scope: target.scope}).comparisonType()
+	return r.expressionAssignableIn(nil, result.name, expected.name, result.scope, expected.scope), true
 }

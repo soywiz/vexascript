@@ -23,9 +23,9 @@ func interfaceDiagnostic(diagnostic ActionDiagnostic) (analysis.InterfaceContrac
 		return data, false
 	}
 	switch diagnostic.Code {
-	case "MYL2010", "MYL2011":
+	case analysis.CodeImplementsMissingMember, analysis.CodeImplementsIncompatibleMember:
 		if json.Unmarshal(diagnostic.Data, &data) == nil && data.ClassName != "" && data.InterfaceName != "" && data.MemberName != "" {
-			if diagnostic.Code == "MYL2010" || data.ExpectedType != "" {
+			if diagnostic.Code == analysis.CodeImplementsMissingMember || data.ExpectedType != "" {
 				return data, true
 			}
 		}
@@ -51,7 +51,7 @@ func baseClassSignature(diagnostic ActionDiagnostic) (baseSignatureDiagnostic, b
 	if diagnostic.Source != "vexa-sema" {
 		return data, false
 	}
-	if (diagnostic.Code == "MYL2025" || diagnostic.Code == "MYL2026") &&
+	if (diagnostic.Code == analysis.CodeOverrideIncompatibleMember || diagnostic.Code == analysis.CodeAbstractMemberSignatureMismatch) &&
 		json.Unmarshal(diagnostic.Data, &data) == nil &&
 		data.ClassName != "" && data.BaseClassName != "" && data.MemberName != "" && data.ExpectedType != "" {
 		return data, true

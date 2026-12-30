@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/project"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
@@ -34,7 +35,7 @@ func (d *Document) DependencyActions(diagnostics []ActionDiagnostic) []CodeActio
 		}
 		span := LSPRange(imported.From)
 		diagnostic := slices.IndexFunc(diagnostics, func(candidate ActionDiagnostic) bool {
-			return candidate.Code == "MYL2022" && candidate.Range == span
+			return candidate.Code == analysis.CodeImportModuleNotFound && candidate.Range == span
 		})
 		if diagnostic < 0 {
 			continue

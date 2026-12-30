@@ -1,0 +1,8 @@
+type Optional = string?
+type Choice<T> = T extends number?
+    string : boolean
+type Callable<T> = T extends () => number?
+    string : boolean
+val flag: Callable<string> = true
+fun asValue(a: Optional): string => a ?? "missing"
+console.log(flag, asValue("ok"), asValue(undefined))

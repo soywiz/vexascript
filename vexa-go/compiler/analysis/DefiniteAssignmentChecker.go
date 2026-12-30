@@ -205,7 +205,7 @@ func (c *definiteAssignments) class(class *syntax.Class, assigned assignmentStat
 			binding = c.result.classes[class.Name.Name].Members[field.Name.Name]
 		}
 		if declaration, registered := c.declarations[binding]; registered && !assigned[binding] {
-			c.result.Issues = append(c.result.Issues, Issue{Code: "MYL2030", Range: field.Name.Range, Data: declaration,
+			c.result.Issues = append(c.result.Issues, Issue{Code: CodeClassFieldNotInitialized, Range: field.Name.Range, Data: declaration,
 				Message: fmt.Sprintf("Class field '%s' is not initialized", field.Name.Name)})
 		}
 	}
@@ -264,7 +264,7 @@ func (c *definiteAssignments) read(name *syntax.Identifier, assigned assignmentS
 	binding := c.result.Bindings[name]
 	if declaration, checked := c.declarations[binding]; checked && !assigned[binding] && !c.reported[name] {
 		c.reported[name] = true
-		c.result.Issues = append(c.result.Issues, Issue{Code: "MYL2029", Range: name.Range, Data: declaration,
+		c.result.Issues = append(c.result.Issues, Issue{Code: CodeVariableUsedBeforeInitialization, Range: name.Range, Data: declaration,
 			Message: fmt.Sprintf("Variable '%s' is used before being initialized", name.Name)})
 	}
 }

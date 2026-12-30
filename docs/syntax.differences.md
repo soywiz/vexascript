@@ -769,8 +769,9 @@ numbers, big integers, strings, and characters produce a negative value, zero,
 or a positive value. Classes and extensions may declare `operator<=>`; when a
 direct `<`, `<=`, `>`, or `>=` overload is absent, those comparisons are derived
 from its result. An `operator==` overload similarly derives `!=` as its
-negation. Ordering operators are rejected when neither a primitive ordering nor
-an applicable direct or spaceship overload is defined.
+negation. Built-in ordering accepts two numeric values, two strings or two
+dates. Narrow an optional or mixed value before comparing it. Collections such
+as maps and tuples need an applicable overload or an explicit comparison key.
 
 ### Class interface delegates
 
@@ -877,7 +878,13 @@ let users: User?[] = []
 const context = createContext<User?>(undefined)
 ```
 
-This suffix does not add `null`; write `T | null` or `T | null | undefined`
+An alias such as `type MaybeUser = User?` can end at a newline. In TypeScript,
+write `type MaybeUser = User | undefined`. Both languages allow a line break
+after the question mark of a conditional type.
+As in TypeScript, `ReturnType<() => User | undefined>` yields `User | undefined`,
+which VexaScript can display as `User?`.
+
+This suffix does not add `null`. Write `T | null` or `T | null | undefined`
 when those values are part of the type.
 
 ## Numeric types

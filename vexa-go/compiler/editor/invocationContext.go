@@ -96,10 +96,6 @@ func (context *invocationContext) argumentParameterIndex(parameters []ParameterI
 	return context.activeParameter
 }
 
-func (context *invocationContext) activeParameterForSignature(signature Signature) int {
-	return min(context.argumentParameterIndex(signature.Parameters), max(0, len(signature.Parameters)-1))
-}
-
 func (d *Document) argumentIndexAtPosition(arguments []syntax.Node, p Position) int {
 	for i, argument := range arguments {
 		end := LSPRange(argument).End

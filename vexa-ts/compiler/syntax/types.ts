@@ -128,12 +128,12 @@ export function consumeGenericCloseAngle(p: Parser): boolean {
     return true;
 }
 
-function typeText(p: Parser): string {
-    const checkType = parseUnionTypeAnnotationText(p);
+function typeText(p: Parser, nullable = true): string {
+    const checkType = parseUnionTypeAnnotationText(p, nullable);
     const isKeyword = p.peek();
     if (isKeyword?.type === TokenType.IDENTIFIER && isKeyword.value === "is") {
         p.advance();
-        return `${checkType} is ${parseUnionTypeAnnotationText(p)}`;
+        return `${checkType} is ${parseUnionTypeAnnotationText(p, nullable)}`;
     }
     const extendsKeyword = p.peek();
     if (extendsKeyword?.type !== TokenType.IDENTIFIER || extendsKeyword.value !== "extends") {
@@ -141,7 +141,8 @@ function typeText(p: Parser): string {
     }
 
     p.advance();
-    const constraintType = parseUnionTypeAnnotationText(p);
+    // The question mark after the constraint belongs to the conditional, even at a line break.
+    const constraintType = parseUnionTypeAnnotationText(p, false);
     const question = p.advance();
     if (question?.type !== TokenType.SYMBOL || question.value !== "?") {
         p.fail("Expected '?' in conditional type annotation", p.tokenAt(question));
@@ -151,34 +152,34 @@ function typeText(p: Parser): string {
     if (colon?.type !== TokenType.SYMBOL || colon.value !== ":") {
         p.fail("Expected ':' in conditional type annotation", p.tokenAt(colon));
     }
-    const falseType = typeText(p);
+    const falseType = typeText(p, nullable);
     return `${checkType} extends ${constraintType} ? ${trueType} : ${falseType}`;
 }
 
-export function parseUnionTypeAnnotationText(p: Parser): string {
+export function parseUnionTypeAnnotationText(p: Parser, nullable = true): string {
     // A multiline union may start with a separator.
     while (p.is("|")) p.advance();
-    let typeName = parseIntersectionTypeAnnotationText(p);
+    let typeName = parseIntersectionTypeAnnotationText(p, nullable);
     while (p.take("|")) {
-        typeName += ` | ${parseIntersectionTypeAnnotationText(p)}`;
+        typeName += ` | ${parseIntersectionTypeAnnotationText(p, nullable)}`;
     }
     return typeName;
 }
 
-function parseIntersectionTypeAnnotationText(p: Parser): string {
-    let typeName = parsePrimaryTypeAnnotationText(p);
+function parseIntersectionTypeAnnotationText(p: Parser, nullable: boolean): string {
+    let typeName = parsePrimaryTypeAnnotationText(p, nullable);
     while (p.take("&")) {
-        typeName += ` & ${parsePrimaryTypeAnnotationText(p)}`;
+        typeName += ` & ${parsePrimaryTypeAnnotationText(p, nullable)}`;
     }
     return typeName;
 }
 
-function parsePrimaryTypeAnnotationText(p: Parser): string {
+function parsePrimaryTypeAnnotationText(p: Parser, nullable: boolean): string {
     const start = p.peek();
 
     const templateLiteralType = templateType(p);
     if (templateLiteralType) {
-        return `${templateLiteralType}${parseTypeAnnotationSuffixText(p)}`;
+        return `${templateLiteralType}${parseTypeAnnotationSuffixText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.SYMBOL && start.value === "<") {
@@ -192,7 +193,7 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
         if (arrow?.type !== TokenType.SYMBOL || (arrow.value !== "=>" && arrow.value !== "->")) {
             p.fail("Expected '=>' or '->' in function type annotation", p.tokenAt(arrow));
         }
-        const returnType = typeText(p);
+        const returnType = typeText(p, nullable);
         return `<${generics}>(${parameterText}) => ${returnType}`;
     }
 
@@ -204,7 +205,7 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
             if (arrow?.type !== TokenType.SYMBOL || (arrow.value !== "=>" && arrow.value !== "->")) {
                 p.fail("Expected '=>' or '->' in function type annotation", p.tokenAt(arrow));
             }
-            const returnType = typeText(p);
+            const returnType = typeText(p, nullable);
             return `(${parameterText}) => ${returnType}`;
         }
 
@@ -213,7 +214,7 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
         if (closeParen?.type !== TokenType.SYMBOL || closeParen.value !== ")") {
             p.fail("Expected ')' to close type annotation", p.tokenAt(closeParen));
         }
-        return `(${innerType})${parseTypeAnnotationSuffixText(p)}`;
+        return `(${innerType})${parseTypeAnnotationSuffixText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.SYMBOL && start.value === "[") {
@@ -258,7 +259,7 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
             }
             p.fail("Expected ',' or ']' in tuple type annotation", p.tokenAt(separator));
         }
-        return `[${elements.join(", ")}]${parseTypeAnnotationSuffixText(p)}`;
+        return `[${elements.join(", ")}]${parseTypeAnnotationSuffixText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.SYMBOL && start.value === "{") {
@@ -351,14 +352,14 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
             if (hasLineBreakBetween(p.getLastReadToken(), separator)) continue;
             p.fail("Expected ',', ';', or '}' in type literal", p.tokenAt(separator));
         }
-        return `{ ${properties.join(", ")} }${parseTypeAnnotationSuffixText(p)}`;
+        return `{ ${properties.join(", ")} }${parseTypeAnnotationSuffixText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.IDENTIFIER && start.value === "infer") {
         p.advance();
-        let inferredType = `infer ${parsePrimaryTypeAnnotationText(p)}`;
+        let inferredType = `infer ${parsePrimaryTypeAnnotationText(p, nullable)}`;
         if (p.take("extends")) {
-            inferredType += ` extends ${parseUnionTypeAnnotationText(p)}`;
+            inferredType += ` extends ${parseUnionTypeAnnotationText(p, nullable)}`;
         }
         return inferredType;
     }
@@ -367,8 +368,8 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
         p.advance();
         const operand = start.value === "typeof"
             ? typeQueryOperand(p)
-            : parsePrimaryTypeAnnotationText(p);
-        return `${start.value} ${operand}${parseTypeAnnotationSuffixText(p)}`;
+            : parsePrimaryTypeAnnotationText(p, nullable);
+        return `${start.value} ${operand}${parseTypeAnnotationSuffixText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.IDENTIFIER && start.value === "import") {
@@ -394,23 +395,23 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
             const argumentsText = typeArguments(p);
             typeName += `<${argumentsText.join(", ")}>`;
         }
-        typeName += parseTypeAnnotationSuffixText(p);
+        typeName += parseTypeAnnotationSuffixText(p, nullable);
         return typeName;
     }
 
     if (start?.type === TokenType.IDENTIFIER && start.value === "unique") {
         p.advance();
-        return `unique ${parsePrimaryTypeAnnotationText(p)}`;
+        return `unique ${parsePrimaryTypeAnnotationText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.IDENTIFIER && start.value === "readonly") {
         p.advance();
-        return `readonly ${parsePrimaryTypeAnnotationText(p)}`;
+        return `readonly ${parsePrimaryTypeAnnotationText(p, nullable)}`;
     }
 
     if (start?.type === TokenType.IDENTIFIER && start.value === "asserts") {
         p.advance();
-        const assertedTarget = parsePrimaryTypeAnnotationText(p);
+        const assertedTarget = parsePrimaryTypeAnnotationText(p, nullable);
         if (p.take("is")) {
             return `asserts ${assertedTarget} is ${typeText(p)}`;
         }
@@ -442,7 +443,7 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
         if (arrow?.type !== TokenType.SYMBOL || arrow.value !== "=>") {
             p.fail("Expected '=>' in construct signature", p.tokenAt(arrow));
         }
-        const returnType = typeText(p);
+        const returnType = typeText(p, nullable);
         return `${prefix}new${generics} (${parameterText}) => ${returnType}`;
     }
 
@@ -452,7 +453,7 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
         if (!literalToken || literalToken.type !== TokenType.NUMBER) {
             p.fail("Expected numeric literal after '-'", p.tokenAt(literalToken));
         }
-        return `-${literalToken.value}${parseTypeAnnotationSuffixText(p)}`;
+        return `-${literalToken.value}${parseTypeAnnotationSuffixText(p, nullable)}`;
     }
 
     const token = p.advance();
@@ -486,11 +487,11 @@ function parsePrimaryTypeAnnotationText(p: Parser): string {
         if (arrow?.type !== TokenType.SYMBOL || (arrow.value !== "->" && arrow.value !== "=>")) {
             p.fail("Expected '->' in receiver function type annotation", p.tokenAt(arrow));
         }
-        const returnType = typeText(p);
+        const returnType = typeText(p, nullable);
         return `${typeName}.(${parameterText}) => ${returnType}`;
     }
 
-    typeName += parseTypeAnnotationSuffixText(p);
+    typeName += parseTypeAnnotationSuffixText(p, nullable);
     return typeName;
 }
 
@@ -624,7 +625,7 @@ function hasTypeSuffix(p: Parser, symbol: "<" | "["): boolean {
     return token?.type === TokenType.SYMBOL && token.value === symbol && !hasLineBreakBetween(p.getLastReadToken(), token);
 }
 
-export function parseTypeAnnotationSuffixText(p: Parser): string {
+export function parseTypeAnnotationSuffixText(p: Parser, nullable = true): string {
     let suffix = "";
     while (hasTypeSuffix(p, "[")) {
         p.advance();
@@ -640,7 +641,7 @@ export function parseTypeAnnotationSuffixText(p: Parser): string {
         }
         suffix += `[${indexType}]`;
     }
-    if (p.is("?")) {
+    if (nullable && p.is("?")) {
         const questionToken = p.peek()!;
         const nextToken = p.peek(1);
         const previousToken = p.getLastReadToken();
@@ -651,13 +652,14 @@ export function parseTypeAnnotationSuffixText(p: Parser): string {
         const canEndOptionalType =
             !nextToken ||
             nextToken.type === TokenType.END_OF_FILE ||
+            (p.language === "vexa" && hasLineBreakBetween(questionToken, nextToken)) ||
             optionalBeforeArray ||
             (nextToken.type === TokenType.SYMBOL && ["|", "&", ")", "]", "}", ",", ";", "=", ">", ">>", ">>>"].includes(nextToken.value));
         if (canEndOptionalType) {
             p.advance();
             suffix += "?";
             if (optionalBeforeArray) {
-                suffix += parseTypeAnnotationSuffixText(p);
+                suffix += parseTypeAnnotationSuffixText(p, nullable);
             }
         }
     }

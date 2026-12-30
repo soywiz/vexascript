@@ -62,7 +62,7 @@ func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expe
 		}
 	}
 	inferred, expected = optionalTypeLabel(inferred), optionalTypeLabel(expected)
-	r.addIssue(declaration.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", inferred, expected)
+	r.addIssue(declaration.Name, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", inferred, expected)
 	r.nestedTypeMismatch(declaration.Initializer, inferred, expected)
 }
 
@@ -110,7 +110,7 @@ func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected str
 		return
 	}
 	r.Issues = append(r.Issues, Issue{
-		Code: "MYL2000", Range: location,
+		Code: CodeSemanticError, Range: location,
 		Message: fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, actual, expected),
 	})
 }

@@ -476,7 +476,9 @@ array[1, 2] = "next"
 
 `a <=> b` returns negative/zero/positive. `operator<=>` can derive `<`, `<=`,
 `>`, and `>=` when no direct overload exists; `operator==` derives `!=`.
-Ordering is an error when no primitive ordering or applicable overload exists.
+Without an overload, compare within a single category (numeric, string or Date).
+Ignore `never` in unions. Narrow optional, mixed and explicit `unknown` operands
+first. A bare type parameter, `any` or an untyped operand defers the check.
 
 Extension index operators may target `Property<T>`:
 
@@ -509,6 +511,10 @@ Must be imported before use.
 `T?` in a type position means exactly `T | undefined`; it is valid in nested
 type forms and generic arguments such as `T?[]`, `Context<User?>`, and
 `createContext<User?>(undefined)`. It does not include `null`.
+`type Label = string?` can end at a newline. The `?` in `T extends U ? A : B`
+starts the true branch even across a newline.
+In `() => A | B`, infer the whole return union. Write `(() => A) | (() => B)`
+for a union of functions.
 
 ## Numeric types
 

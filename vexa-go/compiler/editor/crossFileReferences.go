@@ -512,28 +512,6 @@ func (w Workspace) matchesExport(path, from, targetPath, name string) bool {
 	return modulegraph.LocalExportSource(path, from, name, true, w.openProgram).Path == targetPath
 }
 
-func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.ExportBinding] {
-	return func(yield func(string, *syntax.ExportBinding) bool) {
-		if doc == nil || doc.Program == nil {
-			return
-		}
-		for _, statement := range doc.Program.Body {
-			decl, ok := statement.(*syntax.Export)
-			if !ok || decl.From == nil || decl.Specifiers == nil || runtimeOnly && decl.TypeOnly {
-				continue
-			}
-			for _, spec := range *decl.Specifiers {
-				if runtimeOnly && spec.TypeOnly {
-					continue
-				}
-				if !yield(decl.Path(), spec) {
-					return
-				}
-			}
-		}
-	}
-}
-
 func (w Workspace) matchingReexports(doc *Document, path, targetPath, name string, runtimeOnly bool) []*syntax.ExportBinding {
 	var matches []*syntax.ExportBinding
 	for from, spec := range doc.namedReexports(runtimeOnly) {
@@ -951,4 +929,38 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 		return doc.referencesTo(binding, includeDeclaration)
 	}
 	return locations
+}
+
+// Operators are spelled as punctuation at use sites. Use the same resolved
+// declaration as definition lookup, including the exact overload range.
+func (w Workspace) operatorReferences(doc *Document, target Location, name string, includeDeclaration bool) []Location {
+	path, _ := FilePath(target.URI)
+	token := strings.TrimPrefix(name, "operator")
+	if token == "==" || token == "<=>" {
+		token = "" // Comparison syntax can select a different operator.
+	}
+	uses := []Location{}
+	for _, candidate := range w.referencePrograms(doc, path, token) {
+		if candidate.Analysis == nil {
+			candidate = candidate.analyzedForReferences(w, doc)
+		}
+		for operator := range candidate.operators(nil) {
+			if operator.name.Name != name {
+				continue
+			}
+			if owner := w.operatorLocation(candidate, operator); owner != nil && *owner == target {
+				uses = append(uses, Location{candidate.URI, operator.location})
+			}
+		}
+	}
+	slices.SortFunc(uses, func(a, b Location) int {
+		if a.URI != b.URI {
+			return strings.Compare(a.URI, b.URI)
+		}
+		return compare(a.Range.Start, b.Range.Start)
+	})
+	if includeDeclaration {
+		return append([]Location{target}, uses...)
+	}
+	return uses
 }

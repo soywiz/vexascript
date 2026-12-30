@@ -1,0 +1,7 @@
+type Chosen<T> = T extends (...args: any) => infer R ? R : boolean
+fun maybe(): string | undefined => "ready"
+val selected: Chosen<typeof maybe> = undefined
+val inline: Chosen<() => string | undefined> = undefined
+var read: () => ReturnType<typeof maybe> = maybe
+read = () => maybe()
+console.log(selected, inline, read())

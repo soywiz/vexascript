@@ -200,7 +200,7 @@ func (r *Result) namespaceValue(receiver syntax.Node, name *syntax.Identifier) (
 			return typeMember{name: "object", scope: scope}, true
 		}
 	}
-	r.addIssue(name, "MYL2004", "Property '%s' does not exist on type '%s'", name.Name, path)
+	r.addIssue(name, CodeMissingMember, "Property '%s' does not exist on type '%s'", name.Name, path)
 	return typeMember{name: "unknown", scope: binding.declaredIn}, true
 }
 
@@ -225,7 +225,7 @@ func (r *Result) checkLocalExport(export *syntax.Export, origin *scope) {
 			}
 		}
 		if !found {
-			r.addIssue(name, "MYL2001", "Undefined variable '%s'", name.Name)
+			r.addIssue(name, CodeUndefinedVariable, "Undefined variable '%s'", name.Name)
 		}
 	}
 }

@@ -2,7 +2,6 @@ package analysis
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
@@ -11,7 +10,7 @@ import (
 type orderingCategory uint8
 
 const (
-	uncheckedOrdering orderingCategory = iota
+	noOrderingCategory orderingCategory = iota
 	unordered
 	numericOrdering
 	stringOrdering
@@ -24,12 +23,15 @@ func (r *Result) checkOrderingComparison(binary *syntax.Binary, left, right stri
 	}
 	leftScope, rightScope := r.expressionScope(binary.Left, scope), r.expressionScope(binary.Right, scope)
 	left, right = leftScope.resolveType(left), rightScope.resolveType(right)
-	a, b := r.orderingCategory(left, leftScope), r.orderingCategory(right, rightScope)
-	if a == uncheckedOrdering || b == uncheckedOrdering || a != unordered && a == b {
+	if r.isUncheckableComparisonOperand(binary.Left, left, leftScope) || r.isUncheckableComparisonOperand(binary.Right, right, rightScope) {
 		return
 	}
-	r.addIssue(r.binaryOperatorNode(binary), "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'",
-		binary.Operator, optionalTypeLabel(left), optionalTypeLabel(right))
+	if category := r.orderingCategory(left); category != unordered && category == r.orderingCategory(right) {
+		return
+	}
+	left = r.orderingOperandLabel(binary.Left, left)
+	right = r.orderingOperandLabel(binary.Right, right)
+	r.reportMissingOperatorOverload(binary, left, right)
 }
 
 func isOrderingComparisonOperator(operator string) bool {
@@ -51,21 +53,36 @@ func (r *Result) binaryOperatorNode(binary *syntax.Binary) syntax.Node {
 	return binary
 }
 
-func (r *Result) orderingCategory(name string, scope *scope) orderingCategory {
+// Only a bare type parameter or an unchecked expression postpones comparison.
+// A declared unknown is a real type, distinct from a missing expression type.
+func (r *Result) isUncheckableComparisonOperand(node syntax.Node, name string, scope *scope) bool {
+	if name == "any" || name == "" || name == "unknown" && r.typeMembers[node].scope == nil {
+		return true
+	}
+	if id, ok := node.(*syntax.Identifier); ok {
+		if binding := r.Bindings[id]; binding != nil && binding.unresolvedType {
+			return true
+		}
+	}
+	parameter, _ := scope.lexicalTypeParameter(name)
+	return parameter != nil
+}
+
+func (r *Result) orderingCategory(name string) orderingCategory {
 	if members := splitTypeList(name, '|'); len(members) > 1 {
-		category := uncheckedOrdering
+		category := noOrderingCategory
 		for _, member := range members {
 			if member == "never" {
 				continue
 			}
-			current := r.orderingCategory(member, scope)
-			if current == uncheckedOrdering {
-				return uncheckedOrdering
-			}
-			if category != uncheckedOrdering && current != category {
+			current := r.orderingCategory(member)
+			if current == unordered || category != noOrderingCategory && current != category {
 				return unordered
 			}
 			category = current
+		}
+		if category == noOrderingCategory {
+			return unordered
 		}
 		return category
 	}
@@ -74,36 +91,17 @@ func (r *Result) orderingCategory(name string, scope *scope) orderingCategory {
 		return numericOrdering
 	case "Date":
 		return dateOrdering
-	case "any", "unknown", "":
-		return uncheckedOrdering
-	case "object", "symbol":
-		return unordered
 	}
 	switch primitiveType(name) {
 	case "int", "number", "long", "bigint":
 		return numericOrdering
 	case "string":
 		return stringOrdering
-	case "boolean", "void", "null", "undefined", "never":
-		return unordered
 	}
-	if enumeration := r.Enums[name]; enumeration != nil {
-		for index, member := range enumeration.Members {
-			if !isNumberType(r.Types[member.Initializer]) && !r.enumConstant(enumeration, index).constant {
-				return unordered
-			}
-		}
+	if enumeration := r.Enums[name]; enumeration != nil && r.isIntEnumLikeType(enumeration) {
 		return numericOrdering
 	}
-	base, _ := typeReference(name)
-	if r.classes[base].Declaration != nil || r.Interfaces[base] != nil ||
-		strings.HasPrefix(name, "{") || strings.HasPrefix(name, "enum:") || strings.HasSuffix(name, "[]") {
-		return unordered
-	}
-	if class, _ := scope.classType(base); class != nil {
-		return unordered
-	}
-	return uncheckedOrdering
+	return unordered
 }
 
 func (r *Result) checkOperatorArity(name *syntax.Identifier, operator string, arity int) {
@@ -128,7 +126,7 @@ func (r *Result) checkOperatorArity(name *syntax.Identifier, operator string, ar
 	}
 	if requirement != "" {
 		r.Issues = append(r.Issues, Issue{
-			Code: "MYL2000", Message: fmt.Sprintf("Operator '%s' must declare %s", operator, requirement),
+			Code: CodeSemanticError, Message: fmt.Sprintf("Operator '%s' must declare %s", operator, requirement),
 			Range: name.Range, FullRange: true,
 		})
 	}

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"unicode/utf16"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -19,7 +20,7 @@ func (d *Document) InitializationActions(diagnostics []ActionDiagnostic) []CodeA
 	source := utf16.Encode([]rune(d.Source))
 	seen := make(map[int]bool)
 	for _, diagnostic := range diagnostics {
-		if diagnostic.Code != "MYL2029" && diagnostic.Code != "MYL2030" {
+		if diagnostic.Code != analysis.CodeVariableUsedBeforeInitialization && diagnostic.Code != analysis.CodeClassFieldNotInitialized {
 			continue
 		}
 		start, end := d.initializationOffsets(diagnostic)

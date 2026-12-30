@@ -44,14 +44,14 @@ func CollectDiagnosticsFromSession(doc *Document) []Diagnostic {
 		if doc.Program != nil {
 			for _, recovered := range doc.Program.RecoveredErrors {
 				items = append(items, Diagnostic{Range: FromSourceRange(recovered.Token.Range), Severity: DiagnosticSeverityError, Source: "vexa-ls",
-					Code: "MYL1000", Message: recovered.Message})
+					Code: analysis.CodeParserError, Message: recovered.Message})
 			}
 		}
 		if doc.Analysis != nil {
 			items = IssueDiagnostics(items, doc.Analysis.Issues)
 			for _, identifier := range doc.Analysis.UnusedImports() {
 				items = append(items, Diagnostic{
-					Range: LSPRange(identifier), Severity: DiagnosticSeverityHint, Source: "vexa-ls", Code: "MYL3002",
+					Range: LSPRange(identifier), Severity: DiagnosticSeverityHint, Source: "vexa-ls", Code: analysis.CodeStyleUnusedImport,
 					Message: fmt.Sprintf("Imported symbol '%s' is never used.", identifier.Name), Tags: []int{DiagnosticTagUnnecessary},
 				})
 			}
@@ -81,7 +81,7 @@ func CollectDiagnosticsFromSession(doc *Document) []Diagnostic {
 					}
 					items = append(items, Diagnostic{
 						Range:    FromSourceRange(token.Range),
-						Severity: DiagnosticSeverityWarning, Source: "vexa-ls", Code: "MYL3001", Message: "VexaScript: avoid 'any' when possible.",
+						Severity: DiagnosticSeverityWarning, Source: "vexa-ls", Code: analysis.CodeStyleAvoidAny, Message: "VexaScript: avoid 'any' when possible.",
 					})
 				}
 			})

@@ -27,7 +27,7 @@ func (r *Result) reportUnknownTypes(annotation *syntax.Identifier, scope *scope)
 		if !found {
 			span = annotation.Location()
 		}
-		r.Issues = append(r.Issues, Issue{Code: "MYL2003", Range: span, Message: fmt.Sprintf(unknownTypeMessage, name)})
+		r.Issues = append(r.Issues, Issue{Code: CodeUnknownType, Range: span, Message: fmt.Sprintf(unknownTypeMessage, name)})
 		unknown = true
 	}
 	if !unknown {
@@ -50,7 +50,7 @@ func (r *Result) reportMissingIndexedProperties(annotation *syntax.Identifier, s
 			return
 		}
 		if _, known := object.record(seen); known {
-			r.addIssue(annotation, "MYL2000", "Type '%s' has no property '%s'", object.name, property)
+			r.addIssue(annotation, CodeSemanticError, "Type '%s' has no property '%s'", object.name, property)
 			reported = true
 		}
 	})
@@ -123,7 +123,7 @@ func (r *Result) checkInterfaceTypes(node *syntax.Interface, scope *scope) {
 				span = parent.Location()
 			}
 			r.Issues = append(r.Issues, Issue{
-				Code: "MYL2003", Range: span, Message: fmt.Sprintf(unknownTypeMessage, parent.Name),
+				Code: CodeUnknownType, Range: span, Message: fmt.Sprintf(unknownTypeMessage, parent.Name),
 			})
 			continue
 		}
@@ -133,7 +133,7 @@ func (r *Result) checkInterfaceTypes(node *syntax.Interface, scope *scope) {
 				if _, imported := binding.Declaration.(*syntax.Import); imported {
 					item := binding.declaredIn.importedType(base)
 					if item.Declaration == nil && item.ValueDeclaration == nil {
-						r.addIssue(parent, "MYL2000", "Expected at most 0 type argument(s), but got %d", len(arguments))
+						r.addIssue(parent, CodeSemanticError, "Expected at most 0 type argument(s), but got %d", len(arguments))
 					}
 				}
 			}

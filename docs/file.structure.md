@@ -19,6 +19,8 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Pipeline parsing and topic scope | `vexa-ts/compiler/syntax/expression.ts` | `vexa-go/compiler/syntax/expression.go` |
 | Editor syntax output | `vexa-ts/compiler/syntax/highlighting.ts` | `vexa-go/compiler/syntax/highlighting.go` |
 | Binding | `vexa-ts/compiler/analysis/Binder.ts` | `vexa-go/compiler/analysis/Binder.go` |
+| Statement declaration indexing | `vexa-ts/compiler/analysis/declarationIndex.ts` | `vexa-go/compiler/analysis/declarationIndex.go` |
+| Diagnostic identifiers | `vexa-ts/compiler/analysis/issueCodes.ts` | `vexa-go/compiler/analysis/issueCodes.go` |
 | Checking | `vexa-ts/compiler/analysis/TypeChecker.ts` | `vexa-go/compiler/analysis/TypeChecker.go` |
 | Abstract construction and inherited obligations | `vexa-ts/compiler/analysis/abstractClasses.ts` | `vexa-go/compiler/analysis/abstractClasses.go` |
 | Annotations and decorators | `vexa-ts/compiler/analysis/annotationDiagnostics.ts` | `vexa-go/compiler/analysis/annotationDiagnostics.go` |
@@ -96,6 +98,8 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | LSP requests | `vexa-ts/compiler/lsp/serverCore.ts` | `vexa-go/compiler/lsp/serverCore.go` |
 | Type annotation references | `vexa-ts/compiler/editor/typeReferences.ts` | `vexa-go/compiler/editor/typeReferences.go` |
 | Local diagnostics | `vexa-ts/compiler/editor/diagnostics.ts` | `vexa-go/compiler/editor/diagnostics.go` |
+| Diagnostic matching for code actions | `vexa-ts/compiler/editor/diagnosticCodes.ts` | `vexa-go/compiler/editor/diagnosticCodes.go` |
+| Local interface and binding type resolution | `vexa-ts/compiler/editor/crossFileTypeResolution.ts` | `vexa-go/compiler/editor/crossFileTypeResolution.go` |
 | LSP client settings | `vexa-ts/compiler/lsp/clientSettings.ts` | `vexa-go/compiler/lsp/clientSettings.go` |
 | Dependency commands | `vexa-ts/compiler/lsp/dependencyCommands.ts` | `vexa-go/compiler/lsp/dependencyCommands.go` |
 | Document artifacts | `vexa-ts/compiler/lsp/documentArtifacts.ts` | `vexa-go/compiler/lsp/documentArtifacts.go` |
@@ -130,6 +134,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Source location tests: `vexa-ts/compiler/sourceLocations.test.ts`
 - Diagnostic codes:
   - Shared editor-agnostic VexaScript diagnostic codes, message patterns, and message/issue-code classification used by both the runtime transpiler and the LSP layer: `vexa-ts/compiler/diagnosticCodes.ts`
+  - `pnpm diagnostics:assets` runs `scripts/generateIssueCodes.ts` to generate the Go wire codes and fallback message patterns from `vexa-ts/compiler/diagnosticCodes.ts`. The native binary embeds these constants. `validation/layering.test.ts` checks the generated file.
   - Shared diagnostic-code tests: `vexa-ts/compiler/diagnosticCodes.test.ts`
   - LSP-facing diagnostic helpers (parsing `Diagnostic` payloads for quick fixes) that re-export the shared codes: `vexa-ts/compiler/editor/diagnosticCodes.ts`
   - `validation/layering.test.ts` keeps the core compiler layers independent of the LSP and prevents `vexa-ts/compiler/` source files from importing application code such as `vexa-ts/cli/`.

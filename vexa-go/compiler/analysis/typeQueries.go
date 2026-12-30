@@ -802,7 +802,10 @@ func (s *scope) conditionalType(name string, seen map[aliasReference]bool) (stri
 		return s.resolveAlias(negative, seen), true
 	}
 	source := s.scopedArgument(left, seen)
-	if _, named := s.typeParameter(left); named {
+	// A top-level arrow owns its return union. Distribute over a union of
+	// functions, but infer R once from the entire result of () => A | B.
+	_, _, callable := functionTypeParts(source.name)
+	if _, named := s.typeParameter(left); named && !callable {
 		if branches := source.unionAlternatives(seen); len(branches) > 1 {
 			var names []string
 			for _, member := range branches {
@@ -1039,6 +1042,11 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 			known = known && comparable
 		}
 		return false, known
+	}
+	if from := primitiveType(normalized); from != "" && from != "unknown" && from != "never" {
+		if _, _, callable := functionTypeParts(target); callable {
+			return false, true
+		}
 	}
 	if from, to := primitiveType(normalized), primitiveType(target); from != "" && to != "" {
 		_, targetLiteral := literalPrimitive(target)

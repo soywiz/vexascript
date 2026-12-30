@@ -1,12 +1,9 @@
 package editor
 
 import (
-	"regexp"
-
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
-
-var missingOverride = regexp.MustCompile(`^Member '[^']+' must be declared with 'override' because it overrides a member from a base class or interface$`)
 
 func (d *Document) OverrideModifierActions(diagnostics []ActionDiagnostic) []CodeAction {
 	if d == nil || d.Program == nil {
@@ -14,7 +11,7 @@ func (d *Document) OverrideModifierActions(diagnostics []ActionDiagnostic) []Cod
 	}
 	var actions []CodeAction
 	for _, diagnostic := range diagnostics {
-		if diagnostic.Source != "vexa-sema" || diagnostic.Code != "MYL2027" && !missingOverride.MatchString(diagnostic.Message) {
+		if diagnostic.Source != "vexa-sema" || diagnostic.Code != analysis.CodeMissingOverrideModifier && !missingOverride.MatchString(diagnostic.Message) {
 			continue
 		}
 		name, insert := d.overrideMemberAt(diagnostic.Range.Start)

@@ -97,7 +97,7 @@ func (r *Result) resolveGeneratorTypes() {
 				expression = validation.expression
 			}
 			if !r.expressionAssignableIn(expression, actual, validation.expected, validation.scope, validation.scope) {
-				r.addIssue(validation.expression, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, validation.expected)
+				r.addIssue(validation.expression, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", actual, validation.expected)
 			}
 		}
 	}

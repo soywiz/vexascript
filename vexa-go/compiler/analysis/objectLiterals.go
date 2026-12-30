@@ -70,7 +70,7 @@ func (r *Result) visitObjectLiteral(literal *syntax.Object, caller *scope, expec
 			alternatives = expected.expectedObjectProperties()
 		}
 		if canReportUnknownObjectLiteralProperty(alternatives, name) {
-			r.addIssue(entry.Key, "MYL2000", "Object literal property '%s' does not exist in type '%s'", propertyKey(name), expected.objectLiteralLabel())
+			r.addIssue(entry.Key, CodeSemanticError, "Object literal property '%s' does not exist in type '%s'", propertyKey(name), expected.objectLiteralLabel())
 		}
 	}
 	// An unresolved shorthand already reports the missing name. Do not compare

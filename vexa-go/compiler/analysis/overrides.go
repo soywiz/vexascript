@@ -45,7 +45,7 @@ func (r *Result) checkExplicitOverrides(class *syntax.Class, origin *scope, inhe
 					own, found := r.classContractMember(class, origin, name.Name, static)
 					if found && !r.satisfiesMemberContract(own, expected) {
 						expectedLabel := expected.label()
-						r.addOverrideTypeIssue("MYL2025", name.Range, class.Name.Name, class.ExtendsType.Name, name.Name, expectedLabel,
+						r.addOverrideTypeIssue(CodeOverrideIncompatibleMember, name.Range, class.Name.Name, class.ExtendsType.Name, name.Name, expectedLabel,
 							fmt.Sprintf("Member '%s' override type '%s' does not match base type '%s'", name.Name, own.label(), expectedLabel))
 					}
 				}
@@ -57,11 +57,11 @@ func (r *Result) checkExplicitOverrides(class *syntax.Class, origin *scope, inhe
 		}
 		switch {
 		case inherited.base != nil:
-			r.addIssue(name, "MYL2000", "Member '%s' cannot override because no member with that name exists in base type '%s'", name.Name, class.ExtendsType.Name)
+			r.addIssue(name, CodeSemanticError, "Member '%s' cannot override because no member with that name exists in base type '%s'", name.Name, class.ExtendsType.Name)
 		case class.ExtendsType == nil && len(class.ImplementsTypes) == 0:
-			r.addIssue(name, "MYL2000", "Member '%s' cannot use 'override' because class '%s' does not extend another class", name.Name, class.Name.Name)
+			r.addIssue(name, CodeSemanticError, "Member '%s' cannot use 'override' because class '%s' does not extend another class", name.Name, class.Name.Name)
 		default:
-			r.addIssue(name, "MYL2000", "Member '%s' cannot override because no member with that name exists in the base class or implemented interfaces", name.Name)
+			r.addIssue(name, CodeSemanticError, "Member '%s' cannot override because no member with that name exists in the base class or implemented interfaces", name.Name)
 		}
 	}
 }
@@ -91,7 +91,7 @@ func (r *Result) checkMissingOverrides(class *syntax.Class, inherited *supertype
 		}
 		if name != nil && (inherited.names[name.Name] || inherited.interfaces[name.Name]) {
 			r.Issues = append(r.Issues, Issue{
-				Code: "MYL2027", Range: name.Range, Warning: true,
+				Code: CodeMissingOverrideModifier, Range: name.Range, Warning: true,
 				Message: fmt.Sprintf("Member '%s' must be declared with 'override' because it overrides a member from a base class or interface", name.Name),
 				Data:    overrideDiagnostic{ClassName: class.Name.Name, MemberName: name.Name},
 			})

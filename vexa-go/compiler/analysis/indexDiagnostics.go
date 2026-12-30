@@ -63,10 +63,10 @@ func (r *Result) reportMissingIndexOverload(member *syntax.Member, receiver, ope
 	}
 	tail := types[len(types)-1]
 	joined := types[0] + " and " + tail
-	code := "MYL2017"
+	code := CodeOperatorNotDefined
 	if len(types) > 2 {
 		joined = strings.Join(types[:len(types)-1], ", ") + ", and " + tail
-		code = "MYL2000"
+		code = CodeSemanticError
 	}
 	r.addIssue(member, code, "Operator '%s' is not defined for types %s", operator, joined)
 }

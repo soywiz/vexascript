@@ -84,3 +84,15 @@ func (exists moduleLookup) mappedModulePath(specifier string, paths project.Impo
 	}
 	return ""
 }
+
+func (sources *declarationSources) resolveDeclarationImport(path, specifier string, paths project.ImportPaths) (string, bool) {
+	target, err := sources.moduleLookup().resolve(path, specifier, paths, true)
+	if err != nil {
+		return "", false
+	}
+	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
+	if packageImport {
+		return resolveNodeModulesTypingsPath(path, specifier), true
+	}
+	return target, false
+}

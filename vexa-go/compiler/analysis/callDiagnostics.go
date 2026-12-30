@@ -51,7 +51,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 		switch binding.Declaration.(type) {
 		case *syntax.Import:
 			if binding.Type == "unknown" {
-				r.addIssue(call.Callee, "MYL2000", "Type 'unknown' is not callable")
+				r.addIssue(call.Callee, CodeSemanticError, "Type 'unknown' is not callable")
 			}
 			if item, owner := r.importedCalleeType(call.Callee, caller); owner != nil && !item.PackageDependency {
 				function, ok := item.Declaration.(*syntax.Function)
@@ -126,7 +126,7 @@ func (r *Result) validateCallSignature(call *syntax.Call, signature genericSigna
 		name, location = member.Property, member.Property
 	}
 	if len(call.TypeArguments) > len(signature.typeParameters) {
-		r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
+		r.addIssue(name, CodeSemanticError, "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
 	}
 	if len(signature.typeParameters) != 0 {
 		r.checkCallConstraints(name, call.Args, call.TypeArguments, signature.parameters, signature.typeParameters, origin, caller)
@@ -165,7 +165,7 @@ func (r *Result) checkArrayFromCallback(call *syntax.Call, signature genericSign
 	actualLabel := contractMember{method: true, parameters: source.parameters,
 		typeRef: typeMember{name: source.returnType.Name, scope: actual.scope}}.label()
 	expectedLabel := callableAssignmentLabel(expected)
-	r.addIssue(argument, "MYL2008", "Argument 2 of type '%s' is not assignable to parameter '%s' of type '%s'",
+	r.addIssue(argument, CodeCallArgumentTypeMismatch, "Argument 2 of type '%s' is not assignable to parameter '%s' of type '%s'",
 		actualLabel, parameterDisplayName(parameter), expectedLabel)
 	r.nestedTypeMismatch(argument, actualLabel, expectedLabel)
 }
@@ -232,7 +232,7 @@ func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature gen
 
 func (r *Result) reportObjectArgumentMismatch(object *syntax.Object, index int, parameter *syntax.Parameter, actual typeMember, expected string) {
 	label := structuralAssignmentDiagnostic(actual)
-	r.addIssue(object, "MYL2008", "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'",
+	r.addIssue(object, CodeCallArgumentTypeMismatch, "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'",
 		index+1, label, parameterDisplayName(parameter), expected)
 	r.nestedTypeMismatch(object, label, expected)
 }
@@ -240,7 +240,7 @@ func (r *Result) reportObjectArgumentMismatch(object *syntax.Object, index int, 
 func (r *Result) checkPrimitiveInvocation(callee syntax.Node, valueType, capability string) {
 	switch primitiveType(valueType) {
 	case "int", "number", "bigint", "long", "string", "boolean", "null", "undefined", "void":
-		r.addIssue(callee, "MYL2000", "Type '%s' is not %s", valueType, capability)
+		r.addIssue(callee, CodeSemanticError, "Type '%s' is not %s", valueType, capability)
 	}
 }
 
@@ -262,7 +262,7 @@ func (r *Result) checkNonCallableMember(member *syntax.Member, name *syntax.Iden
 		if r.scopedBindings != nil && path != "" && path != caller.filePath() {
 			receiver := r.TextualType(member.Object)
 			r.CrossFileIssues = append(r.CrossFileIssues, Issue{
-				Code: "MYL2002", Range: name.Range,
+				Code: CodeTypeMismatch, Range: name.Range,
 				Message: fmt.Sprintf("Property '%s' of type '%s' is not callable", name.Name, receiver),
 			})
 		}
@@ -313,7 +313,7 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 			limit = max(limit, len(alternative.TypeParameters))
 		}
 		if len(explicit) > limit {
-			r.addIssue(name, "MYL2000", "Expected at most %d type argument(s), but got %d", limit, len(explicit))
+			r.addIssue(name, CodeSemanticError, "Expected at most %d type argument(s), but got %d", limit, len(explicit))
 		}
 	}
 	class, origin := caller.classType(name.Name)
@@ -364,11 +364,11 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, location syntax.
 	}
 	provided := len(arguments)
 	if provided < required {
-		r.addIssue(location, "MYL2005", "Expected at least %d argument(s), but got %d", required, provided)
+		r.addIssue(location, CodeCallTooFewArguments, "Expected at least %d argument(s), but got %d", required, provided)
 	} else if !rest && provided > fixed {
-		r.addIssue(location, "MYL2006", "Expected at most %d argument(s), but got %d", fixed, provided)
+		r.addIssue(location, CodeCallTooManyArguments, "Expected at most %d argument(s), but got %d", fixed, provided)
 		for i := fixed; i < provided; i++ {
-			r.addIssue(arguments[i], "MYL2007", "Unexpected argument %d; function expects at most %d argument(s)", i+1, fixed)
+			r.addIssue(arguments[i], CodeCallUnexpectedArgument, "Unexpected argument %d; function expects at most %d argument(s)", i+1, fixed)
 		}
 	}
 	for i, argument := range arguments {
@@ -388,7 +388,7 @@ func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name syntax
 		location := argument
 		if named, ok := argument.(*syntax.NamedArgument); ok {
 			if parameter == nil {
-				r.addIssue(named.Name, "MYL2000", "No parameter named '%s'", named.Name.Name)
+				r.addIssue(named.Name, CodeSemanticError, "No parameter named '%s'", named.Name.Name)
 				continue
 			}
 			value, location = named.Value, named.Name
@@ -399,14 +399,14 @@ func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name syntax
 			continue
 		}
 		if !parameter.Rest && provided[parameter] {
-			r.addIssue(location, "MYL2000", "Parameter '%s' specified more than once", parameterDisplayName(parameter))
+			r.addIssue(location, CodeSemanticError, "Parameter '%s' specified more than once", parameterDisplayName(parameter))
 		}
 		provided[parameter] = true
 		r.validateArgument(value, parameter, 0, origin, caller, false)
 	}
 	for _, parameter := range parameters {
 		if !omittableParameter(parameter, origin) && !parameter.Rest && !provided[parameter] {
-			r.addIssue(name, "MYL2000", "Missing required argument for parameter '%s'", parameterDisplayName(parameter))
+			r.addIssue(name, CodeSemanticError, "Missing required argument for parameter '%s'", parameterDisplayName(parameter))
 		}
 	}
 }
@@ -503,11 +503,11 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 	}
 	if position != 0 {
 		r.Issues = append(r.Issues, Issue{
-			Code: "MYL2008", Range: location,
+			Code: CodeCallArgumentTypeMismatch, Range: location,
 			Message: fmt.Sprintf("Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", position, actual, name, expected),
 		})
 	} else {
-		r.addIssue(argument, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, expected)
+		r.addIssue(argument, CodeSemanticError, "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, expected)
 	}
 	r.nestedTypeMismatch(argument, actual, expected)
 }

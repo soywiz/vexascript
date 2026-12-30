@@ -3,6 +3,7 @@ package editor
 import (
 	"unicode/utf16"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -12,7 +13,7 @@ func (d *Document) DuplicateFieldActions(position Position, diagnostics []Action
 	}
 	var actions []CodeAction
 	for _, diagnostic := range diagnostics {
-		if diagnostic.Code != "MYL2028" || !diagnostic.Range.contains(position) {
+		if diagnostic.Code != analysis.CodeDuplicateClassVariable || !diagnostic.Range.contains(position) {
 			continue
 		}
 		var selected *syntax.Field

@@ -1,3 +1,4 @@
+import type { TypeChecker } from "./TypeChecker";
 import { ClassMethodMember, ClassStatement, EnumStatement, FunctionStatement, Identifier, InterfaceStatement, NamespaceStatement, Statement, VarStatement } from "compiler/syntax/ast";
 import { bindingIdentifiers, bindingNameText } from "compiler/syntax/bindingPatterns";
 import { Scope } from "./model";
@@ -126,4 +127,10 @@ export function findOwnClassMemberNameNode(
     }
   }
   return null;
+}
+
+export function sameImportedNominal(checker: TypeChecker, left: string, right: string): boolean {
+  if (!checker.importedBindingNames.has(left) && !checker.importedBindingNames.has(right)) return false;
+  const declaration = checker.classStatementsByName.get(left) ?? checker.enumStatementsByName.get(left);
+  return !!declaration && declaration === (checker.classStatementsByName.get(right) ?? checker.enumStatementsByName.get(right));
 }

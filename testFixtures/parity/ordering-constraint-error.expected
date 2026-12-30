@@ -1,0 +1,4 @@
+@WORK@/constraint.vx:1:7 - error MYL1000: Expected ',' or '>' in type parameter list
+1 fun <T: number> f(x: T) => x < 1
+        ~
+Compilation failed for @WORK@/constraint.vx

@@ -889,8 +889,13 @@ comparison is actually defined. A comparison is considered defined when either:
 
 - one of the operands provides a matching overload — a direct one (e.g.
   `operator<`) or an `operator<=>` that derives the four relational operators; or
-- the operands are natively comparable: a number with a number, a string with a
-  string, or one operand is `any`/untyped/a bare generic type parameter.
+- both operands belong to the same built-in ordering category. The categories
+  are numeric values (including integer-backed enums), strings and dates.
+
+An untyped operand, `any` or a bare type parameter defers the check. An explicit
+`unknown` requires narrowing. For a union, every member other than `never` must
+belong to the same category. For example, `1 | 2` can be compared with `3`,
+whereas `Date?` must be narrowed before comparing it with a `Date`.
 
 Otherwise the operator is reported as undefined, for example comparing two
 unrelated class instances or a string against a number:
@@ -1920,6 +1925,13 @@ let boxed: Boxed<Text> = new Box<string>()
 ```
 
 `type` declarations are type-only and are omitted from emitted JavaScript output. Mapped and conditional types are preserved structurally by the parser; semantic analysis resolves the portions it understands and otherwise treats them conservatively as `unknown`. Template literal types are also resolved when their interpolated members reduce to literal or union-of-literal values; when an interpolation stays wide (for example `${string}`), the result degrades conservatively to `string` instead of `unknown`. Top-level conditional aliases also resolve a practical subset of common `infer` patterns such as array element extraction, `Promise<infer T>`, function return types, constrained forms like `infer U extends string`, and nested conditional branches; naked-type-parameter conditionals also distribute over unions in common cases. TypeScript readonly container shorthand such as `readonly string[]` and `readonly [string, int]` is also resolved semantically, including readonly-aware assignability and write/mutation diagnostics for readonly index access. Homomorphic mapped aliases also support practical key-remapping forms such as `as K`, `as Exclude<K, ...>`, and template-literal remaps like `` as `label_${K}` ``, plus `readonly`/`-readonly` and `?`/`-?` modifiers when the remapped keys reduce to string literals. `unique symbol` currently resolves conservatively as `symbol`, and TypeScript assertion signatures such as `(value: unknown) => asserts value is T` or `(value: T) => asserts value` are preserved as assertion-aware function types that participate in flow-sensitive narrowing for direct call-site checks. Constructor-signature type forms such as `new (...) => T` and `abstract new (...) => T` are also understood well enough for utility aliases like `ConstructorParameters` and `InstanceType`. Common TypeScript utility aliases such as `Partial`, `Required`, `Readonly`, `Pick`, `Omit`, `Exclude`, `Extract`, `NonNullable`, `Record`, `Awaited`, `ReturnType`, `Parameters`, `ConstructorParameters`, `InstanceType`, `ThisParameterType`, `OmitThisParameter`, `NoInfer`, `ThisType`, `Uppercase`, `Lowercase`, `Capitalize`, and `Uncapitalize` are also resolved when their inputs fit the currently supported type forms.
+
+An optional alias can end at a line break, as in `type Label = string?`.
+After an `extends` constraint, the question mark separates the two branches
+of a conditional type even when the first branch starts on the next line.
+For `ReturnType<() => string | undefined>`, the entire union is the function
+result. To describe a union of functions, parenthesize each signature, as
+in `(() => string) | (() => number)`.
 
 `Awaited<T>` recursively unwraps `Promise` and `PromiseLike` in each union
 member, including unions introduced by substituting a generic alias. For

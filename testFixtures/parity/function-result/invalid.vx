@@ -1,0 +1,5 @@
+type Chosen<T> = T extends (...args: any) => infer R ? R : boolean
+fun maybe(): string | undefined => "ready"
+val invalid: ReturnType<typeof maybe> = true
+val incorrect: Chosen<typeof maybe> = true
+val wrong: Chosen<() => string | undefined> = true

@@ -1,5 +1,6 @@
 import type { Program } from "compiler/syntax/ast";
-import { decoratorContextTarget, FunctionType, NamedType, type AnalysisType } from "compiler/analysis/types";
+import { decoratorContextTarget } from "compiler/analysis/annotationDiagnostics";
+import { FunctionType, NamedType, type AnalysisType } from "compiler/analysis/types";
 import type { AnalysisSymbol } from "compiler/analysis/model";
 import { declaredAnnotations } from "./annotationNavigation";
 import type { CompletionItem } from "vscode-languageserver/node.js";

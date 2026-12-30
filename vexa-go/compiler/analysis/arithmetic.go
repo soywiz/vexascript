@@ -45,7 +45,7 @@ func (r *Result) checkArithmetic(binary *syntax.Binary, left, right string, orig
 			return false
 		}
 	}
-	r.addIssue(r.binaryOperatorNode(binary), "MYL2017", "Operator '%s' is not defined for types '%s' and '%s'", binary.Operator, left, right)
+	r.reportMissingOperatorOverload(binary, left, right)
 	return true
 }
 

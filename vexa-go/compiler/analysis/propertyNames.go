@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
@@ -64,4 +65,22 @@ func writePropertyName(target *syntax.Member) string {
 		return name.Value.(lexer.Text).String()
 	}
 	return ""
+}
+
+func classMemberAccess(declaration syntax.Node) (access string, static bool) {
+	var name string
+	switch declaration := declaration.(type) {
+	case *syntax.PrimaryParameter:
+		access = declaration.AccessModifier
+	case *syntax.Parameter:
+		access = declaration.AccessModifier
+	case *syntax.Field:
+		name, access, static = declaration.Name.Name, declaration.AccessModifier, declaration.Static
+	case *syntax.Method:
+		name, access, static = declaration.Name.Name, declaration.AccessModifier, declaration.Static
+	}
+	if strings.HasPrefix(name, "#") {
+		access = "private"
+	}
+	return access, static
 }

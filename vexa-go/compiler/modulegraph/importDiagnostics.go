@@ -50,7 +50,7 @@ func (d *EditorDeclarations) DiagnoseImports(path string, program *syntax.Progra
 					}
 				} else {
 					issues.MissingModules = append(issues.MissingModules, analysis.Issue{
-						Code: "MYL2022", Message: fmt.Sprintf("Cannot find module '%s'", specifier), Range: decl.From.Location(),
+						Code: analysis.CodeImportModuleNotFound, Message: fmt.Sprintf("Cannot find module '%s'", specifier), Range: decl.From.Location(),
 					})
 					for _, binding := range decl.Specifiers {
 						issues.missingExport(specifier, binding.Imported)
@@ -87,7 +87,7 @@ func (d *EditorDeclarations) DiagnoseImports(path string, program *syntax.Progra
 
 func (issues *ImportDiagnostics) missingExport(specifier string, name *syntax.Identifier) {
 	issues.MissingExports = append(issues.MissingExports, analysis.Issue{
-		Code: "MYL2020", Message: fmt.Sprintf("Module '%s' has no exported symbol '%s'", specifier, name.Name), Range: name.Location(),
+		Code: analysis.CodeImportMissingExport, Message: fmt.Sprintf("Module '%s' has no exported symbol '%s'", specifier, name.Name), Range: name.Location(),
 	})
 }
 

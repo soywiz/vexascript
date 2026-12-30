@@ -23,7 +23,7 @@ func (r *Result) checkDuplicateDeclarations(body []syntax.Node, scope *scope) {
 			for _, variable := range statement.Declarators() {
 				for _, name := range syntax.BindingIdentifiers(variable.Name) {
 					if variables[name.Name] {
-						r.addIssue(name, "MYL2000", "Duplicate declaration of '%s'", name.Name)
+						r.addIssue(name, CodeSemanticError, "Duplicate declaration of '%s'", name.Name)
 						if scope.global {
 							repeatedGlobals = append(repeatedGlobals, name)
 						}
@@ -37,7 +37,7 @@ func (r *Result) checkDuplicateDeclarations(body []syntax.Node, scope *scope) {
 			}
 			key := duplicateFunctionKey(statement)
 			if functions[key] {
-				r.addIssue(statement.Name, "MYL2000", "Duplicate function signature for '%s'", statement.Name.Name)
+				r.addIssue(statement.Name, CodeSemanticError, "Duplicate function signature for '%s'", statement.Name.Name)
 			}
 			functions[key] = true
 		}
@@ -45,7 +45,7 @@ func (r *Result) checkDuplicateDeclarations(body []syntax.Node, scope *scope) {
 	// The TypeScript binder declares global variables during both its hoisting
 	// pass and the ordinary statement traversal.
 	for _, name := range repeatedGlobals {
-		r.addIssue(name, "MYL2000", "Duplicate declaration of '%s'", name.Name)
+		r.addIssue(name, CodeSemanticError, "Duplicate declaration of '%s'", name.Name)
 	}
 }
 
@@ -98,11 +98,11 @@ func (r *Result) checkClassDeclaration(class *syntax.Class) {
 	for _, name := range order {
 		if duplicates := fields[name]; len(duplicates) > 1 {
 			for _, field := range duplicates {
-				r.addIssue(field, "MYL2028", "Duplicate class variable '%s'", name)
+				r.addIssue(field, CodeDuplicateClassVariable, "Duplicate class variable '%s'", name)
 			}
 		}
 	}
 	if class.PrimaryParameters != nil && constructor != nil {
-		r.addIssue(constructor.Name, "MYL2000", "A class with a primary constructor cannot declare an explicit constructor")
+		r.addIssue(constructor.Name, CodeSemanticError, "A class with a primary constructor cannot declare an explicit constructor")
 	}
 }

@@ -1,0 +1,25 @@
+interface Model { p: number }
+fun models(a: Model, b: Model): boolean => a < b
+fun pairs(a: [string, string], b: [string, string]): boolean => a >= b
+fun callbacks(a: () => number, b: () => number): boolean => a > b
+fun maps(a: Map<string, number>, b: Map<string, number>): boolean => a <= b
+fun patterns(a: RegExp, b: RegExp): boolean => a < b
+fun dates(a: Date?, b: Date?): boolean => a < b
+fun explicit(a: unknown, b: boolean): boolean => a > b
+fun mixed(a: any | boolean, b: boolean | any): boolean => a >= b
+fun <T> partial(a: T | number, b: number): boolean => a <= b
+enum Fraction { One = 0.1, Two = 1.5 }
+fun fractions(a: Fraction, b: Fraction): boolean => a < b
+fun <T> generic(a: T, b: T): boolean => a < b
+fun dynamic(a: any, b: boolean): boolean => a > b
+fun timestamps(a: Date, b: Date): boolean => a <= b
+fun numericUnion(a: number | never, b: int): boolean => a > b
+fun asserted(a: any, b: unknown): boolean => (a as unknown) < b
+enum Measurement { A, B = 1.5 }
+fun partialEnum(a: Measurement, b: Measurement): boolean => a < b
+val point = { x: 1 }
+val ordered = point < point
+val absent: Missing = 7
+val recovered = absent < 42
+val empty = {}
+val missing = empty.nope < 7

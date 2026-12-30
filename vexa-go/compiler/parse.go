@@ -45,9 +45,9 @@ func ParseIssue(err error) (analysis.Issue, bool) {
 	var parse *syntax.Error
 	switch {
 	case errors.As(err, &token):
-		return analysis.Issue{Code: "MYL1001", Message: token.Message, Range: token.Range}, true
+		return analysis.Issue{Code: analysis.CodeTokenizeError, Message: token.Message, Range: token.Range}, true
 	case errors.As(err, &parse):
-		return analysis.Issue{Code: "MYL1000", Message: parse.Message, Range: parse.Token.Range}, true
+		return analysis.Issue{Code: analysis.CodeParserError, Message: parse.Message, Range: parse.Token.Range}, true
 	default:
 		return analysis.Issue{}, false
 	}

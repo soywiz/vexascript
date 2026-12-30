@@ -347,10 +347,10 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		r.checkClassDeclaration(class)
 	}
 	for _, extra := range class.ExtraExtendsTypes {
-		r.addIssue(extra, "MYL2000", "A class can only extend a single class")
+		r.addIssue(extra, CodeSemanticError, "A class can only extend a single class")
 	}
 	for _, extra := range class.ExtraImplementsTypes {
-		r.addIssue(extra, "MYL2000", "A class can only have one 'implements' clause; list multiple interfaces separated by commas")
+		r.addIssue(extra, CodeSemanticError, "A class can only have one 'implements' clause; list multiple interfaces separated by commas")
 	}
 	ctor := s.child()
 	ctor.enclosingClass = class
@@ -407,7 +407,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 					r.checkNodeAnnotations(parameter, s)
 				} else {
 					for _, decorator := range parameter.Annotations {
-						r.addIssue(decorator.Name, "MYL2000", "Parameter decorators require experimentalDecorators")
+						r.addIssue(decorator.Name, CodeSemanticError, "Parameter decorators require experimentalDecorators")
 					}
 				}
 			}
@@ -417,7 +417,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		if field, ok := node.(*syntax.Field); ok {
 			r.checkNodeAnnotations(field, s)
 			if !class.Declared && !field.Declared && field.Initializer == nil && (field.DeclarationKind == "val" || field.DeclarationKind == "const") {
-				r.addIssue(field.Name, "MYL2000", "'%s' declarations must be initialized", field.DeclarationKind)
+				r.addIssue(field.Name, CodeSemanticError, "'%s' declarations must be initialized", field.DeclarationKind)
 			}
 			unknownType := r.reportUnknownTypes(field.TypeAnnotation, local)
 			inferred := r.expression(field.Initializer, local)
@@ -441,10 +441,10 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 	for _, node := range class.Members {
 		if method, ok := node.(*syntax.Method); ok {
 			if method.Abstract && !class.Abstract && !class.Declared {
-				r.addIssue(method.Name, "MYL2000", "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
+				r.addIssue(method.Name, CodeSemanticError, "Abstract member '%s' can only appear within an abstract class", method.Name.Name)
 			}
 			if method.MissingBody && !class.Declared && !method.Abstract {
-				r.addIssue(method.Name, "MYL2000", "Class method '%s' must have a body", method.Name.Name)
+				r.addIssue(method.Name, CodeSemanticError, "Class method '%s' must have a body", method.Name.Name)
 			}
 			r.checkAccessorArity(method.Accessor, method.Name.Name, method.Name, method.Parameters)
 			if method.Operator != "" && !r.skipTypeChecks {

@@ -3,6 +3,7 @@ import { join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { expect } from "compiler/test/expect";
 import { fileExists } from "compiler/utils/fs";
+import { renderIssueCodes } from "../scripts/generateIssueCodes";
 
 // Core compilation must not eagerly load editor providers or LSP transports.
 const EDITOR_IMPORT_PATTERN = /from\s+["'](?:compiler\/|(?:\.\.\/)+|\.\/)(?:lsp|editor)\//;
@@ -138,9 +139,13 @@ describe("layering", () => {
     }
   });
 
+  it("keeps native diagnostic codes and fallback patterns in sync with the compiler", async () => {
+    expect(await readFile("vexa-go/compiler/analysis/issueCodes.go", "utf8")).toEqual(renderIssueCodes());
+  });
+
   it("pairs the shared analysis modules across backends", async () => {
     // Shrink these lists as the remaining responsibilities move into paired modules.
-    const tsOnly = new Set(["issueCodes", "declarationIndex", "projectIndex"]);
+    const tsOnly = new Set(["projectIndex"]);
     const goOnly = new Set([
       "exportComparison", "invocationSignatures", "recordAssignments", "runtime", "runtimeMembers", "typeNavigation"
     ]);
@@ -153,8 +158,8 @@ describe("layering", () => {
     const tsOnly = new Set([
       "ambientDisplay", "assignVariableFixes", "classResolverMemberShapes", "classResolverTypeNames",
       "completionContext", "crossFileAmbientNavigation", "crossFileImplicitReceiver",
-      "crossFileMemberDefinitionSources", "crossFileTypeDiagnostics", "crossFileTypeResolution",
-      "declarationResolver", "deprecatedDiagnostics", "diagnosticCodes", "importedDeclarations",
+      "crossFileMemberDefinitionSources", "crossFileTypeDiagnostics",
+      "declarationResolver", "deprecatedDiagnostics", "importedDeclarations",
       "importedMemberCompletion", "memberCompletionAnalyzedReceiver", "memberCompletionBindingTypes",
       "memberCompletionObjectMembers", "memberCompletionPathTypes", "memberCompletionTargetPaths",
       "memberCompletionTypeMembers", "memberCompletionTypeNames", "memberDiagnostics",

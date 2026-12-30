@@ -19,7 +19,7 @@ func abstractMemberDiagnostic(diagnostic ActionDiagnostic) (analysis.AbstractMem
 	if diagnostic.Source != "vexa-sema" {
 		return data, false
 	}
-	if diagnostic.Code == "MYL2024" && json.Unmarshal(diagnostic.Data, &data) == nil &&
+	if diagnostic.Code == analysis.CodeAbstractMemberNotImplemented && json.Unmarshal(diagnostic.Data, &data) == nil &&
 		data.ClassName != "" && data.BaseClassName != "" && data.MemberName != "" {
 		return data, true
 	}

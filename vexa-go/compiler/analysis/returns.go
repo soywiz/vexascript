@@ -169,7 +169,7 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 	r.trackScope(body, local)
 	r.statements(body.Body, local)
 	if local.returns.required() && !r.statementsExit(body.Body, false) {
-		r.addIssue(name, "MYL2013", "Not all code paths return a value")
+		r.addIssue(name, CodeNotAllCodePathsReturn, "Not all code paths return a value")
 	}
 }
 
@@ -250,7 +250,7 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 	}
 	if expression == nil {
 		if contract.required() {
-			r.addIssue(location, "MYL2014", "A function whose declared return type is neither 'undefined' nor 'void' must return a value")
+			r.addIssue(location, CodeReturnValueRequired, "A function whose declared return type is neither 'undefined' nor 'void' must return a value")
 		}
 		return
 	}
@@ -283,5 +283,5 @@ func (r *Result) checkReturnValue(location, expression syntax.Node, actual strin
 		label = contract.label
 	}
 	actual = r.typeMembers[expression].diagnosticLabel(actual)
-	r.addIssue(location, "MYL2015", "Type '%s' is not assignable to return type '%s'", actual, label)
+	r.addIssue(location, CodeReturnTypeMismatch, "Type '%s' is not assignable to return type '%s'", actual, label)
 }

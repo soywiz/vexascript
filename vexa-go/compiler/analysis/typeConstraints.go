@@ -107,6 +107,6 @@ func (r *Result) checkTypeConstraint(node syntax.Node, parameter *syntax.TypePar
 	if interfaceConstraint {
 		constraint = parameter.Constraint.Name
 	}
-	r.addIssue(node, "MYL2000", "Type argument '%s' does not satisfy constraint '%s' for type parameter '%s'",
+	r.addIssue(node, CodeSemanticError, "Type argument '%s' does not satisfy constraint '%s' for type parameter '%s'",
 		optionalTypeLabel(actual), optionalTypeLabel(constraint), parameter.Name.Name)
 }

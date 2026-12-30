@@ -43,7 +43,7 @@ func (r *Result) checkInterfaceContracts(class *syntax.Class, origin *scope) {
 			prefix := fmt.Sprintf("Class '%s' incorrectly implements interface '%s'. Property '%s'", data.ClassName, data.InterfaceName, data.MemberName)
 			if !known {
 				if !required.optional && !contractAllowsUndefined(required.member) {
-					r.Issues = append(r.Issues, Issue{Code: "MYL2010", Message: prefix + " is missing", Range: class.Name.Range, Data: data})
+					r.Issues = append(r.Issues, Issue{Code: CodeImplementsMissingMember, Message: prefix + " is missing", Range: class.Name.Range, Data: data})
 				}
 				continue
 			}
@@ -56,7 +56,7 @@ func (r *Result) checkInterfaceContracts(class *syntax.Class, origin *scope) {
 			}
 			data.ActualType, data.ExpectedType = actual.label(), expected.label()
 			r.Issues = append(r.Issues, Issue{
-				Code: "MYL2011", Range: location, Data: data,
+				Code: CodeImplementsIncompatibleMember, Range: location, Data: data,
 				Message: fmt.Sprintf("%s is of type '%s' but expected '%s'", prefix, data.ActualType, data.ExpectedType),
 			})
 		}

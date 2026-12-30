@@ -6,9 +6,14 @@ import { bindingNameText } from "compiler/syntax/bindingPatterns";
 import { Scope } from "./model";
 import {
   type AnalysisType, BuiltinType, FunctionType, NamedType, UNKNOWN_TYPE, isUnknownType, typeToString,
-  LiteralType, decoratorContextTarget
+  LiteralType
 } from "./types";
 import type { TypeChecker } from "./TypeChecker";
+
+export function decoratorContextTarget(name: string): string | undefined {
+  const match = /^Class(Method|Getter|Setter|Accessor|Field)?DecoratorContext$/.exec(name);
+  return match ? match[1]?.toLowerCase() ?? "class" : undefined;
+}
 
 export function checkNodeAnnotations(checker: TypeChecker, statement: Statement, scope: Scope): void {
   for (const annotation of statement.annotations ?? []) {

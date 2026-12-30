@@ -1,0 +1,19 @@
+@WORK@/invalid.vx:3:5 - error MYL2002: Type 'boolean' is not assignable to type 'string?'
+3 val invalid: ReturnType<typeof maybe> = true
+      ~~~~~~~
+@WORK@/invalid.vx:3:41 - error MYL2000: Nested type mismatch: expression 'true' is 'boolean' but expected 'string?'
+3 val invalid: ReturnType<typeof maybe> = true
+                                          ~~~~
+@WORK@/invalid.vx:4:5 - error MYL2002: Type 'boolean' is not assignable to type 'string?'
+4 val incorrect: Chosen<typeof maybe> = true
+      ~~~~~~~~~
+@WORK@/invalid.vx:4:39 - error MYL2000: Nested type mismatch: expression 'true' is 'boolean' but expected 'string?'
+4 val incorrect: Chosen<typeof maybe> = true
+                                        ~~~~
+@WORK@/invalid.vx:5:5 - error MYL2002: Type 'boolean' is not assignable to type 'string?'
+5 val wrong: Chosen<() => string | undefined> = true
+      ~~~~~
+@WORK@/invalid.vx:5:47 - error MYL2000: Nested type mismatch: expression 'true' is 'boolean' but expected 'string?'
+5 val wrong: Chosen<() => string | undefined> = true
+                                                ~~~~
+Compilation failed for @WORK@/invalid.vx

@@ -1,10 +1,13 @@
 package editor
 
 import (
+	"iter"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
 func FromDisk(path string) (*Document, error) {
@@ -35,4 +38,26 @@ func FilePath(uri string) (string, bool) {
 		path = path[1:]
 	}
 	return path, filepath.IsAbs(path)
+}
+
+func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.ExportBinding] {
+	return func(yield func(string, *syntax.ExportBinding) bool) {
+		if doc == nil || doc.Program == nil {
+			return
+		}
+		for _, statement := range doc.Program.Body {
+			decl, ok := statement.(*syntax.Export)
+			if !ok || decl.From == nil || decl.Specifiers == nil || runtimeOnly && decl.TypeOnly {
+				continue
+			}
+			for _, spec := range *decl.Specifiers {
+				if runtimeOnly && spec.TypeOnly {
+					continue
+				}
+				if !yield(decl.Path(), spec) {
+					return
+				}
+			}
+		}
+	}
 }

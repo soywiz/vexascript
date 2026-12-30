@@ -49,7 +49,7 @@ func (r *Result) checkNodeAnnotations(node syntax.Node, scope *scope) {
 			continue
 		}
 		if declaration == nil {
-			r.addIssue(annotation.Name, "MYL2000", "Unknown annotation '%s'", annotation.Name.Name)
+			r.addIssue(annotation.Name, CodeSemanticError, "Unknown annotation '%s'", annotation.Name.Name)
 		}
 		for _, argument := range annotation.Args {
 			r.expression(argument, scope)
@@ -249,7 +249,7 @@ func decoratorPrimitive(name string) bool {
 func (r *Result) validateDecoratorSignature(node syntax.Node, item *syntax.AnnotationApplication, expr syntax.Node, value string, s *scope) {
 	target := decoratorTarget(node)
 	if target == "constructor" {
-		r.addIssue(item.Name, "MYL2000", "Decorators cannot be applied to constructors")
+		r.addIssue(item.Name, CodeSemanticError, "Decorators cannot be applied to constructors")
 		return
 	}
 	signature, known := callableValueSignature(r.expressionType(expr, s))
@@ -263,7 +263,7 @@ func (r *Result) validateDecoratorSignature(node syntax.Node, item *syntax.Annot
 	}
 	if !known {
 		if decoratorPrimitive(value) || value == "void" || value == "undefined" {
-			r.addIssue(item.Name, "MYL2000", "A decorator must be a function")
+			r.addIssue(item.Name, CodeSemanticError, "A decorator must be a function")
 		}
 		return
 	}
@@ -282,18 +282,18 @@ func (r *Result) validateDecoratorSignature(node syntax.Node, item *syntax.Annot
 		}
 	}
 	if required > arity {
-		r.addIssue(item.Name, "MYL2000", "The %s decorator requires %d arguments but receives %d", target, required, arity)
+		r.addIssue(item.Name, CodeSemanticError, "The %s decorator requires %d arguments but receives %d", target, required, arity)
 		return
 	}
 	if !r.experimentalDecorators && len(signature.parameters) > 1 {
 		context, _ := typeReference(typeName(signature.parameters[1].TypeAnnotation, ""))
 		if kind := decoratorContextTarget(context); kind != "" && kind != target {
-			r.addIssue(item.Name, "MYL2000", "%s is incompatible with decorator target '%s'", context, target)
+			r.addIssue(item.Name, CodeSemanticError, "%s is incompatible with decorator target '%s'", context, target)
 			return
 		}
 	}
 	if decoratorPrimitive(typeName(signature.returnType, "")) && !(r.experimentalDecorators && (target == "field" || target == "parameter")) {
-		r.addIssue(item.Name, "MYL2000", "The %s decorator cannot return a primitive value", target)
+		r.addIssue(item.Name, CodeSemanticError, "The %s decorator cannot return a primitive value", target)
 	}
 }
 
@@ -322,7 +322,7 @@ func (r *Result) validateClassicTargets(class *syntax.Class) {
 	})
 	const invalidExpression = "Classic decorators cannot be applied to class expressions"
 	if item := r.runtimeDecorator(&class.Base); expression && item != nil {
-		r.addIssue(item.Name, "MYL2000", invalidExpression)
+		r.addIssue(item.Name, CodeSemanticError, invalidExpression)
 	}
 	for i, member := range class.Members {
 		var item *syntax.AnnotationApplication
@@ -337,12 +337,12 @@ func (r *Result) validateClassicTargets(class *syntax.Class) {
 			continue
 		}
 		if expression {
-			r.addIssue(item.Name, "MYL2000", invalidExpression)
+			r.addIssue(item.Name, CodeSemanticError, invalidExpression)
 		} else if strings.HasPrefix(name, "#") {
-			r.addIssue(item.Name, "MYL2000", "Classic decorators cannot be applied to private identifiers")
+			r.addIssue(item.Name, CodeSemanticError, "Classic decorators cannot be applied to private identifiers")
 		} else if method, ok := member.(*syntax.Method); ok && method.Accessor != "" {
 			if pair := class.AccessorPartner(method); pair != nil && r.runtimeDecorator(&pair.Base) != nil && slices.Contains(class.Members[:i], syntax.Node(pair)) {
-				r.addIssue(item.Name, "MYL2000", "Only one accessor in a get/set pair may have classic decorators")
+				r.addIssue(item.Name, CodeSemanticError, "Only one accessor in a get/set pair may have classic decorators")
 			}
 		}
 	}
@@ -369,11 +369,11 @@ func (r *Result) checkPositionalAnnotationArguments(annotation *syntax.Annotatio
 		}
 	}
 	if provided < required {
-		r.addIssue(annotation.Name, "MYL2005", "Expected at least %d argument(s), but got %d", required, provided)
+		r.addIssue(annotation.Name, CodeCallTooFewArguments, "Expected at least %d argument(s), but got %d", required, provided)
 	} else if !rest && provided > len(parameters) {
-		r.addIssue(annotation.Name, "MYL2006", "Expected at most %d argument(s), but got %d", len(parameters), provided)
+		r.addIssue(annotation.Name, CodeCallTooManyArguments, "Expected at most %d argument(s), but got %d", len(parameters), provided)
 		for index := len(parameters); index < provided; index++ {
-			r.addIssue(annotation.Args[index], "MYL2000", "Unexpected argument %d; annotation expects at most %d argument(s)", index+1, len(parameters))
+			r.addIssue(annotation.Args[index], CodeSemanticError, "Unexpected argument %d; annotation expects at most %d argument(s)", index+1, len(parameters))
 		}
 	}
 	for index, argument := range annotation.Args {
@@ -391,19 +391,19 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 			seenNamed = true
 			parameter := callParameter(parameters, named, index)
 			if parameter == nil {
-				r.addIssue(named.Name, "MYL2000", "Unknown named argument '%s'", named.Name.Name)
+				r.addIssue(named.Name, CodeSemanticError, "Unknown named argument '%s'", named.Name.Name)
 				continue
 			}
 			if covered[parameter] {
-				r.addIssue(named.Name, "MYL2000", "Duplicate named argument '%s'", named.Name.Name)
+				r.addIssue(named.Name, CodeSemanticError, "Duplicate named argument '%s'", named.Name.Name)
 				continue
 			}
 			covered[parameter] = true
 			r.checkAnnotationArgument(named, named.Value, parameter, 0, scope)
 		} else if seenNamed {
-			r.addIssue(argument, "MYL2000", "Positional arguments cannot follow named arguments")
+			r.addIssue(argument, CodeSemanticError, "Positional arguments cannot follow named arguments")
 		} else if index >= len(parameters) {
-			r.addIssue(argument, "MYL2000", "Unexpected argument %d; annotation expects at most %d argument(s)", index+1, len(parameters))
+			r.addIssue(argument, CodeSemanticError, "Unexpected argument %d; annotation expects at most %d argument(s)", index+1, len(parameters))
 		} else {
 			parameter := parameters[index]
 			covered[parameter] = true
@@ -412,7 +412,7 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 	}
 	for _, parameter := range parameters {
 		if !covered[parameter] && parameter.DefaultValue == nil && !parameter.Rest {
-			r.addIssue(annotation.Name, "MYL2000", "Missing named argument '%s'", parameterDisplayName(parameter))
+			r.addIssue(annotation.Name, CodeSemanticError, "Missing named argument '%s'", parameterDisplayName(parameter))
 		}
 	}
 }
@@ -431,9 +431,9 @@ func (r *Result) checkAnnotationArgument(location, value syntax.Node, parameter 
 	}
 	name := parameterDisplayName(parameter)
 	if index == 0 {
-		r.addIssue(location, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, target.name)
+		r.addIssue(location, CodeSemanticError, "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, name, target.name)
 	} else {
-		r.addIssue(location, "MYL2008", "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", index, actual, name, target.name)
+		r.addIssue(location, CodeCallArgumentTypeMismatch, "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'", index, actual, name, target.name)
 	}
 	r.nestedTypeMismatch(location, actual, target.name)
 }

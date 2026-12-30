@@ -12,6 +12,25 @@ type enumInteger struct {
 	constant bool
 }
 
+func (n enumInteger) isInteger() bool {
+	return n.constant && math.Trunc(n.value) == n.value
+}
+
+// Invalid initializers already have a diagnostic. Only valid members
+// determine the underlying type, and at least one must be an integer.
+func (r *Result) isIntEnumLikeType(declaration *syntax.Enum) bool {
+	hasInteger := false
+	for i, member := range declaration.Members {
+		actual := r.Types[member.Initializer]
+		if actual == "int" || r.enumConstant(declaration, i).isInteger() {
+			hasInteger = true
+		} else if member.Initializer != nil && r.expressionAssignable(member.Initializer, actual, "string") {
+			return false
+		}
+	}
+	return hasInteger
+}
+
 func (r *Result) analyzeEnum(declaration *syntax.Enum, scope *scope) {
 	name := declaration.Name.Name
 	r.Enums[name] = declaration
@@ -33,12 +52,12 @@ func (r *Result) analyzeEnum(declaration *syntax.Enum, scope *scope) {
 			if r.expressionAssignable(value, actual, "string") {
 				memberType = "string"
 			} else if !r.expressionAssignable(value, actual, numericType) {
-				if n := r.enumConstant(declaration, index); !n.constant || math.Trunc(n.value) != n.value {
-					r.addIssue(value, "MYL2000", "Enum member '%s' initializer must be assignable to %s or string", member.Name.Name, numericType)
+				if !r.enumConstant(declaration, index).isInteger() {
+					r.addIssue(value, CodeSemanticError, "Enum member '%s' initializer must be assignable to %s or string", member.Name.Name, numericType)
 				}
 			}
 		} else if index > 0 && !r.enumConstant(declaration, index-1).constant {
-			r.addIssue(member.Name, "MYL2000", "Enum member '%s' must have an initializer because the previous member is not a numeric constant", member.Name.Name)
+			r.addIssue(member.Name, CodeSemanticError, "Enum member '%s' must have an initializer because the previous member is not a numeric constant", member.Name.Name)
 		}
 		r.bind(local, member.Name, declaration, "enumMember", memberType)
 	}
@@ -90,7 +109,7 @@ func (r *Result) enumMemberType(receiver string, key *syntax.Identifier, access 
 				}
 			}
 		}
-		r.addIssue(key, "MYL2004", "Property '%s' does not exist on type '%s'", key.Name, name)
+		r.addIssue(key, CodeMissingMember, "Property '%s' does not exist on type '%s'", key.Name, name)
 		return "any"
 	}
 	return ""

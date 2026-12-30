@@ -171,7 +171,7 @@ func (r *Result) installExtension(ext Extension, exported bool) {
 func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *scope) {
 	receiver := property.ReceiverType.Name
 	if len(property.Accessors) > 0 && !r.knownExtensionReceiver(property, parent) {
-		r.addIssue(property.ReceiverType, "MYL2003",
+		r.addIssue(property.ReceiverType, CodeUnknownType,
 			"Unknown type '%s'. Expected builtin type (int, number, string, boolean, bigint, long, void) or declared class/interface/type parameter", receiver)
 	}
 	local := r.extensionScope(receiver, parent)
@@ -183,7 +183,7 @@ func (r *Result) analyzeExtensionProperty(property *syntax.Variable, parent *sco
 		if property.TypeAnnotation == nil {
 			extension.Type = actual
 		} else if !r.annotatedAssignable(property.Initializer, actual, local, target) {
-			r.addIssue(property.Name, "MYL2002", "Type '%s' is not assignable to type '%s'", actual, target.name)
+			r.addIssue(property.Name, CodeTypeMismatch, "Type '%s' is not assignable to type '%s'", actual, target.name)
 		}
 	}
 	for _, accessor := range property.Accessors {
@@ -328,7 +328,7 @@ func (r *Result) unaryOperator(node *syntax.Unary, operand string, origin *scope
 	}
 	class, _ := origin.classType(operand)
 	if class != nil || r.Interface(operand) != nil {
-		r.addIssue(node, "MYL2000", "Unary operator '%s' is not defined for type '%s'", node.Operator, operand)
+		r.addIssue(node, CodeSemanticError, "Unary operator '%s' is not defined for type '%s'", node.Operator, operand)
 	}
 	return "unknown"
 }

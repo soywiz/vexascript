@@ -669,3 +669,33 @@ type ForEach struct {
 	Iterable      Node   `json:"iterable"`
 	TypeScript    bool   `json:"-"`
 }
+
+func (a *AnnotationApplication) DecoratorExpression() Node {
+	if a.Expression != nil {
+		return a.Expression
+	}
+	var target Node = a.Name
+	for _, part := range a.Path {
+		target = &Member{Base: Base{Kind: MemberExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: part.Range.End}}, Object: target, Property: part}
+	}
+	// The range includes the closing parenthesis even for a zero-argument factory.
+	if target.Location().End.Offset == a.Range.End.Offset {
+		return target
+	}
+	return &Call{Base: Base{Kind: CallExpression, Range: lexer.Range{Start: a.Name.Range.Start, End: a.Range.End}}, Callee: target, Args: a.Args, TypeArguments: a.TypeArguments}
+}
+
+// AccessorPartner finds the other declaration of the same descriptor.
+func (class *Class) AccessorPartner(method *Method) *Method {
+	if method.Accessor == "" {
+		return nil
+	}
+	for _, member := range class.Members {
+		other, ok := member.(*Method)
+		if ok && other.Accessor != "" && other.Accessor != method.Accessor &&
+			other.Static == method.Static && other.Name.Name == method.Name.Name {
+			return other
+		}
+	}
+	return nil
+}

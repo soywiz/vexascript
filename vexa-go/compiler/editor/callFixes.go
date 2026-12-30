@@ -12,35 +12,6 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-const (
-	callArityMismatch = "arity"
-	callExtraArgument = "extra"
-	callTypeMismatch  = "type"
-)
-
-func callDiagnosticKind(diagnostic ActionDiagnostic) string {
-	if diagnostic.Source != "vexa-sema" {
-		return ""
-	}
-	switch diagnostic.Code {
-	case "MYL2005", "MYL2006":
-		return callArityMismatch
-	case "MYL2007":
-		return callExtraArgument
-	case "MYL2008":
-		return callTypeMismatch
-	}
-	switch {
-	case strings.HasPrefix(diagnostic.Message, "Expected at least "), strings.HasPrefix(diagnostic.Message, "Expected at most "):
-		return callArityMismatch
-	case strings.HasPrefix(diagnostic.Message, "Unexpected argument"):
-		return callExtraArgument
-	case strings.HasPrefix(diagnostic.Message, "Argument ") && strings.Contains(diagnostic.Message, " is not assignable to parameter "):
-		return callTypeMismatch
-	}
-	return ""
-}
-
 func (d *Document) CallActions(diagnostics []ActionDiagnostic) []CodeAction {
 	if d == nil || d.Analysis == nil || len(diagnostics) == 0 {
 		return nil
@@ -57,7 +28,7 @@ func (d *Document) CallActions(diagnostics []ActionDiagnostic) []CodeAction {
 		}
 	}
 	for _, diagnostic := range diagnostics {
-		kind := callDiagnosticKind(diagnostic)
+		kind := getCallDiagnosticKind(diagnostic)
 		if kind == "" {
 			continue
 		}

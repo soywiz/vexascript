@@ -146,10 +146,10 @@ func (context callableContext) bindParameters(r *Result, local *scope, parameter
 func (r *Result) checkAccessorArity(kind, name string, key syntax.Node, parameters []*syntax.Parameter) {
 	arity := len(syntax.ValueParameters(parameters))
 	if kind == "get" && arity != 0 {
-		r.addIssue(key, "MYL2000", "Getter '%s' cannot declare parameters", name)
+		r.addIssue(key, CodeSemanticError, "Getter '%s' cannot declare parameters", name)
 	}
 	if kind == "set" && arity != 1 {
-		r.addIssue(key, "MYL2000", "Setter '%s' must declare exactly one parameter", name)
+		r.addIssue(key, CodeSemanticError, "Setter '%s' must declare exactly one parameter", name)
 	}
 }
 

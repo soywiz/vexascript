@@ -152,3 +152,7 @@ func (context *invocationContext) constructorSignature(d *Document, class *synta
 	}
 	return context.buildSignatureHelp(name, d.Analysis.ConstructorParameterLabels(context.callee, class), result, "")
 }
+
+func (context *invocationContext) activeParameterForSignature(signature Signature) int {
+	return min(context.argumentParameterIndex(signature.Parameters), max(0, len(signature.Parameters)-1))
+}

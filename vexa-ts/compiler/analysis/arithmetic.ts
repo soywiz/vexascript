@@ -2,6 +2,7 @@ import type { BinaryExpression } from "compiler/syntax/ast";
 import { type AnalysisType, BuiltinType, UnknownType, UNKNOWN_TYPE, builtinType } from "./types";
 import { isBigIntType, isLongType, isPrimitiveLikeOperatorType, isStringLikeType } from "./typeClassifiers";
 import { isNumberLikeType } from "./typeDisplay";
+import { isIntEnumLikeType } from "./enum";
 import type { TypeChecker } from "./TypeChecker";
 
 const bitwise = new Set(["<<", ">>", ">>>", "&", "|", "^"]);
@@ -33,7 +34,7 @@ export function inferArithmeticType(
   if (operator === "\\") {
     return checker.isNumberOperatorType(left) && checker.isNumberOperatorType(right) ? builtinType("int") : UNKNOWN_TYPE;
   }
-  if (checker.isIntEnumLikeType(left) && checker.isIntEnumLikeType(right)) return builtinType("int");
+  if (isIntEnumLikeType(checker, left) && isIntEnumLikeType(checker, right)) return builtinType("int");
   if (checker.isNumberOperatorType(left) && checker.isNumberOperatorType(right)) {
     return builtinType(bitwise.has(operator) ? "int" : "number");
   }

@@ -1,5 +1,18 @@
 # Go port
 
+`ordering-operands-error` and `lsp-ordering-operands` check operator ranges,
+operand labels, unions, integer enums, explicit unknowns and recovery from
+missing types. `optional-alias-bundle` checks optional aliases followed by
+multiline conditional types. `ordering-constraint-error` checks the invalid
+type parameter separator. `lsp-call-actions` exercises both coded diagnostics
+and complete fallback messages and rejects unrelated messages with a shared prefix.
+
+Go indexes statement declarations in the lexical scope before visiting their
+bodies. Both editors resolve operator references in `crossFileReferences`,
+named re-exports in `crossFileContext` and local interface properties in
+`crossFileTypeResolution`. Regenerate the native diagnostic catalog with
+`pnpm diagnostics:assets` after changing wire codes or shared fallback patterns.
+
 The `object-fields-invalid` and `object-fields-context` fixtures compare
 diagnostic locations and labels for contextual object keys, including
 overloads, nullable targets, finite records, computed names and spreads.

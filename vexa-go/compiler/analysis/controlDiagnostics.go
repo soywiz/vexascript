@@ -47,20 +47,20 @@ func (r *Result) checkControlBranch(branch *syntax.BranchStatement, flow control
 	if label := branch.Label; label != nil {
 		target := flow.label(label.Name)
 		if target == nil {
-			r.addIssue(label, "MYL2000", "Undefined statement label '%s'", label.Name)
+			r.addIssue(label, CodeSemanticError, "Undefined statement label '%s'", label.Name)
 		} else if continuing && !target.loop {
-			r.addIssue(label, "MYL2000", "Illegal 'continue' target '%s' because the label does not reference a loop", label.Name)
+			r.addIssue(label, CodeSemanticError, "Illegal 'continue' target '%s' because the label does not reference a loop", label.Name)
 		}
 	} else if continuing && !flow.inLoop {
-		r.addIssue(branch, "MYL2000", "Illegal 'continue' statement outside of a loop")
+		r.addIssue(branch, CodeSemanticError, "Illegal 'continue' statement outside of a loop")
 	} else if !continuing && !flow.inLoop && !flow.inSwitch {
-		r.addIssue(branch, "MYL2000", "Illegal 'break' statement outside of a loop or switch")
+		r.addIssue(branch, CodeSemanticError, "Illegal 'break' statement outside of a loop or switch")
 	}
 }
 
 func (r *Result) checkReturnContext(statement *syntax.Expression, scope *scope) {
 	if scope.functionDepth == 0 && !scope.control.allowsReturn {
-		r.addIssue(statement, "MYL2000", "Illegal 'return' outside of a function")
+		r.addIssue(statement, CodeSemanticError, "Illegal 'return' outside of a function")
 	}
 }
 
@@ -78,12 +78,12 @@ func (r *Result) checkSwitchCases(statement *syntax.Switch) {
 	for i, clause := range statement.Cases {
 		if clause.Test == nil {
 			if sawDefault {
-				addIssue(clause, "MYL2012", "Switch statement cannot contain multiple default clauses")
+				addIssue(clause, CodeDuplicateSwitchDefault, "Switch statement cannot contain multiple default clauses")
 			}
 			sawDefault = true
 		}
 		if i+1 < len(statement.Cases) && len(clause.Consequent) > 0 && !slices.ContainsFunc(clause.Consequent, r.statementStopsFlow) {
-			addIssue(clause, "MYL2018", "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit")
+			addIssue(clause, CodeSwitchCaseFallthrough, "Switch case falls through to the next case; add 'break', 'return', 'throw', or 'continue' to make control flow explicit")
 		}
 	}
 }

@@ -126,7 +126,7 @@ func (r *Result) delegateValueType(expression syntax.Node, scope *scope) string 
 	}
 	if member := r.member(valueType, "value", r.expressionScope(expression, scope)); member != nil {
 		if setterOnly(member) {
-			r.addIssue(expression, "MYL2000", "Type '%s' is not a valid property delegate; property 'value' has no getter", valueType)
+			r.addIssue(expression, CodeSemanticError, "Type '%s' is not a valid property delegate; property 'value' has no getter", valueType)
 		}
 		return member.Type
 	}
@@ -135,7 +135,7 @@ func (r *Result) delegateValueType(expression syntax.Node, scope *scope) string 
 	}
 	switch primitiveType(valueType) {
 	case "int", "number", "bigint", "long", "string", "boolean":
-		r.addIssue(expression, "MYL2000", "Type '%s' is not a valid property delegate; expected a function, tuple, or object with a 'value' property", valueType)
+		r.addIssue(expression, CodeSemanticError, "Type '%s' is not a valid property delegate; expected a function, tuple, or object with a 'value' property", valueType)
 	}
 	return "any"
 }
@@ -143,10 +143,10 @@ func (r *Result) delegateValueType(expression syntax.Node, scope *scope) string 
 func (r *Result) delegateTupleType(expression syntax.Node, elements []syntax.Node, scope *scope) string {
 	switch {
 	case len(elements) == 0:
-		r.addIssue(expression, "MYL2000", "Property delegate tuple must not be empty")
+		r.addIssue(expression, CodeSemanticError, "Property delegate tuple must not be empty")
 		return "any"
 	case len(elements) > 2:
-		r.addIssue(expression, "MYL2000", "Property delegate tuple must have 1 or 2 elements, got %d", len(elements))
+		r.addIssue(expression, CodeSemanticError, "Property delegate tuple must have 1 or 2 elements, got %d", len(elements))
 		return "any"
 	}
 	result := r.Types[elements[0]]
@@ -161,14 +161,14 @@ func (r *Result) delegateTupleType(expression syntax.Node, elements []syntax.Nod
 		switch {
 		case !callable:
 			if actual := r.Types[elements[1]]; primitiveAssignmentType(actual) && actual != "unknown" {
-				r.addIssue(expression, "MYL2000", "Second element of property delegate tuple must be a setter function, got '%s'", actual)
+				r.addIssue(expression, CodeSemanticError, "Second element of property delegate tuple must be a setter function, got '%s'", actual)
 			}
 		case len(setter) == 0:
-			r.addIssue(expression, "MYL2000", "Setter function of property delegate tuple must have at least one parameter")
+			r.addIssue(expression, CodeSemanticError, "Setter function of property delegate tuple must have at least one parameter")
 		default:
 			expected := scope.annotationType(setter[0].TypeAnnotation, "any")
 			if primitiveAssignmentType(result) && primitiveAssignmentType(expected) && !assignable(result, expected) {
-				r.addIssue(expression, "MYL2000", "Getter type '%s' is not assignable to setter parameter type '%s'", result, expected)
+				r.addIssue(expression, CodeSemanticError, "Getter type '%s' is not assignable to setter parameter type '%s'", result, expected)
 			}
 		}
 	}
@@ -192,6 +192,6 @@ func (r *Result) checkPrimitiveDestructuring(binding, initializer syntax.Node, v
 	}
 	switch primitiveType(valueType) {
 	case "int", "number", "bigint", "long", "boolean":
-		r.addIssue(binding, "MYL2000", "Type '%s' cannot be destructured with an %s binding pattern", valueType, kind)
+		r.addIssue(binding, CodeSemanticError, "Type '%s' cannot be destructured with an %s binding pattern", valueType, kind)
 	}
 }

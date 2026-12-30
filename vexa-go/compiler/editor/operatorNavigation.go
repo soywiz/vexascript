@@ -2,8 +2,6 @@ package editor
 
 import (
 	"iter"
-	"slices"
-	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
@@ -82,40 +80,6 @@ func (d *Document) operators(pos *Position) iter.Seq[*operatorTarget] {
 			}
 		}
 	}
-}
-
-// Operators are spelled as punctuation at use sites. Use the same resolved
-// declaration as definition lookup, including the exact overload range.
-func (w Workspace) operatorReferences(doc *Document, target Location, name string, includeDeclaration bool) []Location {
-	path, _ := FilePath(target.URI)
-	token := strings.TrimPrefix(name, "operator")
-	if token == "==" || token == "<=>" {
-		token = "" // Comparison syntax can select a different operator.
-	}
-	uses := []Location{}
-	for _, candidate := range w.referencePrograms(doc, path, token) {
-		if candidate.Analysis == nil {
-			candidate = candidate.analyzedForReferences(w, doc)
-		}
-		for operator := range candidate.operators(nil) {
-			if operator.name.Name != name {
-				continue
-			}
-			if owner := w.operatorLocation(candidate, operator); owner != nil && *owner == target {
-				uses = append(uses, Location{candidate.URI, operator.location})
-			}
-		}
-	}
-	slices.SortFunc(uses, func(a, b Location) int {
-		if a.URI != b.URI {
-			return strings.Compare(a.URI, b.URI)
-		}
-		return compare(a.Range.Start, b.Range.Start)
-	})
-	if includeDeclaration {
-		return append([]Location{target}, uses...)
-	}
-	return uses
 }
 
 func (w Workspace) operatorHover(d *Document, target *operatorTarget) *Hover {

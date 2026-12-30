@@ -1,4 +1,14 @@
 import { BinaryExpression } from "compiler/syntax/ast";
+import type { TypeChecker } from "./TypeChecker";
+import { NamedType, type AnalysisType } from "./types";
+import { isIntType } from "./typeClassifiers";
+
+export function isIntEnumLikeType(checker: TypeChecker, type: AnalysisType): boolean {
+  if (isIntType(type)) return true;
+  if (!(type instanceof NamedType)) return false;
+  const declaration = checker.enumStatementsByName.get(type.name);
+  return !!declaration && isIntType(checker.enumUnderlyingValueType(declaration));
+}
 
 export abstract class EnumResolvedValue {}
 

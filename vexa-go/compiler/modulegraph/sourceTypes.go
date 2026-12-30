@@ -436,18 +436,6 @@ func (sources *declarationSources) installTypeImportAt(types map[string]analysis
 	}
 }
 
-func (sources *declarationSources) resolveDeclarationImport(path, specifier string, paths project.ImportPaths) (string, bool) {
-	target, err := sources.moduleLookup().resolve(path, specifier, paths, true)
-	if err != nil {
-		return "", false
-	}
-	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
-	if packageImport {
-		return resolveNodeModulesTypingsPath(path, specifier), true
-	}
-	return target, false
-}
-
 func (sources *declarationSources) declarationImportEntry(path, specifier string, paths project.ImportPaths) (string, bool) {
 	key := declarationKey{filepath.Dir(path), specifier}
 	if cached, ok := sources.importEntries[key]; ok {

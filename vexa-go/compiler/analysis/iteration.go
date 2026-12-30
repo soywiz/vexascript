@@ -161,7 +161,7 @@ func (r *Result) iterationScope(iterator, iterable syntax.Node, parent *scope, k
 	}
 	if valueType == "" {
 		if primitive := primitiveType(iterableType); kind == "of" && primitive != "" && primitive != "unknown" {
-			r.addIssue(iterable, "MYL2000", "Type '%s' is not iterable", iterableType)
+			r.addIssue(iterable, CodeSemanticError, "Type '%s' is not iterable", iterableType)
 		}
 		valueType = "any"
 	}

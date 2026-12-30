@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -14,7 +15,7 @@ func (d *Document) UnusedImportActions(diagnostics []ActionDiagnostic) []CodeAct
 		return nil
 	}
 	for _, diagnostic := range diagnostics {
-		if diagnostic.Code != "MYL3002" {
+		if diagnostic.Code != analysis.CodeStyleUnusedImport {
 			continue
 		}
 		for _, statement := range d.Program.Body {

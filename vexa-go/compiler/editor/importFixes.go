@@ -7,7 +7,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -16,12 +15,6 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/project"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
-
-var importableDiagnostics = []*regexp.Regexp{
-	regexp.MustCompile(`^Undefined variable '([A-Za-z_][A-Za-z0-9_]*)'$`),
-	regexp.MustCompile(`^Property '([A-Za-z_][A-Za-z0-9_]*)' does not exist on type '.+'$`),
-	regexp.MustCompile(`^Unknown type '\s*([A-Za-z_][A-Za-z0-9_]*).*?'\. Expected builtin type \(int, number, string, boolean, bigint, long, void\) or declared class/interface(?:/type parameter)?$`),
-}
 
 type importCandidate struct {
 	name      string
@@ -46,15 +39,9 @@ func (w Workspace) AutoImportActions(doc *Document, diagnostics []ActionDiagnost
 		if diagnostic.Source != "vexa-sema" {
 			continue
 		}
-		for _, pattern := range importableDiagnostics {
-			if captures := pattern.FindStringSubmatch(diagnostic.Message); len(captures) > 1 {
-				name := captures[1]
-				if !requested[name] && !imported[name] {
-					requested[name] = true
-					names = append(names, name)
-				}
-				break
-			}
+		if name := importableDiagnosticName(diagnostic.Message); name != "" && !requested[name] && !imported[name] {
+			requested[name] = true
+			names = append(names, name)
 		}
 	}
 	if len(names) == 0 {

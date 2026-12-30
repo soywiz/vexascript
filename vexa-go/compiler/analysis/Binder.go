@@ -83,64 +83,7 @@ func (r *Result) statements(body []syntax.Node, s *scope) {
 	if !r.skipTypeChecks {
 		r.checkDuplicateDeclarations(body, s)
 	}
-	for _, statement := range body {
-		switch node := declaration(statement).(type) {
-		case *syntax.Namespace:
-			s.registerNamespace(node, declarationModule(s.ambientOrigin(node)))
-		case *syntax.TypeAlias:
-			s.defineAlias(node.Name.Name, node)
-		case *syntax.AnnotationStatement:
-			if !r.skipTypeChecks {
-				if s.annotations == nil {
-					s.annotations = make(map[string]*syntax.AnnotationStatement)
-				}
-				s.annotations[node.Name.Name] = node
-			}
-		case *syntax.Interface:
-			r.Interfaces[node.Name.Name] = node
-			if !s.namedInterfaces || s.aliases[node.Name.Name].object == nil {
-				s.setAlias(node.Name.Name, interfaceAlias(node, s))
-			}
-		case *syntax.Enum:
-			r.Enums[node.Name.Name] = node
-		}
-	}
-	// Function declarations are visible throughout their lexical scope.
-	for _, node := range body {
-		switch statement := declaration(node).(type) {
-		case *syntax.Class:
-			r.declareClass(statement, s)
-			r.registerClassOperators(statement)
-		case *syntax.Variable:
-			if statement.ReceiverType == nil {
-				for _, declarator := range statement.Declarators() {
-					for _, name := range syntax.BindingIdentifiers(declarator.Name) {
-						if s.names[name.Name] != nil || s.futureBindings[name.Name] != nil {
-							continue
-						}
-						valueType := s.ambientDeclarationScope(declarator).annotationType(declarator.TypeAnnotation, "any")
-						if s.global {
-							r.bind(s, name, declarator, declarator.DeclarationKind, valueType)
-							continue
-						}
-						if s.futureBindings == nil {
-							s.futureBindings = make(map[string]*Binding)
-						}
-						s.futureBindings[name.Name] = &Binding{Name: name, Declaration: declarator, Kind: declarator.DeclarationKind, Type: valueType, declaredIn: s}
-					}
-				}
-			}
-		case *syntax.Function:
-			if statement.ReceiverType != nil {
-				r.registerFunctionExtension(statement, s)
-			} else {
-				result := s.annotationType(statement.ReturnType, "any")
-				prior := s.names[statement.Name.Name]
-				binding := r.bind(s, statement.Name, statement, "function", callableResult(result, statement.Async || statement.Sync, statement.Generator))
-				binding.overloaded = prior != nil && prior.Kind == "function"
-			}
-		}
-	}
+	r.declarationIndexForStatements(body, s)
 	r.declareOverloads(body, s)
 	for _, node := range body {
 		r.statement(declaration(node), s)
@@ -263,7 +206,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 	for _, parameter := range parameters {
 		if !r.skipTypeChecks && requireAnnotation && !r.program.TypeScript && parameter.TypeAnnotation == nil && parameter.DefaultValue == nil {
 			if identifier, ok := parameter.Name.(*syntax.Identifier); ok && !parameter.ThisParameter {
-				r.addIssue(identifier, "MYL2023", "Parameter '%s' must declare an explicit type annotation", identifier.Name)
+				r.addIssue(identifier, CodeMissingParameterType, "Parameter '%s' must declare an explicit type annotation", identifier.Name)
 			}
 		}
 		valueType := r.expression(parameter.DefaultValue, local)
@@ -271,7 +214,7 @@ func (r *Result) parameterScope(parameters []*syntax.Parameter, parent *scope, r
 		if !r.skipTypeChecks && parameter.Rest && parameter.TypeAnnotation != nil &&
 			(primitiveType(parameterType) != "" && parameterType != "unknown" || parameter.TypeAnnotation.Name == "any") {
 			if identifier, ok := parameter.Name.(*syntax.Identifier); ok {
-				r.addIssue(parameter.TypeAnnotation, "MYL2000", "Rest parameter '%s' must have an array type", identifier.Name)
+				r.addIssue(parameter.TypeAnnotation, CodeSemanticError, "Rest parameter '%s' must have an array type", identifier.Name)
 			}
 		}
 		if unresolved[parameter] {

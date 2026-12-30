@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"ordering-diagnostics/operands.vx","params":{"textDocument":{"uri":"@ROOT_URI@/operands.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/operands.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":3}
+{"jsonrpc":"2.0","method":"exit","params":{}}

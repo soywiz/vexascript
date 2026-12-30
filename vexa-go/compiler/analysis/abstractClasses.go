@@ -20,7 +20,7 @@ func (r *Result) checkAbstractConstruction(callee syntax.Node) {
 	}
 	if binding := r.Bindings[name]; binding != nil && binding.Kind == "class" {
 		if class := r.classes[binding.Type].Declaration; class != nil && class.Abstract {
-			r.addIssue(name, "MYL2000", "Cannot instantiate abstract class '%s'", class.Name.Name)
+			r.addIssue(name, CodeSemanticError, "Cannot instantiate abstract class '%s'", class.Name.Name)
 		}
 	}
 }
@@ -34,7 +34,7 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope, inheri
 	for _, requirement := range inherited.requirements {
 		if !concrete[requirement.name] {
 			r.Issues = append(r.Issues, Issue{
-				Code: "MYL2024", Range: class.Name.Location(),
+				Code: CodeAbstractMemberNotImplemented, Range: class.Name.Location(),
 				Message: fmt.Sprintf("Non-abstract class '%s' does not implement inherited abstract member '%s' from class '%s'",
 					class.Name.Name, requirement.name, requirement.owner),
 				Data: AbstractMemberDiagnostic{class.Name.Name, requirement.owner, requirement.name},
@@ -50,7 +50,7 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope, inheri
 			own, implemented := r.classContractMember(class, origin, requirement.name, false)
 			if found && expected.method && implemented && !r.satisfiesMemberContract(own, expected) {
 				expectedLabel := expected.label()
-				r.addOverrideTypeIssue("MYL2026", method.Name.Range, class.Name.Name, requirement.owner, requirement.name, expectedLabel,
+				r.addOverrideTypeIssue(CodeAbstractMemberSignatureMismatch, method.Name.Range, class.Name.Name, requirement.owner, requirement.name, expectedLabel,
 					fmt.Sprintf("Class '%s' does not correctly implement abstract member '%s' from class '%s'. Expected signature '%s'",
 						class.Name.Name, requirement.name, requirement.owner, expectedLabel))
 			}

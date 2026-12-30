@@ -430,10 +430,15 @@ func (p *parser) typeParameters() []*TypeParameter {
 			defaultType = &Identifier{p.location(IdentifierKind, typeStart), typeName}
 		}
 		parameters = append(parameters, &TypeParameter{p.location(TypeParameterKind, start), name, constraint, defaultType, isConst})
-		if !p.take(",") || p.is(">") || p.is(">>") || p.is(">>>") {
-			p.expectTypeClose()
-			return parameters
+		if p.take(",") {
+			if !p.is(">") && !p.is(">>") && !p.is(">>>") {
+				continue
+			}
+		} else if !strings.HasPrefix(p.value(), ">") {
+			p.fail("Expected ',' or '>' in type parameter list")
 		}
+		p.expectTypeClose()
+		return parameters
 	}
 }
 

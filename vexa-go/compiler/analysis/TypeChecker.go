@@ -58,7 +58,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		}
 	case *syntax.Label:
 		if s.control.label(node.Label.Name) != nil {
-			r.addIssue(node.Label, "MYL2000", "Duplicate active statement label '%s'", node.Label.Name)
+			r.addIssue(node.Label, CodeSemanticError, "Duplicate active statement label '%s'", node.Label.Name)
 		}
 		outer := s.control.labels
 		s.control.labels = &controlFlowLabel{name: node.Label.Name, loop: labelsLoop(node.Body), outer: outer}
@@ -109,10 +109,10 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		if !node.Declared && node.Initializer == nil {
 			switch node.DeclarationKind {
 			case "const", "val":
-				r.addIssue(node.Name, "MYL2000", "'%s' declarations must be initialized", node.DeclarationKind)
+				r.addIssue(node.Name, CodeSemanticError, "'%s' declarations must be initialized", node.DeclarationKind)
 			case "var":
 				if identifier, ok := node.Name.(*syntax.Identifier); ok && node.TypeAnnotation == nil {
-					r.addIssue(identifier, "MYL2000", "Variable '%s' implicitly has an 'any' type", identifier.Name)
+					r.addIssue(identifier, CodeSemanticError, "Variable '%s' implicitly has an 'any' type", identifier.Name)
 				}
 			}
 		}
@@ -141,6 +141,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.bindPattern(node.Name, node, s, node.DeclarationKind, chosen)
 		if name, ok := node.Name.(*syntax.Identifier); ok {
 			if node.TypeAnnotation != nil {
+				r.Bindings[name].unresolvedType = unknownType
 				r.Bindings[name].member = typeMember{name: node.TypeAnnotation.Name, scope: typeScope}
 			} else {
 				binding := r.Bindings[name]
@@ -301,7 +302,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			local := s.child()
 			if parameter := node.CatchClause.Parameter; parameter != nil {
 				if annotation := node.CatchClause.TypeAnnotation; annotation != nil && annotation.Name != "any" && annotation.Name != "unknown" {
-					r.addIssue(annotation, "MYL2000", "Catch parameter type must be 'any' or 'unknown'")
+					r.addIssue(annotation, CodeSemanticError, "Catch parameter type must be 'any' or 'unknown'")
 				}
 				r.bindPattern(parameter, node.CatchClause, local, "parameter", typeName(node.CatchClause.TypeAnnotation, "any"))
 			}
@@ -388,7 +389,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		case syntax.UndefinedLiteral:
 			valueType = "undefined"
 		case syntax.MissingExpression:
-			r.addIssue(node, "MYL2000", "Expected an expression")
+			r.addIssue(node, CodeSemanticError, "Expected an expression")
 			valueType = "unknown"
 		}
 	case *syntax.ReceiverLabel:
@@ -396,7 +397,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			valueType = binding.Type
 			r.ReceiverLabels[node] = r.ReceiverBindings[binding]
 		} else {
-			r.addIssue(node, "MYL2001", "Undefined receiver label '%s'", node.Label)
+			r.addIssue(node, CodeUndefinedVariable, "Undefined receiver label '%s'", node.Label)
 		}
 	case *syntax.Identifier:
 		if node.Name == "%" && r.pipeTopic.scope != nil {
@@ -451,7 +452,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				r.ReceiverNames[node] = receiver
 			}
 		} else {
-			r.addIssue(node, "MYL2001", "Undefined variable '%s'", node.Name)
+			r.addIssue(node, CodeUndefinedVariable, "Undefined variable '%s'", node.Name)
 		}
 	case *syntax.Class:
 		r.checkNodeAnnotations(node, s)
@@ -503,7 +504,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			break
 		}
 		if assignment && !isAssignmentTarget(node.Left) {
-			r.addIssue(node.Left, "MYL2000", "Invalid assignment target: left side must be an identifier or member access")
+			r.addIssue(node.Left, CodeSemanticError, "Invalid assignment target: left side must be an identifier or member access")
 		}
 		priorWriteTarget := r.pureWriteTarget
 		if assignment && node.Operator == "=" {
@@ -586,7 +587,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		r.recordIntegerDivisionWarning(node, valueType)
 	case *syntax.Update:
 		if !isLValueExpression(node.Argument) {
-			r.addIssue(node.Argument, "MYL2000", "The left-hand side of an increment/decrement operator must be a variable or property access")
+			r.addIssue(node.Argument, CodeSemanticError, "The left-hand side of an increment/decrement operator must be a variable or property access")
 		}
 		valueType = r.expression(node.Argument, s)
 		if !r.skipTypeChecks && !r.checkReadonlyWrite(node.Argument, s) {
@@ -595,7 +596,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				operand += " | undefined"
 			}
 			if r.invalidUpdateType(operand, s) {
-				r.addIssue(node.Argument, "MYL2021", "Operator '%s' cannot be applied to type '%s'", node.Operator, optionalTypeLabel(operand))
+				r.addIssue(node.Argument, CodeOperatorNotApplicable, "Operator '%s' cannot be applied to type '%s'", node.Operator, optionalTypeLabel(operand))
 			}
 		}
 	case *syntax.Unary:
@@ -603,7 +604,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		switch node.Operator {
 		case "yield", "yield*":
 			if !s.control.generator {
-				r.addIssue(node, "MYL2016", "The 'yield' keyword is only allowed inside generator functions")
+				r.addIssue(node, CodeYieldOutsideGenerator, "The 'yield' keyword is only allowed inside generator functions")
 				valueType = "any"
 			} else {
 				r.observeYield(node, valueType, s)
@@ -623,7 +624,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			valueType = "undefined"
 		case "await":
 			if s.functionDepth > 0 && !s.control.async && !r.skipTypeChecks {
-				r.addIssue(node, "MYL2000", "The 'await' keyword is only allowed inside async or sync functions or at the top level")
+				r.addIssue(node, CodeSemanticError, "The 'await' keyword is only allowed inside async or sync functions or at the top level")
 				valueType = "unknown"
 				break
 			}
@@ -639,7 +640,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				end.Offset += len(node.Operator)
 				end.Column += len(node.Operator)
 				r.Issues = append(r.Issues, Issue{
-					Code: "MYL2000", Message: "The 'go' operator is only allowed inside sync functions",
+					Code: CodeSemanticError, Message: "The 'go' operator is only allowed inside sync functions",
 					Range: lexer.Range{Start: start, End: end},
 				})
 			}
@@ -771,7 +772,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			} else if member := r.member(of, name.Name, r.expressionScope(node.Object, s)); member != nil {
 				r.Bindings[name] = member
 				if setterOnly(member) && node != r.pureWriteTarget {
-					r.addIssue(name, "MYL2000", "Property '%s' on type '%s' has no getter", name.Name, of)
+					r.addIssue(name, CodeSemanticError, "Property '%s' on type '%s' has no getter", name.Name, of)
 				}
 				valueType = member.Type
 				if !callee && member.Kind == "method" && member.declaredIn != nil {
@@ -837,11 +838,11 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		case syntax.PatternType:
 			if syntax.PrimitiveMatcher(node.Right.Type.Name) == "" {
 				if binding := r.Bindings[node.Right.Type]; binding == nil || binding.Kind != "class" {
-					r.addIssue(node.Right.Type, "MYL2000", "The right side of 'is' must be a class name or built-in matcher pattern")
+					r.addIssue(node.Right.Type, CodeSemanticError, "The right side of 'is' must be a class name or built-in matcher pattern")
 				}
 			}
 		case syntax.PatternExpression:
-			r.addIssue(node.Right.Operand, "MYL2000", "The right side of 'is' must be a class name or built-in matcher pattern")
+			r.addIssue(node.Right.Operand, CodeSemanticError, "The right side of 'is' must be a class name or built-in matcher pattern")
 		}
 		valueType = "boolean"
 	case *syntax.Match:
@@ -914,7 +915,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				return false
 			}
 		}) {
-			r.addIssue(node, "MYL2000", "Spread types may only be created from object types; got '%s'", valueType)
+			r.addIssue(node, CodeSemanticError, "Spread types may only be created from object types; got '%s'", valueType)
 		}
 	case *syntax.Assertion:
 		if node.Kind == syntax.SatisfiesExpression {
@@ -935,7 +936,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				if to == "object" && target.name != "object" {
 					to = target.name
 				}
-				r.addIssue(node.TypeAnnotation, "MYL2000", "Type '%s' does not satisfy target type '%s'", from, to)
+				r.addIssue(node.TypeAnnotation, CodeSemanticError, "Type '%s' does not satisfy target type '%s'", from, to)
 				r.nestedTypeMismatch(node.Expression, from, to)
 			}
 			break
@@ -949,10 +950,11 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				from := r.expressionType(node.Expression, s).comparisonType()
 				to := (typeMember{name: typeName(node.TypeAnnotation, valueType), scope: s}).comparisonType()
 				if !r.assertionTypesOverlap(node.Expression, from, to) {
-					r.addIssue(node.TypeAnnotation, "MYL2000", "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other",
+					r.addIssue(node.TypeAnnotation, CodeSemanticError, "Type assertion from '%s' to '%s' may be unsafe because neither type is assignable to the other",
 						assertionLabel(from, valueType), assertionLabel(to, asserted))
 				}
 			}
+			r.typeMembers[node] = typeMember{name: typeName(node.TypeAnnotation, asserted), scope: s}
 			valueType = asserted
 		}
 	case *syntax.NonNull:
@@ -1087,4 +1089,19 @@ func (r *Result) valueBranch(node syntax.Node, s *scope) string {
 	default:
 		return r.expression(branch, s)
 	}
+}
+
+func (r *Result) reportMissingOperatorOverload(binary *syntax.Binary, left, right string) {
+	r.addIssue(r.binaryOperatorNode(binary), CodeOperatorNotDefined, "Operator '%s' is not defined for types '%s' and '%s'",
+		binary.Operator, left, right)
+}
+
+func (r *Result) orderingOperandLabel(node syntax.Node, name string) string {
+	if name == "object" {
+		if member := r.typeMembers[node]; member.shape != nil {
+			return structuralAssignmentDiagnostic(member)
+		}
+		return r.TextualType(node)
+	}
+	return optionalTypeLabel(name)
 }

@@ -242,11 +242,11 @@ func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
 			continue
 		}
 		if expected.name == "" {
-			r.addIssue(attribute, "MYL2000", "No parameter named '%s'", attribute.Name)
+			r.addIssue(attribute, CodeSemanticError, "No parameter named '%s'", attribute.Name)
 			continue
 		}
 		if provided[attribute.Name] {
-			r.addIssue(attribute, "MYL2000", "Parameter '%s' specified more than once", attribute.Name)
+			r.addIssue(attribute, CodeSemanticError, "Parameter '%s' specified more than once", attribute.Name)
 		}
 		provided[attribute.Name] = true
 		if actual == "unknown" || actual == "any" {
@@ -263,7 +263,7 @@ func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
 		if location == nil {
 			location = attribute
 		}
-		r.addIssue(location, "MYL2000", "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, attribute.Name, expected.name)
+		r.addIssue(location, CodeSemanticError, "Argument of type '%s' is not assignable to parameter '%s' of type '%s'", actual, attribute.Name, expected.name)
 		r.nestedTypeMismatch(location, actual, expected.name)
 	}
 	if check {
@@ -271,7 +271,7 @@ func (r *Result) checkJSXAttributes(element *syntax.JSX, origin *scope) {
 		for _, field := range shape.fields {
 			name := propertyKey(field.name)
 			if !provided[name] && !field.optional && !allowsMissingJSXProperty(field.member) {
-				r.addIssue(element.Reference, "MYL2000", "Missing required argument for parameter '%s'", name)
+				r.addIssue(element.Reference, CodeSemanticError, "Missing required argument for parameter '%s'", name)
 			}
 		}
 	}

@@ -1818,6 +1818,22 @@
   {"name": "ordering-diagnostics-error", "args": ["bundle", "negative.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "ordering-diagnostics/negative.vx", "destination": "negative.vx"}
   ], "exitCode": 1},
+  {"name": "ordering-operands-error", "args": ["bundle", "operands.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ordering-diagnostics/operands.vx", "destination": "operands.vx"}
+  ], "exitCode": 1},
+  {"name": "lsp-ordering-operands", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-ordering-operands.input"},
+  {"name": "ordering-constraint-error", "args": ["bundle", "constraint.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ordering-diagnostics/constraint.vx", "destination": "constraint.vx"}
+  ], "exitCode": 1},
+  {"name": "optional-alias-bundle", "args": ["bundle", "optional-alias.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "ordering-diagnostics/optional-alias.vx", "destination": "optional-alias.vx"}
+  ], "files": {"checked.mjs": "optional-alias-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "optional-alias-bundle.run.expected"}},
+  {"name": "function-result-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "function-result/valid.vx", "destination": "valid.vx"}
+  ], "files": {"checked.mjs": "function-result-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "function-result-bundle.run.expected"}},
+  {"name": "function-result-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
+    {"source": "function-result/invalid.vx", "destination": "invalid.vx"}
+  ], "exitCode": 1},
   {"name": "callable-scope-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "callable-scope/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "callable-scope-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "callable-scope-bundle.run.expected"}},
