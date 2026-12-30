@@ -235,6 +235,8 @@ In `.vx` files, public top-level runtime declarations are exported implicitly un
 **Named arguments:** `connect(port: 8080, host: "localhost")`
 
 Evaluate arguments once in written order, then pass values in parameter order.
+Follow an import alias to its declaration. For an inherited constructor, use
+the base parameter names and substitute the inherited type arguments.
 
 **Tail lambdas:**
 

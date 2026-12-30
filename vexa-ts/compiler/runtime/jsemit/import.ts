@@ -35,7 +35,7 @@ function extensionRuntimeNames(e: Emitter, importedName: string): string[] {
 }
 
 function importedOverloadRuntimeNames(e: Emitter, importedName: string, localName: string): string[] {
-  const overloads = e.overloads.get(importedName);
+  const overloads = e.overloads.get(localName);
   if (!overloads || overloads.length <= 1) {
     return [];
   }
@@ -45,8 +45,8 @@ function importedOverloadRuntimeNames(e: Emitter, importedName: string, localNam
       if (localName === importedName) {
         return overload.emittedName;
       }
-      const localRuntimeName = overloadedFunctionNameFromParameterTypes(localName, overload.parameterTypes);
-      return `${overload.emittedName} as ${localRuntimeName}`;
+      const importedRuntimeName = overloadedFunctionNameFromParameterTypes(importedName, overload.parameterTypes);
+      return `${importedRuntimeName} as ${overload.emittedName}`;
     });
 }
 

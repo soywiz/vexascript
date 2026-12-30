@@ -1,3 +1,4 @@
+import { declaredParameterNames } from "compiler/analysis/callParameters";
 import { emitListElement, type Emitter } from "./emitter";
 import { FunctionType } from "compiler/analysis/types";
 import {
@@ -5,22 +6,17 @@ import {
   NamedArgument, NodeKind, RegExpLiteral, StringLiteral
 } from "compiler/syntax/ast";
 
-/**
- * Resolves the positional parameter names of a call's callee so named
- * arguments can be reordered. Top-level functions and class constructors come
- * from the collected parameter-name map; any other callable (methods, locals
- * holding a function value) is resolved from its analyzed function type.
- */
 function resolveCalleeParameterNames(e: Emitter, callee: Expr): string[] | null {
-  if (callee instanceof Identifier) {
-    const fromDeclarations = e.parameterNames.get(callee.name);
-    if (fromDeclarations) {
-      return fromDeclarations;
-    }
-  }
   const calleeType = e.expressionTypes?.get(callee);
   if (calleeType instanceof FunctionType) {
     return calleeType.parameters.map(parameter => parameter.name);
+  }
+  if (callee instanceof Identifier) {
+    const declaration = e.callableDeclarations.get(callee.name);
+    if (declaration) {
+      const names = declaredParameterNames(declaration, e.callableDeclarations);
+      if (names) return names;
+    }
   }
   return null;
 }

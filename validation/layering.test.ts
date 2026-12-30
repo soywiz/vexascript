@@ -142,10 +142,8 @@ describe("layering", () => {
     // Shrink these lists as the remaining responsibilities move into paired modules.
     const tsOnly = new Set(["types", "issueCodes", "declarationIndex", "projectIndex"]);
     const goOnly = new Set([
-      "arithmetic", "callableBodies", "classInstances", "domMembers", "exportComparison", "extensions",
-      "functionValues", "invocationSignatures", "literalCompletions", "matchFlow", "memberCompletion",
-      "primitiveMembers", "recordAssignments", "runtime", "runtimeMembers", "typeNavigation",
-      "typeShapes", "unusedImports"
+      "exportComparison", "invocationSignatures", "literalCompletions", "memberCompletion",
+      "primitiveMembers", "recordAssignments", "runtime", "runtimeMembers", "typeNavigation"
     ]);
     const ts = await modules("ts", "analysis");
     const go = await modules("go", "analysis");

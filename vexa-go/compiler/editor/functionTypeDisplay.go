@@ -35,14 +35,6 @@ func formatParameterLabel(name, annotation string, optional, rest bool) string {
 	return name + ": " + annotation
 }
 
-func constructorParameterLabel(name string, annotation *syntax.Identifier, optional, rest bool) string {
-	typeName := "unknown"
-	if annotation != nil {
-		typeName = annotation.Name
-	}
-	return formatParameterLabel(name, typeName, optional, rest)
-}
-
 type parameterDisplay uint8
 
 const (

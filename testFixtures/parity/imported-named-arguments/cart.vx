@@ -1,0 +1,4 @@
+class Pair<T>(val title: string, val count: T)
+fun describe(title: string, count: number) => title + count
+fun label(value: number) => "numeric"
+fun label(value: string) => "text"

@@ -48,7 +48,7 @@ func (w Workspace) signatureHelpForInvocation(d *Document, context *invocationCo
 				return context.buildSignatureHelp("new "+signature.Name, signature.Parameters, "", readDocumentation(signature.Comments))
 			}
 		}
-		return context.constructorSignature(class, true)
+		return context.constructorSignature(d, class, true)
 	case *syntax.Class:
 		base, name := node, node.BaseName()
 		class := w.resolveConstructorSignature(d, base.ExtendsType)
@@ -58,7 +58,7 @@ func (w Workspace) signatureHelpForInvocation(d *Document, context *invocationCo
 				class = hierarchy.document(owner.path).classDeclarations()[owner.name]
 			}
 		}
-		return context.constructorSignature(class, false)
+		return context.constructorSignature(d, class, false)
 	}
 	selected, _ := context.node.(*syntax.Call)
 	if selected == nil {
@@ -89,10 +89,10 @@ func (w Workspace) signatureHelpForInvocation(d *Document, context *invocationCo
 		}
 		documentation = readDocumentation(node.Comments)
 	case *syntax.Class:
-		return context.constructorSignature(node, false)
+		return context.constructorSignature(d, node, false)
 	case *syntax.Import:
 		if class := w.resolveConstructorSignature(d, selected.Callee); class != nil {
-			return context.constructorSignature(class, false)
+			return context.constructorSignature(d, class, false)
 		}
 		return d.callableSignatureHelp(selected, context)
 	default:
@@ -140,7 +140,7 @@ func signatureInfo(name string, labels []string, result, documentation string) S
 	return Signature{label, parameters, documentation}
 }
 
-func (context *invocationContext) constructorSignature(class *syntax.Class, explicit bool) *SignatureHelp {
+func (context *invocationContext) constructorSignature(d *Document, class *syntax.Class, explicit bool) *SignatureHelp {
 	if class == nil {
 		return nil
 	}
@@ -150,5 +150,5 @@ func (context *invocationContext) constructorSignature(class *syntax.Class, expl
 	} else if identifier, ok := context.callee.(*syntax.Identifier); ok {
 		name = identifier.Name
 	}
-	return context.buildSignatureHelp(name, constructorParameterLabels(class), result, "")
+	return context.buildSignatureHelp(name, d.Analysis.ConstructorParameterLabels(context.callee, class), result, "")
 }

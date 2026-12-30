@@ -36,7 +36,7 @@ import {
 import { type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 import {
   type ArrayComprehension, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression,
-  BigIntLiteral, BinaryExpression, type BindingName, BlockStatement, BooleanLiteral, CallExpression,
+  BigIntLiteral, BinaryExpression, BlockStatement, BooleanLiteral, CallExpression,
   ChainExpression, CharacterLiteral, ClassExpression, ClassMethodMember, ClassStatement, CommaExpression,
   compoundAssignmentBinaryOperator, ConditionalExpression, DoWhileStatement, EnumStatement, ExportStatement,
   Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement,
@@ -610,17 +610,6 @@ function intOperation(left: string, operator: string, right: string): string {
   if (operator === "*") return `Math.imul(${left}, ${right})`;
   if (operator === "/") return `(${left} / ${right}) | 0`;
   return `${left} ${operator} ${right} | 0`;
-}
-
-function parameterBindingName(name: BindingName | undefined): string | null {
-  return name instanceof Identifier ? (name as Identifier).name : null;
-}
-
-function functionParameterNames(parameters: FunctionParameter[]): string[] {
-  return parameters
-    .filter((parameter) => parameter.thisParameter !== true)
-    .map((parameter) => parameterBindingName(parameter.name))
-    .filter((name): name is string => name !== null);
 }
 
 export function implicitReceiver(e: Emitter): string {
@@ -1627,7 +1616,7 @@ interface EmitProgramRuntimeContext extends DecoratorOptions {
   constructableOnlyNames: Set<string>;
   runtimeConstructorNames: Set<string>;
   moduleObjectNames: Set<string>;
-  parameterNames: Map<string, string[]>;
+  callableDeclarations: Map<string, ClassStatement | FunctionStatement>;
   javaScriptImplementations: Map<string, JavaScriptImplementationInfo>;
   jsNames: Map<string, string>;
   variableDelegateDeclarations: ReadonlyMap<Node, RuntimeVariableDelegateInfo>;
@@ -1653,7 +1642,7 @@ export interface EmitProgramRuntimeSeed {
   interfaceMethodNames: Map<string, Set<string>>;
   constructableCandidates: Array<{ variableName: string; typeName: string }>;
   moduleObjectNames: Set<string>;
-  parameterNames: Map<string, string[]>;
+  callableDeclarations: Map<string, ClassStatement | FunctionStatement>;
   javaScriptImplementations: Map<string, JavaScriptImplementationInfo>;
   jsNames: Map<string, string>;
   enumInfos: Map<string, RuntimeEnumInfo>;
@@ -1710,7 +1699,7 @@ function cloneRuntimeSeed(seed: EmitProgramRuntimeSeed): EmitProgramRuntimeSeed 
     interfaceMethodNames: cloneSetMapValues(seed.interfaceMethodNames),
     constructableCandidates: [...seed.constructableCandidates],
     moduleObjectNames: new Set(seed.moduleObjectNames),
-    parameterNames: cloneMapArrayValues(seed.parameterNames),
+    callableDeclarations: new Map(seed.callableDeclarations),
     javaScriptImplementations: new Map(seed.javaScriptImplementations),
     jsNames: new Map(seed.jsNames),
     enumInfos: new Map(seed.enumInfos)
@@ -1732,7 +1721,7 @@ function emptyEmitProgramRuntimeSeed(): EmitProgramRuntimeSeed {
     interfaceMethodNames: new Map<string, Set<string>>(),
     constructableCandidates: [],
     moduleObjectNames: new Set<string>(),
-    parameterNames: new Map<string, string[]>(),
+    callableDeclarations: new Map<string, ClassStatement | FunctionStatement>(),
     javaScriptImplementations: new Map<string, JavaScriptImplementationInfo>(),
     jsNames: new Map<string, string>(),
     enumInfos: new Map<string, RuntimeEnumInfo>()
@@ -1760,7 +1749,7 @@ export function createEmitProgramRuntimeSeed(
   const interfaceMethodNames: Map<string, Set<string>> = seed.interfaceMethodNames;
   const constructableCandidates: Array<{ variableName: string; typeName: string }> = seed.constructableCandidates;
   const moduleObjectNames: Set<string> = seed.moduleObjectNames;
-  const parameterNames: Map<string, string[]> = seed.parameterNames;
+  const callableDeclarations: Map<string, ClassStatement | FunctionStatement> = seed.callableDeclarations;
   const javaScriptImplementations: Map<string, JavaScriptImplementationInfo> = seed.javaScriptImplementations;
   const jsNames: Map<string, string> = seed.jsNames;
   const enumInfos: Map<string, RuntimeEnumInfo> = seed.enumInfos;
@@ -1798,8 +1787,8 @@ export function createEmitProgramRuntimeSeed(
         if (!fn.declared && (includeOverload?.(statement) ?? true)) {
           appendMapArrayValue(overloadBuckets, fn.name.name, fn);
         }
-        if (!parameterNames.has(fn.name.name)) {
-          parameterNames.set(fn.name.name, functionParameterNames(fn.parameters));
+        if (!callableDeclarations.has(fn.name.name)) {
+          callableDeclarations.set(fn.name.name, fn);
         }
         continue;
       }
@@ -1836,21 +1825,8 @@ export function createEmitProgramRuntimeSeed(
       if (classHasValueDelegateMember(classStatement)) {
         valueDelegateClassNames.add(classStatement.name.name);
       }
-      if (!parameterNames.has(classStatement.name.name)) {
-        const primaryNames = (classStatement.primaryConstructorParameters ?? [])
-          .map((parameter) => parameterBindingName(parameter.name))
-          .filter((name): name is string => name !== null);
-        if (primaryNames.length > 0) {
-          parameterNames.set(classStatement.name.name, primaryNames);
-        } else {
-          const constructor = classStatement.members.find(
-            (member): member is ClassMethodMember =>
-              member instanceof ClassMethodMember && member.name.name === "constructor"
-          );
-          if (constructor) {
-            parameterNames.set(classStatement.name.name, functionParameterNames(constructor.parameters));
-          }
-        }
+      if (!callableDeclarations.has(classStatement.name.name)) {
+        callableDeclarations.set(classStatement.name.name, classStatement);
       }
       for (const member of classStatement.members) {
         if (!(member instanceof ClassMethodMember) || !member.operator) {
@@ -1933,7 +1909,7 @@ export function createEmitProgramRuntimeSeed(
     interfaceMethodNames,
     constructableCandidates,
     moduleObjectNames,
-    parameterNames,
+    callableDeclarations,
     javaScriptImplementations,
     jsNames,
     enumInfos
@@ -1981,7 +1957,7 @@ export function createEmitProgramRuntimeContext(
   const runtimeConstructorNames = new Set<string>();
   const moduleObjectNames = new Set<string>(seed.moduleObjectNames);
   const constructableCandidates = seed.constructableCandidates;
-  const parameterNames = seed.parameterNames;
+  const callableDeclarations = seed.callableDeclarations;
   const javaScriptImplementations = seed.javaScriptImplementations;
   const jsNames = seed.jsNames;
   const importedOverloadAliases: Array<{ importedName: string; localName: string }> = [];
@@ -2001,9 +1977,14 @@ export function createEmitProgramRuntimeContext(
         const origin = options.importedSymbols?.get(localName)?.declarationOrigin;
         // A forwarding module may rename the class before the local import.
         importedOverloadAliases.push({ importedName: origin?.exportedName ?? specifier.imported.name, localName });
-        if (origin && localName !== origin.exportedName) {
+        if (origin) {
           const declaration = unwrapExportedDeclaration(origin.statement);
-          if (declaration instanceof EnumStatement) enumInfos.set(localName, runtimeEnumInfo(declaration));
+          if (declaration instanceof ClassStatement || declaration instanceof FunctionStatement) {
+            callableDeclarations.set(localName, declaration);
+          }
+          if (localName !== origin.exportedName && declaration instanceof EnumStatement) {
+            enumInfos.set(localName, runtimeEnumInfo(declaration));
+          }
         }
         if (options.allowUnresolvedExtensionProperties && !importStatement.typeOnly && !specifier.typeOnly) {
           unresolvedPropertyImports.add(localName);
@@ -2060,9 +2041,9 @@ export function createEmitProgramRuntimeContext(
       interfaceMethodNames.set(key, existing);
     }
     constructableCandidates.push(...statementSeed.constructableCandidates);
-    for (const [key, value] of statementSeed.parameterNames) {
-      if (!parameterNames.has(key)) {
-        parameterNames.set(key, value);
+    for (const [key, value] of statementSeed.callableDeclarations) {
+      if (!callableDeclarations.has(key)) {
+        callableDeclarations.set(key, value);
       }
     }
     for (const [key, value] of statementSeed.javaScriptImplementations) {
@@ -2086,33 +2067,24 @@ export function createEmitProgramRuntimeContext(
     }
   }
 
-
-  const overloads = new Map<string, RuntimeOverloadInfo[]>();
-  for (const [name, functions] of overloadBuckets) {
-    if (functions.length <= 1) {
-      continue;
-    }
-    const distinct = distinctRuntimeOverloads(name, functions);
-    if (distinct.length > 1) overloads.set(name, distinct);
-  }
-
   for (const { importedName, localName } of importedOverloadAliases) {
     if (localName === importedName) {
       continue;
     }
     if (classNames.has(importedName)) {
       classNames.add(localName);
-      const parameters = parameterNames.get(importedName);
-      if (parameters && !parameterNames.has(localName)) {
-        parameterNames.set(localName, parameters);
-      }
     }
+    const declaration = callableDeclarations.get(importedName);
+    if (declaration && !callableDeclarations.has(localName)) callableDeclarations.set(localName, declaration);
     const functions = overloadBuckets.get(importedName);
-    if (!functions || functions.length <= 1) {
-      continue;
-    }
-    const distinct = distinctRuntimeOverloads(localName, functions);
-    if (distinct.length > 1) overloads.set(localName, distinct);
+    if (functions && !overloadBuckets.has(localName)) overloadBuckets.set(localName, functions);
+  }
+
+  const overloads = new Map<string, RuntimeOverloadInfo[]>();
+  for (const [name, functions] of overloadBuckets) {
+    if (functions.length <= 1) continue;
+    const distinct = distinctRuntimeOverloads(name, functions);
+    if (distinct.length > 1) overloads.set(name, distinct);
   }
 
   if (unresolvedPropertyImports.size > 0) {
@@ -2166,7 +2138,7 @@ export function createEmitProgramRuntimeContext(
     constructableOnlyNames,
     runtimeConstructorNames,
     moduleObjectNames,
-    parameterNames,
+    callableDeclarations,
     javaScriptImplementations,
     jsNames,
     variableDelegateDeclarations,

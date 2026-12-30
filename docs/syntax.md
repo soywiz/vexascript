@@ -2448,6 +2448,14 @@ positional arguments. Expressions run once in written order. The compiler
 then passes their values in parameter order, leaving skipped defaults intact. Editor completion suggests the
 available parameter names (for example `url:`) inside an argument list.
 
+An import alias changes the local name of the callable. Argument names and
+positions still come from the original declaration. A class that inherits a
+constructor also inherits its parameter names. For example, given
+`class Pair<T>(val title: string, val count: T)`, a declaration of
+`class Child extends Pair<number> {}` accepts
+`new Child(count: 25, title: "order")`. The inherited `count` parameter has
+type `number`.
+
 ```vexa
 fun connect(host: string, port: number) {}
 

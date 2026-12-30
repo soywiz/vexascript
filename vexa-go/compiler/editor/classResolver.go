@@ -28,20 +28,3 @@ func (w Workspace) resolveConstructorSignature(d *Document, callee syntax.Node) 
 	}
 	return nil
 }
-
-func constructorParameterLabels(class *syntax.Class) []string {
-	var labels []string
-	for _, parameter := range class.PrimaryParameters {
-		labels = append(labels, constructorParameterLabel(parameter.Name.Name, parameter.TypeAnnotation, parameter.DefaultValue != nil, false))
-	}
-	if class.PrimaryParameters == nil {
-		if method := classConstructor(class); method != nil {
-			for _, parameter := range method.Parameters {
-				if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name != "this" {
-					labels = append(labels, constructorParameterLabel(identifier.Name, parameter.TypeAnnotation, parameter.Optional || parameter.DefaultValue != nil, parameter.Rest))
-				}
-			}
-		}
-	}
-	return labels
-}

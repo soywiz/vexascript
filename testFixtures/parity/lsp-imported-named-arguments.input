@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imported-named-arguments/main.vx","languageId":"vexa","version":1}},"sourceFixture":"imported-named-arguments/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/imported-named-arguments/main.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/signatureHelp","params":{"textDocument":{"uri":"@ROOT_URI@/imported-named-arguments/main.vx"},"position":{"line":7,"character":29}},"id":4}
+{"jsonrpc":"2.0","method":"shutdown","id":3}
+{"jsonrpc":"2.0","method":"exit"}

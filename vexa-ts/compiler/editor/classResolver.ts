@@ -1,3 +1,4 @@
+import { inheritedClassConstructor } from "compiler/analysis/callParameters";
 import { FunctionType, UnionType } from "../analysis/types";
 import { AsExpression, AssignmentExpression, BinaryExpression, CallExpression, ClassFieldMember, ClassMethodMember, ClassStatement, ConditionalExpression, ExportStatement, Expr, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, MemberExpression, NamespaceStatement, NewExpression, NonNullExpression, Program, RangeExpression, SatisfiesExpression, Statement, UnaryExpression, UpdateExpression } from "compiler/syntax/ast";
 import type { ClassPrimaryConstructorParameter } from "compiler/syntax/ast";
@@ -760,23 +761,18 @@ export function classPropertyParameters(
 }
 
 function resolvedConstructorParameters(classStatement: ClassStatement, analysis: Analysis): ResolvedParameter[] {
-  let parameters: (ClassPrimaryConstructorParameter | FunctionParameter)[] = [];
-  const seen = new Set<ClassStatement>();
-  for (let current: ClassStatement | undefined = classStatement; current && !seen.has(current); current = analysis.inheritedClass(current)) {
-    seen.add(current);
-    const constructor = current.members.find(member => member instanceof ClassMethodMember && member.name.name === "constructor");
-    if (constructor instanceof ClassMethodMember) {
-      parameters = constructor.parameters;
-      break;
+  let substitutions = new Map<string, string>();
+  const parameters = inheritedClassConstructor(classStatement, current => {
+    const parent = analysis.inheritedClass(current);
+    if (parent && current.extendsType) {
+      const type = substituteTypeNameText(current.extendsType.name, substitutions);
+      substitutions = typeParameterSubstitutions(parent.typeParameters, type);
     }
-    if (current.primaryConstructorParameters) {
-      parameters = current.primaryConstructorParameters;
-      break;
-    }
-  }
-  return parameters.map((parameter) => ({
+    return parent;
+  });
+  return (parameters ?? []).map((parameter) => ({
     name: bindingNameText(parameter.name),
-    typeName: parameter.typeAnnotation?.name ?? "unknown",
+    typeName: substituteTypeNameText(parameter.typeAnnotation?.name ?? "unknown", substitutions),
     optional: ("optional" in parameter && parameter.optional === true) || parameter.defaultValue !== undefined || ("rest" in parameter && parameter.rest === true),
     rest: "rest" in parameter && parameter.rest === true
   }));

@@ -1,0 +1,15 @@
+import { Pair as Box, describe as show, label as first } from "./cart.vx"
+import { Pair as Other, describe as other, label as second } from "./other.vx"
+class Derived extends Box<number>(count: 21, title: "order") {}
+val a = Box(count: 22, title: "order")
+val b = new Box(count: 23, title: "order")
+console.log(Derived().count, a.count, b.count, show(count: 24, title: "item"))
+class Child extends Box<number> {}
+console.log(new Child(count: 25, title: "order").count)
+console.log(Other(count: 26, title: "order").count, other(count: 27, title: "item"))
+fun local() {
+    fun show(count: number, title: string) => title + count
+    console.log(show(count: 28, title: "item"))
+}
+local()
+console.log(first(1), first("2"), second(3))

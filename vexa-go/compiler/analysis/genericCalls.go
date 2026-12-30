@@ -750,6 +750,14 @@ func (r *Result) importedCalleeType(node syntax.Node, caller *scope) (TypeImport
 	root, path := importedCalleeName(node)
 	if binding := r.Bindings[root]; binding != nil {
 		if _, imported := binding.Declaration.(*syntax.Import); imported {
+			// Emission has binding information even when editor scopes are disabled.
+			if caller == nil {
+				caller = binding.declaredIn
+			}
+			// Generic base clauses include type arguments in the callee text.
+			if root == node {
+				path = binding.Name.Name
+			}
 			for owner := caller; owner != nil; owner = owner.parent {
 				if item := owner.importedType(path); item.Declaration != nil {
 					return item, owner

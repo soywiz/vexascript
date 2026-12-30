@@ -171,7 +171,7 @@ func (w Workspace) baseConstructorNavigation(doc *Document, pos Position) *callN
 	}
 	return &callNavigation{
 		location:      Location{declaring.URI, LSPRange(name)},
-		label:         selected.ExtendsType.Name + "(" + strings.Join(constructorParameterLabels(class), ", ") + "): " + class.Name.Name,
+		label:         selected.ExtendsType.Name + "(" + strings.Join(doc.Analysis.ConstructorParameterLabels(selected.ExtendsType, class), ", ") + "): " + class.Name.Name,
 		documentation: readDocumentation(comments),
 		span:          LSPRange(selected.ExtendsType),
 	}

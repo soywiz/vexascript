@@ -1,3 +1,4 @@
+import type { FunctionStatement } from "compiler/syntax/ast";
 import {
   collectGlobalSymbolFiles,
   collectGlobalSymbolDeclarations,
@@ -103,12 +104,24 @@ interface CachedCompiledModule {
 function moduleEmitRuntimeSeed(
   declarations: readonly Statement[],
   locations: ReadonlyMap<Statement, ExternalDeclarationLocation>,
+  importedSymbols: ReadonlyMap<string, ImportedSymbolResolution>,
   baseSeed?: EmitProgramRuntimeSeed
 ): EmitProgramRuntimeSeed {
-  return createTranspileRuntimeSeed(declarations, baseSeed, (statement) => {
+  const seed = createTranspileRuntimeSeed(declarations, baseSeed, (statement) => {
     const path = locations.get(statement)?.filePath;
     return !path || parserOptionsForModulePath(path).language !== "typescript";
   });
+  // Resolve aliases against the original buckets before replacing any local
+  // names. An unaliased import may share its spelling with another source.
+  const groups = new Map<string, FunctionStatement[]>();
+  for (const [name, resolution] of importedSymbols) {
+    const origin = resolution.declarationOrigin;
+    if (!origin) continue;
+    const functions = seed.overloadBuckets.get(origin.exportedName);
+    if (functions) groups.set(name, functions.filter(fn => locations.get(fn)?.filePath === origin.filePath));
+  }
+  for (const [name, functions] of groups) seed.overloadBuckets.set(name, functions);
+  return seed;
 }
 
 interface ModuleGraphIncrementalState {
@@ -446,7 +459,8 @@ export async function bundleModuleGraph(
       typeCheck: options.typeCheck ?? true,
       emitRuntimeSeed: moduleEmitRuntimeSeed(
         [...moduleAmbientDeclarations, ...prioritizedExternalDeclarations],
-        externalDeclarationLocations
+        externalDeclarationLocations,
+        importedSymbols
       ),
       ...decoratorOptions(options),
       ...(options.jsxFactory ? { jsxFactory: options.jsxFactory } : {}),
@@ -818,6 +832,7 @@ export async function bundleModuleGraphAsModules(
         const updatedRuntimeSeed = moduleEmitRuntimeSeed(
           withLocalDeclarationPriority(externalDeclarations, localExternalDeclarations),
           externalDeclarationLocations,
+          importedSymbols,
           moduleAmbientEmitRuntimeSeed
         );
         emitRuntimeSeed = updatedRuntimeSeed;
@@ -883,6 +898,7 @@ export async function bundleModuleGraphAsModules(
       emitRuntimeSeed ??= moduleEmitRuntimeSeed(
         prioritizedExternalDeclarations,
         externalDeclarationLocations,
+        importedSymbols,
         moduleAmbientEmitRuntimeSeed
       );
     }

@@ -1,0 +1,3 @@
+import { format } from "./util.vx"
+class format$Model {}
+fun echo(value: format$Model[]) => value

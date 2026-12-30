@@ -1,7 +1,9 @@
-import { BinaryExpression, Identifier, ImportStatement, JsxAttribute, JsxElement, nodeStartOffset, UnaryExpression } from "compiler/syntax/ast";
+import { BinaryExpression, Identifier, JsxAttribute, JsxElement, nodeStartOffset, UnaryExpression } from "compiler/syntax/ast";
 import type { ClassStatement, Node, ObjectLiteral, Program, Statement } from "compiler/syntax/ast";
 
 import { childNodes } from "compiler/syntax/traversal";
+import { baseTypeName } from "./typeNames";
+import { unusedImports } from "./unusedImports";
 import { Binder } from "./Binder";
 import type {
   AnalysisIssue,
@@ -325,7 +327,7 @@ export class Analysis {
   // Only a factory call carries an inferred base expression type.
   inheritedClass(statement: ClassStatement): ClassStatement | undefined {
     if (!statement.extendsType) return undefined;
-    if (!statement.extendsArguments) return this.classDeclarations?.get(statement.extendsType.name);
+    if (!statement.extendsArguments) return this.classDeclarations?.get(baseTypeName(statement.extendsType.name));
     const parent = this.expressionTypes.get(statement.extendsType);
     return parent instanceof NamedType ? this.classDeclarations?.get(parent.name) : undefined;
   }
@@ -382,111 +384,7 @@ export class Analysis {
   }
 
   getUnusedImportIdentifiers(): readonly Identifier[] {
-    const usedImportedBindings = new Set<Node>();
-    const usedImportedNames = new Set<string>();
-    const importedNamesByDeclaration = new Map<Node, string[]>();
-    const addImportedDeclarationName = (declaration: Node, localName: string): void => {
-      const names = importedNamesByDeclaration.get(declaration) ?? [];
-      names.push(localName);
-      importedNamesByDeclaration.set(declaration, names);
-    };
-    for (const [localName, resolution] of this.importedSymbols) {
-      const declaration = resolution.declarationOrigin?.statement;
-      if (!declaration) {
-        continue;
-      }
-      addImportedDeclarationName(declaration, localName);
-      if ("name" in declaration && declaration.name instanceof Identifier) {
-        addImportedDeclarationName(declaration.name, localName);
-      }
-    }
-    const markDeclarationUsed = (declaration: Node): void => {
-      for (const localName of importedNamesByDeclaration.get(declaration) ?? []) {
-        usedImportedNames.add(localName);
-      }
-    };
-    const markImportedExtensionNameUsed = (resolvedName: string, receiverName: string): void => {
-      for (const [localName, resolution] of this.importedSymbols) {
-        const origin = resolution.declarationOrigin;
-        const declaration = origin?.statement;
-        const declarationReceiver = declaration && "receiverType" in declaration
-          ? (declaration as Statement & { receiverType?: Identifier }).receiverType
-          : undefined;
-        if (
-          origin?.exportedName === resolvedName
-          && declarationReceiver?.name === receiverName
-        ) {
-          usedImportedNames.add(localName);
-        }
-      }
-    };
-    for (const resolution of this.identifierResolutions) {
-      if (resolution.symbol.node !== resolution.identifier) {
-        usedImportedBindings.add(resolution.symbol.node);
-        markDeclarationUsed(resolution.symbol.node);
-      }
-      if (resolution.symbol.implicitReceiverExtensionReceiver) {
-        markImportedExtensionNameUsed(
-          resolution.symbol.name,
-          resolution.symbol.implicitReceiverExtensionReceiver
-        );
-      }
-    }
-    for (const resolution of this.operatorResolutions) {
-      markDeclarationUsed(resolution.symbol.node);
-    }
-    for (const resolution of this.extensionPropertyResolutions) {
-      markDeclarationUsed(resolution.declaration);
-    }
-    const importedNames = new Set<string>();
-    for (const statement of this.program.body) {
-      if (!(statement instanceof ImportStatement)) continue;
-      const importStatement = statement as ImportStatement;
-      if (importStatement.defaultImport) importedNames.add(importStatement.defaultImport.name);
-      if (importStatement.namespaceImport) importedNames.add(importStatement.namespaceImport.name);
-      for (const specifier of importStatement.specifiers) {
-        importedNames.add((specifier.local ?? specifier.imported).name);
-      }
-    }
-    const collectNestedTypeReferences = (node: Node): void => {
-      if (node instanceof ImportStatement) return;
-      if (node instanceof Identifier) {
-        for (const importedName of importedNames) {
-          if (
-            node.name !== importedName &&
-            new RegExp(`(?:^|\\W)${importedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|\\W)`).test(node.name)
-          ) {
-            usedImportedNames.add(importedName);
-          }
-        }
-      }
-      for (const child of childNodes(node)) collectNestedTypeReferences(child);
-    };
-    collectNestedTypeReferences(this.program);
-
-    const unused: Identifier[] = [];
-    for (const statement of this.program.body) {
-      if (!(statement instanceof ImportStatement)) {
-        continue;
-      }
-      const importStatement = statement as ImportStatement;
-      const bindings: Identifier[] = [];
-      if (importStatement.defaultImport) {
-        bindings.push(importStatement.defaultImport);
-      }
-      if (importStatement.namespaceImport) {
-        bindings.push(importStatement.namespaceImport);
-      }
-      for (const specifier of importStatement.specifiers) {
-        bindings.push(specifier.local ?? specifier.imported);
-      }
-      for (const binding of bindings) {
-        if (!usedImportedBindings.has(binding) && !usedImportedNames.has(binding.name)) {
-          unused.push(binding);
-        }
-      }
-    }
-    return unused;
+    return unusedImports(this.program, this, this.importedSymbols);
   }
 
   getSelectedCallResolutionAt(line: number, character: number): SelectedCallResolution | null {

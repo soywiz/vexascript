@@ -22,4 +22,5 @@
 {"id":23,"result":{"items":[{"code":"MYL3002","message":"Imported symbol 'point' is never used.","range":{"end":{"character":20,"line":0},"start":{"character":15,"line":0}},"severity":4,"source":"vexa-ls","tags":[1]}],"kind":"full","resultId":"1"}}
 {"id":24,"result":{"items":[],"kind":"full","resultId":"1"}}
 {"id":25,"result":{"items":[{"code":"MYL3001","message":"VexaScript: avoid 'any' when possible.","range":{"end":{"character":13,"line":6},"start":{"character":10,"line":6}},"severity":2,"source":"vexa-ls"},{"code":"MYL3001","message":"VexaScript: avoid 'any' when possible.","range":{"end":{"character":22,"line":7},"start":{"character":19,"line":7}},"severity":2,"source":"vexa-ls"}],"kind":"full","resultId":"1"}}
+{"id":26,"result":{"items":[{"code":"MYL3002","message":"Imported symbol 'format' is never used.","range":{"end":{"character":15,"line":0},"start":{"character":9,"line":0}},"severity":4,"source":"vexa-ls","tags":[1]}],"kind":"full","resultId":"1"}}
 {"id":20,"result":null}

@@ -62,7 +62,7 @@ export function projectLocalExports(program: Program): ProjectLocalExports {
       add(name, name);
     }
     if (candidate?.kind === NodeKind.ClassStatement || candidate?.kind === NodeKind.EnumStatement ||
-        candidate?.kind === NodeKind.InterfaceStatement || (candidate instanceof FunctionStatement && !candidate.receiverType && candidate.returnType)) {
+        candidate?.kind === NodeKind.InterfaceStatement || (candidate instanceof FunctionStatement && !candidate.receiverType)) {
       const name = declarationName(statement);
       if (name && !declarations.has(name)) declarations.set(name, statement);
     }
@@ -103,7 +103,8 @@ export function projectExportType(
     const typeAlias = analysis?.getTopLevelTypeAlias(localName);
     // A back edge can reach a parsed function before its owner has been checked.
     const declaration = index?.declarations.get(localName);
-    const signature = !analysis && declaration && unwrapExportedDeclaration(declaration) instanceof FunctionStatement;
+    const candidate = declaration && unwrapExportedDeclaration(declaration);
+    const signature = !analysis && candidate instanceof FunctionStatement && candidate.returnType;
     return type || typeAlias || index?.extensions.has(localName) || signature
       ? { type, typeAlias, sourcePath: filePath, sourceName: localName, declaration } : undefined;
   };
@@ -196,9 +197,10 @@ export function addImportedProjectTypes(
     const resolution = getImportedSymbolResolution(importedSymbols, localName);
     if (imported.type) resolution.type = imported.type;
     if (imported.typeAlias) resolution.typeAlias = imported.typeAlias;
-    // Keep the owner for a renamed nominal or an explicitly typed function
-    // whose body is still being visited on the other side of a circular import.
-    if (imported.declaration && (!imported.type || localName !== imported.sourceName && imported.type instanceof NamedType)) {
+    // Each function's overload set belongs to its source module, even when
+    // multiple imports share the original spelling.
+    if (imported.declaration && (!imported.type || localName !== imported.sourceName && imported.type instanceof NamedType ||
+        unwrapExportedDeclaration(imported.declaration) instanceof FunctionStatement)) {
       resolution.declarationOrigin = {
         statement: imported.declaration, filePath: imported.sourcePath, exportedName: imported.sourceName
       };

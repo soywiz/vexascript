@@ -1,5 +1,12 @@
 # Go port
 
+The `imported-named-arguments` fixtures check execution with and without type
+checking, diagnostics and the active parameter of an inherited constructor.
+They cover renamed imports, unrelated modules exporting the same function
+name, a local function shadowing an alias and a genuine overload set. Both
+servers also distinguish a compound type containing `format$Model` from an
+import of `format` in the `lsp-unused-imports` transcript.
+
 Both checkers use the closest instance declaration to determine inherited
 abstract requirements. The `class-inheritance` fixtures exercise class and
 interface conformance, static overrides, the emitted program and diagnostic

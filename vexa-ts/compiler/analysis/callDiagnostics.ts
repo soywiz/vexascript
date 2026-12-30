@@ -1,9 +1,8 @@
 import {
-  CallExpression, ClassStatement, MemberExpression, NamedArgument, NewExpression, SpreadExpression
+  CallExpression, MemberExpression, NamedArgument, NewExpression, SpreadExpression
 } from "compiler/syntax/ast";
 import type { Expr, Node } from "compiler/syntax/ast";
-import { AnalysisSymbol, Scope } from "./model";
-import { type AnalysisType, FunctionType, NamedType, namedType, UNKNOWN_TYPE, isUnknownType, typeToString } from "./types";
+import { type AnalysisType, FunctionType, UNKNOWN_TYPE, isUnknownType, typeToString } from "./types";
 import { iterableElement } from "./iteration";
 import { expectedTypeForFunctionParameter } from "./callParameters";
 import type { TypeChecker } from "./TypeChecker";
@@ -190,45 +189,4 @@ function validateNamedCallArguments(
       node: diagnosticNode
     });
   }
-}
-
-export function validateBaseConstructorCall(checker: TypeChecker, statement: ClassStatement, scope: Scope): void {
-  if (!statement.extendsType || (!statement.primaryConstructorParameters && !statement.extendsArguments)) return;
-  const parameterSymbols = new Map<string, AnalysisSymbol>();
-  for (const parameter of statement.primaryConstructorParameters ?? []) {
-    const parameterType = checker.resolveTypeAnnotation(parameter.typeAnnotation, scope)
-      ?? (parameter.defaultValue ? checker.visitExpression(parameter.defaultValue, scope) : UNKNOWN_TYPE);
-    parameterSymbols.set(parameter.name.name, new AnalysisSymbol(
-      parameter.name.name,
-      "parameter",
-      parameter.name,
-      -1,
-      parameter.isReadonly === true || parameter.declarationKind === "const" || parameter.declarationKind === "val",
-      false,
-      undefined,
-      undefined,
-      parameterType,
-      typeToString(parameterType)
-    ));
-  }
-  const constructorScope = new Scope(statement, parameterSymbols, [], scope.parent ?? scope);
-  const name = statement.extendsType.name;
-  const resolvedBaseType = checker.classStatementsByName.has(name) ? namedType(name) : checker.typeFromTypeNameLoose(name);
-  if (resolvedBaseType instanceof NamedType) {
-    const baseClass = checker.classStatementsByName.get(resolvedBaseType.name);
-    if (baseClass) {
-      const substitutions = checker.typeParameterSubstitutions(baseClass.typeParameters, resolvedBaseType);
-      const constructorType = checker.substituteTypeParameters(
-        checker.constructorFunctionType(baseClass, constructorScope),
-        substitutions
-      ) as FunctionType;
-      const call = new NewExpression(statement.extendsType, statement.extendsArguments ?? []);
-      const argumentTypes = checker.visitConstructorArgumentsWithContext(call, constructorScope, constructorType);
-      if (checker.validateTypes) {
-        validateCallArguments(checker, call, constructorType, argumentTypes);
-      }
-      return;
-    }
-  }
-  for (const argument of statement.extendsArguments ?? []) checker.visitExpression(argument, constructorScope);
 }

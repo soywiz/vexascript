@@ -262,30 +262,6 @@ func explicitCallTypes(parameters []*syntax.TypeParameter, types []*syntax.Ident
 	return local
 }
 
-func (r *Result) validateBaseConstructorCall(class *syntax.Class, ctor *scope) {
-	if class.ExtendsType == nil || class.PrimaryParameters == nil && class.ExtendsArguments == nil {
-		return
-	}
-	for _, argument := range class.ExtendsArguments {
-		r.expression(argument, ctor)
-	}
-	base, arguments := typeReference(class.ExtendsType.Name)
-	parent, origin := ctor.classType(base)
-	if parent == nil {
-		return
-	}
-	if binding := ctor.lookup(base); binding != nil && binding.Declaration == parent {
-		r.Bindings[class.ExtendsType] = binding
-	}
-	if r.skipTypeChecks {
-		return
-	}
-	if parameters, known := classConstructorParameters(parent); known {
-		origin = specializeClass(parent, origin, arguments, ctor)
-		r.validateCallArguments(class.ExtendsArguments, class.ExtendsType, parameters, origin, ctor)
-	}
-}
-
 func (r *Result) validateClassConstruction(callee syntax.Node, arguments []syntax.Node, explicit []*syntax.Identifier, caller *scope, arityLocation syntax.Node) {
 	if r.skipTypeChecks {
 		return
@@ -326,61 +302,6 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 	if known {
 		r.validateCallArguments(arguments, arityLocation, parameters, origin, caller)
 	}
-}
-
-func (r *Result) inheritedClassConstructor(class *syntax.Class, origin *scope) ([]*syntax.Parameter, *scope, bool) {
-	seen := make(map[*syntax.Class]bool)
-	for class != nil && !seen[class] && class.ExtendsType != nil {
-		seen[class] = true
-		if slices.ContainsFunc(class.Members, func(member syntax.Node) bool {
-			method, ok := member.(*syntax.Method)
-			return ok && method.Name.Name == "constructor"
-		}) {
-			break
-		}
-		name := class.ExtendsType.Name
-		if factory := r.BaseFactories[class.ExtendsType]; factory != nil {
-			name = strings.TrimPrefix(r.Types[factory], "typeof ")
-		} else if class.ExtendsArguments != nil {
-			break
-		}
-		base, arguments := typeReference(name)
-		parent, parentScope := origin.classType(base)
-		if parent == nil {
-			break
-		}
-		origin = specializeClass(parent, parentScope, arguments, origin)
-		class = parent
-		if parameters, known := classConstructorParameters(class); known {
-			return parameters, origin, true
-		}
-	}
-	return nil, nil, false
-}
-
-func classConstructorParameters(class *syntax.Class) ([]*syntax.Parameter, bool) {
-	var constructor *syntax.Method
-	for _, member := range class.Members {
-		if method, ok := member.(*syntax.Method); ok && method.Name.Name == "constructor" {
-			if constructor != nil {
-				return nil, false
-			}
-			constructor = method
-		}
-	}
-	if class.PrimaryParameters != nil {
-		parameters := make([]*syntax.Parameter, len(class.PrimaryParameters))
-		for i, parameter := range class.PrimaryParameters {
-			parameters[i] = &syntax.Parameter{
-				Base: parameter.Base, Name: parameter.Name, TypeAnnotation: parameter.TypeAnnotation, DefaultValue: parameter.DefaultValue,
-			}
-		}
-		return parameters, true
-	}
-	if constructor != nil {
-		return constructor.Parameters, true
-	}
-	return nil, !class.Declared && class.ExtendsType == nil
 }
 
 func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin, caller *scope) *scope {

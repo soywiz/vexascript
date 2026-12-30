@@ -37,5 +37,7 @@
 {"jsonrpc":"2.0","method":"textDocument/diagnostic","id":24,"params":{"textDocument":{"uri":"@ROOT_URI@/any-values.vx"}}}
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/any-types.vx","languageId":"vexa","version":1}},"sourceFixture":"unused-imports/any-types.input"}
 {"jsonrpc":"2.0","method":"textDocument/diagnostic","id":25,"params":{"textDocument":{"uri":"@ROOT_URI@/any-types.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imports-0/other.vx","languageId":"vexa","version":1}},"sourceFixture":"unused-imports/dollar-name.input"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","id":26,"params":{"textDocument":{"uri":"@ROOT_URI@/imports-0/other.vx"}}}
 {"jsonrpc":"2.0","method":"shutdown","id":20}
 {"jsonrpc":"2.0","method":"exit"}

@@ -1,3 +1,16 @@
+import { checkArithmetic, inferArithmeticType } from "./arithmetic";
+import { captureFunctionSignature, functionParameterType } from "./callableBodies";
+import { isDomNodeAssignableToContainerLikeType } from "./domMembers";
+import { extensionReceiverNames, shadowsInheritedExtension } from "./extensions";
+import {
+  callableValueSignature, callableCandidatesFrom, interfaceCallableTypeForNamedType,
+  classCallableTypeForNamedType
+} from "./functionValues";
+import { visitMatcherPattern, narrowMatchPattern } from "./matchFlow";
+import {
+  arrayTypeIsAssignableToTuple, tupleTypeIsAssignableToTuple, sourceMembersForAssignment,
+  isNamedTypeStructurallyAssignable, assignableObjectFields, withOptionalInterfaceMembers
+} from "./typeShapes";
 import {
   AnnotationStatement, ArrayBindingPattern, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression,
   AssignmentExpression, BigIntLiteral, BinaryExpression, BindingElement, BindingHole, BindingName,
@@ -8,10 +21,10 @@ import {
   FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier,
   IfStatement, ImportStatement, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral,
   isOptionalChain, JsxElement, JsxExpressionContainer, JsxFragment, LabeledStatement, LongLiteral,
-  MatcherBindingPattern, MemberExpression, memberExpressionFromPropertyReference, MissingExpression,
+  MemberExpression, memberExpressionFromPropertyReference, MissingExpression,
   NamedArgument, NamespaceStatement, NewExpression, NodeKind, nodeStartOffset, NonNullExpression, NullLiteral,
   ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program,
-  PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression,
+  PropertyReferenceExpression, RangeExpression, ReturnStatement, SatisfiesExpression,
   SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement,
   TypeAliasStatement, TypeParameter, UnaryExpression, UndefinedLiteral, UpdateExpression,
   VariableDeclarationKind, VarDeclarator, VarStatement, WhileStatement, WithStatement, ClassInitBlock,
@@ -24,7 +37,9 @@ import {
   getDeclarationNamespaceInterface,
   type ImportedSymbolResolution
 } from "compiler/modulegraph/importedSymbols";
-import { bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText } from "compiler/syntax/bindingPatterns";
+import {
+  bindingElementPropertyName, bindingElements, bindingIdentifiers, bindingNameText
+} from "compiler/syntax/bindingPatterns";
 import type { AnalysisIssue, BoundAnalysis, CheckedAnalysis } from "./model";
 import {
   AnalysisSymbol,
@@ -72,13 +87,19 @@ import {
   escapeRegexText
 } from "./typeNames";
 import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
-import { getEcmaScriptRuntimeProgram, isEcmaScriptRuntimeNode } from "compiler/runtime/ecmascriptDeclarations.shared";
+import {
+  getEcmaScriptRuntimeProgram, isEcmaScriptRuntimeNode
+} from "compiler/runtime/ecmascriptDeclarations.shared";
 import { isDomRuntimeNode } from "compiler/runtime/domDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
-import { declarationIndexForStatements, ExternalDeclarationIndex, type ExternalDeclarationPath } from "./declarationIndex";
+import {
+  declarationIndexForStatements, ExternalDeclarationIndex, type ExternalDeclarationPath
+} from "./declarationIndex";
 import { walkAst } from "compiler/syntax/traversal";
-import { boxedInterfaceNameForBuiltin, expressionSnippet, isNumberLikeType, typeToDiagnosticLabel } from "./typeDisplay";
-import { primitiveMatcherKind, isStructuralMatcherPattern } from "./matcherPatterns";
+import {
+  boxedInterfaceNameForBuiltin, expressionSnippet, typeToDiagnosticLabel
+} from "./typeDisplay";
+import { isStructuralMatcherPattern } from "./matcherPatterns";
 import {
   isDynamicPropertyName, isReadonlyPropertyName, normalizeIndexSignaturePropertyName,
   normalizePropertyName, classMemberAccess, propertyEntries, propertyTypeAllowsUndefined,
@@ -116,10 +137,14 @@ import {
   arrayElementTypeForInferPattern, genericInferTypeArgument, expandAliasProperties,
   substituteTypeParametersInComputedName
 } from "./typeAliases";
-import { indexedAccessTypeText, systemListNameFromTypeQuery, computedPropertyType, memberTypeFromProperties } from "./typeQueries";
+import {
+  indexedAccessTypeText, systemListNameFromTypeQuery, computedPropertyType, memberTypeFromProperties
+} from "./typeQueries";
 import { rangeWithinNodeText, isDeferredAdvancedTypeName } from "./typeUseDiagnostics";
 import { candidatesForTypeArguments, mergeContextuallyCompatibleFunctions, transformTypeMap } from "./genericCalls";
-import { expectedTypeForFunctionParameter, callArgumentCountIsCompatible, reorderNamedArgumentTypes } from "./callParameters";
+import {
+  expectedTypeForFunctionParameter, callArgumentCountIsCompatible, reorderNamedArgumentTypes
+} from "./callParameters";
 import {
   receiverLabelForCall, hasImplicitBraceLambdaParameter, hasImplicitReceiverAlias,
   extensionReceiverTypeArguments
@@ -129,16 +154,20 @@ import {
   resolveOptionalAccessType
 } from "./flow";
 import { callNarrowingTarget } from "./assertionFlow";
-import { isGoExpression, isPromiseMethodName, getAsyncReturnValueType, promiseLikeIterableValueTypeParameter } from "./promises";
 import {
-  checkOperatorArity, shouldReportUndefinedOperator, isOrderingComparisonOperator, binaryOperatorNode
+  isGoExpression, isPromiseMethodName, getAsyncReturnValueType, promiseLikeIterableValueTypeParameter
+} from "./promises";
+import {
+  checkOperatorArity, isOrderingComparisonOperator, binaryOperatorNode
 } from "./ordering";
 import {
   foldEnumInteger, EnumResolvedValue, ConstantIntEnumResolvedValue, ConstantStringEnumResolvedValue,
   ComputedIntEnumResolvedValue, ComputedStringEnumResolvedValue, InvalidEnumResolvedValue
 } from "./enum";
 import { enclosingMethodName, declarationMemberName, addResolvedMemberType } from "./class";
-import { isLValueExpression, isAssignmentTarget, isReadonlyExtension, isReadonlyIndexedAccess } from "./writeTargets";
+import {
+  isLValueExpression, isAssignmentTarget, isReadonlyExtension, isReadonlyIndexedAccess
+} from "./writeTargets";
 import { canDestructureArrayBinding, canDestructureObjectBinding, updateSymbolType } from "./scopeBindings";
 import { checkClassContracts } from "./overrides";
 import {
@@ -148,6 +177,7 @@ import {
 import { typeParameterNameList, constTypeParameterNameSet } from "./callParameters";
 import { checkAbstractConstruction } from "./abstractClasses";
 import { implementedInterfaceTypesForClass } from "./interfaceContracts";
+import { inferConstructedType, constructorFunctionType, validateBaseConstructorCall } from "./classInstances";
 import { checkPrimaryConstructor, reportMissingParameterType } from "./declarations";
 import { checkNodeAnnotations, validateClassicTargets, visitAnnotationApplication } from "./annotationDiagnostics";
 import { checkControlBranch, visitReturnControl, visitThrowControl } from "./controlDiagnostics";
@@ -163,11 +193,10 @@ import {
   resolveNamespaceMembers
 } from "./namespaces";
 import { canAccessClassMember, checkNullableMemberAccess, validateKnownMemberAccess } from "./memberDiagnostics";
-import { isCallableOverloadMatch, collectInterfaceCallableOverloads, selectBestConstructorOverload } from "./overloads";
 import {
-  validateCallArguments, validateExplicitTypeArgumentArity,
-  validateBaseConstructorCall
-} from "./callDiagnostics";
+  isCallableOverloadMatch, collectInterfaceCallableOverloads, selectBestConstructorOverload
+} from "./overloads";
+import { validateCallArguments, validateExplicitTypeArgumentArity } from "./callDiagnostics";
 
 export interface TypeCheckerWorkMetrics {
   assignabilityComputations: number;
@@ -248,7 +277,7 @@ export class TypeChecker {
   private readonly extensionMethodsByReceiver: Map<string, Map<string, AnalysisType>> = new Map();
   private readonly genericReceiverExtensionMethods: Map<string, Array<{ receiverTypeParameter: string; type: AnalysisType; declaration: FunctionStatement }>> = new Map();
   private readonly extensionPropertiesByReceiver: Map<string, Map<string, ExtensionPropertyInfo>> = new Map();
-  private readonly extensionReceiverNamesByNamedType: Map<string, string[]> = new Map();
+  readonly extensionReceiverNamesByNamedType: Map<string, string[]> = new Map();
   private readonly importedBindingNames = new Map<string, string>();
   private readonly externalNamedTypeNames: Set<string> = new Set();
   private readonly nonExternalNamedTypeNames: Set<string> = new Set();
@@ -1537,7 +1566,7 @@ export class TypeChecker {
           statement.receiverType ? functionScope : scope
         );
         const returnType = declaredReturnType ?? UNKNOWN_TYPE;
-        const signature = this.captureFunctionSignature(statement.parameters, functionScope, statement.typeParameters ?? [], statement.returnType?.name);
+        const signature = captureFunctionSignature(this, statement.parameters, functionScope, statement.typeParameters ?? [], statement.returnType?.name);
         const fnType = signature(returnType);
         const existingSymbolType = scope.symbols.get(statement.name.name)?.type;
         if ((statement.missingBody !== true || statement.declared === true) && !(existingSymbolType instanceof UnionType)) {
@@ -1549,7 +1578,7 @@ export class TypeChecker {
             continue;
           }
           if (this.validateTypes) reportMissingParameterType(this, parameter);
-          const parameterType = this.functionParameterType(parameter, functionScope);
+          const parameterType = functionParameterType(this, parameter, functionScope);
           const effectiveParameterType = isUnknownType(parameterType) && parameter.defaultValue
             ? this.visitExpression(parameter.defaultValue, functionScope)
             : parameterType;
@@ -1902,7 +1931,7 @@ export class TypeChecker {
               ? (result: AnalysisType): AnalysisType => result
               : method.accessorKind === "set"
                 ? (): AnalysisType => this.resolveTypeAnnotation(method.parameters[0]?.typeAnnotation, classScope) ?? UNKNOWN_TYPE
-                : this.captureFunctionSignature(method.parameters, methodScope, method.typeParameters ?? [], method.returnType?.name);
+                : captureFunctionSignature(this, method.parameters, methodScope, method.typeParameters ?? [], method.returnType?.name);
             updateSymbolType(
               classScope,
               method.name.name,
@@ -2559,7 +2588,7 @@ export class TypeChecker {
     if (binary.operator === "is" && isStructuralMatcherPattern(binary.right) && binary.left instanceof Identifier) {
       const identifier = binary.left as Identifier;
       const originalType = this.resolve(identifier.name, scope, nodeStartOffset(identifier))?.type ?? UNKNOWN_TYPE;
-      return singleNarrowing(identifier.name, this.narrowedTypeForPattern(originalType, binary.right, truthy));
+      return singleNarrowing(identifier.name, narrowMatchPattern(this, originalType, binary.right, truthy));
     }
     if (binary.operator === "in" && binary.left instanceof StringLiteral && binary.right instanceof Identifier) {
       const narrowed = this.narrowedTypeForPropertyMembership(binary, scope, truthy);
@@ -2675,276 +2704,6 @@ export class TypeChecker {
     return this.combineReachableTypes(remaining);
   }
 
-  private visitMatcherPattern(pattern: Expr, scope: Scope): void {
-    if (pattern instanceof MatcherBindingPattern) return;
-    if (pattern instanceof Identifier && primitiveMatcherKind(pattern.name) !== null) return;
-    if (pattern instanceof BinaryExpression && pattern.matcherRelational === true) {
-      this.visitMatcherPattern(pattern.right, scope);
-      return;
-    }
-    if (pattern instanceof BinaryExpression && pattern.matcherCombinator === true) {
-      this.visitMatcherPattern(pattern.left, scope);
-      this.visitMatcherPattern(pattern.right, scope);
-      return;
-    }
-    if (pattern instanceof ObjectLiteral) {
-      for (const property of pattern.properties) {
-        if (property instanceof ObjectSpreadProperty) {
-          this.issues.push({ message: "Object rest patterns are not supported yet", node: property });
-          continue;
-        }
-        const objectProperty = property as ObjectProperty;
-        if (objectProperty.computed) {
-          this.visitExpression(objectProperty.key, scope);
-          this.issues.push({ message: "Computed object keys are not supported in matcher patterns yet", node: objectProperty.key });
-        }
-        if (!objectProperty.shorthand) {
-          this.visitMatcherPattern(objectProperty.value, scope);
-        }
-      }
-      return;
-    }
-    if (pattern instanceof ArrayLiteral) {
-      for (const element of pattern.elements) {
-        if (element instanceof ArrayHole) continue;
-        if (element instanceof SpreadExpression) {
-          if (element.matcherWildcard === true) continue;
-          this.issues.push({
-            message: "Array rest bindings are not supported; use a standalone '...' wildcard",
-            node: element
-          });
-          continue;
-        }
-        this.visitMatcherPattern(element, scope);
-      }
-      return;
-    }
-    if (pattern instanceof RegExpLiteral) {
-      if (pattern.flags !== "" && pattern.flags !== "g" && pattern.flags !== "i" &&
-        pattern.flags !== "gi" && pattern.flags !== "ig") {
-        this.issues.push({
-          message: "Regular-expression matcher patterns only support the portable 'g' and 'i' flags",
-          node: pattern
-        });
-      }
-    }
-    this.visitExpression(pattern, scope);
-  }
-
-  private matcherPatternType(pattern: Expr): AnalysisType {
-    if (pattern instanceof MatcherBindingPattern) {
-      return this.typeFromAnnotationLoose(pattern.typeAnnotation) ?? UNKNOWN_TYPE;
-    }
-    if (pattern instanceof BinaryExpression && pattern.matcherRelational === true) {
-      const comparedType = this.matcherPatternType(pattern.right);
-      if (comparedType instanceof LiteralType) {
-        return builtinType(comparedType.base === "number" ? "number" : comparedType.base);
-      }
-      return comparedType;
-    }
-    if (pattern instanceof BinaryExpression && pattern.matcherCombinator === true) {
-      const types = [this.matcherPatternType(pattern.left), this.matcherPatternType(pattern.right)];
-      return pattern.operator === "&&" ? intersectionType(types) : unionType(types);
-    }
-    switch (pattern.kind) {
-      case NodeKind.IntLiteral:
-      case NodeKind.CharacterLiteral:
-        return literalType("number", (pattern as IntLiteral | CharacterLiteral).value);
-      case NodeKind.FloatLiteral:
-        return literalType("number", (pattern as FloatLiteral).value);
-      case NodeKind.StringLiteral:
-        return literalType("string", (pattern as StringLiteral).value);
-      case NodeKind.RegExpLiteral:
-        return builtinType("string");
-      case NodeKind.BooleanLiteral:
-        return literalType("boolean", (pattern as BooleanLiteral).value);
-      case NodeKind.BigIntLiteral:
-        return builtinType("bigint");
-      case NodeKind.LongLiteral:
-        return builtinType("long");
-      case NodeKind.NullLiteral:
-        return builtinType("null");
-      case NodeKind.UndefinedLiteral:
-        return builtinType("undefined");
-      case NodeKind.Identifier:
-        return primitiveMatcherKind((pattern as Identifier).name) !== null
-          ? builtinType((pattern as Identifier).name as BuiltinTypeName)
-          : namedType((pattern as Identifier).name);
-      case NodeKind.ObjectLiteral: {
-        const properties = new Map<string, AnalysisType>();
-        for (const property of (pattern as ObjectLiteral).properties) {
-          if (!(property instanceof ObjectProperty)) continue;
-          const name = this.staticObjectPropertyName(property);
-          if (!name) continue;
-          properties.set(name, property.shorthand ? UNKNOWN_TYPE : this.matcherPatternType(property.value));
-        }
-        return objectTypeWithProperties(properties);
-      }
-      case NodeKind.ArrayLiteral: {
-        const arrayPattern = pattern as ArrayLiteral;
-        if (arrayPattern.elements.some((element) =>
-          element instanceof SpreadExpression && element.matcherWildcard === true
-        )) {
-          return arrayType(UNKNOWN_TYPE);
-        }
-        return tupleType(arrayPattern.elements.map((element) =>
-          element instanceof ArrayHole || element instanceof SpreadExpression
-            ? UNKNOWN_TYPE
-            : this.matcherPatternType(element)
-        ));
-      }
-      default:
-        return UNKNOWN_TYPE;
-    }
-  }
-
-  private matcherPatternPossibility(
-    type: AnalysisType,
-    pattern: Expr
-  ): "always" | "maybe" | "never" {
-    if (pattern instanceof MatcherBindingPattern) {
-      if (!pattern.typeAnnotation) return "always";
-      const matcherType = this.matcherPatternType(pattern);
-      if (this.isTypeAssignable(type, matcherType)) return "always";
-      return this.isTypeAssignable(matcherType, type) ? "maybe" : "never";
-    }
-    if (pattern instanceof BinaryExpression && pattern.matcherRelational === true) {
-      const comparedType = this.matcherPatternType(pattern.right);
-      if (type instanceof LiteralType && comparedType instanceof LiteralType && type.base === comparedType.base) {
-        const left = type.value;
-        const right = comparedType.value;
-        const order = left === right ? 0
-          : typeof left === "string" && typeof right === "string" ? (left < right ? -1 : 1)
-            : Number(left) - Number(right);
-        const matches = pattern.operator === "<" ? order < 0
-          : pattern.operator === ">" ? order > 0
-            : pattern.operator === "<=" ? order <= 0
-              : order >= 0;
-        return matches ? "always" : "never";
-      }
-      const patternType = this.matcherPatternType(pattern);
-      if (this.isTypeAssignable(type, patternType) || this.isTypeAssignable(patternType, type)) return "maybe";
-      return "never";
-    }
-    if (pattern instanceof BinaryExpression && pattern.matcherCombinator === true) {
-      const left = this.matcherPatternPossibility(type, pattern.left);
-      const right = this.matcherPatternPossibility(type, pattern.right);
-      if (pattern.operator === "&&") {
-        if (left === "never" || right === "never") return "never";
-        return left === "always" && right === "always" ? "always" : "maybe";
-      }
-      if (left === "always" || right === "always") return "always";
-      return left === "never" && right === "never" ? "never" : "maybe";
-    }
-    if (type instanceof UnionType) {
-      const possibilities = type.types.map((member) => this.matcherPatternPossibility(member, pattern));
-      if (possibilities.every((possibility) => possibility === "always")) return "always";
-      if (possibilities.every((possibility) => possibility === "never")) return "never";
-      return "maybe";
-    }
-    if (isUnknownType(type) || (type instanceof BuiltinType && (type.name === "any" || type.name === "unknown"))) {
-      return "maybe";
-    }
-    if (pattern instanceof RegExpLiteral) {
-      if (type instanceof LiteralType) {
-        if (type.base !== "string") return "never";
-        try {
-          return new RegExp(pattern.pattern, pattern.flags).test(String(type.value)) ? "always" : "never";
-        } catch {
-          return "maybe";
-        }
-      }
-      const stringType = builtinType("string");
-      return this.isTypeAssignable(type, stringType) || this.isTypeAssignable(stringType, type)
-        ? "maybe"
-        : "never";
-    }
-    if (pattern instanceof ObjectLiteral) {
-      if (!(type instanceof ObjectType)) {
-        return type instanceof NamedType || (type instanceof BuiltinType && type.name === "object") ? "maybe" : "never";
-      }
-      let result: "always" | "maybe" = "always";
-      for (const property of pattern.properties) {
-        if (!(property instanceof ObjectProperty)) return "maybe";
-        const name = this.staticObjectPropertyName(property);
-        if (!name) return "maybe";
-        const propertyType = type.properties.get(name);
-        if (!propertyType) return "never";
-        if (property.shorthand) continue;
-        const possibility = this.matcherPatternPossibility(propertyType, property.value);
-        if (possibility === "never") return "never";
-        if (possibility === "maybe") result = "maybe";
-      }
-      return result;
-    }
-    if (pattern instanceof ArrayLiteral) {
-      const wildcardIndex = pattern.elements.findIndex((element) =>
-        element instanceof SpreadExpression && element.matcherWildcard === true
-      );
-      const minimumLength = pattern.elements.length - (wildcardIndex >= 0 ? 1 : 0);
-      if (type instanceof TupleType) {
-        if (wildcardIndex >= 0
-          ? type.elements.length < minimumLength
-          : type.elements.length !== pattern.elements.length) return "never";
-        let result: "always" | "maybe" = "always";
-        for (let index = 0; index < pattern.elements.length; index += 1) {
-          const element = pattern.elements[index]!;
-          if (element instanceof ArrayHole) continue;
-          if (element instanceof SpreadExpression) {
-            if (element.matcherWildcard === true) continue;
-            return "maybe";
-          }
-          const tupleIndex = wildcardIndex >= 0 && index > wildcardIndex
-            ? type.elements.length - (pattern.elements.length - index)
-            : index;
-          const possibility = this.matcherPatternPossibility(type.elements[tupleIndex]!, element);
-          if (possibility === "never") return "never";
-          if (possibility === "maybe") result = "maybe";
-        }
-        return result;
-      }
-      if (type instanceof ArrayType) {
-        for (const element of pattern.elements) {
-          if (element instanceof ArrayHole || element instanceof SpreadExpression) continue;
-          if (this.matcherPatternPossibility(type.elementType, element) === "never") return "never";
-        }
-        return "maybe";
-      }
-      return "never";
-    }
-    const matcherType = this.matcherPatternType(pattern);
-    if (type instanceof LiteralType && matcherType instanceof LiteralType) {
-      return isSameType(type, matcherType) ? "always" : "never";
-    }
-    if (pattern instanceof Identifier) {
-      if (this.isTypeAssignable(type, matcherType)) return "always";
-      return this.isTypeAssignable(matcherType, type) ? "maybe" : "never";
-    }
-    return this.isTypeAssignable(matcherType, type) ? "maybe" : "never";
-  }
-
-  private narrowedTypeForPattern(originalType: AnalysisType, pattern: Expr, truthy: boolean): AnalysisType {
-    if (originalType instanceof UnionType) {
-      const remaining = originalType.types.filter((member) => {
-        const possibility = this.matcherPatternPossibility(member, pattern);
-        return truthy ? possibility !== "never" : possibility !== "always";
-      });
-      if (remaining.length === 0) return builtinType("never");
-      return remaining.length === 1 ? remaining[0]! : unionType(remaining);
-    }
-    const possibility = this.matcherPatternPossibility(originalType, pattern);
-    if ((truthy && possibility === "never") || (!truthy && possibility === "always")) {
-      return builtinType("never");
-    }
-    if (
-      truthy &&
-      (isUnknownType(originalType) || (originalType instanceof BuiltinType && (originalType.name === "any" || originalType.name === "unknown")))
-    ) {
-      return this.matcherPatternType(pattern);
-    }
-    return originalType;
-  }
-
   private intersectNarrowings(
     left: Map<string, AnalysisType>,
     right: Map<string, AnalysisType>
@@ -3001,7 +2760,7 @@ export class TypeChecker {
       }
       if (binary.operator === "is" && isStructuralMatcherPattern(binary.right)) {
         const originalType = this.expressionTypeForNarrowing(binary.left, scope);
-        const narrowedType = this.narrowedTypeForPattern(originalType, binary.right, truthy);
+        const narrowedType = narrowMatchPattern(this, originalType, binary.right, truthy);
         return this.expressionNarrowingWithOptionalReceivers(binary.left, scope, narrowedType);
       }
       if (binary.operator === "in" && binary.left instanceof StringLiteral) {
@@ -3030,7 +2789,7 @@ export class TypeChecker {
                 narrowed.push(matches ? checked : member);
               } else {
                 const callable = member instanceof FunctionType ||
-                  (member instanceof NamedType && this.callableTypeFrom(member) !== null);
+                  (member instanceof NamedType && callableValueSignature(this, member) !== null);
                 const object = !callable && this.isTypeAssignable(member, checked);
                 const broadObject = member instanceof BuiltinType && member.name === "object";
                 if (matches ? object : !object || broadObject) narrowed.push(member);
@@ -3596,7 +3355,7 @@ export class TypeChecker {
           break;
         }
         if (binary.operator === "is" && isStructuralMatcherPattern(binary.right)) {
-          this.visitMatcherPattern(binary.right, scope);
+          visitMatcherPattern(this, binary.right, scope);
           result = builtinType("boolean");
           break;
         }
@@ -3666,7 +3425,7 @@ export class TypeChecker {
             this.operatorResolutions.push(new OperatorResolution(binary, derivedOverload.symbol));
           }
           result = this.inferBinaryType(binary.operator, leftType, rightType);
-          if (shouldReportUndefinedOperator(binary.operator, leftType, rightType, result)) {
+          if (checkArithmetic(binary.operator, leftType, rightType, result)) {
             this.issues.push({
               message: `Operator '${binary.operator}' is not defined for types '${typeToDiagnosticLabel(leftType)}' and '${typeToDiagnosticLabel(rightType)}'`,
               node: binaryOperatorNode(binary),
@@ -4026,7 +3785,7 @@ export class TypeChecker {
             namedType("TemplateStringsArray"),
             ...call.args.map((argument) => this.visitExpression(argument, scope))
           ];
-          result = this.callableTypeFrom(tagType, argumentTypes)?.returnType ?? UNKNOWN_TYPE;
+          result = callableValueSignature(this, tagType, argumentTypes)?.returnType ?? UNKNOWN_TYPE;
           break;
         }
         if (
@@ -4110,7 +3869,7 @@ export class TypeChecker {
               call.callee
             );
           }
-          result = this.inferConstructedType(
+          result = inferConstructedType(this,
             call,
             calledClass,
             explicitTypeArguments,
@@ -4124,16 +3883,16 @@ export class TypeChecker {
         // validate type arguments against a different signature.
         const typeArgumentCount = call.typeArguments?.length ?? 0;
         const callableCandidates = this.validateTypes || typeArgumentCount > 0
-          ? this.callableCandidatesFrom(calleeType)
+          ? callableCandidatesFrom(this, calleeType)
           : [];
         const candidatePool = candidatesForTypeArguments(callableCandidates, typeArgumentCount);
         let selectedCallableType: FunctionType | null = candidatePool[0] ?? null;
         if (!this.validateTypes && !typeArgumentCount) {
-          selectedCallableType = this.callableTypeFrom(calleeType, argumentTypes);
+          selectedCallableType = callableValueSignature(this, calleeType, argumentTypes);
           if (!(calleeType instanceof FunctionType)) {
             const literalTypes = this.preserveCallLiteralArgumentTypes(call.args, argumentTypes);
             if (literalTypes !== argumentTypes) {
-              const literalCallable = this.callableTypeFrom(calleeType, literalTypes);
+              const literalCallable = callableValueSignature(this, calleeType, literalTypes);
               if (literalCallable && (!selectedCallableType || isCallableOverloadMatch(this, literalCallable, literalTypes))) {
                 selectedCallableType = literalCallable;
               }
@@ -4469,7 +4228,7 @@ export class TypeChecker {
               newExpression.callee
             );
           }
-          const constructedType = this.inferConstructedType(
+          const constructedType = inferConstructedType(this,
             newExpression,
             classStatement,
             explicitTypeArguments,
@@ -4830,7 +4589,7 @@ export class TypeChecker {
           }
           const arrowScope = this.createFunctionLikeExpressionScope(scope, arrow, arrow.parameters, expectedFunctionType);
           const valueParameters = this.contextualValueParameters(arrow, arrow.parameters, expectedFunctionType);
-          const signature = this.captureFunctionSignature(valueParameters, arrowScope, arrowTypes, arrow.returnType?.name);
+          const signature = captureFunctionSignature(this, valueParameters, arrowScope, arrowTypes, arrow.returnType?.name);
           const declaredReturnType = this.resolveTypeAnnotation(arrow.returnType, arrowScope);
           let returnType: AnalysisType;
           if (arrow.body instanceof BlockStatement) {
@@ -4930,7 +4689,7 @@ export class TypeChecker {
             scope
           );
           const functionScope = this.createFunctionLikeExpressionScope(scope, fn, fn.parameters, expectedFunctionType);
-          const signature = this.captureFunctionSignature(fn.parameters, functionScope, fnTypes, fn.returnType?.name);
+          const signature = captureFunctionSignature(this, fn.parameters, functionScope, fnTypes, fn.returnType?.name);
           const declaredReturnType = this.resolveTypeAnnotation(fn.returnType, functionScope);
           const expectedReturnType =
             declaredReturnType ?? expectedFunctionType?.returnType ?? UNKNOWN_TYPE;
@@ -5021,7 +4780,7 @@ export class TypeChecker {
       case NodeKind.JsxElement: {
         const jsxElement = expression as JsxElement;
         const componentType = jsxElement.reference ? this.visitExpression(jsxElement.reference, scope) : undefined;
-        const callableComponentType = componentType ? this.callableTypeFrom(componentType) : null;
+        const callableComponentType = componentType ? callableValueSignature(this, componentType) : null;
         checkJSXAttributes(this, jsxElement, callableComponentType, scope);
         for (const child of jsxElement.children) {
           if (child instanceof JsxExpressionContainer) {
@@ -5136,7 +4895,7 @@ export class TypeChecker {
         );
       }
     }
-    for (const receiverName of this.extensionReceiverNames(leftType)) {
+    for (const receiverName of extensionReceiverNames(this, leftType)) {
       for (const extension of this.extensionOperatorsByReceiver.get(receiverName) ?? []) {
         if (extension.operator !== operator || !this.operatorParametersMatch(extension.parameters, argumentTypes, scope)) {
           continue;
@@ -5179,7 +4938,7 @@ export class TypeChecker {
         return true;
       }
     }
-    return this.extensionReceiverNames(leftType).some((receiverName) =>
+    return extensionReceiverNames(this, leftType).some((receiverName) =>
       (this.extensionOperatorsByReceiver.get(receiverName) ?? []).some((extension) => extension.operator === operator)
     );
   }
@@ -5598,71 +5357,8 @@ export class TypeChecker {
       ]);
     }
 
-    if (
-      operator === "+" &&
-      (isStringLikeType(leftType) || isStringLikeType(rightType))
-    ) {
-      return builtinType("string");
-    }
-
-    if (
-      operator === "+" ||
-      operator === "-" ||
-      operator === "*" ||
-      operator === "/" ||
-      operator === "\\" ||
-      operator === "%" ||
-      operator === "**" ||
-      operator === "<<" ||
-      operator === ">>" ||
-      operator === ">>>" ||
-      operator === "&" ||
-      operator === "|" ||
-      operator === "^"
-    ) {
-      if (
-        (leftType instanceof BuiltinType && leftType.name === "any") ||
-        (rightType instanceof BuiltinType && rightType.name === "any")
-      ) {
-        return builtinType("any");
-      }
-      if (operator === "\\") {
-        return this.isNumberOperatorType(leftType) && this.isNumberOperatorType(rightType)
-          ? builtinType("int")
-          : UNKNOWN_TYPE;
-      }
-      if (this.isIntEnumLikeType(leftType) && this.isIntEnumLikeType(rightType)) {
-        return builtinType("int");
-      }
-      if (isIntType(leftType) && isIntType(rightType)) {
-        return builtinType("int");
-      }
-      if (
-        operator === "<<" ||
-        operator === ">>" ||
-        operator === ">>>" ||
-        operator === "&" ||
-        operator === "|" ||
-        operator === "^"
-      ) {
-        if (this.isNumberOperatorType(leftType) && this.isNumberOperatorType(rightType)) {
-          return builtinType("int");
-        }
-      }
-      if (this.isNumberOperatorType(leftType) && this.isNumberOperatorType(rightType)) {
-        return builtinType("number");
-      }
-      if (isNumberLikeType(leftType) || isNumberLikeType(rightType)) {
-        return builtinType("number");
-      }
-      if (isBigIntType(leftType) && isBigIntType(rightType)) {
-        return builtinType("bigint");
-      }
-      if (isLongType(leftType) && isLongType(rightType)) {
-        return builtinType("long");
-      }
-      return UNKNOWN_TYPE;
-    }
+    const arithmetic = inferArithmeticType(this, operator, leftType, rightType);
+    if (arithmetic) return arithmetic;
 
     // The three-way comparison (spaceship) operator yields an ordering: -1, 0,
     // or 1.
@@ -5689,7 +5385,7 @@ export class TypeChecker {
     return UNKNOWN_TYPE;
   }
 
-  private isNumberOperatorType(type: AnalysisType): boolean {
+  isNumberOperatorType(type: AnalysisType): boolean {
     const expanded = this.expandTypeAliases(type);
     if (!(expanded instanceof UnionType)) {
       return isNumberType(expanded);
@@ -5847,11 +5543,11 @@ export class TypeChecker {
     }
 
     if (sourceType instanceof TupleType && targetType instanceof TupleType) {
-      return this.tupleTypeIsAssignableToTuple(sourceType, targetType);
+      return tupleTypeIsAssignableToTuple(this, sourceType, targetType);
     }
 
     if (sourceType instanceof ArrayType && targetType instanceof TupleType) {
-      return this.arrayTypeIsAssignableToTuple(sourceType, targetType);
+      return arrayTypeIsAssignableToTuple(this, sourceType, targetType);
     }
 
     if (targetType instanceof BuiltinType && targetType.name === "any") {
@@ -5907,14 +5603,14 @@ export class TypeChecker {
     }
 
     if (sourceType instanceof NamedType && targetType instanceof FunctionType) {
-      const sourceCallable = this.callableTypeFrom(sourceType);
+      const sourceCallable = callableValueSignature(this, sourceType);
       if (sourceCallable) {
         return this.isTypeAssignable(sourceCallable, targetType);
       }
     }
 
     if (sourceType instanceof FunctionType && targetType instanceof NamedType) {
-      const targetCallable = this.callableTypeFrom(targetType);
+      const targetCallable = callableValueSignature(this, targetType);
       if (targetCallable) {
         return this.isTypeAssignable(sourceType, targetCallable);
       }
@@ -5999,7 +5695,7 @@ export class TypeChecker {
         ) {
           return false;
         }
-        return this.objectPropertiesAreAssignable(sourceMembers, targetProperties);
+        return assignableObjectFields(this, sourceMembers, targetProperties);
       }
     }
 
@@ -6008,11 +5704,11 @@ export class TypeChecker {
       for (let index = 0; index < sourceType.elements.length; index += 1) {
         positions.set(String(index), sourceType.elements[index]!);
       }
-      return this.objectPropertiesAreAssignable(positions, targetType.properties);
+      return assignableObjectFields(this, positions, targetType.properties);
     }
 
     if (sourceType instanceof ObjectType && targetType instanceof ObjectType) {
-      return this.objectPropertiesAreAssignable(
+      return assignableObjectFields(this,
         (sourceType as ObjectType).properties,
         (targetType as ObjectType).properties
       );
@@ -6020,11 +5716,11 @@ export class TypeChecker {
 
     if (sourceType instanceof NamedType && targetType instanceof ObjectType) {
       const properties = targetType.properties;
-      const sourceMembers = this.sourceMembersForAssignment(sourceType, properties);
+      const sourceMembers = sourceMembersForAssignment(this, sourceType, properties);
       if (!sourceMembers) {
         return false;
       }
-      return this.objectPropertiesAreAssignable(this.publicInstanceProperties(sourceType, sourceMembers), properties);
+      return assignableObjectFields(this, this.publicInstanceProperties(sourceType, sourceMembers), properties);
     }
 
     if (sourceType instanceof ObjectType && targetType instanceof NamedType) {
@@ -6033,13 +5729,13 @@ export class TypeChecker {
       if (!namedMembers) {
         return false;
       }
-      let instanceProperties = this.withOptionalInterfaceMembers(namedTarget, namedMembers);
+      let instanceProperties = withOptionalInterfaceMembers(this, namedTarget, namedMembers);
       if (this.classStatementsByName.has(namedTarget.name) && instanceProperties.has("constructor")) {
         const members = new Map(instanceProperties);
         members.delete("constructor");
         instanceProperties = members;
       }
-      return this.objectPropertiesAreAssignable((sourceType as ObjectType).properties, instanceProperties);
+      return assignableObjectFields(this, (sourceType as ObjectType).properties, instanceProperties);
     }
 
     if (
@@ -6098,7 +5794,7 @@ export class TypeChecker {
           return iteration.isAsync && this.isTypeAssignable(iteration.elementType, targetType.typeArguments[0]);
         }
       }
-      if (this.isDomNodeAssignableToContainerLikeType(sourceType, targetType)) {
+      if (isDomNodeAssignableToContainerLikeType(this, sourceType, targetType)) {
         return true;
       }
       if (sourceType.name === "JSX.Element" && targetType.name === "VNode") {
@@ -6140,7 +5836,7 @@ export class TypeChecker {
       if (this.isNamedTypeAssignableByDeclaration(sourceType, targetType)) {
         return true;
       }
-      return this.isNamedTypeStructurallyAssignable(sourceType, targetType);
+      return isNamedTypeStructurallyAssignable(this, sourceType, targetType);
     }
 
     if (
@@ -6170,105 +5866,7 @@ export class TypeChecker {
     return false;
   }
 
-  private arrayTypeIsAssignableToTuple(
-    sourceType: ArrayType,
-    targetType: TupleType
-  ): boolean {
-    if (sourceType.isReadonly === true && targetType.isReadonly !== true) {
-      return false;
-    }
-    if (targetType.elements.length === 0) {
-      return false;
-    }
-    const sourceElementType = sourceType.elementType;
-    if (isUnknownType(sourceElementType) || (sourceElementType instanceof BuiltinType && sourceElementType.name === "unknown")) {
-      return true;
-    }
-
-    const collapsedRestElementType = this.collapsedRestTupleElementType(targetType);
-    if (collapsedRestElementType) {
-      const fixedElements = targetType.elements.slice(0, -1);
-      return fixedElements.every((element) => this.isTypeAssignable(sourceElementType, element))
-        && this.isTypeAssignable(sourceElementType, collapsedRestElementType);
-    }
-
-    return targetType.elements.every((element) => this.isTypeAssignable(sourceElementType, element));
-  }
-
-  private tupleTypeIsAssignableToTuple(
-    sourceType: TupleType,
-    targetType: TupleType
-  ): boolean {
-    if (sourceType.isReadonly === true && targetType.isReadonly !== true) {
-      return false;
-    }
-
-    const collapsedRestElementType = this.collapsedRestTupleElementType(targetType);
-    if (!collapsedRestElementType) {
-      return sourceType.elements.length === targetType.elements.length
-        && sourceType.elements.every((element, index) =>
-          this.isTypeAssignable(element, targetType.elements[index]!)
-        );
-    }
-
-    const fixedElements = targetType.elements.slice(0, -1);
-    if (sourceType.elements.length < fixedElements.length) {
-      return false;
-    }
-    return fixedElements.every((element, index) =>
-      this.isTypeAssignable(sourceType.elements[index]!, element)
-    ) && sourceType.elements.slice(fixedElements.length).every((element) =>
-      this.isTypeAssignable(element, collapsedRestElementType)
-    );
-  }
-
-  private collapsedRestTupleElementType(targetType: TupleType): AnalysisType | null {
-    const lastElement = targetType.elements[targetType.elements.length - 1];
-    if (!lastElement) {
-      return null;
-    }
-    const normalizedLastElement = this.normalizeLooseNamedType(this.expandTypeAliases(lastElement));
-    if (normalizedLastElement instanceof ArrayType) {
-      return normalizedLastElement.elementType;
-    }
-    if (
-      normalizedLastElement instanceof NamedType
-      && (normalizedLastElement.name === "Array" || normalizedLastElement.name === "ReadonlyArray")
-      && namedTypeArgument(normalizedLastElement, 0)
-    ) {
-      return namedTypeArgument(normalizedLastElement, 0)!;
-    }
-    return null;
-  }
-
-  private isDomNodeAssignableToContainerLikeType(
-    sourceType: NamedType,
-    targetType: NamedType
-  ): boolean {
-    if (!this.isDomNodeLikeNamedType(sourceType) || !this.isContainerNodeLikeNamedType(targetType)) {
-      return false;
-    }
-    return true;
-  }
-
-  private isDomNodeLikeNamedType(type: NamedType): boolean {
-    return type.name === "Node" || this.isNamedTypeAssignableByDeclaration(type, namedType("Node"));
-  }
-
-  private isContainerNodeLikeNamedType(type: NamedType): boolean {
-    const members = this.resolveNamedTypeMembers(type);
-    if (!members) {
-      return false;
-    }
-    for (const memberName of ["nodeType", "parentNode", "firstChild", "childNodes", "contains", "insertBefore", "appendChild", "removeChild"]) {
-      if (!members.has(memberName)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  private normalizeLooseNamedType(type: AnalysisType): AnalysisType {
+  normalizeLooseNamedType(type: AnalysisType): AnalysisType {
     if (!(type instanceof NamedType)) {
       return type;
     }
@@ -6304,61 +5902,7 @@ export class TypeChecker {
     return newId;
   }
 
-  // A small structural constraint should only instantiate the requested
-  // interface members. Index signatures need the complete source, and for
-  // wider targets one traversal is cheaper than many individual lookups.
-  private sourceMembersForAssignment(
-    source: NamedType,
-    target: ReadonlyMap<string, AnalysisType>
-  ): ReadonlyMap<string, AnalysisType> | null {
-    if (target.size === 0 || target.size > 3) return this.resolveNamedTypeMembers(source);
-    const selected = new Map<string, AnalysisType>();
-    for (const key of target.keys()) {
-      if (isDynamicPropertyName(key)) return this.resolveNamedTypeMembers(source);
-      const members = this.resolveNamedTypeMembers(source, key);
-      if (!members || target.size === 1) return members;
-      for (const [name, type] of members) selected.set(name, type);
-    }
-    return selected;
-  }
-
-  private isNamedTypeStructurallyAssignable(
-    sourceType: NamedType,
-    targetType: NamedType
-  ): boolean {
-    const declaration = targetType.interfaceDeclaration ?? this.interfaceStatementsByName.get(targetType.name);
-    if (declaration?.members.length === 0 && declaration.extendsTypes?.length &&
-      !this.classStatementsByName.has(targetType.name)) {
-      const substitutions = this.typeParameterSubstitutions(declaration.typeParameters, targetType);
-      const satisfiesParents = declaration.extendsTypes.every((parent) => {
-        const type = this.typeFromTypeNameLooseWithSubstitutions(parent.name, substitutions);
-        return !isSameType(type, targetType) && this.isTypeAssignable(sourceType, type);
-      });
-      if (satisfiesParents) return true;
-    }
-    const resolvedTargetMembers = this.resolveNamedTypeMembers(targetType);
-    if (!resolvedTargetMembers) {
-      return false;
-    }
-    const targetMembers = this.withOptionalInterfaceMembers(targetType, resolvedTargetMembers);
-    const sourceMembers = this.sourceMembersForAssignment(sourceType, targetMembers);
-    if (!sourceMembers) {
-      return false;
-    }
-    if (!this.objectPropertiesAreAssignable(sourceMembers, targetMembers)) {
-      return false;
-    }
-    const targetCallables = collectInterfaceCallableOverloads(this, targetType);
-    if (targetCallables.length === 0) {
-      return true;
-    }
-    const sourceCallables = this.callableCandidatesFrom(sourceType);
-    return sourceCallables.length > 0 && targetCallables.every((targetCallable) =>
-      sourceCallables.some((sourceCallable) => this.isTypeAssignable(sourceCallable, targetCallable))
-    );
-  }
-
-  private isNamedTypeAssignableByDeclaration(
+  isNamedTypeAssignableByDeclaration(
     sourceType: NamedType,
     targetType: NamedType,
     visited = new Set<string>()
@@ -6493,52 +6037,6 @@ export class TypeChecker {
     return properties;
   }
 
-  private objectPropertiesAreAssignable(
-    sourceProperties: ReadonlyMap<string, AnalysisType>,
-    targetProperties: ReadonlyMap<string, AnalysisType>
-  ): boolean {
-    const explicitTargetPropertyNames = new Set<string>();
-    const dynamicTargetPropertyTypes: AnalysisType[] = [];
-    for (const [propertyName, targetPropertyType] of targetProperties) {
-      if (isDynamicPropertyName(propertyName)) {
-        dynamicTargetPropertyTypes.push(targetPropertyType);
-      } else {
-        explicitTargetPropertyNames.add(normalizePropertyName(propertyName));
-      }
-    }
-
-    for (const [propertyName, targetPropertyType] of targetProperties) {
-      if (isDynamicPropertyName(propertyName)) continue;
-      const sourcePropertyType = propertyTypeFrom(sourceProperties, propertyName);
-      if (!sourcePropertyType) {
-        if (propertyTypeAllowsUndefined(targetPropertyType)) {
-          continue;
-        }
-        return false;
-      }
-      if (this.isPropertyAssignableToTargetType(sourcePropertyType, targetPropertyType)) {
-        continue;
-      }
-      return false;
-    }
-
-    if (dynamicTargetPropertyTypes.length === 0) {
-      return true;
-    }
-
-    for (const [sourcePropertyName, sourcePropertyType] of sourceProperties) {
-      if (explicitTargetPropertyNames.has(normalizePropertyName(sourcePropertyName))) {
-        continue;
-      }
-      if (!dynamicTargetPropertyTypes.some((dynamicTargetPropertyType) =>
-        this.isPropertyAssignableToTargetType(sourcePropertyType, dynamicTargetPropertyType)
-      )) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   optionalInterfaceMemberNames(
     type: NamedType,
     visited = new Set<string>()
@@ -6560,90 +6058,7 @@ export class TypeChecker {
     return result;
   }
 
-  private withOptionalInterfaceMembers(
-    type: NamedType,
-    members: ReadonlyMap<string, AnalysisType>
-  ): ReadonlyMap<string, AnalysisType> {
-    const optionalNames = this.optionalInterfaceMemberNames(type);
-    if (optionalNames.size === 0) return members;
-    const result = new Map(members);
-    for (const name of optionalNames) {
-      const memberType = result.get(name);
-      if (memberType && !propertyTypeAllowsUndefined(memberType)) {
-        result.set(name, unionType([memberType, builtinType("undefined")]));
-      }
-    }
-    return result;
-  }
-
-  private isPropertyAssignableToTargetType(sourceType: AnalysisType, targetType: AnalysisType): boolean {
-    if (
-      isUnknownType(targetType)
-      || (targetType instanceof BuiltinType && targetType.name === "unknown")
-      || (targetType instanceof NamedType && targetType.name === "unknown")
-    ) {
-      return true;
-    }
-    if (
-      sourceType instanceof UnionType
-      && sourceType.types.length > 0
-      && sourceType.types.every((member) => member instanceof FunctionType)
-    ) {
-      const definedTargetType = propertyTypeWithoutUndefined(targetType) ?? targetType;
-      return sourceType.types.some((member) => this.isTypeAssignable(member, definedTargetType));
-    }
-    if (this.isTypeAssignable(sourceType, targetType)) {
-      return true;
-    }
-    const definedTargetType = propertyTypeWithoutUndefined(targetType);
-    return definedTargetType ? this.isTypeAssignable(sourceType, definedTargetType) : false;
-  }
-
-  // A guard inside the body can narrow a parameter in the local scope.
-  // Capture the public signature before visiting statements and only fill
-  // in the inferred return type afterwards.
-  private captureFunctionSignature(
-    parameters: FunctionParameter[],
-    scope: Scope,
-    typeParameters: TypeParameter[],
-    returnTypeText?: string
-  ): (result: AnalysisType) => FunctionType {
-    const params = parameters.filter(parameter => !parameter.thisParameter).map(parameter => new FunctionTypeParameter(
-      bindingNameText(parameter.name),
-      this.functionParameterType(parameter, scope),
-      undefined,
-      parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-      parameter.rest === true
-    ));
-    const predicate = returnTypeText && parseTypePredicateTarget(returnTypeText) ? namedType(returnTypeText) : undefined;
-    const names = typeParameterNameList(typeParameters);
-    const constraints = this.typeParameterConstraintMap(typeParameters, scope);
-    const defaults = this.typeParameterDefaultMap(typeParameters, scope);
-    const assertion = this.assertionTypeFromText(returnTypeText, scope);
-    const constant = constTypeParameterNameSet(typeParameters);
-    return result => functionType(params, predicate ?? result, names, constraints, defaults, assertion, constant);
-  }
-
-  private functionParameterType(parameter: FunctionParameter, scope: Scope): AnalysisType {
-    if (parameter.typeAnnotation) {
-      return this.resolveTypeAnnotation(parameter.typeAnnotation, scope) ?? UNKNOWN_TYPE;
-    }
-    const patternType = this.bindingPatternAnnotationType(parameter.name, scope);
-    if (patternType) {
-      return patternType;
-    }
-    const symbolType = scope.symbols.get(bindingNameText(parameter.name))?.type ?? UNKNOWN_TYPE;
-    if (!isUnknownType(symbolType) || !parameter.defaultValue) {
-      return symbolType;
-    }
-    const cachedDefaultType = this.expressionTypes.get(parameter.defaultValue);
-    if (cachedDefaultType && !isUnknownType(cachedDefaultType)) {
-      return cachedDefaultType;
-    }
-    return this.visitExpression(parameter.defaultValue, scope);
-  }
-
-  private assertionTypeFromText(
+  assertionTypeFromText(
     returnTypeText: string | undefined,
     scope: Scope
   ): { target: string; type?: AnalysisType } | undefined {
@@ -6660,57 +6075,6 @@ export class TypeChecker {
         ? { type: this.resolveTypeNameText(parsed.assertedTypeText, scope.node, scope, false) }
         : {})
     };
-  }
-
-  private bindingPatternAnnotationType(binding: BindingName, scope: Scope): AnalysisType | null {
-    if (binding instanceof Identifier) {
-      return null;
-    }
-    if (binding instanceof ObjectBindingPattern) {
-      const objectBinding = binding as ObjectBindingPattern;
-      const properties = new Map<string, AnalysisType>();
-      let hasTypedProperty = false;
-      for (const element of objectBinding.elements) {
-        if (element.rest === true) {
-          continue;
-        }
-        const propertyName = bindingElementPropertyName(element);
-        if (!propertyName) {
-          continue;
-        }
-        const annotatedType = element.typeAnnotation
-          ? this.resolveTypeAnnotation(element.typeAnnotation, scope) ?? UNKNOWN_TYPE
-          : this.bindingPatternAnnotationType(element.name, scope);
-        if (!annotatedType) {
-          continue;
-        }
-        properties.set(propertyName, element.initializer
-          ? combineTypes([annotatedType, builtinType("undefined")])
-          : annotatedType);
-        hasTypedProperty = true;
-      }
-      return hasTypedProperty ? objectTypeWithProperties(properties) : null;
-    }
-
-    const arrayBinding = binding as ArrayBindingPattern;
-    const elements: AnalysisType[] = [];
-    let hasTypedElement = false;
-    for (let index = 0; index < arrayBinding.elements.length; index += 1) {
-      const candidate = arrayBinding.elements[index]!;
-      if (candidate instanceof BindingHole) {
-        elements[index] = UNKNOWN_TYPE;
-        continue;
-      }
-      const element = candidate as BindingElement;
-      const annotatedType = element.typeAnnotation
-        ? this.resolveTypeAnnotation(element.typeAnnotation, scope) ?? UNKNOWN_TYPE
-        : this.bindingPatternAnnotationType(element.name, scope);
-      elements[index] = annotatedType ?? UNKNOWN_TYPE;
-      if (annotatedType) {
-        hasTypedElement = true;
-      }
-    }
-    return hasTypedElement ? tupleType(elements) : null;
   }
 
   typeParameterConstraintMap(
@@ -6730,7 +6094,7 @@ export class TypeChecker {
     });
   }
 
-  private typeParameterDefaultMap(
+  typeParameterDefaultMap(
     typeParameters: TypeParameter[],
     scope: Scope
   ): ReadonlyMap<string, AnalysisType> | undefined {
@@ -7209,7 +6573,7 @@ export class TypeChecker {
         continue;
       }
       inferred ??= [...argumentTypes];
-      inferred[index] = this.constructorFunctionType(classStatement, scope);
+      inferred[index] = constructorFunctionType(this, classStatement, scope);
     }
     return inferred ?? argumentTypes;
   }
@@ -7847,7 +7211,7 @@ export class TypeChecker {
     return resolved;
   }
 
-  private inferTypeParameterSubstitutions(
+  inferTypeParameterSubstitutions(
     parameterType: AnalysisType,
     argumentType: AnalysisType,
     typeParameters: Set<string>,
@@ -8360,8 +7724,8 @@ export class TypeChecker {
       if (
         parameterNamed.name !== argumentNamed.name && !promiseLikeArgument
       ) {
-        const parameterCallable = this.interfaceCallableTypeForNamedType(parameterNamed, []);
-        const argumentCallable = this.interfaceCallableTypeForNamedType(argumentNamed, []);
+        const parameterCallable = interfaceCallableTypeForNamedType(this, parameterNamed, []);
+        const argumentCallable = interfaceCallableTypeForNamedType(this, argumentNamed, []);
         if (parameterCallable && argumentCallable) {
           this.inferTypeParameterSubstitutions(
             parameterCallable,
@@ -8754,108 +8118,6 @@ export class TypeChecker {
     }, constraints);
   }
 
-  callableTypeFrom(type: AnalysisType, argumentTypes: AnalysisType[] = []): FunctionType | null {
-    if (type instanceof FunctionType) {
-      return type;
-    }
-    if (type instanceof IntersectionType) {
-      for (const member of type.types) {
-        const callable = this.callableTypeFrom(member, argumentTypes);
-        if (callable) {
-          return callable;
-        }
-      }
-      return null;
-    }
-    if (type instanceof NamedType) {
-      const expanded = this.expandTypeAliases(this.normalizeLooseNamedType(type));
-      if (!isSameType(expanded, type)) {
-        return this.callableTypeFrom(expanded, argumentTypes);
-      }
-      const classCallable = this.classCallableTypeForNamedType(type);
-      if (classCallable) {
-        return classCallable;
-      }
-      const interfaceCallable = this.interfaceCallableTypeForNamedType(type, argumentTypes);
-      if (interfaceCallable) {
-        return interfaceCallable;
-      }
-    }
-    if (!(type instanceof UnionType)) {
-      return null;
-    }
-    const callableMembers: FunctionType[] = [];
-    for (const member of type.types) {
-      callableMembers.push(...this.callableCandidatesFrom(member));
-    }
-    for (const member of callableMembers) {
-      if (isCallableOverloadMatch(this, member, argumentTypes)) return member;
-    }
-    return callableMembers.length > 0 ? callableMembers[0]! : null;
-  }
-
-  private callableCandidatesFrom(type: AnalysisType): FunctionType[] {
-    if (type instanceof FunctionType) {
-      return [type];
-    }
-    if (type instanceof IntersectionType) {
-      const candidates: FunctionType[] = [];
-      for (const member of type.types) candidates.push(...this.callableCandidatesFrom(member));
-      return candidates;
-    }
-    if (type instanceof NamedType) {
-      const expanded = this.expandTypeAliases(this.normalizeLooseNamedType(type));
-      if (!isSameType(expanded, type)) {
-        return this.callableCandidatesFrom(expanded);
-      }
-      const classCallable = this.classCallableTypeForNamedType(type);
-      const interfaceOverloads = collectInterfaceCallableOverloads(this, type);
-      return classCallable ? [classCallable, ...interfaceOverloads] : interfaceOverloads;
-    }
-    if (type instanceof UnionType) {
-      const callableMembers: FunctionType[] = [];
-      for (const member of type.types) {
-        callableMembers.push(...this.callableCandidatesFrom(member));
-      }
-      return callableMembers;
-    }
-    return [];
-  }
-
-  private interfaceCallableTypeForNamedType(
-    type: NamedType,
-    argumentTypes: AnalysisType[]
-  ): FunctionType | null {
-    const overloads = collectInterfaceCallableOverloads(this, type);
-    if (overloads.length === 0) {
-      return null;
-    }
-    for (const member of overloads) {
-      if (isCallableOverloadMatch(this, member, argumentTypes)) return member;
-    }
-    return overloads[0]!;
-  }
-
-  private classCallableTypeForNamedType(type: NamedType): FunctionType | null {
-    const classStatement = this.classStatementsByName.get(type.name);
-    if (!classStatement) {
-      return null;
-    }
-    const typeParameterNames = typeParameterNameList(classStatement.typeParameters ?? []);
-    if (typeParameterNames.length === 0) {
-      return this.constructorFunctionType(classStatement, this.bound.rootScope);
-    }
-    const substitutions = new Map<string, AnalysisType>();
-    for (let index = 0; index < typeParameterNames.length; index += 1) {
-      const typeParameterName = typeParameterNames[index]!;
-      substitutions.set(typeParameterName, namedTypeArgument(type, index) ?? namedType(typeParameterName));
-    }
-    return this.substituteTypeParameters(
-      this.constructorFunctionType(classStatement, this.bound.rootScope),
-      substitutions
-    ) as FunctionType;
-  }
-
   private selectBestCallableCandidate(
     candidates: FunctionType[],
     call: CallExpression,
@@ -9208,169 +8470,6 @@ export class TypeChecker {
     return this.classStatementsByName.get((newExpression.callee as Identifier).name);
   }
 
-  private inferConstructedType(
-    newExpression: NewExpression | CallExpression,
-    classStatement: ClassStatement,
-    explicitTypeArguments: AnalysisType[],
-    scope: Scope,
-    expectedType?: AnalysisType
-  ): AnalysisType {
-    const instanceName = newExpression.callee instanceof Identifier &&
-      this.classStatementsByName.get(newExpression.callee.name) === classStatement
-      ? newExpression.callee.name : classStatement.name.name;
-    const typeParameters = classStatement.typeParameters ?? [];
-    const typeParameterNames = typeParameterNameList(typeParameters);
-    const substitutions = new Map<string, AnalysisType>();
-    const explicitTypeParameterNames = new Set<string>();
-    for (let index = 0; index < typeParameterNames.length; index += 1) {
-      const typeParameterName = typeParameterNames[index]!;
-      const explicitTypeArgument = explicitTypeArguments[index];
-      if (explicitTypeArgument) {
-        substitutions.set(typeParameterName, explicitTypeArgument);
-        explicitTypeParameterNames.add(typeParameterName);
-      }
-    }
-
-    let constructorType = this.constructorFunctionType(classStatement, scope);
-    if (substitutions.size > 0) {
-      constructorType = this.substituteTypeParameters(constructorType, substitutions) as FunctionType;
-    }
-
-    if (classStatement.name.name === "Promise" && !explicitTypeParameterNames.has("T")) {
-      this.trackPromiseResolver(newExpression);
-    }
-    const sourceTypes = this.withTypeParametersResult<AnalysisType[]>(typeParameterNames, (): AnalysisType[] =>
-      this.visitConstructorArgumentsWithContext(newExpression, scope, constructorType)
-    );
-    const args = newExpression.args ?? [];
-    const argumentTypes = args.some(argument => argument instanceof NamedArgument)
-      ? reorderNamedArgumentTypes(args, sourceTypes, constructorType)
-      : sourceTypes;
-
-    const typeParameterSet = new Set(typeParameterNames);
-    if (expectedType) {
-      this.inferTypeParameterSubstitutions(
-        namedType(instanceName, typeParameterNames.map((name) => namedType(name))),
-        expectedType,
-        typeParameterSet,
-        explicitTypeParameterNames,
-        substitutions
-      );
-    }
-    for (let index = 0; index < constructorType.parameters.length && index < argumentTypes.length; index += 1) {
-      this.inferTypeParameterSubstitutions(
-        constructorType.parameters[index]!.type,
-        argumentTypes[index]!,
-        typeParameterSet,
-        explicitTypeParameterNames,
-        substitutions
-      );
-    }
-    this.inferPromiseConstructorTypeArgument(newExpression, classStatement, substitutions, explicitTypeParameterNames);
-
-    // Infer against the declared parameter first. Keep a compatible named
-    // default as the contextual type for a structural object literal.
-    for (const parameter of typeParameters) {
-      const name = parameter.name.name;
-      const inferred = substitutions.get(name);
-      if (inferred && (!(inferred instanceof ObjectType) || !parameter.defaultType || explicitTypeParameterNames.has(name))) continue;
-      const fallback = this.defaultTypeArgumentForTypeParameter(parameter, scope);
-      if (!inferred || (fallback instanceof NamedType && this.isTypeAssignable(inferred, fallback))) {
-        substitutions.set(name, fallback);
-      }
-    }
-
-    const finalConstructorType = this.substituteTypeParameters(
-      this.constructorFunctionType(classStatement, scope),
-      substitutions
-    ) as FunctionType;
-    const finalArgumentTypes = this.visitConstructorArgumentsWithContext(newExpression, scope, finalConstructorType);
-    validateCallArguments(this, newExpression, finalConstructorType, finalArgumentTypes);
-
-    const typeArguments = typeParameterNames.map((typeParameterName): AnalysisType =>
-      substitutions.get(typeParameterName) ?? namedType(typeParameterName));
-    this.validateTypeParameterConstraints(typeParameters, typeArguments, newExpression.callee, scope);
-    return namedType(instanceName, typeArguments);
-  }
-
-  private defaultTypeArgumentForTypeParameter(
-    typeParameter: TypeParameter | undefined,
-    scope: Scope
-  ): AnalysisType {
-    if (!typeParameter) {
-      return UNKNOWN_TYPE;
-    }
-    return this.resolveTypeAnnotation(typeParameter.defaultType, scope)
-      ?? namedType(typeParameter.name.name);
-  }
-
-  constructorFunctionType(
-    classStatement: ClassStatement,
-    scope: Scope,
-    derived = new Set<ClassStatement>()
-  ): FunctionType {
-    const typeParameterNames = typeParameterNameList(classStatement.typeParameters ?? []);
-    return this.withTypeParametersResult<FunctionType>(typeParameterNames, (): FunctionType => {
-      const constructorMember = classStatement.members.find(
-        (member): member is ClassMethodMember => member instanceof ClassMethodMember && member.name.name === "constructor"
-      );
-      const parameters: FunctionTypeParameter[] = [];
-      if (constructorMember) {
-        const concreteConstructor = constructorMember as ClassMethodMember;
-        for (const parameter of concreteConstructor.parameters) {
-          parameters.push(new FunctionTypeParameter(
-            bindingNameText(parameter.name),
-            this.resolveTypeAnnotation(parameter.typeAnnotation, scope) ?? UNKNOWN_TYPE,
-            undefined,
-            parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-            parameter.rest === true
-          ));
-        }
-      } else {
-        const classScope = this.bound.scopeByNode.get(classStatement);
-        for (const parameter of classStatement.primaryConstructorParameters ?? []) {
-          const parameterName = bindingNameText(parameter.name);
-          const boundParameterType = classScope?.symbols.get(parameterName)?.type;
-          parameters.push(new FunctionTypeParameter(
-            parameterName,
-            this.resolveTypeAnnotation(parameter.typeAnnotation, scope)
-              ?? (boundParameterType && !isUnknownType(boundParameterType) ? boundParameterType : undefined)
-              ?? this.inferLooseInitializerType(parameter.defaultValue)
-              ?? UNKNOWN_TYPE,
-            undefined,
-            parameter.defaultValue !== undefined,
-            false
-          ));
-        }
-      }
-      if (!constructorMember && classStatement.primaryConstructorParameters === undefined &&
-          classStatement.extendsType && (!classStatement.extendsArguments || this.expressionTypes.has(classStatement.extendsType)) &&
-          !derived.has(classStatement)) {
-        derived.add(classStatement);
-        const baseType = this.baseType(classStatement.extendsType);
-        if (this.expressionTypes.has(classStatement.extendsType) &&
-            (!(baseType instanceof NamedType) || !this.classStatementsByName.has(baseType.name))) {
-          parameters.push(new FunctionTypeParameter("args", arrayType(UNKNOWN_TYPE), undefined, true, true));
-        }
-        if (baseType instanceof NamedType) {
-          const base = this.classStatementsByName.get(baseType.name);
-          if (base && !derived.has(base)) {
-            const baseScope = this.bound.scopeByNode.get(base)?.parent ?? scope;
-            const baseConstructor = this.constructorFunctionType(base, baseScope, derived);
-            const inherited = this.substituteTypeParameters(baseConstructor, this.typeParameterSubstitutions(base.typeParameters, baseType));
-            if (inherited instanceof FunctionType) parameters.push(...inherited.parameters);
-          }
-        }
-      }
-      return functionType(
-        parameters,
-        namedType(classStatement.name.name, typeParameterNames.map((typeParameterName) => namedType(typeParameterName))),
-        typeParameterNames,
-        this.typeParameterConstraintMap(classStatement.typeParameters ?? [], scope)
-      );
-    });
-  }
-
   private interfaceConstructorTypeForNewExpression(
     newExpression: NewExpression | CallExpression,
     calleeType: AnalysisType,
@@ -9514,7 +8613,7 @@ export class TypeChecker {
     });
   }
 
-  private inferPromiseConstructorTypeArgument(
+  inferPromiseConstructorTypeArgument(
     newExpression: NewExpression | CallExpression,
     classStatement: ClassStatement,
     substitutions: Map<string, AnalysisType>,
@@ -9526,7 +8625,7 @@ export class TypeChecker {
     this.inferPromiseConstructorTypeArgumentFromExecutor(newExpression, substitutions, explicitTypeParameterNames);
   }
 
-  private trackPromiseResolver(call: NewExpression | CallExpression): Set<Identifier> | undefined {
+  trackPromiseResolver(call: NewExpression | CallExpression): Set<Identifier> | undefined {
     const executor = call.args?.[0];
     if (!executor || !isFunctionLikeExpression(executor)) return undefined;
     const resolver = executor.parameters[0]?.name;
@@ -10738,7 +9837,7 @@ export class TypeChecker {
       ?? null;
   }
 
-  private validateTypeParameterConstraints(
+  validateTypeParameterConstraints(
     typeParameters: TypeParameter[],
     typeArguments: AnalysisType[],
     node: Node,
@@ -12543,7 +11642,7 @@ export class TypeChecker {
       : receiverType instanceof ArrayType
         ? "Array"
         : typeToString(receiverType);
-    const receiverNames = this.extensionReceiverNames(receiverType);
+    const receiverNames = extensionReceiverNames(this, receiverType);
     const members = receiverType instanceof NamedType
       ? this.resolveNamedTypeMembers(receiverType as NamedType)
       : null;
@@ -12653,7 +11752,7 @@ export class TypeChecker {
     return false;
   }
 
-  private isIntEnumLikeType(type: AnalysisType): boolean {
+  isIntEnumLikeType(type: AnalysisType): boolean {
     if (isIntType(type)) {
       return true;
     }
@@ -12894,7 +11993,7 @@ export class TypeChecker {
     return result;
   }
 
-  private staticObjectPropertyName(property: ObjectProperty, keyType?: AnalysisType, scope?: Scope): string | undefined {
+  staticObjectPropertyName(property: ObjectProperty, keyType?: AnalysisType, scope?: Scope): string | undefined {
     if (property.computed) {
       if (scope && property.key instanceof Identifier) {
         const symbol = this.resolve(property.key.name, scope, nodeStartOffset(property.key));
@@ -13411,88 +12510,19 @@ export class TypeChecker {
     return UNKNOWN_TYPE;
   }
 
-  private extensionReceiverNames(objectType: AnalysisType): string[] {
-    const receiverNames: string[] = [];
-    const addReceiverName = (name: string): void => {
-      if (!receiverNames.includes(name)) {
-        receiverNames.push(name);
-      }
-    };
-    if (objectType instanceof BuiltinType) {
-      addReceiverName(objectType.name);
-      if (objectType.name === "int") addReceiverName("number");
-    } else if (objectType instanceof NamedType) {
-      const cachedReceiverNames = this.extensionReceiverNamesByNamedType.get(objectType.name);
-      if (cachedReceiverNames) {
-        for (const name of cachedReceiverNames) addReceiverName(name);
-      } else {
-        this.collectExtensionReceiverNamesForNamedType(objectType.name, receiverNames, new Set<string>());
-        this.extensionReceiverNamesByNamedType.set(objectType.name, [...receiverNames]);
-      }
-    } else if (objectType instanceof UnionType) {
-      for (const member of objectType.types) {
-        if (!isNullishType(member)) {
-          for (const name of this.extensionReceiverNames(member)) addReceiverName(name);
-        }
-      }
-    } else if (objectType instanceof ArrayType || objectType instanceof TupleType) {
-      addReceiverName("Array");
-    }
-    return receiverNames;
-  }
-
-  private collectExtensionReceiverNamesForNamedType(
-    typeName: string,
-    receiverNames: string[],
-    visited: Set<string>
-  ): void {
-    const normalizedTypeName = parseTypeNameShape(typeName).baseName;
-    if (visited.has(normalizedTypeName)) {
-      return;
-    }
-    visited.add(normalizedTypeName);
-    if (!receiverNames.includes(normalizedTypeName)) {
-      receiverNames.push(normalizedTypeName);
-    }
-
-    const classStatement = this.classStatementsByName.get(normalizedTypeName);
-    if (classStatement) {
-      if (classStatement.extendsType) {
-        this.collectExtensionReceiverNamesForNamedType(classStatement.extendsType.name, receiverNames, visited);
-      }
-      for (const implementedType of classStatement.implementsTypes ?? []) {
-        this.collectExtensionReceiverNamesForNamedType(implementedType.name, receiverNames, visited);
-      }
-    }
-
-    const interfaceStatement = this.interfaceStatementsByName.get(normalizedTypeName);
-    if (!interfaceStatement) {
-      return;
-    }
-    for (const parentType of interfaceStatement.extendsTypes ?? []) {
-      this.collectExtensionReceiverNamesForNamedType(parentType.name, receiverNames, visited);
-    }
-  }
-
-  private shadowsInheritedExtension(objectType: AnalysisType, receiver: string, name: string): boolean {
-    const type = removeNullishFromType(objectType);
-    return type instanceof NamedType && type.name !== receiver &&
-      this.resolveNamedTypeMembers(type, name)?.has(name) === true;
-  }
-
   private resolveExtensionPropertyType(
     objectType: AnalysisType,
     propertyName: string,
     expression?: MemberExpression
   ): AnalysisType | null {
     if (this.extensionPropertiesByReceiver.size === 0) return null;
-    const receiverNames = this.extensionReceiverNames(objectType);
+    const receiverNames = extensionReceiverNames(this, objectType);
     for (const receiverName of receiverNames) {
       const properties = this.extensionPropertiesByReceiver.get(receiverName);
       if (!properties) continue;
       const property = properties.get(propertyName);
       if (property) {
-        if (this.shadowsInheritedExtension(objectType, receiverName, propertyName)) return null;
+        if (shadowsInheritedExtension(this, objectType, receiverName, propertyName)) return null;
         if (expression) {
           this.extensionPropertyResolutions.set(expression, new ExtensionPropertyResolution(
             expression,
@@ -13539,10 +12569,10 @@ export class TypeChecker {
       return propertyType;
     }
     if (this.extensionMethodsByReceiver.size === 0) return null;
-    const receiverNames = this.extensionReceiverNames(objectType);
+    const receiverNames = extensionReceiverNames(this, objectType);
     for (const receiverName of receiverNames) {
       const methodType = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
-      if (methodType && !this.shadowsInheritedExtension(objectType, receiverName, memberName)) return methodType;
+      if (methodType && !shadowsInheritedExtension(this, objectType, receiverName, memberName)) return methodType;
     }
     return null;
   }
@@ -14129,10 +13159,10 @@ export class TypeChecker {
     ) {
       return null;
     }
-    const receiverNames = this.extensionMethodsByReceiver.size > 0 ? this.extensionReceiverNames(resolvedObjectType) : [];
+    const receiverNames = this.extensionMethodsByReceiver.size > 0 ? extensionReceiverNames(this, resolvedObjectType) : [];
     for (const receiverName of receiverNames) {
       const type = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
-      if (type && !this.shadowsInheritedExtension(resolvedObjectType, receiverName, memberName)) {
+      if (type && !shadowsInheritedExtension(this, resolvedObjectType, receiverName, memberName)) {
         return new AnalysisSymbol(
           memberName,
           "method",
@@ -14748,7 +13778,7 @@ export class TypeChecker {
     return UNKNOWN_TYPE;
   }
 
-  private inferLooseInitializerType(initializer: Expr | undefined): AnalysisType | null {
+  inferLooseInitializerType(initializer: Expr | undefined): AnalysisType | null {
     if (!initializer) {
       return null;
     }
@@ -15286,7 +14316,7 @@ export class TypeChecker {
     return members;
   }
 
-  private typeFromAnnotationLoose(
+  typeFromAnnotationLoose(
     typeAnnotation: (Identifier) | undefined,
     contextualThisType?: string | NamedType
   ): AnalysisType | undefined {
@@ -15609,7 +14639,7 @@ export class TypeChecker {
     return this.bound.rootScope.symbols.get(baseName)?.type ?? null;
   }
 
-  private typeFromTypeNameLooseWithSubstitutions(
+  typeFromTypeNameLooseWithSubstitutions(
     typeName: string,
     substitutions: Map<string, AnalysisType>,
     origin?: Node
@@ -15760,7 +14790,7 @@ export class TypeChecker {
     if (sourceType instanceof NamedType) {
       const classStatement = this.classStatementsByName.get(sourceType.name);
       if (classStatement) {
-        return this.classCallableTypeForNamedType(sourceType);
+        return classCallableTypeForNamedType(this, sourceType);
       }
     }
     return this.constructableTypeFrom(sourceType);

@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":4,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"new Child(title: string, count: number)","parameters":[{"label":"title: string"},{"label":"count: number"}]}]}}
+{"id":3,"result":null}

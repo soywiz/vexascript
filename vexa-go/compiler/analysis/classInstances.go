@@ -6,7 +6,7 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-func (r *Result) rememberClassInstance(node, callee syntax.Node, values []syntax.Node, explicit []*syntax.Identifier, caller *scope, expected typeMember, fallback string) string {
+func (r *Result) inferConstructedType(node, callee syntax.Node, values []syntax.Node, explicit []*syntax.Identifier, caller *scope, expected typeMember, fallback string) string {
 	name, identifier := callee.(*syntax.Identifier)
 	binding := r.Bindings[name]
 	if !identifier || binding == nil || binding.Kind != "class" || binding.constructor != nil {
@@ -244,4 +244,28 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 		member.name = joinedTypeUnion([]string{member.name, "undefined"})
 	}
 	return member, true
+}
+
+func (r *Result) validateBaseConstructorCall(class *syntax.Class, ctor *scope) {
+	if class.ExtendsType == nil || class.PrimaryParameters == nil && class.ExtendsArguments == nil {
+		return
+	}
+	for _, argument := range class.ExtendsArguments {
+		r.expression(argument, ctor)
+	}
+	base, arguments := typeReference(class.ExtendsType.Name)
+	parent, origin := ctor.classType(base)
+	if parent == nil {
+		return
+	}
+	if binding := ctor.lookup(base); binding != nil && binding.Kind == "class" {
+		r.Bindings[class.ExtendsType] = binding
+	}
+	if r.skipTypeChecks {
+		return
+	}
+	if parameters, known := classConstructorParameters(parent); known {
+		origin = specializeClass(parent, origin, arguments, ctor)
+		r.validateCallArguments(class.ExtendsArguments, class.ExtendsType, parameters, origin, ctor)
+	}
 }

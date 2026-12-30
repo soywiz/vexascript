@@ -674,7 +674,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				}
 			}
 		}
-		valueType = r.rememberClassInstance(node, node.Callee, node.Args, node.TypeArguments, s, expected, valueType)
+		valueType = r.inferConstructedType(node, node.Callee, node.Args, node.TypeArguments, s, expected, valueType)
 	case *syntax.PropertyReference:
 		owner := r.expression(node.Object, s)
 		target := "any"

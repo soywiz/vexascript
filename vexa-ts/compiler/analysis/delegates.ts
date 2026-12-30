@@ -1,3 +1,4 @@
+import { callableValueSignature } from "./functionValues";
 import { Expr, ObjectLiteral, ObjectProperty } from "compiler/syntax/ast";
 import type { Node } from "compiler/syntax/ast";
 import { Scope } from "./model";
@@ -61,7 +62,7 @@ function validateTupleDelegateShape(checker: TypeChecker, elements: AnalysisType
   }
   // elements.length === 2: [getter, setter]
   const setter = elements[1]!;
-  const setterFunction = checker.callableTypeFrom(setter);
+  const setterFunction = callableValueSignature(checker, setter);
   if (!setterFunction) {
     checker.issues.push({
       message: `Second element of property delegate tuple must be a setter function, got '${typeToString(setter)}'`,

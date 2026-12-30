@@ -1597,6 +1597,9 @@
     {"source": "override-modifiers/main.vx", "destination": "main.vx"}
   ], "stderrExpected": "override-modifiers-bundle.stderr.expected", "files": {"checked.mjs": "override-modifiers-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "override-modifiers-bundle.run.expected"}},
   {"name": "constructor-fields", "args": ["bundle", "constructor-fields/main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["constructor-fields"], "execute": {"file": "checked.mjs", "expected": "constructor-fields.run.expected"}},
+  {"name": "lsp-imported-named-arguments", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-imported-named-arguments.input", "setup": ["imported-named-arguments"]},
+  {"name": "imported-named-arguments", "args": ["bundle", "imported-named-arguments/main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["imported-named-arguments"], "execute": {"file": "checked.mjs", "expected": "imported-named-arguments.run.expected"}},
+  {"name": "imported-named-arguments-unchecked", "args": ["bundle", "imported-named-arguments/main.vx", "--transpile-only", "--platform", "node", "--out", "checked.mjs"], "setup": ["imported-named-arguments"], "execute": {"file": "checked.mjs", "expected": "imported-named-arguments.run.expected"}},
   {"name": "write-targets-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "write-targets/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "write-targets-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "write-targets-bundle.run.expected"}},

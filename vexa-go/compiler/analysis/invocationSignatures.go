@@ -335,19 +335,12 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 	default:
 		return nil
 	}
-	if local := r.ParameterNames(callee); len(local) > 0 {
-		return local
+	if names := r.ParameterNames(callee); names != nil {
+		return names
 	}
 	caller := r.lexicalScope(node.Location().Start.Offset)
 	if caller == nil {
 		return nil
-	}
-	imported, _ := r.importedCalleeType(callee, caller)
-	if len(imported.AmbientSignatures) > 1 {
-		return nil
-	}
-	if names := declaredParameterNames(imported.Declaration); len(names) > 0 {
-		return names
 	}
 	if call, ok := node.(*syntax.New); ok {
 		return r.constructorHintParameters(call)
@@ -367,7 +360,7 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 			for _, declaration := range runtimeInterfaceDeclarations("ArrayConstructor") {
 				for _, entry := range declaration.Members {
 					if method, ok := entry.(*syntax.InterfaceMethod); ok && method.Name.Name == "from" && len(method.Parameters) == 1 {
-						return hintParameterNames(method.Parameters)
+						return declaredParameterNames(method.Parameters)
 					}
 				}
 			}
@@ -378,10 +371,10 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 			if methods := r.runtimeGlobalOverloads(member.Object, name.Name); len(methods) > 0 {
 				for _, method := range methods {
 					if r.matchesArguments(method.Parameters, args, caller, standardGlobals()) {
-						return hintParameterNames(method.Parameters)
+						return declaredParameterNames(method.Parameters)
 					}
 				}
-				return hintParameterNames(signature.parameters)
+				return declaredParameterNames(signature.parameters)
 			}
 			receiver := r.expressionType(member.Object, caller)
 			if receiver.scope != nil && !receiver.shadowsRuntimeInterface() {
@@ -393,7 +386,7 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 						if !ok || item.method == nil {
 							return nil
 						}
-						candidate := hintParameterNames(genericSignatureOf(item.method).parameters)
+						candidate := declaredParameterNames(genericSignatureOf(item.method).parameters)
 						if i != 0 && !slices.Equal(names, candidate) {
 							return nil
 						}
@@ -409,21 +402,13 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 			for _, decl := range runtimeInterfaceDeclarations(runtimeName) {
 				for _, entry := range decl.Members {
 					if m, ok := entry.(*syntax.InterfaceMethod); ok && m.Name.Name == name.Name && len(m.Parameters) >= len(args) {
-						return hintParameterNames(m.Parameters)
+						return declaredParameterNames(m.Parameters)
 					}
 				}
 			}
 		}
 	}
-	return hintParameterNames(signature.parameters)
-}
-
-func hintParameterNames(parameters []*syntax.Parameter) []string {
-	names := make([]string, len(parameters))
-	for index, parameter := range parameters {
-		names[index] = bindingNameText(parameter.Name)
-	}
-	return names
+	return declaredParameterNames(signature.parameters)
 }
 
 func (r *Result) constructorHintParameters(call *syntax.New) []string {
@@ -443,7 +428,7 @@ func (r *Result) constructorHintParameters(call *syntax.New) []string {
 			}
 		}
 	}
-	return hintParameterNames(parameters)
+	return declaredParameterNames(parameters)
 }
 
 // InlayValueType uses the checked type and preserves explicit type arguments and awaited aliases.

@@ -1,9 +1,51 @@
-import { CallExpression, Expr, NamedArgument, type TypeParameter } from "compiler/syntax/ast";
+import { bindingNameText } from "compiler/syntax/bindingPatterns";
+import { baseTypeName } from "./typeNames";
+import {
+  CallExpression, ClassMethodMember, ClassStatement, Expr, FunctionParameter, type FunctionStatement,
+  NamedArgument, type TypeParameter
+} from "compiler/syntax/ast";
 import {
   type AnalysisType, ArrayType, BuiltinType, FunctionType, FunctionTypeParameter, TupleType, UnionType,
   UNKNOWN_TYPE
 } from "./types";
 import { propertyTypeWithUndefined } from "./propertyNames";
+
+export function classConstructorParameters(statement: ClassStatement) {
+  const constructor = statement.members.find(
+    (member): member is ClassMethodMember => member instanceof ClassMethodMember && member.name.name === "constructor"
+  );
+  return constructor?.parameters ?? statement.primaryConstructorParameters;
+}
+
+export function inheritedClassConstructor(
+  statement: ClassStatement,
+  parentOf: (current: ClassStatement) => ClassStatement | undefined
+) {
+  const seen = new Set<ClassStatement>();
+  let current: ClassStatement | undefined = statement;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    const parameters = classConstructorParameters(current);
+    if (parameters) return parameters;
+    current = parentOf(current);
+  }
+  return undefined;
+}
+
+export function declaredParameterNames(
+  declaration: ClassStatement | FunctionStatement,
+  declarations: ReadonlyMap<string, ClassStatement | FunctionStatement>
+): string[] | undefined {
+  const parameters = declaration instanceof ClassStatement
+    ? inheritedClassConstructor(declaration, current => {
+      if (!current.extendsType || current.extendsArguments) return undefined;
+      const parent = declarations.get(baseTypeName(current.extendsType.name));
+      return parent instanceof ClassStatement ? parent : undefined;
+    })
+    : declaration.parameters;
+  return parameters?.filter(parameter => !(parameter instanceof FunctionParameter && parameter.thisParameter))
+    .map(parameter => bindingNameText(parameter.name));
+}
 
 export function expectedTypeForFunctionParameter(
   parameter: FunctionTypeParameter,
