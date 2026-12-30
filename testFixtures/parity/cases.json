@@ -2684,6 +2684,7 @@
     {"source": "guarded-initialization/try-invalid.vx", "destination": "try-invalid.vx"}
   ]},
   {"name": "lsp-guarded-nullable-write", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-guarded-nullable-write.input"},
+  {"name": "lsp-local-function-hover", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-local-function-hover.input"},
   {"name": "lsp-structural-paths", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-structural-paths.input"},
   {"name": "lsp-field-references", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-field-references.input"},
   {"name": "lsp-quoted-fields", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-quoted-fields.input", "setup": [

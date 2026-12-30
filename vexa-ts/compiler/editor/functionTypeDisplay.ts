@@ -27,13 +27,15 @@ export function formatParameterLabel(parameter: DisplayParameterLike): string {
   return `${restPrefix}${parameter.name}${optionalSuffix}: ${parameter.typeName}`;
 }
 
+export function formatTypeParameters(names?: readonly string[]): string {
+  return names?.length ? "<" + names.join(", ") + ">" : "";
+}
+
 export function formatFunctionTypeLabel(
   parameters: ReadonlyArray<DisplayParameterLike>,
   returnTypeName: string,
   typeParameters?: readonly string[]
 ): string {
-  const typeParameterPrefix = typeParameters && typeParameters.length > 0
-    ? `<${typeParameters.join(", ")}>`
-    : "";
+  const typeParameterPrefix = formatTypeParameters(typeParameters);
   return `${typeParameterPrefix}(${parameters.map((parameter) => formatParameterLabel(parameter)).join(", ")}) => ${returnTypeName}`;
 }

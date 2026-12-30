@@ -2,7 +2,8 @@ import { Identifier } from "compiler/syntax/ast";
 import type { FunctionParameter, Program, TypeAliasStatement } from "compiler/syntax/ast";
 import type { Hover, Location, MarkupContent } from "vscode-languageserver/node.js";
 import { fromSourceRange, nodeRange } from "./ranges";
-import type { Analysis } from "compiler/analysis/Analysis";
+import { formatTypeParameters } from "./functionTypeDisplay";
+import type { Analysis, AnalysisSymbol } from "compiler/analysis/Analysis";
 import { formatCallType } from "compiler/analysis/types";
 import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { documentationIdentifier, findDocumentationParameterReference } from "./documentationNavigation";
@@ -282,25 +283,25 @@ export function createTypeAliasHoverContentsFromDeclaration(
   typeLabel: string,
   documentation?: string
 ): MarkupContent {
-  const typeParameters = typeAlias.typeParameters?.length
-    ? `<${typeAlias.typeParameters.map((parameter) => parameter.name.name).join(", ")}>`
-    : "";
+  const typeParameters = formatTypeParameters(typeAlias.typeParameters?.map(parameter => parameter.name.name));
   const declaration = `type ${name}${typeParameters} = ${formatTypeTextForHover(typeLabel)}`;
   return createTypescriptHoverContents(declaration, documentation);
 }
 
-export function createTypeAliasHoverContents(
+export function createLocalTypeHoverContents(
   program: Program | undefined,
-  name: string,
+  symbol: AnalysisSymbol,
   typeLabel: string,
   documentation?: string
 ): MarkupContent | null {
-  const typeAlias = program
-    ? declarationIndexForStatements(program.body).typeAliases.find((candidate) => candidate.name.name === name)
-    : undefined;
-  return typeAlias
-    ? createTypeAliasHoverContentsFromDeclaration(typeAlias, name, typeLabel, documentation)
-    : null;
+  if (!program || symbol.kind !== "class") return null;
+  const declarations = declarationIndexForStatements(program.body);
+  const alias = declarations.typeAliases.find(candidate => candidate.name === symbol.node);
+  if (alias) return createTypeAliasHoverContentsFromDeclaration(alias, symbol.name, typeLabel, documentation);
+  const declaration = declarations.interfaces.find(candidate => candidate.name === symbol.node);
+  if (!declaration) return null;
+  const parameters = formatTypeParameters(declaration.typeParameters?.map(parameter => parameter.name.name));
+  return createTypescriptHoverContents("interface " + symbol.name + parameters, documentation);
 }
 
 export function createHover(
@@ -341,17 +342,17 @@ export function createHover(
     program && symbolNode instanceof Identifier
       ? readDocumentationForSymbol(program, symbolNode as Identifier, options)
       : undefined;
-  const typeAliasContents = target.symbolAt
-    ? createTypeAliasHoverContents(
+  const typeContents = target.symbolAt
+    ? createLocalTypeHoverContents(
         program,
-        target.symbolAt.symbol.name,
+        target.symbolAt.symbol,
         target.symbolAt.symbol.valueType,
         documentation
       )
     : null;
-  if (typeAliasContents) {
+  if (typeContents) {
     return {
-      contents: typeAliasContents,
+      contents: typeContents,
       range: target.hover.range
     };
   }

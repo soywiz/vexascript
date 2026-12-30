@@ -22,8 +22,27 @@ func formatMethodLabel(label string) string {
 	})
 }
 
-func formatFunctionTypeLabel(parameters []string, result string) string {
-	return "(" + strings.Join(parameters, ", ") + ") => " + result
+func formatTypeParameters(parameters []*syntax.TypeParameter) string {
+	if len(parameters) == 0 {
+		return ""
+	}
+	names := make([]string, len(parameters))
+	for i, parameter := range parameters {
+		names[i] = parameter.Name.Name
+	}
+	return "<" + strings.Join(names, ", ") + ">"
+}
+
+func formatFunctionTypeLabel(parameters []string, result string, typeParameters ...*syntax.TypeParameter) string {
+	return formatTypeParameters(typeParameters) + "(" + strings.Join(parameters, ", ") + ") => " + result
+}
+
+func (d *Document) functionHoverLabel(function *syntax.Function, result string) string {
+	if binding := d.Analysis.Bindings[function.Name]; binding != nil {
+		result = binding.HoverType(result)
+	}
+	return "function " + function.Name.Name + ": " + formatFunctionTypeLabel(
+		d.parameterLabels(function.Parameters, inferredParameters), result, function.TypeParameters...)
 }
 
 func formatParameterLabel(name, annotation string, optional, rest bool) string {
@@ -55,7 +74,9 @@ func (d *Document) parameterLabels(parameters []*syntax.Parameter, display param
 				valueType = parameter.TypeAnnotation.Name
 			} else if binding != nil {
 				valueType = binding.Type
-				if display == completionParameters && parameter.TypeAnnotation != nil {
+				if display == inferredParameters {
+					valueType = binding.HoverType(valueType)
+				} else if display == completionParameters && parameter.TypeAnnotation != nil {
 					valueType = binding.CompletionParameterType()
 				}
 			}
@@ -68,7 +89,7 @@ func (d *Document) parameterLabels(parameters []*syntax.Parameter, display param
 		}
 		signature := display == signatureParameters
 		optional := parameter.Optional || parameter.DefaultValue != nil
-		labels[i] = formatParameterLabel(name, valueType, signature && optional, signature && parameter.Rest)
+		labels[i] = formatParameterLabel(name, valueType, signature && optional, display != completionParameters && parameter.Rest)
 	}
 	return labels
 }

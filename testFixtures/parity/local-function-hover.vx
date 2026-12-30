@@ -1,0 +1,11 @@
+interface State { entry: string }
+type Alias = State
+function guarded(state: State) { return state.entry }
+function copy(input: Alias): State { return input }
+function identity<T>(arg: T): T { return arg }
+function many(...entries: State[]): void {}
+function wrap(input: Array<State>): void {}
+val item: State = { entry: "x" }
+guarded(item)
+function echo(Alias: string): string { return Alias }
+interface Box<T> { value: T }

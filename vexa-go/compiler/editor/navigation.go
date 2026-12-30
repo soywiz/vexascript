@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"strings"
-
 	"github.com/soywiz/vexascript/vexa-go/compiler/modulegraph"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
@@ -52,18 +50,8 @@ func (w Workspace) localHover(d *Document, p Position) *Hover {
 	}
 	binding, id := d.bindingAt(p)
 	if target := d.typeSymbolAt(p, binding); target != nil {
-		if alias, ok := target.declaration.(*syntax.TypeAlias); ok {
-			parameters := make([]string, len(alias.TypeParameters))
-			for i, parameter := range alias.TypeParameters {
-				parameters[i] = parameter.Name.Name
-			}
-			label := "type " + target.name
-			if len(parameters) > 0 {
-				label += "<" + strings.Join(parameters, ", ") + ">"
-			}
-			if text := d.Analysis.TypeAliasHoverText(target.name, target.offset); text != "" {
-				return markdownHover(label+" = "+text, "", target.span)
-			}
+		if hover := d.createLocalTypeHoverContents(target); hover != nil {
+			return hover
 		}
 	}
 	if binding == nil {
@@ -111,11 +99,10 @@ func (w Workspace) localHover(d *Document, p Position) *Hover {
 	if kind != "field" || id == binding.Name {
 		name = kind + " " + name
 	}
-	text := name + ": " + valueType
-	documentation := ""
+	var text, documentation string
 	switch node := binding.Declaration.(type) {
 	case *syntax.Function:
-		text = "function " + node.Name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(node.Parameters, inferredParameters), binding.Type)
+		text = d.functionHoverLabel(node, binding.Type)
 		documentation = readDocumentation(node.Comments)
 	case *syntax.Method:
 		text = d.methodHoverLabel(node, binding.Type)
@@ -125,10 +112,30 @@ func (w Workspace) localHover(d *Document, p Position) *Hover {
 		documentation = readDocumentation(node.Comments)
 	case *syntax.PrimaryParameter:
 		text = binding.Name.Name + ": " + valueType
-	case *syntax.Class:
-		documentation = readDocumentation(node.Comments)
+	default:
+		text = name + ": " + binding.HoverType(valueType)
+		if class, ok := node.(*syntax.Class); ok {
+			documentation = readDocumentation(class.Comments)
+		}
 	}
 	return markdownHover(text, documentation, LSPRange(id))
+}
+
+func (d *Document) createLocalTypeHoverContents(target *typeNavigation) *Hover {
+	switch declaration := target.declaration.(type) {
+	case *syntax.TypeAlias:
+		if text := d.Analysis.TypeAliasHoverText(target.name, target.offset); text != "" {
+			label := "type " + target.name + formatTypeParameters(declaration.TypeParameters)
+			return markdownHover(label+" = "+text, "", target.span)
+		}
+	case *syntax.Interface:
+		if target.location.URI == d.URI {
+			token, _, _ := d.Program.BoundaryTokens(declaration.Location())
+			label := "interface " + target.name + formatTypeParameters(declaration.TypeParameters)
+			return markdownHover(label, readDocumentation(token.Comments()), target.span)
+		}
+	}
+	return nil
 }
 
 func markdownHover(text, documentation string, location Range) *Hover {

@@ -41,6 +41,23 @@ transcript checks the field declaration and string type at four sites.
 The fixtures cover stable dotted paths and direct writes. They do not prove
 alias tracking across calls, computed writes or an arbitrary control-flow graph.
 
+## Local signatures and declaration identity
+
+An apparently missing return hint in the editor initially suggested a refresh
+problem. Both servers returned the same nine hints on the guarded member
+fixture. Hovering the function instead exposed a different failure. Go showed
+the structural `object` label for a parameter declared as `State`. The renderer
+now keeps the declaration scope for explicit types while respecting narrower
+types at a use site. Operator and ordinary function hovers use the same label
+builder in Go, including type parameters and rest parameters.
+
+Checking only the function label missed a second issue. Hovering the interface
+itself returned no result in Go and a class label in TypeScript. Looking up
+an alias by spelling also made an unrelated parameter appear to be a type.
+The two local hover routes in TypeScript now match the bound declaration by
+identity. The shared `lsp-local-function-hover` transcript checks 15 locations,
+including a shadowing parameter, generic declarations, arrays and calls.
+
 ## Execution metadata
 
 - Provider — OpenAI

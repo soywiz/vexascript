@@ -7,7 +7,7 @@ import { nodeRange } from "./ranges";
 import { declarationRangeForName, findModuleReceiverImport, findImportForSymbolNode, findImportBindingByLocalName, type ResolveContext } from "./crossFileContext";
 import { findTypeIdentifierAtPosition, resolveTypeDefinitionAcrossFiles } from "./crossFileTypeResolution";
 import { resolveImportBindingDefinition, resolveExportedSymbolDefinition } from "./importPathNavigation";
-import { createTypedHoverContents, createTypescriptHoverContents, createTypeAliasHoverContents, createTypeAliasHoverContentsFromDeclaration } from "./navigation";
+import { createTypedHoverContents, createTypescriptHoverContents, createLocalTypeHoverContents, createTypeAliasHoverContentsFromDeclaration } from "./navigation";
 import { findNodeModuleExportLocation, findNodeModuleMemberLocation, type NodeModuleMemberLocation } from "./nodeModulesTypings";
 
 async function resolveImportedSymbolDefinitionLocation(
@@ -133,10 +133,10 @@ function resolveLocalTypeIdentifierHover(context: ResolveContext, identifier: Id
     return null;
   }
   const typeLabel = symbol.valueType ?? (symbol.type ? typeToString(symbol.type) : "unknown");
-  const typeAliasContents = createTypeAliasHoverContents(context.session.ast ?? undefined, identifier.name, typeLabel);
-  if (typeAliasContents) {
+  const typeContents = createLocalTypeHoverContents(context.session.ast ?? undefined, symbol, typeLabel);
+  if (typeContents) {
     return {
-      contents: typeAliasContents,
+      contents: typeContents,
       range
     };
   }

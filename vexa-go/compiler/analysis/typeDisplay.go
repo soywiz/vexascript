@@ -19,6 +19,30 @@ func (r *Result) TypeAliasHoverText(name string, offset int) string {
 	return ""
 }
 
+// HoverType keeps the declaring scope when analysis has reduced an interface
+// to object. A more precise type at the use site still takes precedence.
+func (b *Binding) HoverType(inferred string) string {
+	if inferred != b.Type || b.unresolvedType {
+		return inferred
+	}
+	switch node := b.Declaration.(type) {
+	case *syntax.Function:
+		if node.ReturnType != nil {
+			result := renderHoverType(typeMember{name: node.ReturnType.Name, scope: b.declaredIn}, 0, 0)
+			return callableResult(result, node.Async || node.Sync, node.Generator)
+		}
+	case *syntax.Variable:
+		if node.TypeAnnotation != nil && b.member.scope != nil {
+			return renderHoverType(b.member, 0, 0)
+		}
+	case *syntax.Parameter:
+		if node.TypeAnnotation != nil && b.member.scope != nil {
+			return renderHoverType(b.member, 0, 0)
+		}
+	}
+	return inferred
+}
+
 func renderHoverType(member typeMember, indent, depth int) string {
 	if depth >= 64 {
 		return member.name
@@ -31,7 +55,7 @@ func renderHoverType(member typeMember, indent, depth int) string {
 			return strings.Join(parts, " "+string(operator)+" ")
 		}
 	}
-	if element, readonly, ok := arrayType(member.name); ok && strings.Contains(element, "{") {
+	if element, readonly, ok := arrayType(member.name); ok {
 		return arrayTypeName(renderHoverType(typeMember{name: element, scope: member.scope}, indent, depth+1), readonly)
 	}
 	shape := member.shape
@@ -46,13 +70,12 @@ func renderHoverType(member typeMember, indent, depth int) string {
 			return renderHoverType(typeMember{name: record.display(), scope: member.scope}, indent, depth+1)
 		}
 		base, arguments := typeReference(member.name)
-		for current := member.scope; current != nil; current = current.parent {
-			if alias, ok := current.aliasAt(base); ok {
-				if alias.object != nil {
-					return renderHoverTypeArguments(base, arguments, member.scope, indent, depth)
-				}
-				break
-			}
+		alias := member.declarationAlias()
+		if alias.object != nil || len(arguments) != 0 && alias.definition == nil {
+			return renderHoverTypeArguments(base, arguments, member.scope, indent, depth)
+		}
+		if typeIdentifier(alias.target) && len(alias.parameters) == 0 {
+			return renderHoverType(typeMember{name: alias.target, scope: alias.scope}, indent, depth+1)
 		}
 		if resolved := member.resolvedName(make(map[aliasReference]bool)); resolved != member.name && resolved != "" {
 			return renderHoverType(typeMember{name: resolved, scope: member.scope}, indent, depth+1)

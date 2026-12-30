@@ -120,7 +120,7 @@ func (w Workspace) operatorReferences(doc *Document, target Location, name strin
 
 func (w Workspace) operatorHover(d *Document, target *operatorTarget) *Hover {
 	if function, extension := target.declaration.(*syntax.Function); extension {
-		label := "function " + function.Name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(function.Parameters, inferredParameters), target.result)
+		label := d.functionHoverLabel(function, target.result)
 		return markdownHover(label, readDocumentation(function.Comments), target.location)
 	}
 	owner, method := w.operatorMethod(d, target)
