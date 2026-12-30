@@ -1,10 +1,22 @@
-import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, NamespaceStatement, NodeKind, VarStatement } from "compiler/syntax/ast";
+import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, ImportStatement, NamespaceStatement, NodeKind, VarStatement } from "compiler/syntax/ast";
 import type { FunctionParameter, Program, Statement } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { extname } from "compiler/utils/path";
 import { operatorBaseRuntimeName, sanitizeManglePart } from "../jsemit/operatorNames";
+
+export function importHasRuntimeBindings(statement: ImportStatement): boolean {
+  if (statement.typeOnly) return false;
+  return !!(statement.defaultImport || statement.namespaceImport || statement.sideEffectOnly) ||
+    statement.specifiers.some(specifier => !specifier.typeOnly);
+}
+
+export function hasRuntimeImports(program: Program): boolean {
+  return program.body.some(statement => statement instanceof ImportStatement
+    ? importHasRuntimeBindings(statement)
+    : statement instanceof ExportStatement && !!statement.from && !statement.typeOnly);
+}
 
 export interface ImplicitVexaExportPlan {
   esmSpecifiers: string[];
@@ -119,7 +131,7 @@ export function collectExtensionBindings(
   }
 }
 
-export function collectImplicitVexaExportPlan(ast: Program | null, filePath: string): ImplicitVexaExportPlan {
+export function collectImplicitVexaExportPlan(ast: Program | null, filePath: string, hoisted?: Set<string>): ImplicitVexaExportPlan {
   if (extname(filePath).toLowerCase() !== ".vx" || !ast) {
     return { esmSpecifiers: [], commonJsLines: [] };
   }
@@ -134,6 +146,7 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
 
   const esmSpecifiers = new Set<string>();
   const commonJsLines = new Set<string>();
+  const functionExports = hoisted ?? commonJsLines;
 
   for (const statement of ast.body) {
     if (statement instanceof ExportStatement) {
@@ -183,7 +196,7 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
         const baseName = fn.operator ? operatorBaseRuntimeName(fn.operator) : fn.name.name;
         const runtimeName = extensionMethodRuntimeExportName(fn.receiverType.name, baseName, fn.parameters);
         esmSpecifiers.add(runtimeName);
-        commonJsLines.add(`exports.${runtimeName} = ${runtimeName};`);
+        functionExports.add(`exports.${runtimeName} = ${runtimeName};`);
         continue;
       }
       const runtimeName = fn.jsName
@@ -192,7 +205,7 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
           : fn.name.name);
       const exportName = fn.jsName ? fn.name.name : runtimeName;
       esmSpecifiers.add(fn.jsName ? `${runtimeName} as ${fn.name.name}` : runtimeName);
-      commonJsLines.add(`exports.${exportName} = ${runtimeName};`);
+      functionExports.add(`exports.${exportName} = ${runtimeName};`);
       continue;
     }
     if (statement instanceof ClassStatement) {

@@ -521,7 +521,7 @@ func (p *parser) primary() Node {
 	case !p.typeScript && p.is("match") && p.startsMatchBody():
 		p.advance()
 		return p.match(start)
-	case p.is("import") && (p.tokenAfterIs("(") || p.tokenAfterIs(".")):
+	case p.is("import") && p.startsImportExpression():
 		p.importExpression = true
 		return p.identifier()
 	}

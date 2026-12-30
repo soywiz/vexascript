@@ -10,13 +10,13 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "main.vx";
   const __dirname = ".";
+  exports.format = format;
   const { statSync } = require("node:fs");
   function format(value) {
   return typeof value;
   }
   const stats = statSync("main.vx");
   console.log(stats.isFile(), format(stats.mtimeMs));
-  exports.format = format;
   exports.stats = stats;
 }
 };

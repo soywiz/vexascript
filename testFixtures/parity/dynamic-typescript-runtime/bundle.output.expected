@@ -20,12 +20,12 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./formatter.ts";
   const __dirname = ".";
+  exports.display = display;
   const __vexa_import_0 = require("./title.txt?text");
   const title = __vexa_import_0 && __vexa_import_0.__esModule ? __vexa_import_0.default : __vexa_import_0;
   function display(value) {
   return "" + title.trim() + " " + value + "";
   }
-  exports.display = display;
 },
 "__vexa_entry__": async function (module, exports, __requireFrom) {
   const require = (specifier) => __requireFrom("__vexa_entry__", specifier);

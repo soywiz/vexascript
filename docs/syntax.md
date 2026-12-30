@@ -803,6 +803,9 @@ val Counter.next => increment(1)
 
 ### Operator overloads
 
+A class or extension method called `operator()` keeps its ordinary name.
+An overload requires an operator symbol after `operator`.
+
 Classes can declare binary operator overload methods with `operator` followed by the operator token. Mangled runtime names use `$` for operator names and `$$` before the parameter-type signature. The runtime lowering rewrites matching binary expressions to method calls:
 
 ```vexa
@@ -1291,6 +1294,20 @@ import type { Shape } from "./types"
 ```
 
 Type-only imports participate in semantic analysis as bindings but are omitted from emitted JavaScript output.
+
+The word `type` is contextual. In `import type from "./values"` it names the default
+binding. In `import { type as local, type Token } from "./values"` the first
+specifier renames the runtime value `type` and the second imports only a type.
+The same distinction applies to named exports. A type literally named `as`
+can be selected with `type as` or renamed with `type as as Key`.
+At the start of a statement, `import(...)` and `import.meta` start expressions.
+
+When two local modules import each other, give the functions crossing the cycle
+explicit return types. The checker can use these signatures before it checks
+the function bodies. In a CommonJS bundle, modules with runtime imports expose
+their function declarations before loading dependencies. This includes public
+functions exported implicitly from `.vx` files. Variables and classes still
+require initialization before use.
 
 Supporting declarations loaded transitively from `node_modules` keep their module
 provenance. A dependency-only helper alias therefore cannot shadow a project

@@ -133,6 +133,9 @@ export class Binder {
         && localName !== imported.type.name) {
       return namedType(localName, imported.type.typeArguments);
     }
+    if (!imported?.type && declaration instanceof FunctionStatement && !declaration.receiverType) {
+      return this.functionSignature(declaration);
+    }
     return imported?.type ?? UNKNOWN_TYPE;
   }
 
@@ -372,23 +375,7 @@ export class Binder {
         if (functionStatement.receiverType) {
           continue;
         }
-        const fnIsAsyncLike = functionStatement.async === true || functionStatement.sync === true;
-        const fnIsGenerator = functionStatement.generator === true;
-        const symbolType = functionType(
-          functionStatement.parameters.filter((parameter) => parameter.thisParameter !== true).map((parameter) => new FunctionTypeParameter(
-            bindingNameText(parameter.name),
-            this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE,
-            undefined,
-            parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-            parameter.rest === true
-          )),
-          this.effectiveReturnType(this.typeFromAnnotationLoose(functionStatement.returnType) ?? UNKNOWN_TYPE, fnIsAsyncLike, fnIsGenerator),
-          typeParameterNames(functionStatement.typeParameters),
-          undefined,
-          undefined,
-          undefined,
-          constTypeParameterNames(functionStatement.typeParameters)
-        );
+        const symbolType = this.functionSignature(functionStatement);
         this.declare(scope, new AnalysisSymbol(functionStatement.name.name, "function", functionStatement.name, -1, undefined, undefined, undefined, undefined, symbolType, typeToString(symbolType)), declaredOffsetOverride);
         continue;
       }
@@ -494,23 +481,7 @@ export class Binder {
       const declaration = exportStatement.declaration;
       if (declaration instanceof FunctionStatement) {
         const functionStatement = declaration as FunctionStatement;
-        const fnIsAsyncLike = functionStatement.async === true || functionStatement.sync === true;
-        const fnIsGenerator = functionStatement.generator === true;
-        properties[functionStatement.name.name] = functionType(
-          functionStatement.parameters.filter((parameter) => parameter.thisParameter !== true).map((parameter) => new FunctionTypeParameter(
-            bindingNameText(parameter.name),
-            this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE,
-            undefined,
-            parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-            parameter.rest === true
-          )),
-          this.effectiveReturnType(this.typeFromAnnotationLoose(functionStatement.returnType) ?? UNKNOWN_TYPE, fnIsAsyncLike, fnIsGenerator),
-          typeParameterNames(functionStatement.typeParameters),
-          undefined,
-          undefined,
-          undefined,
-          constTypeParameterNames(functionStatement.typeParameters)
-        );
+        properties[functionStatement.name.name] = this.functionSignature(functionStatement);
         continue;
       }
 
@@ -699,25 +670,29 @@ export class Binder {
     }
   }
 
+  private functionSignature(statement: FunctionStatement): FunctionType {
+    const stmtIsAsyncLike = statement.async === true || statement.sync === true;
+    const stmtIsGenerator = statement.generator === true;
+    return functionType(
+      statement.parameters.filter((parameter) => parameter.thisParameter !== true).map((parameter) => new FunctionTypeParameter(
+        bindingNameText(parameter.name),
+        this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE,
+        undefined,
+        parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
+        parameter.rest === true
+      )),
+      this.effectiveReturnType(this.typeFromAnnotationLoose(statement.returnType) ?? UNKNOWN_TYPE, stmtIsAsyncLike, stmtIsGenerator),
+      typeParameterNames(statement.typeParameters),
+      undefined,
+      undefined,
+      undefined,
+      constTypeParameterNames(statement.typeParameters)
+    );
+  }
+
   private bindFunctionStatement(statement: FunctionStatement, scope: Scope, declareInParent: boolean): void {
     if (declareInParent && !statement.receiverType && !(scopeHasGlobalPredeclaration(scope) && scope.symbols.has(statement.name.name))) {
-      const stmtIsAsyncLike = statement.async === true || statement.sync === true;
-      const stmtIsGenerator = statement.generator === true;
-      const symbolType = functionType(
-        statement.parameters.filter((parameter) => parameter.thisParameter !== true).map((parameter) => new FunctionTypeParameter(
-          bindingNameText(parameter.name),
-          this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE,
-          undefined,
-          parameter.optional === true || parameter.defaultValue !== undefined || parameter.rest === true,
-          parameter.rest === true
-        )),
-        this.effectiveReturnType(this.typeFromAnnotationLoose(statement.returnType) ?? UNKNOWN_TYPE, stmtIsAsyncLike, stmtIsGenerator),
-        typeParameterNames(statement.typeParameters),
-        undefined,
-        undefined,
-        undefined,
-        constTypeParameterNames(statement.typeParameters)
-      );
+      const symbolType = this.functionSignature(statement);
       this.declare(scope, new AnalysisSymbol(statement.name.name, "function", statement.name, -1, undefined, undefined, undefined, undefined, symbolType, typeToString(symbolType)));
     }
 

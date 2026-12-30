@@ -1,0 +1,3 @@
+import { type as local, type Token } from "./barrel.ts"
+val result: Token = local
+console.log(result)

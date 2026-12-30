@@ -64,7 +64,7 @@ func (e emitter) exportCode(decl *syntax.Export) string {
 	}
 }
 
-func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
+func (e emitter) commonJSExport(decl *syntax.Export, hoisted *moduleSection) (string, []string) {
 	if decl.TypeOnly {
 		return "", nil
 	}
@@ -131,6 +131,12 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 	}
 	if slices.Contains(names, "default") {
 		lines = append(lines, "exports.__esModule = true;")
+	}
+	// A cyclic require can observe this module before its first import returns.
+	if _, ok := decl.Declaration.(*syntax.Function); ok && hoisted != nil {
+		hoisted.lines = append(hoisted.lines, lines[1:]...)
+		hoisted.names = append(hoisted.names, names...)
+		return lines[0], nil
 	}
 	return strings.Join(lines, "\n"), names
 }

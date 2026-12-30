@@ -29,6 +29,8 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.accept = accept;
+  exports.inspect = inspect;
   const { Choices, Value } = require("./model.ts");
   function accept(values) {
   console.log(values.length);
@@ -42,8 +44,6 @@ const __vexaModules = {
   const item = value;
   console.log(item.label);
   });
-  exports.accept = accept;
-  exports.inspect = inspect;
   exports.choices = choices;
 }
 };

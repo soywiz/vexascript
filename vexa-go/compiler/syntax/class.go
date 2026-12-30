@@ -340,9 +340,10 @@ func (p *parser) primaryParameters() []*PrimaryParameter {
 		}
 		start := p.position()
 		modifiers := p.modifiers()
-		kind := p.declarationKind()
-		if kind == "" {
-			kind = "const"
+		// In a primary parameter, "val" is a modifier only before a name.
+		kind := "const"
+		if p.lookahead(1).Kind == lexer.Identifier && (p.is("val") || p.canStartVariable(p.value())) {
+			kind = p.advance().Value.String()
 		}
 		name := p.identifier()
 		annotation := p.annotation()

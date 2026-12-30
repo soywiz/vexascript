@@ -1,0 +1,2 @@
+import type, { type as local, type Token } from "./values"
+export { type, type as original, type Token }

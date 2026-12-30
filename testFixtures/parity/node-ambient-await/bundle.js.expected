@@ -10,13 +10,13 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "main.vx";
   const __dirname = ".";
+  exports.main = main;
   const { readFile, writeFile } = require("fs/promises");
   async function main() {
   await writeFile("demo.txt", "test");
   console.log(await readFile("demo.txt", "utf-8"));
   }
   await main();
-  exports.main = main;
 }
 };
 const __vexaCache = Object.create(null);

@@ -1,0 +1,3 @@
+annotation JsName(val name: string)
+annotation Count(var val: number)
+annotation Label(val: string)

@@ -30,6 +30,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.display = display;
   const { Row, Space, Word } = require("./model.ts");
   const options = {caption: "line", appendPeriod: true};
   function display(value) {
@@ -41,7 +42,6 @@ const __vexaModules = {
   if (value instanceof Space) console.log(value.width); else console.log(display(value));
   }
   exports.options = options;
-  exports.display = display;
   exports.row = row;
 }
 };
@@ -87,7 +87,7 @@ async function __vexaAwaitModule(moduleId) {
   return module?.exports;
 }
 const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
-const __vexa_export_options = __vexaEntry["options"];
 const __vexa_export_display = __vexaEntry["display"];
+const __vexa_export_options = __vexaEntry["options"];
 const __vexa_export_row = __vexaEntry["row"];
-export { __vexa_export_options as options, __vexa_export_display as display, __vexa_export_row as row };
+export { __vexa_export_display as display, __vexa_export_options as options, __vexa_export_row as row };

@@ -22,13 +22,13 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./destructure.vx";
   const __dirname = ".";
+  exports.start = start;
   const { create } = require("callable-api");
   function start(options) {
   const { request: { connection: client } } = options;
   return client.onRequest((params) => params.textDocument.uri + params.line);
   }
   console.log(start({request: {connection: create()}}));
-  exports.start = start;
 }
 };
 const __vexaCache = Object.create(null);

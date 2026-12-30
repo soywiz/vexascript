@@ -34,13 +34,13 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.choose = choose;
   const { first, second } = require("./construct");
   function choose(flag) {
   const selected = flag ? first() : second();
   return selected;
   }
   console.log(choose(true).label, choose(false).label);
-  exports.choose = choose;
 }
 };
 const __vexaCache = Object.create(null);

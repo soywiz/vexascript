@@ -1,0 +1,2 @@
+import { value as read } from "./base.vx"
+fun twice(): number => read() * 2

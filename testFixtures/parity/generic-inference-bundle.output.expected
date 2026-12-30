@@ -23,6 +23,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.first = first;
   const { model } = require("fixture-generics");
   function first(values) {
   return values[0];
@@ -34,7 +35,6 @@ const __vexaModules = {
   const profile = model.identity({name: "vexa", level: 7});
   const nextLevel = 8;
   console.log(title, numberValue, enabled, fallback, profile.name, nextLevel);
-  exports.first = first;
   exports.title = title;
   exports.numberValue = numberValue;
   exports.enabled = enabled;

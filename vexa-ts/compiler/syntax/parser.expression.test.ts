@@ -1,4 +1,4 @@
-import { NodeKind } from "compiler/syntax/ast";
+import { CallExpression, NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it } from "../test/expect";
 import dedent from "compiler/utils/dedent";
 import { ParseError, parseExpression, parseFile } from "./parser";
@@ -6,6 +6,22 @@ import { tokenizeReader } from "../lexer/tokenizer";
 import { parseSource } from "compiler/parse";
 
 describe("parseExpression", () => {
+    it("keeps nested type closers intact when reusing the token buffer", () => {
+        const reader = tokenizeReader("val x: A<B<C>> = make<A<B<C>>>(value)\nval y = x >> 2");
+        const tokens = reader.items.slice();
+        const first = parseFile(reader);
+        expect(reader.items).toEqual(tokens);
+        reader.offset = 0;
+        expect(parseFile(reader)).toEqual(first);
+    });
+
+    it("ends an inner type argument at its own closing angle", () => {
+        const reader = tokenizeReader("wrap<A<B<C>>>(value)");
+        const call = parseExpression(reader);
+        if (!(call instanceof CallExpression)) throw new Error("Expected a generic call");
+        expect(call.typeArguments?.[0]?.lastToken?.range.end.offset).toBe("wrap<A<B<C>>".length);
+    });
+
     it("binds the pipeline after logical operators and before the next stage", () => {
         expect(parseExpression(tokenizeReader("a || b |> % % 4 |> % + 1"))).toMatchObject({
             kind: NodeKind.BinaryExpression, operator: "|>",

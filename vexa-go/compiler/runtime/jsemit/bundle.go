@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
@@ -191,6 +192,11 @@ func writeExports(out *strings.Builder, names []string) {
 	}
 }
 
+// Keep the entry's named exports in the order of the emitted assignments.
+type moduleSection struct {
+	lines, names []string
+}
+
 func moduleCode(module *modulegraph.Module, options Options, entry, global bool) (string, []string, error) {
 	if module.JavaScript != nil {
 		return module.JavaScript.Code, module.JavaScript.Exports, nil
@@ -211,8 +217,16 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	if implicitExports {
 		e.prepareControlFlow(module.Program)
 	}
-	var assets, body, exported, implicit []string
-	var implicitValues []string
+	var assets, body, exported []string
+	var prelude, functions, implicit moduleSection
+	var hoisted *moduleSection
+	if !global && module.HasRuntimeImports() {
+		hoisted = &functions
+	}
+	destination := "exports."
+	if global {
+		destination = "globalThis."
+	}
 	for _, statement := range module.Program.Body {
 		if dependency, ok := statement.(*syntax.Import); ok {
 			if asset, exists := module.Assets[dependency]; exists {
@@ -226,7 +240,7 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 			continue
 		}
 		if export, ok := statement.(*syntax.Export); ok {
-			code, names := e.commonJSExport(export)
+			code, names := e.commonJSExport(export, hoisted)
 			code = e.withDecoratorRuntime(code)
 			if code != "" {
 				body = append(body, code)
@@ -238,27 +252,24 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 			body = append(body, code)
 		}
 		if implicitExports {
+			section := &implicit
+			if _, ok := statement.(*syntax.Function); ok && hoisted != nil {
+				section = &prelude
+			}
 			for _, name := range e.runtimeExportNames(statement, false) {
-				implicit = append(implicit, name)
-				implicitValues = append(implicitValues, annotatedName(statement, name))
+				if !global {
+					section.names = append(section.names, name)
+				}
+				section.lines = append(section.lines, destination+name+" = "+annotatedName(statement, name)+";")
 			}
 		}
 	}
-	destination := "exports."
-	if global {
-		destination = "globalThis."
-	}
-	for index, name := range implicit {
-		if !global {
-			exported = append(exported, name)
-		}
-		body = append(body, destination+name+" = "+implicitValues[index]+";")
-	}
+	body = append(body, implicit.lines...)
 	if module.GlobalSpecifier != "" {
 		body = append(body, "Object.assign(globalThis, exports);")
 	}
 	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
-		body = append([]string{declaration}, body...)
+		prelude.lines = append(prelude.lines, declaration)
 	}
 	if err := *e.emissionError; err != nil {
 		return "", nil, err
@@ -268,7 +279,9 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 			e.options.JSXFactory, e.options.JSXFragmentFactory, quoted(module.JSXImportSource))
 		assets = append(assets, binding)
 	}
-	return strings.Join(append(assets, body...), "\n"), exported, nil
+	lines := slices.Concat(assets, prelude.lines, functions.lines, body)
+	names := slices.Concat(prelude.names, functions.names, exported, implicit.names)
+	return strings.Join(lines, "\n"), names, nil
 }
 
 func (e emitter) assetBindings(decl *syntax.Import, asset modulegraph.Asset) []string {

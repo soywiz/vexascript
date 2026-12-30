@@ -14,7 +14,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Compilation of a parsed program | `vexa-ts/compiler/compile.ts` | `vexa-go/compiler/compile.go` |
 | Tokenization | `vexa-ts/compiler/lexer/tokenizer.ts` | `vexa-go/compiler/lexer/tokenizer.go` |
 | Parsing | `vexa-ts/compiler/syntax/parser.ts` | `vexa-go/compiler/syntax/parser.go` |
-| Pipeline parsing and topic scope | `vexa-ts/compiler/syntax/parser.ts` | `vexa-go/compiler/syntax/expression.go` |
+| Pipeline parsing and topic scope | `vexa-ts/compiler/syntax/expression.ts` | `vexa-go/compiler/syntax/expression.go` |
 | Editor syntax output | `vexa-ts/compiler/syntax/highlighting.ts` | `vexa-go/compiler/syntax/highlighting.go` |
 | Binding | `vexa-ts/compiler/analysis/Binder.ts` | `vexa-go/compiler/analysis/Binder.go` |
 | Checking | `vexa-ts/compiler/analysis/TypeChecker.ts` | `vexa-go/compiler/analysis/TypeChecker.go` |
@@ -62,8 +62,10 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 ### Core Pieces
 
 - Parser:
-  - Main parser implementation: `vexa-ts/compiler/syntax/parser.ts`
-  - Both `compiler/syntax/jsx` modules classify component references and normalize JSX text. The TypeScript parser still owns the token-consuming JSX productions.
+  - Both `compiler/syntax/parser` modules own the cursor, statement dispatch and recovery. Each grammar module takes the active parser as a parameter in TypeScript or as a method receiver in Go.
+  - `expression`, `brace`, `object`, `operator`, `comprehension`, `control`, `match` and `jsx` parse expressions and control flow. `jsx` also handles component names and text normalization.
+  - `class`, `namespace`, `annotations`, `variables`, `bindingPatterns`, `receiver` and `extensionProperties` parse declarations and binding targets. `types` and `typeDeclarations` handle type syntax. Partial reads of nested generic closers belong to the parser cursor.
+  - `import` and `export` share the contextual `type` decision. The portable AST cases live under `testFixtures/parity/parser/`. The layering suite checks the pairing of syntax source files.
   - Pure token classification helpers (isEofToken, hasLineBreakBetween, typeTokenText, isLikelyStatementStart, isClassMemberModifier) extracted from the parser: `vexa-ts/compiler/lexer/tokenHelpers.ts`, tests: `vexa-ts/compiler/lexer/tokenHelpers.test.ts`
   - Parser tests: `vexa-ts/compiler/syntax/parser.expression.test.ts`, `vexa-ts/compiler/syntax/parser.statement.test.ts`, `vexa-ts/compiler/syntax/parser.program.test.ts`, and `vexa-ts/compiler/syntax/parser.file-recovery.test.ts`
 - Tokenizer:
@@ -139,6 +141,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Checked CommonJS bundles reuse type-import and dynamic-import discovery, retain top-level types for cross-file inference, and hand parsed TypeScript files to the Node bundler when it owns their emission: `vexa-ts/compiler/modulegraph/importedSymbols.ts`, `vexa-ts/compiler/modulegraph/moduleGraph.ts`, `vexa-ts/cli/nodeModuleBundle.ts`
   - Shared explicit text-module import model (`import source from "./file.ext?text"`), including arbitrary-extension resolution and AST replacement with string constants: `vexa-ts/compiler/runtime/textModuleImports.ts`
   - Shared node_modules import-resolution bridge used by the runtime bundler and single-file CLI build to reuse the richer declaration/type import pipeline without making core runtime modules depend directly on LSP-layer paths. It accepts the project's ambient declarations (including DOM types) and restricts package traversal to bare imports so local modules remain the responsibility of the module graph instead of being recollected once per module: `vexa-ts/compiler/modulegraph/nodeModuleImportResolution.ts`
+  - Both TypeScript bundle modes use `ModuleTypeContexts` in `vexa-ts/compiler/modulegraph/moduleGraph.ts` to connect dependency scopes. Circular imports can read an explicit function signature before its body is checked. Function exports precede runtime imports in CommonJS factories. See `vexa-ts/compiler/runtime/jsmodule/commonJsEmitter.ts`, `vexa-ts/compiler/runtime/jsmodule/implicitExports.ts`, `vexa-go/compiler/runtime/jsemit/bundle.go`, `vexa-go/compiler/runtime/jsemit/export.go` and `testFixtures/parity/module-cycle/`.
   - Module-graph bundling tests: `vexa-ts/compiler/modulegraph/moduleGraph.test.ts`
   - Runtime tooling helpers: `vexa-ts/compiler/runtime/tooling.ts`
   - Transpile tests: `vexa-ts/compiler/runtime/transpile.test.ts`

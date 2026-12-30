@@ -108,12 +108,7 @@ func (p *parser) exportBindings() []*ExportBinding {
 	bindings := make([]*ExportBinding, 0)
 	for !p.take("}") {
 		start := p.position()
-		binding := &ExportBinding{}
-		next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
-		if p.is("type") && next.Kind == lexer.Identifier && next.Value.String() != "as" {
-			p.advance()
-			binding.TypeOnly = true
-		}
+		binding := &ExportBinding{TypeOnly: p.takeTypeModifier()}
 		name := p.identifier()
 		binding.Exported = name
 		if p.take("as") {

@@ -1,0 +1,3 @@
+import type from "./values"
+import { type as, type as as Key } from "./keys"
+export { type as as KeyAlias, type as as } from "./keys"

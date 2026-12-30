@@ -26,6 +26,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./input.vx";
   const __dirname = ".";
+  exports.Object3D$$addTo$$Object3D = Object3D$$addTo$$Object3D;
   const { Element, Element$$addTo$$Element } = require("./extensions");
   class Object3D {
   constructor(visible) { this.visible = visible; }
@@ -34,7 +35,6 @@ const __vexaModules = {
   Element$$addTo$$Element(new Element("main"), new Element("body"));
   Object3D$$addTo$$Object3D(new Object3D(true), new Object3D(false));
   exports.Object3D = Object3D;
-  exports.Object3D$$addTo$$Object3D = Object3D$$addTo$$Object3D;
 }
 };
 const __vexaCache = Object.create(null);
@@ -79,6 +79,6 @@ async function __vexaAwaitModule(moduleId) {
   return module?.exports;
 }
 const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
-const __vexa_export_Object3D = __vexaEntry["Object3D"];
 const __vexa_export_Object3D$$addTo$$Object3D = __vexaEntry["Object3D$$addTo$$Object3D"];
-export { __vexa_export_Object3D as Object3D, __vexa_export_Object3D$$addTo$$Object3D as Object3D$$addTo$$Object3D };
+const __vexa_export_Object3D = __vexaEntry["Object3D"];
+export { __vexa_export_Object3D$$addTo$$Object3D as Object3D$$addTo$$Object3D, __vexa_export_Object3D as Object3D };

@@ -1,4 +1,4 @@
-import { ExprStatement } from "compiler/syntax/ast";
+import { ExprStatement, FunctionStatement } from "compiler/syntax/ast";
 import type { ExportSpecifier, ExportStatement, ImportStatement, Statement } from "compiler/syntax/ast";
 import type { ModuleExtensionBindings } from "./implicitExports";
 
@@ -35,7 +35,7 @@ export function extensionReexportNames(
   return bindings?.get(statement.from.value)?.get(name);
 }
 
-export function emitCommonJsExportStatement(exportStatement: ExportStatement, context: CommonJsEmitterContext): string {
+export function emitCommonJsExportStatement(exportStatement: ExportStatement, context: CommonJsEmitterContext, hoisted?: string[]): string {
   if (exportStatement.typeOnly) {
     return "";
   }
@@ -105,21 +105,16 @@ export function emitCommonJsExportStatement(exportStatement: ExportStatement, co
     return "";
   }
   const runtimeBindings = context.commonJsRuntimeExportBindings(exportStatement.declaration);
-  if (exportStatement.isDefault) {
-    const defaultTarget = runtimeBindings[0]?.valueExpression;
-    return defaultTarget ? `${emitted}\nexports.default = ${defaultTarget};\nexports.__esModule = true;` : emitted;
-  }
-  if (runtimeBindings.length === 0) {
+  if (!runtimeBindings.length) return emitted;
+  const lines = exportStatement.isDefault
+    ? [`exports.default = ${runtimeBindings[0]!.valueExpression};`, "exports.__esModule = true;"]
+    : runtimeBindings.map(binding => `exports.${binding.exportedName} = ${binding.valueExpression};`);
+  // A cyclic require can observe this module before its first import returns.
+  if (hoisted && exportStatement.declaration instanceof FunctionStatement) {
+    hoisted.push(...lines);
     return emitted;
   }
-  const runtimeExportLines: string[] = [];
-  for (const binding of runtimeBindings) {
-    runtimeExportLines.push(`exports.${binding.exportedName} = ${binding.valueExpression};`);
-  }
-  return [
-    emitted,
-    ...runtimeExportLines
-  ].join("\n");
+  return [emitted, ...lines].join("\n");
 }
 
 export function namedImportBindings(importStatement: ImportStatement, context: CommonJsEmitterContext): string[] {

@@ -33,6 +33,8 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.describeChild = describeChild;
+  exports.describe = describe;
   const { First, Second } = require("./nodes");
   function describeChild(value) {
   return value.label;
@@ -44,8 +46,6 @@ const __vexaModules = {
   return "none";
   }
   console.log(describe(new First()), describe(new Second()));
-  exports.describeChild = describeChild;
-  exports.describe = describe;
 }
 };
 const __vexaCache = Object.create(null);

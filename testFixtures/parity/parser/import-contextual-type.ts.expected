@@ -1,0 +1,78 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 44,
+      "defaultImport": {
+        "kind": 8,
+        "name": "type"
+      },
+      "specifiers": [],
+      "from": {
+        "kind": 12,
+        "value": "./values"
+      }
+    },
+    {
+      "kind": 44,
+      "specifiers": [
+        {
+          "kind": 41,
+          "imported": {
+            "kind": 8,
+            "name": "as"
+          },
+          "typeOnly": true
+        },
+        {
+          "kind": 41,
+          "imported": {
+            "kind": 8,
+            "name": "as"
+          },
+          "local": {
+            "kind": 8,
+            "name": "Key"
+          },
+          "typeOnly": true
+        }
+      ],
+      "from": {
+        "kind": 12,
+        "value": "./keys"
+      }
+    },
+    {
+      "kind": 43,
+      "specifiers": [
+        {
+          "kind": 42,
+          "exported": {
+            "kind": 8,
+            "name": "KeyAlias"
+          },
+          "local": {
+            "kind": 8,
+            "name": "as"
+          },
+          "typeOnly": true
+        },
+        {
+          "kind": 42,
+          "exported": {
+            "kind": 8,
+            "name": "as"
+          },
+          "local": {
+            "kind": 8,
+            "name": "type"
+          }
+        }
+      ],
+      "from": {
+        "kind": 12,
+        "value": "./keys"
+      }
+    }
+  ]
+}

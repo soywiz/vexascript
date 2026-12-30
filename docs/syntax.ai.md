@@ -227,6 +227,11 @@ Use `go expr` inside `sync` to keep a Promise unawaited: `const p: Promise<User>
 
 In `.vx` files, public top-level runtime declarations are exported implicitly unless marked `private`, so `export` is optional for normal module symbols.
 
+- Preserve the value alias in `{ type as local }`. Erase `{ type Token }`. Apply the same rule to named re-exports.
+- Treat `import(...)` and `import.meta` as expressions even at statement start.
+- Give functions used across circular imports explicit return types. Delay reads of module variables and classes until initialization completes.
+- Distinguish an ordinary method named `operator()` from overloads such as `operator+(other: Vec)`.
+
 **Named arguments:** `connect(port: 8080, host: "localhost")`
 
 Evaluate arguments once in written order, then pass values in parameter order.

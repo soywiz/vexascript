@@ -1,0 +1,44 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 27,
+        "callee": {
+          "kind": 8,
+          "name": "import"
+        },
+        "args": [
+          {
+            "kind": 12,
+            "value": "./lazy"
+          }
+        ]
+      }
+    },
+    {
+      "kind": 68,
+      "expression": {
+        "kind": 25,
+        "object": {
+          "kind": 25,
+          "object": {
+            "kind": 8,
+            "name": "import"
+          },
+          "property": {
+            "kind": 8,
+            "name": "meta"
+          },
+          "computed": false
+        },
+        "property": {
+          "kind": 8,
+          "name": "url"
+        },
+        "computed": false
+      }
+    }
+  ]
+}

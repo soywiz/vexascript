@@ -1,0 +1,4 @@
+import { answer } from "./base.vx"
+val offset = 0
+fun calculate(): number => answer() + offset
+console.log(calculate())

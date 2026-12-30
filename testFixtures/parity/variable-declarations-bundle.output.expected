@@ -22,6 +22,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.currentValue = currentValue;
   let $$temp_0;
   const { base, doubled, ready } = require("./values");
   let [first, second] = [1, 2], total = ((base + doubled | 0) + first | 0) + second | 0;
@@ -35,7 +36,6 @@ const __vexaModules = {
   const upper = __$delegate_delegated() + 1 | 0;
   console.log(total, ready, __$delegate_delegated(), upper);
   exports.total = total;
-  exports.currentValue = currentValue;
   exports.upper = upper;
 }
 };
@@ -81,7 +81,7 @@ async function __vexaAwaitModule(moduleId) {
   return module?.exports;
 }
 const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
-const __vexa_export_total = __vexaEntry["total"];
 const __vexa_export_currentValue = __vexaEntry["currentValue"];
+const __vexa_export_total = __vexaEntry["total"];
 const __vexa_export_upper = __vexaEntry["upper"];
-export { __vexa_export_total as total, __vexa_export_currentValue as currentValue, __vexa_export_upper as upper };
+export { __vexa_export_currentValue as currentValue, __vexa_export_total as total, __vexa_export_upper as upper };

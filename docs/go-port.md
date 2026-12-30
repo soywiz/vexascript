@@ -1,5 +1,11 @@
 # Go port
 
+The two `compiler/syntax` trees now have matching source file names. Shared
+parser cases cover contextual import and export keywords, expression statements
+starting with `import`, ordinary methods named `operator` and annotation
+parameters. The `module-cycle` CLI cases check both entry orders, a renamed
+function, a missing member on the returned type and implicit VexaScript exports.
+
 The TypeScript implementation in `vexa-ts/` powers the `vexa` CLI and browser integrations. The native implementation in `vexa-go/` powers the `vexa-go` CLI and the default VS Code language server. Set `vexa.lsp.backend` to `typescript` to switch the editor to the TypeScript server.
 
 Use the [paired source paths](file.structure.md#comparing-the-two-implementations) to compare a feature across backends. Both trees separate editor providers in `compiler/editor/` from transport and request handling in `compiler/lsp/`. Directory alignment describes how to find the code. The shared fixtures measure behavior.

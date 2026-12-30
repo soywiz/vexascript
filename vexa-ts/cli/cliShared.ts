@@ -56,7 +56,7 @@ export async function vexaTypeCheckForSource(
   return false;
 }
 
-export async function ambientDeclarationsForProject(sourcePath: string, project: VexaProject | null) {
+export async function ambientDeclarationsForProject(sourcePath: string, project: VexaProject | null): Promise<Statement[]> {
   const declarations: Statement[] = [];
   const requested = new Set((project?.libs ?? []).map((lib) => lib.toLowerCase()));
   if (requested.has("dom")) {

@@ -44,6 +44,8 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.createState = createState;
+  exports.Property$$operator$get$$number = Property$$operator$get$$number;
   const { Vector, describe$$int, describe$$string, Vector$$size$$void } = require("./lib/vector.vx");
   function createState(value) {
   return [() => value, (next) => {
@@ -68,10 +70,8 @@ const __vexaModules = {
   const target = Property$$operator$get$$number((($$propertyReceiver_0) => ({name: "x", get value() { return $$propertyReceiver_0.x; }, set value(__$propertyValue) { $$propertyReceiver_0.x = __$propertyValue; }}))(new Slider(5)), 9);
   target.property.value = target.next;
   console.log(shifted.x, shifted.y, Vector$$size$$void(added), Vector$$size$$void(Vector.origin), describe$$int(4), describe$$string("x"), __$delegate_state[0](), target.property.value);
-  exports.createState = createState;
   exports.Slider = Slider;
   exports.Target = Target;
-  exports.Property$$operator$get$$number = Property$$operator$get$$number;
   exports.start = start;
   exports.shifted = shifted;
   exports.added = added;
@@ -121,11 +121,11 @@ async function __vexaAwaitModule(moduleId) {
 }
 const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
 const __vexa_export_createState = __vexaEntry["createState"];
+const __vexa_export_Property$$operator$get$$number = __vexaEntry["Property$$operator$get$$number"];
 const __vexa_export_Slider = __vexaEntry["Slider"];
 const __vexa_export_Target = __vexaEntry["Target"];
-const __vexa_export_Property$$operator$get$$number = __vexaEntry["Property$$operator$get$$number"];
 const __vexa_export_start = __vexaEntry["start"];
 const __vexa_export_shifted = __vexaEntry["shifted"];
 const __vexa_export_added = __vexaEntry["added"];
 const __vexa_export_target = __vexaEntry["target"];
-export { __vexa_export_createState as createState, __vexa_export_Slider as Slider, __vexa_export_Target as Target, __vexa_export_Property$$operator$get$$number as Property$$operator$get$$number, __vexa_export_start as start, __vexa_export_shifted as shifted, __vexa_export_added as added, __vexa_export_target as target };
+export { __vexa_export_createState as createState, __vexa_export_Property$$operator$get$$number as Property$$operator$get$$number, __vexa_export_Slider as Slider, __vexa_export_Target as Target, __vexa_export_start as start, __vexa_export_shifted as shifted, __vexa_export_added as added, __vexa_export_target as target };

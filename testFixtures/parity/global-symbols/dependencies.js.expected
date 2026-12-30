@@ -21,6 +21,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./runtime/geometry.vx";
   const __dirname = "runtime";
+  exports.sum = sum;
   const { double } = require("../support/math.vx");
   class Vector3 {
   constructor(x, y, z) {
@@ -33,7 +34,6 @@ const __vexaModules = {
   return double(value.x + value.y + value.z);
   }
   exports.Vector3 = Vector3;
-  exports.sum = sum;
   Object.assign(globalThis, exports);
 },
 "__vexa_entry__": async function (module, exports, __requireFrom) {

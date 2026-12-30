@@ -27,6 +27,15 @@ func staticModuleImport(node syntax.Node) (moduleImport, bool) {
 	return moduleImport{}, false
 }
 
+func (m *Module) HasRuntimeImports() bool {
+	for _, node := range m.Program.Body {
+		if _, ok := staticModuleImport(node); ok {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Module) imports(jsxRuntime string) []moduleImport {
 	var imports []moduleImport
 	if m.JavaScript != nil {

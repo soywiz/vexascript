@@ -81,6 +81,10 @@ func (i *Import) Runtime() bool {
 	return false
 }
 
+func (p *parser) startsImportExpression() bool {
+	return p.tokenAfterIs("(") || p.tokenAfterIs(".")
+}
+
 func (p *parser) importStatement() *Import {
 	start := p.position()
 	p.expect("import")
@@ -88,7 +92,7 @@ func (p *parser) importStatement() *Import {
 	if p.tokens.KindAt(p.index) == lexer.String {
 		node.SideEffectOnly = true
 	} else {
-		node.TypeOnly = p.is("type") && !p.tokenAfterIs("from")
+		node.TypeOnly = p.is("type") && !p.tokenAfterIs("from") && !p.tokenAfterIs(",")
 		if node.TypeOnly {
 			p.advance()
 		}
@@ -130,9 +134,18 @@ func (p *parser) moduleSpecifier() *Literal {
 	return &Literal{Base: Base{Kind: StringLiteral, Range: token.Range}, Value: token.Value}
 }
 
-func (p *parser) tokenAfterIs(value string) bool {
-	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
-	return (next.Kind == lexer.Identifier || next.Kind == lexer.Symbol) && next.Value.String() == value
+// A value named "type" may be renamed with "as". The type named "as"
+// can itself be renamed, as in "type as as A".
+func (p *parser) takeTypeModifier() bool {
+	if !p.is("type") || p.lookahead(1).Kind != lexer.Identifier {
+		return false
+	}
+	if p.tokenAfterIs("as") && p.lookahead(2).Kind == lexer.Identifier &&
+		!(p.lookahead(2).Value.String() == "as" && p.lookahead(3).Kind == lexer.Identifier) {
+		return false
+	}
+	p.advance()
+	return true
 }
 
 func (p *parser) importClause(node *Import) {
@@ -144,13 +157,7 @@ func (p *parser) importClause(node *Import) {
 	p.expect("{")
 	for !p.take("}") {
 		start := p.position()
-		typeOnly := false
-		if p.is("type") {
-			next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
-			if next.Kind == lexer.Identifier && next.Value.String() != "as" {
-				typeOnly = p.take("type")
-			}
-		}
+		typeOnly := p.takeTypeModifier()
 		imported, _ := p.overloadedName(p.identifier())
 		var local *Identifier
 		if p.take("as") || p.take("::") {

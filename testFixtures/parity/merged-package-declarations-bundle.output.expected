@@ -31,6 +31,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.label = label;
   const { Document } = require("doc-kit");
   const { Range, open } = require("doc-kit/node.js");
   function label(document, range) {
@@ -38,7 +39,6 @@ const __vexaModules = {
   }
   console.log(label(Document.create("file"), open()));
   console.log(label(Document.create("generated"), Range.create(6)));
-  exports.label = label;
 }
 };
 const __vexaCache = Object.create(null);

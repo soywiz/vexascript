@@ -22,6 +22,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.report = report;
   const { readFile } = require("./reader.vx");
   class Store {
   readFile(path) {
@@ -34,7 +35,6 @@ const __vexaModules = {
   console.log(report(new Store()));
   console.log(readFile("item"));
   exports.Store = Store;
-  exports.report = report;
 }
 };
 const __vexaCache = Object.create(null);
@@ -79,6 +79,6 @@ async function __vexaAwaitModule(moduleId) {
   return module?.exports;
 }
 const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
-const __vexa_export_Store = __vexaEntry["Store"];
 const __vexa_export_report = __vexaEntry["report"];
-export { __vexa_export_Store as Store, __vexa_export_report as report };
+const __vexa_export_Store = __vexaEntry["Store"];
+export { __vexa_export_report as report, __vexa_export_Store as Store };

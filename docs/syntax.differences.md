@@ -1336,6 +1336,15 @@ import { greet } from "./helpers"
 
 Explicit `export` is still supported and remains useful for default exports, re-exports, type-only exports, and teams that prefer the extra clarity at the declaration site.
 
+As in TypeScript, `import { type as local, type Token }` keeps the value
+named `type` at runtime and erases the type binding `Token`. In a circular
+dependency, a public `.vx` function is available to the other module in the
+same way as an explicitly exported TypeScript function declaration. Give the
+function an explicit return type so either module can be checked first.
+
+A method named `operator()` is an ordinary method. VexaScript recognizes an
+overload when a supported symbol follows the name, as in `operator+(other: Vec)`.
+
 ## Comment styles
 
 VexaScript supports three comment styles (TypeScript supports only the first two):

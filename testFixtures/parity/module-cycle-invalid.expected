@@ -1,0 +1,4 @@
+@WORK@/module-cycle/use.ts:4:21 - error MYL2004: Property 'unknownField' does not exist on type 'Item'
+4   return values[0]?.unknownField ?? 0
+                      ~~~~~~~~~~~~
+Compilation failed for @WORK@/module-cycle/main.vx

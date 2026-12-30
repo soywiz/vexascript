@@ -33,7 +33,7 @@ import {
   namedImportBindings,
   type CommonJsRuntimeExportBinding
 } from "../jsmodule/commonJsEmitter";
-import type { ModuleExtensionBindings } from "../jsmodule/implicitExports";
+import { hasRuntimeImports, type ModuleExtensionBindings } from "../jsmodule/implicitExports";
 import { operatorBaseRuntimeName, operatorMethodRuntimeName, sanitizeManglePart } from "./operatorNames";
 import legacyDecoratorRuntime from "../legacy-decorator-runtime.txt?text";
 import decoratorRuntime from "../decorator-runtime.txt?text";
@@ -3100,12 +3100,12 @@ function emitExtensionProperty(property: VarStatement, receiverType: string, pre
   }
 }
 
-export function emitStatement(statement: Statement): string {
+export function emitStatement(statement: Statement, hoisted?: string[]): string {
   switch (statement.kind) {
     case NodeKind.ExportStatement: {
       const exportStatement = statement as ExportStatement;
       if (activeState.moduleFormat === "commonjs") {
-        return emitCommonJsExportStatement(exportStatement, commonJsEmitterContext());
+        return emitCommonJsExportStatement(exportStatement, commonJsEmitterContext(), hoisted);
       }
       if (exportStatement.typeOnly) {
         return "";
@@ -3963,8 +3963,8 @@ export function emitProgramStatements(
   return statements;
 }
 
-function emitWithDecoratorRuntime(statement: Statement): string {
-  const code = emitStatement(statement);
+function emitWithDecoratorRuntime(statement: Statement, hoisted?: string[]): string {
+  const code = emitStatement(statement, hoisted);
   const state = activeState.decorators;
   if (!state.helper || state.emitted) return code;
   state.emitted = true;
@@ -4025,13 +4025,16 @@ export function emitProgramStatementPairs(
     optionalAssignmentTempScopes: []
   };
   try {
+    const hoisted: string[] | undefined = runtimeContext.moduleFormat === "commonjs" && hasRuntimeImports(program) ? [] : undefined;
     const scope = withVariableDelegateScope(program.body, () =>
       withOptionalAssignmentTempScope<EmittedProgramStatement[]>(() => program.body.map((statement): EmittedProgramStatement => ({
         statement,
-        emitted: emitWithDecoratorRuntime(statement)
+        emitted: emitWithDecoratorRuntime(statement, hoisted)
       })))
     );
     const emittedStatements = scope.result;
+    const first = emittedStatements.find(pair => pair.emitted !== "");
+    if (first && hoisted?.length) emittedStatements.unshift({ statement: first.statement, emitted: hoisted.join("\n") });
     const temps = scope.temps;
     if (temps.length === 0) {
       return emittedStatements;

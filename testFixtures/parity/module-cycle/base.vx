@@ -1,0 +1,3 @@
+import { twice } from "./double.vx"
+fun value(): number => 21
+fun answer(): number => twice()

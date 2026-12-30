@@ -22,12 +22,12 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.format = format;
   const { render } = require("./model.ts");
   function format(count) {
   return render(count, "value: ");
   }
   console.log(format(4));
-  exports.format = format;
 }
 };
 const __vexaCache = Object.create(null);

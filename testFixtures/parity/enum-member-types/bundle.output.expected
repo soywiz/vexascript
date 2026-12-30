@@ -28,6 +28,7 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.show = show;
   const { Kind, Value } = require("./model");
   function show(kind) {
   if (kind === Kind.Value) {
@@ -36,7 +37,6 @@ const __vexaModules = {
   return "other";
   }
   console.log(show(Kind.Value), show(new Value().kind), show(Kind.Other));
-  exports.show = show;
 }
 };
 const __vexaCache = Object.create(null);

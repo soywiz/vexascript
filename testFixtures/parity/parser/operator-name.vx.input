@@ -1,0 +1,4 @@
+class Box {
+    operator(): number => 1
+}
+fun Box.operator(other: number): number => other

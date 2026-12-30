@@ -1,0 +1,5 @@
+import { items as read } from "./api"
+export function count(): number {
+  const values = read()
+  return values[0]?.unknownField ?? 0
+}

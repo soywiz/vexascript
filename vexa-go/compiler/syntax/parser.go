@@ -119,6 +119,15 @@ func (p *parser) peek() lexer.Token {
 	return token
 }
 
+func (p *parser) lookahead(offset int) lexer.Token {
+	return p.tokens.At(min(p.index+offset, p.tokens.Len()-1))
+}
+
+func (p *parser) tokenAfterIs(value string) bool {
+	next := p.lookahead(1)
+	return (next.Kind == lexer.Identifier || next.Kind == lexer.Symbol) && next.Value.String() == value
+}
+
 func (p *parser) value() string {
 	return p.tokens.TextAt(p.index)[p.typeClosePrefix:].String()
 }
@@ -210,7 +219,7 @@ func (p *parser) identifier() *Identifier {
 
 func (p *parser) memberIdentifier() *Identifier {
 	start := p.position()
-	if p.is("#") && p.tokens.At(min(p.index+1, p.tokens.Len()-1)).Kind == lexer.Identifier {
+	if p.is("#") && p.lookahead(1).Kind == lexer.Identifier {
 		p.advance()
 		name := p.identifier()
 		return &Identifier{p.location(IdentifierKind, start), "#" + name.Name}
@@ -223,13 +232,13 @@ func (p *parser) statement() Node {
 	defer func() { p.depth-- }()
 
 	start := p.position()
-	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
+	next := p.lookahead(1)
 	switch {
-	case p.is("import"):
+	case p.is("import") && !p.startsImportExpression():
 		return p.importStatement()
 	case p.is("@"):
 		return p.annotatedStatement()
-	case !p.typeScript && p.is("annotation") && next.Kind == lexer.Identifier:
+	case p.is("annotation") && next.Kind == lexer.Identifier && (!p.typeScript || next.Range.Start.Line == start.Line):
 		p.advance()
 		return p.annotationStatement(start)
 	case p.startsClass(p.index):
@@ -262,7 +271,7 @@ func (p *parser) statement() Node {
 	case p.is("enum") || p.is("const") && p.tokenAfterIs("enum"):
 		return p.enumStatement(start, false)
 	case p.is("declare") && (p.tokenAfterIs("enum") || p.tokenAfterIs("const") &&
-		p.tokens.At(min(p.index+2, p.tokens.Len()-1)).Value.String() == "enum"):
+		p.lookahead(2).Value.String() == "enum"):
 		p.advance()
 		return p.enumStatement(start, true)
 	case p.is("declare") && next.Kind == lexer.Identifier && p.canStartVariable(next.Value.String()):
@@ -371,7 +380,7 @@ func (p *parser) startsVariable() bool {
 	if !p.is("val") {
 		return true
 	}
-	next := p.tokens.At(min(p.index+1, p.tokens.Len()-1))
+	next := p.lookahead(1)
 	return next.Kind == lexer.Identifier || p.tokenAfterIs("{") || p.tokenAfterIs("<") && !p.startsGenericCall() ||
 		p.tokenAfterIs("[") && next.Range.Start.Offset > p.peek().Range.End.Offset
 }
@@ -415,91 +424,6 @@ func (p *parser) startsClass(index int) bool {
 		token = p.tokens.At(min(index+1, p.tokens.Len()-1))
 	}
 	return token.Kind == lexer.Identifier && token.Value.String() == "class"
-}
-
-func (p *parser) variable(start lexer.Position, declared bool) *Variable {
-	kind := p.advance().Value.String()
-	unchecked := kind == "var" && p.take("!")
-	var parameters []*TypeParameter
-	if p.take("<") {
-		parameters = p.typeParameters()
-	}
-	declarationStart := p.position()
-	var name Node
-	if p.editorRecovery && p.is("=") {
-		p.recovered = append(p.recovered, &Error{Message: "Expected identifier in variable declaration", Token: p.peek()})
-		name = &Identifier{Base: p.location(IdentifierKind, declarationStart)}
-	} else {
-		name = p.binding()
-	}
-	var receiver *Identifier
-	var arguments []*Identifier
-	if id, ok := name.(*Identifier); ok {
-		id, arguments = p.receiverTypeSuffix(id)
-		if p.take("<") {
-			arguments = p.typeIdentifiers()
-		}
-		if p.take(".") {
-			receiver = id
-			name = p.identifier()
-		}
-	}
-	first := p.variableDeclarator(declarationStart, kind, name, declared, unchecked, receiver != nil)
-	statement := *first
-	statement.ReceiverType = receiver
-	statement.ReceiverTypeArguments = arguments
-	statement.TypeParameters = parameters
-	if receiver != nil && statement.Initializer == nil && statement.Delegate == nil && p.is("{") {
-		statement.Accessors = p.propertyAccessors(name.(*Identifier), statement.TypeAnnotation, "extension property accessor block")
-	}
-	if receiver == nil && p.is(",") {
-		statement.Declarations = []*Variable{first}
-		for p.take(",") {
-			start := p.position()
-			name := p.binding()
-			part := p.variableDeclarator(start, kind, name, declared, unchecked, false)
-			statement.Declarations = append(statement.Declarations, part)
-		}
-	}
-	statement.Base = p.location(VariableStatement, start)
-	return &statement
-}
-
-func (p *parser) variableDeclarator(start lexer.Position, kind string, name Node, declared, unchecked, extension bool) *Variable {
-	annotation := p.annotation()
-	var value, delegate Node
-	if p.take("=") || extension && p.take("=>") {
-		value = p.expression(1)
-	} else if p.take("by") {
-		delegate = p.expression(1)
-	}
-	return &Variable{
-		Base: p.location(VariableDeclaratorKind, start), DeclarationKind: kind, Name: name, Declared: declared, Delegate: delegate,
-		TypeAnnotation: annotation, Initializer: value, Unchecked: unchecked,
-	}
-}
-
-func (p *parser) receiverTypeSuffix(name *Identifier) (*Identifier, []*Identifier) {
-	if p.typeScript || !p.is("[") || p.position().Line != name.Range.End.Line {
-		return name, nil
-	}
-	start := p.index
-	var suffix string
-	array := true
-	for p.is("[") {
-		brackets := p.typeBracketSuffix()
-		array = array && brackets == "[]"
-		suffix += brackets
-	}
-	if !p.is(".") {
-		p.index = start
-		return name, nil
-	}
-	base := p.location(IdentifierKind, name.Range.Start)
-	if array {
-		return &Identifier{base, "Array"}, []*Identifier{{base, name.Name + suffix[2:]}}
-	}
-	return &Identifier{base, name.Name + suffix}, nil
 }
 
 func (p *parser) endStatement() {

@@ -1,0 +1,70 @@
+{
+  "kind": 93,
+  "body": [
+    {
+      "kind": 53,
+      "name": {
+        "kind": 8,
+        "name": "JsName"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "name": {
+            "kind": 8,
+            "name": "name"
+          },
+          "accessModifier": "public",
+          "isReadonly": true
+        }
+      ]
+    },
+    {
+      "kind": 53,
+      "name": {
+        "kind": 8,
+        "name": "Count"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "number"
+          },
+          "name": {
+            "kind": 8,
+            "name": "val"
+          },
+          "accessModifier": "public"
+        }
+      ]
+    },
+    {
+      "kind": 53,
+      "name": {
+        "kind": 8,
+        "name": "Label"
+      },
+      "parameters": [
+        {
+          "kind": 45,
+          "typeAnnotation": {
+            "kind": 8,
+            "name": "string"
+          },
+          "name": {
+            "kind": 8,
+            "name": "val"
+          },
+          "accessModifier": "public",
+          "isReadonly": true
+        }
+      ]
+    }
+  ]
+}

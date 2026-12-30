@@ -29,13 +29,13 @@ const __vexaModules = {
   require.resolve = (specifier) => specifier;
   const __filename = "./main.vx";
   const __dirname = ".";
+  exports.inspect = inspect;
   const { Choices, Value } = require("./model.ts");
   function inspect(values) {
   console.log(values[0].label, values.length);
   }
   const choices = new Choices();
   inspect([...choices.items, new Value("third")]);
-  exports.inspect = inspect;
   exports.choices = choices;
 }
 };
