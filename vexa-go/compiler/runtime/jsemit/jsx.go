@@ -20,7 +20,10 @@ func (e emitter) jsxProperties(attributes []syntax.Node) string {
 			properties[index] = "..." + e.expression(attribute.Expression, 1)
 		case *syntax.JSXAttribute:
 			name := attribute.Name
-			if !plainIdentifier.MatchString(name) {
+			if name == "__proto__" {
+				// A bare __proto__ sets the prototype instead of creating a prop.
+				name = "[" + quoted(name) + "]"
+			} else if !plainIdentifier.MatchString(name) {
 				name = quoted(name)
 			}
 			value := "true"

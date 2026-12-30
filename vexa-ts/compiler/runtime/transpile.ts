@@ -9,7 +9,8 @@ import {
 import { parseSource } from "compiler/parse";
 import type { ParserOptions } from "compiler/syntax/parser";
 import { formatMessageAtSourceRange } from "compiler/sourceLocations";
-import { basename, extname } from "compiler/utils/path";
+import { sourceMap } from "./jsemit/sourcemap";
+import { extname } from "compiler/utils/path";
 import { monotonicNow } from "compiler/utils/time";
 import {
   createEmitProgramRuntimeSeed,
@@ -117,15 +118,6 @@ function ensureTrailingSemicolonPreservingLines(code: string): string {
   return lines.join("\n");
 }
 
-interface SourceMapV3 {
-  version: 3;
-  file: string;
-  sources: string[];
-  sourcesContent: string[];
-  names: string[];
-  mappings: string;
-}
-
 export interface TranspileOptions extends DecoratorOptions {
   /** Precomputed parse+analysis artifacts to reuse instead of recompiling the source. */
   compilationArtifacts?: CompilationArtifacts;
@@ -190,7 +182,6 @@ export interface TranspileOptions extends DecoratorOptions {
   profile?: (event: { phase: "parse" | "analysis" | "emit"; elapsedMs: number }) => void;
 }
 
-const BASE64_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 let cachedEcmaScriptRuntimeEmitSeed: EmitProgramRuntimeSeed | null = null;
 
 function ecmaScriptRuntimeEmitSeed(): EmitProgramRuntimeSeed {
@@ -210,48 +201,6 @@ export function createTranspileRuntimeSeed(
     baseSeed ?? ecmaScriptRuntimeEmitSeed(),
     includeOverload
   );
-}
-
-function toVlqSigned(value: number): number {
-  if (value < 0) {
-    return (-value * 2) + 1;
-  }
-  return value * 2;
-}
-
-function encodeVlq(value: number): string {
-  let vlq = toVlqSigned(value);
-  let encoded = "";
-  do {
-    let digit = vlq % 32;
-    vlq = Math.floor(vlq / 32);
-    if (vlq > 0) {
-      digit += 32;
-    }
-    encoded += BASE64_DIGITS[digit] ?? "";
-  } while (vlq > 0);
-  return encoded;
-}
-
-function createLineStartMappingsForSourceLines(sourceLinesByGeneratedLine: number[]): string {
-  if (sourceLinesByGeneratedLine.length <= 0) {
-    return "";
-  }
-
-  let mappings = "";
-  let previousSourceLine = 0;
-
-  for (let generatedLine = 0; generatedLine < sourceLinesByGeneratedLine.length; generatedLine += 1) {
-    if (generatedLine > 0) {
-      mappings += ";";
-    }
-    const sourceLine = Math.max(0, sourceLinesByGeneratedLine[generatedLine] ?? 0);
-    const sourceLineDelta = sourceLine - previousSourceLine;
-    mappings += `${encodeVlq(0)}${encodeVlq(0)}${encodeVlq(sourceLineDelta)}${encodeVlq(0)}`;
-    previousSourceLine = sourceLine;
-  }
-
-  return mappings;
 }
 
 interface SourceLineRange {
@@ -335,29 +284,6 @@ function emitSegmentsWithSourceLineOffsets(segments: EmittedStatementSegment[]):
   }
 
   return lines.join("\n");
-}
-
-function createSourceMap(
-  source: string,
-  emittedCode: string,
-  sourceLinesByGeneratedLine: number[],
-  options: TranspileOptions
-): string {
-  const sourceFileName = basename(options.sourceFilePath ?? "input.vx");
-  const outputFileName = basename(options.outputFilePath ?? "output.js");
-
-  const map: SourceMapV3 = {
-    version: 3.0,
-    file: outputFileName,
-    sources: [sourceFileName],
-    sourcesContent: [source],
-    names: [],
-    mappings: createLineStartMappingsForSourceLines(
-      emittedCode.length === 0 ? [] : sourceLinesByGeneratedLine
-    )
-  };
-
-  return JSON.stringify(map);
 }
 
 function sourceLineAt(lines: readonly string[], requestedLine: number): string {
@@ -580,12 +506,8 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     diagnostics: [],
     ...(emitSourceMap
       ? {
-          sourceMap: createSourceMap(
-            source,
-            code,
-            sourceLinesByGeneratedLine,
-            options
-          )
+          sourceMap: sourceMap(options.sourceFilePath ?? "input.vx", options.outputFilePath ?? "output.js", source,
+            code.length ? sourceLinesByGeneratedLine : [])
         }
       : {})
   };

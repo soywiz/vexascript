@@ -1332,6 +1332,9 @@ console.log(config.title)
 console.log(readme.trim())
 ```
 
+Bundled JSON keeps keys such as `__proto__` as own data properties, including in
+nested objects. They do not change the prototype of the containing object.
+
 A local TypeScript module can export a value and a type alias under the same name. A named import, including one with an `as` rename, preserves both declarations. Value expressions use the runtime value and annotations use the alias, whose target is resolved in the declaring module. For example, a constant object can expose named numeric options as properties and an alias can derive their literal union with `(typeof Options)[keyof typeof Options]`.
 
 Extension operator overloads declared in another file (for example `fun Point.operator+`) can be imported by their `operator` name so the operator resolves across files:
@@ -2236,6 +2239,12 @@ Supported features mirror JSX/TSX:
 - Self-closing elements (`<input/>`), fragments (`<>...</>`), and nested elements.
 - Attributes: string values (`class="x"`), expression containers (`value={expr}`), boolean shorthand (`disabled`), and spread attributes (`{...props}`).
 - Children: text (with JSX whitespace normalization), expression containers (`{expr}`), nested elements, and Svelte-style `{#for}` / `{#if}` blocks.
+
+In `<Row x={(first(), second())}>{(a, b)}</Row>`, the factory receives the
+result of `second()` as `x` and one child with the value of `b`. Both sides of
+each comma expression run from left to right. The same grouping applies to
+spread operands in JSX and object literals. A JSX attribute named `__proto__`
+creates an own property on the props object.
 
 An empty JSX expression container, `{}`, is a valid expression whose value is
 `undefined`. This applies both to attribute values and children. For example,

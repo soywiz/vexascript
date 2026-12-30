@@ -928,6 +928,28 @@ describe("bundleModuleGraph", () => {
     );
   });
 
+  it("keeps local aliases local when a dependency imports the owner again", async () => {
+    await ensureEcmaScriptRuntimeProgram();
+    await withTempProject({
+      "main.vx": 'import { run } from "./api.ts"\nconsole.log(run())',
+      "api.ts": dedent`
+        import { relay } from "./relay"
+        import { Mode } from "./mode"
+        const mapping: Record<Key, number> = { a: 1, b: 2, c: 3 }
+        type Key = ModeKey | "c"
+        type ModeKey = Mode["kind"]
+        export function run(): number { return relay(mapping.a) }
+      `,
+      "mode.ts": 'export class Mode { constructor(public kind: "a" | "b") {} }',
+      "relay.ts": 'import { run } from "./api"\nexport function relay(x: number): number { return x || run() }'
+    }, async dir => {
+      const path = join(dir, "main.vx");
+      const flat = await bundleModuleGraph(path, "conservative");
+      const modules = await bundleModuleGraphAsModules(path, "conservative");
+      expect([flat.errors, modules.errors]).toEqual([[], []]);
+    });
+  });
+
   it("keeps project classes distinct through cyclic transitive imports", async () => {
     await ensureEcmaScriptRuntimeProgram();
     await withTempProject(

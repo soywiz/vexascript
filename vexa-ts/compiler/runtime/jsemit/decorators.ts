@@ -1,12 +1,17 @@
+import legacyDecoratorRuntime from "../legacy-decorator-runtime.txt?text";
+import decoratorRuntime from "../decorator-runtime.txt?text";
+import { type Emitter, statementCode } from "./emitter";
+import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import {
-  accessorPartner, type AnnotationApplication, type CallableParameterNode, type ClassExpression, ClassFieldMember, type ClassMember,
-  ClassMethodMember, ClassStatement, type Expr, FunctionParameter, type Node, type OverloadableOperator,
-  type Program, StringLiteral, type TypeAliasStatement
+  looksLikeFunctionTypeAnnotation, parseTypeNameShape, splitTopLevelTypeText, stripEnclosingTypeParens
+} from "compiler/analysis/typeNames";
+import { type AnalysisType } from "compiler/analysis/types";
+import {
+  accessorPartner, AnnotationApplication, type CallableParameterNode, ClassExpression, ClassFieldMember,
+  type ClassMember, ClassMethodMember, ClassStatement, Expr, FunctionParameter, type Node, OverloadableOperator,
+  Program, Statement, StringLiteral, type TypeAliasStatement
 } from "compiler/syntax/ast";
 import { unusedIdentifierName } from "compiler/syntax/traversal";
-import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
-import { looksLikeFunctionTypeAnnotation, parseTypeNameShape, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
-import type { AnalysisType } from "compiler/analysis/types";
 
 export interface DecoratorOptions {
   experimentalDecorators?: boolean;
@@ -239,4 +244,15 @@ export function legacyDecorators(
     calls.push(`${name} = ${helper}([${classes.join(", ")}], ${name});`);
   }
   return calls.length ? { calls, replaceClass: classes.length > 0, keys } : undefined;
+}
+
+export function withDecoratorRuntime(e: Emitter, statement: Statement, hoisted?: string[]): string {
+  const code = statementCode(e, statement, hoisted);
+  const state = e.decorators;
+  if (!state.helper || state.emitted) return code;
+  state.emitted = true;
+  const helper = state.experimentalDecorators
+    ? legacyDecoratorRuntime.trimEnd().split("__decorate").join(state.helper)
+    : `function ${state.helper}${decoratorRuntime.trimEnd()}`;
+  return `${helper}\n${code}`;
 }

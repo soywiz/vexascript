@@ -691,6 +691,8 @@ const badge = Graphics()
 
 JSX is always enabled in `.vx` files. Use `value as Type` for casts — `<Type>value` is **not valid** in `.vx`.
 
+- Keep `(a, b)` grouped in attributes, children and spread operands. It evaluates both expressions and supplies one value, `b`.
+- Preserve `__proto__` as an own data property in JSX props and bundled JSON.
 - Empty JSX expression containers mean `undefined`: `prop={}` is equivalent to `prop={undefined}` and `{}` in a child list contributes an `undefined` child. Do not treat a following attribute as part of the empty container.
 
 Inside JSX children, control blocks are expressions:

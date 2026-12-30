@@ -1,4 +1,4 @@
-import { parseTupleElements, type ReadonlyContainerTypeText } from "./typeNames";
+import { parseConditionalTypeText, parseTupleElements, type ReadonlyContainerTypeText, splitTopLevelTypeText } from "./typeNames";
 import type { CallableMember, InterfaceStatement } from "compiler/syntax/ast";
 
 export type BuiltinTypeName =
@@ -288,6 +288,14 @@ export function objectTypeWithProperties(
 
 export function rangeType(elementType: AnalysisType = builtinType("int")): RangeType {
   return new RangeType(elementType);
+}
+
+// Binding a cyclic import may have only the declaration's signature. Use
+// the same top-level union boundaries as the fully checked declaration.
+export function unionFromAnnotation(typeName: string, resolve: (part: string) => AnalysisType): UnionType | null {
+  if (!typeName.includes("|") || (typeName.includes("?") && parseConditionalTypeText(typeName))) return null;
+  const parts = splitTopLevelTypeText(typeName, "|");
+  return parts.length > 1 ? unionType(parts.map(part => resolve(part))) : null;
 }
 
 export function unionType(types: AnalysisType[]): UnionType {

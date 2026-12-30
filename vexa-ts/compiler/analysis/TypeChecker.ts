@@ -50,6 +50,7 @@ import {
   objectTypeWithProperties,
   rangeType,
   tupleFromAnnotation,
+  unionFromAnnotation,
   tupleType,
   typeToString,
   unionType,
@@ -7540,12 +7541,10 @@ export class TypeChecker {
     if (objectType) {
       return objectType;
     }
-    const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
-    if (unionParts.length > 1) {
-      return unionType(unionParts.map((part): AnalysisType =>
-        this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
-      ));
-    }
+    const union = unionFromAnnotation(normalizedTypeName, part =>
+      this.typeFromTypeNameLooseWithTypeParameters(part, localTypeParameterNames, contextualThisType, preserveDirectIndexedObjectParameter) ?? UNKNOWN_TYPE
+    );
+    if (union) return union;
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
       return intersectionWithNonNullishObjectIdentity(
@@ -11743,12 +11742,8 @@ export class TypeChecker {
     if (functionAnnotation) {
       return functionAnnotation;
     }
-    const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
-    if (unionParts.length > 1) {
-      return unionType(unionParts.map((part): AnalysisType =>
-        this.resolveTypeNameText(part, node, scope, false)
-      ));
-    }
+    const union = unionFromAnnotation(normalizedTypeName, part => this.resolveTypeNameText(part, node, scope, false));
+    if (union) return union;
 
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
@@ -11939,10 +11934,8 @@ export class TypeChecker {
       return arrayType(this.typeFromTypeNameLoose(readonlyContainer.elementTypeText), true);
     }
 
-    const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
-    if (unionParts.length > 1) {
-      return unionType(unionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
-    }
+    const union = unionFromAnnotation(normalizedTypeName, part => this.typeFromTypeNameLoose(part));
+    if (union) return union;
 
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
@@ -18131,10 +18124,8 @@ export class TypeChecker {
     if (objectType) {
       return objectType;
     }
-    const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
-    if (unionParts.length > 1) {
-      return unionType(unionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
-    }
+    const union = unionFromAnnotation(normalizedTypeName, part => this.typeFromTypeNameLoose(part));
+    if (union) return union;
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
       return intersectionWithNonNullishObjectIdentity(
@@ -18272,10 +18263,8 @@ export class TypeChecker {
     if (objectType) {
       return objectType;
     }
-    const unionParts = splitTopLevelTypeText(normalizedTypeName, "|");
-    if (unionParts.length > 1) {
-      return unionType(unionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));
-    }
+    const union = unionFromAnnotation(normalizedTypeName, part => this.typeFromTypeNameLoose(part));
+    if (union) return union;
     const intersectionParts = splitTopLevelTypeText(normalizedTypeName, "&");
     if (intersectionParts.length > 1) {
       return intersectionWithNonNullishObjectIdentity(intersectionParts.map((part): AnalysisType => this.typeFromTypeNameLoose(part)));

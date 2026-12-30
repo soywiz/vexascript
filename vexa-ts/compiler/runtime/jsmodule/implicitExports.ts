@@ -1,10 +1,10 @@
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Identifier, ImportStatement, NamespaceStatement, NodeKind, VarStatement } from "compiler/syntax/ast";
-import type { FunctionParameter, Program, Statement } from "compiler/syntax/ast";
+import type { Program, Statement } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { extname } from "compiler/utils/path";
-import { operatorBaseRuntimeName, sanitizeManglePart } from "../jsemit/operatorNames";
+import { extensionPropertyRuntimeName, extensionPropertySetterRuntimeName, overloadName, runtimeName as functionRuntimeName } from "compiler/syntax/operator";
 
 export function importHasRuntimeBindings(statement: ImportStatement): boolean {
   if (statement.typeOnly) return false;
@@ -23,33 +23,6 @@ export interface ImplicitVexaExportPlan {
   commonJsLines: string[];
 }
 
-function parameterTypeNameForExport(parameter: FunctionParameter): string {
-  return parameter.typeAnnotation?.name ?? "unknown";
-}
-
-function overloadSuffixForExport(parameters: FunctionParameter[]): string {
-  const visibleParameters = parameters.filter((parameter) => parameter.thisParameter !== true);
-  return visibleParameters
-    .map((parameter) => sanitizeManglePart(`${parameter.rest ? "rest " : ""}${parameterTypeNameForExport(parameter)}`))
-    .join("$$") || "void";
-}
-
-function overloadedRuntimeName(name: string, parameters: FunctionParameter[]): string {
-  return `${name}$$${overloadSuffixForExport(parameters)}`;
-}
-
-function extensionMethodRuntimeExportName(receiverType: string, baseName: string, parameters: FunctionParameter[]): string {
-  return `${sanitizeManglePart(receiverType)}$$${overloadedRuntimeName(baseName, parameters)}`;
-}
-
-function extensionPropertyRuntimeExportName(receiverType: string, propertyName: string): string {
-  return `${sanitizeManglePart(receiverType)}$$${sanitizeManglePart(propertyName)}`;
-}
-
-function extensionPropertySetterRuntimeExportName(receiverType: string, propertyName: string): string {
-  return `${extensionPropertyRuntimeExportName(receiverType, propertyName)}$set`;
-}
-
 function implicitRuntimeExportNames(statement: Statement): string[] {
   switch (statement.kind) {
     case NodeKind.VarStatement: {
@@ -58,9 +31,9 @@ function implicitRuntimeExportNames(statement: Statement): string[] {
         return [];
       }
       if (variable.receiverType && variable.name instanceof Identifier) {
-        const names = [extensionPropertyRuntimeExportName(variable.receiverType.name, variable.name.name)];
+        const names = [extensionPropertyRuntimeName(variable.receiverType.name, variable.name.name)];
         if (variable.accessors?.some((accessor) => accessor.accessorKind === "set")) {
-          names.push(extensionPropertySetterRuntimeExportName(variable.receiverType.name, variable.name.name));
+          names.push(extensionPropertySetterRuntimeName(variable.receiverType.name, variable.name.name));
         }
         return names;
       }
@@ -81,8 +54,7 @@ function implicitRuntimeExportNames(statement: Statement): string[] {
         return [];
       }
       if (fn.receiverType) {
-        const baseName = fn.operator ? operatorBaseRuntimeName(fn.operator) : fn.name.name;
-        return [extensionMethodRuntimeExportName(fn.receiverType.name, baseName, fn.parameters)];
+        return [functionRuntimeName(fn)];
       }
       return [fn.name.name];
     }
@@ -159,11 +131,11 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
       }
       if (variable.receiverType && variable.name instanceof Identifier) {
         const variableName = variable.name as Identifier;
-        const runtimeName = extensionPropertyRuntimeExportName(variable.receiverType.name, variableName.name);
+        const runtimeName = extensionPropertyRuntimeName(variable.receiverType.name, variableName.name);
         esmSpecifiers.add(runtimeName);
         commonJsLines.add(`exports.${runtimeName} = ${runtimeName};`);
         if (variable.accessors?.some((accessor) => accessor.accessorKind === "set")) {
-          const setterRuntimeName = extensionPropertySetterRuntimeExportName(variable.receiverType.name, variableName.name);
+          const setterRuntimeName = extensionPropertySetterRuntimeName(variable.receiverType.name, variableName.name);
           esmSpecifiers.add(setterRuntimeName);
           commonJsLines.add(`exports.${setterRuntimeName} = ${setterRuntimeName};`);
         }
@@ -193,15 +165,14 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
         continue;
       }
       if (fn.receiverType) {
-        const baseName = fn.operator ? operatorBaseRuntimeName(fn.operator) : fn.name.name;
-        const runtimeName = extensionMethodRuntimeExportName(fn.receiverType.name, baseName, fn.parameters);
+        const runtimeName = functionRuntimeName(fn);
         esmSpecifiers.add(runtimeName);
         functionExports.add(`exports.${runtimeName} = ${runtimeName};`);
         continue;
       }
       const runtimeName = fn.jsName
         ?? ((overloadCounts.get(fn.name.name) ?? 0) > 1
-          ? overloadedRuntimeName(fn.name.name, fn.parameters)
+          ? overloadName(fn.name.name, fn.parameters)
           : fn.name.name);
       const exportName = fn.jsName ? fn.name.name : runtimeName;
       esmSpecifiers.add(fn.jsName ? `${runtimeName} as ${fn.name.name}` : runtimeName);

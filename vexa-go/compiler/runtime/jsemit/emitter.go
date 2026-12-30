@@ -173,8 +173,7 @@ func (e emitter) pipeline(pipe *syntax.Binary) string {
 	if suspends && e.decorators.root != nil {
 		root = e.decorators.root
 	}
-	e.pipeTopic = syntax.UnusedIdentifierName(root, fmt.Sprintf("$$topic_%d", *e.generated))
-	*e.generated++
+	e.pipeTopic = syntax.UnusedIdentifierName(root, e.nextGeneratedSymbol("$$topic"))
 	if suspends && e.optionalAssignmentTemps != nil {
 		*e.optionalAssignmentTemps = append(*e.optionalAssignmentTemps, e.pipeTopic)
 		return "(" + e.pipeTopic + " = " + input + ", " + e.expression(pipe.Right, 0) + ")"
@@ -435,8 +434,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return e.binary(n, parent)
 	case *syntax.PropertyReference:
-		name := fmt.Sprintf("$$propertyReceiver_%d", *e.generated)
-		*e.generated++
+		name := e.nextGeneratedSymbol("$$propertyReceiver")
 		property := n.Property.Name
 		return "((" + name + ") => ({name: " + quoted(property) + ", get value() { return " +
 			name + "." + property + "; }, set value(__$propertyValue) { " + name + "." + property +
@@ -481,8 +479,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 		return "new " + callee + "(" + e.callArguments(n.Callee, n.Args) + ")"
 	case *syntax.Chain:
-		name := fmt.Sprintf("$$chain_%d", *e.generated)
-		*e.generated++
+		name := e.nextGeneratedSymbol("$$chain")
 		receiver := e.expression(n.Receiver, 0)
 		e.chainReceiver, e.chainReplacement = n.Receiver, name
 		operations := make([]string, len(n.Operations))

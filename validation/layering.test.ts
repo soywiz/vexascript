@@ -165,6 +165,10 @@ describe("layering", () => {
     expect(await modules("ts", "syntax")).toEqual(await modules("go", "syntax"));
   });
 
+  it("pairs every JavaScript emission module across backends", async () => {
+    expect(await modules("ts", "runtime/jsemit")).toEqual(await modules("go", "runtime/jsemit"));
+  });
+
   it("pairs every shared LSP module across backends", async () => {
     // The browser worker uses the language-server library for framing.
     // The native stdio server implements framing itself.

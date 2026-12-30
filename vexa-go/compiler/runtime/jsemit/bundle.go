@@ -1,8 +1,11 @@
 package jsemit
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -309,16 +312,29 @@ func (e emitter) assetBindings(decl *syntax.Import, asset modulegraph.Asset) []s
 	return bindings
 }
 
+// A key starts after an object delimiter, never after an escaped quote in a string.
+var prototypeKey = regexp.MustCompile(`([,{] *)"__proto__":`)
+
 func (e emitter) assetLiteral(asset modulegraph.Asset) string {
 	if asset.Text != nil {
 		return quoted(*asset.Text)
 	}
-	program, err := syntax.Parse("const value = "+string(asset.JSON), lexer.Options{TypeScript: true})
-	if err != nil {
-		// JSON was already validated when the graph loaded the asset.
-		return string(asset.JSON)
+	literal := string(asset.JSON)
+	// Entry assets are compact JSON. Static dependencies pass through the
+	// JavaScript emitter, which also normalizes Unicode escapes in keys.
+	if e.reemitStaticDependency || strings.Contains(literal, `\u`) {
+		program, err := syntax.Parse("const value = "+literal, lexer.Options{TypeScript: true})
+		if err == nil {
+			literal = e.expression(program.Body[0].(*syntax.Variable).Initializer, 0)
+			if !e.reemitStaticDependency {
+				var compact bytes.Buffer
+				if json.Compact(&compact, []byte(literal)) == nil {
+					literal = compact.String()
+				}
+			}
+		}
 	}
-	return e.expression(program.Body[0].(*syntax.Variable).Initializer, 0)
+	return prototypeKey.ReplaceAllString(literal, `$1["__proto__"]:`)
 }
 
 func (e emitter) runtimeExportNames(node syntax.Node, explicit bool) []string {

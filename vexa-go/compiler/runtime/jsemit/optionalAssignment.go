@@ -40,10 +40,15 @@ func (e emitter) scopedBlock(block *syntax.Block) string {
 	return body
 }
 
+func (e emitter) nextGeneratedSymbol(prefix string) string {
+	name := fmt.Sprintf("%s_%d", prefix, *e.generated)
+	*e.generated++
+	return name
+}
+
 func (e emitter) nextOptionalAssignmentTemp() string {
 	for {
-		name := fmt.Sprintf("$$temp_%d", *e.generated)
-		*e.generated++
+		name := e.nextGeneratedSymbol("$$temp")
 		if e.optionalAssignmentTemps == nil {
 			return name
 		}

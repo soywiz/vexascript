@@ -11,6 +11,7 @@ import {
   namedType,
   objectTypeWithProperties,
   tupleFromAnnotation,
+  unionFromAnnotation,
   typeToString,
   UNKNOWN_TYPE,
   unionType,
@@ -25,6 +26,7 @@ import {
   stripEnclosingTypeParens
 } from "./typeNames";
 import type { AnalysisType, BuiltinTypeName } from "./types";
+import { resolveLiteralTypeName } from "./typeOperations";
 import { AnalysisSymbol, resolveScopeSymbol, Scope } from "./model";
 import type { AnalysisSymbolKind, BoundAnalysis } from "./model";
 import type { AnalysisIssue } from "./model";
@@ -1278,18 +1280,6 @@ export class Binder {
     const typeName =
       typeAnnotation instanceof TypeReference ? typeAnnotation.name.name : typeAnnotation.name;
 
-    const functionAnnotation = this.functionTypeFromAnnotationText(typeName);
-    if (functionAnnotation) {
-      return functionAnnotation;
-    }
-
-    const optionalSuffix = splitOptionalTypeSuffix(typeName);
-    if (optionalSuffix.optional) {
-      return unionType([
-        this.typeFromTypeNameLoose(optionalSuffix.typeName),
-        builtinType("undefined")
-      ]);
-    }
     return this.typeFromTypeNameLoose(typeName);
   }
 
@@ -1340,6 +1330,10 @@ export class Binder {
     if (functionAnnotation) {
       return functionAnnotation;
     }
+    const union = unionFromAnnotation(normalizedTypeName, part => this.typeFromTypeNameLoose(part));
+    if (union) return union;
+    const literal = resolveLiteralTypeName(normalizedTypeName);
+    if (literal) return literal;
     const optionalSuffix = splitOptionalTypeSuffix(normalizedTypeName);
     if (optionalSuffix.optional) {
       return unionType([

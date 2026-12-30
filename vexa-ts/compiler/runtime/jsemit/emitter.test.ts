@@ -5,8 +5,22 @@ import { tokenizeReader } from "compiler/lexer/tokenizer";
 import { emitProgram, emitProgramStatements } from "./emitter";
 import { lowerProgram } from "./lowering";
 import { Analysis } from "compiler/analysis/Analysis";
+import { Identifier, type Node } from "compiler/syntax/ast";
 
 describe("emitProgram", () => {
+  it("isolates extension receivers when analysis triggers another emission", () => {
+    const outer = parseFile(tokenizeReader("fun Box.self() => this"));
+    const inner = parseFile(tokenizeReader("val receiver = this"));
+    const observed: string[] = [];
+    const autoAwait = new Set<Node>();
+    autoAwait.has = node => {
+      if (node instanceof Identifier && node.name === "this") observed.push(emitProgram(inner));
+      return false;
+    };
+    expect(emitProgram(outer, undefined, undefined, autoAwait)).toContain("return $this;");
+    expect(observed).toEqual(["const receiver = this;"]);
+  });
+
   it("lowers class init blocks into instance constructors", () => {
     const program = parseFile(tokenizeReader(dedent`
       class Demo {

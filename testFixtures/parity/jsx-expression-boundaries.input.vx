@@ -1,0 +1,4 @@
+val copy = { ...(7, {x: 8}) }
+val React = { createElement: (tag: string, props: any, ...children: any[]) => [tag, props, children] }
+val elem = <p x={(1, 2)} __proto__="safe" {...(5, { id: 6 })}>{(3, 4)}</p>
+console.log(JSON.stringify([copy, elem]))

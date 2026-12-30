@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AnalysisType, arrayType, builtinType, intersectionType, isSameType, namedType, typeToString, UNKNOWN_TYPE, unionType } from "./types";
+import { AnalysisType, arrayType, builtinType, intersectionType, isSameType, namedType, typeToString, UNKNOWN_TYPE, unionFromAnnotation, unionType } from "./types";
 
 describe("analysis type factories", () => {
   it("uses AnalysisType as the runtime base class", () => {
@@ -35,6 +35,13 @@ describe("analysis type factories", () => {
     const rendered = typeToString(shared);
     assert.equal(rendered.startsWith("Leaf & Leaf"), true);
     assert.equal(rendered.length < 100_000, true);
+  });
+
+  it("only splits unions outside conditional types", () => {
+    const conditional = "T extends X ? A : B | undefined";
+    assert.equal(unionFromAnnotation(conditional, namedType), null);
+    const union = unionFromAnnotation(`(${conditional}) | C`, namedType);
+    assert.deepEqual(union?.types, [namedType(`(${conditional})`), namedType("C")]);
   });
 
   it("keeps missing runtime values out of union members", () => {

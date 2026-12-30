@@ -1,3 +1,4 @@
+import { assetBindings, assetImportBindingNames } from "../runtime/jsemit/bundle";
 import { decoratorOptions } from "../runtime/jsemit/decorators";
 import { ExportStatement, FunctionStatement, Identifier, ImportStatement, NodeKind, VarStatement } from "compiler/syntax/ast";
 import type { Program, Statement } from "compiler/syntax/ast";
@@ -11,10 +12,8 @@ import { ExternalDeclarationIndex } from "compiler/analysis/declarationIndex";
 import { dynamicImportSymbolName, getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 import {
   builtinType,
-  namedType,
   NamedType,
   objectTypeWithProperties,
-  UNKNOWN_TYPE,
   type AnalysisType
 } from "compiler/analysis/types";
 import { resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
@@ -307,6 +306,7 @@ function moduleEmitRuntimeSeed(
 }
 
 interface ModuleTypeContext {
+  filePath: string;
   pendingImports: readonly LocalImportDependency[] | undefined;
   declarations: Statement[];
   locations: Map<Statement, ExternalDeclarationLocation>;
@@ -319,12 +319,14 @@ function appendModuleTypeContext(
   source: ModuleTypeContext
 ): void {
   appendExternalDeclarations(
+    target.filePath,
     target.declarations,
     target.locations,
     source.declarations,
     source.locations
   );
   appendExternalDeclarations(
+    target.filePath,
     target.localDeclarations,
     target.localLocations,
     source.localDeclarations,
@@ -334,8 +336,8 @@ function appendModuleTypeContext(
 
 function addDeclarations(context: ModuleTypeContext, path: string, declarations: readonly Statement[]): void {
   const locations = new Map<Statement, ExternalDeclarationLocation>();
-  appendExternalDeclarations(context.declarations, context.locations, declarations, locations, path);
-  appendExternalDeclarations(context.localDeclarations, context.localLocations, declarations, locations, path);
+  appendExternalDeclarations(context.filePath, context.declarations, context.locations, declarations, locations, path);
+  appendExternalDeclarations(context.filePath, context.localDeclarations, context.localLocations, declarations, locations, path);
 }
 
 // Both bundle modes publish a module's scope before following its imports.
@@ -522,85 +524,6 @@ function declarationName(statement: Statement): string | null {
   return null;
 }
 
-function jsonValueType(value: unknown): AnalysisType {
-  if (typeof value === "string") {
-    return builtinType("string");
-  }
-  if (typeof value === "number") {
-    return builtinType("number");
-  }
-  if (typeof value === "boolean") {
-    return builtinType("boolean");
-  }
-  if (value === null) {
-    return builtinType("null");
-  }
-  if (Array.isArray(value)) {
-    return namedType("Array", [value.length > 0 ? jsonValueType(value[0]) : UNKNOWN_TYPE]);
-  }
-  if (typeof value === "object") {
-    const properties: Record<string, AnalysisType> = {};
-    for (const [key, propertyValue] of Object.entries(value as Record<string, unknown>)) {
-      properties[key] = jsonValueType(propertyValue);
-    }
-    return objectTypeWithProperties(properties);
-  }
-  return UNKNOWN_TYPE;
-}
-
-function assetImportBindingNames(statement: ImportStatement): string[] {
-  const names: string[] = [];
-  if (statement.defaultImport) {
-    names.push(statement.defaultImport.name);
-  }
-  if (statement.namespaceImport) {
-    names.push(statement.namespaceImport.name);
-  }
-  for (const specifier of statement.specifiers) {
-    names.push((specifier.local ?? specifier.imported).name);
-  }
-  return names;
-}
-
-function emitAssetImportBindings(
-  statement: ImportStatement,
-  assetPath: string,
-  source: string
-): { code: string; importedType: AnalysisType } {
-  const extension = extname(assetPath).toLowerCase();
-  const explicitText = textModuleSourceSpecifier(statement.from.value) !== null;
-  if (!explicitText && extension === ".css" && statement.sideEffectOnly === true) {
-    return {
-      code: [
-        'if (typeof document !== "undefined") {',
-        '  const style = document.createElement("style");',
-        `  style.textContent = ${JSON.stringify(source)};`,
-        "  document.head.appendChild(style);",
-        "}"
-      ].join("\n"),
-      importedType: builtinType("string")
-    };
-  }
-  const jsonModule = !explicitText && extension === ".json";
-  const value = jsonModule ? JSON.parse(source) : source;
-  const literal = JSON.stringify(value);
-  const importedType = jsonModule ? jsonValueType(value) : builtinType("string");
-  const lines: string[] = [];
-
-  if (statement.defaultImport) {
-    lines.push(`const ${statement.defaultImport.name} = ${literal};`);
-  }
-  if (statement.namespaceImport) {
-    lines.push(`const ${statement.namespaceImport.name} = ${literal};`);
-  }
-  for (const specifier of statement.specifiers) {
-    const localName = (specifier.local ?? specifier.imported).name;
-    lines.push(`const ${localName} = ${literal}[${JSON.stringify(specifier.imported.name)}];`);
-  }
-
-  return { code: lines.join("\n"), importedType };
-}
-
 /**
  * Collects the top-level declarations of `dependencyAst` whose name matches one
  * of `importedNames`. Returned declarations are intended to be passed to
@@ -634,6 +557,7 @@ function declarationSet(declarations: readonly Statement[]): Set<Statement> {
 }
 
 function appendExternalDeclarations(
+  ownerPath: string,
   target: Statement[],
   targetLocations: Map<Statement, ExternalDeclarationLocation>,
   declarations: readonly Statement[],
@@ -643,12 +567,16 @@ function appendExternalDeclarations(
   if (declarations.length === 0) return;
   const seen = declarationSet(target);
   for (const declaration of declarations) {
+    // A cycle can bring a module's own declarations back through a dependency.
+    // Keep them local so the checker resolves their aliases in the owning scope.
+    const origin = locations.get(declaration);
+    if ((origin?.filePath ?? fallbackFilePath) === ownerPath) continue;
     if (!seen.has(declaration)) {
       seen.add(declaration);
       target.push(declaration);
     }
     if (targetLocations.has(declaration)) continue;
-    const location = locations.get(declaration) ?? (fallbackFilePath
+    const location = origin ?? (fallbackFilePath
       ? {
           filePath: fallbackFilePath,
           line: declaration.firstToken?.range.start.line ?? 0,
@@ -713,24 +641,45 @@ async function collectNodeModulesTypings(
   }
 }
 
-async function localAssetImportSpecifiers(
+async function collectAssetBindings(
   ast: Program,
   importerFilePath: string,
   vfs: Vfs,
-  importMappings: Readonly<Record<string, string>>
-): Promise<{ statement: ImportStatement; targetPath: string }[]> {
-  const imports: { statement: ImportStatement; targetPath: string }[] = [];
+  importMappings: Readonly<Record<string, string>>,
+  loadSource: (path: string) => Promise<string | null>,
+  bundledSpecifiers: Set<string>,
+  importedSymbols: Map<string, ImportedSymbolResolution> | undefined,
+  errors: string[]
+): Promise<string[]> {
+  const chunks: string[] = [];
   for (const statement of ast.body) {
     if (!(statement instanceof ImportStatement)) {
       continue;
     }
-    const importStatement = statement as ImportStatement;
-    const targetPath = await resolveInlineAssetModulePath(importerFilePath, importStatement.from.value, vfs, importMappings);
-    if (targetPath) {
-      imports.push({ statement: importStatement, targetPath });
+    const targetPath = await resolveInlineAssetModulePath(importerFilePath, statement.from.value, vfs, importMappings);
+    if (!targetPath) continue;
+    bundledSpecifiers.add(statement.from.value);
+    const source = await loadSource(targetPath);
+    if (source === null) {
+      errors.push("Unable to read asset module '" + targetPath + "'");
+      continue;
+    }
+    try {
+      const { code, importedType } = assetBindings(statement, targetPath, source);
+      if (code) chunks.push(code);
+      if (importedSymbols) {
+        for (const name of assetImportBindingNames(statement)) {
+          const existing = importedSymbols.get(name) ?? {};
+          existing.type = importedType;
+          importedSymbols.set(name, existing);
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      errors.push("Unable to load asset module '" + targetPath + "': " + message);
     }
   }
-  return imports;
+  return chunks;
 }
 
 function appendImplicitVexaCommonJsExports(code: string, ast: Program | null, filePath: string): string {
@@ -920,6 +869,7 @@ export async function bundleModuleGraph(
     const importedSymbols = new Map<string, ImportedSymbolResolution>();
     const localImports = ast ? await localImportSpecifiers(ast, filePath, resolveModule, options.typeCheck !== false) : [];
     const currentTypeContext: ModuleTypeContext = {
+      filePath,
       pendingImports: localImports,
       declarations: externalDeclarations,
       locations: externalDeclarationLocations,
@@ -928,6 +878,7 @@ export async function bundleModuleGraph(
     };
     contexts.begin(filePath, currentTypeContext);
     const bundledSpecifiers = new Set<string>();
+    let assetBindingChunks: string[] = [];
     if (ast) {
       if (options.typeCheck !== false || parserOptions.language !== "typescript") {
         await collectNodeModulesTypings(
@@ -941,25 +892,8 @@ export async function bundleModuleGraph(
           moduleAmbientDeclarations
         );
       }
-      for (const { statement, targetPath } of await localAssetImportSpecifiers(ast, filePath, activeVfs, importMappings)) {
-        bundledSpecifiers.add(statement.from.value);
-        const assetSource = await loadSource(targetPath);
-        if (assetSource === null) {
-          errors.push(`Unable to read asset module '${targetPath}'`);
-          continue;
-        }
-        try {
-          const { importedType } = emitAssetImportBindings(statement, targetPath, assetSource);
-          for (const bindingName of assetImportBindingNames(statement)) {
-            const existing = importedSymbols.get(bindingName) ?? {};
-            existing.type = importedType;
-            importedSymbols.set(bindingName, existing);
-          }
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          errors.push(`Unable to load asset module '${targetPath}': ${message}`);
-        }
-      }
+      assetBindingChunks = await collectAssetBindings(ast, filePath, activeVfs, importMappings, loadSource,
+        bundledSpecifiers, importedSymbols, errors);
       for (const { statement, targetPath } of localImports) {
         bundledSpecifiers.add(statement.from.value);
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
@@ -1020,24 +954,6 @@ export async function bundleModuleGraph(
     errors.push(...result.errors);
     diagnostics.push(...result.diagnostics);
     warnings.push(...result.warnings);
-
-    const assetBindingChunks: string[] = [];
-    if (ast) {
-      for (const { statement, targetPath } of await localAssetImportSpecifiers(ast, filePath, activeVfs, importMappings)) {
-        const assetSource = await loadSource(targetPath);
-        if (assetSource === null) {
-          continue;
-        }
-        try {
-          const { code } = emitAssetImportBindings(statement, targetPath, assetSource);
-          if (code) {
-            assetBindingChunks.push(code);
-          }
-        } catch {
-          // The earlier type-collection pass already recorded the load error.
-        }
-      }
-    }
 
     const emittedCode = stripBundledModuleSyntax(result.code, bundledSpecifiers, {
       preserveExports: filePath === entryFilePath
@@ -1306,6 +1222,7 @@ export async function bundleModuleGraphAsModules(
       : createTranspileRuntimeSeed(moduleAmbientDeclarations);
     let emitRuntimeSeed = reusableTypeContext?.emitRuntimeSeed;
     const currentTypeContext: ModuleTypeContext = {
+      filePath,
       pendingImports: localImports,
       declarations: externalDeclarations,
       locations: externalDeclarationLocations,
@@ -1314,6 +1231,7 @@ export async function bundleModuleGraphAsModules(
     };
     contexts.begin(filePath, currentTypeContext);
     const bundledAssetSpecifiers = new Set<string>();
+    let assetBindingChunks: string[] = [];
     const extensionBindings: ModuleExtensionBindings = new Map();
     const collectForwardedBindings = (from: string, targetPath: string, names: Set<string>) => {
       if (!targetPath.endsWith(".vx") || !names.size) return;
@@ -1345,27 +1263,8 @@ export async function bundleModuleGraphAsModules(
           workCounts
         );
       }
-      for (const { statement, targetPath } of await localAssetImportSpecifiers(ast, filePath, activeVfs, importMappings)) {
-        bundledAssetSpecifiers.add(statement.from.value);
-        const assetSource = await loadSource(targetPath);
-        if (assetSource === null) {
-          errors.push(`Unable to read asset module '${targetPath}'`);
-          continue;
-        }
-        try {
-          const { importedType } = emitAssetImportBindings(statement, targetPath, assetSource);
-          if (!reusableTypeContext) {
-            for (const bindingName of assetImportBindingNames(statement)) {
-              const existing = importedSymbols.get(bindingName) ?? {};
-              existing.type = importedType;
-              importedSymbols.set(bindingName, existing);
-            }
-          }
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          errors.push(`Unable to load asset module '${targetPath}': ${message}`);
-        }
-      }
+      assetBindingChunks = await collectAssetBindings(ast, filePath, activeVfs, importMappings, loadSource,
+        bundledAssetSpecifiers, reusableTypeContext ? undefined : importedSymbols, errors);
       for (const { statement, targetPath } of localImports) {
         if (options.typeCheck === false && !importHasRuntimeBindings(statement)) {
           continue;
@@ -1514,24 +1413,6 @@ export async function bundleModuleGraphAsModules(
       emittedByPath.set(filePath, "");
       inProgress.delete(filePath);
       return;
-    }
-
-    const assetBindingChunks: string[] = [];
-    if (ast) {
-      for (const { statement, targetPath } of await localAssetImportSpecifiers(ast, filePath, activeVfs, importMappings)) {
-        const assetSource = await loadSource(targetPath);
-        if (assetSource === null) {
-          continue;
-        }
-        try {
-          const { code } = emitAssetImportBindings(statement, targetPath, assetSource);
-          if (code) {
-            assetBindingChunks.push(code);
-          }
-        } catch {
-          // The earlier type-collection pass already recorded the load error.
-        }
-      }
     }
 
     const emittedCode = moduleFormat === "commonjs"

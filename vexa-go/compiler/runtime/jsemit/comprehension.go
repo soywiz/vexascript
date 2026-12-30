@@ -34,8 +34,7 @@ func (e emitter) isAwait(node syntax.Node) bool {
 }
 
 func (e emitter) comprehension(node *syntax.Comprehension) string {
-	name := syntax.UnusedIdentifierName(node, fmt.Sprintf("$$comprehension_%d", *e.generated))
-	*e.generated++
+	name := syntax.UnusedIdentifierName(node, e.nextGeneratedSymbol("$$comprehension"))
 	items := syntax.UnusedIdentifierName(node, "$$items")
 	source := e.expression(node.Iterable, 0)
 	appendValue := func(value controlValue) []string {

@@ -1,10 +1,5 @@
-import {
-  AnnotationApplication,
-  ClassFieldMember,
-  ClassStatement,
-  Expr,
-  IntLiteral,
-} from "compiler/syntax/ast";
+import { emitExpression, type Emitter } from "./emitter";
+import { AnnotationApplication, ClassFieldMember, ClassStatement, Expr, IntLiteral } from "compiler/syntax/ast";
 
 export interface ForeignStructField {
   name: string;
@@ -145,4 +140,34 @@ export function foreignStructForClass(statement: ClassStatement): ForeignStructD
     cursor = Math.max(cursor, offset + fieldSize);
   }
   return { size, alignment, fields };
+}
+
+export function foreignStruct(e: Emitter, statement: ClassStatement, resolvedName: string): string {
+  const definition = foreignStructForClass(statement)!;
+  const constructorFields = definition.fields.filter((field) => field.constructorParameter);
+  const parameters = constructorFields.map((field) =>
+    `${field.name}${field.constructorDefaultValue ? ` = ${emitExpression(e, field.constructorDefaultValue)}` : ""}`
+  ).join(", ");
+  const assignments = constructorFields.map((field) => `this.${field.name} = ${field.name};`).join(" ");
+  const accessors = definition.fields.flatMap((field) => {
+    const endian = field.size > 1 ? ", true" : "";
+    const read = `this.__vexaView.${field.dataViewGetter}(${field.offset}${endian})`;
+    const writeValue = field.typeName === "boolean"
+      ? "(value ? 1 : 0)"
+      : field.typeName === "long"
+        ? "BigInt(value)"
+        : "value";
+    const returned = field.typeName === "boolean" ? `${read} !== 0` : read;
+    return [
+      `get ${field.name}() { return ${returned}; }`,
+      `set ${field.name}(value) { this.__vexaView.${field.dataViewSetter}(${field.offset}, ${writeValue}${endian}); }`,
+    ];
+  });
+  return [
+    `class ${resolvedName} {`,
+    `static byteLength = ${definition.size};`,
+    `constructor(${parameters}) { this.buffer = new ArrayBuffer(${definition.size}); this.__vexaView = new DataView(this.buffer);${assignments ? ` ${assignments}` : ""} }`,
+    ...accessors,
+    "}",
+  ].join("\n");
 }

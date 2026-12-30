@@ -1,0 +1,7 @@
+@WORK@/nullable-cycle/use.ts:3:47 - error MYL2008: Argument 1 of type 'number[] | null' is not assignable to parameter 'items' of type 'number[]'
+3 export function count(): number { return size(values()) }
+                                                ~~~~~~
+@WORK@/nullable-cycle/use.ts:3:47 - error MYL2000: Nested type mismatch: expression 'values ... )' is 'number[] | null' but expected 'number[]'
+3 export function count(): number { return size(values()) }
+                                                ~~~~~~
+Compilation failed for @WORK@/nullable-cycle/main.vx

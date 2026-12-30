@@ -1,58 +1,60 @@
-import { ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression, BigIntLiteral, BinaryExpression, BindingHole, BlockStatement, BooleanLiteral, CallExpression, ChainExpression, CharacterLiteral, ClassExpression, ClassFieldMember, ClassMethodMember, ClassPrimaryConstructorParameter, ClassStatement, CommaExpression, compoundAssignmentBinaryOperator, ConditionalExpression, DoWhileStatement, EnumStatement, ExportStatement, Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement, Identifier, IfStatement, ImportStatement, InterfaceMember, InterfaceMethodMember, InterfacePropertyMember, InterfaceStatement, IntLiteral, isOptionalChain, JsxAttribute, JsxAttributeLike, JsxChild, JsxElement, JsxExpressionContainer, JsxFragment, JsxSpreadAttribute, JsxText, LabeledStatement, LongLiteral, MatcherBindingPattern, MemberExpression, NamedArgument, NamespaceStatement, NewExpression, NodeKind, NonNullExpression, ObjectBindingPattern, ObjectLiteral, ObjectProperty, ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression, RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral, SwitchStatement, ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, VarDeclarator, VarStatement, WhileStatement, WithStatement } from "compiler/syntax/ast";
-import type { BindingElement, BindingName, Node } from "compiler/syntax/ast";
-import { ClassInitBlock } from "compiler/syntax/ast";
-import type { ArrayComprehension } from "compiler/syntax/ast";
-import { array, comprehension } from "./comprehension";
-import { lowerControlInitializer } from "./lowering";
-
-import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
-import {
-  ArrayType,
-  BuiltinType,
-  FunctionType,
-  LiteralType,
-  NamedType,
-  ObjectType,
-  TupleType,
-  UNKNOWN_TYPE,
-  isUnknownType,
-  type AnalysisType,
-  typeToString
-} from "compiler/analysis/types";
-import type { ReceiverLambdaInfo } from "compiler/analysis/model";
-import { primitiveMatcherKind } from "compiler/analysis/matcherPatterns";
-import { removeNullishFromType } from "compiler/analysis/typeOperations";
-import { parseObjectTypeAnnotation } from "compiler/analysis/typeNames";
-
-import type { ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
-import { containsIdentifier, someInFunction, unusedIdentifierName, unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
-import {
-  emitCommonJsExportStatement,
-  emitCommonJsImportStatement,
-  extensionReexportNames,
-  namedImportBindings,
-  type CommonJsRuntimeExportBinding
-} from "../jsmodule/commonJsEmitter";
-import { hasRuntimeImports, type ModuleExtensionBindings } from "../jsmodule/implicitExports";
-import { operatorBaseRuntimeName, operatorMethodRuntimeName, sanitizeManglePart } from "./operatorNames";
-import legacyDecoratorRuntime from "../legacy-decorator-runtime.txt?text";
-import decoratorRuntime from "../decorator-runtime.txt?text";
-import { classDecorators, legacyDecorators, type ClassDecorators, type DecoratorOptions, decoratorOptions } from "./decorators";
-import foreignLibraryRuntime from "../foreign-library-runtime.txt?text";
 import hostIntrinsicExpressions from "../host-intrinsics.json";
-import { foreignDenoType, foreignLibraryForClass, foreignReturnDefinition, foreignSymbolName } from "./foreignLibrary";
-import { foreignStructForClass, isForeignStructClass } from "./foreignStruct";
+import { hasRuntimeImports, type ModuleExtensionBindings } from "../jsmodule/implicitExports";
+import { annotatedName, bindingName, functionName, inlineCall, type JavaScriptImplementationInfo } from "./annotations";
+import { callArguments } from "./callArguments";
+import { classWithName } from "./class";
+import { array, comprehension } from "./comprehension";
+import { block, forLoop, tryStatementCode } from "./control";
+import { decoratorOptions, type DecoratorOptions, withDecoratorRuntime } from "./decorators";
+import {
+  classHasValueDelegateMember, collectVariableDelegateDeclarations, emitPropertyReferenceExpression,
+  emitVariableDelegateAssignment, emitVariableDelegateUpdate, functionParameterBindingNames, read,
+  type RuntimeVariableDelegateInfo, withVariableDelegateScope, withVariableDelegateShadows
+} from "./delegates";
+import { exportCode } from "./export";
+import { foreignLibrary, foreignLibraryForClass } from "./foreignLibrary";
+import { foreignStruct, foreignStructForClass, isForeignStructClass } from "./foreignStruct";
+import { importCode } from "./import";
+import { jsxCall, jsxProperties } from "./jsx";
+import { lowerControlInitializer } from "./lowering";
+import { capturedPatternTest, isStructuralMatcherPattern } from "./match";
+import {
+  emitEnumStatement, emitNamespaceStatement, enumLookup, runtimeEnumInfo, type RuntimeEnumInfo
+} from "./namespace";
+import {
+  extensionPropertyWrite, nextGeneratedSymbol, nextOptionalAssignmentTemp, optionalAssignment,
+  optionalAssignmentDeclaration, scopedBlock, withAssignmentTemps, withOptionalAssignmentScope
+} from "./optionalAssignment";
+import { variableStatement } from "./variables";
+import { type ReceiverLambdaInfo } from "compiler/analysis/model";
+import { parseObjectTypeAnnotation } from "compiler/analysis/typeNames";
+import { removeNullishFromType } from "compiler/analysis/typeOperations";
+import {
+  type AnalysisType, ArrayType, BuiltinType, FunctionType, isUnknownType, LiteralType, NamedType, TupleType,
+  typeToString, UNKNOWN_TYPE
+} from "compiler/analysis/types";
+import { type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
+import {
+  type ArrayComprehension, ArrayHole, ArrayLiteral, ArrowFunctionExpression, AsExpression, AssignmentExpression,
+  BigIntLiteral, BinaryExpression, type BindingName, BlockStatement, BooleanLiteral, CallExpression,
+  ChainExpression, CharacterLiteral, ClassExpression, ClassMethodMember, ClassStatement, CommaExpression,
+  compoundAssignmentBinaryOperator, ConditionalExpression, DoWhileStatement, EnumStatement, ExportStatement,
+  Expr, ExprStatement, FloatLiteral, ForStatement, FunctionExpression, FunctionParameter, FunctionStatement,
+  Identifier, IfStatement, ImportStatement, InterfaceMethodMember, InterfaceStatement, IntLiteral,
+  isOptionalChain, JsxElement, JsxFragment, LabeledStatement, LongLiteral, MemberExpression, NamedArgument,
+  NamespaceStatement, NewExpression, type Node, NodeKind, NonNullExpression, ObjectLiteral, ObjectProperty,
+  ObjectSpreadProperty, OverloadableOperator, Program, PropertyReferenceExpression, RangeExpression,
+  RegExpLiteral, ReturnStatement, SatisfiesExpression, SpreadExpression, Statement, StringLiteral,
+  SwitchStatement, ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, VarDeclarator, VarStatement,
+  WhileStatement, WithStatement
+} from "compiler/syntax/ast";
+import {
+  extensionPropertyRuntimeName, extensionPropertySetterRuntimeName, operatorRuntimeName, overloadName,
+  runtimeName, sanitizeManglePart
+} from "compiler/syntax/operator";
+import { someInFunction, unusedIdentifierName, unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 
 type Assoc = "left" | "right";
-
-// Rewrite source-language import paths so the emitted JS resolves correctly:
-// .vx → .js, .ts/.tsx → .js, .mts → .mjs (only for relative paths).
-// Only applied when activeState.rewriteImportExtensions is true (vexa build).
-function rewriteImportPath(path: string): string {
-  if (!activeState.rewriteImportExtensions) return path;
-  if (!path.startsWith("./") && !path.startsWith("../")) return path;
-  return path.replace(/\.(vx|ts|tsx)$/, ".js").replace(/\.mts$/, ".mjs");
-}
 
 interface RuntimeOverloadInfo {
   typeParameters?: string[];
@@ -75,67 +77,19 @@ interface RuntimeExtensionMethodInfo extends RuntimeOverloadInfo {
   universal?: boolean;
 }
 
-interface RuntimeEnumInfo {
-  memberNames: Set<string>;
-  rawValues: Array<string | number>;
-}
-
-interface JavaScriptImplementationInfo {
-  template: string;
-  parameters: FunctionParameter[];
-}
-
-interface RuntimeVariableDelegateInfo {
-  backingName: string;
-  kind: "function" | "tupleFunction" | "tupleValue" | "objectValue" | "unknownTuple";
-}
-
 // Configurable factories used to lower embedded XML/JSX. They default to the
 // classic React runtime but can be overridden per emission (e.g. `h` /
 // `Fragment` for Preact, or a custom `jsx`/`jsxFragmentFactory`).
 export const DEFAULT_JSX_FACTORY = "React.createElement";
+
 export const DEFAULT_JSX_FRAGMENT_FACTORY = "React.Fragment";
 
-// activeExtensionThis / activeExtensionReceiverTypeName are saved/restored
-// locally within each extension method emission and intentionally live
-// outside ActiveEmitState (they are not a top-level call context).
-let activeExtensionThis = false;
-let activeExtensionReceiverTypeName: string | null = null;
-let activeLambdaReceiverExpression: string | null = null;
-let activeLambdaReceiverLabels: ReadonlyMap<string, string> = new Map();
-
-// All other per-emission emitter state lives in this single state object:
-// emitProgramStatementPairs swaps in a fresh object and restores the previous
-// one with a single assignment, so a save/restore pair can never miss a field,
-// and scoped overrides replace the whole object (`activeState = { ...activeState,
-// field }`) instead of mutating it in place.
-interface ActiveEmitState {
-  extensionBindings?: ModuleExtensionBindings | undefined;
-  programOverloads: Map<string, RuntimeOverloadInfo[]>;
-  operators: Map<string, RuntimeOperatorInfo[]>;
-  extensionMethods: Map<string, RuntimeExtensionMethodInfo[]>;
-  extensionProperties: Map<string, string>;
-  extensionPropertySetters: Map<string, string>;
-  classNames: Set<string>;
-  foreignStructNames: Set<string>;
-  interfaceNames: Set<string>;
-  interfaceMembers: Map<string, InterfaceStatement["members"]>;
-  constructableOnlyNames: Set<string>;
-  runtimeConstructorNames: Set<string>;
-  moduleObjectNames: Set<string>;
-  /**
-   * Parameter names (in declaration order) keyed by callable name (top-level
-   * functions and class constructors), used to reorder named call arguments
-   * (`fetch(url: ...)`) into the callee's positional parameter order.
-   */
-  parameterNames: Map<string, string[]>;
-  javaScriptImplementations: Map<string, JavaScriptImplementationInfo>;
-  /** Source-name to final JavaScript-name overrides declared via `@JsName("...")`. */
-  jsNames: Map<string, string>;
-  variableDelegateDeclarations: ReadonlyMap<Node, RuntimeVariableDelegateInfo>;
+export interface Emitter extends EmitProgramRuntimeContext {
+  extensionThis: boolean;
+  extensionReceiverTypeName: string | null;
+  lambdaReceiverExpression: string | null;
+  lambdaReceiverLabels: ReadonlyMap<string, string>;
   variableDelegates: Map<string, RuntimeVariableDelegateInfo>;
-  enumInfos: Map<string, RuntimeEnumInfo>;
-  importedExtensionRuntimeNames: Map<string, string[]>;
   implicitReceiverIdentifiers: ReadonlySet<Node>;
   staticImplicitReceiverIdentifiers: ReadonlyMap<Node, string>;
   implicitReceiverExtensionIdentifiers: ReadonlyMap<Node, string>;
@@ -150,60 +104,15 @@ interface ActiveEmitState {
    */
   autoAwaitExpressions: ReadonlySet<Node>;
   asyncForStatements: ReadonlySet<Node>;
-  sourceLanguage: "vexa" | "typescript";
-  moduleFormat: "esm" | "commonjs";
-  rewriteImportExtensions: boolean;
-  jsxFactory: string;
-  jsxFragmentFactory: string;
+
   generatedSymbolCounter: number;
   decorators: DecoratorOptions & { root?: Program; helper?: string; emitted?: boolean };
-  optionalAssignmentTempScopes: string[][];
+  optionalAssignmentTemps?: string[] | undefined;
   pipeTopic?: string | undefined;
 }
 
-function createEmptyEmitState(): ActiveEmitState {
-  return {
-    programOverloads: new Map(),
-    operators: new Map(),
-    extensionMethods: new Map(),
-    extensionProperties: new Map(),
-    extensionPropertySetters: new Map(),
-    classNames: new Set(),
-    foreignStructNames: new Set(),
-    interfaceNames: new Set(),
-    interfaceMembers: new Map(),
-    constructableOnlyNames: new Set(),
-    runtimeConstructorNames: new Set(),
-    moduleObjectNames: new Set(),
-    parameterNames: new Map(),
-    javaScriptImplementations: new Map(),
-    jsNames: new Map(),
-    variableDelegateDeclarations: new Map(),
-    variableDelegates: new Map(),
-    enumInfos: new Map(),
-    importedExtensionRuntimeNames: new Map(),
-    implicitReceiverIdentifiers: new Set(),
-    staticImplicitReceiverIdentifiers: new Map(),
-    implicitReceiverExtensionIdentifiers: new Map(),
-    receiverLambdas: new Map(),
-    expressionTypes: undefined,
-    autoAwaitExpressions: new Set(),
-    asyncForStatements: new Set(),
-    sourceLanguage: "vexa",
-    moduleFormat: "esm",
-    rewriteImportExtensions: false,
-    jsxFactory: DEFAULT_JSX_FACTORY,
-    jsxFragmentFactory: DEFAULT_JSX_FRAGMENT_FACTORY,
-    generatedSymbolCounter: 0,
-    decorators: {},
-    optionalAssignmentTempScopes: []
-  };
-}
-
-let activeState: ActiveEmitState = createEmptyEmitState();
-
 const PREC_COMMA = 1;
-const PREC_ASSIGNMENT = 2;
+export const PREC_ASSIGNMENT = 2;
 const PREC_CONDITIONAL = 3;
 const PREC_LOGICAL_OR = 4;
 const PREC_LOGICAL_AND = 5;
@@ -218,7 +127,7 @@ const PREC_MULTIPLICATIVE = 13;
 const PREC_EXPONENT = 14;
 const PREC_UNARY = 15;
 const PREC_UPDATE = 16;
-const PREC_MEMBER = 17;
+export const PREC_MEMBER = 17;
 const PREC_PRIMARY = 18;
 
 export interface EmitOptions extends DecoratorOptions {
@@ -241,22 +150,12 @@ export interface EmitOptions extends DecoratorOptions {
   allowUnresolvedExtensionProperties?: boolean;
 }
 
-function asyncEmitPrefix(asyncValue?: boolean, syncValue?: boolean): string {
+export function asyncEmitPrefix(asyncValue?: boolean, syncValue?: boolean): string {
   return asyncValue === true || syncValue === true ? "async " : "";
 }
 
-function isAutoAwaited(expression: Expr): boolean {
-  return activeState.autoAwaitExpressions.has(expression as unknown as Node);
-}
-
-function normalizeVarKind(kind: string): "let" | "var" | "const" {
-  if (kind === "val") {
-    return "const";
-  }
-  if (kind === "const" || kind === "var") {
-    return kind;
-  }
-  return "let";
+function isAutoAwaited(e: Emitter, expression: Expr): boolean {
+  return e.autoAwaitExpressions.has(expression as unknown as Node);
 }
 
 function runtimeOperand(expr: Expr): Expr {
@@ -357,7 +256,7 @@ function expressionPrecedence(expression: Expr): number {
   }
 }
 
-function maybeWrap(text: string, shouldWrap: boolean): string {
+function wrap(text: string, shouldWrap: boolean): string {
   return shouldWrap ? `(${text})` : text;
 }
 
@@ -373,18 +272,7 @@ function visibleParameterTypeNames(parameters: FunctionParameter[]): string[] {
   return names;
 }
 
-function overloadSuffix(parameters: FunctionParameter[]): string {
-  const visibleParameters = parameters.filter((parameter) => parameter.thisParameter !== true);
-  return visibleParameters.map((parameter) =>
-    sanitizeManglePart(`${parameter.rest ? "rest " : ""}${parameterTypeName(parameter)}`)
-  ).join("$$") || "void";
-}
-
-function overloadedFunctionName(name: string, parameters: FunctionParameter[]): string {
-  return `${name}$$${overloadSuffix(parameters)}`;
-}
-
-function overloadedFunctionNameFromParameterTypes(name: string, parameterTypes: readonly string[]): string {
+export function overloadedFunctionNameFromParameterTypes(name: string, parameterTypes: readonly string[]): string {
   const suffix = parameterTypes.map((parameterType) => sanitizeManglePart(parameterType)).join("$$") || "void";
   return `${name}$$${suffix}`;
 }
@@ -461,16 +349,16 @@ function isOverloadMatch(overload: RuntimeOverloadInfo, argumentTypes: Array<str
   );
 }
 
-function resolveOverloadedFunctionCall(call: CallExpression): string | null {
+function resolveOverloadedFunctionCall(e: Emitter, call: CallExpression): string | null {
   if (!(call.callee instanceof Identifier)) {
     return null;
   }
   const name = (call.callee as Identifier).name;
-  const overloads = activeState.programOverloads.get(name);
+  const overloads = e.overloads.get(name);
   if (!overloads || overloads.length <= 1) {
     return null;
   }
-  const argumentTypes = call.args.map((argument) => typeMangleName(activeState.expressionTypes?.get(argument as unknown as Node)));
+  const argumentTypes = call.args.map((argument) => typeMangleName(e.expressionTypes?.get(argument as unknown as Node)));
   const explicit = call.typeArguments ?? [];
   // Transpile-only also needs the explicit substitutions to select the
   // correct implementation. Its emitted name still uses the original types.
@@ -490,47 +378,21 @@ function resolveOverloadedFunctionCall(call: CallExpression): string | null {
   return match.emittedName;
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function emitJavaScriptImplementationCall(call: CallExpression): string | null {
-  if (call.optional === true || !(call.callee instanceof Identifier)) {
-    return null;
-  }
-  const implementation = activeState.javaScriptImplementations.get((call.callee as Identifier).name);
-  if (!implementation) {
-    return null;
-  }
-
-  let emitted = implementation.template;
-  const parameters = implementation.parameters.filter((parameter) => parameter.thisParameter !== true);
-  for (let index = 0; index < parameters.length; index += 1) {
-    const parameter = parameters[index]!;
-    if (!(parameter.name instanceof Identifier)) {
-      continue;
-    }
-    const argument = call.args[index] ?? parameter.defaultValue;
-    const replacement = argument ? `(${emitListElement(argument)})` : "undefined";
-    emitted = emitted.replace(new RegExp(`\\b${escapeRegExp(parameter.name.name)}\\b`, "g"), replacement);
-  }
-  return emitted;
-}
-
-function resolveOperatorMethodForArguments(
+export function resolveOperatorMethodForArguments(
+  e: Emitter,
   receiver: Expr,
   operator: OverloadableOperator,
   argumentExpressions: readonly Expr[]
 ): RuntimeOperatorInfo | null {
-  const leftType = activeState.expressionTypes?.get(receiver as unknown as Node);
+  const leftType = e.expressionTypes?.get(receiver as unknown as Node);
   if (!(leftType instanceof NamedType)) {
     return null;
   }
-  const operators = activeState.operators.get(leftType.name)?.filter((candidate) => candidate.operator === operator);
+  const operators = e.operators.get(leftType.name)?.filter((candidate) => candidate.operator === operator);
   if (!operators || operators.length === 0) {
     return null;
   }
-  const argumentTypes = argumentExpressions.map((argument) => typeMangleName(activeState.expressionTypes?.get(argument as unknown as Node)));
+  const argumentTypes = argumentExpressions.map((argument) => typeMangleName(e.expressionTypes?.get(argument as unknown as Node)));
   let fallback: RuntimeOperatorInfo | null = null;
   for (const candidate of operators) {
     if (!runtimeOperatorHasBody(candidate)) continue;
@@ -552,11 +414,11 @@ function runtimeExtensionMethodName(candidate: RuntimeExtensionMethodInfo): stri
   return candidate.emittedName;
 }
 
-function resolveOperatorMethod(binary: BinaryExpression): RuntimeOperatorInfo | null {
-  return resolveOperatorMethodForArguments(binary.left, binary.operator, [binary.right]);
+function resolveOperatorMethod(e: Emitter, binary: BinaryExpression): RuntimeOperatorInfo | null {
+  return resolveOperatorMethodForArguments(e, binary.left, binary.operator, [binary.right]);
 }
 
-function emitOperatorMethodCall(method: RuntimeOperatorInfo, leftText: string, rightText: string): string {
+export function operatorCallText(method: RuntimeOperatorInfo, leftText: string, rightText: string): string {
   return method.extension
     ? `${method.emittedName}(${leftText}, ${rightText})`
     : `${leftText}.${method.emittedName}(${rightText})`;
@@ -575,6 +437,7 @@ const DERIVABLE_COMPARISON_OPERATORS = new Set<string>([
  * JavaScript emission in place.
  */
 function resolveDerivedComparison(
+  e: Emitter,
   binary: BinaryExpression,
   leftText: string,
   rightText: string
@@ -582,28 +445,28 @@ function resolveDerivedComparison(
   if (!DERIVABLE_COMPARISON_OPERATORS.has(binary.operator)) {
     return null;
   }
-  const spaceship = resolveOperatorMethodForArguments(binary.left, "<=>", [binary.right]);
+  const spaceship = resolveOperatorMethodForArguments(e, binary.left, "<=>", [binary.right]);
   if (spaceship) {
-    return `(${emitOperatorMethodCall(spaceship, leftText, rightText)} ${binary.operator} 0)`;
+    return `(${operatorCallText(spaceship, leftText, rightText)} ${binary.operator} 0)`;
   }
   if (binary.operator === "!=") {
-    const equals = resolveOperatorMethodForArguments(binary.left, "==", [binary.right]);
+    const equals = resolveOperatorMethodForArguments(e, binary.left, "==", [binary.right]);
     if (equals) {
-      return `!(${emitOperatorMethodCall(equals, leftText, rightText)})`;
+      return `!(${operatorCallText(equals, leftText, rightText)})`;
     }
   }
   return null;
 }
 
-function resolveUnaryOperatorMethod(unary: UnaryExpression): RuntimeOperatorInfo | null {
+function resolveUnaryOperatorMethod(e: Emitter, unary: UnaryExpression): RuntimeOperatorInfo | null {
   if (unary.operator !== "+" && unary.operator !== "-") {
     return null;
   }
-  const argumentType = activeState.expressionTypes?.get(unary.argument as unknown as Node);
+  const argumentType = e.expressionTypes?.get(unary.argument as unknown as Node);
   if (!(argumentType instanceof NamedType)) {
     return null;
   }
-  const operators = activeState.operators.get(argumentType.name)?.filter((candidate) =>
+  const operators = e.operators.get(argumentType.name)?.filter((candidate) =>
     candidate.operator === unary.operator && candidate.parameterTypes.length === 0
   );
   if (!operators || operators.length === 0) {
@@ -628,9 +491,9 @@ function extensionReceiverTypeName(type: AnalysisType | undefined): string | nul
   return null;
 }
 
-function universalExtensionMethods(): RuntimeExtensionMethodInfo[] {
+function universalExtensionMethods(e: Emitter): RuntimeExtensionMethodInfo[] {
   const methods: RuntimeExtensionMethodInfo[] = [];
-  for (const candidates of activeState.extensionMethods.values()) {
+  for (const candidates of e.extensionMethods.values()) {
     for (const candidate of candidates) {
       if (candidate.universal === true) methods.push(candidate);
     }
@@ -638,7 +501,7 @@ function universalExtensionMethods(): RuntimeExtensionMethodInfo[] {
   return methods;
 }
 
-function resolveExtensionMethodCall(call: CallExpression): string | null {
+function resolveExtensionMethodCall(e: Emitter, call: CallExpression): string | null {
   if (call.optional === true || !(call.callee instanceof MemberExpression)) {
     return null;
   }
@@ -646,7 +509,7 @@ function resolveExtensionMethodCall(call: CallExpression): string | null {
   if (member.computed || !(member.property instanceof Identifier)) {
     return null;
   }
-  const objectType = activeState.expressionTypes?.get(member.object) ?? UNKNOWN_TYPE;
+  const objectType = e.expressionTypes?.get(member.object) ?? UNKNOWN_TYPE;
   const receiverType = extensionReceiverTypeName(
     member.optional || member.nonNullAsserted ? removeNullishFromType(objectType) : objectType
   );
@@ -654,19 +517,19 @@ function resolveExtensionMethodCall(call: CallExpression): string | null {
     return null;
   }
   const methodName = (member.property as Identifier).name;
-  const resolvedReceiver = activeState.implicitReceiverExtensionIdentifiers.get(member.property);
+  const resolvedReceiver = e.implicitReceiverExtensionIdentifiers.get(member.property);
   const methods = [
-    ...(activeState.extensionMethods.get(resolvedReceiver ?? receiverType) ?? []),
+    ...(e.extensionMethods.get(resolvedReceiver ?? receiverType) ?? []),
     ...(resolvedReceiver
-      ? universalExtensionMethods()
+      ? universalExtensionMethods(e)
       : [])
   ].filter((candidate) => candidate.name === methodName);
   if (!methods || methods.length === 0) {
     if (!resolvedReceiver) return null;
-    const argumentTypes = call.args.map((argument) => typeMangleName(activeState.expressionTypes?.get(argument as unknown as Node)));
-    return resolveImportedExtensionMethodName(methodName, argumentTypes);
+    const argumentTypes = call.args.map((argument) => typeMangleName(e.expressionTypes?.get(argument as unknown as Node)));
+    return resolveImportedExtensionMethodName(e, methodName, argumentTypes);
   }
-  const argumentTypes = call.args.map((argument) => typeMangleName(activeState.expressionTypes?.get(argument as unknown as Node)));
+  const argumentTypes = call.args.map((argument) => typeMangleName(e.expressionTypes?.get(argument as unknown as Node)));
   let available: RuntimeExtensionMethodInfo | null = null;
   for (const candidate of methods) {
     if (!runtimeExtensionMethodHasBody(candidate)) continue;
@@ -674,7 +537,7 @@ function resolveExtensionMethodCall(call: CallExpression): string | null {
     if (isOverloadMatch(candidate, argumentTypes)) return runtimeExtensionMethodName(candidate);
   }
   if (available) return runtimeExtensionMethodName(available);
-  return resolvedReceiver ? resolveImportedExtensionMethodName(methodName, argumentTypes) : null;
+  return resolvedReceiver ? resolveImportedExtensionMethodName(e, methodName, argumentTypes) : null;
 }
 
 function importedExtensionMethodParameterTypes(methodName: string, emittedName: string): string[] | null {
@@ -702,8 +565,8 @@ function isImportedExtensionMethodMatch(
   });
 }
 
-function resolveImportedExtensionMethodName(methodName: string, argumentTypes: Array<string | null>): string | null {
-  const methods = activeState.importedExtensionRuntimeNames.get(methodName);
+function resolveImportedExtensionMethodName(e: Emitter, methodName: string, argumentTypes: Array<string | null>): string | null {
+  const methods = e.importedExtensionRuntimeNames.get(methodName);
   if (!methods || methods.length === 0) {
     return null;
   }
@@ -719,10 +582,10 @@ function isBuiltinTypeNamed(type: AnalysisType | undefined, name: string): boole
   return type instanceof BuiltinType && type.name === name;
 }
 
-function emitTypedIntegerBinary(binary: BinaryExpression, leftText: string, rightText: string): string | null {
-  const expressionType = activeState.expressionTypes?.get(binary as unknown as Node);
-  const leftType = activeState.expressionTypes?.get(binary.left as unknown as Node);
-  const rightType = activeState.expressionTypes?.get(binary.right as unknown as Node);
+function emitTypedIntegerBinary(e: Emitter, binary: BinaryExpression, leftText: string, rightText: string): string | null {
+  const expressionType = e.expressionTypes?.get(binary as unknown as Node);
+  const leftType = e.expressionTypes?.get(binary.left as unknown as Node);
+  const rightType = e.expressionTypes?.get(binary.right as unknown as Node);
 
   if (
     !isBuiltinTypeNamed(expressionType, "int") ||
@@ -749,29 +612,6 @@ function intOperation(left: string, operator: string, right: string): string {
   return `${left} ${operator} ${right} | 0`;
 }
 
-function operatorMethodName(operator: OverloadableOperator, parameters: FunctionParameter[]): string {
-  return operatorMethodRuntimeName(operator, parameters);
-}
-
-/**
- * Runtime name for an extension member (method or operator). The receiver type
- * is mangled at the front so the name is self-describing, e.g.
- * `fun Point.operator+(other: Point)` becomes `Point$$operator$plus$$Point`.
- */
-function extensionMethodRuntimeName(receiverType: string, baseName: string, parameters: FunctionParameter[]): string {
-  return `${sanitizeManglePart(receiverType)}$$${overloadedFunctionName(baseName, parameters)}`;
-}
-
-/**
- * Detects an imported operator-overload binding such as `operator+`. These are
- * synthesized names whose suffix is an operator symbol rather than an
- * identifier character, so they can never collide with a regular function named
- * `operatorFoo`.
- */
-function isOperatorImportName(name: string): boolean {
-  return /^operator[^A-Za-z0-9_]/.test(name);
-}
-
 function parameterBindingName(name: BindingName | undefined): string | null {
   return name instanceof Identifier ? (name as Identifier).name : null;
 }
@@ -783,373 +623,84 @@ function functionParameterNames(parameters: FunctionParameter[]): string[] {
     .filter((name): name is string => name !== null);
 }
 
-function resolveJsName(name: string): string {
-  return activeState.jsNames.get(name) ?? name;
+export function implicitReceiver(e: Emitter): string {
+  return e.lambdaReceiverExpression ?? (e.extensionThis ? "$this" : "this");
 }
 
-function extensionPropertyRuntimeName(receiverType: string, propertyName: string): string {
-  return `${sanitizeManglePart(receiverType)}$$${sanitizeManglePart(propertyName)}`;
-}
-
-function extensionPropertySetterRuntimeName(receiverType: string, propertyName: string): string {
-  return `${extensionPropertyRuntimeName(receiverType, propertyName)}$set`;
-}
-
-function importedExtensionRuntimeNames(importedName: string): string[] {
-  return activeState.importedExtensionRuntimeNames.get(importedName) ?? [];
-}
-
-function importedOverloadRuntimeNames(importedName: string, localName: string): string[] {
-  const overloads = activeState.programOverloads.get(importedName);
-  if (!overloads || overloads.length <= 1) {
-    return [];
-  }
-  return overloads
-    .filter((overload) => overload.hasBody)
-    .map((overload) => {
-      if (localName === importedName) {
-        return overload.emittedName;
-      }
-      const localRuntimeName = overloadedFunctionNameFromParameterTypes(localName, overload.parameterTypes);
-      return `${overload.emittedName} as ${localRuntimeName}`;
-    });
-}
-
-function emitIdentifier(identifier: Identifier): string {
-  if (identifier.name === "%" && activeState.pipeTopic) return activeState.pipeTopic;
-  const delegate = activeState.variableDelegates.get(identifier.name);
+function emitIdentifier(e: Emitter, identifier: Identifier): string {
+  if (identifier.name === "%" && e.pipeTopic) return e.pipeTopic;
+  const delegate = e.variableDelegates.get(identifier.name);
   if (delegate) {
-    return emitVariableDelegateRead(delegate);
+    return read(delegate);
   }
-  if (activeExtensionThis && !activeLambdaReceiverExpression && identifier.name === "this") {
-    return "$this";
+  if (identifier.name === "this") {
+    const receiver = implicitReceiver(e);
+    return identifier.receiverLabel ? e.lambdaReceiverLabels.get(identifier.receiverLabel) ?? receiver : receiver;
   }
-  if (identifier.name === "this" && activeLambdaReceiverExpression) {
-    return identifier.receiverLabel
-      ? activeLambdaReceiverLabels.get(identifier.receiverLabel) ?? activeLambdaReceiverExpression
-      : activeLambdaReceiverExpression;
-  }
-  const staticClassName = activeState.staticImplicitReceiverIdentifiers.get(identifier);
+  const staticClassName = e.staticImplicitReceiverIdentifiers.get(identifier);
   if (staticClassName) {
     return `${staticClassName}.${identifier.name}`;
   }
-  if (activeState.implicitReceiverIdentifiers.has(identifier)) {
-    return `${activeLambdaReceiverExpression ?? (activeExtensionThis ? "$this" : "this")}.${identifier.name}`;
+  if (e.implicitReceiverIdentifiers.has(identifier)) {
+    return `${implicitReceiver(e)}.${identifier.name}`;
   }
-  const extensionReceiver = activeState.implicitReceiverExtensionIdentifiers.get(identifier);
-  if (extensionReceiver && activeState.extensionProperties.has(identifier.name)) {
-    const receiver = activeLambdaReceiverExpression ?? (activeExtensionThis ? "$this" : "this");
+  const extensionReceiver = e.implicitReceiverExtensionIdentifiers.get(identifier);
+  if (extensionReceiver && e.extensionProperties.has(identifier.name)) {
+    const receiver = implicitReceiver(e);
     return `${extensionPropertyRuntimeName(extensionReceiver, identifier.name)}(${receiver})`;
   }
-  return resolveJsName(identifier.name);
+  return annotatedName(e, identifier.name);
 }
 
-function withVariableDelegateShadows<T>(names: readonly string[], emit: () => T): T {
-  if (names.length === 0) {
-    return emit();
-  }
-  const previous = activeState;
-  const variableDelegates = new Map(previous.variableDelegates);
-  for (const name of names) {
-    variableDelegates.delete(name);
-  }
-  activeState = { ...previous, variableDelegates };
-  try {
-    return emit();
-  } finally {
-    activeState = previous;
-  }
-}
-
-function withVariableDelegateScope<T>(statements: readonly Statement[], emit: () => T): T {
-  const previous = activeState;
-  const variableDelegates = new Map(previous.variableDelegates);
-
-  for (const rawStatement of statements) {
-    const statement = unwrapExportedDeclaration(rawStatement) ?? rawStatement;
-    if (statement instanceof VarStatement) {
-      const declarations = statement.declarations && statement.declarations.length > 0
-        ? statement.declarations
-        : [new VarDeclarator(statement.name, undefined, statement.initializer, statement.delegate)];
-      for (const declaration of declarations) {
-        const names = bindingIdentifiers(declaration.name).map((identifier) => identifier.name);
-        for (const name of names) {
-          variableDelegates.delete(name);
-        }
-        if (!declaration.delegate || !(declaration.name instanceof Identifier)) {
-          continue;
-        }
-        const delegate = previous.variableDelegateDeclarations.get(declaration.delegate as unknown as Node);
-        if (delegate) {
-          variableDelegates.set(declaration.name.name, delegate);
-        }
-      }
-      continue;
-    }
-
-    if (
-      statement instanceof FunctionStatement ||
-      statement instanceof ClassStatement ||
-      statement instanceof EnumStatement
-    ) {
-      variableDelegates.delete(statement.name.name);
-    }
-  }
-
-  activeState = { ...previous, variableDelegates };
-  try {
-    return emit();
-  } finally {
-    activeState = previous;
-  }
-}
-
-function functionParameterBindingNames(parameters: FunctionParameter[]): string[] {
-  return parameters.flatMap((parameter) => bindingIdentifiers(parameter.name).map((identifier) => identifier.name));
-}
-
-function variableDelegateBackingName(name: string): string {
-  return `__$delegate_${resolveJsName(name)}`;
-}
-
-function classHasValueDelegateMember(statement: ClassStatement): boolean {
-  return statement.members.some(
-    (member) => member instanceof ClassMethodMember
-      && member.accessorKind === "get"
-      && member.name.name === "value"
-  );
-}
-
-function variableDelegateKind(
-  type: AnalysisType | undefined,
-  valueDelegateClassNames: ReadonlySet<string>
-): RuntimeVariableDelegateInfo["kind"] {
-  if (type instanceof FunctionType) {
-    return "function";
-  }
-  if (type instanceof NamedType && type.name === "Property" && (type.typeArguments?.length ?? 0) === 1) {
-    return "objectValue";
-  }
-  if (type instanceof TupleType) {
-    const first = type.elements[0];
-    if (first instanceof FunctionType) {
-      return "tupleFunction";
-    }
-    return "tupleValue";
-  }
-  if (type instanceof ObjectType && type.properties.has("value")) {
-    return "objectValue";
-  }
-  if (type instanceof NamedType && valueDelegateClassNames.has(type.name)) {
-    return "objectValue";
-  }
-  return "unknownTuple";
-}
-
-function collectVariableDelegateDeclarations(
-  program: Program,
-  expressionTypes: ReadonlyMap<Node, AnalysisType> | undefined,
-  valueDelegateClassNames: ReadonlySet<string>
-): Map<Node, RuntimeVariableDelegateInfo> {
-  const delegates = new Map<Node, RuntimeVariableDelegateInfo>();
-  walkAst(program, (node) => {
-    if (!(node instanceof VarStatement)) return;
-    const statement: VarStatement = node;
-    const declarations = statement.declarations && statement.declarations.length > 0
-      ? statement.declarations
-      : [new VarDeclarator(statement.name, undefined, undefined, statement.delegate)];
-    for (const declaration of declarations) {
-      const declarationName = declaration.name;
-      if (!declaration.delegate || !(declarationName instanceof Identifier)) {
-        continue;
-      }
-      const identifierName: Identifier = declarationName;
-      const sourceName = identifierName.name;
-      delegates.set(declaration.delegate as unknown as Node, {
-        backingName: variableDelegateBackingName(sourceName),
-        kind: variableDelegateKind(
-          expressionTypes?.get(declaration.delegate as unknown as Node),
-          valueDelegateClassNames
-        )
-      });
-    }
-  });
-  return delegates;
-}
-
-function emitVariableDelegateRead(delegate: RuntimeVariableDelegateInfo): string {
-  switch (delegate.kind) {
-    case "function":
-      return `${delegate.backingName}()`;
-    case "tupleFunction":
-      return `${delegate.backingName}[0]()`;
-    case "objectValue":
-      return `${delegate.backingName}.value`;
-    case "tupleValue":
-    case "unknownTuple":
-      return `${delegate.backingName}[0]`;
-  }
-}
-
-function emitVariableDelegateWrite(delegate: RuntimeVariableDelegateInfo, valueText: string): string {
-  switch (delegate.kind) {
-    case "objectValue":
-      return `${delegate.backingName}.value = ${valueText}`;
-    case "function":
-      return `${delegate.backingName}(${valueText})`;
-    case "tupleFunction":
-    case "tupleValue":
-    case "unknownTuple":
-      return `${delegate.backingName}[1](${valueText})`;
-  }
-}
-
-function emitPropertyReferenceExpression(propertyReference: PropertyReferenceExpression): string {
-  const receiverName = nextGeneratedSymbol("$$propertyReceiver");
-  const receiverText = emitExpression(propertyReference.object, PREC_ASSIGNMENT, "right");
-  const propertyName = propertyReference.property.name;
-  return `((${receiverName}) => ({name: ${JSON.stringify(propertyName)}, get value() { return ${receiverName}.${propertyName}; }, set value(__$propertyValue) { ${receiverName}.${propertyName} = __$propertyValue; }}))(${receiverText})`;
-}
-
-function variableDelegateForTarget(target: Expr): RuntimeVariableDelegateInfo | null {
-  if (!(target instanceof Identifier)) {
-    return null;
-  }
-  return activeState.variableDelegates.get((target as Identifier).name) ?? null;
-}
-
-function emitVariableDelegateAssignment(assignment: AssignmentExpression): string | null {
-  const delegate = variableDelegateForTarget(assignment.left);
-  if (!delegate) {
-    return null;
-  }
-  if (assignment.operator === "=") {
-    return emitVariableDelegateWrite(delegate, emitExpression(assignment.right, PREC_ASSIGNMENT, "right"));
-  }
-  const operator = compoundAssignmentBinaryOperator(assignment.operator);
-  if (!operator) {
-    return null;
-  }
-  const valueText = `${emitVariableDelegateRead(delegate)} ${operator} ${emitExpression(assignment.right, PREC_ASSIGNMENT, "right")}`;
-  return emitVariableDelegateWrite(delegate, valueText);
-}
-
-function extensionPropertyReceiverType(member: MemberExpression, properties: ReadonlyMap<string, string>): string | null {
+export function extensionPropertyReceiverType(e: Emitter, member: MemberExpression, properties: ReadonlyMap<string, string>): string | null {
   if (member.computed || !(member.property instanceof Identifier)) return null;
   const receiverType = properties.get(member.property.name);
   if (!receiverType) return null;
   // A property name can be shared by extensions on unrelated types.
-  const resolved = activeState.implicitReceiverExtensionIdentifiers.get(member.property);
+  const resolved = e.implicitReceiverExtensionIdentifiers.get(member.property);
   if (resolved) return resolved;
-  const type = activeState.expressionTypes?.get(member.object);
+  const type = e.expressionTypes?.get(member.object);
   const objectType = type && (member.optional || member.nonNullAsserted) ? removeNullishFromType(type) : type;
   return receiverTypeMatches(receiverType, objectType, { allowUntyped: true }) ? receiverType : null;
 }
 
-// Keep right operands in their original lexical scope, including await and yield.
-function withAssignmentTemps(emit: () => string): string {
-  if (activeState.optionalAssignmentTempScopes.length > 0) return emit();
-  const scope = withOptionalAssignmentTempScope(emit);
-  return `(() => { ${emitOptionalAssignmentTempDeclaration(scope.temps)} return ${scope.result}; })()`;
-}
-
 // A compound write reads through the original reference before evaluating its RHS.
-function emitIntegerWrite(target: Expr, operator: string | null, operand?: Expr, prefix = false): string | null {
+function integerWrite(e: Emitter, target: Expr, operator: string | null, operand?: Expr, prefix = false): string | null {
   if (!operator || operator === "&&" || operator === "||" || operator === "??" || operator === ">>>") return null;
   const left = runtimeOperand(target);
   const intOperands = (operator === "+" || operator === "-" || operator === "/" || operator === "*") &&
-    isBuiltinTypeNamed(activeState.expressionTypes?.get(left), "int") &&
-    (!operand || isBuiltinTypeNamed(activeState.expressionTypes?.get(operand), "int"));
-  if (!intOperands && !isLongExpression(left)) return null;
+    isBuiltinTypeNamed(e.expressionTypes?.get(left), "int") &&
+    (!operand || isBuiltinTypeNamed(e.expressionTypes?.get(operand), "int"));
+  if (!intOperands && !isLongExpression(e, left)) return null;
 
   const write = (target: string): string => {
-    const value = operand ? emitListElement(operand) : (intOperands ? "1" : "1n");
+    const value = operand ? emitListElement(e, operand) : (intOperands ? "1" : "1n");
     const right = !operand || operator === "*" && intOperands ? value : `(${value})`;
     const operation = (value: string): string => intOperands
       ? intOperation(value, operator, right)
       : `BigInt.asIntN(64, ${value} ${operator} ${right})`;
     if (operand) return `${target} = ${operation(target)}`;
     if (prefix) return `(${target} = ${operation(target)})`;
-    const previous = reserveOptionalAssignmentTemp();
+    const previous = nextOptionalAssignmentTemp(e);
     return `(${previous} = ${target}, ${target} = ${operation(previous)}, ${previous})`;
   };
   if (left instanceof Identifier) {
-    const name = emitExpression(left);
-    return !operand && !prefix ? withAssignmentTemps(() => write(name)) : write(name);
+    const name = emitExpression(e, left);
+    return !operand && !prefix ? withAssignmentTemps(e, () => write(name)) : write(name);
   }
-  return left instanceof MemberExpression ? emitMemberWrite(left, write) : null;
+  return left instanceof MemberExpression ? memberWrite(e, left, write) : null;
 }
 
-function emitMemberWrite(left: MemberExpression, write: (reference: string) => string): string {
-  return withAssignmentTemps(() => {
+function memberWrite(e: Emitter, left: MemberExpression, write: (reference: string) => string): string {
+  return withAssignmentTemps(e, () => {
     const isSuper = left.object instanceof Identifier && left.object.name === "super";
-    const receiver = isSuper ? "super" : reserveOptionalAssignmentTemp();
-    const init = isSuper ? "" : `${receiver} = ${emitListElement(left.object)}, `;
+    const receiver = isSuper ? "super" : nextOptionalAssignmentTemp(e);
+    const init = isSuper ? "" : `${receiver} = ${emitListElement(e, left.object)}, `;
     if (!left.computed && left.property instanceof Identifier) {
       return `(${init}${write(receiver + "." + left.property.name)})`;
     }
-    const key = reserveOptionalAssignmentTemp();
-    return `(${init}${key} = ${emitListElement(left.property)}, ${write(receiver + "[" + key + "]")})`;
-  });
-}
-
-function emitExtensionPropertyWrite(write: AssignmentExpression | UpdateExpression, discarded: boolean): string | null {
-  if (activeState.extensionPropertySetters.size === 0) return null;
-  const target = write instanceof AssignmentExpression ? write.left : write.argument;
-  let receiverType: string;
-  let property: string;
-  let object: string;
-  let optional = false;
-  if (target instanceof Identifier) {
-    const implicit = activeState.implicitReceiverExtensionIdentifiers.get(target);
-    if (!implicit || !activeState.extensionPropertySetters.has(target.name)) return null;
-    receiverType = implicit;
-    property = target.name;
-    object = activeLambdaReceiverExpression ?? (activeExtensionThis ? "$this" : "this");
-  } else if (target instanceof MemberExpression && target.property instanceof Identifier) {
-    const explicit = extensionPropertyReceiverType(target, activeState.extensionPropertySetters);
-    if (!explicit) return null;
-    receiverType = explicit;
-    property = target.property.name;
-    object = emitExpression(target.object, PREC_MEMBER, "left");
-    optional = isOptionalChain(target);
-  } else {
-    return null;
-  }
-  const setter = extensionPropertySetterRuntimeName(receiverType, property);
-  if (write instanceof AssignmentExpression && write.operator === "=" && discarded && !optional) {
-    return `${setter}(${object}, ${emitExpression(write.right, PREC_ASSIGNMENT, "right")})`;
-  }
-
-  return withAssignmentTemps(() => {
-    const receiver = reserveOptionalAssignmentTemp();
-    const value = reserveOptionalAssignmentTemp();
-    const getter = extensionPropertyRuntimeName(receiverType, property);
-    const read = `${value} = ${getter}(${receiver}), `;
-    const store = (expression: string): string => `(${setter}(${receiver}, ${expression}), ${value})`;
-    let body: string;
-    if (write instanceof UpdateExpression) {
-      const result = write.prefix ? value : reserveOptionalAssignmentTemp();
-      const update = write.prefix ? `${write.operator}${value}` : `${result} = ${value}${write.operator}`;
-      body = `(${read}${update}, ${setter}(${receiver}, ${value}), ${result})`;
-    } else {
-      const operator = write.operator;
-      const right = emitExpression(write.right, PREC_ASSIGNMENT, "right");
-      if (operator === "=") {
-        body = store(`${value} = ${right}`);
-      } else if (operator === "&&=" || operator === "||=" || operator === "??=") {
-        body = `(${read}${value} ${operator.slice(0, -1)} ${store(`${value} = ${right}`)})`;
-      } else {
-        const binary = compoundAssignmentBinaryOperator(operator);
-        const method = binary && resolveOperatorMethodForArguments(target, binary, [write.right]);
-        const updated = method
-          ? `${value} = ${emitOperatorMethodCall(method, value, right)}`
-          : `${value} ${operator} ${right}`;
-        body = `(${read}${store(updated)})`;
-      }
-    }
-    const result = optional ? `${receiver} == null ? undefined : ${body}` : body;
-    return `(${receiver} = ${object}, ${result})`;
+    const key = nextOptionalAssignmentTemp(e);
+    return `(${init}${key} = ${emitListElement(e, left.property)}, ${write(receiver + "[" + key + "]")})`;
   });
 }
 
@@ -1159,7 +710,7 @@ function computedMemberIndexArguments(member: MemberExpression): Expr[] {
     : [member.property];
 }
 
-function emitIndexOperatorAssignment(assignment: AssignmentExpression): string | null {
+function emitIndexOperatorAssignment(e: Emitter, assignment: AssignmentExpression): string | null {
   if (assignment.operator !== "=" || !(assignment.left instanceof MemberExpression)) {
     return null;
   }
@@ -1168,19 +719,19 @@ function emitIndexOperatorAssignment(assignment: AssignmentExpression): string |
     return null;
   }
   const indexArguments = computedMemberIndexArguments(member);
-  const operatorMethod = resolveOperatorMethodForArguments(member.object, "[]=", [assignment.right, ...indexArguments]);
+  const operatorMethod = resolveOperatorMethodForArguments(e, member.object, "[]=", [assignment.right, ...indexArguments]);
   if (!operatorMethod) {
     return null;
   }
-  const objectText = emitExpression(member.object, PREC_MEMBER, "left");
-  const valueText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
-  const argumentTexts = [valueText, ...indexArguments.map((argument) => emitExpression(argument, PREC_ASSIGNMENT, "right"))];
+  const objectText = emitExpression(e, member.object, PREC_MEMBER, "left");
+  const valueText = emitExpression(e, assignment.right, PREC_ASSIGNMENT, "right");
+  const argumentTexts = [valueText, ...indexArguments.map((argument) => emitExpression(e, argument, PREC_ASSIGNMENT, "right"))];
   return operatorMethod.extension
     ? `${operatorMethod.emittedName}(${objectText}, ${argumentTexts.join(", ")})`
     : `${objectText}.${operatorMethod.emittedName}(${argumentTexts.join(", ")})`;
 }
 
-function emitOverloadedCompoundAssignment(assignment: AssignmentExpression): string | null {
+function emitOverloadedCompoundAssignment(e: Emitter, assignment: AssignmentExpression): string | null {
   if (isOptionalChain(assignment.left)) {
     return null;
   }
@@ -1188,24 +739,24 @@ function emitOverloadedCompoundAssignment(assignment: AssignmentExpression): str
   if (!operator) {
     return null;
   }
-  const operatorMethod = resolveOperatorMethodForArguments(assignment.left, operator, [assignment.right]);
+  const operatorMethod = resolveOperatorMethodForArguments(e, assignment.left, operator, [assignment.right]);
   if (!operatorMethod) {
     return null;
   }
 
   const write = (target: string): string =>
-    `${target} = ${emitOperatorMethodCall(operatorMethod, target, emitListElement(assignment.right))}`;
+    `${target} = ${operatorCallText(operatorMethod, target, emitListElement(e, assignment.right))}`;
   const left = runtimeOperand(assignment.left);
   if (left instanceof MemberExpression && (left.computed || !(left.object instanceof Identifier))) {
-    return emitMemberWrite(left, write);
+    return memberWrite(e, left, write);
   }
-  return write(emitExpression(assignment.left, PREC_ASSIGNMENT, "left"));
+  return write(emitExpression(e, assignment.left, PREC_ASSIGNMENT, "left"));
 }
 
-function isConstructableCallee(expression: Expr): boolean {
+function isConstructableCallee(e: Emitter, expression: Expr): boolean {
   if (expression instanceof Identifier) {
     const name = (expression as Identifier).name;
-    return activeState.classNames.has(name) || activeState.constructableOnlyNames.has(name);
+    return e.classNames.has(name) || e.constructableOnlyNames.has(name);
   }
 
   if (!(expression instanceof MemberExpression)) {
@@ -1224,43 +775,11 @@ function isConstructableCallee(expression: Expr): boolean {
 
   const receiverName = (member.object as Identifier).name;
   const memberName = (member.property as Identifier).name;
-  return activeState.moduleObjectNames.has(receiverName)
-    && (activeState.classNames.has(memberName) || activeState.constructableOnlyNames.has(memberName));
+  return e.moduleObjectNames.has(receiverName)
+    && (e.classNames.has(memberName) || e.constructableOnlyNames.has(memberName));
 }
 
-function emitOptionalAssignmentTarget(assignment: AssignmentExpression): string | null {
-  if (!(assignment.left instanceof MemberExpression) || !isOptionalChain(assignment.left)) {
-    return null;
-  }
-
-  const target = assignment.left as MemberExpression;
-  const tempName = reserveOptionalAssignmentTemp();
-  const receiverText = emitExpression(target.object, PREC_ASSIGNMENT, "left");
-  const normalizedTarget: MemberExpression = {
-    ...target,
-    object: new Identifier(tempName),
-    optional: false,
-    nonNullAsserted: false
-  };
-  const targetText = emitExpression(normalizedTarget, PREC_ASSIGNMENT, "left");
-  const rightText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
-  const assignmentText = `${tempName} != null ? ${targetText} ${assignment.operator} ${rightText} : undefined`;
-  if (activeState.optionalAssignmentTempScopes.length > 0) {
-    return `(${tempName} = ${receiverText}, ${assignmentText})`;
-  }
-  return `(() => { const ${tempName} = ${receiverText}; return ${assignmentText}; })()`;
-}
-
-function emitVariableDelegateUpdate(update: UpdateExpression): string | null {
-  const delegate = variableDelegateForTarget(update.argument);
-  if (!delegate) {
-    return null;
-  }
-  const operator = update.operator === "++" ? "+" : "-";
-  return emitVariableDelegateWrite(delegate, `${emitVariableDelegateRead(delegate)} ${operator} 1`);
-}
-
-function eraseTypeArguments(typeName: string): string {
+export function eraseTypeArguments(typeName: string): string {
   const ltIndex = typeName.indexOf("<");
   if (ltIndex < 0) {
     return typeName;
@@ -1268,30 +787,30 @@ function eraseTypeArguments(typeName: string): string {
   return typeName.slice(0, ltIndex).trim();
 }
 
-function isLongExpression(expression: Expr): boolean {
-  const type = activeState.expressionTypes?.get(expression as unknown as Node);
+function isLongExpression(e: Emitter, expression: Expr): boolean {
+  const type = e.expressionTypes?.get(expression as unknown as Node);
   return type instanceof BuiltinType && type.name === "long";
 }
 
-function wrapLongExpressionIfNeeded(expression: Expr, text: string): string {
-  if (!isLongExpression(expression)) {
+function wrapLongExpressionIfNeeded(e: Emitter, expression: Expr, text: string): string {
+  if (!isLongExpression(e, expression)) {
     return text;
   }
   return `BigInt.asIntN(64, ${text})`;
 }
 
-function emitControlInitializer(expression: Expr): string {
-  return `(() => ${emitScopedBlock(lowerControlInitializer(expression))})()`;
+export function emitControlInitializer(e: Emitter, expression: Expr): string {
+  return `(() => ${scopedBlock(e, lowerControlInitializer(expression))})()`;
 }
 
-function emitListElement(expression: Expr): string {
+export function emitListElement(e: Emitter, expression: Expr): string {
   if (expression instanceof ArrayHole) {
     return "";
   }
   if (expression instanceof NamedArgument) {
-    return emitListElement((expression as NamedArgument).value);
+    return emitListElement(e, (expression as NamedArgument).value);
   }
-  const text = emitExpression(expression);
+  const text = emitExpression(e, expression);
   return runtimeOperand(expression) instanceof CommaExpression ? `(${text})` : text;
 }
 
@@ -1337,31 +856,29 @@ function replaceChainReceiver(expression: Expr, receiver: Expr, replacement: Ide
   }
 }
 
-function emitChainOperation(operation: Expr, receiver: Expr, replacement: Identifier): string {
+function emitChainOperation(e: Emitter, operation: Expr, receiver: Expr, replacement: Identifier): string {
   if (operation instanceof CallExpression) {
     const call = operation as CallExpression;
     if (call.callee instanceof MemberExpression) {
       const member = call.callee as MemberExpression;
       if (member.object === receiver) {
-        const extensionMethodName = resolveExtensionMethodCall(call);
+        const extensionMethodName = resolveExtensionMethodCall(e, call);
         if (extensionMethodName) {
-          const callArguments = [
-            ...emitCallArgumentTexts(call.callee, call.args)
-          ];
-          return emitExtensionMethodCall(
+          return extensionCall(e,
             extensionMethodName,
-            emitExpression(replacement as Expr, PREC_MEMBER, "left"),
-            callArguments,
+            emitExpression(e, replacement as Expr, PREC_MEMBER, "left"),
+            callArguments(e, call.callee, call.args),
             member.optional === true
           );
         }
       }
     }
   }
-  return emitExpression(replaceChainReceiver(operation, receiver, replacement));
+  return emitExpression(e, replaceChainReceiver(operation, receiver, replacement));
 }
 
-function emitExtensionMethodCall(
+function extensionCall(
+  e: Emitter,
   methodName: string,
   receiverText: string,
   argumentTexts: string[],
@@ -1369,296 +886,58 @@ function emitExtensionMethodCall(
 ): string {
   const invoke = (receiver: string): string => `${methodName}(${[receiver, ...argumentTexts].join(", ")})`;
   if (!optional) return invoke(receiverText);
-  return withAssignmentTemps(() => {
-    const receiver = reserveOptionalAssignmentTemp();
+  return withAssignmentTemps(e, () => {
+    const receiver = nextOptionalAssignmentTemp(e);
     return `(${receiver} = ${receiverText}, ${receiver} == null ? undefined : ${invoke(receiver)})`;
   });
 }
 
-function emitPipeline(pipe: BinaryExpression): string {
-  const input = emitExpression(pipe.left, PREC_ASSIGNMENT);
-  const outer = activeState.pipeTopic;
+function pipeline(e: Emitter, pipe: BinaryExpression): string {
+  const input = emitExpression(e, pipe.left, PREC_ASSIGNMENT);
+  const outer = e.pipeTopic;
   // Keep suspension points in their original function. Otherwise a parameter
   // gives closures a fresh, immutable topic for every evaluation.
   const suspends = someInFunction(pipe.right, node =>
     node instanceof UnaryExpression && (node.operator === "await" || node.operator === "yield" || node.operator === "yield*")
-    || activeState.autoAwaitExpressions.has(node)
+    || e.autoAwaitExpressions.has(node)
   );
-  const root = suspends ? activeState.decorators.root ?? pipe : pipe.right;
-  const topic = unusedIdentifierName(root, nextGeneratedSymbol("$$topic"));
-  if (suspends) activeState.optionalAssignmentTempScopes.at(-1)?.push(topic);
-  activeState.pipeTopic = topic;
+  const root = suspends ? e.decorators.root ?? pipe : pipe.right;
+  const topic = unusedIdentifierName(root, nextGeneratedSymbol(e, "$$topic"));
+  if (suspends) e.optionalAssignmentTemps?.push(topic);
+  e.pipeTopic = topic;
   try {
-    const body = emitExpression(pipe.right);
+    const body = emitExpression(e, pipe.right);
     return suspends ? `(${topic} = ${input}, ${body})` : `((${topic}) => (${body}))(${input})`;
   } finally {
-    activeState.pipeTopic = outer;
+    e.pipeTopic = outer;
   }
 }
 
-function emitChainExpression(chain: ChainExpression): string {
-  const tempName = nextGeneratedSymbol("$$chain");
+function emitChainExpression(e: Emitter, chain: ChainExpression): string {
+  const tempName = nextGeneratedSymbol(e, "$$chain");
   const tempIdentifier = new Identifier(tempName);
-  const receiverText = emitExpression(chain.receiver, PREC_ASSIGNMENT, "right");
-  const previousState = activeState;
-  const receiverType = activeState.expressionTypes?.get(chain.receiver as unknown as Node);
-  if (activeState.expressionTypes && receiverType) {
-    activeState = {
-      ...activeState,
-      expressionTypes: new Map(activeState.expressionTypes).set(tempIdentifier as unknown as Node, receiverType)
+  const receiverText = emitExpression(e, chain.receiver, PREC_ASSIGNMENT, "right");
+  const receiverType = e.expressionTypes?.get(chain.receiver as unknown as Node);
+  if (e.expressionTypes && receiverType) {
+    e = {
+      ...e,
+      expressionTypes: new Map(e.expressionTypes).set(tempIdentifier as unknown as Node, receiverType)
     };
   }
-  try {
-    const operations = chain.operations
-      .map((operation) => `${emitChainOperation(operation, chain.receiver, tempIdentifier)};`)
-      .join(" ");
-    return `((${tempName}) => { ${operations} return ${tempName}; })(${receiverText})`;
-  } finally {
-    activeState = previousState;
-  }
+  const operations = chain.operations
+    .map((operation) => `${emitChainOperation(e, operation, chain.receiver, tempIdentifier)};`)
+    .join(" ");
+  return `((${tempName}) => { ${operations} return ${tempName}; })(${receiverText})`;
 }
 
-function isPlainIdentifierName(name: string): boolean {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
-}
-
-/**
- * Emits embedded XML/JSX using the classic React runtime
- * (`React.createElement` / `React.Fragment`). Intrinsic lowercase tags become
- * string literals; component tags emit their reference expression.
- */
-function emitJsxElement(element: JsxElement): string {
-  const tag = element.reference ? emitExpression(element.reference) : JSON.stringify(element.tagName);
-  const props = emitJsxAttributes(element.attributes);
-  const children = emitJsxChildren(element.children);
-  return `${activeState.jsxFactory}(${tag}, ${props}${children})`;
-}
-
-function emitJsxFragment(fragment: JsxFragment): string {
-  const children = emitJsxChildren(fragment.children);
-  return `${activeState.jsxFactory}(${activeState.jsxFragmentFactory}, null${children})`;
-}
-
-function emitJsxAttributes(attributes: JsxAttributeLike[]): string {
-  if (attributes.length === 0) {
-    return "null";
-  }
-  const pieces: string[] = attributes.map((attribute): string => {
-    if (attribute instanceof JsxSpreadAttribute) {
-      return `...${emitExpression((attribute as JsxSpreadAttribute).expression)}`;
-    }
-    const jsxAttribute = attribute as JsxAttribute;
-    const key = isPlainIdentifierName(jsxAttribute.name) ? jsxAttribute.name : JSON.stringify(jsxAttribute.name);
-    if (!jsxAttribute.value) {
-      return `${key}: true`;
-    }
-    if (jsxAttribute.value instanceof StringLiteral) {
-      return `${key}: ${JSON.stringify((jsxAttribute.value as StringLiteral).value)}`;
-    }
-    return `${key}: ${emitExpression((jsxAttribute.value as JsxExpressionContainer).expression)}`;
-  });
-  return `{ ${pieces.join(", ")} }`;
-}
-
-function emitJsxChildren(children: JsxChild[]): string {
-  const parts: string[] = [];
-  for (const child of children) {
-    if (child instanceof JsxText) {
-      parts.push(JSON.stringify((child as JsxText).value));
-    } else if (child instanceof JsxExpressionContainer) {
-      parts.push(emitExpression((child as JsxExpressionContainer).expression));
-    } else if (child instanceof JsxElement) {
-      parts.push(emitJsxElement(child as JsxElement));
-    } else if (child instanceof JsxFragment) {
-      parts.push(emitJsxFragment(child as JsxFragment));
-    }
-  }
-  return parts.length > 0 ? `, ${parts.join(", ")}` : "";
-}
-
-/**
- * Resolves the positional parameter names of a call's callee so named
- * arguments can be reordered. Top-level functions and class constructors come
- * from the collected parameter-name map; any other callable (methods, locals
- * holding a function value) is resolved from its analyzed function type.
- */
-function resolveCalleeParameterNames(callee: Expr): string[] | null {
-  if (callee instanceof Identifier) {
-    const fromDeclarations = activeState.parameterNames.get((callee as Identifier).name);
-    if (fromDeclarations) {
-      return fromDeclarations;
-    }
-  }
-  const calleeType = activeState.expressionTypes?.get(callee as unknown as Node);
-  if (calleeType instanceof FunctionType) {
-    const functionType = calleeType as FunctionType;
-    const names: string[] = [];
-    for (const parameter of functionType.parameters) names.push(parameter.name);
-    return names;
-  }
-  return null;
-}
-
-/**
- * Emits a call's argument list, reordering named arguments (`name: value`)
- * into the callee's positional parameter order. Positional arguments fill
- * parameters left to right; named arguments target the parameter sharing their
- * name; unfilled leading slots become `undefined`. When the parameter order
- * cannot be resolved, named argument values are emitted in written order.
- */
-function emitCallArgumentTexts(callee: Expr, args: Expr[]): string[] {
-  if (!args.some((argument) => argument instanceof NamedArgument)) {
-    return args.map((argument) => emitListElement(argument));
-  }
-  const parameterNames = resolveCalleeParameterNames(callee);
-  if (!parameterNames) {
-    return args.map((argument) => emitListElement(argument));
-  }
-  const slots = parameterNames.map(() => -1);
-  const extra: number[] = [];
-  const texts = args.map((argument) => emitListElement(argument));
-  let position = 0;
-  let last = -1;
-  let canReorder = true;
-  for (let i = 0; i < args.length; i++) {
-    const argument = args[i]!;
-    const index = argument instanceof NamedArgument ? parameterNames.indexOf(argument.name.name) : position++;
-    const value = argument instanceof NamedArgument ? argument.value : argument;
-    if (!(value instanceof IntLiteral || value instanceof FloatLiteral || value instanceof BigIntLiteral ||
-      value instanceof LongLiteral || value instanceof CharacterLiteral || value instanceof StringLiteral ||
-      value instanceof BooleanLiteral || value instanceof RegExpLiteral || value.kind === NodeKind.NullLiteral ||
-      value.kind === NodeKind.UndefinedLiteral)) canReorder = false;
-    if (index < 0 || index >= slots.length) {
-      extra.push(i);
-    } else {
-      slots[index] = i;
-      last = Math.max(last, index);
-    }
-  }
-  const order = slots.slice(0, last + 1).concat(extra);
-  // Evaluate effects in the caller (including await/yield and optional calls),
-  // then permute only the resulting values.
-  if (!canReorder && order.filter((i) => i >= 0).some((i, j) => i !== j)) {
-    const values = order.map((i) => i < 0 ? "undefined" : `$$args[${i}]`);
-    return [`...((...$$args) => [${values.join(", ")}])(${texts.join(", ")})`];
-  }
-  return order.map((i) => i < 0 ? "undefined" : texts[i]!);
-}
-
-function emitObjectPropertyKey(key: Expr, computed?: boolean): string {
-  if (computed) return `[${emitListElement(key)}]`;
+export function emitObjectPropertyKey(e: Emitter, key: Expr, computed?: boolean): string {
+  if (computed) return `[${emitListElement(e, key)}]`;
   if (key instanceof Identifier) return key.name;
   if (key instanceof StringLiteral) return JSON.stringify(key.value);
-  return emitExpression(key);
+  return emitExpression(e, key);
 }
 
-function isStructuralMatcherPattern(expression: Expr): boolean {
-  return (expression instanceof BinaryExpression && (expression.matcherCombinator === true || expression.matcherRelational === true)) ||
-    expression instanceof ObjectLiteral ||
-    expression instanceof ArrayLiteral ||
-    expression instanceof RegExpLiteral ||
-    expression instanceof MatcherBindingPattern ||
-    (expression instanceof Identifier && primitiveMatcherKind(expression.name) !== null) ||
-    expression.kind === NodeKind.IntLiteral ||
-    expression.kind === NodeKind.CharacterLiteral ||
-    expression.kind === NodeKind.FloatLiteral ||
-    expression.kind === NodeKind.BigIntLiteral ||
-    expression.kind === NodeKind.LongLiteral ||
-    expression.kind === NodeKind.StringLiteral ||
-    expression.kind === NodeKind.BooleanLiteral ||
-    expression.kind === NodeKind.NullLiteral ||
-    expression.kind === NodeKind.UndefinedLiteral;
-}
-
-function emitPrimitivePatternTest(typeName: string, subject: string): string | null {
-  const kind = primitiveMatcherKind(typeName);
-  return kind === null ? null : `typeof ${subject} === ${JSON.stringify(kind)}`;
-}
-
-function emittedPatternPropertyKey(property: ObjectProperty): string | null {
-  if (property.computed) return null;
-  if (property.key instanceof Identifier) return JSON.stringify(property.key.name);
-  if (property.key instanceof StringLiteral) return JSON.stringify(property.key.value);
-  if (property.key instanceof IntLiteral || property.key instanceof FloatLiteral) {
-    return JSON.stringify(String(property.key.value));
-  }
-  return null;
-}
-
-function emitPatternTest(pattern: Expr, subject: string): string {
-  if (pattern instanceof MatcherBindingPattern) {
-    return pattern.typeAnnotation
-      ? emitPrimitivePatternTest(pattern.typeAnnotation.name, subject) ?? `${subject} instanceof ${emitExpression(pattern.typeAnnotation)}`
-      : "true";
-  }
-  if (pattern instanceof BinaryExpression && pattern.matcherRelational === true) {
-    return `${subject} ${pattern.operator} ${emitExpression(pattern.right)}`;
-  }
-  if (pattern instanceof BinaryExpression && pattern.matcherCombinator === true) {
-    const operator = pattern.operator === "&&" ? "&&" : "||";
-    return `(${emitPatternTest(pattern.left, subject)}) ${operator} (${emitPatternTest(pattern.right, subject)})`;
-  }
-  if (pattern instanceof RegExpLiteral) {
-    return `typeof ${subject} === "string" && ${emitExpression(pattern)}.test(${subject})`;
-  }
-  if (pattern instanceof Identifier) {
-    const primitiveTest = emitPrimitivePatternTest(pattern.name, subject);
-    if (primitiveTest) return primitiveTest;
-  }
-  if (pattern instanceof ObjectLiteral) {
-    const checks = [
-      `${subject} !== null`,
-      `${subject} !== undefined`,
-      `(typeof ${subject} === "object" || typeof ${subject} === "function")`
-    ];
-    for (const property of pattern.properties) {
-      if (!(property instanceof ObjectProperty)) return "false";
-      const key = emittedPatternPropertyKey(property);
-      if (!key) return "false";
-      checks.push(`${key} in ${subject}`);
-      if (!property.shorthand) {
-        checks.push(emitCapturedPatternTest(property.value, `${subject}[${key}]`));
-      }
-    }
-    return checks.join(" && ");
-  }
-  if (pattern instanceof ArrayLiteral) {
-    const wildcardIndex = pattern.elements.findIndex((element) =>
-      element instanceof SpreadExpression && element.matcherWildcard === true
-    );
-    const minimumLength = pattern.elements.length - (wildcardIndex >= 0 ? 1 : 0);
-    const checks = [
-      `Array.isArray(${subject})`,
-      wildcardIndex >= 0
-        ? `${subject}.length >= ${minimumLength}`
-        : `${subject}.length === ${pattern.elements.length}`
-    ];
-    for (let index = 0; index < pattern.elements.length; index += 1) {
-      const element = pattern.elements[index]!;
-      if (element instanceof ArrayHole) continue;
-      if (element instanceof SpreadExpression) {
-        if (element.matcherWildcard === true) continue;
-        return "false";
-      }
-      const subjectIndex = wildcardIndex >= 0 && index > wildcardIndex
-        ? `${subject}.length - ${pattern.elements.length - index}`
-        : String(index);
-      checks.push(emitCapturedPatternTest(element, `${subject}[${subjectIndex}]`));
-    }
-    return checks.join(" && ");
-  }
-  if (isStructuralMatcherPattern(pattern)) {
-    return `Object.is(${subject}, ${emitExpression(pattern)})`;
-  }
-  return `${subject} instanceof ${emitExpression(pattern)}`;
-}
-
-function emitCapturedPatternTest(pattern: Expr, value: string): string {
-  if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(value)) return emitPatternTest(pattern, value);
-  return `(($_pattern) => ${emitPatternTest(pattern, "$_pattern")})(${value})`;
-}
-
-function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "left" | "right" = "left", discarded = false): string {
+export function emitExpression(e: Emitter, expression: Expr, parentPrecedence: number = 0, side: "left" | "right" = "left", discarded = false): string {
   let currentPrecedence = expressionPrecedence(expression);
 
   const emitSelf = (): string => {
@@ -1688,16 +967,16 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
       case NodeKind.MissingExpression:
         return "undefined";
       case NodeKind.Identifier:
-        return emitIdentifier(expression as Identifier);
+        return emitIdentifier(e, expression as Identifier);
       case NodeKind.PropertyReferenceExpression:
-        return emitPropertyReferenceExpression(expression as PropertyReferenceExpression);
+        return emitPropertyReferenceExpression(e, expression as PropertyReferenceExpression);
       case NodeKind.CommaExpression: {
         const comma = expression as CommaExpression;
-        return comma.expressions.map((child) => emitExpression(child, PREC_ASSIGNMENT)).join(", ");
+        return comma.expressions.map((child) => emitExpression(e, child, PREC_ASSIGNMENT)).join(", ");
       }
       case NodeKind.BinaryExpression: {
         const binary = expression as BinaryExpression;
-        if (binary.operator === "|>") return emitPipeline(binary);
+        if (binary.operator === "|>") return pipeline(e, binary);
         const precedence = binaryPrecedence(binary.operator);
         const assoc: Assoc = binary.operator === "**" ? "right" : "left";
 
@@ -1709,20 +988,20 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         const rightChildNeedsWrap = mixesNullish(binary.operator, right) ||
           (assoc === "left" && right instanceof BinaryExpression && binaryPrecedence(right.operator) === precedence);
 
-        const leftText = maybeWrap(emitExpression(binary.left, precedence, "left"), leftChildNeedsWrap);
-        const rightText = maybeWrap(emitExpression(binary.right, precedence, "right"), rightChildNeedsWrap);
-        const operatorMethod = resolveOperatorMethod(binary);
+        const leftText = wrap(emitExpression(e, binary.left, precedence, "left"), leftChildNeedsWrap);
+        const rightText = wrap(emitExpression(e, binary.right, precedence, "right"), rightChildNeedsWrap);
+        const operatorMethod = resolveOperatorMethod(e, binary);
         if (operatorMethod) {
-          return emitOperatorMethodCall(operatorMethod, leftText, rightText);
+          return operatorCallText(operatorMethod, leftText, rightText);
         }
         // A type with only `operator<=>` (or only `operator==`) still gets the
         // derived comparisons, so `a < b`, `a == b`, `a != b`, ... work without
         // declaring each operator.
-        const derivedComparison = resolveDerivedComparison(binary, leftText, rightText);
+        const derivedComparison = resolveDerivedComparison(e, binary, leftText, rightText);
         if (derivedComparison) {
           return derivedComparison;
         }
-        const typedIntegerBinary = emitTypedIntegerBinary(binary, leftText, rightText);
+        const typedIntegerBinary = emitTypedIntegerBinary(e, binary, leftText, rightText);
         if (typedIntegerBinary) {
           currentPrecedence = binary.operator === "*" ? PREC_MEMBER : PREC_BITWISE_OR;
           return typedIntegerBinary;
@@ -1738,72 +1017,72 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
           return `(($l, $r) => $l < $r ? -1 : $l > $r ? 1 : 0)(${leftText}, ${rightText})`;
         }
         if (binary.operator === "is" && isStructuralMatcherPattern(binary.right)) {
-          return emitCapturedPatternTest(binary.right, leftText);
+          return capturedPatternTest(e, binary.right, leftText);
         }
         const emittedOperator = binary.operator === "is" ? "instanceof" : binary.operator;
         const binaryText = `${leftText} ${emittedOperator} ${rightText}`;
-        if (isLongExpression(expression)) currentPrecedence = PREC_MEMBER;
-        return wrapLongExpressionIfNeeded(expression, binaryText);
+        if (isLongExpression(e, expression)) currentPrecedence = PREC_MEMBER;
+        return wrapLongExpressionIfNeeded(e, expression, binaryText);
       }
       case NodeKind.RangeExpression: {
         const range = expression as RangeExpression;
         const cmp = range.exclusive ? "<" : "<=";
-        return `(function*(s, e) { for (let n = s; n ${cmp} e; n++) yield n })(${emitListElement(range.start)}, ${emitListElement(range.end)})`;
+        return `(function*(s, e) { for (let n = s; n ${cmp} e; n++) yield n })(${emitListElement(e, range.start)}, ${emitListElement(e, range.end)})`;
       }
       case NodeKind.ChainExpression:
-        return emitChainExpression(expression as ChainExpression);
+        return emitChainExpression(e, expression as ChainExpression);
       case NodeKind.AssignmentExpression: {
         const assignment = expression as AssignmentExpression;
-        const delegateAssignment = emitVariableDelegateAssignment(assignment);
+        const delegateAssignment = emitVariableDelegateAssignment(e, assignment);
         if (delegateAssignment) {
           return delegateAssignment;
         }
-        const extensionPropertyAssignment = emitExtensionPropertyWrite(assignment, discarded);
+        const extensionPropertyAssignment = extensionPropertyWrite(e, assignment, discarded);
         if (extensionPropertyAssignment) {
           return extensionPropertyAssignment;
         }
-        const indexOperatorAssignment = emitIndexOperatorAssignment(assignment);
+        const indexOperatorAssignment = emitIndexOperatorAssignment(e, assignment);
         if (indexOperatorAssignment) {
           return indexOperatorAssignment;
         }
-        const overloadedCompoundAssignment = emitOverloadedCompoundAssignment(assignment);
+        const overloadedCompoundAssignment = emitOverloadedCompoundAssignment(e, assignment);
         if (overloadedCompoundAssignment) {
           return overloadedCompoundAssignment;
         }
-        const optionalAssignment = emitOptionalAssignmentTarget(assignment);
-        if (optionalAssignment) {
-          return optionalAssignment;
+        const optionalWrite = optionalAssignment(e, assignment);
+        if (optionalWrite) {
+          return optionalWrite;
         }
-        const integerAssignment = emitIntegerWrite(assignment.left, compoundAssignmentBinaryOperator(assignment.operator), assignment.right);
+        const integerAssignment = integerWrite(e, assignment.left, compoundAssignmentBinaryOperator(assignment.operator), assignment.right);
         if (integerAssignment) return integerAssignment;
-        const leftText = emitExpression(assignment.left, PREC_ASSIGNMENT, "left");
-        const rightText = emitExpression(assignment.right, PREC_ASSIGNMENT, "right");
+        const leftText = emitExpression(e, assignment.left, PREC_ASSIGNMENT, "left");
+        const rightText = emitExpression(e, assignment.right, PREC_ASSIGNMENT, "right");
         return `${leftText} ${assignment.operator} ${rightText}`;
       }
       case NodeKind.AsExpression:
-        return emitExpression((expression as AsExpression).expression, parentPrecedence, side);
+        return emitExpression(e, (expression as AsExpression).expression, parentPrecedence, side);
       case NodeKind.SatisfiesExpression:
-        return emitExpression((expression as SatisfiesExpression).expression, parentPrecedence, side);
+        return emitExpression(e, (expression as SatisfiesExpression).expression, parentPrecedence, side);
       case NodeKind.NonNullExpression:
-        return emitExpression((expression as NonNullExpression).expression, parentPrecedence, side);
+        return emitExpression(e, (expression as NonNullExpression).expression, parentPrecedence, side);
       case NodeKind.ConditionalExpression: {
         const conditional = expression as ConditionalExpression;
-        const test = emitExpression(conditional.test, PREC_CONDITIONAL + 1, "left");
-        const consequent = emitExpression(conditional.consequent, PREC_ASSIGNMENT, "right");
-        const alternate = emitExpression(conditional.alternate, PREC_ASSIGNMENT, "right");
+        const test = emitExpression(e, conditional.test, PREC_CONDITIONAL + 1, "left");
+        const consequent = emitExpression(e, conditional.consequent, PREC_ASSIGNMENT, "right");
+        const alternate = emitExpression(e, conditional.alternate, PREC_ASSIGNMENT, "right");
         return `${test} ? ${consequent} : ${alternate}`;
       }
       case NodeKind.MemberExpression: {
         const member = expression as MemberExpression;
-        const emittedObject = emitExpression(member.object, PREC_MEMBER, "left");
+        const emittedObject = emitExpression(e, member.object, PREC_MEMBER, "left");
         const objectText = member.object instanceof IntLiteral || member.object instanceof FloatLiteral || member.object instanceof CharacterLiteral
           ? `(${emittedObject})`
           : emittedObject;
         if (!member.computed && member.property instanceof Identifier) {
           const propertyName = (member.property as Identifier).name;
-          const receiverType = extensionPropertyReceiverType(member, activeState.extensionProperties);
+          const receiverType = extensionPropertyReceiverType(e, member, e.extensionProperties);
           if (receiverType) {
-            return emitExtensionMethodCall(extensionPropertyRuntimeName(receiverType, propertyName), emittedObject, [], member.optional === true);
+            return extensionCall(e, extensionPropertyRuntimeName(receiverType, propertyName), emittedObject, [], member.optional === true);
           }
           // Member property names are not affected by `@JsName`; emit them as-is
           // rather than routing through identifier renaming.
@@ -1811,41 +1090,41 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
           return `${objectText}${access}${propertyName}`;
         }
         if (member.computed) {
-          const enumComputed = emitEnumComputedMemberExpression(member, objectText);
+          const enumComputed = enumLookup(e, member, objectText);
           if (enumComputed) {
             return enumComputed;
           }
           if (member.optional !== true) {
             const indexArguments = computedMemberIndexArguments(member);
-            const operatorMethod = resolveOperatorMethodForArguments(member.object, "[]", indexArguments);
+            const operatorMethod = resolveOperatorMethodForArguments(e, member.object, "[]", indexArguments);
             if (operatorMethod) {
-              const argumentTexts = indexArguments.map((argument) => emitExpression(argument, PREC_ASSIGNMENT, "right"));
+              const argumentTexts = indexArguments.map((argument) => emitExpression(e, argument, PREC_ASSIGNMENT, "right"));
               return operatorMethod.extension
                 ? `${operatorMethod.emittedName}(${objectText}, ${argumentTexts.join(", ")})`
                 : `${objectText}.${operatorMethod.emittedName}(${argumentTexts.join(", ")})`;
             }
           }
           return member.optional
-            ? `${objectText}?.[${emitExpression(member.property)}]`
-            : `${objectText}[${emitExpression(member.property)}]`;
+            ? `${objectText}?.[${emitExpression(e, member.property)}]`
+            : `${objectText}[${emitExpression(e, member.property)}]`;
         }
         const access = member.optional ? "?." : ".";
-        return `${objectText}${access}${emitExpression(member.property, PREC_MEMBER, "right")}`;
+        return `${objectText}${access}${emitExpression(e, member.property, PREC_MEMBER, "right")}`;
       }
       case NodeKind.CallExpression: {
         const call = expression as CallExpression;
         if (call.templateParts) {
-          let template = emitExpression(call.callee, PREC_MEMBER) + "`";
+          let template = emitExpression(e, call.callee, PREC_MEMBER) + "`";
           for (let index = 0; index < call.templateParts.length; index += 1) {
             if (index > 0) {
-              template += "${" + emitExpression(call.args[index - 1]!) + "}";
+              template += "${" + emitExpression(e, call.args[index - 1]!) + "}";
             }
             template += call.templateParts[index]!;
           }
           return template + "`";
         }
         if (call.callee instanceof Identifier && (call.callee as Identifier).name === "int" && call.args.length === 1) {
-          return `(${emitExpression(call.args[0]!, PREC_ASSIGNMENT)} | 0)`;
+          return `(${emitExpression(e, call.args[0]!, PREC_ASSIGNMENT)} | 0)`;
         }
         if (call.callee instanceof Identifier && call.args.length === 0) {
           const intrinsicName = (call.callee as Identifier).name;
@@ -1857,44 +1136,44 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
           call.args[0] instanceof ArrowFunctionExpression
         ) {
           const receiver = call.callee;
-          const receiverText = emitExpression(receiver, PREC_ASSIGNMENT, "right");
-          const blockText = emitExpression(call.args[0]!, PREC_ASSIGNMENT, "right");
+          const receiverText = emitExpression(e, receiver, PREC_ASSIGNMENT, "right");
+          const blockText = emitExpression(e, call.args[0]!, PREC_ASSIGNMENT, "right");
           if (call.optional === true) {
             return `(($$receiver_block) => $$receiver_block == null ? undefined : (($$receiver_block_value) => { (${blockText})($$receiver_block_value); return $$receiver_block_value; })($$receiver_block))(${receiverText})`;
           }
           return `(($$receiver_block) => { (${blockText})($$receiver_block); return $$receiver_block; })(${receiverText})`;
         }
-        const javaScriptImplementation = emitJavaScriptImplementationCall(call);
+        const javaScriptImplementation = inlineCall(e, call);
         if (javaScriptImplementation) {
           return javaScriptImplementation;
         }
-        const extensionMethodName = resolveExtensionMethodCall(call);
+        const extensionMethodName = resolveExtensionMethodCall(e, call);
         if (extensionMethodName) {
           const member = call.callee as MemberExpression;
-          const receiverText = emitExpression(member.object, PREC_MEMBER, "left");
-          return emitExtensionMethodCall(
+          const receiverText = emitExpression(e, member.object, PREC_MEMBER, "left");
+          return extensionCall(e,
             extensionMethodName,
             receiverText,
-            emitCallArgumentTexts(call.callee, call.args),
+            callArguments(e, call.callee, call.args),
             member.optional === true
           );
         }
         if (
           !call.optional &&
           call.callee instanceof Identifier &&
-          activeExtensionReceiverTypeName &&
-          activeState.implicitReceiverExtensionIdentifiers.has(call.callee as Node)
+          e.extensionReceiverTypeName &&
+          e.implicitReceiverExtensionIdentifiers.has(call.callee as Node)
         ) {
           const methodName = (call.callee as Identifier).name;
-          const resolvedReceiverType = activeState.implicitReceiverExtensionIdentifiers.get(call.callee as Node)!;
+          const resolvedReceiverType = e.implicitReceiverExtensionIdentifiers.get(call.callee as Node)!;
           const receiverMethods = [
-            ...(activeState.extensionMethods.get(resolvedReceiverType) ?? []),
-            ...universalExtensionMethods()
+            ...(e.extensionMethods.get(resolvedReceiverType) ?? []),
+            ...universalExtensionMethods(e)
           ];
           const candidates = receiverMethods?.filter((m) => m.name === methodName);
           if (candidates && candidates.length > 0) {
             const argumentTypes = call.args.map((arg) =>
-              typeMangleName(activeState.expressionTypes?.get(arg as unknown as Node))
+              typeMangleName(e.expressionTypes?.get(arg as unknown as Node))
             );
             let available: RuntimeExtensionMethodInfo | null = null;
             for (const candidate of candidates) {
@@ -1907,18 +1186,18 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
             }
             const resolvedName: string | undefined = available ? runtimeExtensionMethodName(available) : undefined;
             if (resolvedName) {
-              const thisReceiver = activeLambdaReceiverExpression ?? (activeExtensionThis ? "$this" : "this");
-              const callArguments = [thisReceiver, ...emitCallArgumentTexts(call.callee, call.args)];
-              return `${resolvedName}(${callArguments.join(", ")})`;
+              const thisReceiver = implicitReceiver(e);
+              const argumentsText = [thisReceiver, ...callArguments(e, call.callee, call.args)];
+              return `${resolvedName}(${argumentsText.join(", ")})`;
             }
           }
         }
-        const overloadedName = resolveOverloadedFunctionCall(call);
-        const calleeText = overloadedName ?? emitExpression(call.callee, PREC_MEMBER, "left");
-        const argumentsText = emitCallArgumentTexts(call.callee, call.args).join(", ");
+        const overloadedName = resolveOverloadedFunctionCall(e, call);
+        const calleeText = overloadedName ?? emitExpression(e, call.callee, PREC_MEMBER, "left");
+        const argumentsText = callArguments(e, call.callee, call.args).join(", ");
         const isClassCall =
           call.optional !== true &&
-          isConstructableCallee(call.callee);
+          isConstructableCallee(e, call.callee);
         return isClassCall
           ? `new ${calleeText}(${argumentsText})`
           : `${calleeText}${call.optional ? "?." : ""}(${argumentsText})`;
@@ -1927,9 +1206,9 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         const newExpression = expression as NewExpression;
         let base = runtimeOperand(newExpression.callee);
         while (base instanceof MemberExpression) base = runtimeOperand(base.object);
-        const calleeText = maybeWrap(emitExpression(newExpression.callee, PREC_MEMBER, "left"), base instanceof CallExpression);
+        const calleeText = wrap(emitExpression(e, newExpression.callee, PREC_MEMBER, "left"), base instanceof CallExpression);
         if (newExpression.args) {
-          return `new ${calleeText}(${emitCallArgumentTexts(newExpression.callee, newExpression.args).join(", ")})`;
+          return `new ${calleeText}(${callArguments(e, newExpression.callee, newExpression.args).join(", ")})`;
         }
         return `new ${calleeText}`;
       }
@@ -1939,11 +1218,11 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         if (unary.operator === "go") {
           // `go expr` is a compile-time marker that opts out of sync auto-await; emit the inner
           // expression unchanged so the underlying Promise flows through untouched.
-          return emitExpression(unary.argument, parentPrecedence, side);
+          return emitExpression(e, unary.argument, parentPrecedence, side);
         }
-        const unaryOperatorMethod = resolveUnaryOperatorMethod(unary);
+        const unaryOperatorMethod = resolveUnaryOperatorMethod(e, unary);
         if (unaryOperatorMethod) {
-          const argumentText = emitExpression(unary.argument, PREC_MEMBER, "left");
+          const argumentText = emitExpression(e, unary.argument, PREC_MEMBER, "left");
           return `${argumentText}.${unaryOperatorMethod.emittedName}()`;
         }
         const unaryOperator =
@@ -1955,90 +1234,89 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
           unary.operator === "yield*"
             ? `${unary.operator} `
             : unary.operator;
-        const operand = emitExpression(unary.argument, PREC_UNARY, "right");
+        const operand = emitExpression(e, unary.argument, PREC_UNARY, "right");
         // Adjacent signs would become an increment or decrement token.
         const separate = (unaryOperator === "+" || unaryOperator === "-") && operand.startsWith(unaryOperator);
-        const unaryText = unaryOperator + maybeWrap(operand, separate);
-        if (unary.operator === "-" && isBuiltinTypeNamed(activeState.expressionTypes?.get(expression), "int")) {
+        const unaryText = unaryOperator + wrap(operand, separate);
+        if (unary.operator === "-" && isBuiltinTypeNamed(e.expressionTypes?.get(expression), "int")) {
           currentPrecedence = PREC_MEMBER;
           return `(${unaryText} | 0)`;
         }
-        if (isLongExpression(expression)) currentPrecedence = PREC_MEMBER;
-        return wrapLongExpressionIfNeeded(expression, unaryText);
+        if (isLongExpression(e, expression)) currentPrecedence = PREC_MEMBER;
+        return wrapLongExpressionIfNeeded(e, expression, unaryText);
       }
       case NodeKind.UpdateExpression: {
         const update = expression as UpdateExpression;
-        const delegateUpdate = emitVariableDelegateUpdate(update);
+        const delegateUpdate = emitVariableDelegateUpdate(e, update);
         if (delegateUpdate) {
           return delegateUpdate;
         }
-        const extensionUpdate = emitExtensionPropertyWrite(update, discarded);
+        const extensionUpdate = extensionPropertyWrite(e, update, discarded);
         if (extensionUpdate) return extensionUpdate;
-        const integerUpdate = emitIntegerWrite(update.argument, update.operator === "++" ? "+" : "-", undefined, update.prefix);
+        const integerUpdate = integerWrite(e, update.argument, update.operator === "++" ? "+" : "-", undefined, update.prefix);
         if (integerUpdate) {
           currentPrecedence = PREC_MEMBER;
           return integerUpdate;
         }
         if (update.prefix) {
-          return `${update.operator}${emitExpression(update.argument, PREC_UNARY, "right")}`;
+          return `${update.operator}${emitExpression(e, update.argument, PREC_UNARY, "right")}`;
         }
-        return `${emitExpression(update.argument, PREC_UPDATE, "left")}${update.operator}`;
+        return `${emitExpression(e, update.argument, PREC_UPDATE, "left")}${update.operator}`;
       }
       case NodeKind.SpreadExpression:
-        return `...${emitExpression((expression as SpreadExpression).argument, PREC_UNARY, "right")}`;
+        return `...${emitExpression(e, (expression as SpreadExpression).argument, PREC_UNARY, "right")}`;
       case NodeKind.NamedArgument:
         // Reached only when a named argument is emitted outside a call's
         // argument list; emit its value so the output stays valid.
-        return emitExpression((expression as NamedArgument).value, parentPrecedence, side);
+        return emitExpression(e, (expression as NamedArgument).value, parentPrecedence, side);
       case NodeKind.ArrayLiteral:
-        return array(expression as ArrayLiteral, emitListElement, emitControlInitializer);
+        return array(e, expression as ArrayLiteral);
       case NodeKind.IfStatement:
-        return emitControlInitializer(expression);
+        return emitControlInitializer(e, expression);
       case NodeKind.ArrayComprehension:
-        return comprehension(expression as ArrayComprehension, nextGeneratedSymbol("$$comprehension"),
-          activeState.autoAwaitExpressions, emitListElement, emitForStatement);
+        return comprehension(e, expression as ArrayComprehension);
       case NodeKind.ObjectLiteral: {
         const objectLiteral = expression as ObjectLiteral;
         return `{${objectLiteral.properties
           .map((property) => {
             if (property instanceof ObjectSpreadProperty) {
-              return `...${emitExpression((property as ObjectSpreadProperty).argument)}`;
+              return `...${emitListElement(e, property.argument)}`;
             }
             const objectProperty = property as ObjectProperty;
             if (objectProperty.shorthand && objectProperty.value instanceof AssignmentExpression) {
-              return emitExpression(objectProperty.value);
+              return emitExpression(e, objectProperty.value);
             }
             if (objectProperty.shorthand && objectProperty.key instanceof Identifier) {
               const identifier = objectProperty.key as Identifier;
-              const delegate = activeState.variableDelegates.get(identifier.name);
+              const delegate = e.variableDelegates.get(identifier.name);
               return delegate
-                ? `${identifier.name}: ${emitVariableDelegateRead(delegate)}`
+                ? `${identifier.name}: ${read(delegate)}`
                 : identifier.name;
             }
-            const key = emitObjectPropertyKey(objectProperty.key, objectProperty.computed);
+            const key = emitObjectPropertyKey(e, objectProperty.key, objectProperty.computed);
             if (objectProperty.method && objectProperty.value instanceof FunctionExpression) {
               const fn = objectProperty.value as FunctionExpression;
               const prefix = objectProperty.accessorKind ? objectProperty.accessorKind + " " : asyncEmitPrefix(fn.async, fn.sync);
-              return withVariableDelegateShadows<string>(
+              return withVariableDelegateShadows<string>(e,
                 functionParameterBindingNames(fn.parameters),
-                () => `${prefix}${key}(${emitFunctionParameters(fn.parameters)}) ${emitScopedBlock(fn.body)}`
+                (e) => `${prefix}${key}(${emitFunctionParameters(e, fn.parameters)}) ${scopedBlock(e, fn.body)}`
               );
             }
-            return `${key}: ${emitListElement(objectProperty.value)}`;
+            return `${key}: ${emitListElement(e, objectProperty.value)}`;
           })
           .join(", ")}}`;
       }
       case NodeKind.ArrowFunctionExpression: {
         const arrow = expression as ArrowFunctionExpression;
-        if (arrow.contextualObjectLiteral && !(activeState.expressionTypes?.get(expression as unknown as Node) instanceof FunctionType)) {
-          return emitExpression(arrow.contextualObjectLiteral, parentPrecedence, side);
+        if (arrow.contextualObjectLiteral && !(e.expressionTypes?.get(expression as unknown as Node) instanceof FunctionType)) {
+          return emitExpression(e, arrow.contextualObjectLiteral, parentPrecedence, side);
         }
-        const receiverInfo = activeState.receiverLambdas.get(arrow as Node);
+        const receiverInfo = e.receiverLambdas.get(arrow as Node);
         const valueParameters = receiverInfo?.implicitReceiverAlias ? arrow.parameters.slice(1) : arrow.parameters;
         const receiverName = receiverInfo
-          ? `__vexa_receiver_${sanitizeManglePart(receiverInfo.label)}_${activeState.generatedSymbolCounter++}`
+          ? nextGeneratedSymbol(e, `__vexa_receiver_${sanitizeManglePart(receiverInfo.label)}`)
           : null;
-        const valueParameterText = emitFunctionParameters(valueParameters);
+        const valueParameterText = emitFunctionParameters(e, valueParameters);
         const emittedParameters = receiverName
           ? valueParameterText.length > 0 ? `${receiverName}, ${valueParameterText}` : receiverName
           : valueParameterText;
@@ -2046,57 +1324,54 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
         const shadowNames = receiverName
           ? [receiverName, ...functionParameterBindingNames(valueParameters)]
           : functionParameterBindingNames(valueParameters);
-        return withVariableDelegateShadows<string>(shadowNames, () => {
-          const previousReceiver = activeLambdaReceiverExpression;
-          const previousLabels = activeLambdaReceiverLabels;
-          const previousReceiverType = activeExtensionReceiverTypeName;
+        return withVariableDelegateShadows<string>(e, shadowNames, (e) => {
           if (receiverInfo && receiverName) {
-            activeLambdaReceiverExpression = receiverName;
-            activeLambdaReceiverLabels = new Map(previousLabels).set(receiverInfo.label, receiverName);
-            activeExtensionReceiverTypeName = typeToString(receiverInfo.receiverType).replace(/<.*$/, "");
+            e = {
+              ...e,
+              lambdaReceiverExpression: receiverName,
+              lambdaReceiverLabels: new Map(e.lambdaReceiverLabels).set(receiverInfo.label, receiverName),
+              extensionReceiverTypeName: typeToString(receiverInfo.receiverType).replace(/<.*$/, "")
+            };
           }
-          try {
-            const receiverAlias = receiverInfo?.implicitReceiverAlias && receiverName
-              ? `const it = ${receiverName};`
-              : "";
-            const prefix = `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => `;
-            if (arrow.body instanceof BlockStatement) {
-              const block = emitScopedBlock(arrow.body as BlockStatement);
-              return prefix + (receiverAlias ? `{\n${receiverAlias}${block.slice(1)}` : block);
-            }
-            const bodyExpression = arrow.body as Expr;
-            const scope = withOptionalAssignmentTempScope<string>(() => emitListElement(bodyExpression));
-            const bodyText = scope.result;
-            if (scope.temps.length > 0) {
-              const temps = emitOptionalAssignmentTempDeclaration(scope.temps);
-              const declarations = receiverAlias ? `${receiverAlias}\n${temps}` : temps;
-              return prefix + `{\n${declarations}\nreturn ${bodyText};\n}`;
-            }
-            if (receiverAlias) {
-              return prefix + `{ ${receiverAlias} return ${bodyText}; }`;
-            }
-            return prefix + (bodyText.startsWith("{") ? `(${bodyText})` : bodyText);
-          } finally {
-            activeLambdaReceiverExpression = previousReceiver;
-            activeLambdaReceiverLabels = previousLabels;
-            activeExtensionReceiverTypeName = previousReceiverType;
+          const receiverAlias = receiverInfo?.implicitReceiverAlias && receiverName
+            ? `const it = ${receiverName};`
+            : "";
+          const prefix = `${asyncEmitPrefix(arrow.async, arrow.sync)}${parameters} => `;
+          if (arrow.body instanceof BlockStatement) {
+            const block = scopedBlock(e, arrow.body as BlockStatement);
+            return prefix + (receiverAlias ? `{\n${receiverAlias}${block.slice(1)}` : block);
           }
+          const bodyExpression = arrow.body as Expr;
+          const scope = withOptionalAssignmentScope<string>(e, () => emitListElement(e, bodyExpression));
+          const bodyText = scope.result;
+          if (scope.temps.length > 0) {
+            const temps = optionalAssignmentDeclaration(scope.temps);
+            const declarations = receiverAlias ? `${receiverAlias}\n${temps}` : temps;
+            return prefix + `{\n${declarations}\nreturn ${bodyText};\n}`;
+          }
+          if (receiverAlias) {
+            return prefix + `{ ${receiverAlias} return ${bodyText}; }`;
+          }
+          return prefix + (bodyText.startsWith("{") ? `(${bodyText})` : bodyText);
         });
       }
       case NodeKind.FunctionExpression: {
         const fn = expression as FunctionExpression;
         const name = fn.name ? ` ${fn.name.name}` : "";
-        return withVariableDelegateShadows<string>(
+        return withVariableDelegateShadows<string>(e,
           functionParameterBindingNames(fn.parameters),
-          () => `${asyncEmitPrefix(fn.async, fn.sync)}function${fn.generator === true ? "*" : ""}${name}(${emitFunctionParameters(fn.parameters)}) ${emitScopedBlock(fn.body)}`
+          (e) => `${asyncEmitPrefix(fn.async, fn.sync)}function${fn.generator === true ? "*" : ""}${name}(${emitFunctionParameters(e, fn.parameters)}) ${scopedBlock(e, fn.body)}`
         );
       }
       case NodeKind.ClassExpression:
-        return emitClassLike(expression as ClassExpression);
-      case NodeKind.JsxElement:
-        return emitJsxElement(expression as JsxElement);
+        return classWithName(e, expression as ClassExpression);
+      case NodeKind.JsxElement: {
+        const element = expression as JsxElement;
+        const tag = element.reference ? emitListElement(e, element.reference) : JSON.stringify(element.tagName);
+        return jsxCall(e, tag, jsxProperties(e, element.attributes), element.children);
+      }
       case NodeKind.JsxFragment:
-        return emitJsxFragment(expression as JsxFragment);
+        return jsxCall(e, e.jsxFragmentFactory, "null", (expression as JsxFragment).children);
       default:
         return "undefined";
     }
@@ -2105,10 +1380,10 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
   let self: string = emitSelf();
   let effectivePrecedence = currentPrecedence;
 
-  if (isAutoAwaited(expression)) {
+  if (isAutoAwaited(e, expression)) {
     // Wrap the (Promise-typed) expression in an implicit `await`. The awaited result binds as a
     // unary expression, so parenthesize the operand when it would otherwise bind looser.
-    self = `await ${maybeWrap(self, currentPrecedence < PREC_UNARY)}`;
+    self = `await ${wrap(self, currentPrecedence < PREC_UNARY)}`;
     effectivePrecedence = PREC_UNARY;
   }
 
@@ -2123,146 +1398,23 @@ function emitExpression(expression: Expr, parentPrecedence: number = 0, side: "l
   return self;
 }
 
-function runtimeEnumInfo(enumStatement: EnumStatement): RuntimeEnumInfo {
-  const rawValues: Array<string | number> = [];
-  let nextNumericValue = 0;
-  for (const member of enumStatement.members) {
-    if (!member.initializer) {
-      rawValues.push(nextNumericValue);
-      nextNumericValue += 1;
-      continue;
-    }
-    if (member.initializer instanceof IntLiteral || member.initializer instanceof CharacterLiteral) {
-      rawValues.push(member.initializer.value);
-      nextNumericValue = member.initializer.value + 1;
-      continue;
-    }
-    if (member.initializer instanceof StringLiteral) {
-      rawValues.push((member.initializer as StringLiteral).value);
-    }
-  }
-  return {
-    memberNames: new Set(enumStatement.members.map((member) => member.name.name)),
-    rawValues
-  };
-}
-
-function emitEnumComputedMemberExpression(member: MemberExpression, objectText: string): string | null {
-  const directEnumName =
-    member.object instanceof Identifier
-      ? (member.object as Identifier).name
-      : null;
-  const objectType = activeState.expressionTypes?.get(member.object as unknown as Node);
-  const enumName =
-    directEnumName && activeState.enumInfos.has(directEnumName)
-      ? directEnumName
-      : objectType instanceof NamedType && activeState.enumInfos.has(objectType.name)
-        ? objectType.name
-        : null;
-  if (!enumName) {
-    return null;
-  }
-  const enumInfo = activeState.enumInfos.get(enumName);
-  if (!enumInfo) {
-    return null;
-  }
-
-  const keyText = emitExpression(member.property);
-  const memberNameList: string[] = [];
-  for (const memberName of enumInfo.memberNames) memberNameList.push(memberName);
-  const memberNames = JSON.stringify(memberNameList);
-  const body = `(function ($enum, $key) { return ${memberNames}.includes($key) ? $enum[$key] : Object.values($enum).includes($key) ? $key : undefined; })(${objectText}, ${keyText})`;
-  return member.optional ? `(${objectText} == null ? undefined : ${body})` : body;
-}
-
-function emitFunctionParameters(parameters: FunctionParameter[]): string {
+export function emitFunctionParameters(e: Emitter, parameters: FunctionParameter[]): string {
   return parameters
     .filter((parameter) => parameter.thisParameter !== true)
     .map((parameter) => {
       const restPrefix = parameter.rest ? "..." : "";
       if (parameter.defaultValue) {
-        return `${restPrefix}${emitBindingName(parameter.name)} = ${emitListElement(parameter.defaultValue)}`;
+        return `${restPrefix}${bindingName(e, parameter.name)} = ${emitListElement(e, parameter.defaultValue)}`;
       }
-      return `${restPrefix}${emitBindingName(parameter.name)}`;
+      return `${restPrefix}${bindingName(e, parameter.name)}`;
     })
     .join(", ");
 }
 
-function emitBindingElement(element: BindingElement, objectPattern: boolean): string {
-  const rest = element.rest ? "..." : "";
-  const name = emitBindingName(element.name);
-  const property = objectPattern && element.propertyName
-    ? `${emitObjectPropertyKey(element.propertyName, element.computed)}: `
-    : "";
-  const initializer = element.initializer ? ` = ${emitListElement(element.initializer)}` : "";
-  return `${rest}${property}${name}${initializer}`;
-}
-
-function emitBindingName(binding: BindingName): string {
-  if (binding instanceof Identifier) return resolveJsName(binding.name);
-  if (binding instanceof ObjectBindingPattern) {
-    return `{ ${binding.elements.map((element) => emitBindingElement(element, true)).join(", ")} }`;
-  }
-  const elements = binding.elements.map((element) => element instanceof BindingHole ? "" : emitBindingElement(element, false)).join(", ");
-  const trailingHole = binding.elements.at(-1) instanceof BindingHole ? "," : "";
-  return `[${elements}${trailingHole}]`;
-}
-
-function emitNamedInitializer(expression: Expr, name: string | undefined): string {
-  return expression instanceof ClassExpression && !expression.name && name
-    ? emitClassLike(expression, undefined, name)
-    : emitListElement(expression);
-}
-
-function emitDefaultExpression(expression: Expr): string {
+export function emitDefaultExpression(e: Emitter, expression: Expr): string {
   return expression instanceof ClassExpression && !expression.name
-    ? emitClassLike(expression, undefined, "default")
-    : emitExpression(expression);
-}
-
-function emitVarDeclarator(declarator: VarDeclarator): string {
-  if (declarator.delegate && declarator.name instanceof Identifier) {
-    return `${variableDelegateBackingName(declarator.name.name)} = ${emitListElement(declarator.delegate)}`;
-  }
-  if (declarator.initializer) {
-    return `${emitBindingName(declarator.name)} = ${emitNamedInitializer(declarator.initializer, declarator.name instanceof Identifier ? declarator.name.name : undefined)}`;
-  }
-  return emitBindingName(declarator.name);
-}
-
-function emitVarStatementBody(statement: VarStatement): string {
-  if (statement.declarations && statement.declarations.length > 0) {
-    return statement.declarations.map((declaration) => emitVarDeclarator(declaration)).join(", ");
-  }
-  if (statement.initializer) {
-    return `${emitBindingName(statement.name)} = ${emitNamedInitializer(statement.initializer, statement.name instanceof Identifier ? statement.name.name : undefined)}`;
-  }
-  return emitBindingName(statement.name);
-}
-
-function emitVarStatement(statement: VarStatement): string {
-  if (statement.declared) {
-    return "";
-  }
-  if (statement.declarations && statement.declarations.some((declaration) => declaration.delegate)) {
-    return statement.declarations.map((declaration) => {
-      const kind = declaration.delegate ? "const" : normalizeVarKind(statement.declarationKind);
-      return `${kind} ${emitVarDeclarator(declaration)};`;
-    }).join("\n");
-  }
-  if (statement.delegate && statement.name instanceof Identifier) {
-    return `const ${variableDelegateBackingName(statement.name.name)} = ${emitListElement(statement.delegate)};`;
-  }
-  return `${normalizeVarKind(statement.declarationKind)} ${emitVarStatementBody(statement)};`;
-}
-
-function emitBlock(statement: BlockStatement): string {
-  if (statement.body.length === 0) {
-    return "{}";
-  }
-  return withVariableDelegateScope(statement.body, () => `{
-${statement.body.map((child) => emitStatement(child)).join("\n")}
-}`);
+    ? classWithName(e, expression, undefined, "default")
+    : emitExpression(e, expression);
 }
 
 function shouldWrapExpressionStatement(expression: Expr): boolean {
@@ -2273,896 +1425,54 @@ function shouldWrapExpressionStatement(expression: Expr): boolean {
   return left instanceof ObjectLiteral || left instanceof ArrayLiteral;
 }
 
-function emitScopedBlock(statement: BlockStatement): string {
-  const scope = withVariableDelegateScope(statement.body, () =>
-    withOptionalAssignmentTempScope<string[]>(() =>
-      statement.body.map((child) => emitStatement(child))
-    )
-  );
-  const emittedStatements = scope.result;
-  const temps = scope.temps;
-  const lines = temps.length > 0
-    ? [emitOptionalAssignmentTempDeclaration(temps), ...emittedStatements]
-    : emittedStatements;
-  if (lines.length === 0) {
-    return "{}";
-  }
-  return `{
-${lines.join("\n")}
-}`;
-}
-
-function emitForIteratorHeader(iterator: ForStatement["iterator"]): string {
-  if (!iterator) {
-    return "";
-  }
-
-  if (iterator instanceof VarStatement) {
-    const varStatement = iterator as VarStatement;
-    return `${normalizeVarKind(varStatement.declarationKind)} ${emitVarStatementBody(varStatement)}`;
-  }
-
-  if (iterator instanceof Identifier) {
-    return (iterator as Identifier).name;
-  }
-
-  return emitExpression(iterator as Expr);
-}
-
-function classInstanceMemberNames(statement: ClassStatement, members: Array<ClassFieldMember | ClassMethodMember>): Set<string> {
-  const names = new Set<string>();
-  for (const parameter of statement.primaryConstructorParameters ?? []) {
-    names.add(parameter.name.name);
-  }
-  for (const member of members) {
-    if (!(member instanceof ClassMethodMember) || member.name.name !== "constructor") continue;
-    const constructor = member as ClassMethodMember;
-    for (const parameter of constructor.parameters) {
-      if (parameter.name instanceof Identifier && (parameter.accessModifier !== undefined || parameter.isReadonly === true)) {
-        names.add(parameter.name.name);
-      }
-    }
-  }
-  for (const member of members) {
-    if (member.name.name !== "constructor" && member.isStatic !== true) {
-      names.add(member.name.name);
-    }
-  }
-  return names;
-}
-
-function emitClassDelegateTarget(expression: Expr, instanceMemberNames: Set<string>): string {
-  if (expression instanceof ObjectLiteral) {
-    const objectLiteral = expression as ObjectLiteral;
-    if (objectLiteral.properties.length === 1) {
-      const property = objectLiteral.properties[0]!;
-      if (property instanceof ObjectProperty && (property as ObjectProperty).shorthand === true) {
-        return emitClassDelegateTarget((property as ObjectProperty).value, instanceMemberNames);
-      }
-    }
-  }
-  if (expression instanceof Identifier && instanceMemberNames.has((expression as Identifier).name)) {
-    return `this.${(expression as Identifier).name}`;
-  }
-  if (expression instanceof ArrowFunctionExpression || expression instanceof FunctionExpression) {
-    return `(${emitExpression(expression, PREC_MEMBER, "left")})()`;
-  }
-  return emitExpression(expression, PREC_MEMBER, "left");
-}
-
-function emitClassDelegateMembers(statement: ClassStatement, members: Array<ClassFieldMember | ClassMethodMember>): string[] {
-  const existingNames = new Set(members.map((member) => member.name.name));
-  const instanceMemberNames = classInstanceMemberNames(statement, members);
-  const lines: string[] = [];
-  for (const classDelegate of statement.classDelegates ?? []) {
-    for (const rawInterfaceMember of activeState.interfaceMembers.get(classDelegate.typeAnnotation.name) ?? []) {
-      const interfaceMember = rawInterfaceMember as InterfaceMember;
-      const target = emitClassDelegateTarget(classDelegate.expression, instanceMemberNames);
-      if (interfaceMember instanceof InterfacePropertyMember) {
-        const property = interfaceMember as InterfacePropertyMember;
-        if (existingNames.has(property.name.name)) continue;
-        existingNames.add(property.name.name);
-        lines.push(`get ${property.name.name}() { return ${target}.${property.name.name}; }`);
-      } else {
-        const method = interfaceMember as InterfaceMethodMember;
-        if (existingNames.has(method.name.name)) continue;
-        existingNames.add(method.name.name);
-        const parameters = emitFunctionParameters(method.parameters);
-        const argumentNames = method.parameters
-          .filter((parameter) => parameter.thisParameter !== true)
-          .map((parameter) => (parameter.name as Identifier).name);
-        lines.push(`${method.name.name}(${parameters}) { return ${target}.${method.name.name}(${argumentNames.join(", ")}); }`);
-      }
-    }
-  }
-  return lines;
-}
-
-function emitClassPrimaryConstructor(
-  parameters: ClassPrimaryConstructorParameter[] | undefined,
-  members: Array<ClassFieldMember | ClassMethodMember>,
-  initBlocks: readonly ClassInitBlock[] = [],
-  baseArguments: readonly Expr[] | undefined = undefined,
-  hasBaseClass = false,
-  decorations?: ClassDecorators
-): string | null {
-  if ((!parameters || parameters.length === 0) && baseArguments === undefined) {
-    return null;
-  }
-
-  const hasExplicitConstructor = members.some(
-    (member) => member instanceof ClassMethodMember && member.name.name === "constructor"
-  );
-  if (hasExplicitConstructor) {
-    return null;
-  }
-
-  const primaryParameters = parameters ?? [];
-  const params = primaryParameters
-    .map((parameter) => {
-      const name = parameter.name.name;
-      return parameter.defaultValue ? `${name} = ${emitListElement(parameter.defaultValue)}` : name;
-    })
-    .join(", ");
-  const assignments: string[] = [];
-
-  if (hasBaseClass) {
-    assignments.push(`super(${(baseArguments ?? []).map((argument) => emitListElement(argument)).join(", ")});`);
-  }
-
-  for (const parameter of primaryParameters) {
-    assignments.push(`this.${(parameter.name as Identifier).name} = ${(parameter.name as Identifier).name};`);
-  }
-  for (const member of members) {
-    if (
-      !(member instanceof ClassFieldMember) ||
-      member.isStatic === true ||
-      member.computed === true ||
-      (!member.initializer && !decorations?.indices.has(member))
-    ) {
-      continue;
-    }
-    const index = decorations?.indices.get(member);
-    const value = member.initializer ? emitListElement(member.initializer) : "void 0";
-    if (index !== undefined && decorations) {
-      assignments.push(`this.${member.name.name} = ${decorations.state}.init(${index}, this, ${value});`);
-      assignments.push(`${decorations.state}.after(${index}, this);`);
-    } else {
-      assignments.push(`this.${member.name.name} = ${value};`);
-    }
-  }
-  for (const initBlock of initBlocks) {
-    assignments.push(...initBlock.body.body.map((statement) => emitStatement(statement)));
-  }
-
-  return `constructor(${params}) {${assignments.length > 0 ? ` ${assignments.join(" ")}` : ""} }`;
-}
-
-function isParameterProperty(parameter: FunctionParameter): boolean {
-  return parameter.accessModifier !== undefined || parameter.isReadonly === true;
-}
-
-function emitConstructorBlock(method: ClassMethodMember, initBlocks: readonly ClassInitBlock[] = []): string {
-  const assignments = method.parameters
-    .filter(isParameterProperty)
-    .map((parameter) => `this.${(parameter.name as Identifier).name} = ${(parameter.name as Identifier).name};`);
-  const scope = withOptionalAssignmentTempScope<string[]>(() =>
-    method.body.body.map((statement) => emitStatement(statement))
-  );
-  const emittedStatements = scope.result;
-  const temps = scope.temps;
-  const firstStatement = method.body.body[0];
-  const insertAt = firstStatement instanceof ExprStatement &&
-    (firstStatement as ExprStatement).expression instanceof CallExpression &&
-    ((firstStatement as ExprStatement).expression as CallExpression).callee instanceof Identifier &&
-    (((firstStatement as ExprStatement).expression as CallExpression).callee as Identifier).name === "super"
-      ? 1
-      : 0;
-  if (temps.length > 0) {
-    emittedStatements.splice(insertAt, 0, emitOptionalAssignmentTempDeclaration(temps));
-  }
-  if (assignments.length === 0 && temps.length === 0 && initBlocks.length === 0) {
-    return emitBlock(method.body);
-  }
-  if (assignments.length > 0) {
-    emittedStatements.splice(insertAt, 0, assignments.join("\n"));
-  }
-  if (initBlocks.length > 0) {
-    const emittedInitStatements = initBlocks.flatMap((initBlock) =>
-      initBlock.body.body.map((statement) => emitStatement(statement))
-    );
-    emittedStatements.splice(insertAt + (assignments.length > 0 ? 1 : 0), 0, ...emittedInitStatements);
-  }
-  return `{
-${emittedStatements.join("\n")}
-}`;
-}
-
-function emitClassMember(
-  member: ClassFieldMember | ClassMethodMember,
-  initBlocks: readonly ClassInitBlock[] = [],
-  initializeInstanceFieldInConstructor = false,
-  accessorName = "",
-  decorations?: ClassDecorators,
-  legacyKey?: string
-): string {
-  const index = decorations?.indices.get(member);
-  const state = decorations?.state;
-  const computedKey = (key: Expr): string => {
-    const slot = decorations?.keys.get(member);
-    if (slot !== undefined) return `[${state}.key(${slot})]`;
-    const name = emitExpression(key);
-    return legacyKey ? `[${legacyKey} = ${name}]` : `[${name}]`;
-  };
-  const staticPrefix = member.isStatic === true ? "static " : "";
-  if (member instanceof ClassFieldMember) {
-    const field = member as ClassFieldMember;
-    const fieldName = field.computed === true
-      ? computedKey(field.computedKey!)
-      : field.name.name;
-    let declaration = fieldName;
-    let suffix = "";
-    if (field.autoAccessor) {
-      declaration = accessorName;
-      const hidden = index !== undefined && fieldName.startsWith("#");
-      const key = hidden ? `[${state}.hidden(${index})]` : fieldName;
-      suffix = `\n${staticPrefix}get ${key}() { return this.${declaration}; }\n${staticPrefix}set ${key}(value) { this.${declaration} = value; }`;
-      if (hidden) {
-        suffix += `\n${staticPrefix}get ${fieldName}() { return ${state}.descriptor(${index}).get.call(this); }`;
-        suffix += `\n${staticPrefix}set ${fieldName}(value) { ${state}.descriptor(${index}).set.call(this, value); }`;
-      }
-    }
-    const value = field.initializer && !initializeInstanceFieldInConstructor ? emitListElement(field.initializer) : "";
-    if (index !== undefined && !initializeInstanceFieldInConstructor) {
-      const after = field.isStatic
-        ? `static { ${state}.after(${index}, this); }`
-        : `#${state}After${index} = ${state}.after(${index}, this);`;
-      return `${staticPrefix}${declaration} = ${state}.init(${index}, this, ${value || "void 0"});\n${after}${suffix}`;
-    }
-    return `${staticPrefix}${declaration}${value ? " = " + value : ""};${suffix}`;
-  }
-
-  const method = member as ClassMethodMember;
-  const accessorPrefix = method.accessorKind ? `${method.accessorKind} ` : "";
-  const asyncPrefix = asyncEmitPrefix(method.async, method.sync);
-  const generatorPrefix = method.generator === true ? "*" : "";
-  const methodName = method.computed
-    ? computedKey(method.computedKey!)
-    : method.operator
-      ? operatorMethodName(method.operator, method.parameters)
-      : method.name.name;
-  return withVariableDelegateShadows<string>(functionParameterBindingNames(method.parameters), () => {
-    const body = methodName === "constructor" ? emitConstructorBlock(method, initBlocks) : emitScopedBlock(method.body);
-    const hidden = index !== undefined && methodName.startsWith("#");
-    const key = hidden ? `[${state}.hidden(${index})]` : methodName;
-    const code = `${staticPrefix}${asyncPrefix}${accessorPrefix}${generatorPrefix}${key}(${emitFunctionParameters(method.parameters)}) ${body}`;
-    if (!hidden) return code;
-    const descriptor = `${state}.descriptor(${index})`;
-    const forward = method.accessorKind === "set"
-      ? `set ${methodName}(value) { ${descriptor}.set.call(this, value); }`
-      : `get ${methodName}() { return ${descriptor}.${method.accessorKind ? "get.call(this)" : "value"}; }`;
-    return `${code}\n${staticPrefix}${forward}`;
-  });
-}
-
 const hostIntrinsics = new Map(Object.entries(hostIntrinsicExpressions));
 
-function emitForeignLibraryClass(statement: ClassStatement, resolvedName: string): string {
-  const library = foreignLibraryForClass(statement)!;
-  const methods = statement.members.filter((member): member is ClassMethodMember => member instanceof ClassMethodMember);
-  const descriptors: string[] = [];
-  const methodLines: string[] = [];
-  for (const method of methods) {
-    const symbolName = foreignSymbolName(method);
-    const signatureOnly = method.missingBody || (statement.declared && method.body.body.length === 0);
-    if (!method.isStatic || !signatureOnly || method.typeParameters?.length || method.parameters.some((parameter) =>
-      !(parameter.name instanceof Identifier) || parameter.rest)) {
-      throw new Error("@FFILibrary supports static, non-generic signature-only methods with identifier parameters");
+export function extensionProperty(e: Emitter, property: VarStatement, receiverType: string, prefix: string): string {
+  e = { ...e, extensionThis: true, extensionReceiverTypeName: receiverType };
+  if (property.accessors && property.accessors.length > 0) {
+    const propertyName = (property.name as Identifier).name;
+    const getter = property.accessors.find((accessor) => accessor.accessorKind === "get");
+    const setter = property.accessors.find((accessor) => accessor.accessorKind === "set");
+    const emittedStatements: string[] = [];
+    if (getter) {
+      emittedStatements.push(
+        `${prefix}const ${extensionPropertyRuntimeName(receiverType, propertyName)} = ($this) => ${scopedBlock(e, getter.body)};`
+      );
     }
-    const parameterTypes = method.parameters.map((parameter) => {
-      const typeName = parameter.typeAnnotation?.name ?? "";
-      const mapped = activeState.foreignStructNames.has(typeName) ? "buffer" : foreignDenoType(typeName);
-      if (!mapped) throw new Error(`@FFILibrary cannot map parameter type '${typeName}'`);
-      return mapped;
-    });
-    const declaredReturnTypeName = method.returnType?.name ?? "void";
-    const returnDefinition = foreignReturnDefinition(declaredReturnTypeName);
-    const returnTypeName = returnDefinition.valueTypeName;
-    const resultType = foreignDenoType(returnTypeName, true);
-    if (!resultType) throw new Error(`@FFILibrary cannot map return type '${declaredReturnTypeName}'`);
-    descriptors.push(`${method.name.name}: {${symbolName !== method.name.name ? ` name: ${JSON.stringify(symbolName)},` : ""} parameters: ${JSON.stringify(parameterTypes)}, result: ${JSON.stringify(resultType)}${returnDefinition.async ? ", nonblocking: true" : ""} }`);
-
-    const parameters = method.parameters.map((parameter) => (parameter.name as Identifier).name);
-    const preamble: string[] = [];
-    const argumentsText = method.parameters.map((parameter, index) => {
-      const name = (parameter.name as Identifier).name;
-      if (parameter.typeAnnotation?.name === "string") {
-        const encodedName = `__vexa_argument_${index}`;
-        preamble.push(`const ${encodedName} = new TextEncoder().encode(${name} + "\\0");`);
-        return encodedName;
-      }
-      if (parameter.typeAnnotation?.name === "ArrayBuffer") return `new Uint8Array(${name})`;
-      if (parameter.typeAnnotation?.name === "FFIPointer") return `${name}?.pointer ?? null`;
-      if (activeState.foreignStructNames.has(parameter.typeAnnotation?.name ?? "")) return `new Uint8Array(${name}.buffer)`;
-      if (parameter.typeAnnotation?.name === "boolean") return `(${name} ? 1 : 0)`;
-      return name;
-    }).join(", ");
-    const invocation = `__vexa_library().symbols.${method.name.name}(${argumentsText})`;
-    const convertResult = (value: string): string => returnTypeName === "boolean"
-      ? `${value} !== 0`
-      : returnTypeName === "FFIPointer"
-        ? `__vexa_pointer(${value})`
-        : value;
-    const result = returnDefinition.async
-      ? returnTypeName === "void"
-        ? `return ${invocation};`
-        : `return ${invocation}.then(__vexa_result => ${convertResult("__vexa_result")});`
-      : returnTypeName === "void"
-        ? `${invocation};`
-        : `return ${convertResult(invocation)};`;
-    methodLines.push(`static ${method.name.name}(${parameters.join(", ")}) { ${[...preamble, result].join(" ")} }`);
-  }
-  return [
-    `const ${resolvedName} = (() => {`,
-    `const __vexa_paths = ${JSON.stringify(library.paths)};`,
-    `const __vexa_symbols = { ${descriptors.join(", ")} };`,
-    foreignLibraryRuntime.trimEnd(),
-    `throw new Error("Unable to open native library for ${resolvedName}: " + String(__vexa_error ?? __vexa_paths.join(", ")));`,
-    "};",
-    `return class ${resolvedName} { ${methodLines.join(" ")} };`,
-    "})();",
-  ].join("\n");
-}
-
-function emitForeignStructClass(statement: ClassStatement, resolvedName: string): string {
-  const definition = foreignStructForClass(statement)!;
-  const constructorFields = definition.fields.filter((field) => field.constructorParameter);
-  const parameters = constructorFields.map((field) =>
-    `${field.name}${field.constructorDefaultValue ? ` = ${emitExpression(field.constructorDefaultValue)}` : ""}`
-  ).join(", ");
-  const assignments = constructorFields.map((field) => `this.${field.name} = ${field.name};`).join(" ");
-  const accessors = definition.fields.flatMap((field) => {
-    const endian = field.size > 1 ? ", true" : "";
-    const read = `this.__vexaView.${field.dataViewGetter}(${field.offset}${endian})`;
-    const writeValue = field.typeName === "boolean"
-      ? "(value ? 1 : 0)"
-      : field.typeName === "long"
-        ? "BigInt(value)"
-        : "value";
-    const returned = field.typeName === "boolean" ? `${read} !== 0` : read;
-    return [
-      `get ${field.name}() { return ${returned}; }`,
-      `set ${field.name}(value) { this.__vexaView.${field.dataViewSetter}(${field.offset}, ${writeValue}${endian}); }`,
-    ];
-  });
-  return [
-    `class ${resolvedName} {`,
-    `static byteLength = ${definition.size};`,
-    `constructor(${parameters}) { this.buffer = new ArrayBuffer(${definition.size}); this.__vexaView = new DataView(this.buffer);${assignments ? ` ${assignments}` : ""} }`,
-    ...accessors,
-    "}",
-  ].join("\n");
-}
-
-function emitClassLike(classLike: ClassStatement | ClassExpression, resolvedName?: string, inferredName?: string): string {
-  const members = classLike.members.filter(member =>
-    !(member instanceof ClassFieldMember) || member.declared !== true
-  );
-  const initBlocks = classLike.initBlocks ?? [];
-  let runtimeBaseName = classLike.extendsType &&
-    (activeState.sourceLanguage === "typescript" ||
-      !activeState.interfaceNames.has(classLike.extendsType.name) ||
-      activeState.classNames.has(classLike.extendsType.name) ||
-      activeState.runtimeConstructorNames.has(eraseTypeArguments(classLike.extendsType.name)))
-    ? eraseTypeArguments(classLike.extendsType.name)
-    : null;
-  const factory = classLike.extendsType && classLike.extendsArguments &&
-    (activeState.sourceLanguage === "typescript" || activeState.expressionTypes?.has(classLike.extendsType));
-  if (factory && classLike.extendsType && classLike.extendsArguments) {
-    const callee = new Identifier(eraseTypeArguments(classLike.extendsType.name));
-    runtimeBaseName = emitListElement(new CallExpression(callee, classLike.extendsArguments));
-  }
-  const explicitConstructor = members.some(
-    (member) => member instanceof ClassMethodMember && member.name.name === "constructor"
-  );
-  const name = resolvedName ?? classLike.name?.name ?? "";
-  const mode = activeState.decorators;
-  // A named class expression has an immutable self binding. Methods of a
-  // replaced class must instead close over the final decorated constructor.
-  const binding = classLike instanceof ClassStatement && classLike.annotations?.some(item => activeState.expressionTypes?.has(item)) &&
-    members.some(member => containsIdentifier(member, classLike.name.name)) ? name : "";
-  const classicDefault = mode.experimentalDecorators && classLike instanceof ClassExpression && inferredName === "default"
-    ? unusedIdentifierName(classLike, "default_1") : "";
-  const legacy = mode.experimentalDecorators && (classLike instanceof ClassStatement || classicDefault)
-    ? legacyDecorators(classLike, classicDefault || name, activeState.expressionTypes, emitListElement, !!mode.emitDecoratorMetadata,
-        () => mode.helper ??= unusedIdentifierName(mode.root ?? classLike, "__decorate"), resolveJsName, reserveOptionalAssignmentTemp, mode.root)
-    : undefined;
-  const decorations = mode.experimentalDecorators ? undefined
-    : classDecorators(classLike, activeState.expressionTypes, emitListElement, operatorMethodName, binding, inferredName, runtimeBaseName);
-  if (decorations && !activeState.decorators.helper) {
-    activeState.decorators.helper = unusedIdentifierName(activeState.decorators.root ?? classLike, "$$vexaDecorate");
-  }
-  const syntheticConstructor = emitClassPrimaryConstructor(
-    classLike.primaryConstructorParameters,
-    members,
-    initBlocks,
-    factory ? undefined : classLike.extendsArguments,
-    runtimeBaseName !== null,
-    decorations
-  );
-  const initStatements = (): string => initBlocks.flatMap((block) =>
-    block.body.body.map((statement) => emitStatement(statement))
-  ).join("\n");
-  const defaultInitConstructor = !explicitConstructor && !syntheticConstructor && initBlocks.length > 0
-    ? classLike.extendsType
-      ? `constructor(...args) {\nsuper(...args);\n${initStatements()}\n}`
-      : `constructor() {\n${initStatements()}\n}`
-    : null;
-  const memberLines: string[] = [];
-  const initializeInstanceFieldsInPrimaryConstructor = syntheticConstructor !== null &&
-    (classLike.primaryConstructorParameters?.length ?? 0) > 0;
-  if (decorations) memberLines.push(...decorations.prelude);
-  if (syntheticConstructor) memberLines.push(syntheticConstructor);
-  if (defaultInitConstructor) memberLines.push(defaultInitConstructor);
-  memberLines.push(
-    ...members.map((member, memberIndex) => emitClassMember(
-      member,
-      member instanceof ClassMethodMember && member.name.name === "constructor" ? initBlocks : [],
-      initializeInstanceFieldsInPrimaryConstructor &&
-        member instanceof ClassFieldMember &&
-        member.isStatic !== true &&
-        member.computed !== true &&
-        (member.initializer !== undefined || decorations?.indices.has(member) === true),
-      member instanceof ClassFieldMember && member.autoAccessor
-        ? unusedIdentifierName(classLike, `#$$accessor${memberIndex}`) : "",
-      decorations,
-      legacy?.keys.get(member)
-    )),
-    ...emitClassDelegateMembers(classLike as ClassStatement, members)
-  );
-  const extendsClause = runtimeBaseName ? ` extends ${decorations ? decorations.state + ".base" : runtimeBaseName}` : "";
-  const internalName = binding ? "" : name;
-  if (binding && legacy?.replaceClass) memberLines.unshift(`static { ${name} = this; }`);
-  const code = `class${internalName.length > 0 ? ` ${internalName}` : ""}${extendsClause} {${memberLines.length > 0 ? `\n${memberLines.join("\n")}\n` : ""}}`;
-  if (legacy) {
-    if (classicDefault) {
-      return `(() => {\nlet ${classicDefault} = ${code};\n${legacy.calls.join("\n")}\nreturn ${classicDefault};\n})()`;
+    if (setter) {
+      const setterParameter = setter.parameters[0]
+        ? emitFunctionParameters(e, setter.parameters)
+        : "newValue";
+      emittedStatements.push(
+        `${prefix}const ${extensionPropertySetterRuntimeName(receiverType, propertyName)} = ($this, ${setterParameter}) => ${scopedBlock(e, setter.body)};`
+      );
     }
-    const declaration = !legacy.replaceClass ? code
-      : binding ? `let ${name};\n${name} = ${code};` : `let ${name} = ${code};`;
-    return [declaration, ...legacy.calls].join("\n");
+    return emittedStatements.join("\n");
   }
-  if (!decorations) return code;
-  const definition = binding ? `{ let ${binding}; return ${code}; }` : code;
-  const decorated = `${activeState.decorators.helper}(${decorations.arguments}, ${decorations.state} => ${definition})`;
-  return classLike instanceof ClassStatement ? `let ${name} = ${decorated};` : decorated;
-}
-
-function isAsyncFor(statement: ForStatement): boolean {
-  if (statement.isAwait) return true;
-  // lowerProgram creates new ForStatement objects but copies firstToken by reference via copyNodeBounds,
-  // so we match by firstToken identity rather than node identity.
-  if (!statement.firstToken) return false;
-  for (const node of activeState.asyncForStatements) {
-    if ((node as { firstToken?: unknown }).firstToken === statement.firstToken) return true;
-  }
-  return false;
-}
-
-function emitForStatement(statement: ForStatement): string {
-  if (statement.iterationKind && statement.iterator && statement.iterable) {
-    const awaitPrefix = isAsyncFor(statement) ? "await " : "";
-    if (statement.iterator instanceof Identifier) {
-      const iteratorName = (statement.iterator as Identifier).name;
-      // A reference to an existing binding is an expression. A fresh shorthand iterator is a declaration.
-      if (activeState.sourceLanguage === "typescript" || activeState.expressionTypes?.has(statement.iterator)) {
-        return `for ${awaitPrefix}(${iteratorName} ${statement.iterationKind} ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
-      }
-      return `for ${awaitPrefix}(const ${iteratorName} of ${emitListElement(statement.iterable)}) ${emitStatement(statement.body)}`;
-    }
-
-    const header = emitForIteratorHeader(statement.iterator);
-    const iterable = emitListElement(statement.iterable);
-    if (statement.iterable instanceof RangeExpression && statement.iterator instanceof VarStatement &&
-        statement.iterator.name instanceof Identifier && containsIdentifier(statement.iterable, statement.iterator.name.name)) {
-      // Evaluate the source in the outer scope even when the loop shadows a bound.
-      const item = unusedIdentifierName(statement, "$$rangeItem");
-      return `for ${awaitPrefix}(const ${item} of ${iterable}) { ${header} = ${item}; ${emitStatement(statement.body)} }`;
-    }
-    return `for ${awaitPrefix}(${header} ${statement.iterationKind} ${iterable}) ${emitStatement(statement.body)}`;
-  }
-
-  const initializer = statement.initializer
-    ? statement.initializer instanceof VarStatement
-      ? `${normalizeVarKind((statement.initializer as VarStatement).declarationKind)} ${emitVarStatementBody(statement.initializer as VarStatement)}`
-      : emitExpression(statement.initializer as Expr)
-    : "";
-  const condition = statement.condition ? emitExpression(statement.condition) : "";
-  const update = statement.update ? emitExpression(statement.update) : "";
-
-  return `for (${initializer}; ${condition}; ${update}) ${emitStatement(statement.body)}`;
-}
-
-
-function emitEnumStatement(statement: EnumStatement): string {
-  if (statement.declared) {
-    return "";
-  }
-
-  const name = resolveJsName(statement.name.name);
-  const lines: string[] = [`var ${name};`, `(function (${name}) {`];
-  let nextNumericValue: number | string = 0;
-  const emittedMemberNames = new Set<string>();
-  for (const member of statement.members) {
-    const memberName = member.name.name;
-    if (member.initializer) {
-      const initializer = emitEnumInitializerExpression(member.initializer, name, emittedMemberNames);
-      if (member.initializer instanceof StringLiteral) {
-        lines.push(`  ${name}[${JSON.stringify(memberName)}] = ${initializer};`);
-      } else {
-        lines.push(`  ${name}[${name}[${JSON.stringify(memberName)}] = ${initializer}] = ${JSON.stringify(memberName)};`);
-      }
-      if (member.initializer instanceof IntLiteral || member.initializer instanceof CharacterLiteral) {
-        nextNumericValue = member.initializer.value + 1;
-      } else {
-        nextNumericValue = `${name}[${JSON.stringify(memberName)}] + 1`;
-      }
-      emittedMemberNames.add(memberName);
-      continue;
-    }
-    lines.push(`  ${name}[${name}[${JSON.stringify(memberName)}] = ${nextNumericValue}] = ${JSON.stringify(memberName)};`);
-    nextNumericValue = typeof nextNumericValue === "number" ? nextNumericValue + 1 : `${name}[${JSON.stringify(memberName)}] + 1`;
-    emittedMemberNames.add(memberName);
-  }
-  lines.push(`})(${name} || (${name} = {}));`);
-  return lines.join("\n");
-}
-
-function emitEnumInitializerExpression(expression: Expr, enumName: string, memberNames: ReadonlySet<string>): string {
-  switch (expression.kind) {
-    case NodeKind.Identifier: {
-      const identifier = expression as Identifier;
-      return memberNames.has(identifier.name) ? `${enumName}.${identifier.name}` : emitExpression(expression);
-    }
-    case NodeKind.BinaryExpression: {
-      const binary = expression as BinaryExpression;
-      if (binary.operator === "\\") {
-        return `(${emitEnumInitializerExpression(binary.left, enumName, memberNames)} / ${emitEnumInitializerExpression(binary.right, enumName, memberNames)}) | 0`;
-      }
-      return `${emitEnumInitializerExpression(binary.left, enumName, memberNames)} ${binary.operator} ${emitEnumInitializerExpression(binary.right, enumName, memberNames)}`;
-    }
-    case NodeKind.UnaryExpression: {
-      const unary = expression as UnaryExpression;
-      const spacing = /^[A-Za-z]/.test(unary.operator) ? " " : "";
-      return `${unary.operator}${spacing}${emitEnumInitializerExpression(unary.argument, enumName, memberNames)}`;
-    }
-    case NodeKind.MemberExpression: {
-      const member = expression as MemberExpression;
-      const objectText = emitEnumInitializerExpression(member.object, enumName, memberNames);
-      if (member.computed) {
-        return `${objectText}[${emitEnumInitializerExpression(member.property, enumName, memberNames)}]`;
-      }
-      if (member.property instanceof Identifier) {
-        return `${objectText}.${(member.property as Identifier).name}`;
-      }
-      return `${objectText}.${emitEnumInitializerExpression(member.property, enumName, memberNames)}`;
-    }
-    default:
-      return emitExpression(expression);
-  }
-}
-
-function exportedDeclarationNames(statement: Statement): string[] {
-  if (statement instanceof VarStatement) {
-    const variable = statement as VarStatement;
-    if (variable.declarations && variable.declarations.length > 0) {
-      return variable.declarations.flatMap((declaration) => bindingIdentifiers(declaration.name).map((identifier) => identifier.name));
-    }
-    return bindingIdentifiers(variable.name).map((identifier) => identifier.name);
-  }
-  if (statement instanceof FunctionStatement || statement instanceof ClassStatement || statement instanceof EnumStatement) {
-    return [(statement as FunctionStatement | ClassStatement | EnumStatement).name.name];
-  }
-  if (statement instanceof NamespaceStatement) {
-    const firstName = (statement as NamespaceStatement).names?.[0];
-    return firstName ? [firstName.name] : [];
-  }
-  return [];
-}
-
-function indentEmitted(text: string): string {
-  return text.split("\n").map((line) => `  ${line}`).join("\n");
-}
-
-function nextGeneratedSymbol(prefix: string): string {
-  const symbol = `${prefix}_${activeState.generatedSymbolCounter}`;
-  activeState.generatedSymbolCounter += 1;
-  return symbol;
-}
-
-class OptionalAssignmentTempScopeResult<T> {
-  constructor(readonly result: T, readonly temps: string[]) {}
-}
-
-function withOptionalAssignmentTempScope<T>(emit: () => T): OptionalAssignmentTempScopeResult<T> {
-  activeState.optionalAssignmentTempScopes.push([]);
-  try {
-    return new OptionalAssignmentTempScopeResult(
-      emit(),
-      activeState.optionalAssignmentTempScopes[activeState.optionalAssignmentTempScopes.length - 1] ?? []
-    );
-  } finally {
-    activeState.optionalAssignmentTempScopes.pop();
-  }
-}
-
-function reserveOptionalAssignmentTemp(): string {
-  const scope = activeState.optionalAssignmentTempScopes[activeState.optionalAssignmentTempScopes.length - 1];
-  let symbol = nextGeneratedSymbol("$$temp");
-  if (!scope) return symbol;
-  while (scope.includes(symbol)) {
-    symbol = nextGeneratedSymbol("$$temp");
-  }
-  scope.push(symbol);
-  return symbol;
-}
-
-function emitOptionalAssignmentTempDeclaration(temps: string[]): string {
-  return `let ${temps.join(", ")};`;
-}
-
-function esmImportBindingToCommonJs(binding: string): string {
-  const aliasIndex = binding.indexOf(" as ");
-  if (aliasIndex < 0) {
-    return binding;
-  }
-  return `${binding.slice(0, aliasIndex)}: ${binding.slice(aliasIndex + 4)}`;
-}
-
-function defaultRequireBinding(target: string): string {
-  return `${target} && ${target}.__esModule ? ${target}.default : ${target}`;
-}
-
-function commonJsEmitterContext() {
-  return {
-    extensionBindings: activeState.extensionBindings,
-    rewriteImportPath,
-    nextGeneratedSymbol,
-    emitExpression: emitDefaultExpression,
-    emitStatement,
-    commonJsRuntimeExportBindings,
-    resolveJsName,
-    importedOverloadRuntimeNames,
-    importedExtensionRuntimeNames,
-    getExtensionPropertyReceiverType: (localName: string) => activeState.extensionProperties.get(localName),
-    getExtensionPropertySetterReceiverType: (localName: string) => activeState.extensionPropertySetters.get(localName),
-    extensionPropertyRuntimeName,
-    extensionPropertySetterRuntimeName,
-    isOperatorImportName,
-    defaultRequireBinding,
-    esmImportBindingToCommonJs
-  };
-}
-
-function commonJsRuntimeExportBindings(statement: Statement): CommonJsRuntimeExportBinding[] {
-  if (statement instanceof VarStatement) {
-    const variable = statement as VarStatement;
-    if (variable.receiverType && variable.name instanceof Identifier) {
-      const runtimeName = extensionPropertyRuntimeName(variable.receiverType.name, variable.name.name);
-      const bindings = [{ exportedName: runtimeName, valueExpression: runtimeName }];
-      if (variable.accessors?.some((accessor) => accessor.accessorKind === "set")) {
-        const setterRuntimeName = extensionPropertySetterRuntimeName(variable.receiverType.name, variable.name.name);
-        bindings.push({ exportedName: setterRuntimeName, valueExpression: setterRuntimeName });
-      }
-      return bindings;
-    }
-    const declarations: Array<{ name: BindingName; delegate?: Expr | undefined }> = [];
-    if (variable.declarations && variable.declarations.length > 0) {
-      for (const declaration of variable.declarations) declarations.push(declaration);
-    } else {
-      declarations.push({ name: variable.name, ...(variable.delegate ? { delegate: variable.delegate } : {}) });
-    }
-    const declarationBindings: CommonJsRuntimeExportBinding[] = [];
-    for (const declaration of declarations) {
-      if (!(declaration.name instanceof Identifier) || declaration.delegate) {
-        continue;
-      }
-      const name = resolveJsName(declaration.name.name);
-      declarationBindings.push({ exportedName: name, valueExpression: name });
-    }
-    return declarationBindings;
-  }
-  if (statement instanceof FunctionStatement) {
-    const fn = statement as FunctionStatement;
-    if (fn.receiverType) {
-      const baseName = fn.operator ? operatorBaseRuntimeName(fn.operator) : fn.name.name;
-      const runtimeName = extensionMethodRuntimeName(fn.receiverType.name, baseName, fn.parameters);
-      return [{ exportedName: runtimeName, valueExpression: runtimeName }];
-    }
-    const overloads = activeState.programOverloads.get(fn.name.name);
-    const runtimeName = activeState.jsNames.get(fn.name.name)
-      ?? (overloads && overloads.length > 1 ? overloadedFunctionName(fn.name.name, fn.parameters) : fn.name.name);
-    return [{ exportedName: runtimeName, valueExpression: runtimeName }];
-  }
-  if (statement instanceof ClassStatement || statement instanceof EnumStatement) {
-    const name = resolveJsName((statement as ClassStatement | EnumStatement).name.name);
-    return [{ exportedName: name, valueExpression: name }];
-  }
-  if (statement instanceof NamespaceStatement) {
-    const rootName = (statement as NamespaceStatement).names?.[0]?.name;
-    return rootName ? [{ exportedName: rootName, valueExpression: rootName }] : [];
-  }
-  return [];
-}
-
-function emitNamespaceStatement(statement: NamespaceStatement): string {
-  if (statement.declared || !statement.names || statement.names.length === 0) {
-    return "";
-  }
-
-  const path = statement.names.map((name) => name.name);
-  const root = path[0]!;
-  const alias = path.at(-1)!;
-  const target = path.join(".");
-  const lines: string[] = [`var ${root};`];
-  if (path.length > 1) {
-    lines.push(`${root} = ${root} || {};`);
-    for (let index = 1; index < path.length; index += 1) {
-      const current = path.slice(0, index + 1).join(".");
-      lines.push(`${current} = ${current} || {};`);
-    }
-  }
-  lines.push(`(function (${alias}) {`);
-  for (const child of statement.body.body) {
-    if (!(child instanceof ExportStatement)) {
-      const emitted = emitStatement(child);
-      if (emitted) lines.push(indentEmitted(emitted));
-      continue;
-    }
-    const exported = child as ExportStatement;
-    if (exported.declaration) {
-      const emitted = emitStatement(exported.declaration);
-      if (emitted) lines.push(indentEmitted(emitted));
-      for (const name of exportedDeclarationNames(exported.declaration)) {
-        lines.push(`  ${alias}.${name} = ${name};`);
-      }
-    }
-    for (const specifier of exported.specifiers ?? []) {
-      const local = specifier.local?.name ?? specifier.exported.name;
-      lines.push(`  ${alias}.${specifier.exported.name} = ${local};`);
-    }
-  }
-  lines.push(path.length === 1
-    ? `})(${root} || (${root} = {}));`
-    : `})(${target});`);
-  return lines.join("\n");
-}
-
-function emitExtensionProperty(property: VarStatement, receiverType: string, prefix: string): string {
-  const previousExtensionThis = activeExtensionThis;
-  const previousReceiverTypeName = activeExtensionReceiverTypeName;
-  activeExtensionThis = true;
-  activeExtensionReceiverTypeName = receiverType;
-  try {
-    if (property.accessors && property.accessors.length > 0) {
-      const propertyName = (property.name as Identifier).name;
-      const getter = property.accessors.find((accessor) => accessor.accessorKind === "get");
-      const setter = property.accessors.find((accessor) => accessor.accessorKind === "set");
-      const emittedStatements: string[] = [];
-      if (getter) {
-        emittedStatements.push(
-          `${prefix}const ${extensionPropertyRuntimeName(receiverType, propertyName)} = ($this) => ${emitScopedBlock(getter.body)};`
-        );
-      }
-      if (setter) {
-        const setterParameter = setter.parameters[0]
-          ? emitFunctionParameters(setter.parameters)
-          : "newValue";
-        emittedStatements.push(
-          `${prefix}const ${extensionPropertySetterRuntimeName(receiverType, propertyName)} = ($this, ${setterParameter}) => ${emitScopedBlock(setter.body)};`
-        );
-      }
-      return emittedStatements.join("\n");
-    }
-    return `${prefix}const ${extensionPropertyRuntimeName(receiverType, (property.name as Identifier).name)} = ($this) => ${property.initializer ? emitExpression(property.initializer) : "undefined"};`;
-  } finally {
-    activeExtensionThis = previousExtensionThis;
-    activeExtensionReceiverTypeName = previousReceiverTypeName;
-  }
+  return `${prefix}const ${extensionPropertyRuntimeName(receiverType, (property.name as Identifier).name)} = ($this) => ${property.initializer ? emitExpression(e, property.initializer) : "undefined"};`;
 }
 
 export function emitStatement(statement: Statement, hoisted?: string[]): string {
+  return statementCode(newEmitter(new Program([statement])), statement, hoisted);
+}
+
+export function statementCode(e: Emitter, statement: Statement, hoisted?: string[]): string {
   switch (statement.kind) {
     case NodeKind.ExportStatement: {
-      const exportStatement = statement as ExportStatement;
-      if (activeState.moduleFormat === "commonjs") {
-        return emitCommonJsExportStatement(exportStatement, commonJsEmitterContext(), hoisted);
-      }
-      if (exportStatement.typeOnly) {
-        return "";
-      }
-      if (exportStatement.exportAll) {
-        if (!exportStatement.from) {
-          return "";
-        }
-        const namespaceClause = exportStatement.namespaceExport ? ` as ${exportStatement.namespaceExport.name}` : "";
-        return `export *${namespaceClause} from ${JSON.stringify(rewriteImportPath(exportStatement.from.value))};`;
-      }
-      if (exportStatement.namespaceExport) {
-        return "";
-      }
-      if (exportStatement.specifiers) {
-        const names = exportStatement.specifiers
-          .map((specifier) => {
-            const runtimeNames = extensionReexportNames(exportStatement, specifier, activeState.extensionBindings);
-            if (runtimeNames?.length) return runtimeNames.join(", ");
-            // `@JsName` renames the local binding; keep the public exported name
-            // stable and point the export at the renamed local when they differ.
-            const localName = exportStatement.from ? (specifier.local ?? specifier.exported).name : resolveJsName((specifier.local ?? specifier.exported).name);
-            return localName === specifier.exported.name ? specifier.exported.name : `${localName} as ${specifier.exported.name}`;
-          })
-          .join(", ");
-        const fromClause = exportStatement.from ? ` from ${JSON.stringify(rewriteImportPath(exportStatement.from.value))}` : "";
-        return `export { ${names} }${fromClause};`;
-      }
-      if (!exportStatement.declaration) {
-        return "";
-      }
-      if (exportStatement.isDefault && exportStatement.declaration instanceof ExprStatement) {
-        return `export default ${emitDefaultExpression(exportStatement.declaration.expression)};`;
-      }
-      const declaration = exportStatement.declaration;
-      if (!exportStatement.isDefault && declaration instanceof VarStatement && declaration.receiverType) {
-        return emitExtensionProperty(declaration, declaration.receiverType.name, "export ");
-      }
-      const emitted = emitStatement(exportStatement.declaration);
-      if (!emitted) {
-        return "";
-      }
-      if (exportStatement.isDefault && exportStatement.declaration instanceof ClassStatement && emitted.startsWith("let ")) {
-        return `${emitted}\nexport default ${resolveJsName(exportStatement.declaration.name.name)};`;
-      }
-      return exportStatement.isDefault ? `export default ${emitted}` : `export ${emitted}`;
+      return exportCode(e, statement as ExportStatement, hoisted);
     }
     case NodeKind.ImportStatement: {
-      const importStatement = statement as ImportStatement;
-      if (activeState.moduleFormat === "commonjs") {
-        return emitCommonJsImportStatement(importStatement, commonJsEmitterContext());
-      }
-      if (importStatement.typeOnly) {
-        return "";
-      }
-      const source = JSON.stringify(rewriteImportPath(importStatement.from.value));
-      if (importStatement.sideEffectOnly) {
-        return `import ${source};`;
-      }
-      const clauses: string[] = [];
-      if (importStatement.defaultImport) {
-        clauses.push(importStatement.defaultImport.name);
-      }
-      const namedImports = namedImportBindings(importStatement, commonJsEmitterContext());
-      const hadOperatorImport = importStatement.specifiers.some((specifier) => !specifier.typeOnly && isOperatorImportName(specifier.imported.name));
-      if (importStatement.namespaceImport) {
-        clauses.push(`* as ${importStatement.namespaceImport.name}`);
-      } else if (namedImports.length > 0) {
-        clauses.push(`{ ${namedImports.join(", ")} }`);
-      }
-      if (clauses.length === 0) {
-        // Operator-only import without cross-file declaration context: keep the
-        // side-effecting load so bundled/local-module emission keeps working.
-        return hadOperatorImport ? `import ${source};` : "";
-      }
-      return `import ${clauses.join(", ")} from ${source};`;
+      return importCode(e, statement as ImportStatement);
     }
     case NodeKind.VarStatement: {
       const property = statement as VarStatement;
       if (property.receiverType) {
-        return emitExtensionProperty(property, property.receiverType.name, "");
+        return extensionProperty(e, property, property.receiverType.name, "");
       }
-      return emitVarStatement(property);
+      return variableStatement(e, property);
     }
     case NodeKind.EnumStatement:
-      return emitEnumStatement(statement as EnumStatement);
+      return emitEnumStatement(e, statement as EnumStatement);
     case NodeKind.FunctionStatement: {
       const fn = statement as FunctionStatement;
       if (fn.declared || fn.missingBody) {
@@ -3172,54 +1482,42 @@ export function emitStatement(statement: Statement, hoisted?: string[]): string 
         // Extension methods/operators are emitted as standalone receiver-mangled
         // functions whose first parameter is the receiver (`$this`). Implicit
         // member references and `this` inside the body resolve to `$this`.
-        const baseName = fn.operator ? operatorBaseRuntimeName(fn.operator) : fn.name.name;
-        const emittedName = extensionMethodRuntimeName(fn.receiverType.name, baseName, fn.parameters);
-        const visibleParameters = emitFunctionParameters(fn.parameters);
+        const emittedName = functionName(e, fn);
+        const visibleParameters = emitFunctionParameters(e, fn.parameters);
         const parameterList = visibleParameters.length > 0 ? `$this, ${visibleParameters}` : "$this";
-        const previousExtensionThis = activeExtensionThis;
-        const previousReceiverTypeName = activeExtensionReceiverTypeName;
-        activeExtensionThis = true;
-        activeExtensionReceiverTypeName = fn.receiverType.name;
-        try {
-          return withVariableDelegateShadows<string>(
-            functionParameterBindingNames(fn.parameters),
-            () => `${asyncEmitPrefix(fn.async, fn.sync)}function${fn.generator === true ? "*" : ""} ${emittedName}(${parameterList}) ${emitScopedBlock(fn.body)}`
-          );
-        } finally {
-          activeExtensionThis = previousExtensionThis;
-          activeExtensionReceiverTypeName = previousReceiverTypeName;
-        }
+        e = { ...e, extensionThis: true, extensionReceiverTypeName: fn.receiverType.name };
+        return withVariableDelegateShadows<string>(e,
+          functionParameterBindingNames(fn.parameters),
+          (e) => `${asyncEmitPrefix(fn.async, fn.sync)}function${fn.generator === true ? "*" : ""} ${emittedName}(${parameterList}) ${scopedBlock(e, fn.body)}`
+        );
       }
-      const overloads = activeState.programOverloads.get(fn.name.name);
-      const emittedName = activeState.jsNames.get(fn.name.name)
-        ?? (overloads && overloads.length > 1 ? overloadedFunctionName(fn.name.name, fn.parameters) : fn.name.name);
-      return withVariableDelegateShadows<string>(
+      const emittedName = functionName(e, fn);
+      return withVariableDelegateShadows<string>(e,
         functionParameterBindingNames(fn.parameters),
-        () => `${asyncEmitPrefix(fn.async, fn.sync)}function${fn.generator === true ? "*" : ""} ${emittedName}(${emitFunctionParameters(fn.parameters)}) ${emitScopedBlock(fn.body)}`
+        (e) => `${asyncEmitPrefix(fn.async, fn.sync)}function${fn.generator === true ? "*" : ""} ${emittedName}(${emitFunctionParameters(e, fn.parameters)}) ${scopedBlock(e, fn.body)}`
       );
     }
     case NodeKind.ClassStatement: {
       const classStatement = statement as ClassStatement;
-      const foreignLibrary = foreignLibraryForClass(classStatement);
-      if (foreignLibrary) {
-        return emitForeignLibraryClass(classStatement, resolveJsName(classStatement.name.name));
+      if (foreignLibraryForClass(classStatement)) {
+        return foreignLibrary(e, classStatement, annotatedName(e, classStatement.name.name));
       }
       if (foreignStructForClass(classStatement)) {
-        return emitForeignStructClass(classStatement, resolveJsName(classStatement.name.name));
+        return foreignStruct(e, classStatement, annotatedName(e, classStatement.name.name));
       }
       if (classStatement.declared) {
         return "";
       }
-      return emitClassLike(classStatement, resolveJsName(classStatement.name.name));
+      return classWithName(e, classStatement, annotatedName(e, classStatement.name.name));
     }
     case NodeKind.NamespaceStatement:
-      return emitNamespaceStatement(statement as NamespaceStatement);
+      return emitNamespaceStatement(e, statement as NamespaceStatement);
     case NodeKind.InterfaceStatement:
     case NodeKind.TypeAliasStatement:
       return "";
     case NodeKind.ExprStatement: {
       const expression = (statement as ExprStatement).expression;
-      const emitted = emitExpression(expression, 0, "left", true);
+      const emitted = emitExpression(e, expression, 0, "left", true);
       return shouldWrapExpressionStatement(expression) ? `(${emitted});` : `${emitted};`;
     }
     case NodeKind.EmptyStatement:
@@ -3227,68 +1525,58 @@ export function emitStatement(statement: Statement, hoisted?: string[]): string 
     case NodeKind.DebuggerStatement:
       return "debugger;";
     case NodeKind.BlockStatement:
-      return emitBlock(statement as BlockStatement);
+      return block(e, statement as BlockStatement);
     case NodeKind.WhileStatement: {
       const whileStatement = statement as WhileStatement;
-      return `while (${emitExpression(whileStatement.condition)}) ${emitStatement(whileStatement.body)}`;
+      return `while (${emitExpression(e, whileStatement.condition)}) ${statementCode(e, whileStatement.body)}`;
     }
     case NodeKind.WithStatement: {
       const withStatement = statement as WithStatement;
-      return `with (${emitExpression(withStatement.object)}) ${emitStatement(withStatement.body)}`;
+      return `with (${emitExpression(e, withStatement.object)}) ${statementCode(e, withStatement.body)}`;
     }
     case NodeKind.LabeledStatement: {
       const labeled = statement as LabeledStatement;
-      return `${labeled.label.name}: ${emitStatement(labeled.body)}`;
+      return `${labeled.label.name}: ${statementCode(e, labeled.body)}`;
     }
     case NodeKind.DoWhileStatement: {
       const doWhileStatement = statement as DoWhileStatement;
-      return `do ${emitStatement(doWhileStatement.body)} while (${emitExpression(doWhileStatement.condition)});`;
+      return `do ${statementCode(e, doWhileStatement.body)} while (${emitExpression(e, doWhileStatement.condition)});`;
     }
     case NodeKind.ForStatement:
-      return emitForStatement(statement as ForStatement);
+      return forLoop(e, statement as ForStatement);
     case NodeKind.IfStatement: {
       const ifStatement = statement as IfStatement;
       if (ifStatement.elseBranch) {
-        return `if (${emitExpression(ifStatement.condition)}) ${emitStatement(ifStatement.thenBranch)} else ${emitStatement(ifStatement.elseBranch)}`;
+        return `if (${emitExpression(e, ifStatement.condition)}) ${statementCode(e, ifStatement.thenBranch)} else ${statementCode(e, ifStatement.elseBranch)}`;
       }
-      return `if (${emitExpression(ifStatement.condition)}) ${emitStatement(ifStatement.thenBranch)}`;
+      return `if (${emitExpression(e, ifStatement.condition)}) ${statementCode(e, ifStatement.thenBranch)}`;
     }
     case NodeKind.SwitchStatement: {
       const switchStatement = statement as SwitchStatement;
       const cases: string = switchStatement.cases
         .map((switchCase): string => {
           const head = switchCase.test
-            ? `case ${emitExpression(switchCase.test)}:`
+            ? `case ${emitExpression(e, switchCase.test)}:`
             : "default:";
-          const body: string = switchCase.consequent.map((consequent) => emitStatement(consequent)).join("\n");
+          const body: string = switchCase.consequent.map((consequent) => statementCode(e, consequent)).join("\n");
           return `${head}${body.length > 0 ? `\n${body}` : ""}`;
         })
         .join("\n");
-      return `switch (${emitExpression(switchStatement.discriminant)}) {${cases.length > 0 ? `\n${cases}\n` : ""}}`;
+      return `switch (${emitExpression(e, switchStatement.discriminant)}) {${cases.length > 0 ? `\n${cases}\n` : ""}}`;
     }
     case NodeKind.ReturnStatement: {
       const returnStatement = statement as ReturnStatement;
       if (returnStatement.expression) {
-        return `return ${emitExpression(returnStatement.expression)};`;
+        return `return ${emitExpression(e, returnStatement.expression)};`;
       }
       return "return;";
     }
     case NodeKind.ThrowStatement: {
       const throwStatement = statement as ThrowStatement;
-      return `throw ${emitExpression(throwStatement.expression)};`;
+      return `throw ${emitExpression(e, throwStatement.expression)};`;
     }
     case NodeKind.TryStatement: {
-      const tryStatement = statement as TryStatement;
-      const tryPart = `try ${emitBlock(tryStatement.tryBlock)}`;
-      const catchPart = tryStatement.catchClause
-        ? tryStatement.catchClause.parameter
-          ? ` catch (${emitBindingName(tryStatement.catchClause.parameter)}) ${emitBlock(tryStatement.catchClause.body)}`
-          : ` catch ${emitBlock(tryStatement.catchClause.body)}`
-        : "";
-      const finallyPart = tryStatement.finallyBlock
-        ? ` finally ${emitBlock(tryStatement.finallyBlock)}`
-        : "";
-      return `${tryPart}${catchPart}${finallyPart}`;
+      return tryStatementCode(e, statement as TryStatement);
     }
     case NodeKind.ContinueStatement: {
       const label: Identifier | undefined = (statement as import("compiler/syntax/ast").ContinueStatement).label;
@@ -3515,8 +1803,8 @@ export function createEmitProgramRuntimeSeed(
         }
         continue;
       }
+      const emittedName = runtimeName(fn);
       if (fn.operator) {
-        const emittedName = extensionMethodRuntimeName(fn.receiverType.name, operatorBaseRuntimeName(fn.operator), fn.parameters);
         const info: RuntimeOperatorInfo = {
           operator: fn.operator,
           emittedName,
@@ -3528,7 +1816,6 @@ export function createEmitProgramRuntimeSeed(
         appendMapArrayValue(operators, fn.receiverType.name, info);
         appendUniqueMapArrayValue(importedExtensionRuntimeNames, `operator${fn.operator}`, emittedName);
       } else {
-        const emittedName = extensionMethodRuntimeName(fn.receiverType.name, fn.name.name, fn.parameters);
         const info: RuntimeExtensionMethodInfo = {
           name: fn.name.name,
           emittedName,
@@ -3572,7 +1859,7 @@ export function createEmitProgramRuntimeSeed(
         const operatorMember = member as ClassMethodMember;
         const operatorInfo: RuntimeOperatorInfo = {
           operator: operatorMember.operator!,
-          emittedName: operatorMethodName(operatorMember.operator!, operatorMember.parameters),
+          emittedName: operatorRuntimeName(operatorMember.operator!, operatorMember.parameters),
           parameterTypes: operatorMember.parameters.map(parameterTypeName),
           hasBody: operatorMember.missingBody !== true,
           rest: operatorMember.parameters.some((parameter) => parameter.rest === true),
@@ -3656,7 +1943,7 @@ export function createEmitProgramRuntimeSeed(
 function distinctRuntimeOverloads(name: string, functions: readonly FunctionStatement[]): RuntimeOverloadInfo[] {
   const overloads = new Map<string, RuntimeOverloadInfo>();
   for (const fn of functions) {
-    const emittedName = overloadedFunctionName(name, fn.parameters);
+    const emittedName = overloadName(name, fn.parameters);
     const existing = overloads.get(emittedName);
     if (!existing || !existing.hasBody && fn.missingBody !== true) {
       overloads.set(emittedName, {
@@ -3671,7 +1958,7 @@ function distinctRuntimeOverloads(name: string, functions: readonly FunctionStat
   return [...overloads.values()];
 }
 
-function collectEmitProgramRuntimeContext(
+export function createEmitProgramRuntimeContext(
   contextProgram: Program,
   expressionTypes?: ReadonlyMap<Node, AnalysisType>,
   options: EmitOptions = {},
@@ -3851,6 +2138,7 @@ function collectEmitProgramRuntimeContext(
   }
 
   const variableDelegateDeclarations = collectVariableDelegateDeclarations(
+    jsNames,
     contextProgram,
     expressionTypes,
     valueDelegateClassNames
@@ -3897,15 +2185,6 @@ export interface EmittedProgramStatement {
   emitted: string;
 }
 
-export function createEmitProgramRuntimeContext(
-  contextProgram: Program,
-  expressionTypes?: ReadonlyMap<Node, AnalysisType>,
-  options: EmitOptions = {},
-  baseSeed?: EmitProgramRuntimeSeed
-): EmitProgramRuntimeContext {
-  return collectEmitProgramRuntimeContext(contextProgram, expressionTypes, options, baseSeed);
-}
-
 export function emitProgramStatements(
   program: Program,
   expressionTypes?: ReadonlyMap<Node, AnalysisType>,
@@ -3934,91 +2213,72 @@ export function emitProgramStatements(
   return statements;
 }
 
-function emitWithDecoratorRuntime(statement: Statement, hoisted?: string[]): string {
-  const code = emitStatement(statement, hoisted);
-  const state = activeState.decorators;
-  if (!state.helper || state.emitted) return code;
-  state.emitted = true;
-  const helper = state.experimentalDecorators
-    ? legacyDecoratorRuntime.trimEnd().split("__decorate").join(state.helper)
-    : `function ${state.helper}${decoratorRuntime.trimEnd()}`;
-  return `${helper}\n${code}`;
+function newEmitter(
+  program: Program,
+  runtimeContext: EmitProgramRuntimeContext = createEmitProgramRuntimeContext(program),
+  expressionTypes?: ReadonlyMap<Node, AnalysisType>,
+  implicitReceiverIdentifiers: ReadonlySet<Node> = new Set(),
+  autoAwaitExpressions: ReadonlySet<Node> = new Set(),
+  staticImplicitReceiverIdentifiers: ReadonlyMap<Node, string> = new Map(),
+  implicitReceiverExtensionIdentifiers: ReadonlyMap<Node, string> = new Map(),
+  asyncForStatements: ReadonlySet<Node> = new Set(),
+  receiverLambdas: ReadonlyMap<Node, ReceiverLambdaInfo> = new Map()
+): Emitter {
+  return {
+    ...runtimeContext,
+    extensionThis: false,
+    extensionReceiverTypeName: null,
+    lambdaReceiverExpression: null,
+    lambdaReceiverLabels: new Map(),
+    variableDelegates: new Map(),
+    expressionTypes,
+    implicitReceiverIdentifiers,
+    autoAwaitExpressions,
+    staticImplicitReceiverIdentifiers,
+    implicitReceiverExtensionIdentifiers,
+    asyncForStatements,
+    receiverLambdas,
+    decorators: { root: program, ...decoratorOptions(runtimeContext) },
+    generatedSymbolCounter: 0
+  };
 }
 
 export function emitProgramStatementPairs(
   program: Program,
   expressionTypes?: ReadonlyMap<Node, AnalysisType>,
   contextProgram: Program = program,
-  implicitReceiverIdentifiers: ReadonlySet<Node> = new Set(),
-  autoAwaitExpressions: ReadonlySet<Node> = new Set(),
+  implicitReceiverIdentifiers?: ReadonlySet<Node>,
+  autoAwaitExpressions?: ReadonlySet<Node>,
   runtimeContext: EmitProgramRuntimeContext = createEmitProgramRuntimeContext(contextProgram, expressionTypes),
-  staticImplicitReceiverIdentifiers: ReadonlyMap<Node, string> = new Map(),
-  implicitReceiverExtensionIdentifiers: ReadonlyMap<Node, string> = new Map(),
-  asyncForStatements: ReadonlySet<Node> = new Set(),
-  receiverLambdas: ReadonlyMap<Node, ReceiverLambdaInfo> = new Map()
+  staticImplicitReceiverIdentifiers?: ReadonlyMap<Node, string>,
+  implicitReceiverExtensionIdentifiers?: ReadonlyMap<Node, string>,
+  asyncForStatements?: ReadonlySet<Node>,
+  receiverLambdas?: ReadonlyMap<Node, ReceiverLambdaInfo>
 ): EmittedProgramStatement[] {
-  const saved = activeState;
-  activeState = {
-    programOverloads: runtimeContext.overloads,
-    extensionBindings: runtimeContext.extensionBindings,
-    operators: runtimeContext.operators,
-    extensionMethods: runtimeContext.extensionMethods,
-    extensionProperties: runtimeContext.extensionProperties,
-    extensionPropertySetters: runtimeContext.extensionPropertySetters,
-    classNames: runtimeContext.classNames,
-    foreignStructNames: runtimeContext.foreignStructNames,
-    interfaceNames: runtimeContext.interfaceNames,
-    interfaceMembers: runtimeContext.interfaceMembers,
-    constructableOnlyNames: runtimeContext.constructableOnlyNames,
-    runtimeConstructorNames: runtimeContext.runtimeConstructorNames,
-    moduleObjectNames: runtimeContext.moduleObjectNames,
-    parameterNames: runtimeContext.parameterNames,
-    javaScriptImplementations: runtimeContext.javaScriptImplementations,
-    jsNames: runtimeContext.jsNames,
-    variableDelegateDeclarations: runtimeContext.variableDelegateDeclarations,
-    variableDelegates: new Map(),
-    enumInfos: runtimeContext.enumInfos,
-    importedExtensionRuntimeNames: runtimeContext.importedExtensionRuntimeNames,
-    implicitReceiverIdentifiers,
-    staticImplicitReceiverIdentifiers,
-    implicitReceiverExtensionIdentifiers,
-    receiverLambdas,
-    expressionTypes,
-    autoAwaitExpressions,
-    asyncForStatements,
-    sourceLanguage: runtimeContext.sourceLanguage,
-    moduleFormat: runtimeContext.moduleFormat,
-    rewriteImportExtensions: runtimeContext.rewriteImportExtensions,
-    decorators: { root: program, ...decoratorOptions(runtimeContext) },
-    jsxFactory: runtimeContext.jsxFactory,
-    jsxFragmentFactory: runtimeContext.jsxFragmentFactory,
-    generatedSymbolCounter: 0,
-    optionalAssignmentTempScopes: []
-  };
-  try {
-    const hoisted: string[] | undefined = runtimeContext.moduleFormat === "commonjs" && hasRuntimeImports(program) ? [] : undefined;
-    const scope = withVariableDelegateScope(program.body, () =>
-      withOptionalAssignmentTempScope<EmittedProgramStatement[]>(() => program.body.map((statement): EmittedProgramStatement => ({
-        statement,
-        emitted: emitWithDecoratorRuntime(statement, hoisted)
-      })))
-    );
-    const emittedStatements = scope.result;
-    const first = emittedStatements.find(pair => pair.emitted !== "");
-    if (first && hoisted?.length) emittedStatements.unshift({ statement: first.statement, emitted: hoisted.join("\n") });
-    const temps = scope.temps;
-    if (temps.length === 0) {
-      return emittedStatements;
-    }
-    const declarationStatement: VarStatement = new VarStatement("let", new Identifier(temps[0] ?? "$$temp_0"), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, temps.map((name) => new VarDeclarator(new Identifier(name))));
-    return [
-      {
-        statement: declarationStatement,
-        emitted: emitOptionalAssignmentTempDeclaration(temps)
-      },
-      ...emittedStatements
-    ];
-  } finally {
-    activeState = saved;
+  const e = newEmitter(
+    program, runtimeContext, expressionTypes, implicitReceiverIdentifiers, autoAwaitExpressions,
+    staticImplicitReceiverIdentifiers, implicitReceiverExtensionIdentifiers, asyncForStatements, receiverLambdas
+  );
+  const hoisted: string[] | undefined = runtimeContext.moduleFormat === "commonjs" && hasRuntimeImports(program) ? [] : undefined;
+  const scope = withVariableDelegateScope(e, program.body, (e) =>
+    withOptionalAssignmentScope<EmittedProgramStatement[]>(e, () => program.body.map((statement): EmittedProgramStatement => ({
+      statement,
+      emitted: withDecoratorRuntime(e, statement, hoisted)
+    })))
+  );
+  const emittedStatements = scope.result;
+  const first = emittedStatements.find(pair => pair.emitted !== "");
+  if (first && hoisted?.length) emittedStatements.unshift({ statement: first.statement, emitted: hoisted.join("\n") });
+  const temps = scope.temps;
+  if (temps.length === 0) {
+    return emittedStatements;
   }
+  const declarationStatement: VarStatement = new VarStatement("let", new Identifier(temps[0] ?? "$$temp_0"), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, temps.map((name) => new VarDeclarator(new Identifier(name))));
+  return [
+    {
+      statement: declarationStatement,
+      emitted: optionalAssignmentDeclaration(temps)
+    },
+    ...emittedStatements
+  ];
 }

@@ -1,7 +1,6 @@
 package jsemit
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
@@ -105,8 +104,7 @@ func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string 
 	object := require
 	var lines []string
 	if decl.DefaultImport != nil || decl.NamespaceImport != nil {
-		object = fmt.Sprintf("__vexa_import_%d", *e.generated)
-		*e.generated++
+		object = e.nextGeneratedSymbol("__vexa_import")
 		lines = append(lines, "const "+object+" = "+require+";")
 	}
 	if decl.DefaultImport != nil {

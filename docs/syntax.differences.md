@@ -1254,6 +1254,12 @@ parses and emits exactly as if `onAbort={undefined}` had been written; the
 following `style` attribute remains a separate, normally parsed attribute.
 Empty child containers likewise contribute `undefined`.
 
+Use parentheses to pass a comma expression as one JSX value. For example,
+`<Row>{(log(), value)}</Row>` logs once and passes a single child to the
+configured factory. VexaScript also preserves `__proto__` as a data property
+in JSX props and bundled JSON, avoiding JavaScript's special handling of that
+key in an object literal.
+
 VexaScript also extends JSX child lists with Svelte-style control blocks. These
 are not TypeScript/TSX syntax: `{#for item of items}...{/for}` produces a child
 array, while `{#if condition}...{:else if other}...{:else}...{/if}` selects one
